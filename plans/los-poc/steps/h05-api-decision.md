@@ -11,7 +11,7 @@ touches:
   - tests/api/test_reviews.py
   - docs/spec/issues/h05-api-decision-*.md
 lane: none
-gate: python3 scripts/dev.py test tests/api/test_decisions.py tests/api/test_reviews.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require gates.check underwriting.get underwriting.add_exception decisions.record decisions.get decisions.record_compensating_control decisions.approve_compensating_control decisions.confirm_reasons decisions.send_notice decisions.record_notice_receipt decisions.accept_counteroffer decisions.reject_counteroffer decisions.accept_commitment decisions.commitment_not_accepted reviews.request reviews.schedule_committee reviews.request_evaluation reviews.evaluator_list_sent reviews.evaluator_engaged reviews.committee_decision
+gate: python3 scripts/dev.py test tests/api/test_decisions.py tests/api/test_reviews.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require gates.check underwriting.get underwriting.record_standards underwriting.add_exception decisions.record decisions.get decisions.record_compensating_control decisions.approve_compensating_control decisions.confirm_reasons decisions.send_notice decisions.record_notice_receipt decisions.accept_counteroffer decisions.reject_counteroffer decisions.accept_commitment decisions.commitment_not_accepted reviews.request reviews.schedule_committee reviews.request_evaluation reviews.evaluator_list_sent reviews.evaluator_engaged reviews.committee_decision
 claimed_by: ""
 claimed_at: ""
 evidence: ""
@@ -36,7 +36,8 @@ The acts where a gate or a control can say no. Each refusal comes back as data: 
 | Operation | Method | Path (below `/api/v1`) | Roles | What it does |
 | --- | --- | --- | --- | --- |
 | `gates.check` | GET | `/applications/{application_id}/gates/{gate_id}` | any user | The result of one gate (G-01 to G-07) now: `passed` and the blockers. It changes nothing. |
-| `underwriting.get` | GET | `/applications/{application_id}/underwriting` | underwriter, approver | `services.underwriting.get` (step `h05a`). |
+| `underwriting.get` | GET | `/applications/{application_id}/underwriting` | underwriter, approver | `services.underwriting.get` (step `h05a`): the standard results and the exceptions on file. |
+| `underwriting.record_standards` | POST | `/applications/{application_id}/underwriting/standards` | underwriter, approver | `services.underwriting.record_standards` (step `h05a`): a list of `standard`, `measured`, `threshold`, `met`. |
 | `underwriting.add_exception` | POST | `/applications/{application_id}/underwriting/exceptions` | underwriter, approver | `services.underwriting.add_exception` (step `h05a`). |
 | `decisions.record` | POST | `/applications/{application_id}/decision` | underwriter, approver | `services.decision.decide`: `decision`, `risk_rating`, ranked `reasons` (codes of `DenialReason`, never free text), counteroffer terms. |
 | `decisions.get` | GET | `/applications/{application_id}/decision` | any user | The decision on file with its reasons, its approver and the state of the notice of action. |

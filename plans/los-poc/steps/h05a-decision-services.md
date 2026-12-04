@@ -1,6 +1,6 @@
 ---
 id: h05a-decision-services
-status: blocked
+status: pending
 depends_on: [c12-gates-decision, c17-services-review]
 touches:
   - src/los/services/underwriting.py
@@ -33,16 +33,18 @@ The orchestrator added this step on 2026-12-04. Step `h05-api-decision` stopped 
 ## Change
 
 - `src/los/services/underwriting.py` (new):
-  - `get(rt, application_id) -> dict`: the result of each underwriting standard now (`met`, `not_met` or `indeterminate`, with the standard name and the value that was compared), and the exceptions on file (recorded with `add_exception`). Compute the standards with the same code as `record_decision` uses. If that code is private in `workflow/decision.py`, call it; do not copy the thresholds. If it cannot be called without a change to `workflow/decision.py`, stop as blocked and say so.
-  - `add_exception(rt, application_id, *, standard, compensating_factors, by) -> str`: record an exception to one standard before the decision, as an entity `underwriting_exception` in the fact store (one fact for each attribute, source the user `by`). Refuse an unknown standard name and empty `compensating_factors` with `ValidationError` (or the error class that the services use). The exception has no approver yet: the approver of an exception is the user who records the decision (CD-1).
+  - The code computes no underwriting standard, and the specification names none: the standards and their thresholds are institution policy. Do not invent a standard, a name list or a threshold. The underwriter records the result of each standard (CD-1, attribute `underwriting_standard_results`).
+  - `record_standards(rt, application_id, standards, *, by) -> None`: record the standard results before the decision, as an entity `underwriting_standard_result` in the fact store, one for each item (`standard`, `measured`, `threshold`, `met`), source the user `by`. A second call for the same `standard` records a new value (the fact store keeps the history). Refuse an item with an empty `standard` or a `met` that is not a bool.
+  - `get(rt, application_id) -> dict`: `{"standards": [...], "exceptions": [...]}`: the current standard results on file and the exceptions on file. Empty lists when there are none.
+  - `add_exception(rt, application_id, *, standard, compensating_factors, by) -> str`: record an exception to one standard before the decision, as an entity `underwriting_exception` in the fact store (one fact for each attribute, source the user `by`). Refuse a standard that has no result on file, a standard whose result is `met`, and empty `compensating_factors` with `ValidationError` (or the error class that the services use). The exception has no approver yet: the approver of an exception is the user who records the decision (CD-1).
 - `src/los/services/decision.py`:
-  - `decide` reads the exceptions on file with `underwriting.get` and passes them to `record_decision` together with the exceptions of its own arguments. The approver of each exception from the file is `by` of the decision. Keep the signature.
+  - `decide` reads the standard results and the exceptions on file with `underwriting.get`. When the call gives no `standards`, it passes the results on file to `record_decision`. It passes the exceptions on file together with the exceptions of its own arguments. The approver of each exception from the file is `by` of the decision. Keep the signature.
   - `confirm_reasons(rt, decision_id, *, by) -> None`: set the fact `reasons_reviewed_by` of the decision to `by`. Refuse the user who made the decision (`ControlError` with spec ID `G-04`). Refuse a decision with no ranked reasons.
   - `request_compensating_control(rt, application_id, pair, *, reason, first_users, second_user, by) -> str`: record a request as an entity `compensating_control_request` in the fact store, with status `pending`. Check the pair name and the reason as `record_compensating_control` does.
   - `approve_compensating_control(rt, request_id, *, by) -> str`: refuse when `by` is the requester, one of `first_users` or `second_user` (`ControlError`, IC-2), or when the request is not `pending`. Else call `los.controls.record_compensating_control` with `approved_by=by`, set the request status to `approved` with the ID of the control, and return the control ID. The table `compensating_control` and `_check_separation` do not change: a control exists only after the approval by another user.
 - `data/reference/attributes.d/h05a-decision-services.csv`: the attributes of the entities `underwriting_exception` and `compensating_control_request`, and `reasons_reviewed_by` if the catalog does not have it. Use the column layout of the other files in that folder.
 - Tests (with `pytest.mark.spec(...)` of the IDs above):
-  - `tests/services/test_underwriting.py`: `get` before any exception; `add_exception` then `get` lists it; an unknown standard and empty factors are refused; a decision with a standard not met passes CD-1 when an exception is on file, and fails without it.
+  - `tests/services/test_underwriting.py`: `get` on a new application gives empty lists; `record_standards` then `get` lists the results; a second result for one standard replaces the first in `get`; `add_exception` for a standard that is not met is listed by `get`; an exception for a standard with no result, for a met standard, or with empty factors is refused; `decide` with no `standards` argument uses the results on file; a decision with a standard not met passes CD-1 when an exception is on file, and fails without it.
   - `tests/services/test_decision_h05a.py`: `confirm_reasons` by the decider is refused and by another user passes, and then G-04 has no reviewer blocker; a request by user A approved by A is refused; approved by one of the duty users is refused; approved by user C gives a control row with `approved_by` C; a second approval of the same request is refused.
 
 ## Do not change
@@ -52,12 +54,12 @@ The orchestrator added this step on 2026-12-04. Step `h05-api-decision` stopped 
 
 ## Done when
 
-- The gate passes. Step `h05` can call `underwriting.get`, `underwriting.add_exception`, `decision.confirm_reasons`, `decision.request_compensating_control` and `decision.approve_compensating_control`.
+- The gate passes. Step `h05` can call `underwriting.record_standards`, `underwriting.get`, `underwriting.add_exception`, `decision.confirm_reasons`, `decision.request_compensating_control` and `decision.approve_compensating_control`.
 
 ## Record
 
-Set `status: done`. Fill `evidence` with the gate command, the result and the date. List the five functions with their signatures, for step `h05`.
+Set `status: done`. Fill `evidence` with the gate command, the result and the date. List the six functions with their signatures, for step `h05`.
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-04. Four attempts stopped as blocked, correctly: the first version of this step told the worker to compute the standards, and no code or data defines them (`docs/spec/issues/h05a-decision-services-no-standards-code.md`). Decision: option 2 of that issue, with `record_standards`: the underwriter records the results, the code invents no standard. The text above is the new version.
