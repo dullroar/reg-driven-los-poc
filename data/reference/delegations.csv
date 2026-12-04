@@ -1,0 +1,5 @@
+delegation_id,role,user_id,max_exposure,weakest_risk_rating,can_approve_exceptions,effective_from,effective_to,spec_id
+DEL-LO,loan_officer,,250000.00,6,false,2026-01-01,,199
+DEL-UW,underwriter,,1000000.00,8,false,2026-01-01,,199
+DEL-AP1,approver,u-appr1,3000000.00,10,true,2026-01-01,,199
+DEL-AP2,approver,u-appr2,10000000.00,13,true,2026-01-01,,199

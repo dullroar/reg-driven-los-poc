@@ -1,0 +1,468 @@
+"""The credit decision: delegated authority, exceptions and separation of duties.
+
+Specification 3.11, 6.1 (WF-3) and section 10 (IC-1, IC-2). `record_decision` is the one way to write a
+credit decision. Nothing else in the product writes a `credit_decision` row.
+
+Risk rating scale (PD scale): the integers 1 (best) to 14 (worst). A delegation has a weakest risk rating:
+the largest number that the role can approve. A rating of 9 is inside a weakest rating of 10 and outside 8.
+(The code set `credit_decision.risk_rating` has only the grades 1 to 5. See the issue file
+`docs/spec/issues/c08-decision-risk-rating-scale.md`.)
+
+Shapes of the inputs:
+
+- `standards`: one dict for each standard: `standard`, `measured`, `threshold`, `met` (a bool).
+- `exceptions`: one dict for each standard that is not met: `standard`, `compensating_factors`, `approved_by`.
+- `counteroffer_terms` and `approved_terms`: `{credit_request_id: {field: value}}`. The fields are those of
+  `los.workflow.terms.FIELDS`. A field that is not given comes from the facts of the credit request.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import csv
+import importlib
+import json
+from collections.abc import Iterable, Mapping
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+from los.controls import ENTER_FACTS_VS_APPROVE, ORDER_VALUATION_VS_DECIDE, check_duty_pair, who_entered
+from los.db.loader import reference_loader
+from los.errors import ControlError, FactError, WorkflowError
+from los.rules import determinations
+from los.runtime import Runtime
+from los.spec import implements
+from los.types import money, new_id
+from los.workflow.events import events_of, record_event
+from los.workflow.states import allowed_next, state_for_decision, status_of, transition
+from los.workflow.terms import FIELDS, record_terms
+
+DECISION_EVENT = "EV-10"
+DECISION_GATE = "G-03"
+DECISION_SOURCE = "staff_observed"
+DECISIONS = ("approve", "approve_reduced", "counteroffer", "deny")
+ADVERSE_STATES = ("denied", "counter_offered")
+RATING_RANGE = range(1, 15)
+DENIAL_REASON_SET = "DenialReason"
+
+_AMOUNT_FACTS = ("note_amount", "commitment_amount", "approved_amount", "requested_amount")
+
+
+@reference_loader("delegations.csv")
+def _load_delegations(conn: Any, path: Path) -> None:
+    with path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            conn.execute(
+                "INSERT OR REPLACE INTO delegation (delegation_id, role, user_id, max_exposure, weakest_risk_rating,"
+                " can_approve_exceptions, effective_from, effective_to, spec_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    row["delegation_id"],
+                    row["role"],
+                    row["user_id"],
+                    format(money(row["max_exposure"]), "f"),
+                    int(row["weakest_risk_rating"]),
+                    1 if row["can_approve_exceptions"].strip().lower() == "true" else 0,
+                    row["effective_from"],
+                    row["effective_to"],
+                    row["spec_id"],
+                ),
+            )
+
+
+# -- the inputs -----------------------------------------------------------------------------------
+
+
+def _roles_of(rt: Runtime, user_id: str) -> list[str]:
+    row = rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (user_id,)).fetchone()
+    if row is None:
+        raise ControlError(f"The user '{user_id}' is not a known user.", spec_ids=("IC-1",))
+    return list(json.loads(row["roles"]))
+
+
+def _request_ids(rt: Runtime, application_id: str) -> list[str]:
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    return [row["id"] for row in rows.fetchall()]
+
+
+def _fact_value(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
+    fact = rt.store.get(entity, entity_id, attribute)
+    return None if fact is None else fact.value
+
+
+def _loan_amount(rt: Runtime, credit_request_id: str) -> Decimal:
+    """The amount of the latest stage that has a fact (the same order as the AR-15 rule)."""
+    for attribute in _AMOUNT_FACTS:
+        value = _fact_value(rt, "credit_request", credit_request_id, attribute)
+        if value is not None:
+            return Decimal(value)
+    return Decimal(0)
+
+
+def _term_defaults(rt: Runtime, credit_request_id: str) -> dict[str, Any]:
+    """The term fields that the facts give. A field with no fact is absent."""
+    terms: dict[str, Any] = {}
+    amount = _fact_value(rt, "credit_request", credit_request_id, "approved_amount")
+    if amount is None:
+        amount = _fact_value(rt, "credit_request", credit_request_id, "requested_amount")
+    if amount is not None:
+        terms["amount"] = amount
+    for name in ("maturity_date", "first_payment_date", "payment_frequency"):
+        value = _fact_value(rt, "credit_request", credit_request_id, name)
+        if value is not None:
+            terms[name] = value
+    row = rt.conn.execute(
+        "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY id LIMIT 1", (credit_request_id,)
+    ).fetchone()
+    if row is not None:
+        note_rate = _fact_value(rt, "pricing_terms", row["id"], "note_rate")
+        basis = _fact_value(rt, "pricing_terms", row["id"], "accrual_basis")
+        if note_rate is not None:
+            terms["rate"] = note_rate
+        if basis is not None:
+            terms["accrual_basis"] = basis
+    return terms
+
+
+def _overrides(source: Mapping[str, Mapping[str, Any]] | None, request_ids: list[str], name: str) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for credit_request_id, terms in (source or {}).items():
+        if credit_request_id not in request_ids:
+            raise FactError(f"{name}: the credit request '{credit_request_id}' is not in the application.")
+        unknown = sorted(set(terms) - set(FIELDS))
+        if unknown:
+            raise FactError(f"{name}: unknown term fields: {', '.join(unknown)}.")
+        result[credit_request_id] = dict(terms)
+    return result
+
+
+def _exposure(rt: Runtime, application_id: str, amounts: Mapping[str, Decimal]) -> Decimal:
+    """The sum of the loan amounts of the application, or `borrower_total` of the AR-15 determination if larger."""
+    total = Decimal(0)
+    for credit_request_id in _request_ids(rt, application_id):
+        total += amounts.get(credit_request_id, _loan_amount(rt, credit_request_id))
+    found = determinations.current(rt.conn, "AR-15", application_id)
+    if found is not None:
+        with contextlib.suppress(KeyError, InvalidOperation):
+            total = max(total, Decimal(str(found.details["borrower_total"])))
+    return total
+
+
+# -- the gate -------------------------------------------------------------------------------------
+
+
+def _gate_blockers(rt: Runtime, application_id: str, decision: str) -> list[str]:
+    """The blockers of gate G-03, if the gate is registered at call time. This step does not write the gate."""
+    try:
+        module = importlib.import_module("los.workflow.gates")
+    except ModuleNotFoundError as error:
+        if (error.name or "").startswith("los.workflow.gates"):
+            return []
+        raise
+    registry = getattr(module, "GATES", None)
+    entry = registry.get(DECISION_GATE) if isinstance(registry, dict) else None
+    function = entry if callable(entry) else getattr(entry, "function", None)
+    if function is None:
+        return []
+    result = function(rt, application_id, decision=decision)
+    if getattr(result, "passed", True):
+        return []
+    return [str(getattr(b, "text", b)) for b in getattr(result, "blockers", ())] or ["The gate G-03 blocks."]
+
+
+# -- the controls ---------------------------------------------------------------------------------
+
+
+@implements("CD-1")
+def _check_standards(
+    rt: Runtime, standards: list[dict[str, Any]], exceptions: list[dict[str, Any]], exposure: Decimal, rating: int
+) -> None:
+    """Each standard that is not met needs an exception with compensating factors and an approver (CD-1)."""
+    for item in standards:
+        if "standard" not in item or not isinstance(item.get("met"), bool):
+            raise FactError("A standard result needs 'standard' and 'met' (true or false).")
+    for item in standards:
+        if item["met"]:
+            continue
+        name = item["standard"]
+        matching = [e for e in exceptions if e.get("standard") == name]
+        if not any(str(e.get("compensating_factors", "")).strip() and e.get("approved_by") for e in matching):
+            raise ControlError(
+                f"The standard '{name}' is not met. An exception with compensating factors and an approver is needed.",
+                spec_ids=("CD-1",),
+            )
+    for item in exceptions:
+        approver = item.get("approved_by")
+        if approver and _find_delegation(rt, approver, exposure, rating, exceptions=True) is None:
+            raise ControlError(
+                f"The user '{approver}' has no delegated authority to approve an exception at this exposure.",
+                spec_ids=("CD-1", "IC-1"),
+            )
+
+
+def _application_users(rt: Runtime, application_id: str) -> tuple[set[str], set[str]]:
+    """The users that entered the financial facts, and the users that entered the valuation facts."""
+    statements = [
+        row[0]
+        for row in rt.conn.execute(
+            "SELECT id FROM financial_statement WHERE party_id IN "
+            "(SELECT party_id FROM application_party WHERE application_id = ?)",
+            (application_id,),
+        ).fetchall()
+    ]
+    income_lines: list[str] = []
+    for statement_id in statements:
+        rows = rt.conn.execute("SELECT id FROM income_line WHERE financial_statement_id = ?", (statement_id,))
+        income_lines.extend(row[0] for row in rows.fetchall())
+    valuations = [
+        row[0]
+        for row in rt.conn.execute(
+            "SELECT id FROM valuation WHERE collateral_id IN (SELECT collateral_id FROM collateral_link WHERE "
+            "credit_request_id IN (SELECT id FROM credit_request WHERE application_id = ?))",
+            (application_id,),
+        ).fetchall()
+    ]
+    financial = who_entered(rt, "financial_statement", statements) | who_entered(rt, "income_line", income_lines)
+    return financial, who_entered(rt, "valuation", valuations)
+
+
+@implements("IC-2", "CD-2", "200")
+def _check_separation(rt: Runtime, application_id: str, decider: str) -> None:
+    financial, valuation = _application_users(rt, application_id)
+    check_duty_pair(rt, application_id, ENTER_FACTS_VS_APPROVE, financial, decider)
+    check_duty_pair(rt, application_id, ORDER_VALUATION_VS_DECIDE, valuation, decider)
+
+
+def _find_delegation(
+    rt: Runtime, user_id: str, exposure: Decimal, rating: int, *, exceptions: bool
+) -> dict[str, Any] | None:
+    """The delegation row of a role of the user that holds the exposure, the rating and the exception status."""
+    roles = _roles_of(rt, user_id)
+    today = rt.clock.now().date().isoformat()
+    rows = rt.conn.execute("SELECT * FROM delegation").fetchall()
+    fitting = [
+        dict(row)
+        for row in rows
+        if row["role"] in roles
+        and row["user_id"] in ("", user_id)
+        and (not row["effective_from"] or row["effective_from"] <= today)
+        and (not row["effective_to"] or today <= row["effective_to"])
+        and Decimal(row["max_exposure"]) >= exposure
+        and row["weakest_risk_rating"] >= rating
+        and (row["can_approve_exceptions"] == 1 or not exceptions)
+    ]
+    if not fitting:
+        return None
+    return min(fitting, key=lambda r: (Decimal(r["max_exposure"]), r["delegation_id"]))
+
+
+@implements("IC-1", "199")
+def _authority(rt: Runtime, decider: str, exposure: Decimal, rating: int, has_exceptions: bool) -> dict[str, Any]:
+    row = _find_delegation(rt, decider, exposure, rating, exceptions=has_exceptions)
+    if row is None:
+        raise ControlError(
+            f"The user '{decider}' has no delegated authority for the exposure {exposure}, "
+            f"the risk rating {rating} and {'with' if has_exceptions else 'no'} exceptions.",
+            spec_ids=("IC-1", "199"),
+        )
+    return row
+
+
+# -- the decision ---------------------------------------------------------------------------------
+
+
+def _reasons(rt: Runtime, reasons: Iterable[str]) -> list[dict[str, Any]]:
+    ranked = list(reasons)
+    for code in ranked:
+        if not rt.catalog.has_code(DENIAL_REASON_SET, code):
+            raise FactError(f"'{code}' is not a code of the code set {DENIAL_REASON_SET}.")
+    if len(set(ranked)) != len(ranked):
+        raise FactError("A reason can be named only once.")
+    return [{"rank": rank, "code": code} for rank, code in enumerate(ranked, start=1)]
+
+
+def _approved_terms(
+    rt: Runtime, request_ids: list[str], overrides: Mapping[str, Mapping[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """The term set of each credit request: the facts, then the overrides. A missing field is an error."""
+    result: dict[str, dict[str, Any]] = {}
+    for credit_request_id in request_ids:
+        terms = {**_term_defaults(rt, credit_request_id), **overrides.get(credit_request_id, {})}
+        missing = [f for f in FIELDS if terms.get(f) in (None, "")]
+        if missing:
+            raise FactError(f"The approved terms of '{credit_request_id}' miss: {', '.join(missing)}.")
+        result[credit_request_id] = terms
+    return result
+
+
+@implements("CD-1", "IC-1", "199")
+def record_decision(
+    rt: Runtime,
+    application_id: str,
+    decision: str,
+    *,
+    by: str,
+    risk_rating: int,
+    adverse_reasons: Iterable[str] = (),
+    standards: Iterable[Mapping[str, Any]] = (),
+    exceptions: Iterable[Mapping[str, Any]] = (),
+    counteroffer_terms: Mapping[str, Mapping[str, Any]] | None = None,
+    counteroffer_expires_at: date | None = None,
+    applicant_requested_lower_amount: bool = False,
+    approved_terms: Mapping[str, Mapping[str, Any]] | None = None,
+) -> str:
+    """Record a credit decision. Return the `decision_id`. Every check runs before the first write.
+
+    Order: the gate G-03 (when registered), CD-1, IC-2, IC-1, the reasons, then the writes: the
+    `credit_decision` facts, the approved terms, the event EV-10 and the transition.
+    `approved_terms` adds term fields that the facts do not give (for example `payment_amount`).
+    """
+    if rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
+        raise WorkflowError(f"The application '{application_id}' does not exist.")
+    if not by:
+        raise ControlError("Say who decided (by).", spec_ids=("IC-1",))
+    if isinstance(risk_rating, bool) or risk_rating not in RATING_RANGE:
+        raise FactError(f"The risk rating must be an integer from {RATING_RANGE.start} to {RATING_RANGE.stop - 1}.")
+    state = state_for_decision(decision, applicant_requested_lower_amount, rt=rt)
+    status = status_of(rt, application_id)
+    if state not in allowed_next(status):
+        raise WorkflowError(f"The state '{status}' does not go to '{state}'.")
+    request_ids = _request_ids(rt, application_id)
+    standard_list = [dict(s) for s in standards]
+    exception_list = [dict(e) for e in exceptions]
+    counter = _overrides(counteroffer_terms, request_ids, "counteroffer_terms")
+    approved = _overrides(approved_terms, request_ids, "approved_terms")
+
+    # (1) the decision gate
+    blockers = _gate_blockers(rt, application_id, decision)
+    if blockers:
+        raise ControlError(f"The decision gate {DECISION_GATE} blocks: {'; '.join(blockers)}", spec_ids=("G-03",))
+
+    # the amounts that this decision sets
+    overrides = {**approved, **counter} if state == "approved" else {}
+    overrides = {k: v for k, v in overrides.items() if "amount" in v}
+    amounts = {k: money(v["amount"]) for k, v in overrides.items()}
+    exposure = _exposure(rt, application_id, amounts)
+
+    # (2) CD-1, (3) IC-2, (4) IC-1
+    _check_standards(rt, standard_list, exception_list, exposure, risk_rating)
+    _check_separation(rt, application_id, by)
+    basis = _authority(rt, by, exposure, risk_rating, bool(exception_list))
+
+    # (5) the reasons and the counteroffer
+    reasons: list[dict[str, Any]] = []
+    if state in ADVERSE_STATES:
+        reasons = _reasons(rt, adverse_reasons)
+        if not reasons:
+            raise ControlError("A denial or a counteroffer needs one or more reasons.", spec_ids=("022",))
+    if state == "counter_offered" and (not counter or counteroffer_expires_at is None):
+        raise FactError("A counteroffer needs terms and an expiry date.")
+    terms_by_request: dict[str, dict[str, Any]] = {}
+    if state == "approved":
+        terms_by_request = _approved_terms(rt, request_ids, {**approved, **counter})
+
+    # (6) the credit_decision entity and its facts
+    decision_id = new_id()
+    now = rt.clock.now()
+    rt.conn.execute(
+        "INSERT INTO credit_decision (id, application_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+        (decision_id, application_id, now.isoformat(), by),
+    )
+
+    def put(attribute: str, value: Any) -> None:
+        rt.store.set("credit_decision", decision_id, attribute, value, source=DECISION_SOURCE, collected_by=by)
+
+    put("decision", decision)
+    put("decided_at", now)
+    put("decided_by", [by])
+    put("authority_basis", basis["delegation_id"])
+    if str(risk_rating) in {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}:
+        put("risk_rating", str(risk_rating))
+    if standard_list:
+        put("underwriting_standard_results", standard_list)
+    if exception_list:
+        put("exceptions", exception_list)
+    if reasons:
+        put("adverse_reasons", reasons)
+    if state == "counter_offered":
+        put("counteroffer_terms", counter)
+        put("counteroffer_expires_at", counteroffer_expires_at)
+
+    # approved terms
+    for credit_request_id, terms in terms_by_request.items():
+        record_terms(rt, credit_request_id, "approved", terms, by=by)
+        rt.store.set(
+            "credit_request",
+            credit_request_id,
+            "approved_amount",
+            terms["amount"],
+            source=DECISION_SOURCE,
+            collected_by=by,
+            change_reason=f"approved by the credit decision {decision_id}",
+        )
+
+    # (7) EV-10 and (8) the transition
+    record_event(
+        rt,
+        application_id,
+        DECISION_EVENT,
+        by=by,
+        occurred_at=now,
+        payload={
+            "decision_id": decision_id,
+            "decision": decision,
+            "state": state,
+            "risk_rating": risk_rating,
+            "exposure": format(exposure, "f"),
+            "authority_basis": basis["delegation_id"],
+            "exceptions": bool(exception_list),
+        },
+    )
+    transition(rt, application_id, state, by=by, reason=f"credit decision {decision_id}: {decision}")
+    return decision_id
+
+
+@implements("IC-1", "199")
+def decisions_without_delegation(rt: Runtime) -> list[str]:
+    """The IDs of the decisions with no valid delegation row. The IC-1 test query: zero rows is the goal.
+
+    A decision is listed when it has no `authority_basis`, the row does not exist, the row is not a row of
+    a role of the decider, or the exposure or the risk rating of the event EV-10 is outside the row.
+    """
+    problems: list[str] = []
+    rows = rt.conn.execute("SELECT id, application_id FROM credit_decision ORDER BY id").fetchall()
+    for row in rows:
+        decision_id = row["id"]
+        basis = _fact_value(rt, "credit_decision", decision_id, "authority_basis")
+        deciders = _fact_value(rt, "credit_decision", decision_id, "decided_by") or []
+        delegation = (
+            rt.conn.execute("SELECT * FROM delegation WHERE delegation_id = ?", (basis,)).fetchone() if basis else None
+        )
+        event = next(
+            (
+                e
+                for e in events_of(rt, row["application_id"], DECISION_EVENT)
+                if e.payload.get("decision_id") == decision_id
+            ),
+            None,
+        )
+        if delegation is None or event is None or not deciders:
+            problems.append(decision_id)
+            continue
+        user = deciders[0]
+        roles = json.loads(
+            (rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (user,)).fetchone() or {"roles": "[]"})[
+                "roles"
+            ]
+        )
+        within = (
+            delegation["role"] in roles
+            and delegation["user_id"] in ("", user)
+            and Decimal(delegation["max_exposure"]) >= Decimal(event.payload["exposure"])
+            and delegation["weakest_risk_rating"] >= int(event.payload["risk_rating"])
+            and (delegation["can_approve_exceptions"] == 1 or not event.payload.get("exceptions"))
+        )
+        if not within:
+            problems.append(decision_id)
+    return problems
