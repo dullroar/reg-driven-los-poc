@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Determinations{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block content %}
+<h1>Determinations of application {{ application_id }}</h1>
+<p><a href="/applications/{{ application_id }}">Back to the application</a></p>
+<form method="post" action="/applications/{{ application_id }}/determinations/run" class="inline">
+  <button type="submit">Run the rules again</button>
+</form>
+<table>
+  <thead><tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Rationale</th></tr></thead>
+  <tbody>
+  {% for d in items %}
+  <tr><td><a href="/applications/{{ application_id }}/determinations/{{ d.determination_id }}">{{ d.rule_id }}</a></td>
+    <td>{{ d.subject_entity }} {{ d.subject_id }}</td><td>{{ d.effective_outcome }}</td><td>{{ d.rationale }}</td></tr>
+  {% else %}<tr><td colspan="4">No determination yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

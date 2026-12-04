@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Charge a fee{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block content %}
+<h1>Charge a fee on application {{ application_id }}</h1>
+<p><a href="/applications/{{ application_id }}">Back to the application</a></p>
+<form method="post" action="/applications/{{ application_id }}/fees" class="stack">
+  <label for="credit_request_id">Credit request</label>
+  <select id="credit_request_id" name="credit_request_id">
+    {% for cr in requests %}<option value="{{ cr.credit_request_id }}"{% if posted.credit_request_id == cr.credit_request_id %} selected{% endif %}>{{ cr.credit_request_id }}</option>{% endfor %}
+  </select>
+  <label for="fee_type">Fee type</label>
+  <select id="fee_type" name="fee_type">
+    {% for code, text in fee_types %}<option value="{{ code }}"{% if posted.fee_type == code %} selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+  <label for="amount">Amount</label>
+  <input type="text" id="amount" name="amount" inputmode="decimal" value="{{ posted.amount or '' }}" required>
+  <button type="submit">Charge the fee</button>
+</form>
+{% endblock %}

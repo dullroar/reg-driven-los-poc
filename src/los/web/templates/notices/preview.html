@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Preview of {{ notice_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block content %}
+<h1>Preview of {{ notice_id }}</h1>
+<p><a href="/applications/{{ application_id }}/notices">Back to the notices</a>. Nothing is stored by this preview.</p>
+{% if preview %}
+<p>Template version: {{ preview.template_version }}</p>
+<pre class="notice-text">{{ preview.text }}</pre>
+{% endif %}
+{% endblock %}

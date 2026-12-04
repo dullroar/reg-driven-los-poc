@@ -1,0 +1,6 @@
+.determinations .rationale { max-width: 32rem; }
+.panel-links { display: flex; flex-wrap: wrap; gap: 1rem; margin: .5rem 0; }
+.override-pair { display: flex; flex-direction: column; gap: .15rem; }
+pre.notice-text { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); padding: .75rem; }
+form.stack { display: grid; gap: .5rem; max-width: 28rem; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }

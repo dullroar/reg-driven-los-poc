@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block content %}
+<h1>Tasks of application {{ application_id }}</h1>
+<p><a href="/applications/{{ application_id }}">Back to the application</a>
+ · <a href="?status=open">Open</a> · <a href="?status=done">Done</a> · <a href="?status=all">All</a></p>
+<table>
+  <thead><tr><th>Task</th><th>Spec</th><th>Due</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for t in items %}
+  <tr><td>{{ t.title }}</td><td>{% if t.spec_id %}<span class="badge">{{ t.spec_id }}</span>{% endif %}</td>
+    <td>{{ t.due_at or "" }}</td><td>{{ t.status }}</td>
+    <td>{% if t.status == "open" %}
+      <form method="post" action="/applications/{{ application_id }}/tasks/{{ t.task_id }}/close" class="inline"><button type="submit">Close</button></form>
+    {% endif %}</td></tr>
+  {% else %}<tr><td colspan="5">No task.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

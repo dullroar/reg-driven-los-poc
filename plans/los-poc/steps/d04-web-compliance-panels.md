@@ -1,6 +1,6 @@
 ---
 id: d04-web-compliance-panels
-status: pending
+status: done
 depends_on: [d03-web-application, h04-api-compliance]
 touches:
   - src/los/web/routes/compliance.py
@@ -19,7 +19,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/web/test_compliance.py tests/web/test_notices.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate passed 2026-12-04"
 ---
 
 # Write the compliance panels: determinations, deadlines, events, notices
@@ -62,7 +62,14 @@ These panels show what the regulations decided about an application and why: eac
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: the `gate` command of this file. Result on 2026-12-04: 11 step tests pass, `dev.py check` passes (1484 tests), `check_api_parity.py` reports 0 problems.
+
+Decisions for later steps:
+
+- `compliance.py` exports `PANELS` (`20_determinations.html`, `30_deadlines.html`). The determinations panel links to the pages for events, tasks, notices and fees.
+- Routes: `/applications/{id}/determinations` (list, `run`), `.../determinations/{did}` (detail), `.../override`, `.../overrides/{oid}/approve`, `/applications/{id}/events`, `/tasks`, `/tasks/{tid}/close`, `/fees`; in `notices.py`: `/applications/{id}/notices`, `.../notices/{nid}/preview`, `.../send`, `/communications/{cid}`, `.../receipt`.
+- A refused act shows the same page with the status and `error` (message, fields, blockers). No new operation was needed: `extra_d04.py` is not created.
+- The panels use only classes of `los.css`. Pages of this step load `compliance.css`.
 
 ## Resume notes
 
