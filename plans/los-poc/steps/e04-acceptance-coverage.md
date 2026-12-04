@@ -1,6 +1,6 @@
 ---
 id: e04-acceptance-coverage
-status: pending
+status: done
 depends_on: [e00-wave-acceptance]
 touches:
   - tests/acceptance/test_at_06.py
@@ -45,9 +45,9 @@ gate: python3 scripts/dev.py test tests/acceptance/test_at_06.py tests/acceptanc
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/acceptance.json --step e04-acceptance-coverage && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T23:00:18Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Acceptance tests of coverage, HPML and re-evaluation
