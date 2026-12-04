@@ -1,6 +1,6 @@
 ---
 id: b06-ar06-reg-b-notice-regime
-status: pending
+status: done
 depends_on: [b00-wave-rules]
 touches:
   - src/los/rules/ar06_reg_b_notice_regime.py
@@ -13,9 +13,9 @@ gate: python3 scripts/dev.py check && python3 scripts/trace.py require AR-06 && 
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/rules.json --step b06-ar06-reg-b-notice-regime && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:55:02Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # AR-06: Regulation B notice regime
@@ -62,7 +62,8 @@ One applicability rule of specification section 5: a pure function and its tests
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say if the batch draft passed as it was, was repaired, or was replaced.
+Gate (`python3 scripts/dev.py check && python3 scripts/trace.py require AR-06 && python3 scripts/check_rule_reads.py ...`): passed on 2026-12-04, 313 tests.
+The batch draft was repaired: one line was too long. The issue file `b06-ar06-reg-b-notice-regime-mixed-application.md` was added. No borrower party gives `indeterminate`.
 
 ## Resume notes
 
