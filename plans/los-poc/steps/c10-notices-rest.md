@@ -1,6 +1,6 @@
 ---
 id: c10-notices-rest
-status: pending
+status: done
 depends_on: [c09-notices-core, c01-calc]
 touches:
   - src/los/notices/content.py
@@ -18,9 +18,9 @@ touches:
   - docs/spec/issues/c10-notices-rest-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require N-04 N-05 N-06 N-07 N-08 N-09 N-10 N-11
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:09:57Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Add the notices N-04 to N-11
