@@ -1,0 +1,7 @@
+form.stack { display: grid; gap: .5rem; max-width: 28rem; }
+.panel-links { display: flex; flex-wrap: wrap; gap: 1rem; margin: .5rem 0; }
+.table-wrap { overflow-x: auto; }
+pre.code { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); padding: .5rem; }
+.notice { border-left: 4px solid var(--line); padding: .25rem .75rem; margin: .5rem 0; }
+.spec-text { max-width: 60rem; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }

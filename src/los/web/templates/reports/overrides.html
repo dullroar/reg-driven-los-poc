@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Overrides and exceptions{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Overrides and underwriting exceptions</h1>
+{% include "reports/period.html" %}
+<table>
+  <thead><tr><th>Date</th><th>Kind</th><th>Subject</th><th>Details</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+  <tr><td>{{ i.date }}</td><td>{{ i.kind }}</td><td>{{ i.subject }}</td>
+    <td>{% for key, value in i.details.items() %}{{ key }}: {{ value }}{% if not loop.last %}; {% endif %}{% endfor %}</td></tr>
+  {% else %}<tr><td colspan="4">No item in this period.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

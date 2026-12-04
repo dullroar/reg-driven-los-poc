@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Institution decisions{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<p class="notice">{{ notice }}</p>
+<h1>Institution decisions</h1>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>ID</th><th>Question</th><th>Decision</th><th>Value</th><th>Basis</th><th>Confidence</th><th>Sources</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+  <tr id="{{ i.id }}"><td>{{ i.id }}</td><td>{{ i.question }}</td><td>{{ i.decision }}</td><td>{{ i.value }}{% if i.unit %} {{ i.unit }}{% endif %}</td>
+    <td>{{ i.basis }}</td><td>{{ i.confidence }}</td>
+    <td>{% for s in i.sources %}{% if s.url.startswith("https://") or s.url.startswith("http://") %}<a href="{{ s.url }}" rel="noopener noreferrer">{{ s.name or s.url }}</a>{% else %}{{ s.name or s.url }}{% endif %}{% if s.accessed_on %} (accessed {{ s.accessed_on }}){% endif %}<br>{% endfor %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
