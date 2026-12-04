@@ -1,6 +1,6 @@
 ---
 id: a07-params
-status: pending
+status: done
 depends_on: [a03-institution, a04-db]
 touches:
   - src/los/params.py
@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/a07-params-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require IC-7
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:45:55Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the effective-dated parameters with dual approval of changes
