@@ -1,6 +1,6 @@
 ---
 id: c12-gates-decision
-status: blocked
+status: pending
 depends_on: [c08-decision, c09-notices-core, c04-deadlines-engine]
 touches:
   - src/los/workflow/gates/__init__.py
@@ -8,6 +8,7 @@ touches:
   - src/los/workflow/fees.py
   - tests/workflow/test_gates_g01_g04.py
   - tests/workflow/test_fees.py
+  - tests/workflow/test_decision.py
   - data/reference/attributes.d/c12-gates-decision.csv
   - docs/spec/issues/c12-gates-decision-*.md
 lane: none
@@ -58,4 +59,8 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-04. Four attempts blocked here, for a cause outside the worker. `record_decision` of `c08` (`src/los/workflow/decision.py`, `_gate_blockers`) calls G-03 as soon as the gate is registered. When this step registers G-03, 11 tests in `tests/workflow/test_decision.py` fail, because their fixture has no AR-10, AR-11, AR-12 determinations, no verified identity and no red flag disposition (for example "The decision gate G-03 blocks: The determination AR-10 of 'APP1' is not on file").
+
+What changed: `tests/workflow/test_decision.py` is now in `touches`. Change only the setup (fixtures and helpers) of that file so the application satisfies G-03: insert the determinations, the identity verification and the alert status that G-03 reads. Do not remove a test, do not remove or weaken an assertion, and do not change `src/los/workflow/decision.py`. Add one test there that a decision on an application that G-03 blocks raises `ControlError` with the G-03 blocker text.
+
+A partial implementation from the earlier attempts is at the tag `keep/c12-partial` (commit b536e65): the gate frame, G-01 to G-04 and `impose_fee`. Read it with `git show keep/c12-partial --stat` and `git show keep/c12-partial:<path>`, and reuse what is correct.
