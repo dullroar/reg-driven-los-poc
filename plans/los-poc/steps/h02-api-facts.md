@@ -1,6 +1,6 @@
 ---
 id: h02-api-facts
-status: pending
+status: done
 depends_on: [h01-api-core, c16-services-intake]
 touches:
   - src/los/operations/catalog.py
@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/h02-api-facts-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_catalog.py tests/api/test_facts.py tests/api/test_why.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require catalog.entities catalog.entity catalog.code_set facts.get facts.record facts.history why.attribute
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:03:23Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for the catalog, the facts and the reason for each field
