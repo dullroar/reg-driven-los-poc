@@ -76,13 +76,14 @@ def context(
         ("credit_request", "CR1"): credit_request,
     }
     source_ids = []
-    for number, (rank, sale, rental) in enumerate(sources, start=1):
+    for number, (rank, sale, rental, *future_income) in enumerate(sources, start=1):
         source_id = f"RS{number}"
         source_ids.append(source_id)
         facts[("repayment_source", source_id)] = {
             "rank": rank,
             "depends_on_collateral_sale": sale,
             "depends_on_real_estate_rental": rental,
+            "depends_on_future_income_of_property": future_income[0] if future_income else "N",
         }
 
     outcomes = {}
@@ -106,6 +107,19 @@ def context(
 
 def run(ctx):
     return evaluate("AR-13", ctx, "CL1")
+
+
+@pytest.mark.parametrize(("required", "outcome"), [(True, "appraisal_certified"), (None, "indeterminate")])
+def test_lien_not_required_exemption_requires_evidence(required, outcome):
+    link = {"appraisal_exemption_claimed": "lien_not_required_other_reasons"}
+    if required is not None:
+        link["statutorily_required_lien"] = required
+    assert run(context(value="1500000.00", link_facts=link)).outcome == outcome
+
+
+def test_future_property_income_requires_documentation():
+    result = run(context(value="600000.00", sources=((1, "N", "N", "Y"),)))
+    assert result.details["income_capacity_documentation_required"] is True
 
 
 # (1) Transaction value thresholds of 12 CFR 614.4260(b).
@@ -228,7 +242,8 @@ def test_an_abundance_of_caution_claim_with_the_flag_false_gives_no_exemption():
 
 @pytest.mark.parametrize("basis", ["lien_not_required_other_reasons", "subsequent_transaction", "us_agency_guaranteed"])
 def test_another_claimed_exemption_needs_only_a_valuation(basis):
-    result = run(context(value="1500000.00", link_facts={"appraisal_exemption_claimed": basis}))
+    link = {"appraisal_exemption_claimed": basis, "statutorily_required_lien": False}
+    result = run(context(value="1500000.00", link_facts=link))
     assert result.outcome == "valuation"
     assert result.details["exemption_basis"] == basis
 

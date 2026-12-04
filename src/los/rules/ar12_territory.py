@@ -63,7 +63,9 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
             return _no_address(party_id)
         operations = [headquarters]
 
-    operations_counties = sorted(set(operations))
+    # A property named in a use of proceeds is financed, not just pledged
+    # (f02-review-rules-fca-financed-location).
+    operations_counties = sorted(set(operations) | _financed_property_counties(ctx, application_id))
     outside_counties = [county for county in operations_counties if county not in chartered]
 
     if not outside_counties:
@@ -123,6 +125,16 @@ def _principal_applicant(ctx: RuleContext, application_id: str) -> str | None:
         if ctx.fact("application_party", link_id, "role") in PRINCIPAL_ROLES:
             return ctx.parent("application_party", link_id, "party")
     return None
+
+
+def _financed_property_counties(ctx: RuleContext, application_id: str) -> set[str]:
+    counties: set[str] = set()
+    for request_id in ctx.children("application", application_id, "credit_request"):
+        for allocation_id in ctx.children("credit_request", request_id, "purpose_allocation"):
+            property_id = ctx.fact("purpose_allocation", allocation_id, "property_improved_or_acquired", default=None)
+            if property_id:
+                counties.add(ctx.fact("collateral", property_id, "county_fips"))
+    return counties
 
 
 def _addresses_by_type(ctx: RuleContext, party_id: str) -> dict[str, list[str]]:

@@ -56,11 +56,9 @@ REAL_ESTATE_TYPES = {
     "unimproved_land",
 }
 
-# These numbers are part of the definition of the 1-4 family exclusion in 12 CFR 628.2, not adjustable
-# thresholds. The step file fixes the list of parameters, so they stay here (see the notes of the draft).
+# These unit counts identify the 1-4 family property type.
 MIN_RESIDENTIAL_UNITS = 1
 MAX_RESIDENTIAL_UNITS = 4
-DWELLING_SHARE_MINIMUM = Decimal("0.5")
 
 LAND_DEVELOPMENT_USES = {"construct_farm_improvements", "develop_land"}
 
@@ -195,6 +193,9 @@ def _repayment_depends_on_property(ctx: RuleContext, credit_request_id: str) -> 
             "depends_on_future_income_of_property": ctx.fact(
                 "repayment_source", source_id, "depends_on_future_income_of_property", default=None
             ),
+            "depends_on_real_estate_rental": ctx.fact(
+                "repayment_source", source_id, "depends_on_real_estate_rental", default=None
+            ),
         }
         for attribute, value in flags.items():
             if value == "Y":
@@ -215,45 +216,60 @@ def _uses_of_proceeds(ctx: RuleContext, credit_request_id: str) -> list[str | No
 
 
 def _one_to_four_family(ctx: RuleContext, credit_request_id: str, collateral_ids: list[str]) -> bool:
+    uses = _uses_of_proceeds(ctx, credit_request_id)
+    if uses and set(uses) <= {"develop_land", "closing_costs"}:
+        return False
     has_small_residential = False
+    missing_units = None
     for collateral_id in collateral_ids:
         units = ctx.fact("collateral", collateral_id, "residential_units", default=None)
+        if units is None:
+            missing_units = missing_units or MissingFact("collateral", collateral_id, "residential_units")
+            continue
         if units is not None and MIN_RESIDENTIAL_UNITS <= units <= MAX_RESIDENTIAL_UNITS:
             has_small_residential = True
             break
     if not has_small_residential:
+        if missing_units is not None:
+            raise missing_units
         return False
-    share = ctx.fact("credit_request", credit_request_id, "dwelling_share_of_collateral_value", default=None)
-    if share is None or share < DWELLING_SHARE_MINIMUM:
+    share = ctx.fact("credit_request", credit_request_id, "dwelling_share_of_collateral_value")
+    if share * 100 < ctx.param("hvcre_dwelling_share_min_pct"):
         return False
-    # A loan that only improves land does not qualify. A known use other than land development is needed.
-    known_uses = {use for use in _uses_of_proceeds(ctx, credit_request_id) if use is not None}
-    return bool(known_uses - {"develop_land"})
+    if set(uses) - {None, "develop_land", "closing_costs"}:
+        return True
+    raise MissingFact("credit_request", credit_request_id, "use_of_proceeds")
 
 
 def _agricultural_land(ctx: RuleContext, credit_request_id: str, collateral_ids: list[str]) -> bool:
     # An undecided AR-01 does not claim the exclusion. That is the more restrictive reading.
     if ctx.outcome("AR-01", credit_request_id).outcome != "agricultural":
         return False
-    if not any(
-        ctx.fact("collateral", collateral_id, "agricultural_land", default=None) == "Y"
-        for collateral_id in collateral_ids
-    ):
-        return False
     uses = _uses_of_proceeds(ctx, credit_request_id)
-    # An allocation with no known use could be land development, so it does not claim the exclusion.
-    if not uses or None in uses:
+    if set(uses) & LAND_DEVELOPMENT_USES or not _any_collateral_yes(ctx, collateral_ids, "agricultural_land"):
         return False
-    return not (set(uses) & LAND_DEVELOPMENT_USES)
+    if not uses or None in uses:
+        raise MissingFact("credit_request", credit_request_id, "use_of_proceeds")
+    return True
 
 
 def _existing_income_producing(ctx: RuleContext, credit_request_id: str, collateral_ids: list[str]) -> bool:
-    if not any(
-        ctx.fact("collateral", collateral_id, "income_producing", default=None) == "Y"
-        for collateral_id in collateral_ids
-    ):
-        return False
-    return ctx.fact("credit_request", credit_request_id, "cash_flow_supports_permanent_financing", default=None) == "Y"
+    return _any_collateral_yes(ctx, collateral_ids, "income_producing") and (
+        ctx.fact("credit_request", credit_request_id, "cash_flow_supports_permanent_financing") == "Y"
+    )
+
+
+def _any_collateral_yes(ctx: RuleContext, collateral_ids: list[str], attribute: str) -> bool:
+    missing = None
+    for collateral_id in collateral_ids:
+        value = ctx.fact("collateral", collateral_id, attribute, default=None)  # check_rule_reads: ignore (flag)
+        if value == "Y":
+            return True
+        if value != "N" and missing is None:
+            missing = MissingFact("collateral", collateral_id, attribute)
+    if missing is not None:
+        raise missing
+    return False
 
 
 @implements("040", "146")
@@ -267,13 +283,22 @@ def _contributed_capital_pct(ctx: RuleContext, credit_request_id: str) -> Decima
 
 
 def _contributed_capital_exclusion(ctx: RuleContext, credit_request_id: str, capital_pct: Decimal | None) -> bool:
-    if ctx.fact("credit_request", credit_request_id, "ltv_within_supervisory_limit", default=None) != "Y":
+    if ctx.fact("credit_request", credit_request_id, "ltv_within_supervisory_limit", default=None) == "N":
         return False
-    if capital_pct is None or capital_pct < ctx.param("hvcre_contributed_capital_pct"):
+    if capital_pct is not None and capital_pct < ctx.param("hvcre_contributed_capital_pct"):
         return False
-    if ctx.fact("credit_request", credit_request_id, "contribution_before_first_advance", default=None) != "Y":
+    timing = ctx.fact("credit_request", credit_request_id, "contribution_before_first_advance", default=None)
+    retention = ctx.fact("credit_request", credit_request_id, "capital_retention_required_by_contract", default=None)
+    if timing == "N" or retention == "N":
         return False
-    return ctx.fact("credit_request", credit_request_id, "capital_retention_required_by_contract", default=None) == "Y"
+    if capital_pct is None:
+        ctx.fact("credit_request", credit_request_id, "borrower_contributed_capital")
+        raise MissingFact("credit_request", credit_request_id, "as_completed_value")
+    return (
+        ctx.fact("credit_request", credit_request_id, "ltv_within_supervisory_limit") == "Y"
+        and ctx.fact("credit_request", credit_request_id, "contribution_before_first_advance") == "Y"
+        and ctx.fact("credit_request", credit_request_id, "capital_retention_required_by_contract") == "Y"
+    )
 
 
 def _details(

@@ -1,2 +1,2 @@
-id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,owns_agricultural_land,produces_agricultural_products,furnishes_farm_related_services,other_fcs_rural_home_loan
-s09-party-1,individual,Casey Ridgewood,000-00-0009,ssn,1992-01-30,us_citizen,N,N,N,N
+id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,owns_agricultural_land,produces_agricultural_products,furnishes_farm_related_services,other_fcs_rural_home_loan,existing_exposure
+s09-party-1,individual,Casey Ridgewood,000-00-0009,ssn,1992-01-30,us_citizen,N,N,N,N,0.00

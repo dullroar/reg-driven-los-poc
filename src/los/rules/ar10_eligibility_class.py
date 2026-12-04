@@ -33,6 +33,7 @@ PROCESSING_MARKETING = "processing_marketing"
 FARM_RELATED_SERVICE = "farm_related_service"
 RURAL_HOME = "rural_home"
 INELIGIBLE = "ineligible"
+# AR-10 has no similar entity test (f02-review-rules-fca-similar-entity).
 OUTCOMES = (FARMER_RANCHER_AQUATIC, PROCESSING_MARKETING, FARM_RELATED_SERVICE, RURAL_HOME, INELIGIBLE, INDETERMINATE)
 
 PATH_OWNS_LAND = "owns_agricultural_land"
@@ -220,12 +221,10 @@ def _rural_home_collateral(ctx: RuleContext, application_id: str) -> str | None:
     """
     first_missing: MissingFact | None = None
     for collateral_id in _collateral_of(ctx, application_id):
-        # An absent unit count means that no dwelling is recorded on this collateral.
-        # Two or more units is not a single-family dwelling.
-        if ctx.fact("collateral", collateral_id, "residential_units", default=0) != 1:
-            continue
         try:
-            if _dwelling_qualifies(ctx, collateral_id):
+            if ctx.fact("collateral", collateral_id, "residential_units") == 1 and _dwelling_qualifies(
+                ctx, collateral_id
+            ):
                 return collateral_id
         except MissingFact as missing:
             first_missing = first_missing or missing

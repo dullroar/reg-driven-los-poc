@@ -22,6 +22,7 @@ PARAMS = {
     "hvcre_small_loan_exclusion": Decimal("500000.00"),
     "hvcre_contributed_capital_pct": Decimal("15"),
     "hvcre_risk_weight_pct": Decimal("150"),
+    "hvcre_dwelling_share_min_pct": Decimal("50"),
 }
 
 CREDIT_REQUEST = {
@@ -48,6 +49,7 @@ REPAYMENT_SOURCE = {
     "depends_on_collateral_sale": "Y",
     "depends_on_refinancing": "N",
     "depends_on_future_income_of_property": "Y",
+    "depends_on_real_estate_rental": "N",
 }
 
 
@@ -140,6 +142,37 @@ EXISTING_INCOME_PRODUCING = {
     "credit_request": {"cash_flow_supports_permanent_financing": "Y"},
 }
 CONTRIBUTED_CAPITAL = {"credit_request": {"borrower_contributed_capital": Decimal("600000.00")}}
+
+
+def test_rental_alone_is_dependence_on_future_property_income():
+    result = run(
+        sources=[
+            {
+                "depends_on_collateral_sale": "N",
+                "depends_on_refinancing": "N",
+                "depends_on_future_income_of_property": "N",
+                "depends_on_real_estate_rental": "Y",
+            }
+        ]
+    )
+    assert result.outcome == "hvcre"
+
+
+def test_unknown_ltv_with_enough_contributed_capital_is_indeterminate():
+    result = run(credit_request={**CONTRIBUTED_CAPITAL["credit_request"], "ltv_within_supervisory_limit": "Unknown"})
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:ltv_within_supervisory_limit" in result.missing_facts
+
+
+def test_residential_dwelling_share_parameter_is_used_and_traced():
+    ctx = context(**ONE_TO_FOUR_FAMILY, params={"hvcre_dwelling_share_min_pct": Decimal("51")})
+    assert evaluate("AR-19", ctx, "CR1").outcome == "hvcre"
+    assert "hvcre_dwelling_share_min_pct" in ctx.params_read
+
+
+def test_land_improvements_with_only_closing_costs_do_not_get_the_residential_exclusion():
+    result = run(**{**ONE_TO_FOUR_FAMILY, "uses": ("develop_land", "closing_costs")})
+    assert result.outcome == "hvcre"
 
 
 # Acceptance test AT-18 values (the acceptance step owns the AT mark).
@@ -366,9 +399,9 @@ def test_the_dwelling_share_boundary(share, outcome):
     assert run(**changes).outcome == outcome
 
 
-def test_an_absent_dwelling_share_does_not_claim_the_exclusion():
+def test_an_absent_dwelling_share_is_indeterminate():
     changes = {**ONE_TO_FOUR_FAMILY, "credit_request": {"dwelling_share_of_collateral_value": None}}
-    assert run(**changes).outcome == "hvcre"
+    assert run(**changes).outcome == "indeterminate"
 
 
 def test_a_land_improvement_only_loan_does_not_get_the_one_to_four_family_exclusion():
@@ -432,16 +465,25 @@ def test_supporting_cash_flow_without_income_producing_property_is_not_excluded(
 
 
 @pytest.mark.parametrize(
-    "changes",
+    ("changes", "outcome"),
     [
-        {"borrower_contributed_capital": Decimal("599999.99")},
-        {"borrower_contributed_capital": Decimal("600000.00"), "contribution_before_first_advance": "N"},
-        {"borrower_contributed_capital": Decimal("600000.00"), "ltv_within_supervisory_limit": "N"},
-        {"borrower_contributed_capital": Decimal("600000.00"), "ltv_within_supervisory_limit": "Unknown"},
-        {"borrower_contributed_capital": Decimal("600000.00"), "capital_retention_required_by_contract": "N"},
-        {"borrower_contributed_capital": Decimal("600000.00"), "capital_retention_required_by_contract": None},
-        {"borrower_contributed_capital": None},
-        {"borrower_contributed_capital": Decimal("600000.00"), "as_completed_value": None},
+        ({"borrower_contributed_capital": Decimal("599999.99")}, "hvcre"),
+        ({"borrower_contributed_capital": Decimal("600000.00"), "contribution_before_first_advance": "N"}, "hvcre"),
+        ({"borrower_contributed_capital": Decimal("600000.00"), "ltv_within_supervisory_limit": "N"}, "hvcre"),
+        (
+            {"borrower_contributed_capital": Decimal("600000.00"), "ltv_within_supervisory_limit": "Unknown"},
+            "indeterminate",
+        ),
+        (
+            {"borrower_contributed_capital": Decimal("600000.00"), "capital_retention_required_by_contract": "N"},
+            "hvcre",
+        ),
+        (
+            {"borrower_contributed_capital": Decimal("600000.00"), "capital_retention_required_by_contract": None},
+            "indeterminate",
+        ),
+        ({"borrower_contributed_capital": None}, "indeterminate"),
+        ({"borrower_contributed_capital": Decimal("600000.00"), "as_completed_value": None}, "indeterminate"),
     ],
     ids=[
         "599999.99 contributed",
@@ -454,8 +496,8 @@ def test_supporting_cash_flow_without_income_producing_property_is_not_excluded(
         "as-completed value absent",
     ],
 )
-def test_the_capital_exclusion_fails_when_one_condition_fails(changes):
-    assert run(credit_request=changes).outcome == "hvcre"
+def test_the_capital_exclusion_needs_each_condition(changes, outcome):
+    assert run(credit_request=changes).outcome == outcome
 
 
 def test_the_capital_share_is_compared_with_the_parameter():

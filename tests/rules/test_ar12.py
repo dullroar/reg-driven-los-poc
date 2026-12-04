@@ -44,6 +44,7 @@ def context(
     application=None,
     territory=TERRITORY,
     guarantor_addresses=None,
+    financed_county=None,
 ):
     """The usable context. Each keyword changes one thing."""
     facts = {
@@ -57,6 +58,11 @@ def context(
         ("application_party", "AP1", "party"): "P1",
     }
     _add_addresses("P1", "A", addresses, facts, children, parents)
+    if financed_county is not None:
+        children[("application", "APP1", "credit_request")] = ["CR1"]
+        children[("credit_request", "CR1", "purpose_allocation")] = ["PA1"]
+        facts[("purpose_allocation", "PA1")] = {"property_improved_or_acquired": "C1"}
+        facts[("collateral", "C1")] = {"county_fips": financed_county}
     if guarantor_addresses is not None:
         facts[("application_party", "AP2")] = {"role": "guarantor"}
         facts[("party", "P2")] = {"party_kind": "individual"}
@@ -70,6 +76,12 @@ def context(
 
 def run(ctx):
     return evaluate("AR-12", ctx, "APP1")
+
+
+def test_a_financed_property_outside_the_territory_cannot_clear_the_rule():
+    result = run(context(financed_county=OUTSIDE))
+    assert result.outcome == "notice_required"
+    assert result.details["record_on_file"] is False
 
 
 # Row 1: operations wholly within the chartered territory.

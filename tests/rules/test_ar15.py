@@ -5,6 +5,7 @@ thresholds are in percent (15, 10, 50, 25, 50). The facts of a relationship are 
 Amounts in `details` are text. The tests compare them as `Decimal`, so the number of places does not matter.
 """
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -47,7 +48,9 @@ def relation(relationship_id, from_party, to_party, relationship_type, **attribu
     return relationship_id, from_party, to_party, facts
 
 
-def context(exposures, *, relationships=(), requests=("3000000.00",), parties=BORROWER, params=None):
+def context(
+    exposures, *, relationships=(), requests=("3000000.00",), parties=BORROWER, params=None, as_of=date(2027, 3, 1)
+):
     """Application APP1.
 
     exposures:     {party ID: existing exposure as text}
@@ -90,11 +93,34 @@ def context(exposures, *, relationships=(), requests=("3000000.00",), parties=BO
         parents[("credit_request", request_id, "application")] = "APP1"
     children[("application", "APP1", "credit_request")] = request_ids
 
-    return RuleContext.for_test(facts=facts, children=children, parents=parents, params={**PARAMS, **(params or {})})
+    return RuleContext.for_test(
+        as_of=as_of, facts=facts, children=children, parents=parents, params={**PARAMS, **(params or {})}
+    )
 
 
 def run(ctx):
     return evaluate("AR-15", ctx, "APP1")
+
+
+@pytest.mark.parametrize("missing", ["A", "B"])
+def test_missing_exposure_cannot_clear_the_lending_limit(missing):
+    relationship = relation("R1", "A", "B", "owns", ownership_pct="0.60")
+    result = run(context({k: v for k, v in EXPOSURES.items() if k != missing}, relationships=[relationship]))
+    assert result.outcome == "indeterminate"
+    assert f"party:{missing}:existing_exposure" in result.missing_facts
+
+
+def test_an_ended_relationship_does_not_attribute_exposure():
+    relationship = relation("R1", "A", "B", "owns", ownership_pct="0.60", effective_to=date(2027, 2, 28))
+    result = run(context(EXPOSURES, relationships=[relationship], as_of=date(2027, 3, 1)))
+    assert result.details["attributed_party_ids"] == []
+
+
+def test_control_condition_without_voting_share_is_indeterminate():
+    relationship = relation("R1", "A", "B", "owns", ownership_pct="0.30", control_condition_met="Y")
+    result = run(context(EXPOSURES, relationships=[relationship]))
+    assert result.outcome == "indeterminate"
+    assert "party_relationship:R1:voting_pct" in result.missing_facts
 
 
 def amount(result, key):
@@ -179,7 +205,7 @@ def test_controlled_votes_without_a_control_condition_do_not_attribute():
 
 @pytest.mark.parametrize(("share", "attributed"), [("0.49", False), ("0.50", True), ("0.51", True)])
 def test_ownership_at_or_above_the_ownership_parameter_attributes(share, attributed):
-    relationship = relation("R1", "A", "B", "owns", ownership_pct=share)
+    relationship = relation("R1", "A", "B", "owns", ownership_pct=share, control_condition_met="N")
     assert_attributed(attributed_case(relationship), attributed)
 
 
@@ -265,8 +291,8 @@ def test_a_guarantor_on_the_application_is_not_a_borrower():
     assert "G" not in result.details["by_party"]
 
 
-def test_a_missing_existing_exposure_counts_as_zero():
-    result = run(context({}, requests=("3000000.00",)))
+def test_an_explicit_zero_exposure_counts_as_zero():
+    result = run(context({"A": "0.00"}, requests=("3000000.00",)))
     assert result.outcome == "within_limit"
     assert amount(result, "borrower_total") == Decimal("3000000.00")
 

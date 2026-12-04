@@ -11,8 +11,8 @@
 Exemptions (first match): state-owned property under approved self-insurance; a small loan (amount and term at or
 below the parameters); each structure is detached from the primary residence and is not residential.
 
-Required coverage of a designated loan: the lesser of the loan amount and the NFIP limit for the property type. When
-the institution caps coverage at insurable value (parameter of OI-05), the sum of the insurable values is a third term.
+Required coverage: sum the NFIP limits of the buildings that need coverage, up to the loan amount.
+When the institution caps coverage at insurable value (OI-05), apply the cap to each building.
 
 Escrow of premiums: required for a designated loan on residential improved real estate (AR-02) or on a manufactured
 home, unless (first match): business or agricultural purpose (AR-01); a subordinate lien with adequate senior
@@ -53,6 +53,7 @@ OUTCOMES = (
 CITES = ("12 CFR 614.4930", "12 CFR 614.4932", "12 CFR 614.4935", "12 CFR 614.4940", "12 CFR 614.4955")
 NON_CONSUMER_PURPOSES = ("agricultural", "business_commercial")
 CENT = Decimal("0.01")  # Money has exactly 2 places (specification 0.3).
+NON_RESIDENTIAL_BUILDING = "non_residential_building"
 
 
 def _details(**values: Any) -> dict[str, Any]:
@@ -111,28 +112,40 @@ def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str, loa
         term_months = ctx.fact("credit_request", credit_request_id, "term_months")
         if term_months <= ctx.param("flood_small_loan_term_months"):
             return "small_loan"
-    structure_ids = ctx.children("collateral", collateral_id, "structure")
-    if structure_ids and all(_detached_non_residential(ctx, structure_id) for structure_id in structure_ids):
-        return "detached_non_residential_structure"
     return ""
 
 
-def _nfip_limit_key(ctx: RuleContext, collateral_id: str) -> str:
+def _nfip_limit_key(units: int) -> str:
     """Choose the NFIP property type. The key names give the unit ranges of the FEMA table."""
-    units = ctx.fact("collateral", collateral_id, "residential_units")
     if 1 <= units <= 4:
         return "residential_1_4_building"
     if units >= 5:
         return "other_residential_building"
-    return "non_residential_building"
+    return NON_RESIDENTIAL_BUILDING
 
 
-def _insurable_value(ctx: RuleContext, collateral_id: str) -> Decimal | None:
-    """Sum the insurable values. None when no structure row exists: then the rule does not cap (more coverage)."""
+def _building_coverage(ctx: RuleContext, collateral_id: str, loan_amount: Decimal) -> tuple[Decimal, str]:
+    """Return coverage for one collateral link and the distinct NFIP property types."""
+    # Structure rows share the collateral's units and determination (f02-review-rules-fca-flood-building-data).
+    units = ctx.fact("collateral", collateral_id, "residential_units")
     structure_ids = ctx.children("collateral", collateral_id, "structure")
-    if not structure_ids:
-        return None
-    return sum((ctx.fact("structure", structure_id, "insurable_value") for structure_id in structure_ids), Decimal(0))
+    covered = [sid for sid in structure_ids if units == 0 or not _detached_non_residential(ctx, sid)]
+    if structure_ids and not covered:
+        return Decimal(0), ""
+    cap = ctx.param("flood_cap_at_insurable_value")
+    total = Decimal(0)
+    keys: set[str] = set()
+    # With no structure records, use the property type without an insurable value cap.
+    for sid in covered or [None]:
+        key = _nfip_limit_key(units)
+        if sid is not None and ctx.fact("structure", sid, "residential_use") == "N":
+            key = NON_RESIDENTIAL_BUILDING
+        keys.add(key)
+        limit = ctx.param(f"nfip_limit.{ctx.as_of.year}.{key}")  # check_rule_reads: ignore (annual table)
+        if cap and sid is not None:
+            limit = min(limit, ctx.fact("structure", sid, "insurable_value"))
+        total += limit
+    return min(total, loan_amount), ",".join(sorted(keys))
 
 
 def _residential_or_mobile_home(ctx: RuleContext, collateral_id: str) -> bool | None:
@@ -223,6 +236,10 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     credit_request_id = ctx.parent("collateral_link", collateral_link_id, "credit_request")
     loan_amount = _loan_amount(ctx, credit_request_id)
     exemption = _exemption(ctx, collateral_id, credit_request_id, loan_amount)
+    if not exemption:
+        required, limit_key = _building_coverage(ctx, collateral_id, loan_amount)
+        if not limit_key:
+            exemption = "detached_non_residential_structure"
     if exemption:
         return Result(
             EXEMPT,
@@ -232,14 +249,7 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
             cites=CITES,
         )
 
-    # 4. Required coverage: the lesser of the loan amount and the NFIP limit, and the insurable value by policy.
-    limit_key = _nfip_limit_key(ctx, collateral_id)
-    nfip_limit = ctx.param(f"nfip_limit.{ctx.as_of.year}.{limit_key}")  # check_rule_reads: ignore (annual table)
-    required = min(loan_amount, nfip_limit)
-    if ctx.param("flood_cap_at_insurable_value"):
-        insurable = _insurable_value(ctx, collateral_id)
-        if insurable is not None:
-            required = min(required, insurable)
+    # 4. Each covered building contributes its own limit.
     required_text = str(required.quantize(CENT))
 
     # 7. Escrow of the flood premiums.

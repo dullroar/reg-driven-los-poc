@@ -1,2 +1,2 @@
-id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,owns_agricultural_land,produces_agricultural_products,furnishes_farm_related_services,other_fcs_rural_home_loan
-s06-party-1,individual,Avery Brookside,000-00-0006,ssn,1979-06-21,us_citizen,N,N,N,N
+id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,owns_agricultural_land,produces_agricultural_products,furnishes_farm_related_services,other_fcs_rural_home_loan,existing_exposure
+s06-party-1,individual,Avery Brookside,000-00-0006,ssn,1979-06-21,us_citizen,N,N,N,N,0.00

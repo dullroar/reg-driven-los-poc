@@ -112,6 +112,30 @@ def run(ctx):
     return evaluate("AR-16", ctx, "CL1")
 
 
+def test_coverage_sums_the_limits_of_two_buildings_then_caps_at_the_loan_balance():
+    house = structure(HOUSE, insurable_value=Decimal("200000"))
+    shop = structure(MACHINE_SHED, detached_from_primary_residence="N", insurable_value=Decimal("450000"))
+    result = run(context(structures=[house, shop], params={"flood_cap_at_insurable_value": True}))
+    assert result.details["required_coverage"] == "400000.00"
+
+
+def test_detached_exemption_excludes_only_the_barn_value():
+    house = structure(HOUSE, insurable_value=Decimal("200000"))
+    result = run(context(structures=[house, MACHINE_SHED], params={"flood_cap_at_insurable_value": True}))
+    assert result.details["required_coverage"] == "200000.00"
+
+
+def test_non_residential_property_does_not_get_a_detached_structure_exemption():
+    result = run(
+        context(
+            structures=[MACHINE_SHED],
+            collateral={"collateral_type": "farm_real_estate", "residential_units": 0},
+            flood_flag=False,
+        )
+    )
+    assert result.outcome == "designated_loan"
+
+
 def blank(value):
     return value in ("", None)
 
@@ -309,11 +333,11 @@ def test_cap_on_uses_the_insurable_value_when_it_is_the_lowest():
     assert Decimal(run(ctx).details["required_coverage"]) == Decimal("180000.00")
 
 
-def test_cap_on_adds_the_insurable_values_of_all_structures():
+def test_cap_on_adds_the_insurable_values_of_covered_structures():
     ctx = context(
         structures=[
             structure(HOUSE, insurable_value=Decimal("100000.00")),
-            structure(MACHINE_SHED, insurable_value=Decimal("80000.00")),
+            structure(MACHINE_SHED, detached_from_primary_residence="N", insurable_value=Decimal("80000.00")),
         ],
         params={"flood_cap_at_insurable_value": True},
     )
