@@ -239,6 +239,19 @@ def test_booking_with_equal_terms_writes_the_snapshot_and_ev18(crt):
     assert crt.store.get("application", APP, "action_taken").value == "originated"
 
 
+@pytest.mark.spec("G-07", "103", "IC-5")
+def test_the_snapshot_has_the_booked_term_set_that_the_reports_read(crt):
+    from los.reports.ybs import snapshot_amount
+
+    loan_id = _funded(crt)
+    book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
+    content = json.loads(
+        crt.conn.execute("SELECT content FROM origination_snapshot WHERE loan_id = ?", (loan_id,)).fetchone()[0]
+    )
+    assert content["term_sets"]["booked"]["rate"] == "5.250"
+    assert snapshot_amount(content) == Decimal("400000.00")
+
+
 @pytest.mark.spec("G-07", "202", "IC-3")
 def test_a_booked_rate_that_differs_by_one_basis_point_blocks_booking(crt):
     loan_id = _funded(crt)
