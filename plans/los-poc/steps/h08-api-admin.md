@@ -68,7 +68,20 @@ The operations of the administrator, and the operations that let a client walk f
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation with the shape of its result, for the screen steps.
+Gate: the step gate command. Result: passed (11 step tests, 1484 tests in `check`, parity 0 problems), 2026-12-04.
+
+Modules: `parameters.py`, `jobs.py`, `spec.py` in `src/los/operations/`. The shape of each result is in the docstring of its handler.
+
+- `parameters.list`: `{"items": [{parameter, scope, value, type, unit, effective_from, effective_to, mark, source, decision, parameter_version_id, approved_by, pending: [{change_id, new_value, effective_from, proposed_by, proposed_at}]}]}`.
+- `parameters.history`: `{parameter, versions: [...], changes: [...]}`; 404 for an unknown name.
+- `parameters.propose`: body `new_value` (Text), `effective_from` (Date); result `{change_id, status}`.
+- `parameters.approve`: result `{change_id, status, parameter_version_id}`; 403 `control` for the proposer.
+- `parameters.delegations`: `{"items": [...]}`; `max_exposure` is text.
+- `jobs.run_daily`: `{today, missed, closed_incomplete, counteroffers_expired, escalations}`.
+- `spec.document`: `{markdown, headings: [{level, title, anchor}]}`.
+- `spec.trace`: `{"items": [{spec_id, kind, title, state, code, tests}]}`.
+- `spec.trace_item`: `{spec_id, kind, title, state, text, code: [{file, markers: [{line, first_line, text}]}], data: [{file, row}], tests}`; 404 for an unknown ID.
+- `spec.decisions`: `{notice, items: [{id, question, decision, value, unit, basis, confidence, review_needed, sources: [{name, url, accessed_on}]}]}`.
 
 ## Resume notes
 
