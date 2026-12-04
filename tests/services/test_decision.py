@@ -1,0 +1,212 @@
+"""Decision services: decide, the notice of action, its receipt, and the answer to a counteroffer or a commitment."""
+
+import json
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from los.deadlines.engine import deadlines_of
+from los.errors import ControlError, FactError, WorkflowError
+from los.services import decision as service
+from los.services import review
+from los.workflow.events import events_of
+from los.workflow.states import status_of
+
+pytestmark = pytest.mark.spec("061", "094")
+
+APP = "APP1"
+REQUEST = "CR1"
+ADDRESS = "100 Example Road, Sampletown, ST 00000"
+APPROVER = "u-appr1"
+REVIEWER = "u-uw1"
+METHOD = "us_mail"
+
+
+def row(rt, table, row_id, **parents):
+    names = ["id", *parents, "created_at", "created_by"]
+    values = [row_id, *parents.values(), rt.clock.now().isoformat(), "setup"]
+    rt.conn.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})", values)
+
+
+def fact(rt, entity, entity_id, attribute, value, source="applicant_stated"):
+    rt.store.set(entity, entity_id, attribute, value, source=source, collected_by="setup", change_reason="setup")
+
+
+def determine(rt, rule_id, subject_id, outcome, **details):
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = 'x' WHERE rule_id = ? AND subject_id = ?", (rule_id, subject_id)
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, missing_facts,"
+        " facts_read, params_read, outcomes_read, rationale, cites, evaluated_at)"
+        " VALUES (?, '1', 'x', ?, ?, ?, '[]', '{}', '{}', '{}', '', '[]', ?)",
+        (rule_id, subject_id, outcome, json.dumps(details), rt.clock.now().isoformat()),
+    )
+
+
+@pytest.fixture
+def drt(rt):
+    """An application in underwriting that meets the gate G-03, with two primary applicants."""
+    for user_id, role in [("u-officer", "loan_officer"), (REVIEWER, "underwriter"), (APPROVER, "approver")]:
+        rt.conn.execute("INSERT INTO app_user VALUES (?, ?, ?)", (user_id, user_id, json.dumps([role])))
+    rt.conn.execute(
+        "INSERT INTO parameter (parameter, scope, value, type, unit, effective_from, mark, source, decision,"
+        " approved_by, approved_at) VALUES ('institution_address', 'institution', ?, 'Text', '', '2026-01-01', 'P',"
+        " 'test', '', 'u2', ?)",
+        (ADDRESS, rt.clock.now().isoformat()),
+    )
+    row(rt, "application", APP)
+    for party, link in (("P1", "AP1"), ("P2", "AP2")):
+        row(rt, "party", party)
+        row(rt, "application_party", link, application_id=APP, party_id=party)
+        fact(rt, "application_party", link, "liability", "primary")
+    row(rt, "credit_request", REQUEST, application_id=APP)
+    row(rt, "pricing_terms", "PT1", credit_request_id=REQUEST)
+    fact(rt, "credit_request", REQUEST, "requested_amount", Decimal("400000.00"))
+    fact(rt, "credit_request", REQUEST, "maturity_date", date(2037, 3, 1))
+    fact(rt, "credit_request", REQUEST, "first_payment_date", date(2027, 4, 1))
+    fact(rt, "credit_request", REQUEST, "payment_frequency", "monthly")
+    fact(rt, "pricing_terms", "PT1", "note_rate", Decimal("5.250"))
+    fact(rt, "pricing_terms", "PT1", "accrual_basis", "actual_365")
+    fact(rt, "application", APP, "status", "underwriting", source="system_derived")
+    determine(rt, "AR-10", APP, "farmer_rancher_aquatic")
+    determine(rt, "AR-11", APP, "full_time")
+    determine(rt, "AR-12", APP, "in_territory", record_on_file=True)
+    determine(rt, "AR-15", APP, "within_limit")
+    determine(rt, "AR-17", APP, "not_required")
+    for party in ("P1", "P2"):
+        fact(rt, "party", party, "identity_verification", {"method": "id", "result": "verified"})
+        fact(rt, "party", party, "alert_status", "none")
+    return rt
+
+
+def deny(rt):
+    return service.decide(rt, APP, "deny", by=APPROVER, risk_rating=5, adverse_reasons=["credit_history"])
+
+
+def counteroffer(rt):
+    return service.decide(
+        rt,
+        APP,
+        "counteroffer",
+        by=APPROVER,
+        risk_rating=5,
+        adverse_reasons=["credit_history"],
+        counteroffer_terms={REQUEST: {"amount": "300000.00", "payment_amount": "2000.00"}},
+        counteroffer_expires_at=date(2027, 4, 1),
+    )
+
+
+def review_reasons(rt, decision_id):
+    fact(rt, "credit_decision", decision_id, "reasons_reviewed_by", [REVIEWER], source="staff_observed")
+
+
+def comms(rt, notice_id="N-01"):
+    rows = rt.conn.execute(
+        "SELECT recipient_party_id, is_copy, received_at FROM communication WHERE template_id = ? ORDER BY rowid",
+        (notice_id,),
+    )
+    return [tuple(r) for r in rows.fetchall()]
+
+
+def test_decide_records_the_decision_and_moves_the_state(drt):
+    decision_id = deny(drt)
+    assert status_of(drt, APP) == "denied"
+    assert drt.store.get("credit_decision", decision_id, "decision").value == "deny"
+
+
+def test_an_adverse_notice_is_blocked_by_gate_g04_until_the_reasons_are_reviewed(drt):
+    decision_id = deny(drt)
+    with pytest.raises(ControlError, match="G-04"):
+        service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    assert comms(drt) == []
+    review_reasons(drt, decision_id)
+    ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    assert len(ids) == 2
+    assert comms(drt) == [("P1", 0, None), ("P2", 1, None)]
+
+
+def test_an_approval_notice_needs_no_reasons_and_no_gate_g04(drt):
+    decision_id = service.decide(
+        drt, APP, "approve", by=APPROVER, risk_rating=5, approved_terms={REQUEST: {"payment_amount": "2500.00"}}
+    )
+    ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    assert len(ids) == 2
+
+
+def test_a_decision_of_another_application_is_refused(drt):
+    with pytest.raises(FactError):
+        service.send_notice_of_action(drt, APP, "nothing", by=APPROVER, method=METHOD)
+
+
+@pytest.mark.spec("AT-16", "079")
+def test_the_receipt_of_n01_starts_the_review_window(drt):
+    decision_id = deny(drt)
+    review_reasons(drt, decision_id)
+    service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    service.record_notice_receipt(drt, APP, date(2027, 4, 5), by=APPROVER)
+    receipts = [e for e in events_of(drt, APP, "EV-11") if "received_at" in e.payload]
+    assert len(receipts) == 1
+    assert receipts[0].payload["received_at"].startswith("2027-04-05")
+    assert comms(drt)[0][2] is not None
+    assert review.request_review(drt, APP, date(2027, 5, 5), by=APPROVER).timely
+    assert status_of(drt, APP) == "under_review"
+
+
+def test_the_receipt_is_recorded_once(drt):
+    decision_id = deny(drt)
+    review_reasons(drt, decision_id)
+    service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    service.record_notice_receipt(drt, APP, date(2027, 4, 5), by=APPROVER)
+    with pytest.raises(FactError):
+        service.record_notice_receipt(drt, APP, date(2027, 4, 6), by=APPROVER)
+
+
+@pytest.mark.spec("063")
+def test_a_counteroffer_notice_starts_dl10_and_acceptance_approves_the_terms(drt):
+    decision_id = counteroffer(drt)
+    assert status_of(drt, APP) == "counter_offered"
+    review_reasons(drt, decision_id)
+    service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    assert [d.status for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"] == ["open"]
+    service.accept_counteroffer(drt, APP, by=APPROVER)
+    assert status_of(drt, APP) == "approved"
+    assert [d.status for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"] == ["met"]
+    stage = drt.conn.execute("SELECT stage, amount FROM term_set WHERE credit_request_id = ?", (REQUEST,)).fetchall()
+    assert [(r["stage"], r["amount"]) for r in stage] == [("approved", "300000.00")]
+    assert drt.store.get("credit_request", REQUEST, "approved_amount").value == Decimal("300000.00")
+
+
+def test_a_refused_counteroffer_denies_the_application(drt):
+    counteroffer(drt)
+    service.reject_counteroffer(drt, APP, by=APPROVER)
+    assert status_of(drt, APP) == "denied"
+
+
+def test_a_counteroffer_answer_needs_the_state_counter_offered(drt):
+    with pytest.raises(WorkflowError):
+        service.accept_counteroffer(drt, APP, by=APPROVER)
+    with pytest.raises(WorkflowError):
+        service.reject_counteroffer(drt, APP, by=APPROVER)
+
+
+def approve(rt):
+    return service.decide(
+        rt, APP, "approve", by=APPROVER, risk_rating=5, approved_terms={REQUEST: {"payment_amount": "2500.00"}}
+    )
+
+
+def test_an_accepted_commitment_goes_to_closing_preparation(drt):
+    approve(drt)
+    service.accept_commitment(drt, APP, by=APPROVER)
+    assert status_of(drt, APP) == "closing_prep"
+
+
+def test_a_commitment_that_is_not_accepted_ends_the_application(drt):
+    approve(drt)
+    service.commitment_not_accepted(drt, APP, by=APPROVER)
+    assert status_of(drt, APP) == "approved_not_accepted"
+    assert drt.store.get("application", APP, "action_taken").value == "approved_not_accepted"
+    with pytest.raises(WorkflowError):
+        service.accept_commitment(drt, APP, by=APPROVER)
