@@ -1,6 +1,6 @@
 ---
 id: h04-api-compliance
-status: pending
+status: done
 depends_on: [h01-api-core, c17-services-review, c06-deadlines-conditions]
 touches:
   - src/los/operations/determinations.py
@@ -16,7 +16,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/api/test_determinations.py tests/api/test_deadlines_events.py tests/api/test_notices_fees.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require determinations.list determinations.get determinations.run determinations.request_override determinations.approve_override deadlines.list events.list tasks.list tasks.close notices.applicable notices.preview notices.send notices.communication notices.record_receipt fees.charge
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate passed 2026-12-04: 23 step tests, dev.py check (1432 tests), check_api_parity 0 problems"
 ---
 
 # Write the operations for determinations, deadlines, events, tasks, notices and fees
@@ -74,7 +74,39 @@ What the regulations decided about an application, and why, for a client with no
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation with the shape of its result, for the screen steps.
+Gate: the `gate` command of this file. Result on 2026-12-04: 23 tests of the step pass, `dev.py check` passes (1432 tests), `check_api_parity.py --require ...` reports 0 problems.
+
+Modules: `determinations.py`, `deadlines.py`, `events.py` (also `tasks.list` and `tasks.close`), `notices.py`, `fees.py` in `src/los/operations/`. The shape of each result is in the docstring of its handler.
+
+Decisions for later steps:
+
+- A test that loads the seed must import `los.workflow.events` first, so that the loader for event types is registered.
+- `determinations.approve_override`: optional body `authority`. The default is the roles of the approver.
+- `deadlines.list`: `conditions` come from the rows with method `condition` and the rows that have a predicate in `los.deadlines.conditions.PREDICATES`. Each has `state` `open`, `met` or `not_applicable`.
+- `notices.send`: a table `NOTICES` in `notices.py` joins each notice ID to its data builder, its send function and the events that meet its deadline rows. N-02 and N-09 are not in the table (their services send them): the operations answer 400. `recipient_party_id` must be the designated recipient (400 otherwise). `valuation_id` is for N-03 only and also records the appraisal copy as delivered. N-01 uses the newest credit decision of the application.
+- `notices.record_receipt`: `evidence` is the receipt basis (`actual` default, or `presumed`). The time is noon in the institution zone. A copy is refused (400).
+- `fees.charge`: the operation runs gate G-01 first, so a blocked fee is 409 `gate_blocked` before the fee type is checked.
+- `notices.applicable` uses open class M deadline rows and open conditions (they come from the determinations). It does not read the determinations itself.
+
+Operations and results:
+
+| Operation | Result |
+| --- | --- |
+| `determinations.list` | `{"items": [determination summary]}` |
+| `determinations.get` | summary plus `details`, `facts_read`, `params_read`, `outcomes_read`, `overrides`, `earlier_versions` |
+| `determinations.run` | `{"ok", "application_id", "changes": [{rule_id, subject_id, old, new}]}` |
+| `determinations.request_override` | `{"ok", "override_id", "determination_id", "approved": false}` |
+| `determinations.approve_override` | `{"ok", "override_id", "determination_id", "approved": true}` |
+| `deadlines.list` | `{"legal", "internal_warnings", "earliest_consummation": {date, rows}, "conditions"}` |
+| `events.list` | `{"items": [event]}`, newest first |
+| `tasks.list` | `{"items": [task]}` (query `status`: `open`, `done`, `all`) |
+| `tasks.close` | `{"ok", "task_id", "status": "done"}` |
+| `notices.applicable` | `{"items": [{notice_id, title, citation, deadline_rule_id, due_at, status, sent_count}]}` |
+| `notices.preview` | `{"notice_id", "template_version", "text", "data_snapshot"}` |
+| `notices.send` | `{"ok", "notice_id", "communication_ids"}` |
+| `notices.communication` | the stored communication, with `content` and `data_snapshot` |
+| `notices.record_receipt` | `{"ok", "communication_id", "received_at"}` |
+| `fees.charge` | `{"ok", "fee_id", "application_id", "credit_request_id"}` |
 
 ## Resume notes
 
