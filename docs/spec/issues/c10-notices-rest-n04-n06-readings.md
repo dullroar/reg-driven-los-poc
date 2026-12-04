@@ -1,8 +1,8 @@
 ---
 id: c10-notices-rest-n04-n06-readings
 spec_ids: [N-04, N-06, N-09, N-11]
-kind: ambiguity
-status: open
+kind: unclear
+status: applied
 ---
 ## What the specification says
 
@@ -25,3 +25,11 @@ N-04 needs "the loan options available with the terms and borrower rights for ea
 ## Action needed
 
 The operator should add attributes or parameters for the option rights, the index source and the notice time. A person should read the wording of N-04 and N-06 against 12 CFR 617.7120, 617.7130 and 614.4955.
+
+## Proposed change
+
+State the readings of N-04, N-06 and N-09 in section 8, and add the missing attributes or parameters.
+
+## Resolution
+
+Applied in part. Section 8 states the readings of N-04, N-06 and N-09 (the fixed rights sentences, the "may be available" wording tied to NFIP status, the latest committee decision event, the adjustable-rate facts). The new attributes and parameters need data work: see `c20-spec-revision-1-notice-facts-and-events`. A person must still read the wording against the three regulations.

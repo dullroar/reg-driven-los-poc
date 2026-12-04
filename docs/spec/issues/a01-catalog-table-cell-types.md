@@ -1,8 +1,8 @@
 ---
 id: a01-catalog-table-cell-types
-spec_ids: ["3.5", "3.7", "3.11"]
+spec_ids: ["3.5", "3.7", "3.11", "051", "053"]
 kind: unclear
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -27,3 +27,7 @@ Some table cells of section 3 name several attributes and give fewer types than 
 ## Proposed change to the specification
 
 Give each name its own type. Add the list type to section 0.3, or say that a list is a `Record`.
+
+## Resolution
+
+Applied. Section 0.3 has the types `Int`, `Bool`, `Year`, `Decimal` and `Record`, says that a list is a `Record`, and says that `Ref`, `Document` and `Communication` mean `Id`. The cells of 3.5 and 3.7 that named several attributes now have one type for each name (`apor_term_used` is `Int`; `periodic_cap`, `lifetime_cap`, `floor` are `Rate`; `address` is `Record`; `credential_state` is `Text`; `credential_expiry` is `Date`).

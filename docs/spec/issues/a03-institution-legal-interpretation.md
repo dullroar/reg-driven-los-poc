@@ -2,7 +2,7 @@
 id: a03-institution-legal-interpretation
 spec_ids: [OI-01, OI-04, OI-05, OI-07, OI-08, OI-12]
 kind: improvement
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -26,3 +26,7 @@ The project adopted a working answer for each item. See `docs/institution/decisi
 ## Proposed change to the specification
 
 Add to each row of Part III the working answer of the proof of concept as an "adopted for the proof of concept" note. State that a counsel must confirm each one. Do not remove the open status of the item.
+
+## Resolution
+
+Applied. Part III has the six working answers under "Questions of legal interpretation". The note says "adopted for the proof of concept; counsel to confirm". The questions stay open, and the "Working assumption" column keeps the default of the specification.

@@ -2,7 +2,7 @@
 id: c05-deadlines-notice-clocks-event-names-and-readings
 spec_ids: [DL-09a, DL-11, DL-14, DL-14a, DL-15, DL-16, DL-18, DL-19, DL-20, DL-21, DL-31, DL-32, DL-R1]
 kind: unclear
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -29,3 +29,7 @@ Section 7.2 lists the triggers of DL-08 to DL-32 in words ("Notice of incomplete
 ## Proposed change to the specification
 
 Add an event ID for each trigger in the list above. Say in DL-14 that no consummation date is known when the copy is due. Say how DL-14a handles a late waiver.
+
+## Resolution
+
+Applied. Section 6.2 has a table of the event types that had no EV ID, with their payload keys. The readings list after the table of 7.2 covers DL-14 and DL-16 (no consummation date at the due time; a separate waiting row), DL-14a (a waiver on file sets the waiting row to `waived`; the lead time is not checked), DL-15, DL-19 and DL-32. No EV ID was added: the new names are event types, not IDs.

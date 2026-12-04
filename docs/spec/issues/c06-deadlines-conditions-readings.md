@@ -2,7 +2,7 @@
 id: c06-deadlines-conditions-readings
 spec_ids: [DL-27, DL-R3, DT-1]
 kind: unclear
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -23,3 +23,7 @@ DL-27 says the notice of special flood hazards is due a "reasonable time" before
 ## Proposed change to the specification
 
 Add a field for the expected closing date, and add the code `preprinted_waiver_form` to the document types. Say how many days are a reasonable time for DL-27 (OI-03b).
+
+## Resolution
+
+Applied. `expected_closing_date` is in 3.14. The value `preprinted_waiver_form` is in the document types of section 4. The 7.2 readings say how DL-27 and the flood rows read AR-16 and the closing date, and how the condition state is read. Section 1.2 and Part III give 10 CD for OI-03b. The reference data still lacks the code value: see `c20-spec-revision-1-preprinted-waiver-code`.

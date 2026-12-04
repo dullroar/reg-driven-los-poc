@@ -2,7 +2,7 @@
 id: a01-catalog-policy-and-identity
 spec_ids: ["001", "002", "003", "012", "161", "162"]
 kind: unclear
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -22,3 +22,7 @@ status: open
 ## Proposed change to the specification
 
 List the attributes of the flood insurance policy as a table. Say that the ID attributes are the key of the entity, and give the requirements 001 and 002 to a data item that is a fact.
+
+## Resolution
+
+Applied. Section 3.12 has the table `INSURANCE_POLICY`; the `policy` record is gone. The intro of section 3 says that an ID attribute named like the key of its entity is the identity, not a fact, and that the requirements 001, 002, 003 and 012 are met by the key. The facts that carry 002 are `note_id` and `commitment_id` (3.13).

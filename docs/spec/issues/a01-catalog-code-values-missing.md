@@ -1,8 +1,8 @@
 ---
 id: a01-catalog-code-values-missing
-spec_ids: ["3.1", "3.4", "3.6", "3.7", "3.8", "3.10", "3.11", "3.12"]
+spec_ids: ["3.1", "3.4", "3.6", "3.7", "3.8", "3.10", "3.11", "3.12", "024", "042"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -31,3 +31,7 @@ The step chose a short list of plain values for each set. The sets are in `data/
 ## Proposed change to the specification
 
 Add each set to section 4 with its values, or say that the institution defines it. For the ratings, give the grade scale of the institution (see the institution decisions).
+
+## Resolution
+
+Applied. Section 4 has a new table of the code sets, with the values of `data/reference/code_sets.csv`. Sets that the institution owns are marked **[P]**. Section 3.11 says that the rating scale is an institution choice and that the proof of concept has the grades 1 to 5. Section 4 says that the `sex` set is not enough when HMDA applies (Regulation C Appendix B). That finer set stays open for the HMDA mapping work (see `c14-reports-hmda-codes`).

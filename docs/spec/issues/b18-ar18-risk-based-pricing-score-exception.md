@@ -2,7 +2,7 @@
 id: b18-ar18-risk-based-pricing-score-exception
 spec_ids: ["AR-18", "076", "174", "175"]
 kind: unclear
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -19,3 +19,11 @@ The rule gives the outcome `score_disclosure_exception` whenever the exception i
 ## What the institution must decide
 
 Does the institution use the exception? If not, the outcome for residential real property credit must follow the terms test.
+
+## Proposed change
+
+State in AR-18 how the lender chooses, and mark the choice as an institution policy value.
+
+## Resolution
+
+Applied. AR-18 now says that the institution uses the exception when the facts prove it, marks the choice **[P]** (adopted for the proof of concept; counsel to confirm), and says what follows if the institution does not use it.

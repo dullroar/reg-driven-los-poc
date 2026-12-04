@@ -2,7 +2,7 @@
 id: c17-services-review-committee-decision-record
 spec_ids: [DL-21, N-09, WF-2]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -19,3 +19,7 @@ The specification does not say if a committee decision is a `credit_decision` re
 ## Proposed change to the specification
 
 State in section 3.11 that a committee decision is an event with a payload and not a `credit_decision`, or add the attributes that a committee decision needs. Say which record `n09_data` must read.
+
+## Resolution
+
+Applied, by the first option. Section 3.11 says that a committee decision is the event `committee_decision_made` with a payload, not a `credit_decision`, and what happens to the application state. Section 8 says that N-09 reads this event. The current `n09_data` reads the latest `credit_decision`; the notice function builds its own data for the committee decision. If `n09_data` must read the event too, a later code step must change it.

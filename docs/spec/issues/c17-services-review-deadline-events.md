@@ -2,7 +2,7 @@
 id: c17-services-review-deadline-events
 spec_ids: [DL-13, DL-15, DL-20, DL-33, N-03, N-11]
 kind: unclear
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -19,3 +19,7 @@ For N-03 the deadline rows DL-13 and DL-15 wait for `appraisal_notice_sent`, but
 ## Proposed change to the specification
 
 Make the event of each notice in `notices.csv` equal to the event that its deadline waits for, or list both. Say which act meets DL-33. Add `institution_address` to the list of institution parameters in section 1.1.
+
+## Resolution
+
+Applied. Section 6.2 says that the event of a send must be the event that its deadline waits for (or both are recorded), that `committee_notice_sent` is a separate act, and that `territory_requirement_met` meets DL-33 (a sent N-11 alone does not). Section 1.1 lists `institution_address`. The data work is in `c20-spec-revision-1-notice-facts-and-events` and `c20-spec-revision-1-institution-address-parameter`.
