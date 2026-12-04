@@ -1,0 +1,304 @@
+code_set,code,label,external_scheme,external_code,sort_order,spec_section
+Tri,Y,Yes,,,1,0.3
+Tri,N,No,,,2,0.3
+Tri,Unknown,Unknown,,,3,0.3
+fact_source,applicant_stated,Stated by applicant,,,1,0.4
+fact_source,document,Document,,,2,0.4
+fact_source,third_party,Third party,,,3,0.4
+fact_source,system_derived,Derived by system,,,4,0.4
+fact_source,staff_observed,Observed by staff,,,5,0.4
+fact_source,seed,Seed data,,,6,0.4
+AppStatus,inquiry,Inquiry,,,1,6.1
+AppStatus,received,Received,,,2,6.1
+AppStatus,incomplete,Incomplete,,,3,6.1
+AppStatus,closed_incomplete,Closed incomplete,,,4,6.1
+AppStatus,complete,Complete,,,5,6.1
+AppStatus,underwriting,Underwriting,,,6,6.1
+AppStatus,approved,Approved,,,7,6.1
+AppStatus,counter_offered,Counter offered,,,8,6.1
+AppStatus,denied,Denied,,,9,6.1
+AppStatus,approved_not_accepted,Approved not accepted,,,10,6.1
+AppStatus,closing_prep,Closing preparation,,,11,6.1
+AppStatus,consummated,Consummated,,,12,6.1
+AppStatus,funded,Funded,,,13,6.1
+AppStatus,booked,Booked,,,14,6.1
+AppStatus,under_review,Under review,,,15,6.1
+AppStatus,withdrawn,Withdrawn,,,16,6.1
+PartyRole,applicant,Applicant,,,1,4
+PartyRole,co_applicant,Co-applicant,,,2,4
+PartyRole,borrower,Borrower,,,3,4
+PartyRole,co_borrower,Co-borrower,,,4,4
+PartyRole,guarantor,Guarantor,,,5,4
+PartyRole,collateral_owner,Collateral owner,,,6,4
+PartyRole,authorized_signer,Authorized signer,,,7,4
+PartyRole,beneficial_owner,Beneficial owner,,,8,4
+PartyRole,seller,Seller,,,9,4
+PartyRole,settlement_agent,Settlement agent,,,10,4
+PartyRole,evaluator,Evaluator,,,11,4
+EntityType,sole_proprietorship,Sole proprietorship,,,1,4
+EntityType,general_partnership,General partnership,,,2,4
+EntityType,limited_partnership,Limited partnership,,,3,4
+EntityType,llc,Limited liability company,,,4,4
+EntityType,corporation,Corporation,,,5,4
+EntityType,s_corporation,S corporation,,,6,4
+EntityType,cooperative,Cooperative,,,7,4
+EntityType,trust,Trust,,,8,4
+EntityType,estate,Estate,,,9,4
+EntityType,tribal_entity,Tribal entity,,,10,4
+EntityType,government,Government,,,11,4
+EntityType,other,Other,,,12,4
+ActionTaken,originated,Originated,hmda,1,1,4
+ActionTaken,approved_not_accepted,Approved but not accepted,hmda,2,2,4
+ActionTaken,denied,Denied,hmda,3,3,4
+ActionTaken,withdrawn,Withdrawn,hmda,4,4,4
+ActionTaken,closed_incomplete,Closed for incompleteness,hmda,5,5,4
+ActionTaken,purchased,Purchased,hmda,6,6,4
+ActionTaken,preapproval_denied,Preapproval denied,hmda,7,7,4
+ActionTaken,preapproval_approved_not_accepted,Preapproval approved but not accepted,hmda,8,8,4
+UseOfProceeds,purchase_real_estate,Purchase real estate,,,1,4
+UseOfProceeds,purchase_dwelling,Purchase dwelling,,,2,4
+UseOfProceeds,construct_dwelling,Construct dwelling,,,3,4
+UseOfProceeds,improve_dwelling,Improve dwelling,,,4,4
+UseOfProceeds,construct_farm_improvements,Construct farm improvements,,,5,4
+UseOfProceeds,develop_land,Develop land,,,6,4
+UseOfProceeds,refinance_debt,Refinance debt,,,7,4
+UseOfProceeds,operating_inputs,Operating inputs,,,8,4
+UseOfProceeds,livestock,Livestock,,,9,4
+UseOfProceeds,machinery_equipment,Machinery and equipment,,,10,4
+UseOfProceeds,working_capital,Working capital,,,11,4
+UseOfProceeds,processing_marketing,Processing and marketing,,,12,4
+UseOfProceeds,farm_related_service,Farm-related service,,,13,4
+UseOfProceeds,family_living,Family living,,,14,4
+UseOfProceeds,stock_purchase,Stock purchase,,,15,4
+UseOfProceeds,closing_costs,Closing costs,,,16,4
+UseOfProceeds,other,Other,,,17,4
+CollateralType,farm_real_estate,Farm real estate,,,1,4
+CollateralType,dwelling_1_4,Dwelling for 1 to 4 families,,,2,4
+CollateralType,multifamily,Multifamily,,,3,4
+CollateralType,manufactured_home,Manufactured home,,,4,4
+CollateralType,commercial_real_estate,Commercial real estate,,,5,4
+CollateralType,unimproved_land,Unimproved land,,,6,4
+CollateralType,equipment,Equipment,,,7,4
+CollateralType,livestock,Livestock,,,8,4
+CollateralType,crops,Crops,,,9,4
+CollateralType,inventory,Inventory,,,10,4
+CollateralType,receivables,Receivables,,,11,4
+CollateralType,securities,Securities,,,12,4
+CollateralType,government_guarantee,Government guarantee,,,13,4
+CollateralType,stock_in_institution,Stock in the institution,,,14,4
+CollateralType,other,Other,,,15,4
+DenialReason,collateral_value,Value of collateral,,,1,4
+DenialReason,repayment_capacity,Repayment capacity,,,2,4
+DenialReason,credit_history,Credit history,,,3,4
+DenialReason,insufficient_information,Insufficient information,,,4,4
+DenialReason,ineligible_borrower_part_613,Borrower not eligible under 12 CFR part 613,,,5,4
+DenialReason,out_of_territory,Outside the chartered territory,,,6,4
+DenialReason,lending_limit,Lending limit,,,7,4
+VerificationStatus,stated,Stated,,,1,4
+VerificationStatus,documented,Documented,,,2,4
+VerificationStatus,verified_third_party,Verified by a third party,,,3,4
+VerificationStatus,waived_by_policy,Waived by policy,,,4,4
+VerificationStatus,failed,Failed,,,5,4
+EligibilityClass,farmer_rancher_aquatic,Farmer; rancher; aquatic producer (613.3000),,,1,4
+EligibilityClass,processing_marketing,Processing and marketing (613.3010),,,2,4
+EligibilityClass,farm_related_service,Farm-related service (613.3020),,,3,4
+EligibilityClass,rural_home,Rural home (613.3030),,,4,4
+EligibilityClass,similar_entity_participation,Similar entity participation (613.3300),,,5,4
+EligibilityClass,ineligible,Ineligible,,,6,4
+party.party_kind,individual,Individual,,,1,3.1
+party.party_kind,legal_entity,Legal entity,,,2,3.1
+party.tax_id_type,ssn,SSN,,,1,3.1
+party.tax_id_type,itin,ITIN,,,2,3.1
+party.tax_id_type,ein,EIN,,,3,3.1
+party.citizenship_status,us_citizen,US citizen,,,1,3.1
+party.citizenship_status,permanent_resident,Permanent resident,,,2,3.1
+party.citizenship_status,qualifying_visa,Qualifying visa,,,3,3.1
+party.citizenship_status,other,Other,,,4,3.1
+party.formation_jurisdiction,us_federal,US federal,,,1,3.1
+party.formation_jurisdiction,us_state,US state,,,2,3.1
+party.formation_jurisdiction,tribal,Tribal,,,3,3.1
+party.formation_jurisdiction,foreign,Foreign,,,4,3.1
+party.alert_status,none,None,,,1,3.1
+party.alert_status,initial_fraud,Initial fraud alert,,,2,3.1
+party.alert_status,extended_fraud,Extended fraud alert,,,3,3.1
+party.alert_status,active_duty,Active-duty alert,,,4,3.1
+address.address_type,residence,Residence,,,1,3.1
+address.address_type,mailing,Mailing,,,2,3.1
+address.address_type,headquarters,Headquarters,,,3,3.1
+address.address_type,operations,Operations,,,4,3.1
+party_relationship.relationship_type,owns,Owns,,,1,3.2
+party_relationship.relationship_type,controls_votes,Controls votes,,,2,3.2
+party_relationship.relationship_type,director_of,Director of,,,3,3.2
+party_relationship.relationship_type,officer_of,Officer of,,,4,3.2
+party_relationship.relationship_type,general_partner_of,General partner of,,,5,3.2
+party_relationship.relationship_type,managing_member_of,Managing member of,,,6,3.2
+party_relationship.relationship_type,guarantees,Guarantees,,,7,3.2
+party_relationship.relationship_type,spouse_of,Spouse of,,,8,3.2
+party_relationship.relationship_type,supplies_receipts_to,Supplies receipts to,,,9,3.2
+party_relationship.relationship_type,commingled_with,Commingled with,,,10,3.2
+application.channel,in_person,In person,,,1,3.3
+application.channel,telephone,Telephone,,,2,3.3
+application.channel,mail,Mail,,,3,3.3
+application.channel,online,Online,,,4,3.3
+application.channel,third_party,Third party,,,5,3.3
+application_party.liability,primary,Primary,,,1,3.3
+application_party.liability,secondary,Secondary,,,2,3.3
+application_party.liability,none,None,,,3,3.3
+credit_request.credit_form,closed_end,Closed end,,,1,3.4
+credit_request.credit_form,open_end,Open end,,,2,3.4
+credit_request.product_id,term_real_estate,Term real estate loan,,,1,3.4
+credit_request.product_id,rural_home,Rural home loan,,,2,3.4
+credit_request.product_id,operating_line,Operating line of credit,,,3,3.4
+credit_request.product_id,equipment_term,Equipment term loan,,,4,3.4
+credit_request.product_id,other,Other product,,,5,3.4
+credit_request.payment_frequency,monthly,Monthly,,,1,3.4
+credit_request.payment_frequency,quarterly,Quarterly,,,2,3.4
+credit_request.payment_frequency,semiannual,Semiannual,,,3,3.4
+credit_request.payment_frequency,annual,Annual,,,4,3.4
+credit_request.payment_frequency,at_maturity,At maturity,,,5,3.4
+credit_request.advance_structure,single,Single advance,,,1,3.4
+credit_request.advance_structure,multiple_advance,Multiple advance,,,2,3.4
+credit_request.advance_structure,revolving,Revolving,,,3,3.4
+credit_request.advance_structure,construction_draws,Construction draws,,,4,3.4
+purpose_allocation.purpose_class,agricultural,Agricultural,,,1,3.4
+purpose_allocation.purpose_class,business_commercial,Business or commercial,,,2,3.4
+purpose_allocation.purpose_class,personal_family_household,Personal; family or household,,,3,3.4
+collateral.construction_method,site_built,Site built,,,1,3.5
+collateral.construction_method,manufactured,Manufactured,,,2,3.5
+collateral.manufactured_home_land_interest,direct_ownership,Direct ownership,,,1,3.5
+collateral.manufactured_home_land_interest,indirect_ownership,Indirect ownership,,,2,3.5
+collateral.manufactured_home_land_interest,paid_leasehold,Paid leasehold,,,3,3.5
+collateral.manufactured_home_land_interest,unpaid_leasehold,Unpaid leasehold,,,4,3.5
+collateral.occupancy,principal_residence,Principal residence,,,1,3.5
+collateral.occupancy,second_residence,Second residence,,,2,3.5
+collateral.occupancy,investment,Investment,,,3,3.5
+collateral.occupancy,not_a_dwelling,Not a dwelling,,,4,3.5
+structure.structure_kind,building,Building,,,1,3.5
+structure.structure_kind,mobile_home_permanent_foundation,Mobile home on a permanent foundation,,,2,3.5
+structure.structure_kind,other,Other,,,3,3.5
+valuation.valuation_kind,appraisal,Appraisal (USPAP),,,1,3.5
+valuation.valuation_kind,valuation,Valuation (other evaluation),,,2,3.5
+valuation.valuation_kind,applicant_estimate,Applicant estimate,,,3,3.5
+valuation.valuation_kind,avm,Automated valuation model,,,4,3.5
+valuation.valuation_kind,purchase_price,Purchase price,,,5,3.5
+valuation.value_basis,as_is,As is,,,1,3.5
+valuation.value_basis,as_completed,As completed,,,2,3.5
+valuation.value_basis,as_stabilized,As stabilized,,,3,3.5
+valuation.credential,state_certified,State certified,,,1,3.5
+valuation.credential,state_licensed,State licensed,,,2,3.5
+valuation.credential,qualified_internal,Qualified internal,,,3,3.5
+valuation.credential,none,None,,,4,3.5
+valuation.appraisal_exemption_basis,business_loan_not_real_estate_dependent,Business loan not dependent on real estate,,,1,3.5
+valuation.appraisal_exemption_basis,abundance_of_caution,Abundance of caution,,,2,3.5
+valuation.appraisal_exemption_basis,lien_not_required_other_reasons,Lien not required for other reasons,,,3,3.5
+valuation.appraisal_exemption_basis,subsequent_transaction,Subsequent transaction,,,4,3.5
+valuation.appraisal_exemption_basis,us_agency_guaranteed,Guaranteed by a US agency,,,5,3.5
+financial_statement.statement_type,balance_sheet,Balance sheet,,,1,3.6
+financial_statement.statement_type,income_statement,Income statement,,,2,3.6
+financial_statement.statement_type,cash_flow,Cash flow statement,,,3,3.6
+financial_statement.statement_type,tax_return,Tax return,,,4,3.6
+financial_statement.basis,cash,Cash,,,1,3.6
+financial_statement.basis,accrual,Accrual,,,2,3.6
+credit_report.permissible_purpose,credit_transaction,Credit transaction,,,1,3.6
+credit_report.permissible_purpose,written_instruction,Written instruction of the consumer,,,2,3.6
+credit_report.permissible_purpose,account_review,Review of an existing account,,,3,3.6
+credit_report.permissible_purpose,other,Other,,,4,3.6
+pricing_terms.rate_type,fixed,Fixed,,,1,3.7
+pricing_terms.rate_type,adjustable,Adjustable,,,2,3.7
+pricing_terms.rate_type,variable_administered,Variable administered,,,3,3.7
+pricing_terms.rate_type,step,Step,,,4,3.7
+pricing_terms.index_name,prime,Prime rate,,,1,3.7
+pricing_terms.index_name,sofr,SOFR,,,2,3.7
+pricing_terms.index_name,treasury_constant_maturity,Treasury constant maturity,,,3,3.7
+pricing_terms.index_name,institution_cost_of_funds,Institution cost of funds,,,4,3.7
+pricing_terms.index_name,other,Other,,,5,3.7
+pricing_terms.adjust_frequency,monthly,Monthly,,,1,3.7
+pricing_terms.adjust_frequency,quarterly,Quarterly,,,2,3.7
+pricing_terms.adjust_frequency,semiannual,Semiannual,,,3,3.7
+pricing_terms.adjust_frequency,annual,Annual,,,4,3.7
+pricing_terms.accrual_basis,actual_365,Actual over 365,,,1,3.7
+pricing_terms.accrual_basis,actual_360,Actual over 360,,,2,3.7
+pricing_terms.accrual_basis,30_360,30 over 360,,,3,3.7
+fee.fee_type,origination,Origination fee,,,1,3.7
+fee.fee_type,application,Application fee,,,2,3.7
+fee.fee_type,appraisal,Appraisal fee,,,3,3.7
+fee.fee_type,credit_report,Credit report fee,,,4,3.7
+fee.fee_type,flood_determination,Flood determination fee,,,5,3.7
+fee.fee_type,title_insurance,Title insurance,,,6,3.7
+fee.fee_type,recording,Recording fee,,,7,3.7
+fee.fee_type,survey,Survey fee,,,8,3.7
+fee.fee_type,other,Other fee,,,9,3.7
+fee.paid_by,applicant,Applicant,,,1,3.7
+fee.paid_by,seller,Seller,,,2,3.7
+fee.paid_by,lender,Lender,,,3,3.7
+fee.paid_by,third_party,Third party,,,4,3.7
+fee.paid_to_category,creditor,Creditor,,,1,3.7
+fee.paid_to_category,affiliate,Affiliate,,,2,3.7
+fee.paid_to_category,third_party,Third party,,,3,3.7
+fee.tolerance_bucket,zero,Zero tolerance,,,1,3.7
+fee.tolerance_bucket,ten_percent_aggregate,Ten percent aggregate,,,2,3.7
+fee.tolerance_bucket,no_limit,No limit,,,3,3.7
+fee.accounting_treatment,deferred_net,Deferred net,,,1,3.7
+fee.accounting_treatment,recognized_at_origination,Recognized at origination,,,2,3.7
+fee.accounting_treatment,pass_through,Pass-through,,,3,3.7
+stock_purchase.stock_class,class_c_stock,Class C stock,,,1,3.7
+stock_purchase.stock_class,participation_certificate,Participation certificate,,,2,3.7
+stock_purchase.stock_class,other,Other,,,3,3.7
+stock_purchase.funding_method,cash,Cash,,,1,3.7
+stock_purchase.funding_method,added_to_loan,Added to the loan,,,2,3.7
+monitoring_information.sex,female,Female,,,1,3.8
+monitoring_information.sex,male,Male,,,2,3.8
+monitoring_information.sex,not_provided,Not provided,,,3,3.8
+monitoring_information.marital_status,married,Married,,,1,3.8
+monitoring_information.marital_status,unmarried,Unmarried,,,2,3.8
+monitoring_information.marital_status,separated,Separated,,,3,3.8
+flood_determination.flood_zone,a,Zone A,,,1,3.12
+flood_determination.flood_zone,ae,Zone AE,,,2,3.12
+flood_determination.flood_zone,ah,Zone AH,,,3,3.12
+flood_determination.flood_zone,ao,Zone AO,,,4,3.12
+flood_determination.flood_zone,ar,Zone AR,,,5,3.12
+flood_determination.flood_zone,a99,Zone A99,,,6,3.12
+flood_determination.flood_zone,v,Zone V,,,7,3.12
+flood_determination.flood_zone,ve,Zone VE,,,8,3.12
+flood_determination.flood_zone,x,Zone X,,,9,3.12
+flood_determination.flood_zone,d,Zone D,,,10,3.12
+flood_determination.escrow_exception_basis,none,No exception,,,1,3.12
+flood_determination.escrow_exception_basis,small_loan,Small loan,,,2,3.12
+flood_determination.escrow_exception_basis,small_lender,Small lender,,,3,3.12
+flood_determination.escrow_exception_basis,other,Other,,,4,3.12
+insurance_policy.policy_kind,nfip,NFIP,,,1,3.12
+insurance_policy.policy_kind,private,Private,,,2,3.12
+insurance_policy.private_policy_basis,compliance_aid_statement,Compliance aid statement,,,1,3.12
+insurance_policy.private_policy_basis,mandatory_acceptance_reviewed,Mandatory acceptance reviewed,,,2,3.12
+insurance_policy.private_policy_basis,discretionary_acceptance,Discretionary acceptance,,,3,3.12
+insurance_policy.private_policy_basis,mutual_aid,Mutual aid,,,4,3.12
+credit_decision.decision,approve,Approve,,,1,3.11
+credit_decision.decision,approve_reduced,Approve reduced,,,2,3.11
+credit_decision.decision,counteroffer,Counteroffer,,,3,3.11
+credit_decision.decision,deny,Deny,,,4,3.11
+credit_decision.risk_rating,1,Grade 1,,,1,3.11
+credit_decision.risk_rating,2,Grade 2,,,2,3.11
+credit_decision.risk_rating,3,Grade 3,,,3,3.11
+credit_decision.risk_rating,4,Grade 4,,,4,3.11
+credit_decision.risk_rating,5,Grade 5,,,5,3.11
+credit_decision.pd_rating,1,Grade 1,,,1,3.11
+credit_decision.pd_rating,2,Grade 2,,,2,3.11
+credit_decision.pd_rating,3,Grade 3,,,3,3.11
+credit_decision.pd_rating,4,Grade 4,,,4,3.11
+credit_decision.pd_rating,5,Grade 5,,,5,3.11
+credit_decision.lgd_rating,1,Grade 1,,,1,3.11
+credit_decision.lgd_rating,2,Grade 2,,,2,3.11
+credit_decision.lgd_rating,3,Grade 3,,,3,3.11
+credit_decision.lgd_rating,4,Grade 4,,,4,3.11
+credit_decision.lgd_rating,5,Grade 5,,,5,3.11
+document.document_type,application_form,Application form,,,1,3.10
+document.document_type,identity_document,Identity document,,,2,3.10
+document.document_type,tax_return,Tax return,,,3,3.10
+document.document_type,financial_statement,Financial statement,,,4,3.10
+document.document_type,appraisal_report,Appraisal or evaluation report,,,5,3.10
+document.document_type,credit_report,Credit report,,,6,3.10
+document.document_type,flood_determination_form,Flood determination form,,,7,3.10
+document.document_type,title_evidence,Title evidence,,,8,3.10
+document.document_type,note,Note,,,9,3.10
+document.document_type,notice,Notice,,,10,3.10
+document.document_type,other,Other,,,11,3.10

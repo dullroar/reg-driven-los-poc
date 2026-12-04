@@ -54,6 +54,13 @@ The catalog is the specification as data. Screens, storage, validation and trace
 
 Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
 
+- Files: `data/reference/entities.csv` (27 entities), `attributes.csv` (276 attributes), `code_sets.csv` (58 code sets), `catalog_differences.csv` (7 rows).
+- API: `from los.catalog import load_catalog, Catalog, CatalogError`. `load_catalog(reference_dir)` gives a `Catalog` with `entities()`, `entity(name)`, `attributes(entity)`, `attribute(entity, name)`, `codes(code_set)`, `has_code(code_set, code)` and `code_sets()`. `Attribute.spec_ids` is a tuple. Unknown names raise `KeyError`; a bad file raises `CatalogError`.
+- An attribute named like the key of its entity (`party_id`, `application_id`, `credit_request_id`, `collateral_id`, `loan_id`, `document_id`) is the identity, type `Id`. Parent key columns (`from_party_id`, and so on) are not attributes.
+- Every list attribute of section 3 with no child entity is one row of type `Record`. `policy` became the entity `insurance_policy`.
+- Inline code sets are named `<entity>.<attribute>`. The values that the step chose are listed in the issue files `docs/spec/issues/a01-catalog-*.md`.
+- Gate: `python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_context.py`.
+
 ## Resume notes
 
 (none)
