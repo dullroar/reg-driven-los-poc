@@ -1,0 +1,8 @@
+{# Panel: the decision and the credit review. Shown only in the states where they apply. #}
+{% if panel.show %}
+<section aria-label="Decision" class="decision">
+  <h2>Decision</h2>
+  <p>Status: {{ panel.status }}.</p>
+  <p class="panel-links"><a href="/applications/{{ panel.application_id }}/decision">Open the decision screen</a></p>
+</section>
+{% endif %}

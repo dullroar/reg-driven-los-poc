@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "decision/macros.html" import blockers %}
+{% block title %}Closing of {{ application_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
+{% block content %}
+{% set aid = application_id %}
+<h1>Closing of application {{ aid }}</h1>
+<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: <span class="status status-{{ data.status }}">{{ data.status }}</span>
+  · <a href="/applications/{{ aid }}/disbursements">Disbursement</a> · <a href="/applications/{{ aid }}/booking">Booking</a></p>
+
+<section class="decision-section" aria-label="Gate G-05">
+  <h2>Gate G-05: before consummation (date {{ data.consummation_date }})</h2>
+  {% if data.passed %}<p><span class="badge badge-ok">ok</span> No blocker. The loans can be consummated.</p>
+  {% else %}
+  {% for key, label in group_labels %}
+    {% set items = data.groups.get(key) %}
+    {% if items %}
+    <h3>{{ label }}</h3>
+    {{ blockers(items) }}
+    {% endif %}
+  {% endfor %}
+  {% endif %}
+</section>
+
+<section class="decision-section" aria-label="Terms">
+  <h2>Approved terms and executed terms</h2>
+  {% for t in data.terms %}
+  {% set approved = t.approved or {} %}
+  {% set executed = t.executed or {} %}
+  {% set differing = t.differences | map(attribute="field") | list if t.differences is not none else [] %}
+  <article class="card">
+    <h3>{{ t.credit_request_id }}</h3>
+    {% if t.differences is none %}<p>The approved terms or the executed terms are not recorded yet.</p>
+    {% elif differing %}<p class="error" role="alert">The executed terms differ from the approved terms in: {{ differing | join(", ") }}.</p>
+    {% else %}<p><span class="badge badge-ok">ok</span> The executed terms equal the approved terms.</p>{% endif %}
+    <form method="post" action="/applications/{{ aid }}/closing/executed-terms/{{ t.credit_request_id }}" class="stack">
+      <table class="terms">
+        <thead><tr><th>Field</th><th>Approved</th><th>Executed</th></tr></thead>
+        <tbody>
+        {% for name, label in term_fields %}
+        <tr>
+          <th scope="row"><label for="{{ t.credit_request_id }}_{{ name }}">{{ label }}</label></th>
+          <td class="{{ 'differs' if name in differing }}">{{ approved.get(name, "") }}</td>
+          <td class="{{ 'differs' if name in differing }}"><input type="text" id="{{ t.credit_request_id }}_{{ name }}" name="{{ name }}" value="{{ posted.get(name, executed.get(name, approved.get(name, ''))) }}"></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <button type="submit">Record the executed terms</button>
+    </form>
+  </article>
+  {% else %}<p>No credit request.</p>{% endfor %}
+</section>
+
+<section class="decision-section" aria-label="Consummation">
+  <h2>Consummation</h2>
+  <form method="post" action="/applications/{{ aid }}/closing/consummate" class="stack">
+    <label for="consummation_date">Consummation date</label>
+    <input type="date" id="consummation_date" name="consummation_date" value="{{ posted.get('consummation_date', data.consummation_date) }}">
+    <button type="submit">Consummate the loans</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "decision/macros.html" import blockers %}
+{% block title %}Disbursement of {{ application_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
+{% block content %}
+{% set aid = application_id %}
+{% set roles = user.roles %}
+<h1>Disbursement for application {{ aid }}</h1>
+<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: {{ status }} · <a href="/applications/{{ aid }}/booking">Booking</a></p>
+
+{% for item in items %}
+<section class="decision-section card" aria-label="Disbursement {{ item.disbursement_id }}">
+  <h2>{{ item.disbursement_id }}: {{ item.amount }} to {{ item.payee }}</h2>
+  <dl class="facts">
+    <dt>State</dt><dd>{{ item.state }}</dd>
+    <dt>Loan</dt><dd>{{ item.loan_id }}</dd>
+    <dt>Payee verification</dt><dd>{{ item.payee_verification or "none" }}</dd>
+    <dt>Authorized by</dt><dd>{{ item.authorized_by }}</dd>
+    {% if item.payee_changed_by %}<dt>Payee set by</dt><dd>{{ item.payee_changed_by }}</dd>{% endif %}
+    {% if item.released_by %}<dt>Released by</dt><dd>{{ item.released_by }} at {{ item.released_at }}</dd>{% endif %}
+  </dl>
+  {% if item.state != "released" %}
+  <h3>Gate G-06: before the release</h3>
+  {{ blockers(item.blockers) }}
+  {% if "funding_authorizer" in roles %}
+  <form method="post" action="/applications/{{ aid }}/disbursements/{{ item.disbursement_id }}/payee" class="stack">
+    <label for="payee_{{ item.disbursement_id }}">New payee</label>
+    <input type="text" id="payee_{{ item.disbursement_id }}" name="payee">
+    <label for="pv_{{ item.disbursement_id }}">Payee verification</label>
+    <input type="text" id="pv_{{ item.disbursement_id }}" name="payee_verification">
+    <label for="why_{{ item.disbursement_id }}">Reason</label>
+    <input type="text" id="why_{{ item.disbursement_id }}" name="reason">
+    <button type="submit">Change the payee</button>
+  </form>
+  {% endif %}
+  {% if "funding_releaser" in roles %}
+  <form method="post" action="/applications/{{ aid }}/disbursements/{{ item.disbursement_id }}/release" class="inline-form">
+    <button type="submit">Release</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+{% else %}<p>No disbursement yet.</p>{% endfor %}
+
+{% if "funding_authorizer" in roles %}
+<section class="decision-section" aria-label="Authorize">
+  <h2>Authorize a disbursement</h2>
+  <form method="post" action="/applications/{{ aid }}/disbursements" class="stack">
+    <label for="loan_id">Loan</label>
+    <select id="loan_id" name="loan_id">{% for l in loans %}<option value="{{ l.loan_id }}">{{ l.loan_id }} ({{ l.credit_request_id }})</option>{% endfor %}</select>
+    <label for="amount">Amount</label>
+    <input type="text" id="amount" name="amount" value="{{ posted.get('amount', '') }}">
+    <label for="payee">Payee</label>
+    <input type="text" id="payee" name="payee" value="{{ posted.get('payee', '') }}">
+    <label for="payee_verification">Payee verification</label>
+    <input type="text" id="payee_verification" name="payee_verification" value="{{ posted.get('payee_verification', '') }}">
+    <button type="submit">Authorize</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
