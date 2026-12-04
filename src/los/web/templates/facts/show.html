@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ entity }} {{ entity_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/forms.css">{% endblock %}
+{% block content %}
+<h1>{{ entity }} <code>{{ entity_id }}</code></h1>
+<p><a href="/e/{{ entity }}/{{ entity_id }}/edit">Edit the facts</a></p>
+<table class="facts">
+  <thead><tr><th>Field</th><th>Class</th><th>Value</th><th>Source</th><th>As of</th><th>Verification</th><th>Collected by</th><th></th></tr></thead>
+  <tbody>
+  {% for f in fields %}
+    <tr>
+      <th scope="row">{{ f.label }}</th>
+      <td><span class="badge badge-class badge-{{ f.obligation_class }}" title="{{ f.class_name }}">{{ f.obligation_class }}</span></td>
+      <td>{{ f.value if f.provenance else "(not set)" }}</td>
+      <td>{{ f.provenance.source if f.provenance else "" }}</td>
+      <td>{{ (f.provenance.as_of_date or "") if f.provenance else "" }}</td>
+      <td>{{ f.provenance.verification_status if f.provenance else "" }}</td>
+      <td>{{ f.provenance.collected_by if f.provenance else "" }}</td>
+      <td><a href="/why/{{ entity }}/{{ f.attribute }}">Why</a> <a href="/e/{{ entity }}/{{ entity_id }}/{{ f.attribute }}/history">History</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

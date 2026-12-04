@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Why {{ label }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/forms.css">{% endblock %}
+{% block content %}
+<h1>Why is "{{ label }}" a field?</h1>
+<article class="why">{{ body_html | safe }}</article>
+{% if requirements %}
+<ul class="requirement-ids">{% for req in requirements %}<li id="{{ req.id }}">{{ req.id }}</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

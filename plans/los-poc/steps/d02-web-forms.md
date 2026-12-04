@@ -18,7 +18,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/web/test_forms.py tests/web/test_markdown.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate passed 2026-12-04: 23 new tests, 1227 in all, parity 0 problems"
 ---
 
 # Write the forms that the catalog drives, the fact history and the page that says why a field exists
@@ -60,7 +60,16 @@ The central idea of the project on one screen: a field is on the form because a 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: the full `gate` command. Result: pass (23 new tests, 1227 in all, parity 0 problems), 2026-12-04.
+
+Decisions for later steps:
+
+- `los.web.forms`: `fields_for(entity_description, current_facts, only=None) -> list[Field]`, `form_values(form) -> dict` (posted names are `v_<attribute>`), `with_errors`, `message_fields`, `input_kind`, `SOURCE_CHOICES`, `VERIFICATION_CHOICES`. `Field` has `kind` (text, number, date, tri, bool, select, json), `editable`, `value`, `options`, `step`, `provenance`, `error`.
+- `forms/macros.html`: `field_row(f, entity, entity_id)`, `provenance_inputs(...)`, `entity_form(...)`. A Bool check box sends a hidden `false` when the current value is `true`, so that a person can clear it.
+- `los.web.markdown.to_html(text)`: HTML in the source is escaped; tables are on.
+- Routes in `routes/facts.py`: `GET /e/{entity}/{id}`, `GET|POST /e/{entity}/{id}/edit`, `GET /e/{entity}/{id}/{attribute}/history`, `GET /why/{entity}/{attribute}`. A restricted entity gives 404 on all of them.
+- The 422 from `facts.record` has empty `error.fields` (see `docs/spec/issues/h02-api-facts-invalid-fact-fields.md`), so `message_fields` finds the attribute from the `entity.attribute:` text of the message.
+- No extra operation was needed.
 
 ## Resume notes
 

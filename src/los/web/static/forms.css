@@ -1,0 +1,15 @@
+.entity-form .field { margin: 0 0 1rem; max-width: 40rem; }
+.entity-form label { font-weight: 600; }
+.field.has-error input, .field.has-error select, .field.has-error textarea { border: 2px solid #b00020; }
+.field-error { color: #b00020; font-weight: 600; margin: 0.25rem 0; }
+.badge-class { display: inline-block; padding: 0 0.4rem; border: 1px solid #555; border-radius: 0.25rem; font-size: 0.8rem; }
+.derived-value { font-style: italic; }
+.read-only, .help { color: #555; font-size: 0.9rem; margin: 0.25rem 0; }
+.choice { font-weight: normal; margin-right: 1rem; }
+.visually-hidden { position: absolute; left: -9999px; }
+fieldset.tri, fieldset.provenance { border: 1px solid #ccc; }
+table.facts, table.history { border-collapse: collapse; width: 100%; }
+table.facts th, table.facts td, table.history th, table.history td { border: 1px solid #ccc; padding: 0.3rem 0.5rem; text-align: left; }
+table.history tr.current { background: #eef6ee; }
+.why table { border-collapse: collapse; }
+.why td, .why th { border: 1px solid #ccc; padding: 0.3rem 0.5rem; }
