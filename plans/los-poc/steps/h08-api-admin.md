@@ -1,6 +1,6 @@
 ---
 id: h08-api-admin
-status: pending
+status: done
 depends_on: [h01-api-core, c14-reports, c15-retention, c17-services-review]
 touches:
   - src/los/operations/parameters.py
@@ -11,9 +11,9 @@ touches:
   - docs/spec/issues/h08-api-admin-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_parameters.py tests/api/test_spec_ops.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require parameters.list parameters.history parameters.propose parameters.approve parameters.delegations jobs.run_daily spec.document spec.trace spec.trace_item spec.decisions
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:45:03Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for parameters, the daily job, and the specification, traceability and decision pages
