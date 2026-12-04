@@ -1,6 +1,6 @@
 ---
 id: b07-ar07-reg-b-appraisal-and-monitoring
-status: pending
+status: done
 depends_on: [b00-wave-rules]
 touches:
   - src/los/rules/ar07_reg_b_appraisal_and_monitoring.py
@@ -13,9 +13,9 @@ gate: python3 scripts/dev.py check && python3 scripts/trace.py require AR-07 && 
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/rules.json --step b07-ar07-reg-b-appraisal-and-monitoring && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:55:26Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # AR-07: Regulation B appraisal copies and monitoring information
