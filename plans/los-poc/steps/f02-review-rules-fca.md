@@ -1,6 +1,6 @@
 ---
 id: f02-review-rules-fca
-status: pending
+status: done
 depends_on: [f00-wave-review]
 touches:
   - plans/los-poc/records/review/rules-fca.findings.md
@@ -13,9 +13,9 @@ lane: integration
 gate: python3 scripts/check_review.py rules-fca && python3 scripts/dev.py check
 agent: codex
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-04T23:54:57Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Review of rules-fca: check each finding, repair what is real
