@@ -1,0 +1,24 @@
+spec_id,event_type,definition
+EV-01,EV-01,Application received under the institution procedures (oral or written request for credit)
+EV-02,EV-02,"Each of the six TRID elements received: name, income, SSN, property address, estimated value, loan amount sought"
+EV-03,EV-03,Sixth TRID element received (derived from EV-02)
+EV-04,EV-04,Application complete
+EV-05,EV-05,Loan Estimate delivered or mailed
+EV-06,EV-06,"Intent to proceed communicated (date, method, who)"
+EV-07,EV-07,Information sufficient to establish a changed circumstance received
+EV-08,EV-08,Valuation completed
+EV-09,EV-09,Rate set or locked
+EV-10,EV-10,Credit decision made
+EV-11,EV-11,Notice of action delivered; applicant receipt
+EV-12,EV-12,Applicant withdraws
+EV-13,EV-13,Written request for credit review received
+EV-14,EV-14,Closing Disclosure received by consumer
+EV-15,EV-15,Collateral determined to be a first lien on a dwelling after application
+EV-16,EV-16,Consummation: borrower becomes contractually obligated
+EV-17,EV-17,Funds disbursed
+EV-18,EV-18,Loan booked
+EV-19,EV-19,Fact changed after a determination relied on it
+,state_changed,The application moved from one state to another.
+,determinations_changed,A rule determination for the application changed.
+,notice_sent,A notice was sent to a person.
+,notice_received,A notice or reply was received from a person.

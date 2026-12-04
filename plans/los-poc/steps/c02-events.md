@@ -1,6 +1,6 @@
 ---
 id: c02-events
-status: pending
+status: done
 depends_on: [a10-runtime]
 touches:
   - src/los/workflow/__init__.py
@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/c02-events-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require 021 056
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:58:08Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the event log, the tasks and the derived TRID application event
@@ -53,7 +53,16 @@ Events are the facts of the workflow: what happened, when it happened in the wor
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require 021 056`. Result: 724 tests passed; `ok: 2 ID(s) have their markers`. Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `event_type.csv` loads into the table `event_type` through `@reference_loader("event_types.csv")` in `events.py`. A type is known if it is in that table or in `REGISTERED_TYPES` (filled by `register_event_type`).
+- `Event` is a frozen dataclass: `occurred_at` and `recorded_at` are `datetime`; `payload` is a dict; `evidence_document_ids` is a tuple. `occurred_at` must have a UTC offset.
+- Handlers have the signature `(rt, event)`. All handlers run; the first error rises after the last one. The event stays committed.
+- Unknown type raises `WorkflowError`. Missing actor or application raises `FactError`.
+- `close_tasks(rt, application_id, kind, ref, *, by="system") -> int` (count closed). `tasks_of(rt, application_id, status="open")`; `status=None` gives all. `Task` is a frozen dataclass.
+- `record_trid_element` returns the EV-02 event.
 
 ## Resume notes
 
