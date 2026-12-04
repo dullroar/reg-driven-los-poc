@@ -1,6 +1,6 @@
 ---
 id: e06-acceptance-capital-flood-hmda
-status: pending
+status: done
 depends_on: [e00-wave-acceptance]
 touches:
   - tests/acceptance/test_at_15.py
@@ -44,9 +44,9 @@ gate: python3 scripts/dev.py test tests/acceptance/test_at_15.py tests/acceptanc
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/acceptance.json --step e06-acceptance-capital-flood-hmda && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: script cli-default
+claimed_at: "2026-12-04T23:07:10Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Acceptance tests of HVCRE, flood, the HMDA register and restricted data
