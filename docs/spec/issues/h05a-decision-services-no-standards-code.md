@@ -1,27 +1,25 @@
-# Issue: no code computes the underwriting standards
+---
+id: h05a-decision-services-no-standards-code
+spec_ids: ["3.11", "CD-1"]
+kind: gap
+status: applied
+---
+## What the specification says
 
-Step: h05a-decision-services. Specification: 3.11, CD-1.
+Section 3.11 has the attribute `underwriting_standard_results[]` (standard, measured value, threshold, met). CD-1 needs an exception record for each unmet standard.
 
-## What the step needs
+## The problem
 
-`underwriting.get` must return the result of each underwriting standard. The step says to compute the standards
-with the same code that `record_decision` uses, and not to copy thresholds.
+The specification names no underwriting standard and no threshold. No code computes them. The operation `underwriting.get` could not return a computed result.
 
-## What is there
+## What this step did
 
-- `record_decision` (`src/los/workflow/decision.py`) does not compute standards. The caller gives `standards`
-  (`standard`, `measured`, `threshold`, `met`). `_check_standards` only checks the `met` flags.
-- No module in `src/los/` holds a standard name or a threshold. `data/reference/parameters/` has none.
-- The step forbids a change to `src/los/workflow/`.
+The step stopped as blocked until the operator chose between two options: write the standards as reference data, or return only the exceptions on file.
 
-So the code to call does not exist. To write it would be to invent the standards and their thresholds. That is a
-decision for the operator and the institution.
+## Proposed change
 
-## Options for the operator
+Say who sets the standards and the thresholds.
 
-1. Name the standards and the thresholds (a reference table and a function in a step that lists it in `touches`).
-   Then `underwriting.get` calls that function.
-2. Make `underwriting.get` return only the exceptions on file, and let the caller give the standard results to
-   `decide`, as it does now.
+## Resolution
 
-The step stops as blocked until the operator chooses. The other four functions do not depend on this choice.
+Applied, in section 3.11. The institution sets the standards and the thresholds **[P]**. The proof of concept does not compute them: the caller gives the results to the decision. `underwriting.get` returns the results and exceptions on file.

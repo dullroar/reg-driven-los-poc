@@ -2,7 +2,7 @@
 id: h09-headless-scenario-derived-income-and-conditions
 spec_ids: ["AR-14", "097", "DL-03", "DL-26", "DL-34", "G-05"]
 kind: improvement
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -26,3 +26,7 @@ The proof of the headless product (step h09) found two points that the specifica
 
 1. Say when and how the system derives `gross_cash_farm_income` from the income lines (the agricultural lines, with the ownership share of the party). Say what AR-14 does for a party that has no farm income.
 2. For each condition, name the act that meets it, the role that does the act and the evidence that the act needs.
+
+## Resolution
+
+Applied. AR-14 (section 5) now says that the system derives `gross_cash_farm_income` from the income lines, and what happens with no value. Section 7.2 has a new reading: the plain event that a condition names meets it, recorded through `deadlines.record_condition`. Both are marked **[U]**.

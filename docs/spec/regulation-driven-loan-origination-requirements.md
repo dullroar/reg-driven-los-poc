@@ -46,6 +46,7 @@ Not every requirement applies to every loan. Determining which requirements appl
 - Section 3: every type cell has its own type. New 3.14 lists the 46 attributes that the rules and gates read. `INSURANCE_POLICY` replaces the one `policy` record. 3.13 has tables with types, classes and requirement IDs. The ID attributes are keys, not facts.
 - Section 4: code sets for every `Code` attribute that had none.
 - Sections 6.2, 7.1, 7.2 and 8: event names, the observed holiday, and the readings that the engine and the notices use.
+- Sections 3.11, 7.2 and AR-14: the source of `gross_cash_farm_income`, the act that meets a condition, and the underwriting results and exceptions.
 - Part III: the working answers of the proof of concept. No question is closed. Counsel must confirm each one.
 
 ## Part I: Requirements inventory
@@ -911,6 +912,8 @@ Held in a separate, access-restricted store keyed by `application_id` and `party
 
 A decision of the credit review committee (DL-21, N-09) is not a `credit_decision`. It is an event `committee_decision_made` with a payload: the outcome (denial upheld or denial reversed), the ranked reasons for an upheld denial, and the deciding users. It needs no risk rating and no gate G-03. The first `action_taken` stays (WF-2). A reversal returns the application to underwriting, where a new `credit_decision` is recorded as usual. N-09 reads this event, not the latest `credit_decision`.
 
+The rows of `underwriting_standard_results[]` and `exceptions[]` come from the caller. The specification names no standard and no threshold. The institution must set them **[P]**; the proof of concept does not compute them. An exception is recorded before the decision, with its reason. A compensating control is recorded with its approver in one act, and the approver is not the recorder (CD-2). The reviewer of the adverse reasons is added by a separate act (G-04).
+
 - **CD-1 (M).** § 614.4150(i) requires documentation, for each loan, of compliance with underwriting standards or of the compensating factors. A decision cannot be recorded with an unmet standard and no exception record. **[V]**
 - **CD-2 (E).** The decider may not be the same user who entered the financial facts or ordered the valuation unless a compensating-control record exists. Supports 200.
 
@@ -1208,7 +1211,7 @@ Three independent flags per loan, evaluated at the loan transaction date and fro
 
 - Consider only parties with `signs_note = true` and primary liability. Guarantors never count.
 - **Young / beginning:** true if any qualifying individual meets the age or experience test. For a closely held entity borrower, look through to owners with `material_influence = true`. Entities that are not closely held never qualify.
-- **Small:** aggregate gross cash farm income of all primary obligors is under $350,000. Include only each party's share of income from operations it partly owns. If only the entity signs, use the entity's income.
+- **Small:** aggregate gross cash farm income of all primary obligors is under $350,000. Include only each party's share of income from operations it partly owns. If only the entity signs, use the entity's income. The attribute `gross_cash_farm_income` is derived from the agricultural income lines of the financial statement (3.6). The system derives it when the lines are recorded. A client cannot key it. A party with no agricultural income line has no value. Until a value exists, the outcome is `indeterminate` (DT-1). A person with authority may override it with the second-person approval of IC-2. **[U: the proof of concept uses this reading]**
 - Store the evidence and the date; never recompute history (103).
 
 #### AR-15 Lending limit and attribution (044, 045) **[V]**
@@ -1409,6 +1412,7 @@ Readings that the engine uses (added in revision 1). Where the text left a choic
 - **Clock of DL-19.** The clock counts from `received_at`. With only the delivery known, it counts from the event day, and the row note says so.
 - **DL-20, DL-21, DL-22, DL-23.** The triggers are the events `committee_notice_sent`, `committee_meeting_scheduled`, `independent_evaluation_requested` and `evaluator_list_provided` (section 6.2).
 - **Flood notice (DL-27).** Due `flood_notice_lead_days` before `credit_request.expected_closing_date` (3.14). The date is the one in the latest event payload that carries it. With no date the row has no `due_at`. Rows DL-26 to DL-29 read AR-16 for each collateral link; a missing or `indeterminate` determination counts as applies. An application with no collateral link has no such row.
+- **Act that meets a condition.** The condition is met by the event that the condition names (for example `flood_determination_completed` for DL-26). A user with the role of the act records the plain event through the operation `deadlines.record_condition`, and the evidence of the act is a document or note on the event. The system does not check that the act was done. It does not record the waiver of a waiting period (DL-R3). **[U: the proof of concept uses this reading]**
 - **Condition state.** Whether a rule condition is met is read from the rule and its stop events, not from the rows. A later trigger event cannot reopen a met condition.
 - **Annual submission (DL-32).** The trigger is `reporting_year_ended`. The due date is March 1 of the next year.
 - **Territory (DL-33).** The deadline waits for `territory_requirement_met`. A sent N-11 alone does not meet it.

@@ -49,7 +49,9 @@ The build steps found gaps, contradictions and unclear places in the specificati
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/check_issues.py --closed && python3 scripts/dev.py check && python3 scripts/check_context.py`. Result: passed (38 issues closed, 1589 tests passed), 2026-12-04.
+
+Deferred follow-ups for the review steps: add `preprinted_waiver_form` to the code set `document.document_type`; add a value for `institution_address` and a second administrator to the demonstration data; add `data/reference/entities.d/h05a-decision-services.csv` and fix the entity count in `tests/test_catalog.py`; write the service functions for the h05 operations.
 
 ## Resume notes
 

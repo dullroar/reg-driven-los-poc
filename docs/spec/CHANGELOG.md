@@ -34,6 +34,13 @@ Sections 5 to 9:
 - 8: readings for N-01, N-04, N-06, N-07, N-08, N-09 and the meaning of "consumer" in N-R3. (c09-notices-core-creditor-address-and-receipt-event, c10-notices-rest-n04-n06-readings, c10-notices-rest-n07-model-clause-compare, c10-notices-rest-n08-content-deferred, c17-services-review-committee-decision-record)
 - 9: readings for the retention periods. (c15-retention-periods)
 
+API and screen steps:
+
+- AR-14: `gross_cash_farm_income` is derived from the income lines; an override needs a second approver. (h09-headless-scenario-derived-income-and-conditions)
+- 7.2: the act that meets a condition is the plain event, recorded through `deadlines.record_condition`. (h09-headless-scenario-derived-income-and-conditions)
+- 3.11: the caller gives the standard results; exceptions and compensating controls are recorded as acts. (h05-api-decision-missing-service-functions, h05a-decision-services-no-standards-code)
+- Deferred, no change: the notice address and demonstration data (h09-headless-scenario-notice-of-action-address), the catalog entity rows and test count (h05a-decision-services-entities-not-in-touches, h05a-decision-services-catalog-test-counts-entities).
+
 Part III:
 
 - Working answers for OI-01 to OI-08, OI-09 to OI-11, OI-12, OI-13 and OI-14, each marked "adopted for the proof of concept; counsel to confirm". No question is closed. (a03-institution-legal-interpretation, a03-institution-institution-facts, a03-institution-institution-choices)
