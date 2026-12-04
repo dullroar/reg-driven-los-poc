@@ -1,2 +1,2 @@
-id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency
-s01-cr-1,s01-app-1,250000.00,closed_end,rural_home,360,monthly
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,first_payment_date,maturity_date
+s01-cr-1,s01-app-1,250000.00,closed_end,rural_home,360,monthly,2027-05-01,2057-04-01
