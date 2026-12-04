@@ -1,6 +1,6 @@
 ---
 id: b05-ar05-hpml
-status: pending
+status: done
 depends_on: [b00-wave-rules]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -13,9 +13,9 @@ gate: python3 scripts/dev.py check && python3 scripts/trace.py require AR-05 && 
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/rules.json --step b05-ar05-hpml && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:54:59Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # AR-05: Higher-priced mortgage loan
@@ -65,7 +65,8 @@ One applicability rule of specification section 5: a pure function and its tests
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say if the batch draft passed as it was, was repaired, or was replaced.
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require AR-05 && python3 scripts/check_rule_reads.py src/los/rules/ar05_hpml.py`. Result: pass (335 tests), 2026-12-04.
+The batch draft was repaired: one lint fix (SIM102, nested `if` in the appraisal exemption). Function: `hpml(ctx, credit_request_id)`.
 
 ## Resume notes
 

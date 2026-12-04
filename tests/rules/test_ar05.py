@@ -1,0 +1,380 @@
+"""AR-05 higher-priced mortgage loan. Each test changes one thing in a usual first-lien HPML context."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+
+import los.rules  # noqa: F401
+from los.rules.base import Result, RuleContext, evaluate
+
+pytestmark = pytest.mark.spec("AR-05")
+
+DETAIL_KEYS = {
+    "rate_spread",
+    "threshold",
+    "escrow_required",
+    "escrow_exemption",
+    "appraisal_required",
+    "appraisal_exemption",
+    "second_appraisal_required",
+    "principal_dwelling_collateral_id",
+}
+
+CREDIT_REQUEST = {"credit_form": "closed_end", "term_months": 360, "requested_amount": Decimal("300000.00")}
+LINK = {"lien_position": 1}
+COLLATERAL = {"collateral_type": "dwelling_1_4", "attached_to_real_property": "Y"}
+PRICING = {"rate_set_date": date(2027, 3, 1), "rate_spread": Decimal("1.500")}
+PARAMS = {
+    "hpml_spread_first_lien_conforming": Decimal("1.500"),
+    "hpml_spread_first_lien_jumbo": Decimal("2.500"),
+    "hpml_spread_subordinate": Decimal("3.500"),
+    "conforming_limit.2027.baseline_1_unit": Decimal("855400.00"),
+    "hpml_appraisal_exemption.2027.amount": Decimal("35500.00"),
+    "hpml_small_creditor_escrow_exempt": "N",
+    "hpml_second_appraisal_days_1": 90,
+    "hpml_second_appraisal_pct_1": Decimal("10"),
+    "hpml_second_appraisal_days_2": 180,
+    "hpml_second_appraisal_pct_2": Decimal("20"),
+}
+
+
+def context(
+    *,
+    credit_request=None,
+    link=None,
+    collateral=None,
+    pricing=None,
+    extra_pricing=None,
+    purposes=("refinance_debt",),
+    ar03="covered",
+    principal_dwelling=True,
+    params=None,
+    drop=(),
+):
+    """Credit request CR1 of application APP1, secured through link CL1 by collateral C1, priced by PT1.
+
+    Each keyword adds or replaces facts. `extra_pricing` adds more pricing_terms rows after PT1.
+    `drop` removes facts, each as ("entity", "id", "attribute").
+    """
+    facts = {
+        ("credit_request", "CR1"): {**CREDIT_REQUEST, **(credit_request or {})},
+        ("collateral_link", "CL1"): {**LINK, **(link or {})},
+        ("collateral", "C1"): {**COLLATERAL, **(collateral or {})},
+        ("pricing_terms", "PT1"): {**PRICING, **(pricing or {})},
+    }
+    pricing_ids = ["PT1"]
+    for pricing_id, row in (extra_pricing or {}).items():
+        pricing_ids.append(pricing_id)
+        facts[("pricing_terms", pricing_id)] = dict(row)
+    allocation_ids = []
+    for number, use in enumerate(purposes, start=1):
+        allocation_ids.append(f"PA{number}")
+        facts[("purpose_allocation", f"PA{number}")] = {"use_of_proceeds": use}
+    for entity, entity_id, attribute in drop:
+        del facts[(entity, entity_id)][attribute]
+
+    dwelling_flags = Result(
+        "evaluated",
+        details={
+            "dwelling_reg_b": True,
+            "dwelling_reg_c": True,
+            "principal_dwelling_reg_z": principal_dwelling,
+            "residential_improved_real_estate_flood": True,
+        },
+    )
+    outcomes = {("AR-02", "C1"): dwelling_flags}
+    if ar03 is not None:
+        outcomes[("AR-03", "CR1")] = ar03
+    return RuleContext.for_test(
+        facts=facts,
+        children={
+            ("credit_request", "CR1", "collateral_link"): ["CL1"],
+            ("credit_request", "CR1", "pricing_terms"): pricing_ids,
+            ("credit_request", "CR1", "purpose_allocation"): allocation_ids,
+            ("collateral", "C1", "collateral_link"): ["CL1"],
+        },
+        parents={
+            ("credit_request", "CR1", "application"): "APP1",
+            ("collateral_link", "CL1", "collateral"): "C1",
+            ("collateral_link", "CL1", "credit_request"): "CR1",
+        },
+        params={**PARAMS, **(params or {})},
+        outcomes=outcomes,
+    )
+
+
+def seller_facts(days_held, acquisition_price, contract_price):
+    """Seller facts of a purchase: the contract is on 2027-02-01, the seller acquired `days_held` days before."""
+    contract_date = date(2027, 2, 1)
+    return {
+        "seller_acquisition_date": contract_date - timedelta(days=days_held),
+        "seller_acquisition_price": Decimal(acquisition_price),
+        "contract_date": contract_date,
+        "contract_price": Decimal(contract_price),
+    }
+
+
+def run(ctx):
+    return evaluate("AR-05", ctx, "CR1")
+
+
+# (1) AT-08 values on a first-lien conforming loan.
+
+
+def test_spread_at_the_conforming_threshold_is_hpml():
+    result = run(context(pricing={"rate_spread": Decimal("1.500")}))
+    assert result.outcome == "hpml"
+    assert result.details["rate_spread"] == "1.500"
+    assert result.details["threshold"] == "1.500"
+    assert result.details["principal_dwelling_collateral_id"] == "C1"
+
+
+def test_spread_below_the_conforming_threshold_is_not_hpml():
+    result = run(context(pricing={"rate_spread": Decimal("1.499")}))
+    assert result.outcome == "not_hpml"
+    assert result.details["rate_spread"] == "1.499"
+    assert result.details["threshold"] == "1.500"
+
+
+def test_an_hpml_result_has_exactly_the_fixed_detail_keys():
+    assert set(run(context()).details) == DETAIL_KEYS
+
+
+def test_a_loan_at_the_conforming_limit_uses_the_conforming_spread():
+    ctx = context(credit_request={"requested_amount": Decimal("855400.00")}, pricing={"rate_spread": Decimal("1.500")})
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["threshold"] == "1.500"
+
+
+# (2) Jumbo first lien.
+
+
+@pytest.mark.parametrize(("spread", "outcome"), [("2.499", "not_hpml"), ("2.500", "hpml")])
+def test_jumbo_first_lien_uses_the_jumbo_spread(spread, outcome):
+    ctx = context(credit_request={"requested_amount": Decimal("855400.01")}, pricing={"rate_spread": Decimal(spread)})
+    result = run(ctx)
+    assert result.outcome == outcome
+    assert result.details["threshold"] == "2.500"
+
+
+def test_the_note_amount_comes_before_the_requested_amount():
+    ctx = context(
+        credit_request={"requested_amount": Decimal("300000.00"), "note_amount": Decimal("900000.00")},
+        pricing={"rate_spread": Decimal("2.000")},
+    )
+    result = run(ctx)
+    assert result.outcome == "not_hpml"
+    assert result.details["threshold"] == "2.500"
+
+
+# (3) Subordinate lien.
+
+
+@pytest.mark.parametrize(("spread", "outcome"), [("3.499", "not_hpml"), ("3.500", "hpml")])
+def test_subordinate_lien_uses_the_subordinate_spread(spread, outcome):
+    result = run(context(link={"lien_position": 2}, pricing={"rate_spread": Decimal(spread)}))
+    assert result.outcome == outcome
+    assert result.details["threshold"] == "3.500"
+
+
+def test_a_large_subordinate_lien_still_uses_the_subordinate_spread():
+    ctx = context(
+        link={"lien_position": 2},
+        credit_request={"requested_amount": Decimal("900000.00")},
+        pricing={"rate_spread": Decimal("3.000")},
+    )
+    result = run(ctx)
+    assert result.outcome == "not_hpml"
+    assert result.details["threshold"] == "3.500"
+
+
+def test_the_pricing_terms_with_the_latest_rate_set_date_decide():
+    ctx = context(
+        pricing={"rate_set_date": date(2027, 3, 1), "rate_spread": Decimal("1.600")},
+        extra_pricing={"PT2": {"rate_set_date": date(2027, 1, 15), "rate_spread": Decimal("1.000")}},
+    )
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["rate_spread"] == "1.600"
+
+
+# (4) and (5) Not applicable.
+
+
+@pytest.mark.parametrize("ar03", ["exempt_business_or_agricultural_purpose", "exempt_not_a_natural_person"])
+def test_a_credit_exempt_from_regulation_z_is_not_applicable(ar03):
+    assert run(context(ar03=ar03)).outcome == "not_applicable"
+
+
+def test_an_undecided_regulation_z_coverage_is_indeterminate():
+    assert run(context(ar03="indeterminate")).outcome == "indeterminate"
+
+
+def test_open_end_credit_is_not_applicable():
+    assert run(context(credit_request={"credit_form": "open_end"})).outcome == "not_applicable"
+
+
+def test_no_principal_dwelling_collateral_is_not_applicable():
+    assert run(context(principal_dwelling=False)).outcome == "not_applicable"
+
+
+def test_not_hpml_sets_the_escrow_and_appraisal_flags_to_false():
+    result = run(context(pricing={"rate_spread": Decimal("1.000")}))
+    assert result.outcome == "not_hpml"
+    assert result.details["escrow_required"] is False
+    assert result.details["appraisal_required"] is False
+    assert result.details["second_appraisal_required"] is False
+
+
+# (6) and (7) Escrow.
+
+
+def test_a_first_lien_hpml_requires_escrow_and_an_appraisal():
+    result = run(context())
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is True
+    assert not result.details["escrow_exemption"]
+    assert result.details["appraisal_required"] is True
+    assert not result.details["appraisal_exemption"]
+    assert result.details["second_appraisal_required"] is False
+
+
+@pytest.mark.parametrize(
+    ("overrides", "exemption"),
+    [
+        ({"collateral": {"cooperative_unit": True}}, "cooperative_unit"),
+        ({"credit_request": {"initial_construction_of_dwelling": True}}, "initial_construction"),
+        ({"credit_request": {"bridge_loan": True, "term_months": 12}}, "bridge_loan_12_months"),
+        ({"credit_request": {"reverse_mortgage": True}}, "reverse_mortgage"),
+        ({"credit_request": {"pace_financing": True}}, "pace"),
+        ({"params": {"hpml_small_creditor_escrow_exempt": "Y"}}, "small_creditor"),
+    ],
+)
+def test_each_escrow_exemption(overrides, exemption):
+    result = run(context(**overrides))
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is False
+    assert result.details["escrow_exemption"] == exemption
+
+
+def test_a_bridge_loan_over_12_months_has_no_escrow_exemption():
+    result = run(context(credit_request={"bridge_loan": True, "term_months": 13}))
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is True
+    assert not result.details["escrow_exemption"]
+
+
+def test_a_subordinate_lien_hpml_requires_no_escrow():
+    result = run(context(link={"lien_position": 2}, pricing={"rate_spread": Decimal("3.500")}))
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is False
+
+
+# (8) Appraisal.
+
+
+@pytest.mark.parametrize(
+    ("overrides", "exemption"),
+    [
+        ({"credit_request": {"qualified_mortgage": True}}, "qualified_mortgage"),
+        ({"credit_request": {"requested_amount": Decimal("35500.00")}}, "small_loan"),
+        (
+            {"collateral": {"collateral_type": "manufactured_home", "attached_to_real_property": "N"}},
+            "mobile_home_boat_trailer",
+        ),
+        ({"credit_request": {"initial_construction_of_dwelling": True}}, "initial_construction"),
+        ({"credit_request": {"bridge_loan": True, "term_months": 12}}, "bridge_loan_12_months"),
+        ({"credit_request": {"reverse_mortgage": True}}, "reverse_mortgage"),
+        ({"credit_request": {"streamlined_refinance": True}}, "streamlined_refinance"),
+    ],
+)
+def test_each_appraisal_exemption(overrides, exemption):
+    result = run(context(**overrides))
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is False
+    assert result.details["appraisal_exemption"] == exemption
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"credit_request": {"requested_amount": Decimal("35500.01")}},
+        {"collateral": {"collateral_type": "manufactured_home", "attached_to_real_property": "Y"}},
+        {"credit_request": {"bridge_loan": True, "term_months": 13}},
+    ],
+)
+def test_an_appraisal_is_required_just_outside_an_exemption(overrides):
+    result = run(context(**overrides))
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is True
+    assert not result.details["appraisal_exemption"]
+
+
+# (9) and (10) Second appraisal.
+
+
+@pytest.mark.parametrize(
+    ("days_held", "acquisition_price", "contract_price", "required"),
+    [
+        (85, "200000.00", "220001.00", True),
+        (85, "200000.00", "220000.00", False),
+        (90, "200000.00", "220001.00", True),
+        (91, "200000.00", "220001.00", False),
+        (91, "200000.00", "240001.00", True),
+        (180, "200000.00", "240001.00", True),
+        (180, "200000.00", "240000.00", False),
+        (181, "200000.00", "240001.00", False),
+    ],
+)
+def test_second_appraisal_on_a_purchase(days_held, acquisition_price, contract_price, required):
+    ctx = context(
+        purposes=("purchase_dwelling",),
+        collateral=seller_facts(days_held, acquisition_price, contract_price),
+    )
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is True
+    assert result.details["second_appraisal_required"] is required
+
+
+def test_no_second_appraisal_when_the_credit_is_not_a_purchase():
+    ctx = context(purposes=("refinance_debt",), collateral=seller_facts(85, "200000.00", "300000.00"))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_required"] is False
+
+
+def test_no_second_appraisal_when_no_appraisal_is_required():
+    ctx = context(purposes=("purchase_dwelling",), credit_request={"qualified_mortgage": True})
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is False
+    assert result.details["second_appraisal_required"] is False
+
+
+def test_an_absent_seller_fact_on_a_purchase_is_indeterminate():
+    ctx = context(
+        purposes=("purchase_dwelling",),
+        collateral=seller_facts(85, "200000.00", "220001.00"),
+        drop=(("collateral", "C1", "seller_acquisition_date"),),
+    )
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("collateral:C1:seller_acquisition_date",)
+
+
+# Missing facts.
+
+
+def test_a_missing_credit_form_is_indeterminate_and_names_the_fact():
+    result = run(context(drop=(("credit_request", "CR1", "credit_form"),)))
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("credit_request:CR1:credit_form",)
+
+
+def test_a_missing_rate_spread_is_indeterminate_and_names_the_fact():
+    result = run(context(drop=(("pricing_terms", "PT1", "rate_spread"),)))
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("pricing_terms:PT1:rate_spread",)
