@@ -1,6 +1,6 @@
 ---
 id: h05-api-decision
-status: pending
+status: done
 depends_on: [h01-api-core, c17-services-review, h05a-decision-services]
 touches:
   - src/los/operations/gates.py
@@ -12,9 +12,9 @@ touches:
   - docs/spec/issues/h05-api-decision-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_decisions.py tests/api/test_reviews.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require gates.check underwriting.get underwriting.record_standards underwriting.add_exception decisions.record decisions.get decisions.record_compensating_control decisions.approve_compensating_control decisions.confirm_reasons decisions.send_notice decisions.record_notice_receipt decisions.accept_counteroffer decisions.reject_counteroffer decisions.accept_commitment decisions.commitment_not_accepted reviews.request reviews.schedule_committee reviews.request_evaluation reviews.evaluator_list_sent reviews.evaluator_engaged reviews.committee_decision
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T20:20:20Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for underwriting, the credit decision, the notice of action and credit review
