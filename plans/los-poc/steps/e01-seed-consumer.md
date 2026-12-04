@@ -1,7 +1,7 @@
 ---
 id: e01-seed-consumer
-status: blocked
-depends_on: [c20-spec-revision-1, a06a-loader-expected]
+status: pending
+depends_on: [c20-spec-revision-1, a06a-loader-expected, a06b-test-seed-fixture]
 touches:
   - data/seed/s01-rural-home/*
   - data/seed/s10-hpml-purchase/*
@@ -62,4 +62,4 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-Reopened by the orchestrator on 2026-12-04. Cause outside the step: the loader refused `expected.csv`. Step `a06a-loader-expected` now makes `load_seed` skip `expected.csv`, so `los load data/seed` must work and the test loads `data/seed` directly (no copy that omits files). The work of the earlier attempts is on the tag `keep/e01-seed-consumer`. Start from it: `git checkout keep/e01-seed-consumer -- data/seed tests/seed docs/spec/issues` (only the paths in `touches`), then check each file against this step file and fix what the gate reports.
+Reopened by the orchestrator on 2026-12-04 (second time). Your diagnosis was right: tests of earlier steps assumed that `data/seed` holds only the first `s01`. Step `a06b-test-seed-fixture` moved those tests to a fixed copy in `tests/fixtures/seed/`. Now only the tests in `tests/seed/` and one load test read `data/seed`. Your work is on the tag `keep/e01-seed-consumer`. Restore it: `git checkout keep/e01-seed-consumer -- data/seed tests/seed docs/spec/issues` (only the paths in `touches`; skip a path that the tag does not have). Then run the gate. If a test outside `touches` still fails because of the seed, write its name here and stop as blocked; do not change it. Do not change `tests/fixtures/seed/`.
