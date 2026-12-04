@@ -52,7 +52,7 @@ def get_batch(rt: Runtime, batch_id: int) -> Batch:
     return Batch(row["batch_id"], row["name"], row["record_count"], Decimal(row["control_total"]), row["status"])
 
 
-@implements("IC-5")
+@implements("IC-5", "213")
 def build_batch(rt: Runtime, name: str, records: Sequence[Mapping[str, Any]], amount_field: str) -> Batch:
     """Write the count and the control total (the sum of `amount_field`) of the records. Status `built`."""
     total = _total(records, amount_field)
@@ -75,7 +75,7 @@ def mark_sent(rt: Runtime, batch_id: int) -> Batch:
     return get_batch(rt, batch_id)
 
 
-@implements("IC-5")
+@implements("IC-5", "213")
 def receive_batch(
     rt: Runtime, batch_id: int, records: Sequence[Mapping[str, Any]], amount_field: str = "amount"
 ) -> Batch:
