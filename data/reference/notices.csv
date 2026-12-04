@@ -1,0 +1,4 @@
+spec_id,title,template,cite,event_on_send,event_on_receipt,retention_class
+N-01,Notice of action taken (combined ECOA; FCA; FCRA),N-01.txt.j2,"12 CFR 1002.9(a)(2), (b); 12 CFR 617.7300; 15 U.S.C. 1681m",EV-11,notice_received:N-01,ecoa_notice
+N-02,Notice of incompleteness,N-02.txt.j2,12 CFR 1002.9(c)(2),notice_sent:N-02,notice_received:N-02,ecoa_notice
+N-03,Right to receive appraisal copies,N-03.txt.j2,"12 CFR 1002.14(a)(2); 12 CFR 1026.35(c)(5)",notice_sent:N-03,notice_received:N-03,ecoa_notice

@@ -1,0 +1,199 @@
+"""Render a notice from its template and build the data that N-01, N-02 and N-03 print.
+
+Specification Part II section 8 (N-01 to N-03, N-R1) and 3.10. A notice is a versioned template and a
+data snapshot. `render` uses `StrictUndefined`: a value that the data lacks is an error, never an empty
+space. A notice with a blank in it must not go to an applicant.
+
+N-R1: the data of N-01 comes from the decision record only. `notice_of_action_data` takes no free text.
+The reasons are codes of the code set `DenialReason`; the label of the code is what prints.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+from los.errors import ControlError, FactError
+from los.rules import determinations
+from los.runtime import Runtime
+from los.spec import implements
+
+TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
+FREE_REPORT_DAYS = 60  # 15 U.S.C. 1681m(a)(3)(C): the statute sets it, so it is not a parameter.
+ADVERSE_DECISIONS = ("approve_reduced", "counteroffer", "deny")
+CONTENT_REQUIRED = "content_required"
+_VERSION_LINE = re.compile(r"\A\{#\s*version:\s*(\S+?)\s*#\}[ \t]*\r?\n?")
+
+_ACTION_STATEMENTS = {
+    "approve": "Your application for credit was approved.",
+    "approve_reduced": (
+        "Your application for credit was approved for a smaller amount than you asked for. "
+        "This is a counteroffer and also an adverse action on the amount that you asked for."
+    ),
+    "counteroffer": "Your application for credit was not approved as you asked. We make you a counteroffer.",
+    "deny": "Your application for credit was denied.",
+}
+
+_ENVIRONMENT = Environment(
+    loader=FileSystemLoader(str(TEMPLATE_DIR)),
+    undefined=StrictUndefined,
+    autoescape=False,  # plain text notices, not HTML
+    keep_trailing_newline=True,
+    trim_blocks=True,
+    lstrip_blocks=True,
+)
+
+
+@dataclass(frozen=True)
+class Rendered:
+    """The result of a render: the exact text, the version of the template and the values printed."""
+
+    text: str
+    template_version: str
+    data_snapshot: dict[str, Any]
+
+
+def render(notice_id: str, data: dict[str, Any]) -> Rendered:
+    """Render the template of a notice. Raise `FactError` for an unknown notice or a missing value."""
+    name = f"{notice_id}.txt.j2"
+    if not (TEMPLATE_DIR / name).is_file():
+        raise FactError(f"The notice '{notice_id}' has no template.")
+    source = (TEMPLATE_DIR / name).read_text(encoding="utf-8")
+    found = _VERSION_LINE.match(source)
+    if found is None:
+        raise FactError(f"The template of '{notice_id}' has no version line at the top.")
+    try:
+        snapshot = json.loads(json.dumps(data, sort_keys=True, default=str))
+        text = _ENVIRONMENT.get_template(name).render(**data)
+    except Exception as error:  # noqa: BLE001 - Jinja raises several types for one cause: a bad value
+        raise FactError(f"The notice '{notice_id}' cannot be rendered: {error}") from error
+    return Rendered(text=text, template_version=found.group(1), data_snapshot=snapshot)
+
+
+# -- data builders ----------------------------------------------------------------------------------
+
+
+def _param(rt: Runtime, name: str) -> Any:
+    found = rt.params.get(name, rt.clock.now().date())
+    if found is None:
+        raise ControlError(f"The parameter '{name}' is not set. The notice needs it.")
+    return found[0]
+
+
+def _fact(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
+    fact = rt.store.get(entity, entity_id, attribute)
+    if fact is None or fact.value == "Unknown":
+        raise FactError(f"The notice needs {entity}.{attribute} of '{entity_id}'. It is not on file.")
+    return fact.value
+
+
+def _ranked_reasons(rt: Runtime, raw: Any) -> list[dict[str, Any]]:
+    """Return `[{rank, code, label}]` in rank order. Only codes of `DenialReason` are accepted (N-R1).
+
+    An item is a code, or a record with `code` and `rank`. Any other key of a record (a free text, for
+    example) is not read. A list of codes has the rank of its order.
+    """
+    items = list(raw) if isinstance(raw, list) else []
+    entries: list[tuple[int, int, str]] = []
+    for position, item in enumerate(items, start=1):
+        code = item.get("code") if isinstance(item, dict) else item
+        rank = item.get("rank", position) if isinstance(item, dict) else position
+        if not isinstance(code, str) or not rt.catalog.has_code("DenialReason", code):
+            raise FactError(f"'{code}' is not a code of the code set DenialReason.", spec_ids=("N-R1",))
+        entries.append((int(rank), position, code))
+    labels = {value.code: value.label for value in rt.catalog.codes("DenialReason")}
+    return [{"rank": rank, "code": code, "label": labels[code]} for rank, _position, code in sorted(entries)]
+
+
+def _consumer_report_content(rt: Runtime, application_id: str) -> dict[str, Any] | None:
+    """Return the AR-17 content, or `None` when the determination says it is not required (DT-1: else stop)."""
+    outcome = determinations.effective_outcome(rt.conn, "AR-17", application_id)
+    if determinations.is_blocking(outcome):
+        raise ControlError(
+            "The AR-17 determination is missing or indeterminate. The notice of action must wait for it.",
+            spec_ids=("AR-17", "DT-1"),
+        )
+    if outcome != CONTENT_REQUIRED:
+        return None
+    current = determinations.current(rt.conn, "AR-17", application_id)
+    assert current is not None  # effective_outcome found a row
+    reports = []
+    for report_id in current.details.get("credit_report_ids", []):
+        scores = []
+        for score_id in rt.conn.execute(
+            "SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,)
+        ).fetchall():
+            if score_id["id"] not in current.details.get("score_disclosure_ids", []):
+                continue
+            sid = score_id["id"]
+            factors = _fact(rt, "credit_score", sid, "key_factors")
+            scores.append(
+                {
+                    "score": _fact(rt, "credit_score", sid, "score"),
+                    "model_name": _fact(rt, "credit_score", sid, "model_name"),
+                    "range_low": _fact(rt, "credit_score", sid, "range_low"),
+                    "range_high": _fact(rt, "credit_score", sid, "range_high"),
+                    "score_date": _fact(rt, "credit_score", sid, "score_date").isoformat(),
+                    "key_factors": [str(f) for f in (factors if isinstance(factors, list) else [factors])],
+                }
+            )
+        reports.append(
+            {
+                "agency_name": _fact(rt, "credit_report", report_id, "cra_name"),
+                "agency_address": _fact(rt, "credit_report", report_id, "cra_address"),
+                "agency_phone": _fact(rt, "credit_report", report_id, "cra_phone"),
+                "scores": scores,
+            }
+        )
+    return {"free_report_days": FREE_REPORT_DAYS, "reports": reports}
+
+
+@implements("N-01", "N-R1")
+def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) -> dict[str, Any]:
+    """Build the data of N-01 from the decision record. It takes no free text (N-R1).
+
+    Stops with `FactError` when the decision, or a value that the notice prints, is not on file. Stops with
+    `ControlError` when the creditor address is not set or the AR-17 determination blocks (DT-1).
+    """
+    row = rt.conn.execute("SELECT application_id FROM credit_decision WHERE id = ?", (decision_id,)).fetchone()
+    if row is None or row["application_id"] != application_id:
+        raise FactError(f"The decision '{decision_id}' does not belong to the application '{application_id}'.")
+    decision = _fact(rt, "credit_decision", decision_id, "decision")
+    reasons: list[dict[str, Any]] = []
+    if decision in ADVERSE_DECISIONS:
+        reasons = _ranked_reasons(rt, _fact(rt, "credit_decision", decision_id, "adverse_reasons"))
+        if not reasons:
+            raise FactError("An adverse decision needs at least one principal reason (N-01).", spec_ids=("N-R1",))
+    return {
+        "action_statement": _ACTION_STATEMENTS[decision],
+        "creditor_name": _param(rt, "institution_name"),
+        "creditor_address": _param(rt, "institution_address"),
+        "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
+        "review_request_days": _param(rt, "review_request_days"),
+        "reasons": reasons,
+        "consumer_report": _consumer_report_content(rt, application_id),
+    }
+
+
+@implements("N-02")
+def incomplete_notice_data(rt: Runtime, items_needed: list[str]) -> dict[str, Any]:
+    """Build the data of N-02: the information needed and the period (parameter `incomplete_cure_days`)."""
+    items = [item.strip() for item in items_needed if item and item.strip()]
+    if not items:
+        raise FactError("A notice of incompleteness lists the information needed.", spec_ids=("N-02",))
+    return {
+        "creditor_name": _param(rt, "institution_name"),
+        "items_needed": items,
+        "cure_days": _param(rt, "incomplete_cure_days"),
+    }
+
+
+@implements("N-03")
+def appraisal_notice_data(rt: Runtime) -> dict[str, Any]:
+    """Build the data of N-03."""
+    return {"creditor_name": _param(rt, "institution_name")}
