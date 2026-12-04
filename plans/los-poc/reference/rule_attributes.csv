@@ -1,0 +1,46 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,primary_purpose_analysis,Record,,M,009,5 AR-01,Primary purpose analysis,"The documented conclusion of a named person on the primary purpose, with reasons (keys: conclusion, reasons, analyst_user_id)."
+credit_request,expected_closing_date,Date,,E,,5 AR-14,Expected closing date,The planned loan transaction date. Rules that test a date use it; without it they use the evaluation date.
+credit_request,transaction_value,Money,,M,016,5 AR-13,Transaction value,The value of the real estate-related transaction under 12 CFR 614.4240. Without it the loan amount is used.
+credit_request,reverse_mortgage,Bool,,M,,5 AR-04,Reverse mortgage,The loan is a reverse mortgage. Outside TRID; exempt from HPML escrow and appraisal rules.
+credit_request,bridge_loan,Bool,,M,131,5 AR-05,Bridge loan,Temporary financing to acquire a dwelling. With a term of 12 months or less it is exempt from HPML escrow and appraisal rules.
+credit_request,initial_construction_of_dwelling,Bool,,M,131,5 AR-05,Initial construction of a dwelling,The loan finances the initial construction of a dwelling.
+credit_request,pace_financing,Bool,,M,131,5 AR-05,PACE financing,Property Assessed Clean Energy financing.
+credit_request,qualified_mortgage,Bool,,M,135,5 AR-05,Qualified mortgage,The loan is a qualified mortgage; exempt from the HPML appraisal rule.
+credit_request,streamlined_refinance,Bool,,M,135,5 AR-05,Qualifying streamlined refinance,A refinance that meets 12 CFR 1026.35(c)(2)(vii).
+credit_request,temporary_financing,Bool,,M,,5 AR-08,Temporary financing,Financing designed to be replaced by permanent financing; excluded from HMDA.
+credit_request,fiduciary_capacity,Bool,,M,,5 AR-08,Fiduciary capacity,The institution acts as a fiduciary (for example a trustee); excluded from HMDA.
+credit_request,home_equity_line,Bool,,M,164,5 AR-16,Home equity line of credit,An open-end line secured by a dwelling; a flood escrow exception.
+credit_request,adc_for_income_producing_property,Tri,,M,137 138,5 AR-19,Finances ADC into income-producing property,"The loan primarily finances acquisition, development or construction of real property, to make it income-producing property."
+credit_request,dwelling_share_of_collateral_value,Ratio,,M,141,5 AR-19,Dwelling share of collateral value,For 1-4 family residential property: the dwelling as a share of the appraised collateral value.
+credit_request,cash_flow_supports_permanent_financing,Tri,,M,142,5 AR-19,Cash flow supports permanent financing,The cash flow of existing income-producing property supports debt service and expenses under permanent-financing criteria.
+credit_request,ltv_within_supervisory_limit,Tri,,M,144,5 AR-19,LTV within the supervisory limit,The loan-to-value ratio is within the limit of 12 CFR Part 628 Appendix A.
+credit_request,as_completed_value,Money,,M,143,5 AR-19,As-completed value,The appraised value of the project as completed.
+credit_request,borrower_contributed_capital,Money,,M,145,5 AR-19,Borrower contributed capital,"Cash, unencumbered readily marketable assets, paid development expenses or contributed real property."
+credit_request,contribution_before_first_advance,Tri,,M,145,5 AR-19,Capital contributed before the first advance,The contribution was made before any advance that is not nominal.
+credit_request,capital_retention_required_by_contract,Tri,,M,147,5 AR-19,Capital must stay in the project,The contract requires that the contributed capital stays in the project until reclassification.
+collateral,cooperative_unit,Bool,,M,,5 AR-04,Cooperative unit,The collateral is a cooperative unit; TRID covers it.
+collateral,population_of_place,Int,,M,089,5 AR-10,Population of the place,Population of the place where the rural home is; the rural area test.
+collateral,moderately_priced,Tri,,M,089,5 AR-10,Moderately priced,Evidence shows that the dwelling is moderately priced for its area (12 CFR 613.3030(a)(4)).
+collateral,state_owned_self_insured,Bool,,M,157,5 AR-16,State-owned and self-insured,State-owned property under an approved self-insurance policy; exempt from the flood insurance requirement.
+collateral,association_paid_flood_policy,Bool,,M,164,5 AR-16,Association pays the flood policy,A condominium or homeowners association pays the flood premium as a common expense; a flood escrow exception.
+collateral_link,appraisal_exemption_claimed,Code,valuation.appraisal_exemption_basis,M,046,5 AR-13,Appraisal exemption claimed,The exemption of 12 CFR 614.4260(c) that the institution claims for this lien. The basis must be in the file.
+collateral_link,senior_lien_flood_coverage_adequate,Tri,,M,164,5 AR-16,Senior lien has adequate flood coverage,For a subordinate lien: the senior lien holder already requires adequate flood insurance.
+party,owns_agricultural_land,Tri,,M,084,5 AR-10,Owns agricultural land,The party owns agricultural land.
+party,produces_agricultural_products,Tri,,M,084,5 AR-10,Produces agricultural products,The party is engaged in the production of agricultural products.
+party,pm_eligible_ownership_pct,Ratio,,M,088,5 AR-10,Ownership by eligible borrowers,Processing or marketing operation: the share that eligible borrowers own.
+party,pm_eligible_voting_or_management_control,Tri,,M,088,5 AR-10,Eligible borrowers hold control,Processing or marketing operation: eligible borrowers hold voting or management control.
+party,pm_throughput_supplied_pct,Ratio,,M,088,5 AR-10,Throughput supplied by eligible owners,Processing or marketing operation: the share of throughput that the eligible owners supply.
+party,pm_board_or_management_representation,Tri,,M,088,5 AR-10,Board or management representation,Processing or marketing operation: eligible borrowers hold board or management representation.
+party,pm_direct_extension_of_eligible_operation,Tri,,M,088,5 AR-10,Direct extension of an eligible operation,Processing or marketing operation that is a direct extension of an eligible borrower's operation.
+party,furnishes_farm_related_services,Tri,,M,088,5 AR-10,Furnishes farm-related services,The party furnishes services that are directly related to agricultural production.
+party,farm_related_service_income_share,Ratio,,M,088,5 AR-10,Income share from farm-related services,"The share of annual income from farm-related services, measured consistently on gross or net sales."
+party,other_fcs_rural_home_loan,Tri,,M,089,5 AR-10,Other FCS rural home loan outstanding,The party has another rural home loan outstanding in the Farm Credit System.
+party,farming_posture,Code,party.farming_posture,M,085,5 AR-11,Farming posture,"The underwriter's classification under 12 CFR 613.3005, from income and from time and management involvement."
+party,existing_exposure,Money,,M,044,5 AR-15,Existing exposure,"Unpaid principal, undisbursed commitments and purchased interests of the party at the institution, less the exclusions of 12 CFR 614.4358(b). A stand-in for a portfolio query."
+party_relationship,control_condition_met,Tri,,M,044,5 AR-15,Control condition met,A control condition of 12 CFR 614.4359(a)(3) exists beside the voting share (for example: the party or its employee is an officer or a director).
+application,speculation_attestation,Tri,,M,087,5 AR-11,No speculative purpose attested,Y: the underwriter attests that investment in agricultural assets for speculative appreciation is not a primary factor. N: it is a primary factor.
+application,territory_notice_sent_on,Date,,M,090,5 AR-12,Territory notice sent on,The date of the notice to the other Farm Credit institutions.
+application,territory_concurrence_received_on,Date,,M,090,5 AR-12,Territory concurrence received on,The date on which the other Farm Credit institutions concurred.
+application,territory_board_policy_basis,Text,,M,090,5 AR-12,Board policy basis,The board policy and the conditions of 12 CFR 614.4070(c) that permit credit wholly outside the territory.
+pricing_terms,materially_less_favorable_terms,Tri,,M,174,5 AR-18,Materially less favorable terms,The terms are materially less favorable than the most favorable terms available to a substantial proportion of consumers.

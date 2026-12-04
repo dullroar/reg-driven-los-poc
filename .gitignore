@@ -39,3 +39,8 @@ driver.out
 .lock
 PAUSE
 STOP
+
+# Python tools and the local database
+.pytest_cache/
+.ruff_cache/
+var/

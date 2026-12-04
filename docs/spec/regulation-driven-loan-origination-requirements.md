@@ -1,0 +1,1415 @@
+# Loan origination requirements derived from regulatory obligations
+
+> **Updated and expanded, December 4, 2026.** The first version (December 3) was a 225-item requirements inventory. This version corrects that inventory against the regulation text and adds a specification built on it: typed data definitions, applicability rules, a workflow state model, computable deadlines, hard-stop gates, notice content, a retention schedule, control tests and acceptance tests. Questions that need counsel or compliance are collected in [Part III](#part-iii-questions-for-counsel-and-compliance).
+>
+> **How it was produced:** an AI model (Claude) read the current regulation text and did the research, design and documentation. No business requirements interviews were held, and no lawyer or compliance officer has reviewed it. Every regulatory statement in Part II is marked as checked against the text, not checked, or left to institution policy.
+
+**Scope:** A Farm Credit System direct lender originating agricultural, commercial and consumer loans, including residential mortgages.
+
+**Organizing principle:** Rank requirements by their reuse across regulatory regimes and their importance as dependencies for subsequent business processes, rather than by the regulation that introduces them. Collect facts once, preserve their provenance, and derive the applicable regulatory classifications from those facts.
+
+This is a regulation-driven set of logical business and data requirements, not a physical database design. Some fields are explicitly mandated; others are necessary to demonstrate compliance, determine applicability, calculate reportable values or support accounting and internal controls.
+
+Not every requirement applies to every loan. Determining which requirements apply is itself a fundamental origination requirement. This document is not an exhaustive legal compliance checklist and not a legal opinion; mappings, citations, thresholds, exemptions and deadlines require validation before implementation or reliance.
+
+## Contents
+
+- [What changed in this version](#what-changed-in-this-version)
+- [Part I: Requirements inventory](#part-i-requirements-inventory) (sections A–H, requirements 001–225)
+- [Part II: Specification](#part-ii-specification) (sections 0–12)
+- [Part III: Questions for counsel and compliance](#part-iii-questions-for-counsel-and-compliance)
+- [Scope limitations](#scope-limitations)
+
+## What changed in this version
+
+**Added:** Part II (the specification) and Part III (questions for counsel and compliance).
+
+**Corrected in Part I:** the rows below were changed after reading the regulation text. Rule and deadline identifiers (AR, DL) refer to Part II.
+
+| Item | Finding | Effect |
+|---|---|---|
+| 071, 093 | FCA effective interest rate (EIR) disclosures apply to "all loans not subject to the Truth in Lending Act" (§ 617.7100(a)) **[V]** | EIR and TILA APR are alternatives per loan, not both. One rule (AR-09) chooses |
+| 088 | Part 613 splits two things the first version merged: processing or marketing operations (§ 613.3010) and farm-related service businesses (§ 613.3020) **[V]** | Two eligibility classes with different tests and different data |
+| 105–120 | Reg C excludes loans "used primarily for agricultural purposes" (§ 1003.3(c)(9)) and business-purpose loans unless home purchase, home improvement or refinancing (§ 1003.3(c)(10)) **[V]** | HMDA applies to a narrow slice of an FCS portfolio, mostly rural home loans |
+| 105–120 | An FCS association is not a bank, savings association or credit union, so institutional coverage turns on the "for-profit mortgage-lending institution" test in § 1003.2(g)(2) **[V text; U as applied to FCS]** | Institution-level determination; see OI-01 |
+| 081 | Quarterly HMDA reporting applies only to very large reporters (at least 60,000 covered loans and applications), within 60 days of quarter end (§ 1003.5(a)(1)(ii)) **[V]** | Configuration flag, almost certainly off |
+| 079 | Three more clocks sit behind the 30-day request window: 15 days' advance notice of the review meeting, a decision within 30 days after the meeting, and 30-day steps for an independent collateral evaluation (§ 617.7310) **[V]** | Deadlines DL-20 to DL-23 |
+| 137–150 | FCA's HVCRE definition also excludes loans originated for less than $500,000 and any loan made before January 1, 2025. The "community development" paragraph is reserved in FCA's text (§ 628.2) **[V]** | 141 narrows to the 1–4 family residential exclusion; two exclusions added |
+| 121 | Monitoring information is required for credit "primarily for the purchase or refinancing of a dwelling occupied or to be occupied by the applicant as a principal residence, where the extension of credit will be secured by the dwelling" (§ 1002.13(a)(1)) **[V]** | Home improvement and home equity are out; applies regardless of HMDA status |
+| 064, 065 | The appraisal-copy rule covers any application for credit "to be secured by a first lien on a dwelling" (§ 1002.14(a)(1)) **[V]**. It is not limited to consumer purpose | An agricultural loan with a first lien on the farmhouse is in scope |
+| 014, 033 | "Dwelling" has three different definitions: Reg B § 1002.13 and § 1002.14 (1–4 units), Reg C (includes multifamily), Reg Z (1–4 units; principal dwelling tests) | Store structure facts; derive each regime's "dwelling" flag (AR-02) |
+
+## Part I: Requirements inventory
+
+Requirements 001–225, grouped by how widely each is reused. Part II refers to these by number.
+
+### A. Foundational requirements — highest priority
+
+These are the shared business entities and attributes upon which much of the remaining regulatory compliance depends.
+
+| ID | Required data or business capability | Regimes served | Required by |
+|---|---|---|---|
+| 001 | Unique application identifier | HMDA, ECOA, FCA, ICFR | Application receipt |
+| 002 | Unique loan, commitment and note identifiers | FCA, CECL, ICFR, HMDA | Origination |
+| 003 | Applicant legal name and identity | FACTA, TRID, ECOA, FCA | Intake |
+| 004 | Applicant type: individual, partnership, corporation, trust, LLC, etc. | FCA, ECOA, HMDA, HVCRE | Intake |
+| 005 | Party roles: applicant, co-applicant, primary obligor, guarantor, collateral owner | FCA, ECOA, HMDA, CECL | Before credit decision |
+| 006 | Ownership interests and relationships between parties | FCA, HVCRE, YBS, lending limits | Before credit decision |
+| 007 | Applicant address and contact information | FCA, ECOA, FACTA, TRID | Intake |
+| 008 | Loan purpose, including multiple purposes and allocation of proceeds | FCA, HMDA, TRID, HPML, ECOA, HVCRE, CECL | Initial classification; finalized before approval |
+| 009 | Agricultural, business, commercial or consumer purpose | FCA, HMDA, TRID, HPML, HVCRE | Initial classification |
+| 010 | Requested credit amount | TRID, HMDA, ECOA, FCA | Application |
+| 011 | Approved amount, commitment amount and final note amount | FCA, HMDA, ECOA, CECL, ICFR, TRID | Approval and closing |
+| 012 | Collateral type: land, dwelling, commercial building, equipment, livestock, crops, etc. | FCA, HMDA, HPML, HVCRE, FZD, CECL | Initial classification; finalized before approval |
+| 013 | Collateral physical location and property address | FCA, HMDA, TRID, FZD, HVCRE | As identified; before applicable disclosure or closing deadlines |
+| 014 | Property use and occupancy, including principal residence | HMDA, HPML, TRID, VMI, HVCRE | Before applicable compliance determination |
+| 015 | Lien position and security interest | FCA, HMDA, ECOA, HPML, HVCRE, CECL | Underwriting; confirmed at closing |
+| 016 | Property and collateral values, valuation dates and methods | FCA, HMDA, TRID, HPML, HVCRE, CECL | Estimate at intake where required; verified before closing |
+| 017 | Applicant income and revenue, by source | FCA, TRID, HMDA, ECOA, CECL, YBS | Intake and underwriting |
+| 018 | Assets, liabilities, expenses and existing obligations | FCA, CECL, applicable Reg Z ability-to-repay requirements | Before credit decision |
+| 019 | Repayment sources, including dependence on collateral sale or refinancing | FCA, HVCRE, CECL | Before credit decision |
+| 020 | Credit history, credit scores and source of credit information | FACTA, HMDA, ECOA, FCA, CECL | Underwriting |
+| 021 | Application, completion, decision, consummation and funding dates | HMDA, TRID, ECOA, HPML, FCA, CECL, ICFR | As each event occurs |
+| 022 | Action taken: approved, denied, withdrawn, incomplete, approved but not accepted, originated | HMDA, ECOA, FCA | When action occurs |
+| 023 | Specific reasons for denial or other adverse action | ECOA, HMDA, FCA, FCRA | At decision |
+| 024 | Loan product, term, amortization, maturity and payment frequency | FCA, CECL, HMDA, TRID, HPML, ICFR | Underwriting through closing |
+| 025 | Interest rate, rate type, index, margin and adjustment terms | FCA, HMDA, TRID, HPML, CECL, ICFR | Pricing through closing |
+| 026 | Fees, points, charges, credits and third-party costs | TRID, HPML, HMDA, FCA, ICFR | Initial estimate through closing |
+| 027 | Guarantees, insurance and other credit enhancements | FCA, CECL, HVCRE, FZD | Before approval or funding |
+| 028 | Originating institution, branch, loan officer and approval authority | FCA, HMDA, ICFR, VMI | Throughout origination |
+| 029 | Supporting documentation, source, effective date and verification status | All regimes | Throughout origination |
+| 030 | Regulatory applicability, exemptions and documented rationale | All regimes | As soon as sufficient facts exist; re-evaluate when facts change |
+
+**Primary regulatory foundations:**
+
+- [HMDA — 12 CFR § 1003.4](https://www.consumerfinance.gov/rules-policy/regulations/1003/4/)
+- [ECOA — 12 CFR § 1002.9](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/)
+- [Regulation Z — 12 CFR § 1026.19](https://www.consumerfinance.gov/rules-policy/regulations/1026/19/)
+- [FCA regulations — Parts 613, 614, 620, 621 and 628](https://www.fca.gov/laws-and-regulations/fca-regulations)
+- [FCA collateral evaluation guidance](https://www.fca.gov/bank-oversight/guidance-faqs/collateral-evaluations)
+
+Already, without soliciting a single discretionary business requirement, we have the beginnings of a party model, loan model, collateral model, financial information model, pricing model, document management system and origination workflow.
+
+### B. Shared underwriting and classification requirements
+
+These build upon the foundational data and drive credit analysis, regulatory applicability, capital treatment and financial reporting.
+
+| ID | Required data or business capability | Regimes served | Required by |
+|---|---|---|---|
+| 031 | Open-end versus closed-end credit | HMDA, TRID, HPML, FCA, CECL | Application classification |
+| 032 | Purchase, refinance, construction, improvement or operating credit | HMDA, TRID, VMI, HVCRE, FCA | Application classification |
+| 033 | Dwelling type, construction method and number of units | HMDA, VMI, HPML, HVCRE, FCA | Underwriting |
+| 034 | Manufactured housing and underlying land ownership | HMDA, FZD, FCA | Underwriting |
+| 035 | Property state, county and census tract | HMDA, FCA, FZD | When property is identified; before applicable reporting |
+| 036 | Existing liens and outstanding secured obligations | FCA, HPML, CECL, HVCRE | Underwriting |
+| 037 | Loan-to-value and combined loan-to-value ratios | FCA, HMDA, HVCRE, CECL | Underwriting |
+| 038 | Debt-to-income ratio, where applicable | HMDA, Reg Z, FCA | Underwriting |
+| 039 | Debt-service coverage and repayment capacity | FCA, CECL | Underwriting |
+| 040 | Borrower equity and capital contributions | FCA, HVCRE, CECL | Underwriting; verified before applicable advances |
+| 041 | Industry, agricultural commodity and business activity classifications | FCA, CECL, concentration risk | Underwriting |
+| 042 | Credit risk rating and supporting analysis | FCA, CECL, ICFR | Approval; updated as required |
+| 043 | Probability of default and loss severity inputs, where methodology requires them | FCA, CECL | Initial loss measurement |
+| 044 | Total borrower and related-party credit exposure | FCA, CECL, lending limits | Before approval |
+| 045 | Lending limit calculation and available capacity | FCA, concentration risk | Before approval or extension |
+| 046 | Policy exceptions, justification and approval | FCA, ICFR | Before affected transaction proceeds |
+| 047 | Balloon payments, interest-only periods and negative amortization provisions | HMDA, TRID, HPML, FCA, CECL | Product selection and underwriting |
+| 048 | Prepayment penalties and contractual prepayment provisions | HMDA, TRID, CECL | Pricing and closing |
+| 049 | Rate-lock date and final pricing determination | HMDA, HPML, TRID | When rate is established |
+| 050 | Annual percentage rate (APR) | HMDA, HPML, TRID | Applicable disclosures and closing |
+| 051 | Average prime offer rate (APOR), reference date and source | HMDA, HPML | Applicable pricing determination |
+| 052 | APR/APOR spread | HMDA, HPML | Pricing and closing |
+| 053 | Appraiser qualifications and independence | FCA, HPML, Regulation Z | Before valuation engagement and acceptance |
+| 054 | Appraisal delivery date and evidence of delivery | ECOA, HPML | Before applicable closing deadline |
+| 055 | Joint-credit intent and authority to sign | ECOA, FCA, ICFR | Joint intent at application; signing authority before execution |
+
+Primary sources: [FCA lending policies and underwriting standards, § 614.4150](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-614/subpart-D/section-614.4150); [HMDA, § 1003.4](https://www.consumerfinance.gov/rules-policy/regulations/1003/4/); [HPML, § 1026.35](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/); [Reg Z ability to repay, § 1026.43](https://www.consumerfinance.gov/rules-policy/regulations/1026/43/); [FCA risk identification guidance](https://www.fca.gov/bank-oversight/guidance-faqs/risk-identification).
+
+### C. Origination workflow and regulatory deadlines
+
+The regulations also provide substantial requirements for workflow orchestration, event management, document generation and delivery.
+
+BD = business days; CD = calendar days. Business-day definitions vary by regulation and activity.
+
+| ID | Required data, event or process | Regime | Deadline or trigger |
+|---|---|---|---|
+| 056 | Receipt of applicant name, income, SSN for credit report, property address, estimated property value and requested loan amount | TRID | Receipt of sixth element triggers TRID application |
+| 057 | Loan Estimate generation and delivery | TRID | Within 3 BD of application; generally delivered or mailed at least 7 BD before consummation |
+| 058 | Intent to proceed, including date and method | TRID | After receipt of Loan Estimate; before restricted fees are imposed |
+| 059 | Application completeness determination | ECOA | During application processing |
+| 060 | Notification of incomplete application | ECOA | Generally within 30 CD of receipt, subject to permitted alternatives |
+| 061 | Notification of credit decision | ECOA | Generally within 30 CD of completed application |
+| 062 | Adverse-action notice and supporting reasons | ECOA, FCRA, FCA | Applicable decision-notification deadline |
+| 063 | Counteroffer, acceptance and expiration tracking | ECOA | Applicable 30/90 CD notification rules |
+| 064 | Notice of right to receive appraisal copies | ECOA | Within 3 BD of an application for credit to be secured by a first lien on a dwelling, whatever the loan purpose |
+| 065 | Copies of appraisals and written valuations | ECOA | Promptly upon completion or 3 BD before consummation/account opening, whichever is earlier, subject to permitted waivers |
+| 066 | HPML appraisal-rights disclosure | HPML | Within 3 BD of covered application |
+| 067 | HPML appraisal copies | HPML | At least 3 BD before consummation |
+| 068 | Revised Loan Estimate and documented changed circumstances | TRID | Generally within 3 BD of receiving sufficient supporting information; subject to closing cutoffs |
+| 069 | Closing Disclosure delivery and receipt | TRID | Received at least 3 BD before consummation |
+| 070 | Corrected Closing Disclosure and new waiting period | TRID | New 3 BD period for specified APR, product or prepayment-penalty changes |
+| 071 | Farm Credit effective-interest-rate, borrower-stock and interest-rate-review disclosures, for loans not subject to TILA | FCA | No later than loan closing |
+| 072 | Flood hazard determination | FZD | Before making, increasing, extending or renewing a covered loan |
+| 073 | Special flood hazard notification | FZD | Reasonable time before covered transaction completion |
+| 074 | Required flood insurance coverage | FZD | In place before designated loan is made |
+| 075 | HPML escrow account establishment | HPML | Before consummation, unless exempt |
+| 076 | Risk-based pricing or applicable alternative disclosure | FACTA/FCRA | Applicable pre-consummation or account-opening deadline |
+| 077 | Closing-cost tolerance calculations | TRID | At closing and during applicable cure period |
+| 078 | Excess-charge refunds and corrected disclosures | TRID | Generally within 60 CD after consummation for tolerance violations |
+| 079 | FCA credit review committee request and disposition | FCA | Written request within 30 days after the applicant receives the notice; 15 days' notice of the committee meeting; decision within 30 days after the meeting |
+| 080 | HMDA loan/application register entry | HMDA | Within 30 CD after end of quarter of final action |
+| 081 | HMDA annual submission | HMDA | March 1 following reporting year; quarterly reporting only for reporters with at least 60,000 covered loans and applications |
+| 082 | Regulatory document retention and disposition | All applicable regimes | According to record type, governing rule and triggering event |
+
+Primary sources: [TRID, § 1026.19](https://www.consumerfinance.gov/rules-policy/regulations/1026/19/); [ECOA, §§ 1002.9](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/), [1002.12](https://www.consumerfinance.gov/rules-policy/regulations/1002/12/) and [1002.14](https://www.consumerfinance.gov/rules-policy/regulations/1002/14/); [HPML, § 1026.35](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/); [FCA Part 617 — Borrower Rights](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-617); [FCA flood insurance regulations](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-614/subpart-S).
+
+### D. Farm Credit-specific eligibility and lending requirements
+
+#### Eligibility, scope of financing and borrower rights
+
+| ID | Required data or business capability | Source | Required by |
+|---|---|---|---|
+| 083 | Eligible borrower classification | Part 613 | Before extension of credit |
+| 084 | Bona fide farmer or rancher determination | § 613.3000 | Eligibility determination |
+| 085 | Full-time/part-time agricultural involvement | § 613.3005 | Eligibility determination |
+| 086 | Agricultural and nonagricultural income breakdown | § 613.3005 | Eligibility determination, as needed |
+| 087 | Permissible agricultural and nonagricultural financing purposes | Part 613 | Before approval |
+| 088 | Processing or marketing eligibility (ownership, control, throughput) and farm-related service business eligibility (share of income) | §§ 613.3010, 613.3020 | Before approval |
+| 089 | Rural housing eligibility and qualifying location | § 613.3030 | Before approval |
+| 090 | Chartered territory and out-of-territory lending authority | § 614.4070 | Before extension of credit |
+| 091 | Required borrower stock or participation certificates | Part 615, § 617.7130 | Before consummation |
+| 092 | Stock purchase amount and at-risk disclosure | § 617.7130 | Before consummation |
+| 093 | FCA effective interest rate (EIR), disclosed instead of the TILA APR on loans not subject to TILA | §§ 617.7100–7130 | No later than loan closing |
+| 094 | Denial or reduction of loan request and review rights | §§ 617.7300–7315 | At adverse decision |
+
+Sources: [FCA Part 613 — Eligibility and Scope of Financing](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-613); [FCA regulations](https://www.fca.gov/laws-and-regulations/fca-regulations); [FCA Part 617 — Borrower Rights](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-617).
+
+#### Young, beginning and small farmers and ranchers (YBS)
+
+| ID | Required data | Requirement | Required by |
+|---|---|---|---|
+| 095 | Qualifying borrower age or date of birth | Young: 35 years old or younger | Origination |
+| 096 | Years of qualifying agricultural experience | Beginning: 10 years or less | Origination |
+| 097 | Annual gross cash farm income | Small: less than $350,000 | Origination |
+| 098 | Material ownership interests in borrower entities | Determine qualifying entity ownership | Origination |
+| 099 | Primary obligor designation | Determine qualifying multi-obligor loans | Origination |
+| 100 | Young farmer classification | Independently derived flag | Origination |
+| 101 | Beginning farmer classification | Independently derived flag | Origination |
+| 102 | Small farmer classification | Independently derived flag | Origination |
+| 103 | YBS determination date and supporting evidence | Preserve original classification basis | Origination |
+| 104 | Qualifying loan and commitment counts and amounts | YBS activity reporting | Reporting period |
+
+Sources: FCA [§ 614.4165 and YBS program guidance](https://www.fca.gov/bank-oversight/young-beginning-and-small-farmer-lending), [YBS FAQs](https://www.fca.gov/bank-oversight/guidance-faqs/young-beginning-and-small-farmers-and-ranchers), and [report definitions](https://www.fca.gov/bank-oversight/report-descriptions).
+
+### E. Regime-specific additional requirements
+
+These supplement the shared data rather than duplicate it.
+
+#### HMDA — Home Mortgage Disclosure Act
+
+Source: [12 CFR § 1003.4](https://www.consumerfinance.gov/rules-policy/regulations/1003/4/) and associated Regulation C appendices.
+
+**Scope note:** Regulation C excludes loans used primarily for agricultural purposes, and loans made primarily for a business or commercial purpose unless they are home purchase, home improvement or refinancing loans (§ 1003.3(c)(9)–(10)). For a Farm Credit lender that leaves mostly rural home lending. Whether the institution is a HMDA reporter at all is question OI-01 in Part III.
+
+| ID | Additional required data | Required by |
+|---|---|---|
+| 105 | Universal Loan Identifier (ULI), or permitted alternative | Applicable register entry |
+| 106 | Preapproval request indicator | Application |
+| 107 | Conventional, FHA, VA or other applicable loan type | Underwriting |
+| 108 | Applicant and co-applicant ethnicity, race, sex and age | Applicable collection process |
+| 109 | Demographic information collection method | Application |
+| 110 | HOEPA status | Pricing/closing |
+| 111 | Purchaser type | Sale, if applicable |
+| 112 | Credit scoring model | Credit decision |
+| 113 | Automated underwriting system and result | Credit decision |
+| 114 | Mortgage loan originator NMLSR identifier | Applicable origination |
+| 115 | Direct versus indirect application channel | Application |
+| 116 | Initially payable to reporting institution indicator | Origination |
+| 117 | Reverse mortgage indicator | Product classification |
+| 118 | Multifamily affordable housing unit count | Underwriting |
+| 119 | Specific disclosure-derived cost fields | Closing |
+| 120 | Applicable HMDA exclusions, including agricultural-purpose and most business-purpose loans | Classification/reporting |
+
+#### VMI — Voluntary Monitoring Information
+
+Source: [Regulation B, § 1002.13](https://www.consumerfinance.gov/rules-policy/regulations/1002/13/).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 121 | Principal-residence purchase/refinance monitoring applicability | Application |
+| 122 | Applicant ethnicity, race and sex | Covered application |
+| 123 | Applicant marital status and age | Covered application |
+| 124 | Applicant notification of voluntary furnishing | At information request |
+| 125 | Applicant election not to furnish information | At information request |
+| 126 | Visual observation/surname collection indicator, as applicable | Application |
+| 127 | Protected information access and permitted-use controls | Throughout processing |
+
+The applicant's provision of monitoring information may be voluntary; the lender's obligation to request it for covered transactions is not. Collection and permitted use must be distinguished, including when HMDA collection rules also apply.
+
+#### HPML — Higher-Priced Mortgage Loans
+
+Source: [12 CFR § 1026.35](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 128 | Applicable conforming loan limit | Pricing classification |
+| 129 | Applicable APR/APOR threshold | Pricing classification |
+| 130 | HPML determination and exemption basis | Before closing |
+| 131 | Escrow applicability and exemption basis | Before closing |
+| 132 | Estimated property taxes and insurance obligations | Before escrow establishment |
+| 133 | Seller acquisition date and acquisition price, where applicable | Before appraisal determination |
+| 134 | Property resale price and elapsed ownership period | Before appraisal determination |
+| 135 | Additional appraisal requirement or exemption | Before closing |
+| 136 | Required interior-inspection evidence | Before appraisal acceptance |
+
+#### HVCRE — High Volatility Commercial Real Estate
+
+Sources: [12 CFR § 628.2](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-628/subpart-A/section-628.2) and [FCA HVCRE guidance](https://www.fca.gov/bank-oversight/guidance-faqs/risk-weighting-hvcre-exposures).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 137 | Acquisition, development and construction financing indicator | Underwriting |
+| 138 | Real property development/improvement characteristics | Underwriting |
+| 139 | Projected income, sale or refinancing dependency | Underwriting |
+| 140 | Qualifying agricultural land exclusion | Classification |
+| 141 | Qualifying one- to four-family residential exclusion | Classification |
+| 142 | Existing income-producing property exclusion | Classification |
+| 143 | Appraised as-completed property value or permitted alternative | Underwriting |
+| 144 | Applicable regulatory LTV limit | Underwriting |
+| 145 | Qualifying borrower-contributed capital amount and type | Before applicable advance |
+| 146 | Borrower capital contribution percentage | Before applicable advance |
+| 147 | Contractual retention of required contributed capital | Before applicable advance |
+| 148 | HVCRE classification and exclusion rationale, including the under-$500,000 and pre-2025 exclusions | Origination |
+| 149 | Regulatory risk weight | Initial capital reporting |
+| 150 | HVCRE reclassification criteria and evidence | Subsequent qualifying event |
+
+#### FZD — Flood Zone Determination
+
+Sources: [12 CFR Part 614, Subpart S](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-614/subpart-S) and [FCA flood insurance guidance](https://www.fca.gov/bank-oversight/guidance-faqs/flood-insurance).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 151 | Building or mobile-home collateral indicator | Underwriting |
+| 152 | Standard Flood Hazard Determination Form | Before covered transaction |
+| 153 | FEMA map/panel identifier and effective date | Flood determination |
+| 154 | Special Flood Hazard Area designation | Flood determination |
+| 155 | Flood insurance availability/community participation | Flood determination |
+| 156 | Designated-loan determination | Before closing |
+| 157 | Applicable flood insurance exemption | Before closing |
+| 158 | Insurable value of covered improvements | Before coverage calculation |
+| 159 | Applicable NFIP coverage limit | Before coverage calculation |
+| 160 | Required flood insurance amount | Before closing |
+| 161 | Actual coverage, carrier, policy and effective date | Before closing |
+| 162 | Private flood insurance acceptance determination | Before closing |
+| 163 | Flood hazard notice and receipt evidence | Before closing |
+| 164 | Flood insurance escrow determination | Before closing |
+| 165 | Flood determination and insurance monitoring arrangements | Origination |
+
+#### FACTA — Fair and Accurate Credit Transactions Act
+
+Sources: [15 USC § 1681m](https://uscode.house.gov/us/usc/119-124/t15/s1681m/), [Regulation V](https://www.consumerfinance.gov/rules-policy/regulations/1022/) and [16 CFR Part 681](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-F/part-681).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 166 | Identity verification and supporting evidence | Before covered account opening |
+| 167 | Identity theft red flags | During applicable screening |
+| 168 | Address discrepancy detection and resolution | During applicable credit report processing |
+| 169 | Fraud alert and active-duty alert status | Before applicable extension of credit |
+| 170 | Fraud mitigation actions and disposition | Before proceeding, as appropriate |
+| 171 | Consumer reporting agency identification | Credit report retrieval |
+| 172 | Credit score date and relevant adverse factors | Applicable disclosure |
+| 173 | Consumer report usage in credit decision | Credit decision |
+| 174 | Risk-based pricing determination | Pricing |
+| 175 | Applicable disclosure or exception determination | Before applicable deadline |
+
+#### FATCA — Foreign Account Tax Compliance Act
+
+Sources: [IRC §§ 1471–1474 and IRS withholding guidance](https://www.irs.gov/individuals/international-taxpayers/withholding-and-reporting-obligations); [IRS FATCA forms](https://www.irs.gov/businesses/corporations/fatca-related-forms).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 176 | Relevant party tax residency and tax classification | Applicable tax due diligence |
+| 177 | Taxpayer identification number | Applicable documentation deadline |
+| 178 | W-9 or applicable W-8 certification | Before applicable payment |
+| 179 | Foreign financial institution or nonfinancial foreign entity status | Applicable tax due diligence |
+| 180 | GIIN and substantial US owner information, where required | Applicable tax due diligence |
+| 181 | Withholdable-payment determination | Before applicable payment |
+| 182 | Withholding and reporting classification | Before applicable payment/reporting |
+
+**Important distinction:** FATCA primarily concerns financial-account reporting and withholding on qualifying payments. It does not independently impose a universal set of borrower-data collection requirements on ordinary domestic loan originations. Its applicability may arise through borrower equity, patronage distributions, funding relationships or other payment arrangements.
+
+### F. Financial accounting, capital and internal controls
+
+CECL and ICFR differ from the consumer compliance regimes in that they do not prescribe a universal loan application form. Instead, they drive data, accounting, reconciliation and control requirements.
+
+#### CECL — Current Expected Credit Losses
+
+Sources: FASB ASC Topic 326, FCA [Bookletter BL-049 (Revised)](https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-049%20REVISED.pdf) and [FCA risk identification guidance](https://www.fca.gov/bank-oversight/guidance-faqs/risk-identification).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 183 | Initial amortized cost basis | Initial recognition |
+| 184 | Original principal and initial disbursement | Initial recognition |
+| 185 | Deferred origination fees and costs | Initial recognition |
+| 186 | Contractual cash-flow schedule | Initial loss measurement |
+| 187 | Unfunded commitment amount | Commitment recognition |
+| 188 | Unconditional cancellation rights | Commitment classification |
+| 189 | Expected funding of applicable commitments | Initial loss measurement |
+| 190 | Portfolio and common-risk-characteristic segmentation | Initial loss measurement |
+| 191 | Individual versus collective evaluation determination | Initial loss measurement |
+| 192 | Expected prepayments and contractual-life assumptions | Initial loss measurement |
+| 193 | Collateral recovery and guarantee assumptions | Initial loss measurement, as applicable |
+| 194 | Initial expected credit loss calculation | Initial recognition, as applicable |
+| 195 | Applicable model, methodology and assumption versions | Loss measurement |
+| 196 | Origination vintage | Origination |
+| 197 | Original underwriting and credit-risk snapshot | Origination |
+
+#### ICFR — Internal Control over Financial Reporting
+
+Sources: FCA §§ 618.8430, 620.3 and Part 621, available through the [FCA regulations index](https://www.fca.gov/laws-and-regulations/fca-regulations).
+
+| ID | Required data or business capability | Required by |
+|---|---|---|
+| 198 | Documented origination authorization | Before funding |
+| 199 | Approval authority and delegated lending limits | Credit decision |
+| 200 | Segregation of incompatible duties or compensating controls | Throughout processing |
+| 201 | Approved terms versus executed-note reconciliation | Before funding |
+| 202 | Executed-note versus booked-loan reconciliation | At booking |
+| 203 | Authorized disbursement and payment recipient | Before disbursement |
+| 204 | Loan accounting classification | At booking |
+| 205 | General ledger account mapping | At booking |
+| 206 | Accounting transaction and effective dates | At posting |
+| 207 | Interest accrual basis and calculation parameters | At booking |
+| 208 | Origination fee accounting treatment | At booking |
+| 209 | Borrower stock accounting treatment | At booking |
+| 210 | Participation ownership and allocation | At booking |
+| 211 | Source-to-target data lineage | Throughout processing |
+| 212 | Data changes, authorization and audit history | Throughout processing |
+| 213 | Interface completeness and accuracy controls | At data transfer |
+| 214 | Control exceptions, resolution and approval | Before applicable control release |
+| 215 | Loan subledger-to-general-ledger reconciliation | Applicable control cycle |
+
+#### FCA financial, capital and exposure reporting
+
+Sources: [FCA Parts 615, 621 and 628](https://www.fca.gov/laws-and-regulations/fca-regulations), particularly § 621.15, and [FCA report descriptions](https://www.fca.gov/bank-oversight/report-descriptions).
+
+| ID | Additional required data or process | Required by |
+|---|---|---|
+| 216 | Regulatory loan-purpose classification | Origination |
+| 217 | Applicable Call Report loan category | Booking |
+| 218 | On/off-balance-sheet exposure classification | Recognition |
+| 219 | Regulatory exposure amount | Recognition/reporting |
+| 220 | Regulatory capital risk-weight classification | Recognition/reporting |
+| 221 | Qualifying guarantees and credit risk mitigation | Capital classification |
+| 222 | Loan participation purchased/sold classification | Applicable transaction |
+| 223 | Retained exposure and recourse obligations | Applicable transaction |
+| 224 | Related borrower and concentration classifications | Underwriting/reporting |
+| 225 | Accounts and exposures reporting data | Applicable reporting cycle |
+
+### G. What business functionality has fallen out of the regulations?
+
+Without having conducted traditional business requirements interviews, we have identified requirements for the following major system components.
+
+| Business capability | Examples |
+|---|---|
+| Party and relationship management | Applicants, borrowers, guarantors, ownership |
+| Application management | Intake, completeness, status, disposition |
+| Product management | Loan types, eligibility, terms |
+| Collateral management | Assets, liens, valuations, insurance |
+| Financial analysis | Income, expenses, assets, liabilities, cash flow |
+| Credit underwriting | Risk ratings, repayment capacity, exposure |
+| Pricing | Rates, fees, APR, EIR, payment schedules |
+| Workflow management | Tasks, deadlines, approvals, dependencies |
+| Document management | Generation, delivery, execution, retention |
+| Loan closing and funding | Conditions, disbursements, reconciliation |
+| Loan accounting | Booking, accruals, fees, general ledger |
+| Capital and credit risk | Risk weights, commitments, expected losses |
+| Regulatory reporting | Classification, aggregation, submissions |
+| Data governance | Lineage, quality, provenance, history |
+| Internal controls | Authorization, access, exceptions, auditability |
+
+### H. A particularly useful example of shared requirements
+
+Consider just one business attribute: **loan purpose**.
+
+```mermaid
+flowchart LR
+    P["Loan purpose<br/>Shared business data"]
+    P --> A[FCA eligibility]
+    P --> B[HMDA coverage]
+    P --> C[TRID coverage]
+    P --> D[HPML coverage]
+    P --> E[VMI applicability]
+    P --> F[HVCRE status]
+    P --> G[CECL grouping]
+    P --> H[Call Reports]
+    P --> I[Concentrations]
+    P --> J[Credit analysis]
+```
+
+One business concept supports numerous downstream determinations. Individual regimes may require different classifications derived from the same underlying facts.
+
+This is why a field called `loan_purpose` with a single institution-specific dropdown may be inadequate. The regulatory requirements drive out the need for multiple purposes, allocated proceeds, underlying facts and mappings to different classification schemes.
+
+That is a **business data modeling requirement**, not merely a reporting requirement.
+
+## Part II: Specification
+
+**Purpose:** Turn the Part I inventory into something a team can build and test against: typed data definitions, code sets, applicability rules, a workflow state model, computable deadlines, hard-stop gates, notice content, retention rules and acceptance tests.
+
+**Still not:** a physical schema, a legal opinion, or a substitute for compliance review.
+
+### 0. Conventions
+
+#### 0.1 Verification status
+
+Regulation text was read from the eCFR (current as of 2026-12-02) for 12 CFR Parts 613, 614, 617, 628 (§§ 628.2, 628.32), 1002, 1003, 1022 (§§ 1022.72, .73, .82) and 1026 (§§ 1026.2, .3, .19, .25, .35), and from FCA's YBS FAQ page.
+
+| Mark | Meaning |
+|---|---|
+| **[V]** | Checked against the regulation text on the date above |
+| **[U]** | Written from general knowledge of the rule; not re-read for this draft. Validate before reliance |
+| **[P]** | The regulation requires the institution to set this by policy; the value is an institution parameter |
+
+#### 0.2 Obligation class
+
+Every requirement carries one class, so a production spec can separate what the law says from what we infer.
+
+| Class | Meaning |
+|---|---|
+| **M** | Mandated: the text requires this data, action or deadline |
+| **E** | Evidence: not itself mandated, but needed to demonstrate compliance with an M requirement |
+| **D** | Derived: computed from other facts by a rule in Section 5 |
+| **O** | Operational: an internal milestone chosen to make an M deadline achievable |
+
+#### 0.3 Logical data types
+
+| Type | Definition |
+|---|---|
+| `Id` | Opaque, immutable, system-assigned. Never encodes meaning; never reused |
+| `Code(set)` | A value from a named, versioned code set (Section 4) |
+| `Money` | Decimal USD, 2 places. No floating point |
+| `Rate` | Decimal percent, minimum 3 places, stored unrounded; rounding happens only at disclosure, per that disclosure's rule |
+| `Ratio` | Decimal, 4 places, stored unrounded |
+| `Date` | Calendar date in the institution's local time zone |
+| `Timestamp` | Instant with offset. Used for every event, receipt and delivery |
+| `Tri` | `Y`, `N`, `Unknown`. "Unknown" is a legal state and is never defaulted to `N` |
+| `Text` | Free text; never the sole carrier of a fact a rule depends on |
+
+#### 0.4 Fact pattern (applies to every collected attribute)
+
+The organizing principle is "collect facts once, preserve their provenance, derive classifications." That becomes four rules.
+
+- **F-1 (E).** Every collected value is stored as a fact with: `value`, `as_of_date`, `source` (applicant-stated, document, third party, system-derived, staff-observed), `collected_at`, `collected_by`, `verification_status`, `supporting_document_id`. Supports 029, 211.
+- **F-2 (E).** Facts are never overwritten. A change creates a new version with `superseded_at`, `changed_by`, `change_reason`. Supports 212.
+- **F-3 (D).** No regulatory classification is keyed in directly. Each is produced by a rule (Section 5) and stored as a `Determination` with its inputs. A manual override is a separate, approved record, not an edit. Supports 030.
+- **F-4 (D).** When a fact changes, every determination that used it is re-evaluated, and any change in outcome raises a task. Supports 030 ("re-evaluate when facts change").
+
+### 1. Institution profile and regulatory parameters
+
+These are configuration, not loan data. Each row is effective-dated and versioned; a determination records the parameter version it used.
+
+#### 1.1 Institution profile
+
+| Parameter | Type | Used by | Source |
+|---|---|---|---|
+| `institution_type` (ACA, FLCA, PCA, FCB, ACB) | Code | AR-10 to AR-13 | Charter |
+| `chartered_territory` (set of state/county FIPS) | Set | AR-12 | § 614.4070 **[V]** |
+| `lending_limit_base` and its as-of date | Money, Date | AR-15 | § 614.4351 **[U]** |
+| `outstanding_loans_prior_fye` | Money | Rural home 15% cap, AR-11 | § 613.3030(d)(2) **[V]** |
+| `hmda_reporter` for closed-end; for open-end | Tri, Tri | AR-08 | § 1003.2(g), § 1003.3(c)(11)–(12) **[V]** |
+| `hmda_lei` | Text(20) | ULI generation | § 1003.4(a)(1)(i) **[V]** |
+| `hpml_small_creditor_escrow_exempt` for the year | Tri | AR-05 | § 1026.35(b)(2)(iii) **[U detail]** |
+| `offers_differential_rates` | Bool | DL-25 | § 617.7200 **[V]** |
+| `ecoa_agency_name_address` (Farm Credit Administration, 1501 Farm Credit Drive, McLean, VA 22102-5090) | Text | N-01 | Reg B Appendix A **[V]** |
+| `office_calendar` (days open for substantially all business) | Calendar | Section 7.1 | § 1026.2(a)(6) **[V]** |
+
+#### 1.2 Regulatory parameters
+
+| Parameter | Value | Source |
+|---|---|---|
+| HPML spread, first lien at or below the conforming limit | APR exceeds APOR by 1.5 or more points | § 1026.35(a)(1)(i) **[V]** |
+| HPML spread, first lien above the conforming limit | 2.5 or more points | § 1026.35(a)(1)(ii) **[V]** |
+| HPML spread, subordinate lien | 3.5 or more points | § 1026.35(a)(1)(iii) **[V]** |
+| Conforming limit (Freddie Mac maximum principal obligation) | Annual table, by year, units and area | FHFA **[U]**; load annually |
+| HPML appraisal small-loan exemption amount | Annual value | Commentary to § 1026.35(c)(2)(ii) **[U]**; load annually |
+| HPML second appraisal triggers | Seller held 90 days or fewer and price up more than 10%; 91–180 days and more than 20% | § 1026.35(c)(4)(i) **[V]** |
+| TRID 10% aggregate tolerance | 10% | § 1026.19(e)(3)(ii) **[V]** |
+| Reg B business-credit revenue breakpoint | $1,000,000 gross revenue, preceding fiscal year | § 1002.9(a)(3) **[V]** |
+| HMDA volume thresholds | 25 closed-end loans or 200 open-end lines in each of the two preceding years | § 1003.2(g) **[V]** |
+| HMDA minimum amount | Under $500 excluded | § 1003.3(c)(7) **[V]** |
+| FCA appraisal thresholds | Over $250,000: state licensed or certified appraiser. Over $1,000,000: state certified | § 614.4260(b) **[V]** |
+| FCA business-loan appraisal exemption | $1,000,000 or less and not dependent on sale or cash rental of real estate | § 614.4260(c)(2) **[V]** |
+| Lending limit, direct lender association | 15% of lending and leasing limit base | § 614.4353 **[V]** |
+| Attribution: control | 50% or more of stock; or 25% or more of voting stock plus a listed control condition | § 614.4359(a)(3) **[V]** |
+| Attribution: financial interdependence | Borrower supplies 50% or more of related borrower's annual gross receipts, or operations commingled | § 614.4359(a)(2) **[V]** |
+| Rural area | Population not more than 2,500 | § 613.3030(a)(3) **[V]** |
+| Moderately priced | Farmer Mac criteria, or at or below the 75th percentile of area values from a credible independent source | § 613.3030(a)(4) **[V]** |
+| Farm-related service income test | More than 50% of annual income from farm-related services | § 613.3020(b) **[V]** |
+| YBS: young | Age 35 or younger at loan transaction date | FCA YBS guidance **[V for $350k; U for age/experience wording]** |
+| YBS: beginning | 10 years or less of farming experience at loan transaction date | Same |
+| YBS: small | Aggregated gross cash farm income under $350,000 | FCA YBS FAQ **[V]** |
+| HVCRE contributed capital | At least 15% of appraised "as completed" value | § 628.2 **[V]** |
+| HVCRE small-loan exclusion | Originated for less than $500,000 | § 628.2 **[V]** |
+| HVCRE start date | Loans made on or after 2025-01-01 | § 628.2 **[V]** |
+| HVCRE risk weight | 150% | § 628.32(j) **[V]** |
+| Flood small-loan exemption | Original principal $5,000 or less and term one year or less | § 614.4932(b) **[V]** |
+| NFIP maximum coverage by property type | Table | FEMA **[U]**; load from FEMA |
+| Flood notice lead time ("reasonable time") | Days | § 614.4955(c) **[V]**; value **[P]** |
+| "Prompt" decision notice (FCA) | Days | § 617.7300 **[V]**; value **[P]** |
+| Federal legal public holidays | Annual list | 5 U.S.C. 6103(a) |
+
+### 2. Logical data model
+
+```mermaid
+erDiagram
+    PARTY ||--o{ PARTY_RELATIONSHIP : "owns / controls"
+    PARTY ||--o{ APPLICATION_PARTY : "plays role in"
+    APPLICATION ||--|{ APPLICATION_PARTY : has
+    APPLICATION ||--|{ CREDIT_REQUEST : contains
+    CREDIT_REQUEST ||--|{ PURPOSE_ALLOCATION : "proceeds used for"
+    CREDIT_REQUEST ||--o{ COLLATERAL_LINK : "secured by"
+    COLLATERAL ||--o{ COLLATERAL_LINK : secures
+    COLLATERAL ||--o{ VALUATION : "valued by"
+    COLLATERAL ||--o{ FLOOD_DETERMINATION : "assessed by"
+    COLLATERAL ||--o{ INSURANCE_POLICY : "covered by"
+    PARTY ||--o{ FINANCIAL_STATEMENT : reports
+    PARTY ||--o{ CREDIT_REPORT : "subject of"
+    PARTY ||--o| MONITORING_INFORMATION : "restricted"
+    CREDIT_REQUEST ||--o{ PRICING_TERMS : "priced as"
+    CREDIT_REQUEST ||--o{ FEE : carries
+    CREDIT_REQUEST ||--o{ DETERMINATION : "classified by"
+    APPLICATION ||--o{ EVENT : records
+    APPLICATION ||--o{ DEADLINE : "must meet"
+    APPLICATION ||--o{ COMMUNICATION : "sends / receives"
+    APPLICATION ||--o{ CREDIT_DECISION : "decided by"
+    CREDIT_REQUEST ||--o| LOAN : "becomes"
+    LOAN ||--o{ DISBURSEMENT : funds
+    LOAN ||--o| STOCK_PURCHASE : requires
+    LOAN ||--o| ORIGINATION_SNAPSHOT : freezes
+    DOCUMENT }o--o{ EVENT : evidences
+```
+
+Why a `CREDIT_REQUEST` sits between application and loan: one application often asks for several facilities (a real estate term loan plus an operating line). Each facility has its own purpose, collateral, pricing and regulatory treatment. The application carries the ECOA clock; the facility carries most other classifications.
+
+### 3. Data definitions
+
+Columns: **Req** is the Part I requirement ID. **Cl** is the obligation class. All attributes follow the fact pattern in 0.4.
+
+#### 3.1 Party (003, 004, 007, 095–098, 166–170, 176–180)
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `party_id` | Id | One per real-world person or entity across all applications | E | 003 |
+| `party_kind` | Code | `individual`, `legal_entity` | M | 004 |
+| `entity_type` | Code(EntityType) | Required when `legal_entity` | M | 004 |
+| `legal_name` | Text | As on formation documents or government ID | M | 003 |
+| `tax_id`, `tax_id_type` | Text, Code | SSN, ITIN, EIN. Encrypted; masked in all displays | M | 177 |
+| `date_of_birth` | Date | Individuals. Feeds age for YBS, HMDA, VMI. Not available to pricing or decision rules except capacity-to-contract | M | 095, 108, 123 |
+| `citizenship_status` | Code | `us_citizen`, `permanent_resident`, `qualifying_visa`, `other`. Feeds the § 613.3000(a)(3) "person" test | M | 083 |
+| `formation_jurisdiction` | Code | Entities. § 613.3000(a)(2) "legal entity" test | M | 083 |
+| `addresses[]` | Address | Typed: residence, mailing, headquarters, operations. Each with as-of date | M | 007, 168 |
+| `contact_points[]` | Contact | Phone, email, with e-delivery consent status and consent date | E | 007 |
+| `year_began_farming` | Year | Year the person first operated a farm with ownership or management risk. Feeds "beginning" | M | 096 |
+| `closely_held` | Tri | Entities. Gate for YBS look-through | M | 098 |
+| `gross_revenue_prior_fy` | Money | Businesses. Selects the Reg B notice regime | M | 017 |
+| `identity_verification` | Record | Method, evidence document, result, date, verifier | M | 166 |
+| `red_flags[]` | Record | Flag type, detected at, disposition, resolved by | M | 167, 170 |
+| `alert_status` | Code | `none`, `initial_fraud`, `extended_fraud`, `active_duty`, with source report | M | 169 |
+| `tax_classification` | Record | W-9 or W-8 type, date, foreign status, GIIN where applicable | M | 176–180 |
+
+#### 3.2 Party relationship (006, 044, 098)
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `from_party_id`, `to_party_id` | Id | Directed edge | M | 006 |
+| `relationship_type` | Code | `owns`, `controls_votes`, `director_of`, `officer_of`, `general_partner_of`, `managing_member_of`, `guarantees`, `spouse_of`, `supplies_receipts_to`, `commingled_with` | M | 006 |
+| `ownership_pct`, `voting_pct` | Ratio | Feeds control tests at 25% and 50% | M | 006, 044 |
+| `receipts_share_pct` | Ratio | Share of the related party's annual gross receipts supplied. Feeds the 50% interdependence test | M | 044 |
+| `material_influence` | Tri | Owner meaningfully influences financial decisions or operations. YBS look-through | M | 098 |
+| `effective_from`, `effective_to` | Date | Ownership changes over time; never overwrite | E | 212 |
+
+#### 3.3 Application and application party (001, 005, 021, 022, 055, 059)
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `application_id` | Id | Assigned at first contact that could become an application; must contain no applicant-identifying data | M | 001 |
+| `channel` | Code | `in_person`, `telephone`, `mail`, `online`, `third_party` | M | 109, 115 |
+| `received_at` | Timestamp | When the institution first received a request for credit under its own procedures (Reg B "application") | M | 021 |
+| `trid_application_at` | Timestamp | Derived: receipt time of the last of the six elements (EV-03). Null until all six exist | D | 056 |
+| `completed_at` | Timestamp | When all information the institution regularly obtains and considers has been received (Reg B "completed application") | M | 059 |
+| `status` | Code(AppStatus) | Section 6 | D | 022 |
+| `action_taken`, `action_taken_date` | Code(ActionTaken), Date | Set once, on entry to a terminal state | M | 022 |
+| `joint_intent_evidence` | Record | How and when applicants stated intent to apply jointly; signed or recorded at application | M | 055 |
+| `notice_recipient_party_id` | Id | Applicant designated to receive notices; must be a primary applicant where one is apparent | M | 061 |
+
+`APPLICATION_PARTY`:
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `role` | Code(PartyRole) | A party may hold several roles | M | 005 |
+| `liability` | Code | `primary`, `secondary`, `none`. Primary means not conditioned on prior unsuccessful demand on another (§ 614.4350(d)) | M | 005, 099 |
+| `signs_note` | Bool | Only note signers count for YBS coding | M | 099 |
+| `signing_authority_evidence` | Document | Entities: resolution, operating agreement, trust instrument | E | 055 |
+| `required_by_creditor` | Bool | With reason. Guards against requiring a spouse's signature improperly | E | 055 |
+
+#### 3.4 Credit request and purpose allocation (008–011, 024, 031, 032, 047, 048)
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `credit_request_id` | Id | | E | 002 |
+| `requested_amount` | Money | | M | 010 |
+| `approved_amount`, `commitment_amount`, `note_amount` | Money | Three distinct values, each with date and approver | M | 011 |
+| `credit_form` | Code | `closed_end`, `open_end` | M | 031 |
+| `product_id` | Code | From the product catalogue | E | 024 |
+| `term_months`, `amortization_months`, `maturity_date` | Int, Int, Date | | M | 024 |
+| `payment_frequency`, `first_payment_date` | Code, Date | | M | 024 |
+| `balloon`, `interest_only_months`, `negative_amortization` | Bool, Int, Bool | | M | 047 |
+| `prepayment_penalty_months`, `prepayment_terms` | Int, Text | | M | 048 |
+| `advance_structure` | Code | `single`, `multiple_advance`, `revolving`, `construction_draws` | M | 137, 187 |
+| `unconditionally_cancellable` | Bool | For CECL off-balance-sheet treatment | M | 188 |
+| `existing_borrower_new_note` | Bool | Triggers a new EIR disclosure for existing borrowers | M | 071 |
+
+`PURPOSE_ALLOCATION` (one or more per request; amounts must sum to the requested amount):
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `use_of_proceeds` | Code(UseOfProceeds) | The factual use, not a regulatory label | M | 008 |
+| `amount` | Money | | M | 008 |
+| `purpose_class` | Code | `agricultural`, `business_commercial`, `personal_family_household` | M | 009 |
+| `payoff_of_existing_debt` | Record | Creditor, original purpose of the debt paid off, secured-by | M | 032 |
+| `property_improved_or_acquired` | Id | Link to collateral or other property | M | 032 |
+
+Section H is why this is a table and not a field. The primary purpose (AR-01) is derived from the allocation, and each regime's own purpose code is mapped from the same rows.
+
+#### 3.5 Collateral, lien and valuation (012–016, 033–037, 053, 054, 133–136, 143)
+
+`COLLATERAL`:
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `collateral_id` | Id | | E | 012 |
+| `collateral_type` | Code(CollateralType) | | M | 012 |
+| `address`, `state`, `county_fips`, `census_tract` | Address, Code | Tract with the geocoder and vintage used | M | 013, 035 |
+| `legal_description`, `acres` | Text, Decimal | Real property | E | 013 |
+| `has_structure` | Tri | Walled and roofed building, or mobile home on a permanent foundation. Triggers flood rules | M | 151 |
+| `structures[]` | Record | Per structure: kind, residential use, detached-from-primary-residence, insurable value | M | 151, 158 |
+| `residential_units` | Int | Number of individual dwelling units | M | 033 |
+| `construction_method` | Code | `site_built`, `manufactured` | M | 033 |
+| `manufactured_home_land_interest` | Code | `direct_ownership`, `indirect_ownership`, `paid_leasehold`, `unpaid_leasehold` | M | 034 |
+| `attached_to_real_property` | Tri | Separates TRID (real property) from chattel-dwelling loans | M | 034 |
+| `occupancy` | Code | `principal_residence`, `second_residence`, `investment`, `not_a_dwelling`, per occupying applicant | M | 014 |
+| `income_producing` | Tri | With current cash flow facts. HVCRE exclusion test | M | 142 |
+| `agricultural_land` | Tri | As defined in § 619.9025 | M | 140 |
+| `owner_party_ids[]` | Id | Collateral owners who are not borrowers still need notices and signatures | M | 005 |
+| `seller_acquisition_date`, `seller_acquisition_price`, `contract_date`, `contract_price` | Date, Money | Purchase transactions on a principal dwelling. HPML second-appraisal test | M | 133, 134 |
+
+`COLLATERAL_LINK` (credit request to collateral):
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `lien_position` | Int | 1 is first. Confirmed at closing from title evidence | M | 015 |
+| `prior_liens[]` | Record | Holder, balance, as-of date | M | 036 |
+| `taken_in_abundance_of_caution` | Bool | Requires documented analysis that credit stands without it (§ 614.4260(c)(3)) | M | 046 |
+| `statutorily_required_lien` | Bool | Long-term real estate lending | M | 015 |
+
+`VALUATION`:
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `valuation_kind` | Code | `appraisal` (USPAP), `valuation` (other evaluation), `applicant_estimate`, `avm`, `purchase_price` | M | 016 |
+| `value`, `value_basis` | Money, Code | Basis: `as_is`, `as_completed`, `as_stabilized` | M | 016, 143 |
+| `effective_date`, `report_date`, `completed_at` | Date, Date, Timestamp | `completed_at` starts the ECOA copy clock | M | 016, 054 |
+| `approaches_used`, `approaches_excluded_reason` | Code[], Text | Income, sales comparison, cost; exclusion must be explained (§ 614.4265(b)) | M | 016 |
+| `evaluator_party_id`, `credential`, `credential_state`, `credential_expiry` | Id, Code | `state_certified`, `state_licensed`, `qualified_internal`, `none` | M | 053 |
+| `independence_attestation` | Record | Evaluator had no role in the credit decision or interest in the property | M | 053 |
+| `no_target_value_certification` | Bool | Report certifies it was not based on a requested value (§ 614.4250(a)(7)) | M | 053 |
+| `interior_inspection` | Tri | With date. Required for HPML appraisals | M | 136 |
+| `appraisal_exemption_basis` | Code | Which § 614.4260(c) exemption, with file documentation | M | 046 |
+| `relied_on_for_decision` | Bool | Exactly one value per collateral is flagged for LTV and HMDA | M | 037 |
+| `copies_delivered[]` | Communication | Each delivery to each applicant | M | 054, 065, 067 |
+
+#### 3.6 Financial information and credit reports (017–020, 038–040, 086, 097, 171–173)
+
+`FINANCIAL_STATEMENT` and its lines:
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `statement_type`, `period_start`, `period_end`, `basis` | Code, Date, Date, Code | Balance sheet, income, cash flow, tax return; cash or accrual | M | 017, 018 |
+| `income_lines[]` | Record | `source_category`, `amount`, `agricultural` (Bool), `recurring`, `ownership_share_pct` | M | 017, 086 |
+| `gross_cash_farm_income` | Money | Derived: sum of agricultural cash receipts, taking only the party's share of income from operations it partly owns | D | 097 |
+| `public_assistance_income` | Bool on the line | Must be considered on the same basis as other income | M | 017 |
+| `assets[]`, `liabilities[]` | Record | Category, value, valuation basis, lien holder, payment terms | M | 018 |
+| `income_relied_on` | Money | The figure used in the decision; reported to HMDA in thousands | M | 017 |
+| `repayment_sources[]` | Record | Rank, description, `depends_on_collateral_sale`, `depends_on_refinancing`, `depends_on_real_estate_rental` | M | 019, 139 |
+
+`CREDIT_REPORT`:
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `cra_name`, `cra_address`, `cra_phone` | Text | Printed on the adverse action notice | M | 171 |
+| `pulled_at`, `permissible_purpose` | Timestamp, Code | | M | 020 |
+| `scores[]` | Record | Score, model name and version, date, range, up to four (five if inquiries) key factors | M | 020, 112, 172 |
+| `address_discrepancy_notice` | Record | Received, resolution steps, confirmed address furnished | M | 168 |
+| `alerts[]` | Record | Fraud or active-duty alerts and the verification performed | M | 169 |
+| `used_in_decision`, `used_in_pricing` | Bool, Bool | Drive AR-17 and AR-18 | M | 173, 174 |
+
+#### 3.7 Pricing, fees and borrower stock (025, 026, 049–052, 091–093)
+
+`PRICING_TERMS` (versioned; each version records what changed and why):
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `note_rate`, `rate_type` | Rate, Code | `fixed`, `adjustable`, `variable_administered`, `step` | M | 025 |
+| `index_name`, `margin`, `externally_published_index` | Code, Rate, Bool | The Bool selects which § 617.7130(b) and § 617.7135 terms apply | M | 025 |
+| `first_adjust_date`, `adjust_frequency`, `periodic_cap`, `lifetime_cap`, `floor` | Date, Code, Rate | | M | 025 |
+| `adjustment_factors` | Text | Factors the lender may take into account (§ 617.7130(b)(5)) | M | 071 |
+| `rate_set_date` | Date | The date the rate was last set before consummation. Keys the APOR lookup | M | 049 |
+| `rate_lock_expiry` | Date | | E | 049 |
+| `accrual_basis` | Code | `actual_365`, `actual_360`, `30_360` | M | 207 |
+| `apr` | Rate | Derived under Reg Z when AR-03 applies | D | 050 |
+| `eir` | Rate | Derived under § 617.7125 when AR-09 applies | D | 093 |
+| `apor`, `apor_table_date`, `apor_term_used` | Rate, Date | From the published table, comparable transaction | D | 051 |
+| `rate_spread` | Rate | `apr - apor` | D | 052 |
+| `pricing_basis` | Record | Risk rating, program, exceptions; supports differential-rate review | E | 174 |
+
+`FEE`:
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `fee_type`, `amount`, `payee_party_id` | Code, Money, Id | | M | 026 |
+| `paid_by`, `paid_to_category` | Code | Paid to: `creditor`, `affiliate`, `third_party` | M | 026 |
+| `finance_charge` | Bool | Derived from Reg Z finance-charge rules | D | 050 |
+| `origination_charge_for_eir` | Bool | Any one-time charge paid to the lender for making the loan, including points (§ 617.7115) | D | 093 |
+| `tolerance_bucket` | Code | `zero`, `ten_percent_aggregate`, `no_limit` | D | 077 |
+| `consumer_may_shop`, `on_provider_list` | Bool, Bool | Feed the bucket | M | 077 |
+| `estimate_history[]` | Record | Each disclosed amount with disclosure id and changed-circumstance id | E | 068, 077 |
+| `imposed_at` | Timestamp | Must not precede intent to proceed, except a bona fide credit report fee | M | 058 |
+| `accounting_treatment` | Code | `deferred_net`, `recognized_at_origination`, `pass_through` | M | 185, 208 |
+
+`STOCK_PURCHASE`:
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `stock_class`, `shares`, `amount` | Code, Decimal, Money | Required investment under the institution's bylaws | M | 091 |
+| `funding_method` | Code | `cash`, `added_to_loan` | M | 092 |
+| `included_in_eir` | Bool | True when purchased in connection with this loan (§ 617.7110) | D | 093 |
+| `at_risk_disclosure_id` | Communication | Statement that stock is at risk and retired only at board discretion | M | 092 |
+
+#### 3.8 Monitoring information (108, 109, 121–127)
+
+Held in a separate, access-restricted store keyed by `application_id` and `party_id`.
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `ethnicity[]`, `race[]` | Code | Aggregate categories; or Reg C Appendix B disaggregated categories when HMDA applies | M | 108, 122 |
+| `sex` | Code | | M | 108, 122 |
+| `marital_status` | Code | `married`, `unmarried`, `separated`. Reg B monitoring only | M | 123 |
+| `age` | Int | Derived from `date_of_birth` at application date | D | 108, 123 |
+| `applicant_declined[]` | Bool per item | Recorded when the applicant chooses not to furnish | M | 125 |
+| `collected_by_observation_or_surname` | Bool per item | In-person applications where the applicant declined | M | 126 |
+| `voluntary_notice_given_at` | Timestamp | Applicant told the information is requested for monitoring and is not required | M | 124 |
+
+- **MI-1 (M).** Whether to request is decided by AR-07 and AR-08, never by staff discretion.
+- **MI-2 (E).** No underwriting, pricing or decision rule, screen or report may read this store. Read access is limited to compliance reporting roles, and every read is logged. Supports 127.
+
+#### 3.9 Determination (030 and every "classification" requirement)
+
+| Attribute | Type | Rule or values | Cl |
+|---|---|---|---|
+| `determination_id` | Id | | E |
+| `rule_id`, `rule_version` | Code | Section 5 | E |
+| `subject` | Ref | Application, credit request, party or collateral | E |
+| `outcome` | Code | Rule-specific; always includes `indeterminate` when a needed fact is missing | D |
+| `missing_facts[]` | Ref | What is needed to resolve `indeterminate`; raises a task | D |
+| `inputs_snapshot` | Record | The fact versions and parameter versions used | E |
+| `rationale` | Text | Generated, citing the governing paragraph | E |
+| `evaluated_at` | Timestamp | | E |
+| `override` | Record | Outcome, reason, approver, authority. Requires an approver different from the requester | E |
+
+- **DT-1 (D).** `indeterminate` is treated as the most restrictive outcome for gating. A loan cannot close on an unresolved determination.
+
+#### 3.10 Event, deadline, communication, document (021, 029, 056–082)
+
+`EVENT` (append-only):
+
+| Attribute | Type | Rule |
+|---|---|---|
+| `event_type` | Code(EventType) | Section 6.2 |
+| `occurred_at` | Timestamp | When it happened in the world |
+| `recorded_at`, `recorded_by` | Timestamp, Id | When the system learned of it. Both are kept; deadlines run from `occurred_at` |
+| `evidence_document_ids[]` | Id | |
+
+`DEADLINE`:
+
+| Attribute | Type | Rule |
+|---|---|---|
+| `deadline_rule_id` | Code | Section 7.2 |
+| `trigger_event_id` | Id | |
+| `due_at` | Date | Computed with the calendar the rule names |
+| `status` | Code | `open`, `met`, `missed`, `waived`, `not_applicable` |
+| `satisfied_by_event_id` | Id | |
+| `class` | Code | M or O |
+
+`COMMUNICATION` (every disclosure, notice and delivery of a document):
+
+| Attribute | Type | Rule |
+|---|---|---|
+| `template_id`, `template_version` | Code | Section 8 |
+| `recipient_party_id` | Id | |
+| `method` | Code | `in_person`, `us_mail`, `courier`, `electronic`, `oral` |
+| `sent_at` | Timestamp | Placed in the mail or transmitted |
+| `received_at`, `receipt_basis` | Timestamp, Code | `actual` (with evidence) or `presumed` (computed by rule) |
+| `e_consent_id` | Id | Required when `electronic` to a consumer |
+| `content_document_id` | Id | The exact rendered content, immutable |
+| `data_snapshot` | Record | The values printed, for later reconciliation |
+
+`DOCUMENT`: `document_id`, `document_type`, `received_or_generated_at`, `source`, `effective_date`, `expires_at`, `verification_status`, `hash`, `retention_class`, `legal_hold`.
+
+#### 3.11 Credit decision, approvals and exceptions (022, 023, 042, 046, 198–200)
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `decision` | Code | `approve`, `approve_reduced`, `counteroffer`, `deny` | M | 022 |
+| `decided_at`, `decided_by[]` | Timestamp, Id | | M | 021, 198 |
+| `authority_basis` | Ref | Delegation row that authorized the approver at this exposure and risk level | M | 199 |
+| `adverse_reasons[]` | Code(DenialReason) | Specific, principal reasons actually relied on, ranked. Not "internal standards" or "failed to score" | M | 023 |
+| `counteroffer_terms`, `counteroffer_expires_at` | Record, Date | | M | 063 |
+| `risk_rating`, `pd_rating`, `lgd_rating` | Code | With the analysis document | M | 042, 043 |
+| `underwriting_standard_results[]` | Record | Standard, measured value, threshold, met | M | 039 |
+| `exceptions[]` | Record | Standard not met, compensating factors, approver | M | 046 |
+| `conditions[]` | Record | Condition, due stage, satisfied at, evidence | E | 201 |
+
+- **CD-1 (M).** § 614.4150(i) requires documentation, for each loan, of compliance with underwriting standards or of the compensating factors. A decision cannot be recorded with an unmet standard and no exception record. **[V]**
+- **CD-2 (E).** The decider may not be the same user who entered the financial facts or ordered the valuation unless a compensating-control record exists. Supports 200.
+
+#### 3.12 Flood determination and insurance (151–165)
+
+| Attribute | Type | Rule or values | Cl | Req |
+|---|---|---|---|---|
+| `sfhdf_document_id` | Id | Standard Flood Hazard Determination Form, completed | M | 152 |
+| `determination_date`, `vendor`, `life_of_loan_tracking` | Date, Text, Bool | | M | 152, 165 |
+| `nfip_community_number`, `map_panel`, `panel_effective_date`, `flood_zone` | Text, Date, Code | | M | 153 |
+| `in_sfha` | Tri | Building or mobile home is or will be in a special flood hazard area | M | 154 |
+| `community_participates` | Tri | Whether NFIP insurance is available | M | 155 |
+| `policy` | Record | Carrier, policy number, NFIP or private, building coverage, contents coverage, deductible, effective and expiry dates, mortgagee clause | M | 161 |
+| `private_policy_basis` | Code | `compliance_aid_statement`, `mandatory_acceptance_reviewed`, `discretionary_acceptance`, `mutual_aid` | M | 162 |
+| `required_coverage` | Money | AR-16 | D | 160 |
+| `notice_communication_id` | Id | With record of receipt | M | 163 |
+| `escrow_required`, `escrow_exception_basis` | Bool, Code | AR-16 | D | 164 |
+
+#### 3.13 Loan, disbursement and origination snapshot (002, 183–215)
+
+`LOAN`: `loan_id`, `note_id`, `commitment_id`, `consummated_at`, `booked_at`, `gl_account_map`, `call_report_category`, `accounting_classification`, `amortized_cost_basis`, `deferred_fees_net`, `unfunded_commitment`, `cecl_segment`, `cecl_method_version`, `origination_vintage`, `participation_sold[]` (purchaser, share, recourse), `risk_weight`, `exposure_amount`.
+
+`DISBURSEMENT`: `amount`, `payee`, `payee_verification`, `authorized_by`, `released_by` (must differ from `authorized_by`), `purpose_allocation_id`, `value_date`, `gl_posting_id`.
+
+`ORIGINATION_SNAPSHOT` (written once at booking; immutable): the fact versions, determinations, ratings, ratios, valuation relied on, YBS flags, pricing and the approved-terms record as they stood at origination. Supports 103, 197.
+
+### 4. Code sets
+
+Codes are versioned. Where a regulator publishes codes, store the internal code and map to the external one; do not store only the external code. HMDA numeric codes below are **[U]** and must be checked against the current Filing Instructions Guide.
+
+| Set | Values |
+|---|---|
+| `PartyRole` | `applicant`, `co_applicant`, `borrower`, `co_borrower`, `guarantor`, `collateral_owner`, `authorized_signer`, `beneficial_owner`, `seller`, `settlement_agent`, `evaluator` |
+| `EntityType` | `sole_proprietorship`, `general_partnership`, `limited_partnership`, `llc`, `corporation`, `s_corporation`, `cooperative`, `trust`, `estate`, `tribal_entity`, `government`, `other` |
+| `AppStatus` | See Section 6.1 |
+| `ActionTaken` | `originated` (1), `approved_not_accepted` (2), `denied` (3), `withdrawn` (4), `closed_incomplete` (5), `purchased` (6), `preapproval_denied` (7), `preapproval_approved_not_accepted` (8) |
+| `UseOfProceeds` | `purchase_real_estate`, `purchase_dwelling`, `construct_dwelling`, `improve_dwelling`, `construct_farm_improvements`, `develop_land`, `refinance_debt`, `operating_inputs`, `livestock`, `machinery_equipment`, `working_capital`, `processing_marketing`, `farm_related_service`, `family_living`, `stock_purchase`, `closing_costs`, `other` |
+| `CollateralType` | `farm_real_estate`, `dwelling_1_4`, `multifamily`, `manufactured_home`, `commercial_real_estate`, `unimproved_land`, `equipment`, `livestock`, `crops`, `inventory`, `receivables`, `securities`, `government_guarantee`, `stock_in_institution`, `other` |
+| `DenialReason` | Internal set of specific reasons, each mapped to: (a) Reg B sample-form wording, (b) HMDA reason code, (c) FCRA key-factor linkage. Must include `collateral_value`, `repayment_capacity`, `credit_history`, `insufficient_information`, `ineligible_borrower_part_613`, `out_of_territory`, `lending_limit` |
+| `VerificationStatus` | `stated`, `documented`, `verified_third_party`, `waived_by_policy`, `failed` |
+| `EligibilityClass` | `farmer_rancher_aquatic` (§ 613.3000), `processing_marketing` (§ 613.3010), `farm_related_service` (§ 613.3020), `rural_home` (§ 613.3030), `similar_entity_participation` (§ 613.3300), `ineligible` |
+
+### 5. Applicability rules
+
+Each rule is a pure function of facts and parameters. Output is a `Determination`. The order below is the dependency order.
+
+```mermaid
+flowchart TD
+    F[Facts: parties, purpose allocation, collateral, terms] --> AR01[AR-01 Primary purpose]
+    F --> AR02[AR-02 Dwelling flags]
+    AR01 --> AR03[AR-03 Reg Z coverage]
+    AR03 -->|covered| AR04[AR-04 TRID]
+    AR03 -->|covered| AR05[AR-05 HPML]
+    AR03 -->|not covered| AR09[AR-09 FCA EIR disclosure]
+    AR01 --> AR06[AR-06 Reg B notice regime]
+    AR02 --> AR07[AR-07 Reg B appraisal and monitoring]
+    AR01 --> AR08[AR-08 HMDA]
+    AR02 --> AR08
+    AR01 --> AR10[AR-10 FCA eligibility class]
+    AR10 --> AR11[AR-11 Scope of financing]
+    F --> AR12[AR-12 Territory]
+    F --> AR13[AR-13 Collateral evaluation type]
+    F --> AR15[AR-15 Lending limit]
+    AR10 --> AR14[AR-14 YBS]
+    F --> AR16[AR-16 Flood]
+    F --> AR17[AR-17 FCRA adverse action]
+    F --> AR18[AR-18 Risk-based pricing]
+    AR01 --> AR19[AR-19 HVCRE]
+```
+
+#### AR-01 Primary purpose (009) **[V for the exemption text; U for the commentary factors]**
+
+- Inputs: purpose allocation rows; borrower kind.
+- Output: `agricultural`, `business_commercial` or `consumer`, plus the allocation shares.
+- Rule: the class holding the majority of proceeds, unless a documented analysis concludes otherwise. Where allocation is mixed, a named person records the primary-purpose conclusion and reasons.
+- Cite: § 1026.3(a)(1); § 1003.3(c)(9)–(10).
+
+#### AR-02 Dwelling flags (014, 033)
+
+Outputs four independent Booleans from structure facts: `dwelling_reg_b` (residential structure, 1–4 units, attached to real property or not, including manufactured homes), `dwelling_reg_c` (any residential structure including multifamily), `principal_dwelling_reg_z` (consumer's principal dwelling), `residential_improved_real_estate_flood`. **[V for Reg B and Reg C definitions]**
+
+#### AR-03 Regulation Z coverage **[V]**
+
+| Condition | Outcome |
+|---|---|
+| AR-01 is `agricultural` or `business_commercial` | Exempt, § 1026.3(a)(1) |
+| Borrower is not a natural person | Exempt, § 1026.3(a)(2) |
+| Otherwise | Covered |
+
+#### AR-04 TRID **[V]**
+
+Covered when all hold: AR-03 covered; `credit_form = closed_end`; secured by real property or a cooperative unit; not a reverse mortgage (§ 1026.19(e)(1)(i)). A manufactured home that is not real property is outside TRID but remains under Reg Z and may be an HPML.
+
+#### AR-05 HPML (128–136) **[V]**
+
+- HPML when: AR-03 covered; closed-end; secured by the consumer's principal dwelling; and `rate_spread` meets the threshold for lien position and size, with APOR taken as of `rate_set_date` and the conforming limit in effect on that date.
+- **Escrow (131):** required before consummation for a first-lien HPML, unless: cooperative shares; initial construction of a dwelling; bridge loan of 12 months or less; reverse mortgage; PACE; or the institution-level small-creditor exemption applies (§ 1026.35(b)(2)).
+- **Appraisal (135, 136):** written appraisal by a certified or licensed appraiser with an interior visit, before consummation, unless exempt under § 1026.35(c)(2): qualified mortgage; amount at or below the annual threshold; secured by a mobile home, boat or trailer; initial construction; bridge loan of 12 months or less for acquiring a principal dwelling; reverse mortgage; qualifying streamlined refinance; or the manufactured-home alternatives.
+- **Second appraisal (133, 134):** for an acquisition of the principal dwelling when the seller acquired it 90 or fewer days before the consumer's contract and the price is more than 10% higher, or 91–180 days and more than 20% higher. Different appraiser; no charge to the consumer for the second.
+
+#### AR-06 Regulation B notice regime (060–063) **[V]**
+
+| Condition | Regime |
+|---|---|
+| AR-01 `consumer` | **A:** written notice within 30 days; reasons or right-to-reasons |
+| Business or agricultural credit, applicant's gross revenue $1 million or less in the preceding fiscal year | **B:** same 30-day clock; action may be stated orally; right-to-reasons disclosure may be given at application |
+| Business or agricultural credit, revenue over $1 million | **C:** notice within a reasonable time, oral or written; written reasons only on written request within 60 days |
+
+FCA's § 617.7300 separately requires prompt **written** notice with specific reasons for every adverse credit decision. For an FCS lender the practical floor is therefore a written notice with reasons in all three regimes; the regime still controls timing and record retention. See N-01.
+
+#### AR-07 Regulation B appraisal copies and monitoring information **[V]**
+
+- **Appraisal copies (064, 065):** applies when credit is to be secured by a first lien on a `dwelling_reg_b`. Purpose is irrelevant.
+- **Monitoring information (121):** applies when the credit is primarily to purchase or refinance a `dwelling_reg_b` occupied or to be occupied by the applicant as a principal residence, and will be secured by that dwelling.
+
+#### AR-08 HMDA (105–120) **[V for transaction tests; institution test per OI-01]**
+
+Reportable when the institution is a reporter for the credit form and the transaction is a closed-end mortgage loan or open-end line secured by a lien on a `dwelling_reg_c`, and none of these exclusions applies: unimproved land; temporary financing; under $500; primarily agricultural purpose; primarily business or commercial purpose unless home purchase, home improvement or refinancing; fiduciary capacity; the purchase-related exclusions; below-threshold volume for that credit form.
+
+Output also sets `collect_demographics` (drives 3.8) and `hmda_business_purpose_flag`.
+
+#### AR-09 FCA effective interest rate disclosure (071, 093) **[V]**
+
+Required when AR-03 is "exempt." The EIR is computed by discounted cash flow including principal and interest, the cost of stock or participation certificates required in connection with the loan, and loan origination charges (§ 617.7125). When several loans close together, stock and charges are allocated among them by a documented method **[P]**.
+
+#### AR-10 Eligibility class (083–089) **[V]**
+
+| Class | Test | Data needed |
+|---|---|---|
+| Farmer, rancher, aquatic producer | A "person" (citizen, permanent resident, qualifying visa holder, or legal entity formed under U.S., state or tribal law) who owns agricultural land or is engaged in producing agricultural products | 3.1 citizenship, formation; land ownership or production facts |
+| Processing or marketing | One of the § 613.3010(a) paths: producer supplies some throughput; eligible borrowers own more than 50%; or own 50% or less with voting or management control; or own at least 25%, supply 20% or more of throughput and hold board or management representation; or direct extension of an eligible operation | Ownership graph (3.2); throughput percentages; governance facts |
+| Farm-related service business | Furnishes services directly related to agricultural production. If more than 50% of annual income comes from those services, all farm-related activities may be financed; otherwise only the service activities | Income by activity, measured consistently on gross or net sales |
+| Rural home | Individual, not a farmer; single-family, moderately priced dwelling in a rural area; owner-occupied principal residence; no other FCS rural home loan outstanding | Population of place; price evidence; occupancy; system-wide existing-loan check |
+| Ineligible | None of the above | Deny with reason `ineligible_borrower_part_613` |
+
+#### AR-11 Scope of financing and credit posture (084–087) **[V]**
+
+- Classify the applicant under § 613.3005 as `full_time` (farming is the primary business and vocation), `part_time`, or `essentially_other_than_farming`. Inputs: agricultural versus nonagricultural income (086), time and management involvement (085).
+- Output constrains purposes: full credit to creditworthiness for full-time; agricultural, mortgage and family needs for qualifying part-time; agricultural needs only where the applicant's business is essentially other than farming.
+- Hard rule: no credit where investment in agricultural assets for speculative appreciation is a primary factor. Requires an explicit underwriter attestation.
+- Portfolio checks, evaluated at approval: rural home loans not over 15% of total outstanding loans at the prior fiscal year end (§ 613.3030(d)(2)); processing and marketing loans to borrowers supplying under 20% of throughput are tracked against the district 15% limit (§ 613.3010(b)).
+
+#### AR-12 Territory (090) **[V]**
+
+| Operations financed | Requirement |
+|---|---|
+| Wholly within chartered territory | Permitted regardless of applicant residence |
+| Headquartered in territory, partly outside | Permitted with **notice** to FCS institutions offering similar credit in the other territories |
+| Headquartered outside, operations partly inside | Requires **concurrence** of those institutions |
+| Wholly outside | Only under board policy and the further conditions of § 614.4070(c) |
+
+Data: location of headquarters and of each financed operation; notice or concurrence record with date, counterparty and document.
+
+#### AR-13 Collateral evaluation type (016, 053) **[V]**
+
+For each real estate-related transaction, with `transaction_value`:
+
+| Condition | Requirement |
+|---|---|
+| Over $1,000,000 | Appraisal by a state certified appraiser |
+| Over $250,000 up to $1,000,000 | Appraisal by a state licensed or certified appraiser |
+| $250,000 or less | Valuation by a qualified evaluator |
+| Business loan of $1,000,000 or less, not dependent on sale or cash rental of real estate as the primary repayment source | Valuation suffices |
+| Lien taken in abundance of caution; lien not statutorily required and taken for other reasons; qualifying subsequent transaction; U.S. agency-guaranteed with conforming appraisal | Valuation suffices; exemption basis documented in the file |
+
+AR-05 can impose a stricter requirement on the same collateral; the stricter one wins. Where transaction value exceeds $250,000 and the real estate supports the principal repayment source, the income and debt-servicing capacity of the property must be documented (§ 614.4265(c)).
+
+#### AR-14 YBS (095–104) **[V for the small test and entity look-through; U for exact age and experience wording]**
+
+Three independent flags per loan, evaluated at the loan transaction date and frozen in the origination snapshot:
+
+- Consider only parties with `signs_note = true` and primary liability. Guarantors never count.
+- **Young / beginning:** true if any qualifying individual meets the age or experience test. For a closely held entity borrower, look through to owners with `material_influence = true`. Entities that are not closely held never qualify.
+- **Small:** aggregate gross cash farm income of all primary obligors is under $350,000. Include only each party's share of income from operations it partly owns. If only the entity signs, use the entity's income.
+- Store the evidence and the date; never recompute history (103).
+
+#### AR-15 Lending limit and attribution (044, 045) **[V]**
+
+- `borrower_total` = unpaid principal of all loans and leases + undisbursed commitments + purchased interests + loans attributed from related borrowers, less documented exclusions in § 614.4358(b) (U.S. government-guaranteed portions, interests sold without recourse, and others).
+- Attribute a related borrower's loans when any of these holds: the borrower is liable (to the extent of liability, unless taken in abundance of caution); financial interdependence; control. Tests are in 1.2 and use 3.2.
+- Block the commitment if `borrower_total` after the new commitment exceeds 15% of the lending limit base. A stricter internal hold limit is a **[P]** parameter.
+- "Makes a loan" includes entering a commitment, advancing new funds, substituting a borrower, or adding another person's liability (§ 614.4350(c)). Each of those re-runs this rule.
+
+#### AR-16 Flood (151–165) **[V]**
+
+1. If any collateral has a building or a mobile home on a permanent foundation, a completed SFHDF is required before the loan is made, increased, extended or renewed, wherever the property is.
+2. `designated_loan` = structure in an SFHA and the community participates in the NFIP.
+3. If designated and not exempt (state-owned property under approved self-insurance; original principal $5,000 or less with a term of one year or less; a non-residential detached structure that is part of a residential property), coverage must be in force for the term.
+4. `required_coverage` is at least the lesser of the outstanding principal balance of the loan and the maximum NFIP limit for the property type. FCA guidance on capping at insurable value is **[U]**; treat insurable value as a third "lesser of" term only after compliance confirms.
+5. A private policy must be accepted if it meets the definition in § 614.4925; the compliance-aid statement in the policy is sufficient evidence.
+6. Notice of special flood hazards goes to the borrower when the structure is in an SFHA, whether or not insurance is available.
+7. Escrow of flood premiums is required for designated loans secured by residential improved real estate or a mobile home, unless: primarily business, commercial or agricultural purpose; subordinate lien with adequate senior coverage; association-paid policy; home equity line; nonperforming loan; or term of 12 months or less.
+
+#### AR-17 FCRA adverse action (062, 171–173) **[U]**
+
+When adverse action is based in whole or part on a consumer report, the notice must identify the consumer reporting agency, state that the agency did not make the decision, give the right to a free report within 60 days and to dispute, and disclose the credit score used with its key factors, range, date and source (15 U.S.C. 1681m(a)).
+
+#### AR-18 Risk-based pricing (076, 174, 175) **[V in part]**
+
+When a consumer report is used in connection with credit primarily for personal, family or household purposes, and the terms granted are materially less favorable than the most favorable terms available to a substantial proportion of consumers, give a risk-based pricing notice (§ 1022.72(a)) **[V]**, or use the credit-score-disclosure exception for credit secured by 1–4 unit residential real property (§ 1022.74) **[U]**. Does not apply to business or agricultural credit.
+
+#### AR-19 HVCRE (137–150) **[V]**
+
+HVCRE exposure when all hold:
+
+1. Loan made on or after 2025-01-01, originated for $500,000 or more, secured by land or improved real property.
+2. It primarily finances or refinances acquisition, development or construction of real property, in order to acquire, develop or improve it into income-producing property.
+3. Repayment depends on future income, sale proceeds or refinancing of that property.
+4. No exclusion applies:
+   - 1–4 family residential property where the dwelling is at least 50% of appraised collateral value (land-improvement-only loans do not qualify);
+   - agricultural land or aquatic real estate for the agricultural needs of § 613.3000 borrowers (not farm property construction or land development loans);
+   - acquisition, refinance or improvement of existing income-producing property whose cash flow supports debt service and expenses under permanent-financing criteria;
+   - commercial real property project where LTV is within the Part 628 Appendix A limit, the borrower contributed at least 15% of "as completed" value (cash, unencumbered readily marketable assets, paid out-of-pocket development expenses, or contributed real property) before any non-nominal advance, and the contribution is contractually required to stay in the project until reclassification.
+
+Outcome sets `risk_weight = 150%`. Reclassification (150) requires substantial completion and sufficient cash flow; record both with evidence.
+
+### 6. Workflow
+
+#### 6.1 Application states
+
+```mermaid
+stateDiagram-v2
+    [*] --> Inquiry
+    Inquiry --> Received : EV-01 application received
+    Received --> Incomplete : missing items identified
+    Incomplete --> Received : items supplied in time
+    Incomplete --> ClosedIncomplete : notice period expired
+    Received --> Complete : EV-04 application complete
+    Complete --> Underwriting
+    Underwriting --> Approved : EV-10 decision
+    Underwriting --> CounterOffered : EV-10 decision
+    Underwriting --> Denied : EV-10 decision
+    CounterOffered --> Approved : applicant accepts
+    CounterOffered --> Denied : expired or rejected
+    Approved --> ClosingPrep : commitment accepted
+    Approved --> ApprovedNotAccepted : not accepted
+    ClosingPrep --> Consummated : all closing gates pass
+    Consummated --> Funded : all funding gates pass
+    Funded --> Booked : reconciliations pass
+    Denied --> UnderReview : EV-13 review requested in time
+    UnderReview --> Underwriting : committee reverses
+    UnderReview --> Denied : committee upholds
+    Booked --> [*]
+    Denied --> [*]
+    ClosedIncomplete --> [*]
+    ApprovedNotAccepted --> [*]
+```
+
+`Withdrawn` is reachable from any non-terminal state on EV-12.
+
+- **WF-1.** Every transition writes an event with actor and time. No state is set directly.
+- **WF-2.** Entering `Denied`, `ClosedIncomplete`, `ApprovedNotAccepted`, `Withdrawn` or `Booked` sets `action_taken` exactly once. A later reversal after committee review creates a new decision record; it does not erase the first.
+- **WF-3.** A reduced-amount approval is both an approval and, under § 617.7300 practice and Reg B counteroffer rules, an event that carries notice and review rights. Treat as `CounterOffered` unless the applicant requested the lower amount.
+
+#### 6.2 Events that start or stop clocks
+
+| Event | Definition | Starts | Stops |
+|---|---|---|---|
+| EV-01 | Application received under the institution's procedures (oral or written request for credit) | DL-09, DL-13 (if first lien on dwelling known) | |
+| EV-02 | Each of the six TRID elements received: name, income, SSN, property address, estimated value, loan amount sought | | |
+| EV-03 | Sixth TRID element received (derived from EV-02) | DL-01, DL-15 | |
+| EV-04 | Application complete | DL-08 | DL-09 |
+| EV-05 | Loan Estimate delivered or mailed | DL-02; presumed receipt | DL-01 |
+| EV-06 | Intent to proceed communicated (date, method, who) | | Lifts fee restriction G-01 |
+| EV-07 | Information sufficient to establish a changed circumstance received | DL-04 | |
+| EV-08 | Valuation completed | DL-14 | |
+| EV-09 | Rate set or locked | AR-05 evaluation | |
+| EV-10 | Credit decision made | DL-18; DL-10 if counteroffer | DL-08 |
+| EV-11 | Notice of action delivered; applicant receipt | DL-19 | DL-18 |
+| EV-12 | Applicant withdraws | | All open applicant clocks |
+| EV-13 | Written request for credit review received | DL-20, DL-21 | |
+| EV-14 | Closing Disclosure received by consumer | DL-05 | |
+| EV-15 | Collateral determined to be a first lien on a dwelling after application | DL-13 | |
+| EV-16 | Consummation: borrower becomes contractually obligated | DL-07 | |
+| EV-17 | Funds disbursed | | |
+| EV-18 | Loan booked | DL-31 (quarter of final action) | |
+| EV-19 | Fact changed after a determination relied on it | Re-evaluation task (F-4) | |
+
+### 7. Deadlines
+
+#### 7.1 Calendars
+
+Three day-count methods are needed. Each deadline names one.
+
+| Calendar | Definition | Source |
+|---|---|---|
+| **CD** | Calendar days | |
+| **BD-G** | General business day: a day the institution's offices are open to the public for substantially all business functions. Uses `office_calendar` | § 1026.2(a)(6) **[V]** |
+| **BD-P** | Precise business day: every calendar day except Sundays and the legal public holidays in 5 U.S.C. 6103(a). Saturdays count | § 1026.2(a)(6) **[V]** |
+
+- **CAL-1.** Counting starts the day after the trigger.
+- **CAL-2.** Presumed receipt: a TRID disclosure not given in person is considered received 3 BD-P after it is delivered or placed in the mail, unless actual earlier receipt is evidenced (§ 1026.19(e)(1)(iv), (e)(4)(ii), (f)(1)(iii)) **[V]**.
+- **CAL-3.** Reg B § 1002.14 says "business days" without defining the term in the section. Which calendar applies is OI-04; until settled, compute with BD-G and BD-P and use the more restrictive result.
+- **CAL-4.** FCA Part 617 periods are stated in "days"; treat as CD.
+
+#### 7.2 Deadline rules
+
+| ID | Requirement | Trigger | Due | Class | Source | Part I |
+|---|---|---|---|---|---|---|
+| DL-01 | Deliver or mail Loan Estimate | EV-03 | 3 BD-G | M | § 1026.19(e)(1)(iii)(A) **[V]** | 057 |
+| DL-02 | Earliest consummation after Loan Estimate | EV-05 | Not before the 7th BD-P after delivery or mailing | M | § 1026.19(e)(1)(iii)(B) **[V]** | 057 |
+| DL-03 | Provide written list of settlement providers when shopping is permitted | EV-03 | With the Loan Estimate timing **[U]** | M | § 1026.19(e)(1)(vi)(C) | 057 |
+| DL-04 | Revised Loan Estimate | EV-07 | 3 BD-G; and received at least 4 BD-P before consummation; none on or after the date the Closing Disclosure is provided | M | § 1026.19(e)(4) **[V]** | 068 |
+| DL-05 | Closing Disclosure received | EV-14 | Consummation not before the 3rd BD-P after receipt | M | § 1026.19(f)(1)(ii)(A) **[V]** | 069 |
+| DL-06 | Corrected Closing Disclosure, new waiting period | APR becomes inaccurate under § 1026.22; loan product changes; prepayment penalty added | New 3 BD-P after receipt of the corrected disclosure | M | § 1026.19(f)(2)(ii) **[V]** | 070 |
+| DL-07a | Refund of tolerance excess and corrected disclosure | EV-16 | 60 CD | M | § 1026.19(f)(2)(v) **[V]** | 078 |
+| DL-07b | Corrected disclosure for a post-consummation settlement event that changes an amount paid | Information received about an event within 30 CD after EV-16 | 30 CD after receiving the information | M | § 1026.19(f)(2)(iii) **[V]** | 078 |
+| DL-08 | Notify applicant of action taken | EV-04 | 30 CD | M | § 1002.9(a)(1)(i) **[V]** | 061 |
+| DL-09 | Incomplete application: notify of action taken or send written notice of incompleteness | EV-01 | 30 CD | M | § 1002.9(c)(1) **[V]** | 060 |
+| DL-09a | Period for applicant to supply missing items | Notice of incompleteness sent | Reasonable period stated in the notice **[P]** | M | § 1002.9(c)(2) **[V]** | 060 |
+| DL-10 | Adverse action notice if counteroffer not accepted or used | Counteroffer notified | 90 CD | M | § 1002.9(a)(1)(iv) **[V]** | 063 |
+| DL-11 | Statement of reasons on request | Request, if made within 60 CD of notification | 30 CD | M | § 1002.9(a)(2)(ii) **[V]** | 062 |
+| DL-12 | Regime C: notify of action | EV-10 | Reasonable time **[P]** | M | § 1002.9(a)(3)(ii) **[V]** | 061 |
+| DL-13 | Notice of right to receive appraisal copies | EV-01 or EV-15 | 3rd business day (CAL-3) | M | § 1002.14(a)(2) **[V]** | 064 |
+| DL-14 | Copy of each appraisal and written valuation | EV-08 | Promptly on completion, or 3 business days before consummation or account opening, whichever is earlier | M | § 1002.14(a)(1) **[V]** | 065 |
+| DL-14a | Waiver of the DL-14 timing | Applicant election | Obtained at least 3 business days before consummation; copy then due at or before consummation | M | § 1002.14(a)(1) **[V]** | 065 |
+| DL-14b | Copies when the loan will not close | Determination that consummation will not occur | 30 CD | M | § 1002.14(a)(1) **[V]** | 065 |
+| DL-15 | HPML appraisal disclosure | EV-03 | 3rd business day; satisfied by the DL-13 notice | M | § 1026.35(c)(5) **[V]** | 066 |
+| DL-16 | HPML appraisal copy | Appraisal performed | 3 business days before consummation; no waiver; if not consummated, 30 CD after that determination | M | § 1026.35(c)(6) **[V]** | 067 |
+| DL-17 | HPML escrow account established | AR-05 escrow required | Before consummation | M | § 1026.35(b)(1) **[V]** | 075 |
+| DL-18 | FCA written notice of decision | EV-10 | "Prompt" **[P]**; never later than DL-08 or DL-12 | M | § 617.7300 **[V]** | 062, 094 |
+| DL-19 | Applicant's written request for review | Applicant **receives** the notice | 30 CD. System records receipt date and closes the window | M | § 617.7300(c) **[V]** | 079 |
+| DL-20 | Tell applicant when the committee will meet | EV-13 | At least 15 CD before the meeting | M | § 617.7310(a) **[V]** | 079 |
+| DL-21 | Committee decision | Committee meeting | 30 CD; then prompt written notice with reasons | M | § 617.7310(e) **[V]** | 079 |
+| DL-22 | List of three approved independent evaluators | Applicant requests independent collateral evaluation | 30 CD | M | § 617.7310(d)(1) **[V]** | 079 |
+| DL-23 | Applicant engages an evaluator | Applicant receives the list | 30 CD (applicant's obligation; tracked) | M | § 617.7310(d)(2) **[V]** | 079 |
+| DL-24 | EIR disclosure | AR-09 required | No later than loan closing. Existing borrower: on or before a new note, a required additional stock purchase, or an additional origination charge | M | § 617.7105 **[V]** | 071 |
+| DL-25 | Notice of right to request interest-rate review | Institution offers more than one rate | No later than loan closing | M | § 617.7200 **[V]** | 071 |
+| DL-26 | Flood hazard determination on the standard form | Structure taken as collateral | Before making, increasing, extending or renewing | M | § 614.4940 **[V]** | 072 |
+| DL-27 | Notice of special flood hazards to borrower | Structure in SFHA | Reasonable time before completion of the transaction **[P]** | M | § 614.4955(c) **[V]** | 073 |
+| DL-28 | Flood insurance in force | Designated loan | Before the loan is made; for the term | M | § 614.4930(a) **[V]** | 074 |
+| DL-29 | Flood escrow notice | Escrow required or may become required | With the DL-27 notice | M | § 614.4935(b) **[V]** | 164 |
+| DL-30 | Risk-based pricing notice or score disclosure | AR-18 applies | Before consummation, and not before the approval decision is communicated | M | § 1022.73(c)(1) **[V]** | 076 |
+| DL-31 | Record on the loan/application register | Final action | 30 CD after the end of the calendar quarter | M | § 1003.4(f) **[V]** | 080 |
+| DL-32 | Annual register submission | Reporting year ends | March 1 | M | § 1003.5(a)(1)(i) **[V]** | 081 |
+| DL-33 | Territory notice or concurrence | AR-12 outcome | Before the extension of credit | M | § 614.4070 **[V]** | 090 |
+| DL-34 | Lending limit check | Before any act that "makes a loan" | Before commitment | M | § 614.4353 **[V]** | 045 |
+
+- **DL-R1 (O).** Each M deadline with a fixed day count gets an internal warning at a configurable lead, and an escalation on the due date. These are class O and must be labelled so; they are never reported as the legal deadline.
+- **DL-R2 (D).** `earliest_consummation_date` = the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16. Recomputed on every relevant event and shown on the closing task.
+- **DL-R3 (M).** Waiting-period waivers (§ 1026.19(e)(1)(v), (f)(1)(iv)) require a dated, handwritten-or-typed statement by the consumer describing a bona fide personal financial emergency, signed by all consumers primarily liable. Pre-printed forms are prohibited; the system must not generate one. **[V]**
+
+#### 7.3 Gates
+
+A gate is a hard stop. Passing it requires each listed item to be `met`, `not_applicable` by a determination, or overridden by an approved exception with authority.
+
+| Gate | Before | Conditions |
+|---|---|---|
+| G-01 | Imposing any fee other than a bona fide credit report fee (TRID loans) | EV-05 received by consumer and EV-06 recorded |
+| G-02 | Requiring verification documents from a consumer (TRID loans) | Loan Estimate provided (§ 1026.19(e)(2)(iii)) **[V]** |
+| G-03 | Credit decision | Application complete; AR-10, AR-11, AR-12 resolved; AR-15 within limit; identity verified and alerts dispositioned; underwriting standards met or exceptions approved (CD-1); valuation meets AR-13 and AR-05; approver authority matches exposure |
+| G-04 | Sending an adverse action notice | Reasons selected from the code set and reviewed against the file; AR-17 content attached when a consumer report was used; review-rights language attached |
+| G-05 | Consummation | No `indeterminate` determinations; `earliest_consummation_date` reached; DL-13 to DL-17 met; DL-24 and DL-25 met; DL-26 to DL-29 met; stock purchase and at-risk disclosure complete; joint-intent and signing-authority evidence on file; approved terms equal document terms (201) |
+| G-06 | Disbursement | Consummated; lien position confirmed; flood and hazard insurance in force; HVCRE contributed capital verified before any non-nominal advance; payee verified; authorizer and releaser are different users (203) |
+| G-07 | Booking | Executed note equals booked loan on amount, rate, dates, accrual basis and payment terms (202); GL mapping, Call Report category, risk weight, CECL segment and YBS flags assigned; origination snapshot written |
+| G-08 | HMDA register lock for the quarter | Every final action in the quarter has a complete, validated register row or a documented exclusion |
+
+### 8. Notices and disclosures
+
+Each template lists the content the rule requires. Templates are versioned; the rendered copy is stored (3.10).
+
+| ID | Notice | Required content | Source |
+|---|---|---|---|
+| N-01 | Notice of action taken (combined ECOA, FCA, FCRA) | Statement of action; creditor name and address; ECOA anti-discrimination notice naming the Farm Credit Administration as the administering agency; specific principal reasons; statement that the applicant may request review; that a written request must be made within 30 days after receiving the notice; brief explanation of the review process, including the independent collateral evaluation process, whom to contact, and the right to appear in person before the credit review committee. If a consumer report was used: AR-17 content | § 1002.9(a)(2), (b) **[V]**; § 617.7300 **[V]**; 15 U.S.C. 1681m **[U]** |
+| N-02 | Notice of incompleteness | Information needed; reasonable period to provide it; statement that failure to provide it will result in no further consideration | § 1002.9(c)(2) **[V]** |
+| N-03 | Right to receive appraisal copies | Right to a copy of all written appraisals developed in connection with the application. For HPMLs the Reg Z statement is satisfied by this notice | § 1002.14(a)(2); § 1026.35(c)(5) **[V]** |
+| N-04 | FCA initial disclosure | Interest rate; effective interest rate; amount of stock or participation certificates required and included in the EIR; all origination charges included; statement that required stock is at risk and may be retired only at the board's discretion; the loan options available with the terms and borrower rights for each. Adjustable rate: when and how much the rate can change, how often, limits, factors considered, and for an external index how to obtain index information and when written notice of changes will be given. Must not be combined with unrelated information | § 617.7120, § 617.7130 **[V]** |
+| N-05 | Right to interest-rate review | That the borrower may request a review of the rate charged; on request the lender reviews, explains the basis in writing, and explains how credit status may be improved | § 617.7200 **[V]** |
+| N-06 | Notice of special flood hazards | Warning that the structure is in an SFHA; description of purchase requirements; availability of NFIP and private coverage; encouragement to compare policies; whether federal disaster relief may be available. Record of borrower receipt retained | § 614.4955(b), (d) **[V]** |
+| N-07 | Flood escrow notice | Substantially the model clause in Subpart S Appendix A | § 614.4935(b) **[V]** |
+| N-08 | Loan Estimate, Closing Disclosure | Per §§ 1026.37 and 1026.38; data comes from 3.4, 3.7 and the fee history | **[U]** for content |
+| N-09 | Committee decision | Decision and reasons, in writing, promptly after the decision | § 617.7310(e) **[V]** |
+| N-10 | Monitoring information request | Statement that the information is requested by the federal government to monitor compliance, that furnishing it is voluntary, and that the lender must note ethnicity, race and sex by observation or surname if not furnished in person | § 1002.13(b), (c) **[V]** |
+| N-11 | Territory notice to other FCS institutions | Borrower, operations location, credit type | § 614.4070(b) **[V]** |
+
+- **N-R1.** N-01 is generated from the decision record. Reasons print in ranked order and may not be edited as free text.
+- **N-R2.** Where an application has several primary applicants, the original goes to the designated recipient and copies may go to the others (§ 617.7300) **[V]**. Each delivery is its own `COMMUNICATION`.
+- **N-R3.** Electronic delivery to a consumer requires recorded E-SIGN consent before the first electronic disclosure **[U]**.
+
+### 9. Record retention (082)
+
+The period for a record is the longest that applies to it. A legal hold suspends disposal.
+
+| Record | Minimum period | Runs from | Source |
+|---|---|---|---|
+| Application, monitoring information, evaluation records, notice of action, statement of reasons (consumer credit) | 25 months | Date of notification of action or incompleteness | § 1002.12(b)(1) **[V]** |
+| Same, business credit | 12 months | Same | § 1002.12(b)(1) **[V]** |
+| Same, business with revenue over $1 million | 60 days; 12 months if the applicant asks in writing within that time for the reasons or for retention | Notification of action taken | § 1002.12(b)(5) **[V]** |
+| Any of the above under investigation or enforcement notice | Until final disposition | | § 1002.12(b)(4) **[V]** |
+| Evidence of compliance with Loan Estimate and Closing Disclosure rules | 3 years | Later of consummation, date disclosure was due, or date action was required | § 1026.25(c)(1)(i) **[V]** |
+| Closing Disclosure and related documents | 5 years | Consummation | § 1026.25(c)(1)(ii) **[V]** |
+| Other Regulation Z compliance evidence | 2 years | Date disclosure was due or action was required | § 1026.25(a) **[V]** |
+| Annual loan/application register | 3 years | Submission | § 1003.5(a)(1)(i) **[V]** |
+| Standard Flood Hazard Determination Form | While the institution owns the loan | | § 614.4940(b) **[V]** |
+| Record of receipt of flood notice | While the institution owns the loan | | § 614.4955(d) **[V]** |
+| Credit review committee file: requests, minutes, dispositions | Complete file maintained; period **[P]** | | § 617.7315 **[V]** |
+| Appraisal exemption documentation; underwriting-standard compliance or compensating factors | Life of loan plus institution policy **[P]** | | § 614.4260(c), § 614.4150(i) **[V]** |
+| Origination snapshot, YBS evidence, CECL inputs | Life of loan plus institution policy **[P]** | | Supports 103, 197 |
+
+- **RR-1.** Each `DOCUMENT` and `COMMUNICATION` carries a `retention_class`; the disposal date is computed, not typed.
+- **RR-2.** Withdrawn, denied and incomplete applications are retained on the same schedule as originated ones. Disposal of declined applications must not run ahead of DL-19 and any open review.
+
+### 10. Control requirements (198–215)
+
+| ID | Requirement | Test |
+|---|---|---|
+| IC-1 | Every decision references a delegation row valid for the approver, exposure, risk rating and exception status at the decision time | Query decisions without a matching delegation: zero rows |
+| IC-2 | Incompatible duties are enforced by the system: enter facts versus approve; order valuation versus decide; authorize versus release disbursement; change payee versus release | Attempt each pair with one user: blocked, or a compensating-control record is required |
+| IC-3 | Three-way term reconciliation: approved terms, executed documents, booked loan. Differences block G-05 or G-07 | Seed a one-basis-point rate difference: booking blocked |
+| IC-4 | Every attribute on a regulatory report traces to fact versions through a determination | Pick any register or YBS value: lineage resolves to source documents |
+| IC-5 | Interfaces carry record counts and control totals; mismatches hold the batch | Drop one record in transit: batch held |
+| IC-6 | Overrides and exceptions are reported to the board at the frequency policy sets (§ 614.4150(e)) | Report reproduces from records |
+| IC-7 | Parameter changes (Section 1) are dual-approved, effective-dated and logged | Change a threshold: prior determinations keep their original parameter version |
+
+### 11. Acceptance tests
+
+Dates assume offices open Monday to Friday and no federal holiday in the window. 2027-03-01 is a Monday.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AT-01 | Consumer rural home loan; five TRID elements on file | The sixth is received Mon 2027-03-01 | DL-01 due Thu 2027-03-04 |
+| AT-02 | Loan Estimate mailed Thu 2027-03-04 | Dates are computed | Presumed received Mon 2027-03-08 (Fri, Sat, Mon). Earliest consummation under DL-02 is Fri 2027-03-12 |
+| AT-03 | Closing Disclosure hand-delivered Tue 2027-03-09 | Closing is scheduled | Earliest consummation under DL-05 is Fri 2027-03-12. Mailed the same day instead: presumed received Fri 2027-03-12, earliest consummation Tue 2027-03-16 |
+| AT-04 | Closing Disclosure received; APR later becomes inaccurate under § 1026.22 | Corrected disclosure is received Thu 2027-03-11 | Earliest consummation moves to Mon 2027-03-15 (Fri, Sat, Mon) |
+| AT-05 | Application complete 2027-03-01 | No decision recorded | DL-08 due 2027-03-31; warning raised at the configured lead |
+| AT-06 | Agricultural operating loan to an LLC | AR-03 and AR-09 run | Reg Z exempt; EIR disclosure required; no Loan Estimate tasks exist; G-05 requires N-04 |
+| AT-07 | Agricultural real estate loan with a first lien that includes the farmhouse | AR-07 runs | Appraisal-copy rule applies; N-03 due on the third business day; monitoring information is not requested unless the credit is primarily to purchase or refinance that dwelling as a principal residence |
+| AT-08 | First-lien, conforming, principal-dwelling consumer loan; APOR 6.550 on the rate-set date | APR is 8.050 | `rate_spread` 1.500: HPML. At APR 8.049: not HPML |
+| AT-09 | HPML purchase; seller acquired 85 days before the consumer's contract for $200,000 | Contract price is $220,001 | Second appraisal required. At $220,000: not required |
+| AT-10 | Individual signer born 1991-06-15 | Loan transaction date 2027-06-14 | Young = true (age 35). On 2027-06-15: false (age 36) |
+| AT-11 | Two primary obligors with gross cash farm income of $200,000 and $160,000; guarantor with $900,000 | AR-14 runs | Small = false ($360,000). Guarantor ignored |
+| AT-12 | Lending limit base $200,000,000; borrower total including attributed loans $27,500,000 | New commitment of $3,000,000 requested | Blocked: $30,500,000 exceeds $30,000,000. A $2,500,000 commitment passes |
+| AT-13 | Borrower A owns 30% of voting stock of B and A's employee is B's chief financial officer | AR-15 runs for A | B's loans are attributed to A |
+| AT-14 | Real estate transaction value $250,000 | AR-13 runs | Valuation suffices. At $250,000.01: licensed or certified appraiser. At $1,000,000.01: certified |
+| AT-15 | Building in an SFHA; community participates; loan $400,000; NFIP maximum for the property type from the parameter table | AR-16 runs | Designated loan; coverage at least the lesser of $400,000 and the NFIP maximum; G-05 blocked until the policy and N-06 receipt are on file |
+| AT-16 | Denial notice received by applicant 2027-04-05 | Written review request arrives 2027-05-05 | Timely. On 2027-05-06: out of time; logged; no committee task |
+| AT-17 | Committee meets 2027-06-01 | Schedules are computed | Meeting notice due by 2027-05-17; decision due by 2027-07-01 |
+| AT-18 | Construction loan of $450,000 for a commercial facility, made 2026 | AR-19 runs | Not HVCRE (under $500,000). At $2,000,000 with "as completed" value $4,000,000 and $500,000 contributed: HVCRE, 150%. With $600,000 contributed before first advance, LTV within limit and retention clause: excluded |
+| AT-19 | Final action on a reportable application on 2027-02-10 | Quarter closes | Register row due 2027-04-30 |
+| AT-20 | A purpose allocation is edited after AR-03 returned "exempt" so that consumer use is now primary | F-4 fires | AR-03 re-evaluates to "covered"; TRID, HPML and EIR determinations re-run; tasks raised; if EV-03 already occurred, DL-01 is computed from the original EV-03 time and shown as at risk or missed |
+| AT-21 | TRID loan; Loan Estimate not yet received by the consumer | A user tries to charge an appraisal fee | Blocked by G-01. A credit report fee is allowed |
+| AT-22 | An underwriter opens the decision screen | The application has monitoring information | None of it is visible or retrievable; the access attempt by a non-compliance role is logged |
+
+### 12. Traceability
+
+| Part I IDs | Defined in | Rules | Deadlines and gates |
+|---|---|---|---|
+| 001–007 | 3.1, 3.2, 3.3 | AR-10, AR-15 | G-03 |
+| 008–011 | 3.4 | AR-01, AR-03, AR-08, AR-19 | |
+| 012–016 | 3.5 | AR-02, AR-13, AR-16 | DL-13, DL-14 |
+| 017–020 | 3.6 | AR-06, AR-11, AR-14, AR-17 | |
+| 021–023 | 3.3, 3.10, 3.11, 6 | AR-06 | DL-08 to DL-12, G-04 |
+| 024–027 | 3.4, 3.7 | AR-05, AR-09 | DL-24 |
+| 028–030 | 3.9, 3.10, 3.11, 0.4 | All | IC-1, IC-4 |
+| 031–055 | 3.4 to 3.7, 3.11 | AR-01 to AR-05, AR-13, AR-15 | G-03, G-05 |
+| 056–070 | 6.2, 7 | AR-04, AR-05, AR-07 | DL-01 to DL-17 |
+| 071, 091–094 | 3.7, 8 | AR-09 | DL-18 to DL-25 |
+| 072–075 | 3.12 | AR-16, AR-05 | DL-17, DL-26 to DL-29 |
+| 076 | 3.6 | AR-18 | DL-30 |
+| 077–078 | 3.7 (`tolerance_bucket`, `estimate_history`) | | DL-07a, DL-07b |
+| 079 | 6.1 (`UnderReview`), 8 | | DL-19 to DL-23 |
+| 080–082 | 9 | AR-08 | DL-31, DL-32, G-08 |
+| 083–090 | 3.1, 3.2, 3.6 | AR-10, AR-11, AR-12 | DL-33 |
+| 095–104 | 3.1, 3.2, 3.3, 3.6 | AR-14 | G-07 |
+| 105–127 | 3.8, 3.3, 3.5 | AR-07, AR-08 | DL-31, G-08 |
+| 128–136 | 3.5, 3.7 | AR-05 | DL-15 to DL-17 |
+| 137–150 | 3.4, 3.5, 3.6 | AR-19 | G-06 |
+| 151–165 | 3.12 | AR-16 | DL-26 to DL-29 |
+| 166–175 | 3.1, 3.6 | AR-17, AR-18 | G-03, DL-30 |
+| 176–182 | 3.1 (`tax_classification`) | Not specified (see Part I's FATCA caveat) | |
+| 183–197 | 3.13 | OI-11 | G-07 |
+| 198–215 | 3.11, 3.13, 10 | | G-03, G-06, G-07, IC-1 to IC-7 |
+| 216–225 | 3.13 | AR-19, OI-11 | G-07 |
+
+## Part III: Questions for counsel and compliance
+
+Reading the regulations settles most of the design. It does not settle these. Each is a question only the institution's counsel or compliance officer can answer, either because the rule turns on the institution's own facts, because the rule hands the choice to the institution, or because this draft did not check the text.
+
+Until a question is answered, the specification uses the stated working assumption, chosen to be the more restrictive reading. The **Blocks** column says what cannot be built or signed off without the answer.
+
+### Questions of legal interpretation
+
+| ID | Question for counsel | Why it matters | Working assumption | Blocks |
+|---|---|---|---|---|
+| OI-01 | Is this institution a "financial institution" under Regulation C § 1003.2(g), and for which credit forms? It is not a bank, savings association or credit union, so the answer turns on the "for-profit mortgage-lending institution" test and the 25-loan and 200-line volume thresholds | Turns the entire HMDA branch on or off: requirements 105–120, rule AR-08, deadlines DL-31 and DL-32, gate G-08 | Build the HMDA data and register; switch on by configuration | HMDA go-live scope |
+| OI-04 | Which business-day definition governs the 3-business-day periods in Regulation B § 1002.14 and Regulation Z § 1026.35(c)? | Changes computed dates for appraisal notices and copies whenever a Saturday or an office closure falls in the window | Compute both ways and use the stricter date (CAL-3) | Sign-off of DL-13 to DL-16 |
+| OI-07 | What analysis establishes the "primary purpose" of a mixed-use loan (for example, a farm purchase that includes the family home), and who signs it? | Rule AR-01 feeds Regulation Z coverage, TRID, HPML, HMDA, the FCA disclosure and the Regulation B notice regime. One wrong answer misclassifies the loan under all of them | Majority of proceeds, with a named person recording the conclusion and reasons | Sign-off of AR-01 |
+| OI-08 | Which consumer loans, if any, will be made as qualified mortgages, and what ability-to-repay documentation does underwriting need under § 1026.43? | Not specified in this draft. Also decides whether the HPML appraisal exemption for qualified mortgages is available | Treat no loan as a qualified mortgage | Consumer mortgage underwriting design |
+| OI-12 | Is an approval for less than the amount requested an "adverse credit decision" carrying notice and review rights under § 617.7300, and a counteroffer under Regulation B? | Decides whether reduced approvals generate notice N-01 and open the 30-day review window | Yes, unless the applicant asked for the lower amount (WF-3) | Notice generation rules |
+| OI-05 | Is required flood coverage capped at the insurable value of the structure, and how is coverage allocated when one loan is secured by several structures? | § 614.4930(a) states the lesser of outstanding principal and the NFIP maximum. Agency guidance on insurable value was not checked | Use the two-term test in the regulation; do not cap at insurable value | Sign-off of AR-16 |
+
+### Facts about the institution
+
+| ID | Question for compliance | Why it matters | Working assumption | Blocks |
+|---|---|---|---|---|
+| OI-02 | Does the institution qualify, in a given year, for the small-creditor exemption from HPML escrow accounts in § 1026.35(b)(2)(iii)? | Decides whether first-lien HPMLs need an escrow account before consummation | Not exempt: escrow required | Escrow build scope |
+| OI-13 | Is the Farm Credit Administration the correct agency to name in the ECOA notice for this institution's charter type? Regulation B Appendix A names FCA for Federal Land Banks, Federal Land Bank Associations, Federal Intermediate Credit Banks and Production Credit Associations; it does not list agricultural credit associations by name | The agency name and address print on every adverse action notice | Name FCA at the Appendix A address | Notice template N-01 |
+
+### Choices the regulations leave to the institution
+
+These need a number or a method adopted by policy. The system cannot compute a deadline from the word "prompt."
+
+| ID | Decision needed | Source of the discretion | Blocks |
+|---|---|---|---|
+| OI-03a | How many days is "prompt" written notice of a credit decision? | § 617.7300 | DL-18 |
+| OI-03b | How many days before closing is a "reasonable time" for the flood hazard notice? | § 614.4955(c) | DL-27 |
+| OI-03c | How many days is a "reasonable time" to notify a business applicant with revenue over $1 million? | § 1002.9(a)(3)(ii) | DL-12 |
+| OI-03d | How long does an applicant get to supply missing information after a notice of incompleteness? | § 1002.9(c)(2) | DL-09a |
+| OI-06 | How are the cost of borrower stock and loan origination charges allocated among several loans a borrower closes at the same time? | § 617.7125(c) requires a documented policy | Every effective interest rate calculation (AR-09) |
+| OI-14 | How long are the credit review committee file, appraisal-exemption documentation, underwriting-standard documentation and the origination snapshot kept? | §§ 617.7315, 614.4260(c), 614.4150(i) state the duty, not a period | Retention schedule, section 9 |
+
+### Items this draft did not check against the text
+
+| ID | Item | What to do |
+|---|---|---|
+| OI-09 | Everything marked **[U]** in Part II: FCRA adverse action content (15 U.S.C. 1681m), the credit-score-disclosure exception in § 1022.74, HMDA numeric code values, the annually adjusted thresholds (conforming loan limit, HPML appraisal exemption amount, NFIP coverage limits), Loan Estimate and Closing Disclosure content, E-SIGN consent, the lending limit base definition in § 614.4351, and the exact wording of the YBS age and experience tests | Compliance confirms each against the current source before the related rule is signed off |
+| OI-10 | Regimes this document set aside: OFAC screening, SAFE Act registration (the source of the NMLSR identifier in requirement 114), RESPA servicing and escrow rules, the Military Lending Act and SCRA, state law | Counsel confirms which apply. The data model leaves room; data and gates will be added, not redesigned |
+| OI-11 | CECL (requirements 183–197) and Call Report (216–225) data dictionaries | Listed as attributes only. Needs the funding bank's and FCA's reporting specifications |
+
+## Scope limitations
+
+I have deliberately not included state-specific lending laws, institution-specific policies, historical MRAs, funding-bank reporting specifications, or every other potentially applicable federal regime. I also have not exhaustively decomposed the FCA accounts-and-exposures data dictionary or the HMDA Filing Instructions Guide.
+
+For lenders outside the Farm Credit System, an additional regime worth considering is ECOA Section 1071 small-business lending reporting. The CFPB's [May 1, 2026, final rule](https://www.consumerfinance.gov/rules-policy/final-rules/small-business-lending-under-the-equal-credit-opportunity-act-regulation-b-2026/) revised its requirements, excluded Farm Credit System lenders, and extended the initial compliance date to January 1, 2028. See the [CFPB rulemaking page](https://www.consumerfinance.gov/1071-rule/) for updates.
+
+The ordering is architectural judgment, not a regulator-prescribed priority. The deadlines combine statutory deadlines and derived operational milestones; those would need to be explicitly distinguished in a production requirements specification. Lower priority in this list means less cross-regime reuse, not optional compliance.
+
+---
+
+**The result: 225 requirements spanning 15 major business capabilities, derived almost entirely from externally imposed obligations, and now carried through to 13 data entities with typed attributes, 19 applicability rules, 38 computable deadlines, 8 gates, 11 notice templates, a retention schedule and 22 acceptance tests. Each traces to a numbered requirement and to the paragraph that imposes it.**
+
+It still isn't exhaustive. The consumer-compliance, borrower-rights, eligibility, lending-limit, flood and HVCRE branches are specified from the regulation text. FCRA is partly checked. CECL, Call Report and FATCA remain at inventory level, and Part III lists what a lawyer has to decide. But it is a logical data model, a rules catalogue, a workflow design and a regression test suite a team could start building against.
+
+And we still haven't had the project kickoff meeting.

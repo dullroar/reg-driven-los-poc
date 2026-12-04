@@ -1,0 +1,145 @@
+{
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "max_tokens": 32000,
+  "max_usd": 30,
+  "max_wait_minutes": 70,
+  "instructions": "plans/los-poc/waves/docs-instructions.md",
+  "system_files": [
+    "plans/los-poc/architecture.md",
+    "docs/spec/regulation-driven-loan-origination-requirements.md",
+    "AGENTS.md"
+  ],
+  "units": [
+    {
+      "id": "page-01",
+      "step": "g04-walkthrough",
+      "prompt": "Write the walkthrough page `docs/walkthrough/01-fact-pattern.md`, as the instructions and the step file specify. The files of this thread follow; take every excerpt from them, exactly.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md",
+        "?src/los/facts.py",
+        "?src/los/db/schema/10_facts.sql",
+        "?src/los/db/views.py",
+        "?src/los/web/forms.py",
+        "?src/los/services/facts.py",
+        "?tests/test_facts.py"
+      ],
+      "outputs": [
+        "docs/walkthrough/01-fact-pattern.md"
+      ]
+    },
+    {
+      "id": "page-02",
+      "step": "g04-walkthrough",
+      "prompt": "Write the walkthrough page `docs/walkthrough/02-one-rule-ar03.md`, as the instructions and the step file specify. The files of this thread follow; take every excerpt from them, exactly.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md",
+        "?src/los/spec.py",
+        "?src/los/rules/base.py",
+        "?src/los/rules/ar03_reg_z_coverage.py",
+        "?tests/rules/test_ar03.py",
+        "?src/los/rules/engine.py",
+        "?src/los/rules/determinations.py",
+        "?src/los/web/routes/compliance.py"
+      ],
+      "outputs": [
+        "docs/walkthrough/02-one-rule-ar03.md"
+      ]
+    },
+    {
+      "id": "page-03",
+      "step": "g04-walkthrough",
+      "prompt": "Write the walkthrough page `docs/walkthrough/03-a-deadline-dl01.md`, as the instructions and the step file specify. The files of this thread follow; take every excerpt from them, exactly.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md",
+        "?src/los/workflow/events.py",
+        "?src/los/calendars.py",
+        "?src/los/deadlines/engine.py",
+        "?data/reference/deadline_rules/c04-deadlines-engine.csv",
+        "?data/reference/holidays.csv",
+        "?tests/acceptance/test_at_01.py"
+      ],
+      "outputs": [
+        "docs/walkthrough/03-a-deadline-dl01.md"
+      ]
+    },
+    {
+      "id": "page-04",
+      "step": "g04-walkthrough",
+      "prompt": "Write the walkthrough page `docs/walkthrough/04-a-gate-g05.md`, as the instructions and the step file specify. The files of this thread follow; take every excerpt from them, exactly.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md",
+        "?src/los/workflow/gates/__init__.py",
+        "?src/los/workflow/gates/g05_g07.py",
+        "?src/los/workflow/closing.py",
+        "?tests/workflow/test_gates_g05_g07.py"
+      ],
+      "outputs": [
+        "docs/walkthrough/04-a-gate-g05.md"
+      ]
+    },
+    {
+      "id": "page-05",
+      "step": "g04-walkthrough",
+      "prompt": "Write the walkthrough page `docs/walkthrough/05-a-notice-n01.md`, as the instructions and the step file specify. The files of this thread follow; take every excerpt from them, exactly.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md",
+        "?src/los/notices/render.py",
+        "?src/los/notices/send.py",
+        "?src/los/notices/templates/N-01.txt.j2",
+        "?src/los/workflow/decision.py",
+        "?data/reference/notices.csv",
+        "?tests/notices/test_n01_n03.py"
+      ],
+      "outputs": [
+        "docs/walkthrough/05-a-notice-n01.md"
+      ]
+    },
+    {
+      "id": "page-06",
+      "step": "g04-walkthrough",
+      "prompt": "Write the walkthrough page `docs/walkthrough/06-restricted-data.md`, as the instructions and the step file specify. The files of this thread follow; take every excerpt from them, exactly.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md",
+        "?src/los/monitoring.py",
+        "?src/los/facts.py",
+        "?src/los/db/schema/47_access_log.sql",
+        "?src/los/db/views.py",
+        "?tests/test_monitoring.py",
+        "?tests/acceptance/test_at_22.py"
+      ],
+      "outputs": [
+        "docs/walkthrough/06-restricted-data.md"
+      ]
+    },
+    {
+      "id": "page-07",
+      "step": "g04-walkthrough",
+      "prompt": "Write the walkthrough page `docs/walkthrough/07-a-change-in-the-law.md`, as the instructions and the step file specify. The files of this thread follow; take every excerpt from them, exactly.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md",
+        "?src/los/params.py",
+        "?data/reference/parameters/base.csv",
+        "?src/los/rules/ar05_hpml.py",
+        "?tests/controls/test_ic_7.py",
+        "?scripts/spec_sync.py",
+        "?docs/spec/README.md",
+        "?docs/spec/CHANGELOG.md"
+      ],
+      "outputs": [
+        "docs/walkthrough/07-a-change-in-the-law.md"
+      ]
+    },
+    {
+      "id": "page-readme",
+      "step": "g04-walkthrough",
+      "prompt": "Write `docs/walkthrough/README.md`: the title, what the walkthrough is for, what to read first, and the seven pages in order with one line each. Name each page by its file name.",
+      "context": [
+        "plans/los-poc/steps/g04-walkthrough.md"
+      ],
+      "outputs": [
+        "docs/walkthrough/README.md"
+      ]
+    }
+  ]
+}
