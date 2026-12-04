@@ -83,6 +83,7 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `d06-web-admin` | Write the compliance and administration screens: restricted data, reports, parameters, clock, specification browser | d02, h07, h08 | agent |
 | `e00-wave-acceptance` | Get batch drafts of the 22 acceptance tests | e01, e02 | script |
 | `a06a-loader-expected` | Make the loader skip `expected.csv` in a scenario folder | a06 | agent |
+| `a06b-test-seed-fixture` | Give the tests of code a fixed copy of the seed, so the seed steps can change `data/seed` | a06a | agent |
 | `e01-seed-consumer` | Write the consumer scenarios: rural home, higher-priced purchase, flood, HMDA | c20, a06a | agent |
 | `e02-seed-agricultural` | Write the agricultural and commercial scenarios | c20, a06a | agent |
 | `e03-acceptance-trid` | Acceptance tests of the TRID timing and fee rules | e00 | script, then agent |
