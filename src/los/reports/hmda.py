@@ -1,0 +1,345 @@
+"""The HMDA register (specification Part I section E, requirements 080 and 105 to 120; gate G-08).
+
+One register row for each reportable credit request that has a final action. `build_row` collects the values.
+`validate_row` lists what is missing. `build_quarter` stores the rows of one quarter.
+
+The numeric codes of the Filing Instructions Guide are not settled (**[U]**). The row keeps the internal codes
+and, for the action taken, the external code of the code set. The issue `c14-reports-hmda-codes.md` names the
+fields that still need the official mapping.
+
+The monitoring information comes only through `los.monitoring.read`. It needs the role `compliance`. A caller
+without it gets `RestrictedError`, and the attempt is logged.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Iterable
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
+from los import monitoring
+from los.db.connection import transaction
+from los.errors import ControlError, FactError, WorkflowError
+from los.rules import determinations
+from los.runtime import Runtime
+from los.spec import implements
+from los.types import UNKNOWN
+
+REPORTABLE = "reportable"
+HPML = "hpml"
+GUARANTOR = "guarantor"
+NOT_ON_REGISTER_ROLES = (GUARANTOR, "collateral_owner")
+QUARTER_PATTERN = re.compile(r"^(\d{4})Q([1-4])$")
+LEI_PATTERN = re.compile(r"^[A-Z0-9]{20}$")
+LOAN_ID_MAX = 23
+ULI_PATTERN = re.compile(r"^[A-Z0-9]{25,45}$")
+REQUIRED_FIELDS = (
+    "uli",
+    "application_date",
+    "action_taken",
+    "action_taken_external",
+    "action_date",
+    "loan_amount",
+    "loan_purpose",
+    "business_purpose_flag",
+    "occupancy",
+    "lien_status",
+    "census_tract",
+    "income_thousands",
+)
+
+
+# -- ULI ------------------------------------------------------------------------------------------
+
+
+def _digits(text: str) -> str:
+    """The ISO 7064 number text: a digit stays, a letter A to Z becomes 10 to 35."""
+    return "".join(str(int(ch, 36)) for ch in text)
+
+
+def uli(lei: str, loan_id: str) -> str:
+    """The ULI: the LEI, the loan ID, and two check digits (ISO 7064 MOD 97-10, as in Regulation C Appendix C).
+
+    The LEI has 20 letters and digits. The loan ID has 1 to 23 letters and digits. Lower case becomes capitals.
+    """
+    lei, loan_id = lei.strip().upper(), loan_id.strip().upper()
+    if not LEI_PATTERN.match(lei):
+        raise FactError("The LEI must have 20 letters and digits.")
+    if not re.fullmatch(rf"[A-Z0-9]{{1,{LOAN_ID_MAX}}}", loan_id):
+        raise FactError(f"The loan ID must have 1 to {LOAN_ID_MAX} letters and digits.")
+    base = lei + loan_id
+    check = 98 - int(_digits(base) + "00") % 97
+    return f"{base}{check:02d}"
+
+
+def check_uli(value: str) -> bool:
+    """True when `value` is a ULI with a correct check digit pair."""
+    if not isinstance(value, str) or not ULI_PATTERN.match(value):
+        return False
+    return int(_digits(value)) % 97 == 1
+
+
+def loan_id_for(credit_request_id: str) -> str:
+    """The loan ID part of the ULI for a credit request: its ID in capitals and digits, or a stable short hash."""
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", credit_request_id).upper()
+    if 0 < len(cleaned) <= LOAN_ID_MAX:
+        return cleaned
+    return hashlib.sha256(credit_request_id.encode()).hexdigest().upper()[:LOAN_ID_MAX]
+
+
+# -- quarters -------------------------------------------------------------------------------------
+
+
+def quarter_bounds(quarter: str) -> tuple[date, date]:
+    """The first and the last day of a quarter such as `2027Q1`."""
+    found = QUARTER_PATTERN.match(quarter or "")
+    if found is None:
+        raise FactError(f"'{quarter}' is not a quarter. Use the form 2027Q1.")
+    year, number = int(found.group(1)), int(found.group(2))
+    start = date(year, 3 * number - 2, 1)
+    end = date(year + 1, 1, 1) if number == 4 else date(year, 3 * number + 1, 1)
+    return start, date.fromordinal(end.toordinal() - 1)
+
+
+def is_locked(rt: Runtime, quarter: str) -> bool:
+    return rt.conn.execute("SELECT 1 FROM hmda_quarter_lock WHERE quarter = ?", (quarter,)).fetchone() is not None
+
+
+def fact_value(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
+    found = rt.store.get(entity, entity_id, attribute)
+    if found is None or found.value == UNKNOWN:
+        return None
+    return found.value
+
+
+def request_ids(rt: Runtime, application_id: str) -> list[str]:
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    return [row["id"] for row in rows.fetchall()]
+
+
+def final_actions(rt: Runtime, quarter: str) -> list[tuple[str, str]]:
+    """`(application_id, credit_request_id)` of each reportable credit request with a final action in the quarter."""
+    start, end = quarter_bounds(quarter)
+    found: list[tuple[str, str]] = []
+    for app in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():
+        action = fact_value(rt, "application", app["id"], "action_taken")
+        taken_on = fact_value(rt, "application", app["id"], "action_taken_date")
+        if action is None or not isinstance(taken_on, date) or not start <= taken_on <= end:
+            continue
+        for credit_request_id in request_ids(rt, app["id"]):
+            if determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) == REPORTABLE:
+                found.append((app["id"], credit_request_id))
+    return found
+
+
+# -- the row --------------------------------------------------------------------------------------
+
+
+def _text(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
+def _loan_amount(rt: Runtime, credit_request_id: str) -> Decimal | None:
+    for attribute in ("note_amount", "commitment_amount", "approved_amount", "requested_amount"):
+        value = fact_value(rt, "credit_request", credit_request_id, attribute)
+        if value is not None:
+            return value
+    return None
+
+
+def _application_date(rt: Runtime, application_id: str) -> date | None:
+    received = fact_value(rt, "application", application_id, "received_at")
+    if received is None:
+        return None
+    if hasattr(received, "astimezone"):
+        return received.astimezone(rt.clock.now().tzinfo).date()
+    return received
+
+
+def _chosen_link(rt: Runtime, credit_request_id: str) -> tuple[str, str] | None:
+    """`(link_id, collateral_id)` of the dwelling that the register describes: the first Regulation C dwelling."""
+    links = rt.conn.execute(
+        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
+    ).fetchall()
+    for link in links:
+        flags = determinations.current(rt.conn, "AR-02", link["collateral_id"])
+        if flags is not None and flags.details.get("dwelling_reg_c") is True:
+            return link["id"], link["collateral_id"]
+    return (links[0]["id"], links[0]["collateral_id"]) if links else None
+
+
+def _applicant_ids(rt: Runtime, application_id: str) -> list[str]:
+    """The parties of the application, except guarantors and collateral owners."""
+    rows = rt.conn.execute(
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+    ).fetchall()
+    found: list[str] = []
+    for row in rows:
+        role = fact_value(rt, "application_party", row["id"], "role")
+        roles = {role} if isinstance(role, str) else set(role or [])
+        if roles and not roles - set(NOT_ON_REGISTER_ROLES):
+            continue
+        if row["party_id"] not in found:
+            found.append(row["party_id"])
+    return found
+
+
+def _income_thousands(rt: Runtime, party_ids: Iterable[str]) -> str | None:
+    """The income that the decision relied on, in thousands, rounded half up. `None` when no figure exists."""
+    total = Decimal(0)
+    seen = False
+    for party_id in party_ids:
+        statements = rt.conn.execute(
+            "SELECT id FROM financial_statement WHERE party_id = ? ORDER BY id", (party_id,)
+        ).fetchall()
+        dated = [
+            (fact_value(rt, "financial_statement", s["id"], "period_end") or date.min, s["id"])
+            for s in statements
+            if fact_value(rt, "financial_statement", s["id"], "income_relied_on") is not None
+        ]
+        if dated:
+            newest = max(dated)[1]
+            total += fact_value(rt, "financial_statement", newest, "income_relied_on")
+            seen = True
+    if not seen:
+        return None
+    return format((total / 1000).quantize(Decimal(1), rounding=ROUND_HALF_UP), "f")
+
+
+def _rate_spread(rt: Runtime, credit_request_id: str) -> Decimal | None:
+    rows = rt.conn.execute(
+        "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY rowid DESC", (credit_request_id,)
+    ).fetchall()
+    for row in rows:
+        value = fact_value(rt, "pricing_terms", row["id"], "rate_spread")
+        if value is not None:
+            return value
+    return None
+
+
+@implements("080", "105")
+def build_row(rt: Runtime, credit_request_id: str, *, by: str, user_roles: Iterable[str]) -> dict[str, Any]:
+    """The register row of one credit request. It needs AR-08 `reportable` and a final action.
+
+    A value that no fact gives is `None`: `validate_row` names it. The monitoring information needs the role
+    `compliance` (`RestrictedError` otherwise; the monitoring store logs the attempt).
+    """
+    roles = tuple(user_roles)
+    owner = rt.conn.execute("SELECT application_id FROM credit_request WHERE id = ?", (credit_request_id,)).fetchone()
+    if owner is None:
+        raise WorkflowError(f"The credit request '{credit_request_id}' does not exist.")
+    application_id = owner["application_id"]
+    ar08 = determinations.current(rt.conn, "AR-08", credit_request_id)
+    if ar08 is None or determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) != REPORTABLE:
+        raise WorkflowError(f"The credit request '{credit_request_id}' is not reportable under AR-08.")
+    action = fact_value(rt, "application", application_id, "action_taken")
+    if action is None:
+        raise WorkflowError(f"The application '{application_id}' has no final action yet.")
+
+    code = next((c for c in rt.catalog.codes("ActionTaken") if c.code == action), None)
+    link = _chosen_link(rt, credit_request_id)
+    link_id, collateral_id = link if link else (None, None)
+    lien = fact_value(rt, "collateral_link", link_id, "lien_position") if link_id else None
+    ar05 = determinations.effective_outcome(rt.conn, "AR-05", credit_request_id)
+    is_hpml = ar05 == HPML
+    lei = rt.params.get("hmda_lei", rt.clock.today())
+    loan_amount = _loan_amount(rt, credit_request_id)
+    applicants = _applicant_ids(rt, application_id)
+
+    row: dict[str, Any] = {
+        "application_id": application_id,
+        "credit_request_id": credit_request_id,
+        "uli": uli(str(lei[0]), loan_id_for(credit_request_id)) if lei else None,
+        "application_date": _application_date(rt, application_id),
+        "action_taken": action,
+        "action_taken_external": code.external_code if code and code.external_code else None,
+        "action_date": fact_value(rt, "application", application_id, "action_taken_date"),
+        "loan_amount": loan_amount,
+        "loan_purpose": ar08.details.get("hmda_purpose") or None,
+        "business_purpose_flag": ar08.details.get("hmda_business_purpose_flag"),
+        "occupancy": fact_value(rt, "collateral", collateral_id, "occupancy") if collateral_id else None,
+        "lien_status": lien,
+        "census_tract": fact_value(rt, "collateral", collateral_id, "census_tract") if collateral_id else None,
+        "hpml": is_hpml,
+        "rate_spread": _rate_spread(rt, credit_request_id) if is_hpml else None,
+        "income_thousands": _income_thousands(rt, applicants),
+    }
+    row = {key: _text(value) for key, value in row.items()}
+    # The monitoring store logs each read and refuses a caller without the role.
+    row["monitoring"] = {
+        party_id: {
+            key: _text(value)
+            for key, value in monitoring.read(rt, application_id, party_id, by=by, user_roles=roles).items()
+        }
+        for party_id in applicants
+    }
+    return row
+
+
+@implements("080")
+def validate_row(row: dict[str, Any]) -> list[str]:
+    """The problems of a row: each required field that is absent, and a bad ULI. An empty list means valid."""
+    problems = [f"{name} is missing" for name in REQUIRED_FIELDS if row.get(name) is None or row.get(name) == ""]
+    if row.get("uli") and not check_uli(str(row["uli"])):
+        problems.append("uli has a wrong check digit")
+    if row.get("hpml") is True and row.get("rate_spread") in (None, ""):
+        problems.append("rate_spread is missing")
+    monitored = row.get("monitoring")
+    if not isinstance(monitored, dict) or not monitored or any(not values for values in monitored.values()):
+        problems.append("monitoring is missing")
+    return problems
+
+
+@implements("080")
+def build_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[str]) -> list[dict[str, Any]]:
+    """Build and store the register rows of the quarter. Return the rows. A locked quarter is refused.
+
+    A row that can not be built is stored with `validated` 0 and the reason in `problems`, so that G-08 blocks.
+    `RestrictedError` (a caller without the role `compliance`) is never caught.
+    """
+    quarter_bounds(quarter)
+    if is_locked(rt, quarter):
+        raise ControlError(f"The quarter {quarter} is locked.", spec_ids=("G-08",))
+    roles = tuple(user_roles)
+    rows: list[dict[str, Any]] = []
+    for application_id, credit_request_id in final_actions(rt, quarter):
+        try:
+            row = build_row(rt, credit_request_id, by=by, user_roles=roles)
+            problems = validate_row(row)
+        except (FactError, WorkflowError) as error:
+            row, problems = {"application_id": application_id, "credit_request_id": credit_request_id}, [error.message]
+        with transaction(rt.conn):
+            rt.conn.execute(
+                'INSERT OR REPLACE INTO hmda_register_row (application_id, credit_request_id, quarter, "row",'
+                " validated, problems, built_at) VALUES (?,?,?,?,?,?,?)",
+                (
+                    application_id,
+                    credit_request_id,
+                    quarter,
+                    json.dumps(row, sort_keys=True, default=str),
+                    0 if problems else 1,
+                    json.dumps(problems),
+                    rt.clock.now().isoformat(),
+                ),
+            )
+        rows.append(row)
+    return rows
+
+
+def document_exclusion(rt: Runtime, credit_request_id: str, reason: str, *, by: str) -> None:
+    """Record why a credit request stays off the register (G-08 accepts it in place of a row)."""
+    if not reason.strip() or not by:
+        raise ControlError("An exclusion needs a reason and the user who documents it.", spec_ids=("G-08",))
+    with transaction(rt.conn):
+        rt.conn.execute(
+            "INSERT OR REPLACE INTO hmda_exclusion (credit_request_id, reason, documented_by) VALUES (?,?,?)",
+            (credit_request_id, reason.strip(), by),
+        )
