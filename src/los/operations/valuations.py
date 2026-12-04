@@ -1,0 +1,68 @@
+"""Valuation operations: order a valuation of a collateral, complete it, and mark the one that the decision relies on.
+
+Specification Part II section 3.5 (`VALUATION`). An operation here reads the call and calls one service function.
+"""
+
+from __future__ import annotations
+
+from los.operations.applications import decode_values
+from los.operations.registry import Call, NotFound, operation
+from los.services import valuation as valuation_service
+
+
+def _exists(call: Call, entity: str, entity_id: str) -> None:
+    if call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone() is None:  # read model
+        raise NotFound(f"there is no {entity} {entity_id}")
+
+
+@operation(
+    "valuations.order",
+    "POST",
+    "/collateral/{collateral_id}/valuations",
+    summary="Order a valuation of a collateral",
+    body={"evaluator_party_id": "Id"},
+)
+def order_valuation(call: Call) -> dict:
+    """Result: `{"ok": true, "valuation_id"}`. 404 for an unknown collateral. 422 `invalid_fact` for a collateral
+    that no application holds or an evaluator that is not a party."""
+    collateral_id = call.path["collateral_id"]
+    _exists(call, "collateral", collateral_id)
+    valuation_id = valuation_service.order_valuation(
+        call.rt, collateral_id, by=call.user["user_id"], evaluator_party_id=call.body["evaluator_party_id"]
+    )
+    return {"ok": True, "valuation_id": valuation_id}
+
+
+@operation(
+    "valuations.complete",
+    "POST",
+    "/valuations/{valuation_id}/complete",
+    summary="Store the result of a valuation",
+    body={"facts": "Object"},
+)
+def complete_valuation(call: Call) -> dict:
+    """Result: `{"ok": true, "valuation_id"}`. `facts` has the attributes of `valuation` as text (for example
+    `value`). `completed_at` is the clock time unless `facts` has it. 404 for an unknown valuation. 422
+    `invalid_fact` for a value that the catalog refuses."""
+    valuation_id = call.path["valuation_id"]
+    _exists(call, "valuation", valuation_id)
+    valuation_service.complete_valuation(
+        call.rt, valuation_id, decode_values(call, "valuation", call.body["facts"]), by=call.user["user_id"]
+    )
+    return {"ok": True, "valuation_id": valuation_id}
+
+
+@operation(
+    "valuations.rely_on",
+    "POST",
+    "/valuations/{valuation_id}/rely-on",
+    summary="Mark the valuation that the decision relies on",
+    body={},
+)
+def rely_on_valuation(call: Call) -> dict:
+    """Result: `{"ok": true, "valuation_id"}`. The other valuations of the collateral are no longer relied on.
+    404 for an unknown valuation."""
+    valuation_id = call.path["valuation_id"]
+    _exists(call, "valuation", valuation_id)
+    valuation_service.mark_relied_on(call.rt, valuation_id, by=call.user["user_id"])
+    return {"ok": True, "valuation_id": valuation_id}

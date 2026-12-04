@@ -1,6 +1,6 @@
 ---
 id: h03-api-applications
-status: pending
+status: done
 depends_on: [h02-api-facts, c16-services-intake]
 touches:
   - src/los/operations/applications.py
@@ -10,9 +10,9 @@ touches:
   - docs/spec/issues/h03-api-applications-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_applications.py tests/api/test_valuations.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require applications.list applications.create applications.get applications.add_party applications.add_credit_request applications.add_collateral applications.add_child applications.price applications.intent_to_proceed applications.mark_incomplete applications.items_supplied applications.mark_complete applications.withdraw parties.search valuations.order valuations.complete valuations.rely_on
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:07:35Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for intake: applications, parties, credit requests, collateral, pricing, valuations
@@ -73,7 +73,33 @@ The acts of a loan officer as operations: take an application, add the parties, 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation with the shape of its result, for the screen steps.
+Gate: the `gate` command of this file. Result: pass (18 tests of this step, 1222 tests in `check`, parity: 30 operations, 0 problems). Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `los.operations.applications.decode_values(call, entity, values)` decodes a map of attribute to text with the catalog types. `valuations.py` uses it. `current_values(call, entity, id)` gives the current value of each fact.
+- Each command returns `{"ok": true, ...}`. A command on an application also gives `application_id` and `status`. The full shape of each result is in the docstring of its handler.
+- `applications.add_party` takes `party_id` (known party) or `party` (facts of a new party), not both (400). `applications.add_credit_request` takes `facts` and `purposes`. `applications.add_collateral` takes `collateral` and `link`. `applications.price` takes `terms` and optional `change_reason`, and returns `pricing_terms_id`, `apr`, `apor`, `apor_table_date`, `apor_term_used`, `rate_spread`, `eir` (null when absent).
+- `applications.add_child` refuses (400) a child entity that has its own operation: credit_request, purpose_allocation, pricing_terms, valuation, credit_decision, loan, disbursement. It also refuses a child with more than one parent. Restricted entities are 404. A `fee` gets its derived flags.
+- The seed application `s01-app-1` has status `inquiry` (the seed sets no status). The API tests that move the status make a new application.
+- The API tests import `los.services.intake` (or `valuation`) so that the event-type loader is registered before the fixture loads the reference data.
+
+Operations and results:
+
+| Operation | Result |
+| --- | --- |
+| `applications.list` | `{"items": [{application_id, status, channel, received_at, principal_applicant, requested_amount, next_deadline, open_tasks}]}` |
+| `applications.get` | `{application_id, status, channel, received_at, allowed_transitions, parties, credit_requests (with purposes, collateral, pricing), open_tasks}` |
+| `applications.create` | `{ok, application_id, status}` |
+| `applications.add_party` | `{ok, party_id, application_party_id}` |
+| `applications.add_credit_request` | `{ok, credit_request_id}` |
+| `applications.add_collateral` | `{ok, collateral_id, collateral_link_id}` |
+| `applications.add_child` | `{ok, entity, entity_id}` |
+| `applications.price` | see above |
+| `applications.intent_to_proceed`, `mark_incomplete`, `items_supplied`, `mark_complete`, `withdraw` | `{ok, application_id, status}` |
+| `parties.search` | `{"items": [{party_id, legal_name, party_kind}]}` |
+| `valuations.order` | `{ok, valuation_id}` |
+| `valuations.complete`, `valuations.rely_on` | `{ok, valuation_id}` |
 
 ## Resume notes
 
