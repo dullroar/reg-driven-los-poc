@@ -63,7 +63,7 @@ One applicability rule of specification section 5: a pure function and its tests
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say if the batch draft passed as it was, was repaired, or was replaced.
+Gate (`python3 scripts/dev.py check && python3 scripts/trace.py require AR-07 && python3 scripts/check_rule_reads.py ...`): passed on 2026-12-04. The batch draft was repaired: one ruff SIM102 lint fix (nested `if` merged). Logic and tests were reviewed and kept. No issue file was needed.
 
 ## Resume notes
 
