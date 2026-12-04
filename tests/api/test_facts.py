@@ -1,0 +1,118 @@
+"""The fact operations over HTTP, with no screen."""
+
+import pytest
+
+pytestmark = pytest.mark.operation("facts.get", "facts.record", "facts.history")
+
+PARTY = "/entities/party/s01-party-1/facts"
+REQUEST = "/entities/credit_request/s01-cr-1/facts"
+
+
+def test_get_gives_facts_with_provenance(api):
+    data = api.get(PARTY, "u-officer").json()
+    fact = data["facts"]["date_of_birth"]
+    assert fact["value"] == "1988-04-12"
+    assert fact["source"] == "seed"
+    assert fact["collected_by"]
+    assert fact["verification_status"]
+    assert "as_of_date" in fact and "collected_at" in fact
+
+
+def test_record_and_read_back(api):
+    body = {"values": {"legal_name": "Rowan Meadowbrook Jr."}, "source": "document", "change_reason": "name fixed"}
+    response = api.post(PARTY, body, "u-officer")
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    fact = api.get(PARTY, "u-officer").json()["facts"]["legal_name"]
+    assert fact["value"] == "Rowan Meadowbrook Jr."
+    assert fact["source"] == "document"
+    assert fact["collected_by"] == "u-officer"
+    assert fact["change_reason"] is None
+
+
+def test_money_is_text(api):
+    body = {"values": {"requested_amount": "1250.00"}, "source": "document", "change_reason": "new ask"}
+    assert api.post(REQUEST, body, "u-officer").status_code == 200
+    assert api.get(REQUEST, "u-officer").json()["facts"]["requested_amount"]["value"] == "1250.00"
+
+
+def test_bad_money_is_422_and_writes_nothing(api):
+    body = {
+        "values": {"legal_name": "Other Name", "requested_amount": "twelve"},
+        "source": "document",
+        "change_reason": "test",
+    }
+    response = api.post(REQUEST, body, "u-officer")
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "invalid_fact"
+    before = api.get(REQUEST, "u-officer").json()["facts"]["requested_amount"]["value"]
+    assert before == "250000.00"
+
+
+def test_bad_value_writes_nothing_for_the_other_cells(api):
+    body = {
+        "values": {"requested_amount": "300000.00", "term_months": "abc"},
+        "source": "document",
+        "change_reason": "x",
+    }
+    response = api.post(REQUEST, body, "u-officer")
+    assert response.status_code == 422
+    assert "term_months" in response.json()["error"]["message"]
+    assert api.get(REQUEST, "u-officer").json()["facts"]["requested_amount"]["value"] == "250000.00"
+
+
+def test_change_with_no_reason_is_refused(api):
+    body = {"values": {"legal_name": "Changed Name"}, "source": "document"}
+    response = api.post(PARTY, body, "u-officer")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_fact"
+    assert api.get(PARTY, "u-officer").json()["facts"]["legal_name"]["value"] == "Rowan Meadowbrook"
+
+
+def test_unknown_attribute_and_derived_attribute_are_refused(api):
+    unknown = api.post(PARTY, {"values": {"nothing": "x"}, "source": "document"}, "u-officer")
+    assert unknown.status_code == 422
+    derived = api.post(
+        "/entities/application/s01-app-1/facts",
+        {"values": {"status": "x"}, "source": "system_derived"},
+        "u-officer",
+    )
+    assert derived.status_code in (404, 422)
+
+
+def test_empty_text_means_no_change(api):
+    body = {"values": {"legal_name": ""}, "source": "document"}
+    response = api.post(PARTY, body, "u-officer")
+    assert response.status_code == 200
+    assert api.get(PARTY, "u-officer").json()["facts"]["legal_name"]["value"] == "Rowan Meadowbrook"
+
+
+def test_history_shows_two_versions_after_a_change(api):
+    body = {"values": {"legal_name": "Second Name"}, "source": "document", "change_reason": "correction"}
+    assert api.post(PARTY, body, "u-officer").status_code == 200
+    items = api.get(f"{PARTY}/legal_name/history", "u-officer").json()["items"]
+    assert [item["value"] for item in items] == ["Rowan Meadowbrook", "Second Name"]
+    assert items[0]["change_reason"] == "correction"
+    assert items[0]["superseded_at"]
+    assert items[1]["superseded_at"] is None
+
+
+def test_history_unknown_attribute_is_404(api):
+    response = api.get(f"{PARTY}/nothing/history", "u-officer")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+@pytest.mark.parametrize("role_user", ["u-comp", "u-admin", "u-officer"])
+def test_restricted_entity_is_404_for_each_role(api, role_user):
+    path = "/entities/monitoring_information/x/facts"
+    assert api.get(path, role_user).status_code == 404
+    assert api.post(path, {"values": {"sex": "x"}, "source": "document"}, role_user).status_code == 404
+    assert api.get(f"{path}/sex/history", role_user).status_code == 404
+
+
+def test_record_needs_a_source(api):
+    response = api.post(PARTY, {"values": {"legal_name": "X"}}, "u-officer")
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "bad_request"
