@@ -14,9 +14,9 @@ touches:
   - docs/spec/issues/h04-api-compliance-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_determinations.py tests/api/test_deadlines_events.py tests/api/test_notices_fees.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require determinations.list determinations.get determinations.run determinations.request_override determinations.approve_override deadlines.list events.list tasks.list tasks.close notices.applicable notices.preview notices.send notices.communication notices.record_receipt fees.charge
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: 23 step tests, dev.py check (1432 tests), check_api_parity 0 problems"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:40:42Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for determinations, deadlines, events, tasks, notices and fees
