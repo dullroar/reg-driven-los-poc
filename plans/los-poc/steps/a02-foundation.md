@@ -1,6 +1,6 @@
 ---
 id: a02-foundation
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/types.py
@@ -16,9 +16,9 @@ touches:
   - tests/test_smoke.py
 lane: none
 gate: python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:38:54Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the value types, the specification marker, the clock and the command frame
