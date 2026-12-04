@@ -1,6 +1,6 @@
 ---
 id: h09-headless-scenario
-status: pending
+status: done
 depends_on: [h03-api-applications, h04-api-compliance, h05-api-decision, h06-api-closing, h07-api-reports, h08-api-admin]
 touches:
   - tests/api/test_headless_scenario.py
@@ -14,9 +14,9 @@ touches:
   - docs/spec/issues/h09-headless-scenario-*.md
 lane: integration
 gate: python3 scripts/dev.py test tests/api && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T20:41:08Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Prove the headless product: one loan from first contact to booking by the API alone
