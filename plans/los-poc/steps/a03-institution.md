@@ -1,6 +1,6 @@
 ---
 id: a03-institution
-status: pending
+status: done
 depends_on: []
 touches:
   - docs/institution/decisions.md
@@ -14,9 +14,9 @@ touches:
   - docs/spec/issues/a03-institution-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_parameters.py && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:40:47Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Record the institution decisions and write the parameter files
