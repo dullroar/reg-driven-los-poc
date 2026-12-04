@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/c02-events-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require 021 056
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: 724 tests, trace require 021 056 ok"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:58:08Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the event log, the tasks and the derived TRID application event
