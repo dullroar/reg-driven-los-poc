@@ -37,6 +37,9 @@ touches:
   - tests/test_*.py
   - data/reference/**
   - data/seed/**
+  - src/los/operations/**
+  - tests/api/**
+  - tests/operations/**
   - docs/spec/issues/e03-acceptance-trid-*.md
 lane: integration
 gate: python3 scripts/dev.py test tests/acceptance/test_at_01.py tests/acceptance/test_at_02.py tests/acceptance/test_at_03.py tests/acceptance/test_at_04.py tests/acceptance/test_at_05.py tests/acceptance/test_at_21.py && python3 scripts/trace.py require AT-01 AT-02 AT-03 AT-04 AT-05 AT-21 && python3 scripts/dev.py check

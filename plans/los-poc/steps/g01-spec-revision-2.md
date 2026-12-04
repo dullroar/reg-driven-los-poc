@@ -1,7 +1,7 @@
 ---
 id: g01-spec-revision-2
 status: pending
-depends_on: [f01-review-rules-consumer, f02-review-rules-fca, f03-review-deadlines, f04-review-workflow, f05-review-data-controls, f06-review-notices-web]
+depends_on: [f01-review-rules-consumer, f02-review-rules-fca, f03-review-deadlines, f04-review-workflow, f05-review-data-controls, f06-review-notices-web, f07-review-api]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
   - docs/spec/issues/**

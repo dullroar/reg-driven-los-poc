@@ -6,7 +6,7 @@ Your draft goes through a gate: a linter (ruff, line length 120), the test itsel
 
 ## What an acceptance test is here
 
-Each row of specification Part II section 11 has a Given, a When and a Then. The test loads the scenario data (the Given), does the When through the same service functions that the screens call, and asserts the Then with the exact dates, amounts and outcomes of the specification.
+Each row of specification Part II section 11 has a Given, a When and a Then. The test loads the scenario data (the Given), does the When through the same service functions that the operations of the API and the screens call, and asserts the Then with the exact dates, amounts and outcomes of the specification.
 
 ## Rules
 

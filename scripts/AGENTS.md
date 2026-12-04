@@ -15,6 +15,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
 
 * [build_indexes.py](./build_indexes.py)
   Run me when: I added, renamed, deleted or changed the gist of a memory, a plan or a script, and before every pull request.
+* [check_api_parity.py](./check_api_parity.py)
+  Run me when: I added or changed an operation, a web route or an API route, or a step gate names this script.
 * [check_catalog.py](./check_catalog.py)
   Run me when: I changed a catalog file in `data/reference/` or section 3 or 4 of the specification.
 * [check_ci.py](./check_ci.py)

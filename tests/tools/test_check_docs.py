@@ -101,17 +101,19 @@ def reader_tree(root: Path, matrix: list[str]) -> None:
     write(
         root,
         "README.md",
-        "# P\n\nNot legal advice. MIT license.\n\n## Quick start\n\nuv sync, los init-db, los load, los serve\n",
+        "# P\n\nNot legal advice. MIT license.\n\n## Quick start\n\nuv sync, los init-db, los load, los serve\n"
+        "\nNo screens: los serve-api\n",
     )
     write(
         root,
         "docs/README.md",
-        "# Documents\n\narchitecture.md extending.md demo-script.md batch-waves.md traceability.md\n",
+        "# Documents\n\narchitecture.md extending.md demo-script.md batch-waves.md traceability.md api.md\n",
     )
     write(root, "docs/architecture.md", "# A\n\n```mermaid\nflowchart TD\n```\n")
     write(root, "docs/extending.md", "# E\n")
     write(root, "docs/demo-script.md", "# D\n")
     write(root, "docs/batch-waves.md", "# B\n")
+    write(root, "docs/api.md", "# The API\n")
     write(root, "docs/traceability.md", "# T\n\n" + "\n".join(matrix) + "\n")
 
 
@@ -132,6 +134,7 @@ def test_reader_finds_each_fault(docs_check, tmp_path):
     for expected in (
         "no section `## Quick start`",
         "does not name `los serve`",
+        "with no screens (`los serve-api`)",
         "not legal advice",
         "MIT",
         "no Mermaid diagram",

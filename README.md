@@ -14,6 +14,7 @@ The repository holds the specification, the tools, the checks and a work plan. T
 
 - Python 3.12, managed with `uv`.
 - A web application with server-rendered HTML (FastAPI and Jinja2): plain forms and tables, no JavaScript build, no desktop shell.
+- A JSON API over HTTP that can do each thing that the screens can do. The product runs with no screens ("headless"), and a check proves that the screens use only the API operations.
 - SQLite. The catalog, the parameters and the demonstration scenarios load from CSV files in `data/`.
 - Each rule, deadline, gate, notice and control names the specification ID that it carries out, and has a test that names the same ID.
 

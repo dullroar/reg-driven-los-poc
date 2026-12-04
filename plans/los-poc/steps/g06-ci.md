@@ -23,7 +23,7 @@ The workflow `test.yml` already runs the linter and the tests. This step adds th
 
 ## Change
 
-- Add steps to the job, after the tests, each with a plain name: `python3 scripts/check_catalog.py`, `python3 scripts/check_parameters.py`, `python3 scripts/check_rule_reads.py`, `python3 scripts/check_issues.py`, `python3 scripts/trace.py coverage --strict`, `python3 scripts/trace.py reqs --strict`, and a smoke run: `uv run los init-db --db var/ci.sqlite3` and `uv run los load --db var/ci.sqlite3`.
+- Add steps to the job, after the tests, each with a plain name: `python3 scripts/check_catalog.py`, `python3 scripts/check_parameters.py`, `python3 scripts/check_rule_reads.py`, `python3 scripts/check_issues.py`, `python3 scripts/trace.py coverage --strict`, `python3 scripts/trace.py reqs --strict`, `python3 scripts/check_api_parity.py`, and a smoke run: `uv run los init-db --db var/ci.sqlite3` and `uv run los load --db var/ci.sqlite3`.
 - Keep the steps that are there. Do not change `context.yml`. Do not add a secret, a deployment or a write permission. Keep `permissions: contents: read`.
 - Do not add `python3 scripts/spec_sync.py check` if it is already there; if it is not, add it.
 

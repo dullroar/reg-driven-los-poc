@@ -22,6 +22,7 @@
         "?src/los/db/views.py",
         "?src/los/web/forms.py",
         "?src/los/services/facts.py",
+        "?src/los/operations/facts.py",
         "?tests/test_facts.py"
       ],
       "outputs": [
@@ -40,6 +41,7 @@
         "?tests/rules/test_ar03.py",
         "?src/los/rules/engine.py",
         "?src/los/rules/determinations.py",
+        "?src/los/operations/determinations.py",
         "?src/los/web/routes/compliance.py"
       ],
       "outputs": [
@@ -106,7 +108,9 @@
         "?src/los/db/schema/47_access_log.sql",
         "?src/los/db/views.py",
         "?tests/test_monitoring.py",
-        "?tests/acceptance/test_at_22.py"
+        "?tests/acceptance/test_at_22.py",
+        "?src/los/operations/monitoring.py",
+        "?tests/api/test_monitoring.py"
       ],
       "outputs": [
         "docs/walkthrough/06-restricted-data.md"

@@ -1,7 +1,7 @@
 ---
 id: f00-wave-review
 status: pending
-depends_on: [e08-traceability, d04-web-compliance-panels, d05-web-decision-closing, d06-web-admin]
+depends_on: [e08-traceability, d04-web-compliance-panels, d05-web-decision-closing, d06-web-admin, h09-headless-scenario]
 touches:
   - plans/los-poc/drafts/review/**
 lane: none
@@ -15,7 +15,7 @@ evidence: ""
 
 # Get batch reviews of the code against the specification
 
-A second reader finds what the author can not see. This step sends one review request for each of six areas to the Message Batches API. Each request gets the specification and the code of the area, and returns a list of findings: places where the code does not do what the specification says. A script does this step. With no draft, the review steps do the review themselves.
+A second reader finds what the author can not see. This step sends one review request for each of seven areas to the Message Batches API. Each request gets the specification and the code of the area, and returns a list of findings: places where the code does not do what the specification says. A script does this step. With no draft, the review steps do the review themselves.
 
 ## Read first
 
