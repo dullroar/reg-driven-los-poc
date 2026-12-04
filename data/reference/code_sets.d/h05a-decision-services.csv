@@ -1,0 +1,3 @@
+code_set,code,label,external_scheme,external_code,sort_order,spec_section
+compensating_control_request.status,pending,Pending: no other user approved the request,,,1,10 IC-2
+compensating_control_request.status,approved,Approved: a control exists,,,2,10 IC-2

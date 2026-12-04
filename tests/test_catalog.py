@@ -27,7 +27,8 @@ def test_real_catalog_loads():
     assert catalog.entity("monitoring_information").restricted is True
     assert catalog.entity("party").restricted is False
     assert catalog.entity("party_relationship").parents == ("from_party_id", "to_party_id")
-    assert len(catalog.entities()) == 27
+    # 27 entities come from the specification. 3 are process records of step h05a.
+    assert len(catalog.entities()) == 30
     legal_name = catalog.attribute("party", "legal_name")
     assert legal_name.type == "Text"
     assert legal_name.spec_ids == ("003",)

@@ -8,6 +8,7 @@ applicant accepts or refuses a counteroffer or a commitment.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, datetime, time
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -17,13 +18,16 @@ import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los.clock import INSTITUTION_ZONE
+from los.controls import DUTY_PAIRS, record_compensating_control
 from los.db.connection import transaction
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import ADVERSE_DECISIONS, notice_of_action_data
 from los.notices.send import send_notice
 from los.runtime import Runtime
+from los.services import underwriting
 from los.services.disclosures import recipients_of, record_receipt_of_notice
 from los.spec import implements
+from los.types import new_id
 from los.workflow import decision as workflow_decision
 from los.workflow.events import Event, record_event
 from los.workflow.gates import check
@@ -37,8 +41,133 @@ COUNTEROFFER_ACCEPTED = "counteroffer_accepted"
 
 
 def decide(rt: Runtime, application_id: str, decision: str, *, by: str, **details: Any) -> str:
-    """Record the credit decision and return its ID. `details` are the arguments of `record_decision`."""
+    """Record the credit decision and return its ID. `details` are the arguments of `record_decision`.
+
+    The standard results on file (`underwriting.record_standards`) are used when the call gives no `standards`.
+    The exceptions on file for a standard that is not met are added to the exceptions of the call. The user `by`
+    approves them (CD-1).
+    """
+    on_file = underwriting.get(rt, application_id)
+    standards = [dict(s) for s in details.get("standards") or on_file["standards"]]
+    details["standards"] = standards
+    not_met = {s["standard"] for s in standards if s.get("met") is False}
+    filed = [{**e, "approved_by": by} for e in on_file["exceptions"] if e["standard"] in not_met]
+    details["exceptions"] = [*filed, *(details.get("exceptions") or ())]
     return workflow_decision.record_decision(rt, application_id, decision, by=by, **details)
+
+
+# -- the review of the reasons (G-04) and the compensating control (IC-2) ------------------------------
+
+REQUEST = "compensating_control_request"
+SOURCE = "staff_observed"
+
+
+@implements("G-04", "023")
+def confirm_reasons(rt: Runtime, decision_id: str, *, by: str) -> None:
+    """Record that the user `by` confirmed the adverse reasons against the file. Gate G-04 reads this.
+
+    The user who made the decision can not confirm. A decision with no ranked reasons has nothing to confirm.
+    """
+    if rt.conn.execute("SELECT 1 FROM credit_decision WHERE id = ?", (decision_id,)).fetchone() is None:
+        raise FactError(f"The decision '{decision_id}' does not exist.")
+    if not by:
+        raise ControlError("Say who confirms the reasons (by).", spec_ids=("G-04",))
+    deciders = rt.store.get("credit_decision", decision_id, "decided_by")
+    if by in (deciders.value if deciders is not None else []):
+        raise ControlError("The user who made the decision can not confirm its reasons.", spec_ids=("G-04", "023"))
+    reasons = rt.store.get("credit_decision", decision_id, "adverse_reasons")
+    if reasons is None or not reasons.value:
+        raise ControlError("The decision has no ranked reasons to confirm.", spec_ids=("G-04", "022"))
+    rt.store.set(
+        "credit_decision",
+        decision_id,
+        "reasons_reviewed_by",
+        [by],
+        source=SOURCE,
+        collected_by=by,
+        change_reason="reasons confirmed again",
+    )
+
+
+@implements("IC-2", "200")
+def request_compensating_control(
+    rt: Runtime,
+    application_id: str,
+    pair: str,
+    *,
+    reason: str,
+    first_users: Iterable[str],
+    second_user: str,
+    by: str,
+) -> str:
+    """Ask for a compensating control. Return the request ID. The status is `pending` until another user approves."""
+    if pair not in DUTY_PAIRS:
+        raise ControlError(f"The duty pair '{pair}' is not known. The pairs are: {', '.join(DUTY_PAIRS)}.")
+    if not reason.strip():
+        raise ControlError("A compensating control needs a reason.", spec_ids=("IC-2",))
+    if not by or not second_user:
+        raise ControlError("Say who asks and who did the second duty.", spec_ids=("IC-2",))
+    if rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
+        raise ControlError(f"The application '{application_id}' does not exist.")
+    request_id = new_id()
+    values = {
+        "duty_pair": pair,
+        "reason": reason.strip(),
+        "first_users": sorted(set(first_users)),
+        "second_user": second_user,
+        "requested_by": by,
+        "status": "pending",
+    }
+    with transaction(rt.conn):
+        rt.conn.execute(
+            f"INSERT INTO {REQUEST} (id, application_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+            (request_id, application_id, rt.clock.now().isoformat(), by),
+        )
+        for attribute, value in values.items():
+            rt.store.set(REQUEST, request_id, attribute, value, source=SOURCE, collected_by=by)
+    return request_id
+
+
+@implements("IC-2", "200")
+def approve_compensating_control(rt: Runtime, request_id: str, *, by: str) -> str:
+    """Approve a request. Return the control ID.
+
+    The approver is not the requester and not one of the two users of the pair. A request is approved once.
+    """
+    row = rt.conn.execute(f"SELECT application_id FROM {REQUEST} WHERE id = ?", (request_id,)).fetchone()
+    if row is None:
+        raise ControlError(f"The compensating control request '{request_id}' does not exist.", spec_ids=("IC-2",))
+    facts = rt.store.current(REQUEST, request_id)
+    if facts["status"].value != "pending":
+        raise ControlError("The request is not pending.", spec_ids=("IC-2",))
+    first_users = list(facts["first_users"].value)
+    second_user = facts["second_user"].value
+    if by == facts["requested_by"].value or by == second_user or by in first_users:
+        raise ControlError(
+            "The approver must be another user than the requester and the two users of the pair.",
+            spec_ids=("IC-2", "200"),
+        )
+    with transaction(rt.conn):
+        control_id = record_compensating_control(
+            rt,
+            row["application_id"],
+            facts["duty_pair"].value,
+            reason=facts["reason"].value,
+            approved_by=by,
+            first_users=first_users,
+            second_user=second_user,
+        )
+        rt.store.set(
+            REQUEST,
+            request_id,
+            "status",
+            "approved",
+            source=SOURCE,
+            collected_by=by,
+            change_reason="approved by another user",
+        )
+        rt.store.set(REQUEST, request_id, "control_id", control_id, source=SOURCE, collected_by=by)
+    return control_id
 
 
 @implements("061", "094")
