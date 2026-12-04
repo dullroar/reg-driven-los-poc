@@ -54,7 +54,15 @@ A service is one user action that joins several process modules. The screens and
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require 001 059 049`. Result: 1140 tests passed; trace ok. Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `los.services.facts`: `create_row(rt, entity, *, by, parents=None, entity_id=None) -> id` (makes the key row), `record_facts(rt, entity, entity_id, values, *, by, source, as_of_date=None, verification_status="stated", supporting_document_id=None, change_reason=None) -> list[Fact]` (one transaction; EV-02 once for each TRID element and application; EV-03 on the sixth), `application_of(rt, entity, entity_id) -> list[str]`, `fact_history(...)`.
+- `los.services.intake`: `create_application(rt, *, by, channel, received_at=None) -> id`; `add_party(rt, app, party_id_or_facts_dict, role, liability, signs_note, *, by, source=...) -> PartyLink(party_id, link_id)`; `add_credit_request(rt, app, facts, purposes, *, by) -> id` (a purpose is a dict of `purpose_allocation` facts with `amount`); `add_collateral(rt, credit_request_id, collateral, link, *, by) -> (collateral_id, link_id)`; `record_intent_to_proceed(rt, app, *, by, method, who)`; `mark_incomplete(rt, app, items, *, by)`; `items_supplied(rt, app, *, by, items=())`; `mark_complete(rt, app, *, by) -> EV-04 event`; `withdraw(rt, app, *, by) -> EV-12 event`. Importing `intake` registers all deadline modules.
+- `los.services.pricing`: `price(rt, credit_request_id, terms, *, by, change_reason=None) -> pricing_terms id` (one row for each credit request), `derive_pricing`, `derive_fee_flags`, `add_fee`, `add_stock_purchase`. The loan term picks the nearest APOR table term. Payment frequency defaults to monthly. Issue: `docs/spec/issues/c16-services-intake-finance-charge-simplified.md`.
+- `los.services.valuation`: `order_valuation(rt, collateral_id, *, by, evaluator_party_id) -> id`, `complete_valuation(rt, valuation_id, facts, *, by)`, `mark_relied_on(rt, valuation_id, *, by)`. A collateral must be linked to an application first.
+- Tests call `run_rules` through the services; the AR-06 determination of the DL-08 test is set by hand after `mark_complete`.
 
 ## Resume notes
 
