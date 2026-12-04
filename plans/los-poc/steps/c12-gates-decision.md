@@ -1,6 +1,6 @@
 ---
 id: c12-gates-decision
-status: pending
+status: blocked
 depends_on: [c08-decision, c09-notices-core, c04-deadlines-engine]
 touches:
   - src/los/workflow/gates/__init__.py
