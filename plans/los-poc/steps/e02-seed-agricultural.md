@@ -1,6 +1,6 @@
 ---
 id: e02-seed-agricultural
-status: pending
+status: blocked
 depends_on: [c20-spec-revision-1]
 touches:
   - data/seed/s02-ag-operating-llc/*
