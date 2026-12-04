@@ -1,6 +1,6 @@
 ---
 id: h06-api-closing
-status: pending
+status: done
 depends_on: [h01-api-core, c13-closing, c17-services-review]
 touches:
   - src/los/operations/closing.py
@@ -10,9 +10,9 @@ touches:
   - docs/spec/issues/h06-api-closing-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_closing.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require closing.get closing.record_executed_terms closing.consummate disbursements.list disbursements.authorize disbursements.change_payee disbursements.release loans.book loans.snapshot
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:39:01Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for closing, disbursement and booking
