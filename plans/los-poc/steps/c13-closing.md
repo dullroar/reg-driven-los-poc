@@ -56,7 +56,30 @@ The last three acts of origination: the borrower signs (consummation), the money
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require G-05 G-06 G-07 IC-3 201 202 203`.
+Result on 2026-12-04: 1345 tests passed; `ok: 7 ID(s) have their markers`.
+
+Public functions in `src/los/workflow/closing.py`:
+
+- `record_executed_terms(rt, credit_request_id, terms, *, by) -> int`
+- `consummate(rt, application_id, *, by, consummation_date) -> list[str]` (loan IDs). Moves `approved` to `closing_prep`, then to `consummated`.
+- `authorize_disbursement(rt, loan_id, amount, payee, *, by, purpose_allocation_id=None, payee_verification=None, nominal=False) -> str`
+- `change_payee(rt, disbursement_id, payee, *, by, payee_verification, reason)`
+- `release_disbursement(rt, disbursement_id, *, by)`
+- `book(rt, loan_id, booked_terms, classification, *, by)`. `classification` keys: `gl_account_map`, `call_report_category`, `cecl_segment`, `risk_weight`. The application moves to `booked` when all its loans are booked. A blocked booking rolls back all writes.
+- `write_snapshot(rt, loan_id, *, by)`; table `origination_snapshot` (`48_closing.sql`).
+
+Gates in `src/los/workflow/gates/g05_g07.py`: `G-05` (context `consummation_date`), `G-06` (context `disbursement_id`, optional `released_by`), `G-07` (context `loan_id`). The module registers the gates when it is imported; `closing.py` imports it.
+
+Blocker codes:
+
+- G-05: `G05_INDETERMINATE_DETERMINATION`, `G05_BEFORE_EARLIEST_CONSUMMATION_DATE`, `DL-13_NOT_MET`, `DL-14_NOT_MET`, `DL-15_NOT_MET`, `DL-16_NOT_MET`, `DL-17_NOT_MET`, `DL-24_NOT_MET` to `DL-29_NOT_MET`, `G05_AT_RISK_DISCLOSURE_MISSING`, `G05_JOINT_INTENT_EVIDENCE_MISSING`, `G05_SIGNING_AUTHORITY_MISSING`, `G05_TERMS_MISSING`, `G05_TERMS_DIFFER` (201).
+- G-06: `G06_DISBURSEMENT_UNKNOWN`, `G06_STATUS`, `G06_LIEN_POSITION_NOT_CONFIRMED`, `G06_FLOOD_POLICY_NOT_IN_FORCE`, `G06_HAZARD_INSURANCE_MISSING`, `G06_CONTRIBUTED_CAPITAL_NOT_VERIFIED`, `G06_PAYEE_NOT_VERIFIED`, `G06_NOT_AUTHORIZED`, `G06_AUTHORIZER_IS_RELEASER`, `G06_PAYEE_CHANGER_IS_RELEASER` (203), `AR-16_*` and `AR-19_*` determination codes.
+- G-07: `G07_LOAN_UNKNOWN`, `G07_TERMS_MISSING`, `G07_TERMS_DIFFER` (202), `G07_GL_ACCOUNT_MAP_MISSING`, `G07_CALL_REPORT_CATEGORY_MISSING`, `G07_RISK_WEIGHT_MISSING`, `G07_CECL_SEGMENT_MISSING`, `G07_YBS_FLAGS_MISSING`, `G07_SNAPSHOT_EXISTS`.
+
+New attributes (`attributes.d/c13-closing.csv`, issue `docs/spec/issues/c13-closing-closing-facts.md`): `collateral_link.lien_position_confirmed`, `insurance_policy.coverage_type` (`hazard`), `disbursement.nominal`, `disbursement.released_at`, `loan.ybs_young`, `loan.ybs_beginning`, `loan.ybs_small`.
+
+A rule of DL-13 to DL-16 with a day count and no deadline row blocks when it applies (an absent determination counts as applies, DT-1).
 
 ## Resume notes
 
