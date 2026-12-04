@@ -1,6 +1,6 @@
 ---
 id: d05-web-decision-closing
-status: pending
+status: done
 depends_on: [d03-web-application, h05-api-decision, h06-api-closing]
 touches:
   - src/los/web/routes/decision.py
@@ -17,9 +17,9 @@ touches:
   - docs/spec/issues/d05-web-decision-closing-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_decision.py tests/web/test_closing.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T20:28:04Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the screens for the decision, credit review, closing, disbursement and booking
