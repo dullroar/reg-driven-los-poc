@@ -12,7 +12,7 @@ from los.db.loader import LoadError, load_reference, load_seed, reference_loader
 from los.facts import FactStore
 
 REFERENCE = Path(__file__).resolve().parents[2] / "data" / "reference"
-SEED = Path(__file__).resolve().parents[2] / "data" / "seed"
+SEED = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "seed"
 
 
 @pytest.fixture
@@ -120,16 +120,21 @@ def test_other_csv_file_is_still_refused(conn, catalog, store, tmp_path):
 
 def test_command_reset_and_refusal(tmp_path, capsys):
     db = tmp_path / "test.sqlite3"
-    assert main(["load", "--db", str(db)]) == 0
+    seed = ["--seed", str(SEED)]
+    assert main(["load", "--db", str(db), *seed]) == 0
     conn = connect(db)
     assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 1
     conn.close()
-    assert main(["load", "--db", str(db)]) == 1
+    assert main(["load", "--db", str(db), *seed]) == 1
     assert "--reset" in capsys.readouterr().out
-    assert main(["load", "--db", str(db), "--reset"]) == 0
+    assert main(["load", "--db", str(db), *seed, "--reset"]) == 0
     conn = connect(db)
     assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 1
     conn.close()
+
+
+def test_command_loads_the_demonstration_seed(tmp_path):
+    assert main(["load", "--db", str(tmp_path / "demo.sqlite3")]) == 0
 
 
 def test_command_reports_a_bad_seed(tmp_path, capsys):

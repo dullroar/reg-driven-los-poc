@@ -1,6 +1,6 @@
 ---
 id: a06b-test-seed-fixture
-status: pending
+status: done
 depends_on: [a06a-loader-expected]
 touches:
   - tests/fixtures/seed/**
@@ -12,7 +12,7 @@ lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_context.py
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "python3 scripts/dev.py check && python3 scripts/check_context.py: 1592 passed, context checks ok, 2026-12-04. For later steps: tests of code use tests/fixtures/seed/; only the scenario tests in tests/seed/ load data/seed/."
 ---
 
 # The tests of the earlier steps use a fixed copy of the seed, not `data/seed`

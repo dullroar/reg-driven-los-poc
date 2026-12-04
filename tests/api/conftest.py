@@ -19,7 +19,7 @@ from los.operations import all_operations
 from los.params import load_parameters
 
 REFERENCE_DIR = Path(__file__).resolve().parents[2] / "data" / "reference"
-SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
+SEED_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "seed"
 NOW = datetime(2027, 3, 1, 9, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE))
 
 
