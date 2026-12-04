@@ -1,0 +1,11 @@
+{# version: 1 #}
+NOTICE TO OTHER FARM CREDIT INSTITUTIONS: LOAN OUTSIDE OUR TERRITORY
+
+From: {{ creditor_name }}
+
+Borrower: {{ borrower_name }}
+Location of the operation:
+{% for place in locations %}
+- {{ place }}
+{% endfor %}
+Type of credit: {{ credit_type }} ({{ product }})

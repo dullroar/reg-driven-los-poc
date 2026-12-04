@@ -1,0 +1,384 @@
+"""The notices N-04 to N-11: one assertion for each content item that the specification lists (section 8)."""
+
+import re
+from datetime import date, datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from los.clock import INSTITUTION_ZONE
+from los.errors import ControlError, FactError
+from los.notices import content
+from los.notices.render import render
+from los.notices.send import load_notices, record_receipt, send_notice
+from los.workflow.events import events_of
+
+APP = "APP1"
+CR = "CR1"
+DERIVED = {
+    "eir",
+    "apr",
+    "origination_charge_for_eir",
+    "included_in_eir",
+    "tolerance_bucket",
+    "escrow_required",
+    "required_coverage",
+}
+HEADING = re.compile(r"^[A-Z][A-Z ()]+$", re.MULTILINE)
+
+
+def put(rt, entity, entity_id, attribute, value):
+    source = "system_derived" if attribute in DERIVED else "seed"
+    rt.store.set(entity, entity_id, attribute, value, source=source, collected_by="u1", change_reason="test change")
+
+
+def key(rt, table, row_id, **columns):
+    now = rt.clock.now().isoformat()
+    names = ", ".join(["id", *columns, "created_at", "created_by"])
+    marks = ", ".join("?" * (len(columns) + 3))
+    rt.conn.execute(
+        f"INSERT INTO {table} ({names}) VALUES ({marks}) ",  # noqa: S608 - fixed test names
+        (row_id, *columns.values(), now, "u1"),
+    )
+
+
+@pytest.fixture
+def app_rt(rt):
+    key(rt, "application", APP)
+    key(rt, "party", "P1")
+    key(rt, "application_party", "AP1", application_id=APP, party_id="P1")
+    put(rt, "party", "P1", "legal_name", "Sample Farm LLC")
+    key(rt, "credit_request", CR, application_id=APP)
+    put(rt, "credit_request", CR, "product_id", "term_real_estate")
+    put(rt, "credit_request", CR, "credit_form", "closed_end")
+    put(rt, "credit_request", CR, "requested_amount", Decimal("400000.00"))
+    put(rt, "credit_request", CR, "term_months", 240)
+    put(rt, "credit_request", CR, "payment_frequency", "monthly")
+    put(rt, "credit_request", CR, "first_payment_date", date(2027, 5, 1))
+    put(rt, "credit_request", CR, "maturity_date", date(2047, 4, 1))
+    put(rt, "credit_request", CR, "prepayment_terms", "No penalty after the first year.")
+    key(rt, "pricing_terms", "PT1", credit_request_id=CR)
+    put(rt, "pricing_terms", "PT1", "rate_type", "fixed")
+    put(rt, "pricing_terms", "PT1", "note_rate", Decimal("7.250"))
+    put(rt, "pricing_terms", "PT1", "eir", Decimal("7.612"))
+    put(rt, "pricing_terms", "PT1", "apr", Decimal("7.500"))
+    put(rt, "pricing_terms", "PT1", "rate_set_date", date(2027, 2, 20))
+    key(rt, "stock_purchase", "SP1", credit_request_id=CR)
+    put(rt, "stock_purchase", "SP1", "stock_class", "class_c_stock")
+    put(rt, "stock_purchase", "SP1", "amount", Decimal("1000.00"))
+    put(rt, "stock_purchase", "SP1", "included_in_eir", True)
+    for fee_id, fee_type, amount, origination, bucket in (
+        ("F1", "origination", "2000.00", True, "zero"),
+        ("F2", "appraisal", "750.00", False, "ten_percent_aggregate"),
+    ):
+        key(rt, "fee", fee_id, credit_request_id=CR)
+        put(rt, "fee", fee_id, "fee_type", fee_type)
+        put(rt, "fee", fee_id, "amount", Decimal(amount))
+        put(rt, "fee", fee_id, "origination_charge_for_eir", origination)
+        put(rt, "fee", fee_id, "tolerance_bucket", bucket)
+    key(rt, "collateral", "COL1")
+    put(rt, "collateral", "COL1", "state", "ST")
+    put(rt, "collateral", "COL1", "county_fips", "00001")
+    put(rt, "collateral", "COL1", "address", {"line": "100 Example Road", "city": "Sampletown"})
+    key(rt, "collateral_link", "CL1", credit_request_id=CR, collateral_id="COL1")
+    key(rt, "flood_determination", "FD1", collateral_id="COL1")
+    put(rt, "flood_determination", "FD1", "in_sfha", "Y")
+    put(rt, "flood_determination", "FD1", "community_participates", "Y")
+    put(rt, "flood_determination", "FD1", "flood_zone", "ae")
+    put(rt, "flood_determination", "FD1", "escrow_required", True)
+    return rt
+
+
+def adjustable(rt):
+    put(rt, "pricing_terms", "PT1", "rate_type", "adjustable")
+    put(rt, "pricing_terms", "PT1", "index_name", "sofr")
+    put(rt, "pricing_terms", "PT1", "margin", Decimal("2.500"))
+    put(rt, "pricing_terms", "PT1", "externally_published_index", True)
+    put(rt, "pricing_terms", "PT1", "first_adjust_date", date(2029, 5, 1))
+    put(rt, "pricing_terms", "PT1", "adjust_frequency", "annual")
+    put(rt, "pricing_terms", "PT1", "periodic_cap", Decimal("2.000"))
+    put(rt, "pricing_terms", "PT1", "lifetime_cap", Decimal("5.000"))
+    put(rt, "pricing_terms", "PT1", "floor", Decimal("4.000"))
+    put(rt, "pricing_terms", "PT1", "adjustment_factors", "Changes of the index and of our cost of funds.")
+
+
+def text_of(notice_id, data):
+    return render(notice_id, data).text
+
+
+# -- N-04 --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.spec("N-04")
+def test_n04_fixed_rate_prints_each_required_item(app_rt):
+    text = text_of("N-04", content.n04_data(app_rt, APP))
+    assert "Interest rate: 7.250 percent." in text
+    assert "Effective interest rate: 7.612 percent." in text
+    assert "Class C stock: 1000.00 (included in the effective interest rate)" in text
+    assert "Total required: 1000.00. Included in the effective interest rate: 1000.00." in text
+    assert "Origination fee: 2000.00" in text
+    assert "Appraisal fee" not in text  # not an origination charge for the EIR
+    assert "The required stock is at risk. It can be retired only at the discretion of the board" in text
+    assert "Option: Term real estate loan" in text
+    assert "Term: 240 months" in text
+    assert "No penalty after the first year." in text
+    assert "Your rights with this option:" in text
+    assert "ADJUSTABLE RATE" not in text
+
+
+@pytest.mark.spec("N-04")
+def test_n04_has_no_unrelated_section(app_rt):
+    text = text_of("N-04", content.n04_data(app_rt, APP))
+    assert set(HEADING.findall(text)) == {
+        "LOAN DISCLOSURE (FARM CREDIT ADMINISTRATION RULES)",
+        "INTEREST RATE",
+        "STOCK OR PARTICIPATION CERTIFICATES",
+        "ORIGINATION CHARGES INCLUDED IN THE EFFECTIVE INTEREST RATE",
+        "LOAN OPTIONS",
+    }
+    adjustable(app_rt)
+    text = text_of("N-04", content.n04_data(app_rt, APP))
+    assert set(HEADING.findall(text)) >= {"ADJUSTABLE RATE"}
+    assert len(set(HEADING.findall(text))) == 6
+
+
+@pytest.mark.spec("N-04")
+def test_n04_adjustable_rate_prints_the_change_terms(app_rt):
+    adjustable(app_rt)
+    text = text_of("N-04", content.n04_data(app_rt, APP))
+    assert "The first change can be on 2029-05-01." in text
+    assert "the rate can change Annual." in text
+    assert "Index: SOFR. Margin: 2.500 percent." in text
+    assert "by at most 2.000 percentage points at one change" in text
+    assert "by at most 5.000 percentage points over the life of the loan" in text
+    assert "can not fall below 4.000 percent" in text
+    assert "Factors that we may consider when the rate changes: Changes of the index and of our cost of funds." in text
+    assert "You can ask us for the index information" in text
+    assert "written notice of a rate change" in text
+
+
+@pytest.mark.spec("N-04")
+def test_n04_internal_index_has_no_external_index_text(app_rt):
+    adjustable(app_rt)
+    put(app_rt, "pricing_terms", "PT1", "externally_published_index", False)
+    text = text_of("N-04", content.n04_data(app_rt, APP))
+    assert "index information" not in text
+
+
+@pytest.mark.spec("N-04")
+def test_n04_without_the_eir_stops(app_rt):
+    key(app_rt, "application", "APP2")
+    key(app_rt, "credit_request", "CR9", application_id="APP2")
+    key(app_rt, "pricing_terms", "PT9", credit_request_id="CR9")
+    put(app_rt, "pricing_terms", "PT9", "rate_type", "fixed")
+    put(app_rt, "pricing_terms", "PT9", "note_rate", Decimal("7.000"))
+    put(app_rt, "credit_request", "CR9", "product_id", "term_real_estate")
+    put(app_rt, "credit_request", "CR9", "requested_amount", Decimal("1.00"))
+    put(app_rt, "credit_request", "CR9", "term_months", 12)
+    put(app_rt, "credit_request", "CR9", "payment_frequency", "monthly")
+    with pytest.raises(FactError):
+        content.n04_data(app_rt, "APP2")
+
+
+# -- N-05, N-10 --------------------------------------------------------------------------------------
+
+
+@pytest.mark.spec("N-05")
+def test_n05_prints_each_required_item(app_rt):
+    text = text_of("N-05", content.n05_data(app_rt, APP))
+    assert "You may ask us to review the interest rate that we charge you." in text
+    assert "we will review the rate. We will explain the basis of the rate to you in writing." in text
+    assert "how your credit status may be improved" in text
+
+
+@pytest.mark.spec("N-05")
+def test_n05_does_not_apply_without_differential_rates(app_rt):
+    app_rt.conn.execute("UPDATE parameter SET value = 'false' WHERE parameter = 'offers_differential_rates'")
+    with pytest.raises(ControlError):
+        content.n05_data(app_rt, APP)
+
+
+@pytest.mark.spec("N-10")
+def test_n10_prints_each_required_item(app_rt):
+    text = text_of("N-10", content.n10_data(app_rt, APP))
+    assert "requests this information to monitor our compliance" in text
+    assert "It is voluntary." in text
+    assert "note them by observation or by your surname" in text
+    assert "ethnicity, race and sex" in text
+    assert "in person" in text
+
+
+# -- N-06, N-07 --------------------------------------------------------------------------------------
+
+
+@pytest.mark.spec("N-06")
+def test_n06_prints_each_required_item(app_rt):
+    text = text_of("N-06", content.n06_data(app_rt, APP))
+    assert "WARNING: The building on this property is in a special flood hazard area (flood zone: Zone AE)." in text
+    assert "Purchase requirement:" in text
+    assert "at least the lesser of the loan balance and the NFIP maximum" in text
+    assert "You can buy flood insurance from the NFIP. You can also buy it from a private insurer." in text
+    assert "We encourage you to compare policies" in text
+    assert "Federal disaster relief assistance may be available" in text
+    assert "100 Example Road" in text
+
+
+@pytest.mark.spec("N-06")
+def test_n06_with_a_community_outside_the_nfip(app_rt):
+    put(app_rt, "flood_determination", "FD1", "community_participates", "N")
+    text = text_of("N-06", content.n06_data(app_rt, APP))
+    assert "does not take part in the NFIP" in text
+    assert "may not be available" in text
+
+
+@pytest.mark.spec("N-06")
+def test_n06_needs_a_collateral_in_a_flood_hazard_area(app_rt):
+    put(app_rt, "flood_determination", "FD1", "in_sfha", "N")
+    with pytest.raises(ControlError):
+        content.n06_data(app_rt, APP)
+
+
+@pytest.mark.spec("N-06")
+def test_n06_receipt_of_the_borrower_is_recorded(app_rt):
+    ids = send_notice(
+        app_rt,
+        APP,
+        "N-06",
+        recipient_party_ids=["P1"],
+        method="us_mail",
+        by="u1",
+        data=content.n06_data(app_rt, APP),
+    )
+    when = datetime(2027, 3, 4, 10, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    record_receipt(app_rt, ids[0], when, "actual", by="u1")
+    (event,) = events_of(app_rt, APP, "notice_received:N-06")
+    assert event.payload["communication_id"] == ids[0]
+    row = app_rt.conn.execute("SELECT received_at FROM communication WHERE communication_id = ?", (ids[0],)).fetchone()
+    assert row["received_at"] is not None
+
+
+@pytest.mark.spec("N-07")
+def test_n07_prints_the_model_clause_in_substance(app_rt):
+    text = text_of("N-07", content.n07_data(app_rt, APP))
+    assert "Federal law requires us to escrow the premiums and fees for the flood insurance" in text
+    assert "We will collect these amounts with your loan payments" in text
+    assert "escrow account" in text
+
+
+@pytest.mark.spec("N-07")
+def test_n07_goes_out_only_when_escrow_is_required(app_rt):
+    put(app_rt, "flood_determination", "FD1", "escrow_required", False)
+    with pytest.raises(ControlError):
+        content.n07_data(app_rt, APP)
+
+
+# -- N-08 --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.spec("N-08")
+@pytest.mark.parametrize("notice_id", ["N-08-LE", "N-08-CD"])
+def test_n08_summary_sheets_start_with_the_demonstration_line(app_rt, notice_id):
+    build = content.n08_le_data if notice_id == "N-08-LE" else content.n08_cd_data
+    text = text_of(notice_id, build(app_rt, APP))
+    assert text.splitlines()[0] == "Summary for the demonstration. This is not the regulatory form."
+
+
+@pytest.mark.spec("N-08")
+def test_n08_loan_estimate_prints_terms_fees_buckets_and_dates(app_rt):
+    text = text_of("N-08-LE", content.n08_le_data(app_rt, APP))
+    assert "Loan amount: 400000.00" in text
+    assert "Interest rate: 7.250 percent" in text
+    assert "- Origination fee: 2000.00 (tolerance bucket: Zero tolerance)" in text
+    assert "- Appraisal fee: 750.00 (tolerance bucket: Ten percent aggregate)" in text
+    assert "Total fees: 2750.00" in text
+    assert "First payment: 2027-05-01" in text
+    assert "Maturity: 2047-04-01" in text
+    assert "Rate lock ends: no rate lock" in text
+
+
+@pytest.mark.spec("N-08")
+def test_n08_closing_disclosure_prints_terms_fees_buckets_and_dates(app_rt):
+    text = text_of("N-08-CD", content.n08_cd_data(app_rt, APP))
+    assert "Term: 240 months" in text
+    assert "- Appraisal fee: 750.00 (tolerance bucket: Ten percent aggregate)" in text
+    assert "Consummation: not yet recorded" in text
+    assert "Maturity: 2047-04-01" in text
+
+
+@pytest.mark.spec("N-08")
+def test_n08_events_follow_the_notice_rows(app_rt):
+    rows = load_notices(app_rt)
+    assert rows["N-08-LE"]["event_on_send"] == "EV-05"
+    assert rows["N-08-CD"]["event_on_send"] == "notice_sent:N-08-CD"
+    assert rows["N-08-CD"]["event_on_receipt"] == "EV-14"
+    for notice_id in ("N-04", "N-05", "N-06", "N-07", "N-09", "N-10", "N-11"):
+        assert rows[notice_id]["event_on_send"] == f"notice_sent:{notice_id}"
+    assert rows["N-06"]["event_on_receipt"] == "notice_received:N-06"
+
+
+@pytest.mark.spec("N-08")
+def test_n08_send_records_ev_05_for_the_loan_estimate(app_rt):
+    send_notice(
+        app_rt,
+        APP,
+        "N-08-LE",
+        recipient_party_ids=["P1"],
+        method="us_mail",
+        by="u1",
+        data=content.n08_le_data(app_rt, APP),
+    )
+    assert len(events_of(app_rt, APP, "EV-05")) == 1
+
+
+# -- N-09, N-11 --------------------------------------------------------------------------------------
+
+
+@pytest.mark.spec("N-09")
+def test_n09_prints_the_decision_and_the_reasons_in_rank_order(app_rt):
+    key(app_rt, "credit_decision", "DEC1", application_id=APP)
+    put(app_rt, "credit_decision", "DEC1", "decision", "deny")
+    put(app_rt, "credit_decision", "DEC1", "decided_at", datetime(2027, 6, 1, 15, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE)))
+    put(
+        app_rt,
+        "credit_decision",
+        "DEC1",
+        "adverse_reasons",
+        [{"rank": 2, "code": "credit_history"}, {"rank": 1, "code": "repayment_capacity"}],
+    )
+    text = text_of("N-09", content.n09_data(app_rt, APP))
+    assert "Decision: Deny" in text
+    assert "Date of decision: 2027-06-01" in text
+    assert text.index("1. ") < text.index("2. ")
+
+
+@pytest.mark.spec("N-09")
+def test_n09_an_adverse_decision_needs_a_reason(app_rt):
+    key(app_rt, "credit_decision", "DEC1", application_id=APP)
+    put(app_rt, "credit_decision", "DEC1", "decision", "deny")
+    put(app_rt, "credit_decision", "DEC1", "adverse_reasons", [])
+    with pytest.raises(FactError):
+        content.n09_data(app_rt, APP)
+
+
+@pytest.mark.spec("N-11")
+def test_n11_prints_borrower_location_and_credit_type(app_rt):
+    text = text_of("N-11", content.n11_data(app_rt, APP))
+    assert "Borrower: Sample Farm LLC" in text
+    assert "100 Example Road" in text
+    assert "ST, county code 00001" in text
+    assert "Type of credit: Closed end (Term real estate loan)" in text
+
+
+@pytest.mark.spec("N-11")
+def test_n11_needs_the_location_of_the_operation(app_rt):
+    app_rt.conn.execute("DELETE FROM collateral_link")
+    with pytest.raises(FactError):
+        content.n11_data(app_rt, APP)
+
+
+@pytest.mark.spec("N-04")
+def test_a_credit_request_must_be_named_when_there_are_several(app_rt):
+    key(app_rt, "credit_request", "CR2", application_id=APP)
+    with pytest.raises(FactError):
+        content.n04_data(app_rt, APP)
