@@ -1,0 +1,341 @@
+"""The gates before fees, verification, the credit decision and the adverse action notice (G-01 to G-04).
+
+Blocker codes:
+
+- G-01: `G01_NO_LOAN_ESTIMATE_RECEIPT`, `G01_NO_INTENT_TO_PROCEED`, `G01_REQUEST_NOT_IN_APPLICATION`, and the
+  determination codes `AR-04_MISSING`, `AR-04_INDETERMINATE`.
+- G-02: `G02_NO_LOAN_ESTIMATE`, and the determination codes for AR-04.
+- G-03: `G03_STATUS`, `G03_AR10_INELIGIBLE`, `G03_AR11_PROHIBITED_SPECULATION`, `G03_AR11_PORTFOLIO_CAP_EXCEEDED`,
+  `G03_AR12_NO_RECORD`, `G03_AR15_NOT_WITHIN_LIMIT`, `G03_IDENTITY_NOT_VERIFIED`, `G03_ALERT_NOT_DISPOSITIONED`,
+  `G03_VALUATION_MISSING`, `G03_VALUATION_CREDENTIAL`, `G03_INTERIOR_INSPECTION`, and the determination codes
+  for AR-10, AR-11, AR-12, AR-13 and AR-15.
+- G-04: `G04_DECISION_UNKNOWN`, `G04_NO_REASONS`, `G04_REASON_NOT_IN_CODE_SET`, `G04_REASONS_NOT_REVIEWED`,
+  `G04_REVIEWER_IS_DECIDER`, `G04_CONSUMER_REPORT_CONTENT`, `G04_REVIEW_RIGHTS_MISSING`, and the determination
+  codes for AR-17.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from los.deadlines.trid import receipt_day
+from los.errors import ControlError, FactError
+from los.notices.render import _consumer_report_content
+from los.rules import determinations
+from los.runtime import Runtime
+from los.spec import implements
+from los.workflow.events import events_of
+from los.workflow.gates import Blocker, GateResult, determination_blockers, gate, result_of
+from los.workflow.states import status_of
+
+LOAN_ESTIMATE_EVENT = "EV-05"
+INTENT_TO_PROCEED_EVENT = "EV-06"
+CREDIT_REPORT_FEE = "credit_report"
+COVERED = "covered"
+DECISION_STATES = ("complete", "underwriting")
+REVIEW_RIGHTS_PARAMETERS = ("review_request_days", "ecoa_agency_name_address")
+ALERT_NONE = "none"
+VERIFIED = "verified"
+Y = "Y"
+CERTIFIED_ONLY = ("state_certified",)
+LICENSED_OR_CERTIFIED = ("state_certified", "state_licensed")
+
+
+def _fact(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
+    fact = rt.store.get(entity, entity_id, attribute)
+    return None if fact is None else fact.value
+
+
+def _request_ids(rt: Runtime, application_id: str) -> list[str]:
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    return [row["id"] for row in rows.fetchall()]
+
+
+# -- G-01 and G-02 --------------------------------------------------------------------------------
+
+
+def _loan_estimate_received(rt: Runtime, application_id: str) -> bool:
+    """True when an EV-05 has a receipt (actual or presumed) that is reached today."""
+    today = rt.clock.today()
+    return any(
+        receipt_day(rt, event, presumed_by_default=True) <= today
+        for event in events_of(rt, application_id, LOAN_ESTIMATE_EVENT)
+    )
+
+
+@gate("G-01")
+@implements("G-01", "058")
+def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_type: str) -> GateResult:
+    """Stop a fee (not a bona fide credit report fee) on a TRID loan before EV-05 is received and EV-06 is filed."""
+    owner = rt.conn.execute("SELECT application_id FROM credit_request WHERE id = ?", (credit_request_id,)).fetchone()
+    if owner is None or owner["application_id"] != application_id:
+        return result_of(
+            [
+                Blocker(
+                    "G01_REQUEST_NOT_IN_APPLICATION",
+                    f"The credit request '{credit_request_id}' is not in the application '{application_id}'.",
+                    "G-01",
+                )
+            ]
+        )
+    blockers = determination_blockers(rt, credit_request_id, ["AR-04"])
+    if blockers:
+        return result_of(blockers)
+    if determinations.effective_outcome(rt.conn, "AR-04", credit_request_id) != COVERED:
+        return result_of([])
+    if fee_type == CREDIT_REPORT_FEE:
+        return result_of([])
+    if not _loan_estimate_received(rt, application_id):
+        blockers.append(
+            Blocker(
+                "G01_NO_LOAN_ESTIMATE_RECEIPT",
+                f"A '{fee_type}' fee is not allowed before the consumer receives the Loan Estimate (EV-05).",
+                "G-01",
+            )
+        )
+    if not events_of(rt, application_id, INTENT_TO_PROCEED_EVENT):
+        blockers.append(
+            Blocker(
+                "G01_NO_INTENT_TO_PROCEED",
+                f"A '{fee_type}' fee is not allowed before the consumer says that they intend to proceed (EV-06).",
+                "G-01",
+            )
+        )
+    return result_of(blockers)
+
+
+@gate("G-02")
+@implements("G-02")
+def verification_documents_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
+    """Stop a request for verification documents on a TRID loan before the Loan Estimate is provided (EV-05).
+
+    `context["credit_request_id"]` limits the check to one credit request. With none, each request counts.
+    """
+    wanted = context.get("credit_request_id")
+    request_ids = [str(wanted)] if wanted else _request_ids(rt, application_id)
+    blockers: list[Blocker] = []
+    covered = False
+    for credit_request_id in request_ids:
+        found = determination_blockers(rt, credit_request_id, ["AR-04"])
+        blockers.extend(found)
+        if not found and determinations.effective_outcome(rt.conn, "AR-04", credit_request_id) == COVERED:
+            covered = True
+    if blockers:
+        return result_of(blockers)
+    if covered and not events_of(rt, application_id, LOAN_ESTIMATE_EVENT):
+        return result_of(
+            [
+                Blocker(
+                    "G02_NO_LOAN_ESTIMATE",
+                    "Verification documents cannot be required before the Loan Estimate is provided (EV-05).",
+                    "G-02",
+                )
+            ]
+        )
+    return result_of([])
+
+
+# -- G-03 -----------------------------------------------------------------------------------------
+
+
+def _borrower_ids(rt: Runtime, application_id: str) -> list[str]:
+    """The parties with primary liability. A link with no liability fact counts (the more restrictive reading)."""
+    rows = rt.conn.execute(
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+    ).fetchall()
+    return [
+        row["party_id"] for row in rows if _fact(rt, "application_party", row["id"], "liability") in (None, "primary")
+    ]
+
+
+def _records(value: Any) -> list[dict[str, Any]]:
+    if isinstance(value, dict):
+        return [value]
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    return []
+
+
+def _identity_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
+    blockers: list[Blocker] = []
+    for party_id in _borrower_ids(rt, application_id):
+        records = _records(_fact(rt, "party", party_id, "identity_verification"))
+        if not records or str(records[-1].get("result", "")).lower() != VERIFIED:
+            blockers.append(
+                Blocker(
+                    "G03_IDENTITY_NOT_VERIFIED",
+                    f"The identity of the party '{party_id}' is not verified.",
+                    "G-03",
+                )
+            )
+        alert = _fact(rt, "party", party_id, "alert_status")
+        flags = _records(_fact(rt, "party", party_id, "red_flags"))
+        if alert != ALERT_NONE and (not flags or any(not str(f.get("disposition", "")).strip() for f in flags)):
+            blockers.append(
+                Blocker(
+                    "G03_ALERT_NOT_DISPOSITIONED",
+                    f"The party '{party_id}' has an alert (or an unknown status) and a red flag has no disposition.",
+                    "G-03",
+                )
+            )
+    return blockers
+
+
+def _valuation_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
+    blockers: list[Blocker] = []
+    links = rt.conn.execute(
+        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id IN"
+        " (SELECT id FROM credit_request WHERE application_id = ?) ORDER BY id",
+        (application_id,),
+    ).fetchall()
+    for link in links:
+        found = determination_blockers(rt, link["id"], ["AR-13"])
+        if found:
+            blockers.extend(found)
+            continue
+        outcome = determinations.effective_outcome(rt.conn, "AR-13", link["id"])
+        if outcome == "not_real_estate":
+            continue
+        details = determinations.current(rt.conn, "AR-13", link["id"]).details  # type: ignore[union-attr]
+        valuations = [
+            row["id"]
+            for row in rt.conn.execute(
+                "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY id", (link["collateral_id"],)
+            ).fetchall()
+            if _fact(rt, "valuation", row["id"], "relied_on_for_decision") is True
+        ]
+        if not valuations:
+            blockers.append(
+                Blocker(
+                    "G03_VALUATION_MISSING",
+                    f"The collateral link '{link['id']}' has no valuation that the decision relies on.",
+                    "G-03",
+                )
+            )
+            continue
+        allowed = {"appraisal_certified": CERTIFIED_ONLY, "appraisal_licensed_or_certified": LICENSED_OR_CERTIFIED}
+        credentials = allowed.get(str(outcome))
+        for valuation_id in valuations:
+            credential = _fact(rt, "valuation", valuation_id, "credential")
+            if credentials is not None and credential not in credentials:
+                blockers.append(
+                    Blocker(
+                        "G03_VALUATION_CREDENTIAL",
+                        f"The valuation '{valuation_id}' needs the credential: {', '.join(credentials)}.",
+                        "AR-13",
+                    )
+                )
+            interior = details.get("interior_visit_required") in (True, "true", "True")
+            if interior and _fact(rt, "valuation", valuation_id, "interior_inspection") != Y:
+                blockers.append(
+                    Blocker(
+                        "G03_INTERIOR_INSPECTION",
+                        f"The valuation '{valuation_id}' needs an interior inspection (AR-05, AR-13).",
+                        "AR-13",
+                    )
+                )
+    return blockers
+
+
+@gate("G-03")
+@implements("G-03")
+def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
+    """Stop the credit decision. Underwriting standards and authority are checked by `record_decision`.
+
+    With `context["decision"] == "deny"` only the status item applies.
+    """
+    blockers: list[Blocker] = []
+    status = status_of(rt, application_id)
+    if status not in DECISION_STATES:
+        blockers.append(
+            Blocker(
+                "G03_STATUS", f"The application is '{status}'. A decision needs 'complete' or 'underwriting'.", "G-03"
+            )
+        )
+    if context.get("decision") == "deny":
+        return result_of(blockers)
+
+    blockers.extend(determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"]))
+
+    def outcome(rule_id: str) -> str | None:
+        return determinations.effective_outcome(rt.conn, rule_id, application_id)
+
+    if outcome("AR-10") == "ineligible":
+        blockers.append(Blocker("G03_AR10_INELIGIBLE", "The borrower is not eligible (AR-10).", "AR-10"))
+    for found in ("prohibited_speculation", "portfolio_cap_exceeded"):
+        if outcome("AR-11") == found:
+            blockers.append(
+                Blocker(
+                    f"G03_AR11_{found.upper()}",
+                    f"The scope of financing is outside the rules: {found} (AR-11).",
+                    "AR-11",
+                )
+            )
+    territory = determinations.current(rt.conn, "AR-12", application_id)
+    decided = outcome("AR-12") not in (None, "indeterminate")
+    if territory is not None and decided and territory.details.get("record_on_file") is not True:
+        blockers.append(Blocker("G03_AR12_NO_RECORD", "The territory record is not on file (AR-12).", "AR-12"))
+    if outcome("AR-15") == "over_limit":
+        blockers.append(Blocker("G03_AR15_NOT_WITHIN_LIMIT", "The loan is over the lending limit (AR-15).", "AR-15"))
+    blockers.extend(_identity_blockers(rt, application_id))
+    blockers.extend(_valuation_blockers(rt, application_id))
+    return result_of(blockers)
+
+
+# -- G-04 -----------------------------------------------------------------------------------------
+
+
+def _review_rights_available(rt: Runtime) -> bool:
+    today = rt.clock.today()
+    return all(rt.params.get(name, today) is not None for name in REVIEW_RIGHTS_PARAMETERS)
+
+
+@gate("G-04")
+@implements("G-04", "022", "023")
+def adverse_action_gate(rt: Runtime, application_id: str, *, decision_id: str, **context: Any) -> GateResult:
+    """Stop an adverse action notice until the reasons are ranked and reviewed and the notice content is on file."""
+    row = rt.conn.execute("SELECT application_id FROM credit_decision WHERE id = ?", (decision_id,)).fetchone()
+    if row is None or row["application_id"] != application_id:
+        return result_of(
+            [
+                Blocker(
+                    "G04_DECISION_UNKNOWN",
+                    f"The decision '{decision_id}' is not a decision of '{application_id}'.",
+                    "G-04",
+                )
+            ]
+        )
+    blockers: list[Blocker] = []
+    reasons = _fact(rt, "credit_decision", decision_id, "adverse_reasons")
+    items = reasons if isinstance(reasons, list) else []
+    if not items:
+        blockers.append(Blocker("G04_NO_REASONS", "The decision has no ranked reasons.", "G-04"))
+    for item in items:
+        code = item.get("code") if isinstance(item, dict) else item
+        if not isinstance(code, str) or not rt.catalog.has_code("DenialReason", code):
+            blockers.append(Blocker("G04_REASON_NOT_IN_CODE_SET", f"'{code}' is not a code of DenialReason.", "G-04"))
+    reviewers = _fact(rt, "credit_decision", decision_id, "reasons_reviewed_by")
+    reviewers = [reviewers] if isinstance(reviewers, str) else list(reviewers or [])
+    deciders = _fact(rt, "credit_decision", decision_id, "decided_by") or []
+    if not reviewers:
+        blockers.append(
+            Blocker("G04_REASONS_NOT_REVIEWED", "No reviewer confirmed the reasons against the file.", "G-04")
+        )
+    elif not set(reviewers) - set(deciders):
+        blockers.append(
+            Blocker("G04_REVIEWER_IS_DECIDER", "A reviewer other than the decider must confirm the reasons.", "G-04")
+        )
+    found = determination_blockers(rt, application_id, ["AR-17"])
+    blockers.extend(found)
+    if not found and determinations.effective_outcome(rt.conn, "AR-17", application_id) == "content_required":
+        try:
+            _consumer_report_content(rt, application_id)
+        except (ControlError, FactError) as error:
+            blockers.append(Blocker("G04_CONSUMER_REPORT_CONTENT", error.message, "AR-17"))
+    if not _review_rights_available(rt):
+        blockers.append(
+            Blocker(
+                "G04_REVIEW_RIGHTS_MISSING", "The review-rights text is not available (a parameter is not set).", "G-04"
+            )
+        )
+    return result_of(blockers)
