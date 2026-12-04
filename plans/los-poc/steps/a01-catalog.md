@@ -1,6 +1,6 @@
 ---
 id: a01-catalog
-status: pending
+status: done
 depends_on: []
 touches:
   - data/reference/entities.csv
@@ -12,9 +12,9 @@ touches:
   - docs/spec/issues/a01-catalog-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:42:32Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Turn the data definitions of the specification into the catalog files
