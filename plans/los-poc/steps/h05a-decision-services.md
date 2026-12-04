@@ -1,6 +1,6 @@
 ---
 id: h05a-decision-services
-status: blocked
+status: pending
 depends_on: [c12-gates-decision, c17-services-review]
 touches:
   - src/los/services/underwriting.py
@@ -8,6 +8,8 @@ touches:
   - tests/services/test_underwriting.py
   - tests/services/test_decision_h05a.py
   - data/reference/attributes.d/h05a-decision-services.csv
+  - data/reference/entities.d/h05a-decision-services.csv
+  - data/reference/code_sets.d/h05a-decision-services.csv
   - docs/spec/issues/h05a-decision-services-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/services/test_underwriting.py tests/services/test_decision_h05a.py tests/services/test_decision.py tests/workflow && python3 scripts/dev.py check
@@ -42,6 +44,7 @@ The orchestrator added this step on 2026-12-04. Step `h05-api-decision` stopped 
   - `confirm_reasons(rt, decision_id, *, by) -> None`: set the fact `reasons_reviewed_by` of the decision to `by`. Refuse the user who made the decision (`ControlError` with spec ID `G-04`). Refuse a decision with no ranked reasons.
   - `request_compensating_control(rt, application_id, pair, *, reason, first_users, second_user, by) -> str`: record a request as an entity `compensating_control_request` in the fact store, with status `pending`. Check the pair name and the reason as `record_compensating_control` does.
   - `approve_compensating_control(rt, request_id, *, by) -> str`: refuse when `by` is the requester, one of `first_users` or `second_user` (`ControlError`, IC-2), or when the request is not `pending`. Else call `los.controls.record_compensating_control` with `approved_by=by`, set the request status to `approved` with the ID of the control, and return the control ID. The table `compensating_control` and `_check_separation` do not change: a control exists only after the approval by another user.
+- `data/reference/entities.d/h05a-decision-services.csv` (new; the catalog reads `entities.d/*.csv`): the rows of the entities `underwriting_standard_result`, `underwriting_exception` and `compensating_control_request`, columns `entity,parents,spec_section,restricted,description`, parent `application_id`. `data/reference/code_sets.d/h05a-decision-services.csv`: a code set for the request status (`pending`, `approved`) if the attribute needs one.
 - `data/reference/attributes.d/h05a-decision-services.csv`: the attributes of the entities `underwriting_exception` and `compensating_control_request`, and `reasons_reviewed_by` if the catalog does not have it. Use the column layout of the other files in that folder.
 - Tests (with `pytest.mark.spec(...)` of the IDs above):
   - `tests/services/test_underwriting.py`: `get` on a new application gives empty lists; `record_standards` then `get` lists the results; a second result for one standard replaces the first in `get`; `add_exception` for a standard that is not met is listed by `get`; an exception for a standard with no result, for a met standard, or with empty factors is refused; `decide` with no `standards` argument uses the results on file; a decision with a standard not met passes CD-1 when an exception is on file, and fails without it.
@@ -63,3 +66,5 @@ Set `status: done`. Fill `evidence` with the gate command, the result and the da
 ## Resume notes
 
 Orchestrator, 2026-12-04. Four attempts stopped as blocked, correctly: the first version of this step told the worker to compute the standards, and no code or data defines them (`docs/spec/issues/h05a-decision-services-no-standards-code.md`). Decision: option 2 of that issue, with `record_standards`: the underwriter records the results, the code invents no standard. The text above is the new version.
+
+Orchestrator, 2026-12-04, second reopen. Four attempts stopped as blocked, correctly: the new entities need a row in `data/reference/entities.d/` (`docs/spec/issues/h05a-decision-services-entities-not-in-touches.md`). That file and a `code_sets.d` file are now in `touches`.
