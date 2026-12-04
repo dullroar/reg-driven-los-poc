@@ -1,7 +1,7 @@
 ---
 id: c20-spec-revision-1
-status: blocked
-depends_on: [c13-closing, c14-reports, c15-retention, c17-services-review, a03-institution, b02-ar02-dwelling-flags, b04-ar04-trid-coverage, b05-ar05-hpml, b06-ar06-reg-b-notice-regime, b07-ar07-reg-b-appraisal-and-monitoring, b08-ar08-hmda, b09-ar09-fca-eir-disclosure, b10-ar10-eligibility-class, b11-ar11-scope-of-financing, b12-ar12-territory, b13-ar13-collateral-evaluation-type, b14-ar14-ybs, b15-ar15-lending-limit, b16-ar16-flood, b17-ar17-fcra-adverse-action, b18-ar18-risk-based-pricing, b19-ar19-hvcre]
+status: pending
+depends_on: [c13-closing, c14-reports, c15-retention, c17-services-review, a03-institution, b02-ar02-dwelling-flags, b04-ar04-trid-coverage, b05-ar05-hpml, b06-ar06-reg-b-notice-regime, b07-ar07-reg-b-appraisal-and-monitoring, b08-ar08-hmda, b09-ar09-fca-eir-disclosure, b10-ar10-eligibility-class, b11-ar11-scope-of-financing, b12-ar12-territory, b13-ar13-collateral-evaluation-type, b14-ar14-ybs, b15-ar15-lending-limit, b16-ar16-flood, b17-ar17-fcra-adverse-action, b18-ar18-risk-based-pricing, b19-ar19-hvcre, h04-api-compliance, h05-api-decision, h06-api-closing, h07-api-reports, h08-api-admin]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
   - docs/spec/issues/**
@@ -53,4 +53,6 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-04. Four attempts blocked here, for a cause outside the worker. The spec work was complete; the gate failed only in `check_context.py`, control `plans.graph.touch-overlap`: this step (`docs/spec/issues/**`) and the API steps `h04` to `h08` (each writes `docs/spec/issues/<step>-*.md`) were ready at the same time. The orchestrator added `h04` to `h08` to `depends_on`, so this step now also applies the issues that the API steps write.
+
+The work of the earlier attempts is at the tag `keep/c20-partial` (one commit: specification, `CHANGELOG.md`, `README.md` and 32 closed issue files). Start with `git cherry-pick keep/c20-partial`. Then close the issue files that the steps `h04` to `h08` added since (`python3 scripts/check_issues.py --closed` lists them), update the specification and `CHANGELOG.md` for them, and run the gate.
