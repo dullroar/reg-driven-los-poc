@@ -10,9 +10,9 @@ touches:
   - tests/db/test_loader.py
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: "python3 scripts/dev.py check && python3 scripts/check_context.py: 1592 passed, context checks ok, 2026-12-04. For later steps: tests of code use tests/fixtures/seed/; only the scenario tests in tests/seed/ load data/seed/."
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:36:00Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # The tests of the earlier steps use a fixed copy of the seed, not `data/seed`
