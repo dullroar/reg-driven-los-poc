@@ -1,6 +1,6 @@
 ---
 id: c06-deadlines-conditions
-status: pending
+status: done
 depends_on: [c04-deadlines-engine]
 touches:
   - src/los/deadlines/conditions.py
@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/c06-deadlines-conditions-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require DL-03 DL-17 DL-24 DL-25 DL-26 DL-27 DL-28 DL-29 DL-30 DL-33 DL-34 DL-R3
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:04:03Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Add the deadlines that are conditions before an act, and the waiver rule
@@ -48,7 +48,16 @@ Some deadlines have no day count: the act must be done before closing, before co
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require DL-03 DL-17 DL-24 DL-25 DL-26 DL-27 DL-28 DL-29 DL-30 DL-33 DL-34 DL-R3`. Result: 971 tests passed, 12 IDs have their markers. Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `los.deadlines.conditions.condition_state(rt, application_id, rule_id) -> "met" | "open" | "not_applicable"`. It reads the rule and its stop events, not the rows. For `DL-30` it covers the rows `DL-30` and `DL-30 score`. A missing or `indeterminate` determination gives `open` (DT-1).
+- `record_waiting_period_waiver(rt, application_id, *, by, statement_document_id, signed_by_party_ids, emergency_description) -> Event`. It records the event `waiting_period_waived` and sets open DL-02 and DL-05 rows to `waived`.
+- `flood_notice_due_date(rt, application_id)` and `expected_closing_date(rt, application_id)`: the date is the payload key `expected_closing_date` of the latest event that has it.
+- DL-25, DL-26, DL-27, DL-28, DL-29 and DL-33 are `function` rows (the engine `applies_when` reads only the application and credit requests). `DL-30 score` is the second DL-30 row.
+- Stop events are registered as plain types, for example `notice_sent:N-04` and `notice_received:N-06`.
+- Issue file: `docs/spec/issues/c06-deadlines-conditions-readings.md`.
 
 ## Resume notes
 
