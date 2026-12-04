@@ -1,6 +1,6 @@
 ---
 id: h05a-decision-services
-status: pending
+status: blocked
 depends_on: [c12-gates-decision, c17-services-review]
 touches:
   - src/los/services/underwriting.py
