@@ -62,7 +62,22 @@ The proof that the product needs no screen. One test takes a consumer rural home
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation that you added.
+Gate: `python3 scripts/dev.py test tests/api && python3 scripts/dev.py check && python3 scripts/check_api_parity.py`. Result on 2026-12-04: 172 tests in `tests/api` passed, `check` passed (1589 tests), parity check: 0 problems.
+
+Operation added: `deadlines.record_condition` (`POST /applications/{application_id}/conditions`, body `condition`, `note`) in `src/los/operations/extra_h09.py`. It records the plain event that meets a condition row (DL-03, DL-26, DL-34 and others). It refuses the waiver event.
+
+Change to `tests/api/conftest.py`: `db_path` calls `all_operations()` first. Without it, the modules that register the loader of the event types are not imported when a test file imports nothing from `los`, and `applications.create` fails with "event type EV-01 is not known".
+
+The test `test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone` reaches `booked`. Stage 2 and 3 differ a little from the step text: the valuation is completed in stage 2, because it gives the sixth TRID element (EV-03) that starts the Loan Estimate deadline (DL-01). The gates and blockers that the test satisfied:
+
+- G-03 (before the decision): `G03_STATUS` (call `applications.mark_complete`), the DL-34 condition (`lending_limit_checked`). The facts for AR-10, AR-12 (county inside the territory), identity and alert status, the valuation relied on.
+- G-05 (before consummation): `G05_INDETERMINATE_DETERMINATION` for AR-14 (override with a second user), `DL-25_NOT_MET` (send N-05 after the last `determinations_changed` event), `DL-26_NOT_MET` (condition event `flood_determination_completed`), `G05_TERMS_MISSING` (executed terms by the closer), `G05_BEFORE_EARLIEST_CONSUMMATION_DATE` (`clock.set` to the date of `deadlines.list` `earliest_consummation`). The Closing Disclosure is sent and its receipt recorded.
+- G-06 (at the release): `G06_LIEN_POSITION_NOT_CONFIRMED` (fact `collateral_link.lien_position_confirmed`), `G06_HAZARD_INSURANCE_MISSING` (child `insurance_policy` with `coverage_type` `hazard`).
+- G-07 (booking): passed with the booked terms equal to the executed terms.
+
+Known gaps (spec issues in `docs/spec/issues/h09-headless-scenario-*.md`): nothing derives `financial_statement.gross_cash_farm_income`, so AR-14 needs an override. The parameter `institution_address` has no value, so N-01 can not be sent (the test accepts the `control` refusal). An approval has no adverse reasons, so there is no reason to confirm. A determination that is evaluated again loses its override: do the override late.
+
+`examples/headless_client.py` has `LosClient` and `first_steps`. The second test in the scenario file runs `first_steps` over the test client.
 
 ## Resume notes
 

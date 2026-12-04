@@ -1,0 +1,44 @@
+"""Extra operation for the headless proof: record that a condition before an act is met.
+
+Some deadline rows (DL-03, DL-26, DL-33, DL-34 and others) are conditions. Each one is met by a plain event, for
+example `flood_determination_completed`. No other operation records such an event, so a client that has only the
+API could not satisfy them. Specification Part II section 7 (the conditions) and gate G-05.
+"""
+
+from __future__ import annotations
+
+from los.deadlines.conditions import PLAIN_EVENTS, WAIVER_EVENT
+from los.operations.registry import BadRequest, Call, NotFound, operation
+from los.workflow.events import record_event
+
+# The waiver has its own control (DL-R3): the statement of the consumer. It must not go in here.
+CONDITIONS = tuple(name for name in PLAIN_EVENTS if name != WAIVER_EVENT)
+
+
+@operation(
+    "deadlines.record_condition",
+    "POST",
+    "/applications/{application_id}/conditions",
+    summary="Record that a condition before an act is met",
+    body={"condition": "Code", "note": "Text?"},
+)
+def record_condition(call: Call) -> dict:
+    """Result: `{"ok": true, "application_id", "condition", "event_id"}`. `condition` is the name of a plain event
+    that a deadline row waits for, for example `flood_determination_completed`, `settlement_provider_list_sent` or
+    `lending_limit_checked`. `deadlines.list` shows the state of each condition. 404 for an unknown application.
+    400 `bad_request` for a name that is not a condition event."""
+    application_id = call.path["application_id"]
+    if call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
+        raise NotFound(f"there is no application {application_id}")  # read model
+    condition = call.body["condition"]
+    if condition not in CONDITIONS:
+        raise BadRequest(f"{condition} is not a condition event", {"condition": "one of " + ", ".join(CONDITIONS)})
+    note = call.body.get("note")
+    event = record_event(
+        call.rt,
+        application_id,
+        condition,
+        by=call.user["user_id"],
+        payload={"note": note} if note else None,
+    )
+    return {"ok": True, "application_id": application_id, "condition": condition, "event_id": event.event_id}

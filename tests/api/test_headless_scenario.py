@@ -1,0 +1,526 @@
+"""One consumer rural home loan, from the first contact to a booked loan, with HTTP calls to the API alone.
+
+No screen, no service function, no direct write to the database. The test reads the blockers of each gate from the
+answer of the API and satisfies each one with an API call. It never skips a gate.
+"""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+# The example is a script, not a package: load it from its path.
+_PATH = Path(__file__).resolve().parents[2] / "examples" / "headless_client.py"
+_SPEC = importlib.util.spec_from_file_location("headless_client", _PATH)
+headless_client = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(headless_client)
+LosClient, first_steps = headless_client.LosClient, headless_client.first_steps
+
+TERMS = {
+    "amount": "250000.00",
+    "rate": "6.500",
+    "maturity_date": "2057-03-01",
+    "first_payment_date": "2027-04-01",
+    "accrual_basis": "actual_365",
+    "payment_frequency": "monthly",
+    "payment_amount": "1580.17",
+}
+CLASSIFICATION = {
+    "gl_account_map": {"loan": "1100"},
+    "call_report_category": "RC-C 4",
+    "cecl_segment": "residential_real_estate",
+    "risk_weight": "50",
+}
+# The county of the home and of the applicant is inside the chartered territory (data/reference/territory.csv).
+COUNTY = "19169"
+
+
+def ok(response, status=200):
+    """Check the status code. Return the data of the answer."""
+    assert response.status_code == status, f"{response.status_code}: {response.text}"
+    return response.json()
+
+
+def codes(blockers):
+    return [blocker["code"] for blocker in blockers]
+
+
+@pytest.mark.operation(
+    "applications.create",
+    "applications.add_party",
+    "applications.add_child",
+    "applications.add_credit_request",
+    "applications.add_collateral",
+    "applications.price",
+    "applications.get",
+    "applications.intent_to_proceed",
+    "applications.mark_complete",
+    "facts.record",
+    "valuations.order",
+    "valuations.complete",
+    "valuations.rely_on",
+    "valuations.list",
+    "deadlines.list",
+    "deadlines.record_condition",
+    "determinations.list",
+    "determinations.request_override",
+    "determinations.approve_override",
+    "notices.send",
+    "notices.record_receipt",
+    "underwriting.record_standards",
+    "decisions.record",
+    "decisions.get",
+    "decisions.send_notice",
+    "decisions.accept_commitment",
+    "gates.check",
+    "closing.get",
+    "closing.record_executed_terms",
+    "closing.consummate",
+    "clock.set",
+    "disbursements.authorize",
+    "disbursements.list",
+    "disbursements.release",
+    "loans.book",
+    "loans.snapshot",
+    "events.list",
+    "system.about",
+)
+def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_with):
+    officer = user_with("loan_officer")
+    underwriter = user_with("underwriter")
+    approver = user_with("approver")
+    closer = user_with("closer")
+    authorizer = user_with("funding_authorizer")
+    releaser = user_with("funding_releaser")
+    admin = user_with("administrator")
+
+    def entity_child(entity, entity_id, child, values, source="applicant_stated"):
+        body = {"values": values, "source": source}
+        return ok(api.post(f"/entities/{entity}/{entity_id}/children/{child}", body, officer))["entity_id"]
+
+    def record(entity, entity_id, values, source="applicant_stated"):
+        ok(api.post(f"/entities/{entity}/{entity_id}/facts", {"values": values, "source": source}, officer))
+
+    # ------------------------------------------------------------------------------------------------
+    # Stage 1. A loan officer takes the application, the party, the credit request with its purposes,
+    # and the collateral with its structure and address. The facts that completeness needs follow.
+    # ------------------------------------------------------------------------------------------------
+    about = ok(api.get("/about"))
+    day_one = about["now"][:10]
+    created = ok(api.post("/applications", {"channel": "in_person"}, officer))
+    app = created["application_id"]
+    assert created["status"] == "received"
+
+    party = ok(
+        api.post(
+            f"/applications/{app}/parties",
+            {
+                "party": {
+                    "party_kind": "individual",
+                    "legal_name": "Rowan Example",
+                    "tax_id": "000-00-0002",
+                    "tax_id_type": "ssn",
+                    "date_of_birth": "1988-04-12",
+                    "citizenship_status": "us_citizen",
+                },
+                "role": "applicant",
+                "liability": "primary",
+                "signs_note": True,
+            },
+            officer,
+        )
+    )["party_id"]
+    entity_child(
+        "party",
+        party,
+        "address",
+        {
+            "address_type": "residence",
+            "line1": "100 Example Lane",
+            "city": "Exampleton",
+            "state": "IA",
+            "postal_code": "50000",
+            "county_fips": COUNTY,
+        },
+    )
+    request = ok(
+        api.post(
+            f"/applications/{app}/credit-requests",
+            {
+                "facts": {
+                    "requested_amount": "250000.00",
+                    "credit_form": "closed_end",
+                    "product_id": "rural_home",
+                    "term_months": "360",
+                    "payment_frequency": "monthly",
+                },
+                "purposes": [
+                    {
+                        "use_of_proceeds": "purchase_dwelling",
+                        "amount": "250000.00",
+                        "purpose_class": "personal_family_household",
+                    }
+                ],
+            },
+            officer,
+        )
+    )["credit_request_id"]
+    collateral = ok(
+        api.post(
+            f"/credit-requests/{request}/collateral",
+            {
+                "collateral": {
+                    "collateral_type": "dwelling_1_4",
+                    "state": "IA",
+                    "county_fips": COUNTY,
+                    "has_structure": "Y",
+                    "residential_units": "1",
+                    "construction_method": "site_built",
+                    "occupancy": "principal_residence",
+                },
+                "link": {"lien_position": "1"},
+            },
+            officer,
+        )
+    )["collateral_id"]
+    overview = ok(api.get(f"/applications/{app}", officer))
+    purpose = overview["credit_requests"][0]["purposes"][0]["purpose_allocation_id"]
+    assert overview["status"] == "received"
+    assert [p["role"] for p in overview["parties"]] == ["applicant"]
+
+    # The facts that the rules read: the notice recipient, the farmer tests, the rural home tests, the
+    # use of the proceeds, the identity check, the property address and the dates of the note.
+    record("application", app, {"notice_recipient_party_id": party})
+    record(
+        "party",
+        party,
+        {
+            "owns_agricultural_land": "N",
+            "produces_agricultural_products": "N",
+            "year_began_farming": "2012",
+            "other_fcs_rural_home_loan": "N",
+            "identity_verification": '{"method": "id", "result": "verified"}',
+            "alert_status": "none",
+        },
+    )
+    record("collateral", collateral, {"population_of_place": "2000", "moderately_priced": "Y"})
+    record(
+        "collateral",
+        collateral,
+        {"address": '{"line1": "200 Sample Road", "city": "Exampleton", "state": "IA", "postal_code": "50000"}'},
+    )
+    record("purpose_allocation", purpose, {"property_improved_or_acquired": collateral})
+    record(
+        "credit_request",
+        request,
+        {
+            "first_payment_date": "2027-04-01",
+            "maturity_date": "2057-03-01",
+            "amortization_months": "360",
+            "expected_closing_date": "2027-03-20",
+        },
+    )
+    entity_child(
+        "collateral",
+        collateral,
+        "structure",
+        {
+            "structure_kind": "building",
+            "residential_use": "Y",
+            "detached_from_primary_residence": "N",
+            "insurable_value": "300000.00",
+        },
+    )
+    entity_child(
+        "collateral",
+        collateral,
+        "flood_determination",
+        {
+            "determination_date": day_one,
+            "vendor": "Example Flood Co",
+            "life_of_loan_tracking": "true",
+            "flood_zone": "x",
+            "in_sfha": "N",
+            "community_participates": "Y",
+        },
+        source="third_party",
+    )
+    statement = entity_child(
+        "party",
+        party,
+        "financial_statement",
+        {"statement_type": "tax_return", "period_start": "2026-01-01", "period_end": "2026-12-31", "basis": "cash"},
+    )
+    entity_child(
+        "financial_statement",
+        statement,
+        "income_line",
+        {
+            "source_category": "wages",
+            "amount": "90000.00",
+            "agricultural": "false",
+            "recurring": "true",
+            "ownership_share_pct": "1.0",
+        },
+    )
+    pricing = ok(
+        api.post(
+            f"/credit-requests/{request}/pricing",
+            {
+                "terms": {
+                    "note_rate": "6.500",
+                    "rate_type": "fixed",
+                    "accrual_basis": "actual_365",
+                    "rate_set_date": day_one,
+                }
+            },
+            officer,
+        )
+    )
+    assert pricing["apr"] == "6.500"
+    assert pricing["apor"] is not None
+
+    # ------------------------------------------------------------------------------------------------
+    # Stage 2. The valuation gives the sixth TRID element (the estimated value). Then the six elements are
+    # on file, the Loan Estimate deadline exists, and the Loan Estimate goes out.
+    # ------------------------------------------------------------------------------------------------
+    evaluator = ok(
+        api.post(
+            f"/applications/{app}/parties",
+            {
+                "party": {"party_kind": "legal_entity", "legal_name": "Example Appraisal Co"},
+                "role": "evaluator",
+                "liability": "none",
+                "signs_note": False,
+            },
+            officer,
+        )
+    )["party_id"]
+    valuation = ok(api.post(f"/collateral/{collateral}/valuations", {"evaluator_party_id": evaluator}, officer))[
+        "valuation_id"
+    ]
+    ok(
+        api.post(
+            f"/valuations/{valuation}/complete",
+            {
+                "facts": {
+                    "valuation_kind": "appraisal",
+                    "value": "310000.00",
+                    "value_basis": "as_is",
+                    "effective_date": day_one,
+                    "report_date": day_one,
+                    "credential": "state_certified",
+                }
+            },
+            officer,
+        )
+    )
+    assert api.get(f"/collateral/{collateral}/valuation-list", officer).json()["items"][0]["value"] == "310000.00"
+    kinds = [event["event_type"] for event in ok(api.get(f"/applications/{app}/events", officer))["items"]]
+    assert "EV-03" in kinds  # the six elements of the application are on file
+    deadlines = ok(api.get(f"/applications/{app}/deadlines", officer))
+    assert "DL-01" in [row["deadline_rule_id"] for row in deadlines["legal"]]  # the Loan Estimate deadline
+
+    # The valuation is relied on, and its copy goes to the applicant with the notice N-03.
+    ok(api.post(f"/valuations/{valuation}/rely-on", {}, officer))
+    notice_body = {"recipient_party_id": party, "method": "in_person"}
+    ok(api.post(f"/applications/{app}/notices/N-03/send", {**notice_body, "valuation_id": valuation}, officer))
+
+    # ------------------------------------------------------------------------------------------------
+    # Stage 3. The Loan Estimate goes out. The applicant receives it and says that they want to proceed.
+    # ------------------------------------------------------------------------------------------------
+    loan_estimate = ok(api.post(f"/applications/{app}/notices/N-08-LE/send", notice_body, officer))
+    ok(api.post(f"/communications/{loan_estimate['communication_ids'][0]}/receipt", {"received_on": day_one}, officer))
+    intent = ok(
+        api.post(f"/applications/{app}/intent-to-proceed", {"method": "in_person", "who": "Rowan Example"}, officer)
+    )
+    assert intent["status"] == "received"
+
+    # ------------------------------------------------------------------------------------------------
+    # Stage 4. The application is complete. The decision comes from a user with authority.
+    # ------------------------------------------------------------------------------------------------
+    blocked = ok(api.get(f"/applications/{app}/gates/G-03", officer))
+    assert blocked["passed"] is False
+    assert "G03_STATUS" in codes(blocked["blockers"])  # the application is not complete yet
+    complete = ok(api.post(f"/applications/{app}/complete", {}, officer))
+    assert complete["status"] == "underwriting"
+    # Each flag of the conditions before the decision: the lending limit check (DL-34) is done by the lender.
+    ok(api.post(f"/applications/{app}/conditions", {"condition": "lending_limit_checked"}, officer))
+    gate = ok(api.get(f"/applications/{app}/gates/G-03", officer))
+    assert gate["passed"] is True, gate["blockers"]
+
+    ok(
+        api.post(
+            f"/applications/{app}/underwriting/standards",
+            {"standards": [{"standard": "ltv", "measured": "80", "threshold": "90", "met": True}]},
+            underwriter,
+        )
+    )
+    decided = ok(
+        api.post(
+            f"/applications/{app}/decision",
+            {"decision": "approve", "risk_rating": 4, "approved_terms": {request: TERMS}},
+            approver,
+        )
+    )
+    assert decided["status"] == "approved"
+    decision = ok(api.get(f"/applications/{app}/decision", officer))
+    assert decision["decision"] == "approve"
+    assert decision["decided_by"] == [approver]
+    assert decision["reasons"] == []  # an approval has no adverse reasons, so no second user confirms any
+    # The notice of action (N-01) needs the parameter `institution_address`. The reference data has no value
+    # for it and one administrator can not approve a change of a parameter alone (IC-7). See the issue file.
+    notice = api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, approver)
+    assert notice.status_code in (200, 403), notice.text
+    if notice.status_code == 403:
+        assert notice.json()["error"]["code"] == "control"
+    accepted = ok(api.post(f"/applications/{app}/commitment/accept", {}, officer))
+    assert accepted["status"] == "closing_prep"
+
+    # ------------------------------------------------------------------------------------------------
+    # Stage 5. The closer records the executed terms. The Closing Disclosure goes out. Gate G-05 names each
+    # blocker; the test satisfies each one and moves the clock past each waiting period.
+    # ------------------------------------------------------------------------------------------------
+    ok(api.post(f"/credit-requests/{request}/executed-terms", {"terms": TERMS}, closer))
+    closing_disclosure = ok(api.post(f"/applications/{app}/notices/N-08-CD/send", notice_body, officer))
+    ok(
+        api.post(
+            f"/communications/{closing_disclosure['communication_ids'][0]}/receipt",
+            {"received_on": day_one},
+            officer,
+        )
+    )
+
+    satisfied: list[str] = []
+    for _ in range(10):
+        closing = ok(api.get(f"/applications/{app}/closing", officer))
+        if closing["passed"]:
+            break
+        assert closing["blockers"], "gate G-05 is not passed and names no blocker"
+        for blocker in closing["blockers"]:
+            code = blocker["code"]
+            satisfied.append(code)
+            if code == "G05_INDETERMINATE_DETERMINATION":
+                # AR-14 can not be decided: nothing derives `gross_cash_farm_income` (see the issue file). A
+                # second user approves an override of the determination.
+                assert blocker["spec_id"] == "AR-14", blocker
+                found = {d["rule_id"]: d for d in ok(api.get(f"/applications/{app}/determinations", officer))["items"]}
+                override = ok(
+                    api.post(
+                        f"/determinations/{found['AR-14']['determination_id']}/override",
+                        {"outcome": "ybs", "reason": "The applicant has no farm income, so the small flag is true."},
+                        officer,
+                    )
+                )
+                ok(api.post(f"/overrides/{override['override_id']}/approve", {}, approver))
+            elif code == "DL-25_NOT_MET":
+                ok(api.post(f"/applications/{app}/notices/N-05/send", notice_body, officer))
+            elif code == "DL-26_NOT_MET":
+                ok(api.post(f"/applications/{app}/conditions", {"condition": "flood_determination_completed"}, officer))
+            elif code == "G05_BEFORE_EARLIEST_CONSUMMATION_DATE":
+                earliest = ok(api.get(f"/applications/{app}/deadlines", officer))["earliest_consummation"]["date"]
+                ok(api.post("/clock", {"now": f"{earliest}T09:00:00-06:00"}, admin))
+            else:
+                pytest.fail(f"the test has no act for the blocker {code}: {blocker['text']}")
+    else:
+        pytest.fail(f"gate G-05 still has blockers: {closing['blockers']}")
+    assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" in satisfied  # the clock moved past a waiting period
+
+    # ------------------------------------------------------------------------------------------------
+    # Stage 6. Gate G-05 has no blocker. The closer consummates. Two users disburse. The loan is booked.
+    # ------------------------------------------------------------------------------------------------
+    today = ok(api.get("/about"))["now"][:10]
+    consummated = ok(api.post(f"/applications/{app}/consummate", {"consummation_date": today}, closer))
+    assert consummated["status"] == "consummated"
+    loan = consummated["loan_ids"][0]
+    authorized = ok(
+        api.post(
+            f"/applications/{app}/disbursements",
+            {"loan_id": loan, "amount": "250000.00", "payee": "Example Title Co", "payee_verification": "call-back"},
+            authorizer,
+        )
+    )
+    # Gate G-06 runs at the release. `disbursements.list` shows its blockers: satisfy each one.
+    link = ok(api.get(f"/applications/{app}", officer))["credit_requests"][0]["collateral"][0]["collateral_link_id"]
+    for _ in range(5):
+        listed = ok(api.get(f"/applications/{app}/disbursements", releaser))["items"]
+        assert [item["state"] for item in listed] == ["authorized"]
+        if not listed[0]["blockers"]:
+            break
+        for blocker in listed[0]["blockers"]:
+            if blocker["code"] == "G06_LIEN_POSITION_NOT_CONFIRMED":
+                record("collateral_link", link, {"lien_position_confirmed": "true"}, source="staff_observed")
+            elif blocker["code"] == "G06_HAZARD_INSURANCE_MISSING":
+                entity_child(
+                    "collateral",
+                    collateral,
+                    "insurance_policy",
+                    {
+                        "coverage_type": "hazard",
+                        "carrier": "Example Mutual",
+                        "policy_number": "HZ-0001",
+                        "building_coverage": "300000.00",
+                        "effective_date": today,
+                        "expiry_date": "2028-03-09",
+                        "mortgagee_clause": "The institution, its successors and assigns",
+                    },
+                    source="document",
+                )
+            else:
+                pytest.fail(f"the test has no act for the blocker {blocker['code']}: {blocker['text']}")
+    else:
+        pytest.fail(f"gate G-06 still has blockers: {listed[0]['blockers']}")
+    released = ok(api.post(f"/disbursements/{authorized['disbursement_id']}/release", {}, releaser))
+    assert released["status"] == "funded"
+    booked = ok(api.post(f"/loans/{loan}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, officer))
+    assert booked["status"] == "booked"
+
+    # ------------------------------------------------------------------------------------------------
+    # Stage 7. The application is booked. The snapshot is stored. The event log has the path in order.
+    # ------------------------------------------------------------------------------------------------
+    assert ok(api.get(f"/applications/{app}", officer))["status"] == "booked"
+    snapshot = ok(api.get(f"/loans/{loan}/snapshot", officer))
+    assert snapshot["content"]["terms"][request]["booked"]["rate"] == "6.500"
+    assert snapshot["content"]["terms"][request]["approved"]["amount"] == "250000.00"
+    events = ok(api.get(f"/applications/{app}/events", officer))["items"]
+    chronological = [event["event_type"] for event in reversed(events)]
+    path = [
+        "EV-01",  # the application is received
+        "EV-03",  # the sixth TRID element
+        "EV-08",  # the valuation is complete
+        "EV-05",  # the Loan Estimate is sent
+        "EV-06",  # the applicant wants to proceed
+        "EV-04",  # the application is complete
+        "EV-10",  # the credit decision
+        "notice_sent:N-08-CD",  # the Closing Disclosure
+        "EV-14",  # the applicant received the Closing Disclosure
+        "EV-16",  # consummation
+        "EV-17",  # the funds go out
+        "EV-18",  # the loan is booked
+    ]
+    remaining = iter(chronological)
+    for wanted in path:
+        assert any(kind == wanted for kind in remaining), f"{wanted} is missing or out of order in {chronological}"
+
+
+@pytest.mark.operation(
+    "system.about", "system.operations", "applications.create", "applications.add_party", "deadlines.list"
+)
+def test_the_example_client_works_over_the_api(api, user_with):
+    """`examples/headless_client.py` runs its first steps against the API. No server starts."""
+
+    def send(method, url, headers, body):
+        response = api.client.request(method, url, headers=headers, content=body)
+        return response.status_code, response.content
+
+    client = LosClient("http://testserver", user_with("loan_officer"), send=send)
+    lines = first_steps(client)
+    assert [line.split(":")[0] for line in lines] == [
+        "system.about",
+        "system.operations",
+        "applications.create",
+        "applications.add_party",
+        "deadlines.list",
+    ]
+    assert all(": 200 " in line for line in lines), lines
+    assert "is received" in lines[2]
