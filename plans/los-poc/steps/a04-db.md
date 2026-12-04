@@ -15,9 +15,9 @@ touches:
   - tests/conftest.py
 lane: none
 gate: python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: python3 scripts/dev.py check (188 passed)"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:44:32Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Build the database layer: connection, schema, fact table and generated views
