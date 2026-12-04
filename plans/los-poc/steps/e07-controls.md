@@ -1,6 +1,6 @@
 ---
 id: e07-controls
-status: pending
+status: done
 depends_on: [e03-acceptance-trid, e04-acceptance-coverage, e05-acceptance-fca, e06-acceptance-capital-flood-hmda]
 touches:
   - tests/controls/*
@@ -37,9 +37,9 @@ touches:
   - docs/spec/issues/e07-controls-*.md
 lane: integration
 gate: python3 scripts/dev.py test tests/controls && python3 scripts/trace.py require IC-1 IC-2 IC-3 IC-4 IC-5 IC-6 IC-7 && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T23:15:50Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the tests of the seven internal controls
