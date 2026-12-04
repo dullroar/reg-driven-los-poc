@@ -62,7 +62,8 @@ One applicability rule of specification section 5: a pure function and its tests
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say if the batch draft passed as it was, was repaired, or was replaced.
+Gate (`python3 scripts/dev.py check && python3 scripts/trace.py require AR-06 && python3 scripts/check_rule_reads.py ...`): passed on 2026-12-04, 313 tests.
+The batch draft was repaired: one line was too long. The issue file `b06-ar06-reg-b-notice-regime-mixed-application.md` was added. No borrower party gives `indeterminate`.
 
 ## Resume notes
 
