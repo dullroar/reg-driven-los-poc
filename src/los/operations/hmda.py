@@ -1,0 +1,89 @@
+"""HMDA operations: the register of a quarter, the documented exclusions and the lock (gate G-08).
+
+Part I section E, requirements 080 and 081. The rows hold monitoring values, so the roles of the user go to the
+builder, which refuses a user without the role compliance.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
+from los.reports import hmda
+from los.workflow.gates.g08 import lock_quarter, register_lock_gate
+
+
+def _stored(call: Call, quarter: str) -> list[Any]:
+    # read model
+    return call.rt.conn.execute(
+        'SELECT credit_request_id, "row", validated, problems FROM hmda_register_row WHERE quarter = ?'
+        " ORDER BY credit_request_id",
+        (quarter,),
+    ).fetchall()
+
+
+@operation(
+    "hmda.quarter",
+    "GET",
+    "/reports/hmda/{quarter}",
+    summary="Build the register rows of a quarter",
+    roles=("compliance",),
+)
+def hmda_quarter(call: Call) -> dict:
+    """Result: `{"quarter", "locked": bool, "rows": [register row], "problems": [{"credit_request_id",
+    "problems": [text]}]}`. An open quarter is built again and stored. A locked quarter is not built: the stored
+    rows are returned. 422 `invalid_fact` for a text that is not a quarter such as `2027Q1`."""
+    quarter = call.path["quarter"]
+    locked = hmda.is_locked(call.rt, quarter)
+    if locked:
+        hmda.quarter_bounds(quarter)
+        rows = [json.loads(item["row"]) for item in _stored(call, quarter)]
+    else:
+        rows = hmda.build_quarter(call.rt, quarter, by=call.user["user_id"], user_roles=call.user["roles"])
+    problems = [
+        {"credit_request_id": item["credit_request_id"], "problems": json.loads(item["problems"])}
+        for item in _stored(call, quarter)
+        if not item["validated"]
+    ]
+    return {"quarter": quarter, "locked": locked, "rows": rows, "problems": problems}
+
+
+@operation(
+    "hmda.document_exclusion",
+    "POST",
+    "/reports/hmda/{quarter}/exclusions",
+    summary="Document why a credit request is not on the register",
+    roles=("compliance",),
+    body={"credit_request_id": "Id", "reason": "Text"},
+)
+def document_exclusion(call: Call) -> dict:
+    """Result: `{"ok": true, "credit_request_id"}`. 404 for an unknown credit request. 403 `control` for an empty
+    reason."""
+    credit_request_id = call.body["credit_request_id"]
+    # read model
+    if call.rt.conn.execute("SELECT 1 FROM credit_request WHERE id = ?", (credit_request_id,)).fetchone() is None:
+        raise NotFound(f"there is no credit request {credit_request_id}")
+    hmda.document_exclusion(call.rt, credit_request_id, call.body["reason"], by=call.user["user_id"])
+    return {"ok": True, "credit_request_id": credit_request_id}
+
+
+@operation(
+    "hmda.lock",
+    "POST",
+    "/reports/hmda/{quarter}/lock",
+    summary="Lock the register of a quarter (gate G-08)",
+    roles=("compliance",),
+    body={},
+)
+def hmda_lock(call: Call) -> dict:
+    """Result: `{"ok": true, "quarter", "locked": true}`. 409 `gate_blocked` with the `blockers` of G-08 (a final
+    action with no valid row or exclusion, a quarter that is locked already, a text that is not a quarter)."""
+    quarter = call.path["quarter"]
+    if not quarter:
+        raise BadRequest("send a quarter")
+    result = register_lock_gate(call.rt, "", quarter=quarter)
+    if not result.passed:
+        raise GateBlocked(result)
+    lock_quarter(call.rt, quarter, by=call.user["user_id"])
+    return {"ok": True, "quarter": quarter, "locked": True}
