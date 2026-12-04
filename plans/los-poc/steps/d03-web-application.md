@@ -12,9 +12,9 @@ touches:
   - docs/spec/issues/d03-web-application-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_applications.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:12:43Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the application screens: intake, parties, credit requests, collateral, pricing
