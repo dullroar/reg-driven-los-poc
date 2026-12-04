@@ -1,6 +1,6 @@
 ---
 id: a06a-loader-expected
-status: pending
+status: done
 depends_on: [a06-loader]
 touches:
   - src/los/db/loader.py
@@ -9,7 +9,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/db/test_loader.py && python3 scripts/dev.py check
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate (test tests/db/test_loader.py, then check): 12 loader tests passed, 1591 tests passed in check, 2026-12-04"
 ---
 
 # The loader skips `expected.csv` in a scenario folder

@@ -39,6 +39,7 @@ from los.types import UNKNOWN, decode
 
 SEED_USER = "seed"
 USERS_FILE = "users.csv"
+EXPECTED_FILE = "expected.csv"
 _USER_COLUMNS = ["user_id", "display_name", "roles"]
 _OPTIONS = ("_source", "_as_of_date", "_verification_status")
 ROLES = (
@@ -210,7 +211,7 @@ def load_seed(conn: sqlite3.Connection, catalog: Catalog, store: FactStore, seed
             users_file = folder / USERS_FILE
             if users_file.exists():
                 users += _load_users(conn, users_file)
-            known = {p.stem: p for p in folder.glob("*.csv") if p.name != USERS_FILE}
+            known = {p.stem: p for p in folder.glob("*.csv") if p.name not in (USERS_FILE, EXPECTED_FILE)}
             for name in known:
                 if name not in order:
                     raise LoadError(f"{known[name].name}: '{name}' is not an entity of the catalog")
