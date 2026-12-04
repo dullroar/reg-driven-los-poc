@@ -1,6 +1,6 @@
 ---
 id: c12-gates-decision
-status: pending
+status: done
 depends_on: [c08-decision, c09-notices-core, c04-deadlines-engine]
 touches:
   - src/los/workflow/gates/__init__.py
@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/c12-gates-decision-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require G-01 G-02 G-03 G-04 058
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:14:42Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the gate frame and the gates before fees, verification, decision and adverse action
@@ -55,7 +55,17 @@ A gate is a hard stop before an act. It returns the list of what blocks the act,
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require G-01 G-02 G-03 G-04 058`. Result: 1301 tests passed; all 5 IDs have markers. Date: 2026-12-04.
+
+Interface: `los.workflow.gates` has `Blocker`, `GateResult`, `gate`, `GATES`, `check(rt, gate_id, application_id, **context)`, `determination_blockers`, `condition_blocker`. `los.workflow.fees.impose_fee(rt, credit_request_id, fee_type, amount, *, by, payee_party_id=None)`.
+
+Blocker codes:
+- G-01: `G01_REQUEST_NOT_IN_APPLICATION`, `G01_NO_LOAN_ESTIMATE_RECEIPT`, `G01_NO_INTENT_TO_PROCEED`, and `AR-04_MISSING` / `AR-04_INDETERMINATE`.
+- G-02: `G02_NO_LOAN_ESTIMATE`.
+- G-03: `G03_STATUS`, `G03_AR10_INELIGIBLE`, `G03_AR11_PROHIBITED_SPECULATION`, `G03_AR11_PORTFOLIO_CAP_EXCEEDED`, `G03_AR12_NO_RECORD`, `G03_AR15_NOT_WITHIN_LIMIT`, `G03_IDENTITY_NOT_VERIFIED`, `G03_ALERT_NOT_DISPOSITIONED`, `G03_VALUATION_MISSING`, `G03_VALUATION_CREDENTIAL`, `G03_INTERIOR_INSPECTION`, and `<rule>_MISSING` / `<rule>_INDETERMINATE` for AR-10, AR-11, AR-12, AR-15, AR-13.
+- G-04: `G04_DECISION_UNKNOWN`, `G04_NO_REASONS`, `G04_REASON_NOT_IN_CODE_SET`, `G04_REASONS_NOT_REVIEWED`, `G04_REVIEWER_IS_DECIDER`, `G04_CONSUMER_REPORT_CONTENT`, `G04_REVIEW_RIGHTS_MISSING`.
+
+The fixture `drt` of `tests/workflow/test_decision.py` now inserts the AR-10, AR-11, AR-12 and AR-15 determinations, a verified identity and alert status `none`. One new test shows that G-03 blocks a decision. Issue file: `docs/spec/issues/c12-gates-decision-reasons-reviewed-by.md` (the fact `reasons_reviewed_by`).
 
 ## Resume notes
 

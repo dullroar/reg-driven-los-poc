@@ -45,6 +45,15 @@ def _fact(rt, entity, entity_id, attribute, value, by="setup", source="applicant
     rt.store.set(entity, entity_id, attribute, value, source=source, collected_by=by)
 
 
+def _determine(rt, rule_id, subject_id, outcome, **details):
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, missing_facts,"
+        " facts_read, params_read, outcomes_read, rationale, cites, evaluated_at)"
+        " VALUES (?, '1', 'x', ?, ?, ?, '[]', '{}', '{}', '{}', '', '[]', ?)",
+        (rule_id, subject_id, outcome, json.dumps(details), rt.clock.now().isoformat()),
+    )
+
+
 @pytest.fixture
 def drt(rt):
     """A runtime with four users and an application in underwriting with one credit request of 400,000."""
@@ -67,6 +76,14 @@ def drt(rt):
     _fact(rt, "pricing_terms", "PT1", "note_rate", Decimal("5.250"))
     _fact(rt, "pricing_terms", "PT1", "accrual_basis", "actual_365")
     _fact(rt, "application", APP, "status", "underwriting", source="system_derived")
+    # what the decision gate G-03 reads
+    _determine(rt, "AR-10", APP, "farmer_rancher_aquatic")
+    _determine(rt, "AR-11", APP, "full_time")
+    _determine(rt, "AR-12", APP, "in_territory", record_on_file=True)
+    _determine(rt, "AR-15", APP, "within_limit")
+    _fact(rt, "application_party", "AP1", "liability", "primary")
+    _fact(rt, "party", "P1", "identity_verification", {"method": "id", "result": "verified"})
+    _fact(rt, "party", "P1", "alert_status", "none")
     return rt
 
 
@@ -93,6 +110,15 @@ def test_approval_inside_the_authority(drt):
     approved = drt.conn.execute("SELECT * FROM term_set WHERE credit_request_id = ?", (REQUEST,)).fetchall()
     assert [(r["stage"], r["amount"], r["rate"]) for r in approved] == [("approved", "400000.00", "5.250")]
     assert drt.store.get("credit_request", REQUEST, "approved_amount").value == Decimal("400000.00")
+
+
+@pytest.mark.spec("G-03")
+def test_a_decision_that_gate_g03_blocks_is_refused_with_the_blocker_text(drt):
+    drt.conn.execute("UPDATE determination SET superseded_at = 'x' WHERE rule_id = 'AR-10'")
+    with pytest.raises(ControlError, match="G-03 blocks"):
+        _approve(drt)
+    assert status_of(drt, APP) == "underwriting"
+    assert drt.conn.execute("SELECT count(*) FROM credit_decision").fetchone()[0] == 0
 
 
 def test_over_the_exposure_limit_is_refused(drt):
@@ -183,6 +209,7 @@ def test_decider_entered_the_income_is_refused_then_allowed_with_a_compensating_
 def test_decider_ordered_the_valuation_is_refused(drt):
     _row(drt, "collateral", "COL1")
     _row(drt, "collateral_link", "CL1", credit_request_id=REQUEST, collateral_id="COL1")
+    _determine(drt, "AR-13", "CL1", "not_real_estate")  # G-03 reads one AR-13 outcome for each link
     _row(drt, "valuation", "V1", collateral_id="COL1")
     _fact(drt, "valuation", "V1", "value", Decimal("500000.00"), by="u-appr1")
     with pytest.raises(ControlError):
@@ -357,12 +384,8 @@ def test_gate_g03_blocks_when_it_is_registered(drt, monkeypatch):
 
 
 def test_exposure_uses_the_larger_borrower_total_of_ar15(drt):
-    drt.conn.execute(
-        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, missing_facts,"
-        " facts_read, params_read, outcomes_read, rationale, cites, evaluated_at)"
-        " VALUES ('AR-15', '1', 'application', ?, 'within_limit', ?, '[]', '{}', '{}', '{}', '', '[]', ?)",
-        (APP, json.dumps({"borrower_total": "5000000.00"}), drt.clock.now().isoformat()),
-    )
+    drt.conn.execute("UPDATE determination SET superseded_at = 'x' WHERE rule_id = 'AR-15'")
+    _determine(drt, "AR-15", APP, "within_limit", borrower_total="5000000.00")
     with pytest.raises(ControlError):
         _approve(drt, by="u-appr1")  # the limit of this approver is 3,000,000
     assert _approve(drt, by="u-appr2")
