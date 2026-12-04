@@ -1,6 +1,6 @@
 ---
 id: b17-ar17-fcra-adverse-action
-status: pending
+status: done
 depends_on: [b00-wave-rules]
 touches:
   - src/los/rules/ar17_fcra_adverse_action.py
@@ -13,9 +13,9 @@ gate: python3 scripts/dev.py check && python3 scripts/trace.py require AR-17 && 
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/rules.json --step b17-ar17-fcra-adverse-action && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: script cli-default
+claimed_at: "2026-12-04T17:56:06Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # AR-17: FCRA adverse action content
