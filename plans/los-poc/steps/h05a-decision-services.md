@@ -14,9 +14,9 @@ touches:
   - docs/spec/issues/h05a-decision-services-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/services/test_underwriting.py tests/services/test_decision_h05a.py tests/services/test_decision.py tests/workflow && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: "Gate passed 2026-12-04: targeted tests 225 passed; dev.py check 1538 passed. Functions for step h05: underwriting.record_standards(rt, application_id, standards, *, by) -> None; underwriting.get(rt, application_id) -> dict; underwriting.add_exception(rt, application_id, *, standard, compensating_factors, by) -> str; decision.confirm_reasons(rt, decision_id, *, by) -> None; decision.request_compensating_control(rt, application_id, pair, *, reason, first_users, second_user, by) -> str; decision.approve_compensating_control(rt, request_id, *, by) -> str. Errors: FactError for underwriting and confirm_reasons input; ControlError for G-04 and IC-2."
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T20:11:49Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the four service functions that the decision operations need
