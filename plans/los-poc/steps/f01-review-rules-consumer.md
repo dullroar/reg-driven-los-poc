@@ -50,7 +50,11 @@ Area: AR-01 to AR-09, AR-17, AR-18 and the calculations. A reviewer of another m
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Give the count of findings by verdict.
+- 2026-12-04. Gate passed. `python3 scripts/check_review.py rules-consumer && python3 scripts/dev.py check`. The review check returned `ok`. Lint and format checks passed. All 1713 tests passed. The test check used the locked dependencies and the existing cache in offline mode.
+- The batch produced no draft (`max_tokens`). The direct review found 8 confirmed findings, 0 rejected findings and 3 specification issues. The 13 new regression cases failed before the repairs. All 81 focused tests passed after the repairs.
+- AR-01 requires a conclusion, reasons and analyst ID for mixed allocations. AR-03 and AR-06 keep their existing outcomes. The APOR lookup compares terms in months. The spread keeps its precision. Cost allocation keeps cents exact without assigning a negative share of a positive cost.
+- The three open issues cover shared EIR costs, report use by decision and pricing version, and the DL-30 timing and closing gate.
+- The separate context check reports existing `plans.graph.shared-lane` and `plans.graph.touch-overlap` errors for the review steps. The separate issue check reports two existing errors in `e02-seed-agricultural-loader-rejects-expected-csv.md`. The three new issue files passed their own validation. This step did not change those existing files or checks.
 
 ## Resume notes
 

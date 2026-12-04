@@ -1,0 +1,22 @@
+---
+id: f01-review-rules-consumer-eir-shared-costs
+spec_ids: [AR-09, '093']
+kind: gap
+status: open
+---
+
+## What the specification says
+
+AR-09 requires a documented method to allocate stock and charges among loans that close together. The OI-06 decision uses the loan principals as weights for shared costs.
+
+## The problem
+
+Section 3.7 puts each fee and stock purchase on one credit request. It does not identify a shared cost or the requests that share it. Requests on one application do not necessarily close together. The AR-09 allocation method alone cannot tell the pricing service which amounts to share.
+
+## What this step did
+
+The calculation still reads the amounts recorded on each request. Do not infer a shared cost from an application ID or from equal charge amounts. The allocation helper now splits small amounts without a negative share.
+
+## Proposed change to the specification
+
+Define how to record the closing group, the costs shared by the group, and the source of the per-loan allocation. Require the per-loan shares to sum to the original cost. Require a test with two loans that close together and a third request that closes separately.

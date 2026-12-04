@@ -1,0 +1,12 @@
+finding	verdict	action
+R1	confirmed	Require a complete named analysis for mixed allocations. Tests in tests/rules/test_ar01.py cover missing analysis, reasons and analyst.
+R2	confirmed	Apply regime A before testing undecided requests. test_consumer_request_governs_with_an_undecided_request covers both orders.
+R3	confirmed	Apply regime B when a known revenue meets the breakpoint. test_one_known_revenue_below_breakpoint_gives_regime_b covers both orders.
+R4	confirmed	Return indeterminate when AR-03 needs a borrower and none is on file. test_consumer_purpose_without_a_borrower_is_indeterminate tests a guarantor-only case.
+R5	confirmed	Exclude fees that the borrower does not pay from the EIR. test_non_borrower_creditor_fee_does_not_raise_eir covers seller and lender fees.
+R6	confirmed	Keep the full difference between APR and APOR for HPML. test_spread_just_below_hpml_threshold_does_not_round_up tests the boundary.
+R7	confirmed	Measure the distance to each APOR term in months. test_apor_compares_the_actual_term_before_breaking_ties tests a false tie.
+R8	confirmed	Allocate any remaining cent by fractional remainder. test_allocate_does_not_create_a_negative_share_to_balance_rounding tests a two-cent charge.
+R9	spec-issue	docs/spec/issues/f01-review-rules-consumer-eir-shared-costs.md
+R10	spec-issue	docs/spec/issues/f01-review-rules-consumer-report-use.md
+R11	spec-issue	docs/spec/issues/f01-review-rules-consumer-risk-pricing-gate.md

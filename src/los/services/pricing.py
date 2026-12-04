@@ -109,7 +109,7 @@ def derive_fee_flags(rt: Runtime, fee_id: str, *, by: str = "system") -> list[Fa
     finance, origination = FEE_FLAGS[category.value]
     payer = facts.get("paid_by")
     if payer is not None and payer.value != BORROWER_PAYER:
-        finance = False
+        finance = origination = False
     values = {"finance_charge": finance, "origination_charge_for_eir": origination}
     return _store_derived(rt, "fee", fee_id, values, by=by)
 
@@ -244,7 +244,7 @@ def _derive_apor(
         return []
     rate_set = terms["rate_set_date"].value
     rate_type = "fixed" if terms["rate_type"].value == "fixed" else "adjustable"
-    years = _closest_term(rt, rate_type, rate_set, (int(request["term_months"].value) + 6) // 12)
+    years = _closest_term(rt, rate_type, rate_set, int(request["term_months"].value))
     if years is None:
         return []
     found = lookup_apor(rt.conn, rate_type, years, rate_set)
@@ -261,8 +261,8 @@ def _derive_apor(
     return _store_derived(rt, "pricing_terms", terms_id, values, by=by)
 
 
-def _closest_term(rt: Runtime, rate_type: str, rate_set: Any, wanted: int) -> int | None:
-    """The table term nearest to the loan term in years. A tie goes to the longer term."""
+def _closest_term(rt: Runtime, rate_type: str, rate_set: Any, term_months: int) -> int | None:
+    """Return the nearest table term in years. Only an exact tie goes to the longer term."""
     rows = rt.conn.execute(
         "SELECT DISTINCT term_years FROM apor WHERE rate_type = ? AND table_date <= ?",
         (rate_type, rate_set.isoformat()),
@@ -270,7 +270,7 @@ def _closest_term(rt: Runtime, rate_type: str, rate_set: Any, wanted: int) -> in
     terms = [row[0] for row in rows]
     if not terms:
         return None
-    return min(terms, key=lambda t: (abs(t - wanted), -t))
+    return min(terms, key=lambda t: (abs(12 * t - term_months), -t))
 
 
 def _derive_eir(

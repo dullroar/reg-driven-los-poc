@@ -36,8 +36,16 @@ def test_personal_family_household_gives_consumer():
     assert primary_purpose(context(("personal_family_household", "5000")), "CR1").outcome == CONSUMER
 
 
-def test_a_60_40_split_goes_to_the_majority():
+def test_a_60_40_split_without_a_named_analysis_is_indeterminate():
     result = primary_purpose(context(("agricultural", "60"), ("personal_family_household", "40")), "CR1")
+    assert result.outcome == INDETERMINATE
+    assert result.missing_facts == ("credit_request:CR1:primary_purpose_analysis",)
+    assert result.details["shares"] == {"agricultural": "0.6", "personal_family_household": "0.4"}
+
+
+def test_a_documented_majority_decides_a_60_40_split():
+    ctx = context(("agricultural", "60"), ("personal_family_household", "40"), analysis=analysis("agricultural"))
+    result = primary_purpose(ctx, "CR1")
     assert result.outcome == AGRICULTURAL
     assert result.details["shares"] == {"agricultural": "0.6", "personal_family_household": "0.4"}
 
@@ -68,4 +76,12 @@ def test_no_allocation_rows_is_indeterminate():
 
 def test_an_analysis_without_a_valid_conclusion_does_not_decide():
     ctx = context(("agricultural", "50"), ("business_commercial", "50"), analysis={"conclusion": "other"})
+    assert primary_purpose(ctx, "CR1").outcome == INDETERMINATE
+
+
+@pytest.mark.parametrize("field", ["reasons", "analyst_user_id"])
+def test_an_analysis_with_no_reasons_or_analyst_does_not_decide(field):
+    record = analysis("consumer")
+    record[field] = " "
+    ctx = context(("agricultural", "60"), ("personal_family_household", "40"), analysis=record)
     assert primary_purpose(ctx, "CR1").outcome == INDETERMINATE

@@ -67,6 +67,10 @@ def test_allocate_adds_up():
     assert shares == [D("33.34"), D("33.33"), D("33.33")]
 
 
+def test_allocate_does_not_create_a_negative_share_to_balance_rounding():
+    assert allocate(D("0.02"), [D("1")] * 4) == [D("0.01"), D("0.01"), D("0.00"), D("0.00")]
+
+
 def test_apor_lookup_and_spread(conn):
     load_reference(conn, REFERENCE_DIR)
     found = lookup_apor(conn, "fixed", 30, date(2027, 3, 1))
@@ -79,6 +83,11 @@ def test_apor_lookup_and_spread(conn):
 def test_apor_lookup_before_first_table_is_none(conn):
     load_reference(conn, REFERENCE_DIR)
     assert lookup_apor(conn, "fixed", 30, date(2027, 1, 1)) is None
+
+
+@pytest.mark.spec("AR-05")
+def test_spread_just_below_hpml_threshold_does_not_round_up():
+    assert rate_spread(D("8.050"), D("6.5504")) == D("1.4996")
 
 
 def test_ltv():

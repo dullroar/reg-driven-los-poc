@@ -9,7 +9,7 @@ Subject: a credit request. Reads: the AR-01 outcome of the same credit request, 
 applicant and borrower of the application.
 """
 
-from los.rules.base import INDETERMINATE, Result, RuleContext, rule
+from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
 from los.spec import implements
 
 EXEMPT_PURPOSE = "exempt_business_or_agricultural_purpose"
@@ -38,7 +38,9 @@ def reg_z_coverage(ctx: RuleContext, credit_request_id: str) -> Result:
         if ctx.fact("application_party", link_id, "role") in BORROWER_ROLES:
             party_id = ctx.parent("application_party", link_id, "party")
             borrower_kinds.append(ctx.fact("party", party_id, "party_kind"))
-    if borrower_kinds and all(kind == "legal_entity" for kind in borrower_kinds):
+    if not borrower_kinds:
+        raise MissingFact("application", application_id, "application_party")
+    if all(kind == "legal_entity" for kind in borrower_kinds):
         return Result(
             EXEMPT_NOT_NATURAL_PERSON,
             rationale="No borrower is a natural person, so Regulation Z does not apply.",
