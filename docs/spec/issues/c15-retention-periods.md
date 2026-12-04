@@ -1,27 +1,31 @@
-# c15-retention: retention periods that the table and the institution answer disagree on
+---
+id: c15-retention-periods
+spec_ids: ["082", "RR-1", "RR-2", "OI-14", "9"]
+kind: unclear
+status: applied
+---
+## What the specification says
 
-## Question 1: default period for application records
+Section 9 gives 25 months (consumer) and 12 months (business) as minimum periods. The institution answer OI-14 adds "a system default of 7 years" for application and decision records. Section 9 gives "life of loan plus institution policy [P]" for appraisal records.
 
-Section 9 of the specification gives 25 months (consumer) and 12 months (business) as minimum periods.
-Institution answer OI-14 adds "a system default of 7 years" for application and decision records.
+## The problem
 
-Reading that was built: the minimum periods of the table. The step tests name them. The 7-year default is not
-applied. Counsel must say if the default replaces the minimum.
+1. It is not clear whether the 7-year default replaces the minimum periods.
+2. OI-14 says "life of loan plus 3 years" for appraisal records. The table leaves the period to policy. The parameter `retention_policy_years_after_payoff` has the value 7.
+3. The loan classes (`flood_form`, `flood_notice_receipt`, `appraisal_exemption`, `origination_snapshot`) do not apply when no consummation event (EV-16) exists. The specification is silent on such a record.
+4. The `document` entity has no application attribute.
 
-## Question 2: appraisal records
+## What this step did
 
-OI-14 says "life of loan plus 3 years" for appraisal records. The table of section 9 says "life of loan plus
-institution policy [P]". The parameter `retention_policy_years_after_payoff` has the value 7.
+1. The minimum periods of the table. The 7-year default is not applied.
+2. The parameter (7 years), which is the longer period.
+3. The record keeps its ECOA class only.
+4. The code finds the application of a document from the `evidence_document_ids` of the first event that cites it. A document that no event cites has no application and is kept (no disposal date).
 
-Reading that was built: the parameter (7 years), which is the longer period.
+## Proposed change
 
-## Question 3: records of an application that never became a loan
+State the four readings in section 9.
 
-The loan classes (`flood_form`, `flood_notice_receipt`, `appraisal_exemption`, `origination_snapshot`) do not apply
-when no consummation event (EV-16) exists. The record then keeps its ECOA class only. The specification is silent.
+## Resolution
 
-## Question 4: the document-to-application link
-
-The `document` entity has no application attribute. The code finds the application of a document from the
-`evidence_document_ids` of the first event that cites it. A document that no event cites has no application and is
-kept (no disposal date).
+Applied. Section 9 has a list of the four readings after RR-2. Part III (OI-14) holds the institution answer and says that counsel sets the final periods and must say if the 7-year default replaces the minimum.

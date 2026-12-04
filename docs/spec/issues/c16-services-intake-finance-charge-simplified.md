@@ -2,7 +2,7 @@
 id: c16-services-intake-finance-charge-simplified
 spec_ids: [049, 050, 093]
 kind: improvement
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -26,3 +26,7 @@ The table does not read `fee_type`. A creditor fee that is not a finance charge 
 ## Proposed change to the specification
 
 Add a table of fee types to section 3.7. For each fee type and payee category, give the value of `finance_charge` and of `origination_charge_for_eir`, with the citation. Say who may override a derived flag.
+
+## Resolution
+
+Applied in part. Section 3.7 has the table of the working derivation (by payee category), marked **[U]**, and says that the compliance role may override a derived flag by an approved override. The table is not keyed by `fee_type` and does not cover the cases of § 1026.4 one by one. Counsel must add those cases before real use.

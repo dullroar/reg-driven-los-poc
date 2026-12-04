@@ -2,7 +2,7 @@
 id: a03-institution-institution-facts
 spec_ids: [OI-02, OI-13]
 kind: improvement
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -20,3 +20,7 @@ Both questions depend on facts about the institution. The proof of concept has a
 ## Proposed change to the specification
 
 Add the two working answers to Part III as notes for the proof of concept. State that a counsel and a compliance officer must confirm them. Add the 2027 asset threshold when the CFPB publishes it.
+
+## Resolution
+
+Applied. Part III has the working answers for OI-02 and OI-13 under "Facts about the institution". The note says that the 2027 asset threshold must be added when the CFPB publishes it, and that counsel and a compliance officer must confirm both answers.

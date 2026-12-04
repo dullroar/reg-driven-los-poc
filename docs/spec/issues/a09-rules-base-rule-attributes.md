@@ -2,7 +2,7 @@
 id: a09-rules-base-rule-attributes
 spec_ids: ["3.4", "AR-01", "AR-04", "AR-05", "AR-08", "AR-10", "AR-11", "AR-12", "AR-13", "AR-14", "AR-15", "AR-16", "AR-18", "AR-19", "OI-07"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -35,3 +35,7 @@ A flag that claims an exemption counts as false when absent. This is the more re
 ## Proposed change to the specification
 
 Add these attributes to the tables of section 3 (3.3, 3.4, 3.5, 3.1, 3.2 and 3.7 by entity), with the obligation class and the requirement IDs of the CSV file. Add the code set `party.farming_posture` to section 4.
+
+## Resolution
+
+Applied. New section 3.14 lists the attributes, one row each, with type, class, requirement and rule. It also holds `expected_closing_date` and `lien_position_confirmed`. The code set `party.farming_posture` is in section 4. The rule that an absent exemption flag counts as false is in the intro of 3.14. A list of the attributes by rule was not repeated in the tables of 3.1 to 3.7, to keep one place for them.

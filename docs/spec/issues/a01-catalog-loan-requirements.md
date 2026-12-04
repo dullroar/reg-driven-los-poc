@@ -2,7 +2,7 @@
 id: a01-catalog-loan-requirements
 spec_ids: ["3.13", "183", "184", "186", "189", "191", "192", "193", "194", "198", "201", "202", "206", "209", "211", "212", "213", "214", "215", "216", "218", "221", "223", "224", "225"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -24,3 +24,7 @@ Section 3.13 gives `LOAN` and `DISBURSEMENT` as plain lists of names. It gives n
 ## Proposed change to the specification
 
 Give each name of 3.13 a type, a class and a **Req** cell, in a table like those of 3.1 to 3.12. Add the missing attributes for 186, 189 to 194, 209 and 216 to 225, or say that a report computes them.
+
+## Resolution
+
+Applied. Section 3.13 has a table for `LOAN` and one for `DISBURSEMENT`, with type, class E and requirement. The empty requirement cells of `loan_id`, `consummated_at`, `booked_at` and `purpose_allocation_id` now have 002, 021 and 008. The text lists the requirements that have no attribute (186, 189, 191 to 194, 209, 211 to 216, 218, 221, 223 to 225): a report or a control computes them, or they wait for the data dictionaries of OI-11.

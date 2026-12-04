@@ -1,19 +1,25 @@
-# h05a: a catalog test counts the entities
+---
+id: h05a-decision-services-catalog-test-counts-entities
+spec_ids: ["3.11", "CD-1"]
+kind: improvement
+status: deferred
+---
+## What the specification says
 
-## Problem
+Section 3.11 needs three new entities for the decision services.
 
-The step adds three entities in `data/reference/entities.d/h05a-decision-services.csv`. This is what the step asks for.
-The test `tests/test_catalog.py::test_real_catalog_loads` checks `len(catalog.entities()) == 27`. It now finds 30.
-The gate command `python3 scripts/dev.py check` runs this test, so the gate fails.
-The file `tests/test_catalog.py` is not in `touches` of the step.
+## The problem
 
-All other work of the step is done. The three test files pass, and 1537 other tests pass.
+The test `tests/test_catalog.py::test_real_catalog_loads` checks `len(catalog.entities()) == 27`. With the three new entities it finds 30, so the gate of step h05a fails. The test is not in `touches` of the step.
 
-## Need
+## What this step did
 
-Change the number 27 to 30 in `tests/test_catalog.py` line 30. Either add the file to `touches` of the step, or
-make the test count the rows of `entities.csv` only, so that a step that adds `entities.d/` rows does not break it.
+The test was not changed. The step stopped as blocked.
 
-## Choice made
+## Proposed change
 
-The test is not changed. The step stops as blocked. A change to the test outside `touches` fails the step.
+Change the number to 30, or make the test count only the rows of `entities.csv`, in a step that lists the test in `touches`.
+
+## Resolution
+
+Deferred. This is a test change, not a specification change. An operator or a later step must make it.

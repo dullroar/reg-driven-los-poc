@@ -2,7 +2,7 @@
 id: c09-notices-core-creditor-address-and-receipt-event
 spec_ids: [N-01, N-R3, DL-19]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -23,3 +23,7 @@ N-01 must show the creditor name and address. N-01 has the event EV-11 "Notice o
 ## Proposed change to the specification
 
 Add the institution address to the institution parameters. Split EV-11 into a send event and a receipt event, or say that two EV-11 events can exist. Define "consumer" for N-R3 in terms of a party attribute.
+
+## Resolution
+
+Applied. `institution_address` is in section 1.1. Section 6.2 says that two EV-11 events can exist (send and receipt) and that DL-19 reads the ones with `received_at`. N-R3 now defines a consumer as a natural person (`party_kind` is `individual` or not on file). The reference data still lacks the parameter: see `c20-spec-revision-1-institution-address-parameter`.

@@ -2,7 +2,7 @@
 id: c10-notices-rest-n08-content-deferred
 spec_ids: [N-08]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -27,3 +27,7 @@ Each form is a plain summary sheet. Its first line is: `Summary for the demonstr
 ## Proposed change to the specification
 
 List the required content items of §§ 1026.37 and 1026.38 that the product must print, or state that the product only produces a summary sheet.
+
+## Resolution
+
+Applied, by the second option. Section 8 says that the proof of concept prints a summary sheet only and lists what the sheet shows and what is not built. The regulatory content of §§ 1026.37 and 1026.38 stays **[U]**. A product for real use needs that list; the operator must decide when to build it.

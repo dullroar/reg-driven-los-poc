@@ -2,7 +2,7 @@
 id: a08-calendars-observed-holiday-definition
 spec_ids: [CAL-1, CAL-2, CAL-3]
 kind: improvement
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -21,3 +21,7 @@ The holiday file has two dates for each holiday: the legal date and the observed
 ## Proposed change to the specification
 
 Add this sentence to section 7.1: "A legal holiday that falls on a weekend is observed on the nearest weekday. The observed day is closed for BD-G. It is not a holiday for BD-P: BD-P excludes only Sundays and the legal holiday dates themselves."
+
+## Resolution
+
+Applied. Section 7.1 has the sentence, with the example of Christmas Day 2027 and the BD-G definition adopted for OI-04.

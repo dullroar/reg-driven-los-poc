@@ -2,7 +2,7 @@
 id: c10-notices-rest-n07-model-clause-compare
 spec_ids: [N-07]
 kind: gap
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -19,3 +19,11 @@ The template `N-07.txt.j2` is the best reading. The data function stops with a `
 ## Action needed
 
 A person must compare the template with the model clause of 12 CFR Part 614 Subpart S Appendix A. Change the template where the wording or the content differs.
+
+## Proposed change
+
+None to the specification. The check is a task for a person.
+
+## Resolution
+
+Deferred. The compliance officer (or counsel) must compare the template `N-07.txt.j2` with the model clause of 12 CFR Part 614 Subpart S Appendix A. This project cannot do it: no text of the clause was read. Section 8 now says that the template follows the clause in substance only and that a person must compare it.

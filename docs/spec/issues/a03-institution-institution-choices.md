@@ -2,7 +2,7 @@
 id: a03-institution-institution-choices
 spec_ids: [OI-03a, OI-03b, OI-03c, OI-03d, OI-06, OI-09, OI-10, OI-11, OI-14]
 kind: improvement
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -22,3 +22,7 @@ The regulations give no number for several of them. The proof of concept needs a
 ## Proposed change to the specification
 
 Add each working value to Part III as a note for the proof of concept. State that a counsel and a compliance officer must set the final values. For OI-03d and OI-14, ask counsel to set the number.
+
+## Resolution
+
+Applied. Part III has the working answers under "Choices the regulations leave to the institution" and under "Items this draft did not check" (OI-09 to OI-11). Each is marked "adopted for the proof of concept; counsel to confirm", and no question is closed. Section 1.2 lists the four period values. For OI-03d and OI-14 the text asks counsel to set the number.
