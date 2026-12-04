@@ -1,6 +1,6 @@
 ---
 id: e08-traceability
-status: pending
+status: done
 depends_on: [e07-controls]
 touches:
   - src/**
@@ -11,9 +11,9 @@ touches:
   - docs/spec/issues/e08-traceability-*.md
 lane: integration
 gate: python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T23:24:18Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Close the traceability: every specification ID has code and a test, or a recorded reason
