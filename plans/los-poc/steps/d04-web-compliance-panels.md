@@ -17,9 +17,9 @@ touches:
   - docs/spec/issues/d04-web-compliance-panels-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_compliance.py tests/web/test_notices.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:47:25Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the compliance panels: determinations, deadlines, events, notices
