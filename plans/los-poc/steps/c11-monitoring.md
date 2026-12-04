@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/c11-monitoring-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require MI-1 MI-2 127
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: 1077 tests, MI-1 MI-2 127 marked"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:07:29Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the restricted store for monitoring information
