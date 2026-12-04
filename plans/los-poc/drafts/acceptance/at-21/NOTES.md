@@ -1,0 +1,5 @@
+- The seed load (`load_seed`) stores facts but runs no rule, and `runtime_for` does not install the engine listener. So the fixture `trid_rt` calls `los.rules.engine.run_rules` for `s01-app-1` as part of the Given, then checks that AR-04 is `covered` (as `expected.csv` says) and that no EV-05 is on file.
+- The When uses `los.workflow.fees.impose_fee`, the one function that creates a fee and checks G-01. No service in `los.services` wraps it. `los.services.pricing.add_fee` also exists, but it does not run G-01, so it is not the act that the gate guards.
+- The second parameter case records EV-06 (intent to proceed) before any Loan Estimate. This is not a normal order, but it shows that the missing receipt alone blocks the fee. It is a test of `G01_NO_LOAN_ESTIMATE_RECEIPT` only and adds no claim from the specification.
+- The test reads `ControlError.message`. Other code in the product reads the same attribute.
+- The amounts 450.00 and 25.00 are demonstration values. The specification gives no amount.

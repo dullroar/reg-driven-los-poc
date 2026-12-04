@@ -1,0 +1,191 @@
+{
+  "cost_usd": 3.7087,
+  "model": "claude-opus-5-5",
+  "note": "batch msgbatch_01Qrrk5ZYYrwCLRJnVEZgSXb",
+  "units": {
+    "at-01": {
+      "files": [
+        "tests/acceptance/test_at_01.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e03-acceptance-trid"
+    },
+    "at-02": {
+      "files": [
+        "tests/acceptance/test_at_02.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e03-acceptance-trid"
+    },
+    "at-03": {
+      "files": [
+        "tests/acceptance/test_at_03.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e03-acceptance-trid"
+    },
+    "at-04": {
+      "files": [
+        "tests/acceptance/test_at_04.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e03-acceptance-trid"
+    },
+    "at-05": {
+      "files": [
+        "tests/acceptance/test_at_05.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e03-acceptance-trid"
+    },
+    "at-06": {
+      "files": [
+        "tests/acceptance/test_at_06.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e04-acceptance-coverage"
+    },
+    "at-07": {
+      "files": [
+        "tests/acceptance/test_at_07.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e04-acceptance-coverage"
+    },
+    "at-08": {
+      "files": [
+        "tests/acceptance/test_at_08.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e04-acceptance-coverage"
+    },
+    "at-09": {
+      "files": [
+        "tests/acceptance/test_at_09.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e04-acceptance-coverage"
+    },
+    "at-10": {
+      "files": [
+        "tests/acceptance/test_at_10.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e05-acceptance-fca"
+    },
+    "at-11": {
+      "files": [
+        "tests/acceptance/test_at_11.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e05-acceptance-fca"
+    },
+    "at-12": {
+      "files": [
+        "tests/acceptance/test_at_12.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e05-acceptance-fca"
+    },
+    "at-13": {
+      "files": [
+        "tests/acceptance/test_at_13.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e05-acceptance-fca"
+    },
+    "at-14": {
+      "files": [
+        "tests/acceptance/test_at_14.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e05-acceptance-fca"
+    },
+    "at-15": {
+      "files": [
+        "tests/acceptance/test_at_15.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e06-acceptance-capital-flood-hmda"
+    },
+    "at-16": {
+      "files": [
+        "tests/acceptance/test_at_16.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e05-acceptance-fca"
+    },
+    "at-17": {
+      "files": [
+        "tests/acceptance/test_at_17.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e05-acceptance-fca"
+    },
+    "at-18": {
+      "files": [
+        "tests/acceptance/test_at_18.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e06-acceptance-capital-flood-hmda"
+    },
+    "at-19": {
+      "files": [
+        "tests/acceptance/test_at_19.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e06-acceptance-capital-flood-hmda"
+    },
+    "at-20": {
+      "files": [
+        "tests/acceptance/test_at_20.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e04-acceptance-coverage"
+    },
+    "at-21": {
+      "files": [
+        "tests/acceptance/test_at_21.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e03-acceptance-trid"
+    },
+    "at-22": {
+      "files": [
+        "tests/acceptance/test_at_22.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "e06-acceptance-capital-flood-hmda"
+    }
+  },
+  "usage": {
+    "cache_creation_input_tokens": 224210,
+    "cache_read_input_tokens": 4708410,
+    "input_tokens": 75958,
+    "output_tokens": 171826
+  },
+  "wave": "acceptance",
+  "written_on": "2026-12-04"
+}
