@@ -1,6 +1,6 @@
 ---
 id: h07-api-reports
-status: pending
+status: done
 depends_on: [h01-api-core, c14-reports, c15-retention, c17-services-review]
 touches:
   - src/los/operations/monitoring.py
@@ -11,9 +11,9 @@ touches:
   - docs/spec/issues/h07-api-reports-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_monitoring.py tests/api/test_reports.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require monitoring.should_request monitoring.get monitoring.record monitoring.access_log hmda.quarter hmda.document_exclusion hmda.lock reports.ybs reports.overrides reports.lineage reports.retention reports.board reports.receive_batch
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:39:01Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for restricted data and the regulatory reports
