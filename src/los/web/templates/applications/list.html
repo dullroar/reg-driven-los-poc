@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Applications{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/applications.css">{% endblock %}
+{% block content %}
+<h1>Applications</h1>
+<p><a class="button" href="/applications/new">Take a new application</a></p>
+{% if items %}
+<table class="work-list">
+  <thead><tr><th>Application</th><th>Status</th><th>Principal applicant</th><th>Amount</th><th>Next legal deadline</th><th>Open tasks</th></tr></thead>
+  <tbody>
+  {% for item in items %}
+  <tr>
+    <td><a href="/applications/{{ item.application_id }}">{{ item.application_id }}</a></td>
+    <td><span class="status status-{{ item.status }}">{{ item.status }}</span></td>
+    <td>{{ item.principal_applicant or "(none yet)" }}</td>
+    <td class="num">{{ item.requested_amount or "" }}</td>
+    <td>{% if item.next_deadline %}{{ item.next_deadline.due_at }} <span class="badge">{{ item.next_deadline.deadline_rule_id }}</span>{% endif %}</td>
+    <td class="num">{{ item.open_tasks }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>There are no applications{% if status %} with the status {{ status }}{% endif %}.</p>
+{% endif %}
+{% endblock %}
