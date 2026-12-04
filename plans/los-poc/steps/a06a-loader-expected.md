@@ -7,9 +7,9 @@ touches:
   - tests/db/test_loader.py
 lane: none
 gate: python3 scripts/dev.py test tests/db/test_loader.py && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: "gate (test tests/db/test_loader.py, then check): 12 loader tests passed, 1591 tests passed in check, 2026-12-04"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:05:07Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # The loader skips `expected.csv` in a scenario folder
