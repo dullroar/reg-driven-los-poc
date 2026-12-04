@@ -287,6 +287,8 @@ def _derive_eir(
         facts = rt.store.current("stock_purchase", stock_id)
         if "amount" in facts:
             stock += Decimal(facts["amount"].value)
+            # The EIR counts this stock, so the notice N-04 must show it as included.
+            _store_derived(rt, "stock_purchase", stock_id, {"included_in_eir": True}, by=by)
     origination = _fee_total(rt, credit_request_id, "origination_charge_for_eir")
     try:
         value = effective_interest_rate(principal, payments, stock, origination, payments_per_year=per_year)

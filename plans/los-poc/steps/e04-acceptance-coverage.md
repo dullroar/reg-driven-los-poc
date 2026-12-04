@@ -1,6 +1,6 @@
 ---
 id: e04-acceptance-coverage
-status: pending
+status: done
 depends_on: [e00-wave-acceptance]
 touches:
   - tests/acceptance/test_at_06.py
@@ -45,9 +45,9 @@ gate: python3 scripts/dev.py test tests/acceptance/test_at_06.py tests/acceptanc
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/acceptance.json --step e04-acceptance-coverage && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T23:00:18Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Acceptance tests of coverage, HPML and re-evaluation
@@ -90,7 +90,11 @@ The acceptance tests of specification section 11 prove the product end to end: l
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say for each test if the batch draft passed as it was, was repaired, or was replaced, and list each code fault that you repaired.
+Gate: the command in the front matter. Result: pass (1650 tests, trace ok) on 2026-12-04.
+
+- AT-07, AT-08, AT-09, AT-20: the batch draft passed as it was.
+- AT-06: the draft was repaired by the code fix below (no change to its assertions).
+- Code fault repaired: `src/los/services/pricing.py` `_derive_eir` counted stock in the EIR but never derived `stock_purchase.included_in_eir`. N-04 could not be built (FactError). It now derives `included_in_eir = True` for each stock row with an amount. Unit test: `tests/services/test_pricing.py::test_exempt_loan_stores_eir_and_no_apr`.
 
 ## Resume notes
 

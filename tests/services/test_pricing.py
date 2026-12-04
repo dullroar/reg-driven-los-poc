@@ -56,9 +56,10 @@ def test_exempt_loan_stores_eir_and_no_apr(rt):
         {"fee_type": "origination", "amount": "500.00", "paid_to_category": "creditor", "paid_by": "applicant"},
         by=USER,
     )
-    pricing.add_stock_purchase(rt, request, {"amount": "1000.00"}, by=USER)
+    stock_id = pricing.add_stock_purchase(rt, request, {"amount": "1000.00"}, by=USER)
     terms_id = pricing.price(rt, request, TERMS, by=USER)
     facts = rt.store.current("pricing_terms", terms_id)
+    assert rt.store.current("stock_purchase", stock_id)["included_in_eir"].value is True
     assert facts["eir"].value > Decimal("6.500")
     assert facts["eir"].source == "system_derived"
     assert not {"apr", "apor", "rate_spread"} & set(facts)
