@@ -1,6 +1,6 @@
 ---
 id: f01-review-rules-consumer
-status: pending
+status: done
 depends_on: [f00-wave-review]
 touches:
   - plans/los-poc/records/review/rules-consumer.findings.md
@@ -13,9 +13,9 @@ lane: integration
 gate: python3 scripts/check_review.py rules-consumer && python3 scripts/dev.py check
 agent: codex
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-04T23:42:39Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Review of rules-consumer: check each finding, repair what is real
