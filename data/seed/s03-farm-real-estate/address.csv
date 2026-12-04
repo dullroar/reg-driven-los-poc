@@ -1,0 +1,2 @@
+id,party_id,address_type,line1,city,state,postal_code,county_fips
+s03-addr-1,s03-p-farmer,residence,300 Example Farm Road,Exampleton,IA,50002,19091

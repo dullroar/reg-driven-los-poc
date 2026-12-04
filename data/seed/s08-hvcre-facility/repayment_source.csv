@@ -1,0 +1,2 @@
+id,credit_request_id,rank,description,depends_on_collateral_sale,depends_on_refinancing,depends_on_real_estate_rental,depends_on_future_income_of_property
+s08-rs-1,s08-cr-build,1,Rent of the finished facility,N,Y,Y,Y

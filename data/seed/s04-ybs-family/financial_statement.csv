@@ -1,0 +1,4 @@
+id,party_id,period_start,period_end,gross_cash_farm_income,_source
+s04-fs-young,s04-p-young,2026-01-01,2026-12-31,200000.00,system_derived
+s04-fs-parent,s04-p-parent,2026-01-01,2026-12-31,160000.00,system_derived
+s04-fs-guarantor,s04-p-guarantor,2026-01-01,2026-12-31,900000.00,system_derived

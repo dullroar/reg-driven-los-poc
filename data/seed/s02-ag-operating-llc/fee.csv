@@ -1,0 +1,2 @@
+id,credit_request_id,fee_type,amount,paid_by,paid_to_category
+s02-fee-1,s02-cr-operating,origination,1500.00,applicant,creditor

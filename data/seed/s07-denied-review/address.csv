@@ -1,0 +1,2 @@
+id,party_id,address_type,line1,city,state,postal_code,county_fips
+s07-addr-1,s07-p-farmer,residence,700 Example Hill Road,Exampleton,IA,50005,19025

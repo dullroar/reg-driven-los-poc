@@ -1,0 +1,2 @@
+id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,year_began_farming,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy,farming_posture
+s07-p-farmer,individual,Casey Ridgeway,000-00-0701,ssn,1979-03-03,us_citizen,2005,Y,N,250000.00,full_time

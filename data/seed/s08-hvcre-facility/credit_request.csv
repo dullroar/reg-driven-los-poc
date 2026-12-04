@@ -1,0 +1,2 @@
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,expected_closing_date,adc_for_income_producing_property,as_completed_value,borrower_contributed_capital,ltv_within_supervisory_limit,contribution_before_first_advance,capital_retention_required_by_contract
+s08-cr-build,s08-app,2000000.00,closed_end,term_real_estate,24,monthly,2026-12-15,Y,4000000.00,500000.00,Y,Y,Y

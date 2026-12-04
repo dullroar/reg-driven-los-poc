@@ -1,0 +1,3 @@
+id,party_id,address_type,line1,city,state,postal_code,county_fips
+s04-addr-1,s04-p-young,residence,400 Example Farm Lane,Exampleton,IA,50003,19197
+s04-addr-2,s04-p-parent,residence,400 Example Farm Lane,Exampleton,IA,50003,19197

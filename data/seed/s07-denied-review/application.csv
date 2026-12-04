@@ -1,0 +1,2 @@
+id,channel,received_at,status,action_taken,action_taken_date,speculation_attestation,_source
+s07-app,in_person,2027-03-02T10:00:00-06:00,denied,denied,2027-04-01,Y,system_derived

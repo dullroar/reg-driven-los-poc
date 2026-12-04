@@ -15,7 +15,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/seed/test_scenarios_agricultural.py && python3 scripts/dev.py check && python3 scripts/check_context.py
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate passed 2026-12-04: 18 scenario tests, check, check_context"
 ---
 
 # Write the agricultural and commercial scenarios
@@ -62,7 +62,9 @@ The scenarios of agricultural and commercial credit: the Farm Credit side of the
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate passed on 2026-12-04: scenario tests (18 passed), `python3 scripts/dev.py check` (exit 0) and `python3 scripts/check_context.py` (ok).
+
+Decision: `tests/seed/test_scenarios_agricultural.py` loads `data/seed` itself with `load_seed`, because the shared `seeded_rt` fixture now loads `tests/fixtures/seed/`.
 
 ## Resume notes
 

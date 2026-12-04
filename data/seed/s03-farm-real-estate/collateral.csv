@@ -1,0 +1,2 @@
+id,collateral_type,state,county_fips,acres,has_structure,residential_units,occupancy,agricultural_land,income_producing
+s03-col-farm,farm_real_estate,IA,19091,80.00,Y,1,principal_residence,Y,N

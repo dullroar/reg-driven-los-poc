@@ -1,0 +1,4 @@
+id,application_id,party_id,role,liability,signs_note
+s04-ap-young,s04-app,s04-p-young,applicant,primary,true
+s04-ap-parent,s04-app,s04-p-parent,co_applicant,primary,true
+s04-ap-guarantor,s04-app,s04-p-guarantor,guarantor,secondary,true
