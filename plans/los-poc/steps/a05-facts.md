@@ -1,6 +1,6 @@
 ---
 id: a05-facts
-status: pending
+status: done
 depends_on: [a04-db]
 touches:
   - src/los/facts.py
@@ -8,9 +8,9 @@ touches:
   - docs/spec/issues/a05-facts-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require F-1 F-2 F-3
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:45:38Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the fact store: every value with its source, never overwritten
@@ -48,7 +48,14 @@ Layer 4. The fact pattern of specification section 0.4 is the organizing princip
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require F-1 F-2 F-3`. Result: pass (214 tests). Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `FactStore.set(entity, entity_id, attribute, value, *, source, collected_by, as_of_date=None, verification_status="unverified", supporting_document_id=None, change_reason=None, restricted_ok=False) -> Fact`. `get`, `current` and `history` take `restricted_ok` too.
+- `Fact.value` is decoded (Decimal, date, ...). The text `Unknown` is accepted for any type and stays `Unknown`.
+- The key row of the entity must exist (`FactError` if not). The superseded row gets `changed_by = collected_by`.
+- Listeners run after the commit, all of them; the first error rises at the end. An equal value calls no listener.
 
 ## Resume notes
 
