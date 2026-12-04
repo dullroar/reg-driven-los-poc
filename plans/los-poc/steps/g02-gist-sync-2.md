@@ -1,7 +1,7 @@
 ---
 id: g02-gist-sync-2
 status: pending
-depends_on: [g01-spec-revision-2]
+depends_on: [g01-spec-revision-2, c21-gist-sync-1]
 touches:
   - docs/spec/gist-sync.json
 lane: none
