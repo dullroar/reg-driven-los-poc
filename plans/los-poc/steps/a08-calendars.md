@@ -1,6 +1,6 @@
 ---
 id: a08-calendars
-status: pending
+status: done
 depends_on: [a02-foundation, a03-institution]
 touches:
   - src/los/calendars.py
@@ -8,9 +8,9 @@ touches:
   - docs/spec/issues/a08-calendars-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require CAL-1 CAL-2 CAL-3 CAL-4
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:43:43Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the three calendars and the day counting rules
