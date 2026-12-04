@@ -73,7 +73,7 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `c15-retention` | Write the record retention rules | c09 | agent |
 | `c16-services-intake` | Write the services that take an application from first contact to underwriting | c01, c03, c04, c07, c09, c11 | agent |
 | `c17-services-review` | Write the services for the decision notice, credit review and the daily job | c16, c05, c08, c10, c12 | agent |
-| `c20-spec-revision-1` | Apply the open specification issues to the specification (first revision) | c13, c14, c15, c17, a03, all rule steps `b02` to `b19` | agent |
+| `c20-spec-revision-1` | Apply the open specification issues to the specification (first revision) | c13, c14, c15, c17, a03, all rule steps `b02` to `b19`, `h04` to `h09`, `d04` to `d06` | agent |
 | `c21-gist-sync-1` | Operator: copy the revised specification to the public gist | c20 | operator |
 | `d01-web-shell` | Write the web application shell: app, sign-in, layout, style sheet | h01 | agent |
 | `d02-web-forms` | Write the forms that the catalog drives, the fact history and the page that says why a field exists | d01, h02 | agent |
@@ -99,7 +99,7 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `f06-review-notices-web` | Review of notices-web: check each finding, repair what is real | f00 | Codex, else Claude |
 | `f07-review-api` | Review of api: check each finding, repair what is real | f00 | Codex, else Claude |
 | `g01-spec-revision-2` | Apply the open specification issues to the specification (second revision) | f01, f02, f03, f04, f05, f06, f07 | agent |
-| `g02-gist-sync-2` | Operator: copy the final specification to the public gist | g01 | operator |
+| `g02-gist-sync-2` | Operator: copy the final specification to the public gist | g01, c21 | operator |
 | `g03-wave-docs` | Get batch drafts of the walkthrough pages | g01 | script |
 | `g04-walkthrough` | Write the walkthrough: from a regulation to working code, in seven pages | g03 | script, then agent |
 | `g05-reader-docs` | Write the reader documents: README, architecture, how to extend, demonstration script, document index | g04, d04, d05, d06, h09 | agent |
