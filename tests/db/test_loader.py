@@ -98,6 +98,26 @@ def test_unknown_column_is_refused(conn, catalog, store, tmp_path):
         load_seed(conn, catalog, store, tmp_path)
 
 
+def test_expected_file_is_skipped(conn, catalog, store, tmp_path):
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "party.csv").write_text("id,legal_name\np1,A\n")
+    (folder / "expected.csv").write_text("rule_id,subject_id,outcome\nR-01,p1,pass\n")
+    load_seed(conn, catalog, store, tmp_path)
+    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 1
+    assert store.get("party", "p1", "legal_name").value == "A"
+
+
+def test_other_csv_file_is_still_refused(conn, catalog, store, tmp_path):
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "party.csv").write_text("id,legal_name\np1,A\n")
+    (folder / "expected.csv").write_text("rule_id,subject_id,outcome\nR-01,p1,pass\n")
+    (folder / "other.csv").write_text("a,b\n1,2\n")
+    with pytest.raises(LoadError, match=r"other\.csv"):
+        load_seed(conn, catalog, store, tmp_path)
+
+
 def test_command_reset_and_refusal(tmp_path, capsys):
     db = tmp_path / "test.sqlite3"
     assert main(["load", "--db", str(db)]) == 0

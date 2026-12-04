@@ -1,15 +1,15 @@
 ---
 id: a06a-loader-expected
-status: pending
+status: done
 depends_on: [a06-loader]
 touches:
   - src/los/db/loader.py
   - tests/db/test_loader.py
 lane: none
 gate: python3 scripts/dev.py test tests/db/test_loader.py && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:05:07Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # The loader skips `expected.csv` in a scenario folder
