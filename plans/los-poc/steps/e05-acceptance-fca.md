@@ -1,6 +1,6 @@
 ---
 id: e05-acceptance-fca
-status: pending
+status: done
 depends_on: [e00-wave-acceptance]
 touches:
   - tests/acceptance/test_at_10.py
@@ -47,9 +47,9 @@ gate: python3 scripts/dev.py test tests/acceptance/test_at_10.py tests/acceptanc
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/acceptance.json --step e05-acceptance-fca && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T23:05:15Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Acceptance tests of the Farm Credit rules and credit review
@@ -91,7 +91,11 @@ The acceptance tests of specification section 11 prove the product end to end: l
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say for each test if the batch draft passed as it was, was repaired, or was replaced, and list each code fault that you repaired.
+Gate: the full gate command of this file. Result: pass (14 acceptance tests, trace require ok, `dev.py check` 1664 passed). Date: 2026-12-04.
+
+- AT-10, AT-11, AT-12, AT-13, AT-16, AT-17: the batch draft passed as it was.
+- AT-14: repaired. For the second and third cases the test sets `depends_on_real_estate_rental` to `Y` on `s03-rs-1`, so the business-loan exemption does not apply. See `docs/spec/issues/e05-acceptance-fca-at14-business-exemption.md`.
+- No code fault was repaired.
 
 ## Resume notes
 
