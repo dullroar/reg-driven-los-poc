@@ -10,9 +10,9 @@ touches:
   - docs/spec/issues/c14-reports-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require G-08 IC-4 IC-5 IC-6 080 104 105
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: dev.py check (1324 passed) and trace.py require (7 IDs ok)"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:21:48Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the HMDA register, the YBS report, the lineage query, the interface batch control and the board report
