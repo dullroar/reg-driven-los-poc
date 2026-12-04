@@ -1,0 +1,2 @@
+id,party_id,address_type,line1,city,state,postal_code,county_fips
+s10-addr-1,s10-party-1,residence,210 Sample Road,Exampleton,IA,50000,19091

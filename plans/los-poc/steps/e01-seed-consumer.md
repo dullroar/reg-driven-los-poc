@@ -58,7 +58,7 @@ Demonstration data is also test data. Each scenario is a small story that puts a
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate on 2026-12-04: `python3 scripts/dev.py test tests/seed/test_scenarios_consumer.py` (10 passed), `python3 scripts/dev.py check` (1602 passed) and `python3 scripts/check_context.py` (ok). The work was restored from the tag `keep/e01-seed-consumer`. The scenarios are `s01-rural-home`, `s10-hpml-purchase`, `s06-flood-home` and `s09-hmda-home`. An issue file is in `docs/spec/issues/e01-seed-consumer-ar14-consumer-loan.md`.
 
 ## Resume notes
 

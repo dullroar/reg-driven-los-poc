@@ -1,0 +1,2 @@
+id,collateral_type,state,county_fips,has_structure,residential_units,construction_method,occupancy,population_of_place,moderately_priced
+s06-col-1,dwelling_1_4,IA,19197,Y,1,site_built,principal_residence,1800,Y

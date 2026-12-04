@@ -1,0 +1,2 @@
+id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,owns_agricultural_land,produces_agricultural_products,furnishes_farm_related_services,other_fcs_rural_home_loan
+s10-party-1,individual,Marlo Fieldstone,000-00-0010,ssn,1985-09-03,us_citizen,N,N,N,N

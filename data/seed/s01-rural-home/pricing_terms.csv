@@ -1,0 +1,2 @@
+id,credit_request_id,note_rate,rate_type,rate_set_date,apr,apor,rate_spread,_source
+s01-pt-1,s01-cr-1,6.625,fixed,2027-03-01,6.700,6.550,0.150,system_derived
