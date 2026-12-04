@@ -1,6 +1,6 @@
 ---
 id: c03-states
-status: pending
+status: done
 depends_on: [c02-events]
 touches:
   - src/los/workflow/states.py
@@ -10,7 +10,7 @@ lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require WF-1 WF-2 WF-3 022
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate passed 2026-12-04"
 ---
 
 # Write the application state machine
@@ -48,7 +48,15 @@ The state diagram of specification section 6.1 as data and one function. Every l
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require WF-1 WF-2 WF-3 022`. Result: 895 tests passed; 4 IDs have their markers. Date: 2026-12-04.
+
+Public names in `src/los/workflow/states.py`:
+
+- `TRANSITIONS: dict[str, frozenset[str]]`, `TERMINAL_STATES`, `ACTION_FOR_STATE`.
+- `transition(rt, application_id, to_state, *, by, event_type="state_changed", occurred_at=None, reason="") -> Event`. It raises `WorkflowError` for an arrow that is not in the diagram. Event payload: `from`, `to`, `reason`. A later step passes `event_type="EV-12"` for a withdrawal.
+- `status_of(rt, application_id)`, `is_terminal(state)`, `allowed_next(state)`.
+- `state_for_decision(decision, applicant_requested_lower_amount, *, rt=None) -> str`. Pass `rt` to honor the parameter `reduced_approval_is_adverse`. With no `rt`, the parameter is taken as true (the stricter reading).
+- `action_taken` and `action_taken_date` are set by `transition` on entry to an action state, once, with the source `system_derived`. The date is the date of `occurred_at`.
 
 ## Resume notes
 
