@@ -1,0 +1,121 @@
+"""Tests of the loader and of `los load`."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from los.cli import main
+from los.db.connection import connect
+from los.db.loader import LoadError, load_reference, load_seed, reference_loader
+from los.facts import FactStore
+
+REFERENCE = Path(__file__).resolve().parents[2] / "data" / "reference"
+SEED = Path(__file__).resolve().parents[2] / "data" / "seed"
+
+
+@pytest.fixture
+def store(conn, catalog, clock):
+    return FactStore(conn, catalog, clock)
+
+
+def test_load_reference_fills_code_sets(conn, catalog):
+    counts = load_reference(conn, REFERENCE)
+    rows = conn.execute("SELECT count(*) FROM code_set").fetchone()[0]
+    assert rows == counts["code_values"] > 0
+    load_reference(conn, REFERENCE)
+    assert conn.execute("SELECT count(*) FROM code_set").fetchone()[0] == rows
+
+
+def test_registered_loader_is_called_when_its_file_exists(conn):
+    calls = []
+
+    @reference_loader("holidays.csv")
+    def hook(connection, path):
+        calls.append(path.name)
+
+    try:
+        load_reference(conn, REFERENCE)
+    finally:
+        from los.db import loader
+
+        loader._REFERENCE_LOADERS["holidays.csv"].remove(hook)
+    assert calls == ["holidays.csv"]
+
+
+def test_load_seed_users_and_party_view(conn, catalog, store):
+    counts = load_seed(conn, catalog, store, SEED)
+    assert counts["users"] >= 10
+    roles = {json.loads(r["roles"])[0] for r in conn.execute("SELECT roles FROM app_user")}
+    assert {"loan_officer", "underwriter", "approver", "closer", "funding_authorizer", "funding_releaser"} <= roles
+    row = conn.execute("SELECT * FROM party_current WHERE id = 's01-party-1'").fetchone()
+    assert row["legal_name"] == "Rowan Meadowbrook"
+    fact = store.get("party", "s01-party-1", "legal_name")
+    assert fact.source == "seed" and fact.collected_by == "seed"
+
+
+def test_scenario_has_no_property_address(conn, catalog, store):
+    load_seed(conn, catalog, store, SEED)
+    assert store.get("collateral", "s01-col-1", "address") is None
+    assert store.get("credit_request", "s01-cr-1", "requested_amount").value is not None
+
+
+def test_bad_code_stops_with_file_and_line(conn, catalog, store, tmp_path):
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "party.csv").write_text("id,party_kind,legal_name\np1,individual,A\np2,not_a_kind,B\n")
+    with pytest.raises(LoadError, match=r"party\.csv:3: .*not_a_kind"):
+        load_seed(conn, catalog, store, tmp_path)
+    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 0
+
+
+def test_options_replace_the_defaults(conn, catalog, store, tmp_path):
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "party.csv").write_text(
+        "id,legal_name,_source,_as_of_date,_verification_status\np1,A,document,2027-03-01,documented\n"
+    )
+    load_seed(conn, catalog, store, tmp_path)
+    fact = store.get("party", "p1", "legal_name")
+    assert (fact.source, fact.as_of_date, fact.verification_status) == ("document", "2027-03-01", "documented")
+
+
+def test_parents_load_before_children(conn, catalog, store, tmp_path):
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "address.csv").write_text("id,party_id,city\na1,p1,Exampleton\n")
+    (folder / "party.csv").write_text("id,legal_name\np1,A\n")
+    load_seed(conn, catalog, store, tmp_path)
+    assert conn.execute("SELECT city FROM address_current").fetchone()[0] == "Exampleton"
+
+
+def test_unknown_column_is_refused(conn, catalog, store, tmp_path):
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "party.csv").write_text("id,no_such_attribute\np1,x\n")
+    with pytest.raises(LoadError, match=r"party\.csv:1"):
+        load_seed(conn, catalog, store, tmp_path)
+
+
+def test_command_reset_and_refusal(tmp_path, capsys):
+    db = tmp_path / "test.sqlite3"
+    assert main(["load", "--db", str(db)]) == 0
+    conn = connect(db)
+    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 1
+    conn.close()
+    assert main(["load", "--db", str(db)]) == 1
+    assert "--reset" in capsys.readouterr().out
+    assert main(["load", "--db", str(db), "--reset"]) == 0
+    conn = connect(db)
+    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 1
+    conn.close()
+
+
+def test_command_reports_a_bad_seed(tmp_path, capsys):
+    seed = tmp_path / "seed"
+    shutil.copytree(SEED, seed)
+    path = seed / "s01-rural-home" / "party.csv"
+    path.write_text(path.read_text().replace("individual", "bogus"))
+    assert main(["load", "--db", str(tmp_path / "x.sqlite3"), "--seed", str(seed)]) == 1
+    assert "party.csv:2" in capsys.readouterr().out

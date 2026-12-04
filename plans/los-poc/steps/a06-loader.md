@@ -1,6 +1,6 @@
 ---
 id: a06-loader
-status: pending
+status: done
 depends_on: [a05-facts]
 touches:
   - src/los/db/loader.py
@@ -11,9 +11,9 @@ touches:
   - docs/spec/issues/a06-loader-*.md
 lane: none
 gate: python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:47:27Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Load the reference files and the seed scenarios from CSV into the database
@@ -51,7 +51,14 @@ The database is never tracked. A person builds it from CSV files with two comman
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check`. Result: passed, 231 tests, 2026-12-04. `los load --db var/test.sqlite3 --reset` loaded 303 code values, 10 users and 8 seed rows.
+
+Decisions for later steps:
+
+- `los.db.loader`: `reference_loader(filename)` decorator; the function takes `(conn, path)`. `load_reference(conn, reference_dir)`; `load_seed(conn, catalog, store, seed_dir)`; `LoadError` (a `LosError`).
+- `los load` also calls `los.params.load_parameters` (parameters, annual tables, territory), because the hook did not exist when a07-params ran. A later step can move it to the hook.
+- Seed rows use `created_by = "seed"` and short IDs such as `s01-party-1`. The seed users are `u-officer`, `u-uw1`, `u-uw2`, `u-appr1`, `u-appr2`, `u-closer`, `u-fauth`, `u-frel`, `u-comp`, `u-admin`.
+- Scenario s01 has no `collateral.address` fact. It does not hold the estimated value or the income, so the TRID element count must be checked again when the rules step (AR-04) is built.
 
 ## Resume notes
 
