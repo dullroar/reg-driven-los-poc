@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/c06-deadlines-conditions-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require DL-03 DL-17 DL-24 DL-25 DL-26 DL-27 DL-28 DL-29 DL-30 DL-33 DL-34 DL-R3
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:04:03Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Add the deadlines that are conditions before an act, and the waiver rule
