@@ -1,6 +1,6 @@
 ---
 id: a10-runtime
-status: pending
+status: done
 depends_on: [a06-loader, a07-params, a08-calendars]
 touches:
   - src/los/runtime.py
@@ -8,9 +8,9 @@ touches:
   - tests/conftest.py
 lane: none
 gate: python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:49:04Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the runtime object and the plug-in discovery
@@ -49,7 +49,12 @@ Every process function and every service takes one argument that carries what it
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate `python3 scripts/dev.py check`: 275 passed, 2026-12-04.
+
+- `los.runtime`: `Runtime`, `open_runtime`, `close_runtime`, `runtime_for(conn, catalog, clock, reference_dir)`, `on_startup`, `STARTUP`, `discover`.
+- Discovery skips `los.web`, `los.api`, `los.commands`. An import error raises `RuntimeError` with the module name.
+- Fixtures `rt` and `seeded_rt` in `tests/conftest.py`. `rt` also runs `load_parameters`, so `rt.params` has data.
+- `open_runtime` does not run `init_db` or load data: the database must exist already.
 
 ## Resume notes
 
