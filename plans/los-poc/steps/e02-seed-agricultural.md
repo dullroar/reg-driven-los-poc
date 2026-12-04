@@ -1,6 +1,6 @@
 ---
 id: e02-seed-agricultural
-status: pending
+status: done
 depends_on: [c20-spec-revision-1, a06a-loader-expected, a06b-test-seed-fixture]
 touches:
   - data/seed/s02-ag-operating-llc/*
@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/e02-seed-agricultural-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/seed/test_scenarios_agricultural.py && python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: 18 scenario tests, check, check_context"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:40:47Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the agricultural and commercial scenarios
