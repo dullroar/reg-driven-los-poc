@@ -1,14 +1,14 @@
 ---
 id: g06-ci
-status: pending
+status: done
 depends_on: [e08-traceability]
 touches:
   - .github/workflows/test.yml
 lane: none
 gate: python3 scripts/check_ci.py && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T23:24:39Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Add the specification checks to continuous integration
