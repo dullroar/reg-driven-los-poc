@@ -1,0 +1,339 @@
+"""The deadline engine (specification 3.10, 7.2; architecture section 10).
+
+A deadline rule is a row of a file in `data/reference/deadline_rules/`. A row that cannot say the rule has
+`method` `function`, or it is a `not_before` row with a function registered under its `spec_id`.
+`sync` turns the events of one application into `deadline` rows. It is idempotent and it records no event.
+"""
+
+from __future__ import annotations
+
+import csv
+import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from los.calendars import DEADLINE, WAITING, add_days, reg_b_business_days
+from los.clock import INSTITUTION_ZONE
+from los.db.connection import transaction
+from los.errors import FactError
+from los.rules.determinations import current, effective_outcome
+from los.runtime import Runtime
+from los.spec import implements
+from los.workflow.events import Event, events_of, on_event
+
+METHODS = ("days_after", "not_before", "condition", "function")
+STATUSES = ("open", "met", "missed", "waived", "not_applicable")
+REG_B = "REG-B"
+NOT_BEFORE = "not_before"
+
+
+@dataclass(frozen=True)
+class DeadlineRule:
+    """One row of a deadline rule file."""
+
+    spec_id: str
+    title: str
+    trigger: str
+    stops_on: str
+    applies_when: tuple[str, ...]
+    method: str
+    days: str
+    calendar: str
+    obligation_class: str
+    cite: str
+    part_i: str
+
+
+@dataclass(frozen=True)
+class Computed:
+    """The result of a deadline function: a date (or `None` for no date) and a note."""
+
+    due_at: date | None
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Deadline:
+    """One row of the table `deadline`."""
+
+    deadline_id: int
+    application_id: str
+    deadline_rule_id: str
+    trigger_event_id: int
+    subject_id: str
+    due_at: date | None
+    status: str
+    satisfied_by_event_id: int | None
+    cls: str
+    note: str
+    created_at: str
+
+
+DeadlineFunction = Callable[[Runtime, str, DeadlineRule, Event], "Computed | None"]
+
+# {spec_id of the rule row: function}
+FUNCTIONS: dict[str, DeadlineFunction] = {}
+
+_RULE_CACHE: dict[Path, tuple[tuple[tuple[str, float], ...], list[DeadlineRule]]] = {}
+
+
+def deadline(rule_id: str) -> Callable[[DeadlineFunction], DeadlineFunction]:
+    """Register the function of a rule row. It returns `Computed` or `None` (no deadline yet)."""
+
+    def register(function: DeadlineFunction) -> DeadlineFunction:
+        FUNCTIONS[rule_id] = function
+        return function
+
+    return register
+
+
+def load_rules(reference_dir: str | Path) -> list[DeadlineRule]:
+    """Read every CSV file of `deadline_rules/` (in name order) and return the rows."""
+    folder = Path(reference_dir) / "deadline_rules"
+    rules: list[DeadlineRule] = []
+    for path in sorted(folder.glob("*.csv")):
+        with path.open(newline="", encoding="utf-8") as handle:
+            for number, row in enumerate(csv.DictReader(handle), start=2):
+                method = (row.get("method") or "").strip()
+                if method not in METHODS:
+                    raise FactError(f"{path.name} line {number}: the method '{method}' is not known.")
+                rules.append(
+                    DeadlineRule(
+                        spec_id=row["spec_id"].strip(),
+                        title=row.get("title", "").strip(),
+                        trigger=row["trigger"].strip(),
+                        stops_on=(row.get("stops_on") or "").strip(),
+                        applies_when=tuple((row.get("applies_when") or "").split()),
+                        method=method,
+                        days=(row.get("days") or "").strip(),
+                        calendar=(row.get("calendar") or "").strip(),
+                        obligation_class=(row.get("obligation_class") or "M").strip() or "M",
+                        cite=row.get("cite", "").strip(),
+                        part_i=row.get("part_i", "").strip(),
+                    )
+                )
+    return rules
+
+
+def _rules(rt: Runtime) -> list[DeadlineRule]:
+    folder = Path(rt.reference_dir) / "deadline_rules"
+    stamp = tuple((p.name, p.stat().st_mtime) for p in sorted(folder.glob("*.csv")))
+    cached = _RULE_CACHE.get(folder)
+    if cached is None or cached[0] != stamp:
+        cached = (stamp, load_rules(rt.reference_dir))
+        _RULE_CACHE[folder] = cached
+    return cached[1]
+
+
+def event_day(event: Event) -> date:
+    """The calendar day of the event time in the institution zone."""
+    return event.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+
+
+def _subjects(rt: Runtime, application_id: str) -> list[str]:
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    return [application_id, *[r["id"] for r in rows]]
+
+
+def _condition_holds(rt: Runtime, application_id: str, condition: str) -> bool:
+    left, _, expected = condition.partition("=")
+    rule_id, _, key = left.partition(".")
+    outcomes = [
+        (effective_outcome(rt.conn, rule_id, s), current(rt.conn, rule_id, s)) for s in _subjects(rt, application_id)
+    ]
+    outcomes = [(o, d) for o, d in outcomes if d is not None]
+    if not outcomes:
+        return True  # no determination yet: the more restrictive reading (DT-1); see the issue file
+    for outcome, determination in outcomes:
+        if outcome == "indeterminate":
+            return True
+        value = outcome if not key else determination.details.get(key)  # type: ignore[union-attr]
+        if value is not None and str(value).lower() == expected.lower():
+            return True
+    return False
+
+
+def applies(rt: Runtime, application_id: str, rule: DeadlineRule) -> bool:
+    """True when every `applies_when` condition holds. An `indeterminate` outcome counts as applies (DT-1)."""
+    return all(_condition_holds(rt, application_id, c) for c in rule.applies_when)
+
+
+def _count(rt: Runtime, rule: DeadlineRule, start: date) -> int:
+    if rule.days.lstrip("-").isdigit():
+        return int(rule.days)
+    found = rt.params.get(rule.days, start)
+    if found is None:
+        raise FactError(f"The deadline rule {rule.spec_id} needs the parameter '{rule.days}'.")
+    return int(found[0])
+
+
+def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    if rule.method == "condition":
+        return Computed(None, rule.title)
+    start = event_day(trigger)
+    count = _count(rt, rule, start)
+    if rule.calendar == REG_B:
+        direction = WAITING if rule.method == NOT_BEFORE else DEADLINE
+        return Computed(reg_b_business_days(start, count, direction, rt.calendars))
+    return Computed(add_days(start, count, rule.calendar, rt.calendars))
+
+
+def compute(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Compute the due date of a rule for a trigger event, by function or by day count."""
+    function = FUNCTIONS.get(rule.spec_id)
+    if function is not None:
+        return function(rt, application_id, rule, trigger)
+    if rule.method == "function":
+        raise FactError(f"No function is registered for the deadline rule {rule.spec_id}.")
+    return _arithmetic(rt, rule, trigger)
+
+
+def _row_of(row: sqlite3.Row) -> Deadline:
+    return Deadline(
+        deadline_id=row["deadline_id"],
+        application_id=row["application_id"],
+        deadline_rule_id=row["deadline_rule_id"],
+        trigger_event_id=row["trigger_event_id"],
+        subject_id=row["subject_id"],
+        due_at=date.fromisoformat(row["due_at"]) if row["due_at"] else None,
+        status=row["status"],
+        satisfied_by_event_id=row["satisfied_by_event_id"],
+        cls=row["class"],
+        note=row["note"],
+        created_at=row["created_at"],
+    )
+
+
+def deadlines_of(rt: Runtime, application_id: str, status: str | None = None) -> list[Deadline]:
+    """Return the deadline rows of an application, in creation order. Filter by status when given."""
+    sql = "SELECT * FROM deadline WHERE application_id = ?"
+    args: list[object] = [application_id]
+    if status is not None:
+        sql += " AND status = ?"
+        args.append(status)
+    return [_row_of(r) for r in rt.conn.execute(sql + " ORDER BY deadline_id", args).fetchall()]
+
+
+@implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-R2")
+def sync(rt: Runtime, application_id: str) -> None:
+    """Bring the deadline rows of an application up to date from its events. It records no event.
+
+    For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
+    from the time of the trigger event, also for an old event); set an open row to `met` when a stop event
+    follows; set an open row to `not_applicable` when the row no longer applies; open it again when it applies again.
+    """
+    import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
+
+    rules = _rules(rt)
+    now = rt.clock.now().isoformat()
+    with transaction(rt.conn):
+        for rule in rules:
+            for trigger in events_of(rt, application_id, rule.trigger):
+                _sync_one(rt, application_id, rule, trigger, now)
+
+
+def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Event | None:
+    if not rule.stops_on:
+        return None
+    later = [e for e in events_of(rt, application_id, rule.stops_on) if e.event_id > trigger.event_id]
+    return later[0] if later else None
+
+
+def _sync_one(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event, now: str) -> None:
+    holds = applies(rt, application_id, rule)
+    existing = rt.conn.execute(
+        "SELECT deadline_id, status FROM deadline WHERE application_id = ? AND deadline_rule_id = ?"
+        " AND trigger_event_id = ? AND class = ?",
+        (application_id, rule.spec_id, trigger.event_id, rule.obligation_class),
+    ).fetchone()
+    stop = _stop_event(rt, application_id, rule, trigger)
+    if existing is not None:
+        status = existing["status"]
+        new = None
+        if status == "open" and not holds:
+            new = ("not_applicable", None)
+        elif status == "not_applicable" and holds:
+            new = ("met", stop.event_id) if stop else ("open", None)
+        elif status == "open" and stop is not None:
+            new = ("met", stop.event_id)
+        if new is not None:
+            rt.conn.execute(
+                "UPDATE deadline SET status = ?, satisfied_by_event_id = ? WHERE deadline_id = ?",
+                (new[0], new[1], existing["deadline_id"]),
+            )
+        return
+    if not holds:
+        return
+    result = compute(rt, application_id, rule, trigger)
+    if result is None:
+        return
+    status, satisfied = ("met", stop.event_id) if stop else ("open", None)
+    rt.conn.execute(
+        "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
+        " satisfied_by_event_id, class, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (
+            application_id,
+            rule.spec_id,
+            trigger.event_id,
+            str(trigger.payload.get("subject_id") or application_id),
+            result.due_at.isoformat() if result.due_at else None,
+            status,
+            satisfied,
+            rule.obligation_class,
+            result.note,
+            now,
+        ),
+    )
+
+
+@on_event("*")
+def _sync_on_event(rt: Runtime, event: Event) -> None:
+    sync(rt, event.application_id)
+
+
+def mark_missed(rt: Runtime, today: date) -> int:
+    """Set open rows whose `due_at` is before `today` to `missed`. Return the count.
+
+    A `not_before` row is the earliest date of an act, not a date that can be missed; it is never marked.
+    """
+    waiting = {r.spec_id for r in _rules(rt) if r.method == NOT_BEFORE}
+    count = 0
+    with transaction(rt.conn):
+        for row in rt.conn.execute(
+            "SELECT deadline_id, deadline_rule_id FROM deadline WHERE status = 'open' AND due_at IS NOT NULL"
+            " AND due_at < ?",
+            (today.isoformat(),),
+        ).fetchall():
+            if row["deadline_rule_id"] in waiting:
+                continue
+            rt.conn.execute("UPDATE deadline SET status = 'missed' WHERE deadline_id = ?", (row["deadline_id"],))
+            count += 1
+    return count
+
+
+@implements("DL-R2")
+def earliest_consummation_date(rt: Runtime, application_id: str) -> date | None:
+    """The latest `due_at` of the open or met `not_before` rows of the application (DL-R2)."""
+    waiting = [r.spec_id for r in _rules(rt) if r.method == NOT_BEFORE]
+    if not waiting:
+        return None
+    marks = ",".join("?" for _ in waiting)
+    row = rt.conn.execute(
+        f"SELECT MAX(due_at) AS latest FROM deadline WHERE application_id = ? AND status IN ('open', 'met')"
+        f" AND class = 'M' AND due_at IS NOT NULL AND deadline_rule_id IN ({marks})",
+        (application_id, *waiting),
+    ).fetchone()
+    return date.fromisoformat(row["latest"]) if row["latest"] else None
+
+
+def parse_day(value: object) -> date | None:
+    """Read a date or a date-time text (for example a payload `received_at`) as a day. Empty gives `None`."""
+    if not value:
+        return None
+    moment = datetime.fromisoformat(str(value))
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(ZoneInfo(INSTITUTION_ZONE))
+    return moment.date()
