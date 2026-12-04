@@ -22,6 +22,7 @@ It is a proof of concept. It has no login security, no encryption of data at res
 | Database | SQLite through the standard `sqlite3` module. SQL is in `.sql` files and in small repository functions. No ORM. | The SQL is part of the lesson. A team can move the SQL to another database. |
 | Data files | CSV files in `data/reference/` (codes, parameters, catalogs) and `data/seed/<scenario>/<entity>.csv` (demonstration data: one folder for each scenario, one wide file for each entity; a column is a parent key or an attribute, and the loader turns each attribute cell into a fact). The database is built from them and is never tracked. | Reviewable in a pull request. Repeatable. |
 | User interface | Pages rendered on the server: FastAPI, Jinja2 templates, HTML forms, one hand-written CSS file. No JavaScript framework, no build step, no Electron. | An LOS screen is a form and a table. The path from specification to screen stays short and visible. |
+| Programming interface | Each thing that a client can do is one registered operation. A JSON API over HTTP gives one route to each operation. The screens call the same operations and nothing else. | The product runs with no screens ("headless"). A screen can not do a thing that an API client can not do, and a script proves it (section 13). |
 | Money and rates | `decimal.Decimal` only. Never `float`. | §0.3. |
 | Time | All code gets the time from `los.clock`. Tests and demonstrations set the clock. | The acceptance tests of §11 use dates in 2027. |
 | Tests | pytest. Each test names the specification IDs it proves with `pytest.mark.spec(...)`. | `scripts/trace.py` checks coverage. |
@@ -39,9 +40,10 @@ A layer may import only from layers above it in this table.
 | 5. Rules | `src/los/rules/`, `calc/`, `calendars.py`, `deadlines/` | Pure functions: applicability rules (§5), calculations, calendars and deadlines (§7). |
 | 6. Process | `src/los/workflow/`, `notices/`, `retention.py`, `controls.py`, `monitoring.py`, `reports/` | Events and states (§6), gates (§7.3), notices (§8), retention (§9), controls (§10), regulatory reports. |
 | 7. Services | `src/los/services/` | One function for each user action that joins several process modules (take an application, record facts and run the rules, price, review). A service opens one transaction. A process function that is already one user action (decide, close, fund, book) is called directly. |
-| 8. Interfaces | `src/los/web/`, `src/los/cli.py` | Screens and commands. They call services. They hold no rule and no SQL. |
+| 8. Operations | `src/los/operations/` | Each query and each command that a client can do, as a registered function with JSON-ready input and output. The one way in for the API and the screens. An operation holds no rule. |
+| 9. Interfaces | `src/los/api/`, `src/los/web/`, `src/los/commands/`, `src/los/cli.py` | The HTTP API, the screens and the commands. The API and the screens import from the product only `los.operations`. The commands are operator tools (`los init-db`, `los load`, `los daily`); they can call services. |
 
-Tests mirror the folders: `tests/<layer folder>/test_<module>.py`. End-to-end tests of §11 are in `tests/acceptance/`. Control tests of §10 are in `tests/controls/`.
+Tests mirror the folders: `tests/<layer folder>/test_<module>.py`. End-to-end tests of §11 are in `tests/acceptance/`. Control tests of §10 are in `tests/controls/`. Tests that call the API with no screen are in `tests/api/`; each one names its operations with `pytest.mark.operation(...)`.
 
 ## 4. Traceability markers
 
@@ -243,19 +245,80 @@ Subjects of the rules:
 - Application states are the code set `AppStatus`: `inquiry`, `received`, `incomplete`, `closed_incomplete`, `complete`, `underwriting`, `approved`, `counter_offered`, `denied`, `approved_not_accepted`, `closing_prep`, `consummated`, `funded`, `booked`, `under_review`, `withdrawn`. No code sets an application status directly: a transition is a function in `src/los/workflow/states.py` that checks the state diagram of §6.1, writes the event and then the status (WF-1).
 - A gate is a function with the decorator `@gate("G-03")` in `src/los/workflow/gates/`: `(rt, application_id, **context) -> GateResult(passed, blockers)`. Each blocker has a code, a plain text and the specification ID behind it. Screens show the blockers. A gate never raises for a business reason. An `indeterminate` determination that a gate reads is a blocker (DT-1).
 - A notice is a Jinja2 text template in `src/los/notices/templates/<ID>.txt.j2` plus a row in `notices.csv`. `render(notice_id, data)` returns the text and the data snapshot. The rendered text is stored as a `communication` row and is never changed. Each template has a test that looks for every content item that §8 requires.
-- Plug-in by decorator: the rule registry (`@rule`), the event handlers (`@on_event`), the deadline functions (`@deadline`), the gates (`@gate`) and the start-up hooks (`@on_startup`) fill a registry when their module is imported. `open_runtime` in `src/los/runtime.py` imports every module of the package `los` except `los.web` and `los.commands`, so a new module is found without an edit to a shared file.
+- Plug-in by decorator: the rule registry (`@rule`), the event handlers (`@on_event`), the deadline functions (`@deadline`), the gates (`@gate`) and the start-up hooks (`@on_startup`) fill a registry when their module is imported. `open_runtime` in `src/los/runtime.py` imports every module of the package `los` except `los.web`, `los.api` and `los.commands`, so a new module is found without an edit to a shared file. The operations of section 13 register in the same way (`@operation`).
 
 ## 12. Users, roles and the demonstration sign-in
 
-There is no real authentication. `data/seed/00-institution/users.csv` lists demonstration users. The sign-in page lets a person choose one. The user ID is in a signed cookie. Each service function takes the acting user. Roles: `loan_officer`, `underwriter`, `approver`, `closer`, `funding_authorizer`, `funding_releaser`, `compliance`, `administrator`. The controls of §10 (IC-2) and the restricted store (MI-2) depend on the acting user, so tests pass users explicitly.
+There is no real authentication. `data/seed/00-institution/users.csv` lists demonstration users. The sign-in page lets a person choose one. The user ID is in a signed cookie. An API client names the acting user in the request header `X-LOS-User`. The cookie and the header are claims, not proof: a real system replaces the two. Each operation and each service function takes the acting user. Roles: `loan_officer`, `underwriter`, `approver`, `closer`, `funding_authorizer`, `funding_releaser`, `compliance`, `administrator`. The controls of §10 (IC-2) and the restricted store (MI-2) depend on the acting user, so tests pass users explicitly.
 
-## 13. Web application
+## 13. Operations, the API and the screens
+
+The product runs with no screens ("headless"). A client that speaks HTTP and JSON can do each thing that a person can do in the browser. Three rules make that true by construction, and `python3 scripts/check_api_parity.py` proves them from the source text:
+
+1. Each thing that a client can do is one **operation**: a function in `src/los/operations/` with the decorator `@operation`.
+2. The API (`src/los/api/`) gives one HTTP route to each operation. It holds no logic.
+3. The screens (`src/los/web/`) reach the product only through operations. A module in `src/los/web/` imports from the package `los` only `los.operations`, `los.api` and `los.web`, and it does not import `sqlite3`. A module in `src/los/api/` imports only `los.operations` and `los.api`.
+
+A screen step that needs data or an act that no operation gives does not go around rule 3. It adds the operation in its own file `src/los/operations/extra_<dNN>.py` with an API test in `tests/api/test_extra_<dNN>.py`, and names it in its record.
+
+### 13.1 Operations (`src/los/operations/`)
+
+`src/los/operations/registry.py` is the frame (step `h01-api-core`). Its public names are also exported by `los.operations`:
+
+- `operation(name, method, path, *, summary, roles=(), public=False, body=None)`: the decorator. Write the name, the method, the path and each keyword value as plain text in the source: the check script reads the source and does not run it.
+  - `name`: `area.verb`, for example `applications.create`. The area is the name of the module: `src/los/operations/applications.py`.
+  - `method`: `GET` for a query, `POST` for a command. A query changes no business data. (A read of the restricted store writes its access log; that is not business data.)
+  - `path`: the path below `/api/v1`, with `{name}` for a path parameter: `/applications/{application_id}`.
+  - `roles`: the roles that can call the operation. Empty means each user.
+  - `public=True`: no user is necessary (the health check, the list of demonstration users).
+  - `body`: for a command, a dict from each field to its type as text. The types are the value types of section 5 and `Text`, `Object` (a JSON object, given to the handler as it is) and `List`. A `?` at the end makes the field optional: `{"channel": "Code", "received_at": "DateTime?"}`.
+- A handler is `def handler(call: Call) -> value`. `Call` has `rt` (the runtime), `user` (a dict with `user_id`, `display_name` and `roles`; `None` for a public operation with no user), `path`, `query` (dicts of text) and `body` (a dict of decoded values). The result is data that `to_json` can turn into JSON.
+- `call_operation(session, user_id, name, *, path=None, query=None, body=None) -> Outcome` is the one way in. In this order: find the operation; load the user; check the roles; check and decode the body; run the handler; turn the result into JSON-ready data. `Outcome` has `status` (an HTTP status number), `data`, and `ok` (true for 200). `call_operation` does not raise for a business reason.
+- `open_session(db_path=None, reference_dir=None)` is a context manager. It opens the runtime (with the demonstration clock, when the table `app_setting` holds the key `demo_now`) and closes it.
+- `all_operations()` gives the registry, sorted by name. `to_json(value)`: a `Decimal` becomes text, a date or a time becomes ISO text, a dataclass becomes a dict, a set becomes a sorted list.
+- `parse_body(text)` reads a JSON object. A number with a fraction (`1250.5`) is refused at each depth: money, rates and ratios travel as text (`"1250.50"`), never as a binary float. An `Int` can be a JSON integer. A `Bool` is JSON `true` or `false`. A `Tri` is the text `Y`, `N` or `Unknown`.
+
+Results and errors:
+
+| Case | Status | `error.code` | More fields of `error` |
+| --- | --- | --- | --- |
+| Success | 200 | (no `error`; the body is the result) | |
+| The body is not a JSON object, has a field that the operation does not name, lacks a required field, or holds a number with a fraction | 400 | `bad_request` | `fields`: field to message |
+| No user, or a user that does not exist | 401 | `no_user` | |
+| The user lacks the role | 403 | `role` | |
+| A `ControlError` (authority, separation of duties) | 403 | `control` | `spec_ids` |
+| The restricted store refuses (MI-2). The store writes its access log first. | 403 | `restricted` | |
+| The operation or the thing does not exist (a handler raises `NotFound`) | 404 | `not_found` | |
+| A `WorkflowError` (the state diagram does not allow the act) | 409 | `workflow` | |
+| A gate blocks (a handler raises `GateBlocked(result)`) | 409 | `gate_blocked` | `blockers`: each with `code`, `text`, `spec_id` |
+| A `FactError`, or a body value that does not decode to its type | 422 | `invalid_fact` | `fields`: attribute to message |
+
+An error body is `{"error": {"code": ..., "message": ..., ...}}`. The mapping from the error classes of the product to this table is in `registry.py` and nowhere else. A program fault is not caught: it is a 500, and a test shows the trace.
+
+Rules for an operation:
+
+- It is thin: read the call, call one service function or one process function with `by=call.user["user_id"]`, return the result. It holds no rule and no threshold.
+- A query uses the query function of the layer that owns the data (`deadlines_of`, `tasks_of`, `fact_history`). Where a screen needs a joined list that no layer gives (the work list), the operation module has a small SELECT function with the comment `# read model`.
+- An operation on the restricted store does not test the role itself. It gives the roles of the user to `los.monitoring`, which refuses and writes the access log (MI-2, acceptance test AT-22). So an attempt through the API is logged like an attempt through a screen.
+- One module for each area. A step adds modules; it does not edit the module of another step.
+- Each operation has a test in `tests/api/` that calls it over HTTP on the API application, with no screen, and that carries `pytest.mark.operation("<name>")`. A command has a test of the success and a test of one refusal.
+
+### 13.2 The API (`src/los/api/`)
+
+- `src/los/api/app.py`: `api_router(db_path=None, reference_dir=None) -> APIRouter` makes one route for each operation: the method and `/api/v1` plus the path. `create_api_app(db_path=None, reference_dir=None) -> FastAPI` is the headless application: that router and nothing else. It does not import `los.web`.
+- A request: the acting user in the header `X-LOS-User`; path parameters; the query string; for a command a JSON object as the body. The route gives them to `call_operation` and answers with `Outcome.status` and `Outcome.data` as JSON.
+- `GET /api/v1/openapi.json` is the OpenAPI document that FastAPI makes. Each route has the operation name as `operationId`, the summary, the roles and the body fields. The interactive documentation pages of FastAPI are off (they load scripts from another host).
+- `GET /api/v1/operations` (the operation `system.operations`) lists each operation. A client can find what it can do.
+- Commands: `los serve-api [--db PATH] [--host 127.0.0.1] [--port 8000]` serves the API with no screens. `los api list` prints the operations. `los api call NAME [--user ID] [--path key=value]... [--query key=value]... [--body JSON] [--db PATH]` calls one operation in this process, with no server, and prints `{"status": ..., "data": ...}`; the exit code is 0 for status 200.
+
+### 13.3 The screens (`src/los/web/`)
 
 - The command `los` finds each module in `src/los/commands/` by itself and calls its `register(subparsers)`. No step edits `cli.py` to add a command.
-- `src/los/web/app.py` has `create_app(db_path) -> FastAPI`. It finds each module in `src/los/web/routes/` by itself and includes its `router`. A route module can export `NAV = [("Label", "/path", roles)]`. No step edits a shared file to add a page.
+- `src/los/web/app.py` has `create_app(db_path) -> FastAPI`. It finds each module in `src/los/web/routes/` by itself and includes its `router`. It also includes `api_router(...)`, so `los serve` gives the screens and the API on one port. A route module can export `NAV = [("Label", "/path", roles)]`. No step edits a shared file to add a page.
+- `los.web.deps.operate(request, "area.verb", *, path=None, query=None, body=None) -> Outcome` calls `call_operation` with the session of the request and the signed-in user. A route gives the operation name as plain text. A page reads through queries. A POST calls one command (or a short sequence of commands), then redirects (post, redirect, get).
+- When an outcome is not `ok`, the route shows the page again with `error.message`; it puts each message of `error.fields` at its field and shows `error.blockers` as a list with the specification ID of each blocker. A screen never shows a stack trace.
 - Templates: `src/los/web/templates/<area>/<page>.html`, all extend `base.html`. One style sheet: `src/los/web/static/los.css`.
-- A form for an entity is generated from `attributes.csv`: label, input type from the value type, a select for a code set, a three-way choice for `Tri`. Beside each field: the obligation class, the requirement IDs and a link to "why is this field here" (the specification text and the history of the fact).
-- Every POST goes through a service function, then redirects (post, redirect, get).
+- A form for an entity is generated from the result of the operation `catalog.entity`: label, input type from the value type, a select for a code set, a three-way choice for `Tri`. Beside each field: the obligation class, the requirement IDs and a link to "why is this field here" (the specification text and the history of the fact). The form posts the text of each field; the operation `facts.record` decodes it.
 - Tests use `fastapi.testclient.TestClient` against a temporary database that is loaded from the seed files.
 
 ## 14. Coding rules

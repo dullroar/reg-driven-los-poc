@@ -6,8 +6,9 @@ Run me when: I changed `.github/workflows/test.yml`.
 Continuous integration is the last control: it runs for every pull request, with no agent in the loop. This
 check reads the workflow file as text and fails when:
 
-- a required command is not in it (the linter and the tests, the catalog, parameter, rule-read and issue
-  checks, the two strict traceability commands, the copy record of the specification, a smoke load);
+- a required command is not in it (the linter and the tests, the catalog, parameter, rule-read, issue and
+  API parity checks, the two strict traceability commands, the copy record of the specification, a smoke
+  load);
 - it asks for more than read permission, uses a secret, or runs on `pull_request_target`.
 
 Usage: check_ci.py [--root DIR]. Standard library only. It changes nothing.
@@ -27,6 +28,7 @@ REQUIRED = (
     "scripts/check_parameters.py",
     "scripts/check_rule_reads.py",
     "scripts/check_issues.py",
+    "scripts/check_api_parity.py",
     "scripts/trace.py coverage --strict",
     "scripts/trace.py reqs --strict",
     "scripts/spec_sync.py check",

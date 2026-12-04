@@ -115,6 +115,23 @@
       "outputs": [
         "plans/los-poc/records/review/notices-web.findings.md"
       ]
+    },
+    {
+      "id": "review-api",
+      "step": "f07-review-api",
+      "prompt": "Review this area against the specification: the operations and the HTTP API: roles, restricted data, and that each act of a screen is an operation. Write the findings file `plans/los-poc/records/review/api.findings.md` in the form that the instructions give. The code of the area follows.",
+      "context": [
+        "src/los/operations/*.py",
+        "src/los/api/*.py",
+        "src/los/web/deps.py",
+        "src/los/monitoring.py",
+        "src/los/controls.py",
+        "data/seed/00-institution/users.csv",
+        "scripts/check_api_parity.py"
+      ],
+      "outputs": [
+        "plans/los-poc/records/review/api.findings.md"
+      ]
     }
   ]
 }

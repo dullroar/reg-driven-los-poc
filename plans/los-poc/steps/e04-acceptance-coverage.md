@@ -36,6 +36,9 @@ touches:
   - tests/test_*.py
   - data/reference/**
   - data/seed/**
+  - src/los/operations/**
+  - tests/api/**
+  - tests/operations/**
   - docs/spec/issues/e04-acceptance-coverage-*.md
 lane: integration
 gate: python3 scripts/dev.py test tests/acceptance/test_at_06.py tests/acceptance/test_at_07.py tests/acceptance/test_at_08.py tests/acceptance/test_at_09.py tests/acceptance/test_at_20.py && python3 scripts/trace.py require AT-06 AT-07 AT-08 AT-09 AT-20 && python3 scripts/dev.py check

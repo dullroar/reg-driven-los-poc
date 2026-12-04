@@ -43,6 +43,7 @@ testpaths = ["tests"]
 addopts = "-q --strict-markers --import-mode=importlib"
 markers = [
     "spec(*ids): the specification IDs that this test proves (for example AT-08, AR-05, DL-01)",
+    "operation(*names): the API operations that this test calls with no screen (for example applications.create)",
 ]
 
 [tool.ruff]

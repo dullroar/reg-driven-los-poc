@@ -31,6 +31,9 @@ touches:
   - tests/test_*.py
   - data/reference/**
   - data/seed/**
+  - src/los/operations/**
+  - tests/api/**
+  - tests/operations/**
   - docs/spec/issues/e07-controls-*.md
 lane: integration
 gate: python3 scripts/dev.py test tests/controls && python3 scripts/trace.py require IC-1 IC-2 IC-3 IC-4 IC-5 IC-6 IC-7 && python3 scripts/dev.py check

@@ -11,9 +11,11 @@ Commands:
                 exercise section and three or more excerpts. Each path in backticks exists. Each excerpt is real:
                 a line `Source: \\`path\\`` followed by a code block whose lines are in that file, in one piece.
   reader        `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/extending.md`,
-                `docs/demo-script.md`, `docs/batch-waves.md`, `docs/traceability.md`. Each exists. Each path in
-                backticks exists. The quick start names the four commands. The index lists every document.
+                `docs/demo-script.md`, `docs/batch-waves.md`, `docs/traceability.md`, `docs/api.md`. Each exists.
+                Each path in backticks exists. The quick start names the four commands. The README says how to
+                run the product with no screens (`los serve-api`). The index lists every document.
                 The architecture has a diagram. The traceability table is equal to `scripts/trace.py matrix`.
+                (The table of operations in `docs/api.md` has its own check: `check_api_parity.py --docs`.)
 
 Both commands refuse a link or a path into `plans/`: a finished plan moves to an archive, and the link dies.
 
@@ -37,9 +39,10 @@ PAGES = (
 ).split()
 READER = (
     "README.md docs/README.md docs/architecture.md docs/extending.md docs/demo-script.md docs/batch-waves.md "
-    "docs/traceability.md"
+    "docs/traceability.md docs/api.md"
 ).split()
 QUICK_START = ("uv sync", "los init-db", "los load", "los serve")
+HEADLESS = "los serve-api"  # the command that serves the API with no screens
 PATH_TEXT = re.compile(r"`((?:src|tests|data|docs|scripts|tools)/[\w./-]+)`")
 SOURCE_LINE = re.compile(r"^Source: `([\w./-]+)`")
 MIN_EXCERPTS = 3
@@ -148,6 +151,8 @@ def check_reader(root: Path, matrix: list[str] | None = None) -> list[str]:
         problems += [
             f"README.md: the quick start does not name `{command}`" for command in QUICK_START if command not in readme
         ]
+        if HEADLESS not in readme:
+            problems.append(f"README.md: it must say how to run the product with no screens (`{HEADLESS}`)")
         if "not legal advice" not in readme.lower():
             problems.append("README.md: it must say that the project is not legal advice")
         if "MIT" not in readme:

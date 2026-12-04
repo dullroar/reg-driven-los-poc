@@ -35,6 +35,9 @@ touches:
   - tests/test_*.py
   - data/reference/**
   - data/seed/**
+  - src/los/operations/**
+  - tests/api/**
+  - tests/operations/**
   - docs/spec/issues/e06-acceptance-capital-flood-hmda-*.md
 lane: integration
 gate: python3 scripts/dev.py test tests/acceptance/test_at_15.py tests/acceptance/test_at_18.py tests/acceptance/test_at_19.py tests/acceptance/test_at_22.py && python3 scripts/trace.py require AT-15 AT-18 AT-19 AT-22 && python3 scripts/dev.py check

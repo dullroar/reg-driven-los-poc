@@ -82,9 +82,14 @@ Run `python3 scripts/build_indexes.py` after any change to a memory, a plan or a
 | `docs/institution/` | The working answers to the questions that the specification leaves to the institution. |
 | `data/reference/` | The catalog, the parameters, the calendars and the rule tables, as CSV. |
 | `data/seed/` | The demonstration scenarios, as CSV. |
-| `src/los/` | The product. The layers and their import rules are in the design of the plan (`architecture.md`). |
+| `src/los/` | The product. The layers and their import rules are in the design of the plan (`architecture.md`). `operations/` is the one way in; `api/` and `web/` are clients of it. |
 | `tests/` | The tests. Each test that proves a specification ID carries `pytest.mark.spec("<ID>")`. |
 | `tools/` | Tools for the operator and the plan driver: `batch_wave.py` sends draft work to a batch API. |
+
+### The product works with no screens
+
+- Each thing that a client can do is one operation: a function in `src/los/operations/` with `@operation`. The HTTP API (`src/los/api/`) gives one route to each operation. The screens (`src/los/web/`) call operations and import nothing else from the product.
+- A screen that needs new data or a new act gets a new operation first, with a test in `tests/api/` that uses no screen. `python3 scripts/check_api_parity.py` proves the rule; do not go around it.
 
 ### The specification decides
 

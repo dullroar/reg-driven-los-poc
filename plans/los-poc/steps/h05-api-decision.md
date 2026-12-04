@@ -1,0 +1,85 @@
+---
+id: h05-api-decision
+status: pending
+depends_on: [h01-api-core, c17-services-review]
+touches:
+  - src/los/operations/gates.py
+  - src/los/operations/underwriting.py
+  - src/los/operations/decisions.py
+  - src/los/operations/reviews.py
+  - tests/api/test_decisions.py
+  - tests/api/test_reviews.py
+  - docs/spec/issues/h05-api-decision-*.md
+lane: none
+gate: python3 scripts/dev.py test tests/api/test_decisions.py tests/api/test_reviews.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require gates.check underwriting.get underwriting.add_exception decisions.record decisions.get decisions.record_compensating_control decisions.approve_compensating_control decisions.confirm_reasons decisions.send_notice decisions.record_notice_receipt decisions.accept_counteroffer decisions.reject_counteroffer decisions.accept_commitment decisions.commitment_not_accepted reviews.request reviews.schedule_committee reviews.request_evaluation reviews.evaluator_list_sent reviews.evaluator_engaged reviews.committee_decision
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Write the operations for underwriting, the credit decision, the notice of action and credit review
+
+The acts where a gate or a control can say no. Each refusal comes back as data: the blockers of the gate with the specification ID behind each one, or the control that the act would break.
+
+## Read first
+
+- `docs/spec/regulation-driven-loan-origination-requirements.md`: Part II sections 3.11, 6.1, 7.3, 10 and test AT-22.
+- `plans/los-poc/architecture.md`: sections 12 and 13.
+- `scripts/check_api_parity.py` (the docstring).
+- Read the modules that the steps in `depends_on` wrote before you write code. Their public functions are your interface; the `Record` section of each of those step files names them.
+
+## Change
+
+- Follow architecture section 13.1. An operation is thin: read the call, call one service function or one process function with `by=call.user["user_id"]`, return the result. It holds no rule and no threshold. Give the name, the method, the path and each keyword of `@operation` as plain text: `scripts/check_api_parity.py` reads the source.
+- The operations of this step:
+
+| Operation | Method | Path (below `/api/v1`) | Roles | What it does |
+| --- | --- | --- | --- | --- |
+| `gates.check` | GET | `/applications/{application_id}/gates/{gate_id}` | any user | The result of one gate (G-01 to G-07) now: `passed` and the blockers. It changes nothing. |
+| `underwriting.get` | GET | `/applications/{application_id}/underwriting` | underwriter, approver | The result of each underwriting standard and the exceptions on file. |
+| `underwriting.add_exception` | POST | `/applications/{application_id}/underwriting/exceptions` | underwriter, approver | Record an exception to a standard with its reason. |
+| `decisions.record` | POST | `/applications/{application_id}/decision` | underwriter, approver | `services.decision.decide`: `decision`, `risk_rating`, ranked `reasons` (codes of `DenialReason`, never free text), counteroffer terms. |
+| `decisions.get` | GET | `/applications/{application_id}/decision` | any user | The decision on file with its reasons, its approver and the state of the notice of action. |
+| `decisions.record_compensating_control` | POST | `/applications/{application_id}/compensating-controls` | any user | `record_compensating_control`, for a duty pair that one user did. |
+| `decisions.approve_compensating_control` | POST | `/compensating-controls/{control_id}/approve` | any user | Approve it. The approver must be another user. |
+| `decisions.confirm_reasons` | POST | `/decisions/{decision_id}/confirm-reasons` | any user | The review of the reasons that gate G-04 needs. The reviewer must not be the decider. |
+| `decisions.send_notice` | POST | `/decisions/{decision_id}/notice` | any user | `send_notice_of_action` (gate G-04, then N-01). |
+| `decisions.record_notice_receipt` | POST | `/applications/{application_id}/decision/notice-receipt` | any user | `record_notice_receipt` with `received_on`. |
+| `decisions.accept_counteroffer` | POST | `/applications/{application_id}/counteroffer/accept` | any user | `accept_counteroffer`. |
+| `decisions.reject_counteroffer` | POST | `/applications/{application_id}/counteroffer/reject` | any user | `reject_counteroffer`. |
+| `decisions.accept_commitment` | POST | `/applications/{application_id}/commitment/accept` | any user | `accept_commitment`. |
+| `decisions.commitment_not_accepted` | POST | `/applications/{application_id}/commitment/not-accepted` | any user | `commitment_not_accepted`. |
+| `reviews.request` | POST | `/applications/{application_id}/review` | any user | `request_review` with `received_on`. The result says `timely` true or false, and the reason. |
+| `reviews.schedule_committee` | POST | `/applications/{application_id}/review/committee` | any user | `schedule_committee`: `meeting_date`, optional `applicant_waived_notice`. |
+| `reviews.request_evaluation` | POST | `/applications/{application_id}/review/evaluation` | any user | `request_independent_evaluation`. |
+| `reviews.evaluator_list_sent` | POST | `/applications/{application_id}/review/evaluation/list-sent` | any user | `evaluator_list_sent`. |
+| `reviews.evaluator_engaged` | POST | `/applications/{application_id}/review/evaluation/engaged` | any user | `evaluator_engaged`. |
+| `reviews.committee_decision` | POST | `/applications/{application_id}/review/decision` | any user | `committee_decision`: `upheld`, `reasons`. |
+
+- Result shapes: a list is `{"items": [...]}`; a command that makes a thing returns its ID (`{"application_id": ...}`) and, where the state can change, the new `status`; a command on an existing thing returns the changed thing or `{"ok": true}`. Use the attribute names of the catalog as keys. Write the shape of each result in the docstring of its handler: the docstring is the contract for a client.
+- No operation of this step returns monitoring information, and no module of this step imports `los.monitoring`. `decisions.get` and `underwriting.get` hold the one line `monitoring_information` with the text `held apart from the credit file`.
+- `decisions.record` by a user with no authority for the amount is 403 `control`, and nothing is recorded. A decision while gate G-03 blocks is 409 `gate_blocked` with the blockers.
+- A request for review that is out of time is not an error: the status is 200 and the result says `timely: false` (specification test AT-16).
+- Tests: `gates.check` of G-03 on a seeded application lists blockers with specification IDs; a decision with no authority is 403 and writes nothing; one user can not decide and confirm the reasons; the notice of action is stored and its receipt starts the review clock; the values of AT-16 through the API (notice received 2027-04-05: a request on 2027-05-05 is timely, on 2027-05-06 it is not, and the state does not change); a committee date that leaves less than the notice period is refused; no result of `decisions.get` or `underwriting.get` holds a value of the restricted store (record monitoring values with `los.monitoring.record` in the test, then search the JSON text). Use `pytest.mark.operation`, not an `AT-` mark.
+- Tests in `tests/api/`: call each operation over HTTP with the fixture `api` (the API application with no screens). Each test carries `pytest.mark.operation("<name>")` for the operations that it calls. Each command has a test of the success and a test of one refusal (a role, a gate, a control or a bad value) that asserts the status and `error.code`. Assert money as text (`"1250.00"`).
+- If a function of an earlier step does not give what an operation needs, do not put the logic in the operation: stop as blocked and say which function is absent. A small read model (a SELECT that joins tables for a list) can be in the operation module, with the comment `# read model`.
+
+## Do not change
+
+- `src/los/operations/registry.py` and `src/los/api/` (unless this step owns them).
+- The operation modules of other steps.
+- Everything below the operations: rules, workflow, services, data. `scripts/check_api_parity.py`.
+- Files outside `touches`. The `gate` command. `pyproject.toml` and `uv.lock`.
+
+## Done when
+
+- No result of this step holds a value of the restricted store.
+- The gate passes.
+
+## Record
+
+Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation with the shape of its result, for the screen steps.
+
+## Resume notes
+
+(none)

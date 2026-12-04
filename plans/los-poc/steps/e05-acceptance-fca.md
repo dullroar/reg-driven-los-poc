@@ -38,6 +38,9 @@ touches:
   - tests/test_*.py
   - data/reference/**
   - data/seed/**
+  - src/los/operations/**
+  - tests/api/**
+  - tests/operations/**
   - docs/spec/issues/e05-acceptance-fca-*.md
 lane: integration
 gate: python3 scripts/dev.py test tests/acceptance/test_at_10.py tests/acceptance/test_at_11.py tests/acceptance/test_at_12.py tests/acceptance/test_at_13.py tests/acceptance/test_at_14.py tests/acceptance/test_at_16.py tests/acceptance/test_at_17.py && python3 scripts/trace.py require AT-10 AT-11 AT-12 AT-13 AT-14 AT-16 AT-17 && python3 scripts/dev.py check

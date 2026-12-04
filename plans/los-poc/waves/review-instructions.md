@@ -18,6 +18,7 @@ Compare the code with the text of the specification, row by row and number by nu
 8. A traceability marker (`@implements("...")`, a `spec_id` cell) on code that does not carry out that ID, or carries out only a part of it.
 9. A threshold or an institution choice as a number in the code and not as a parameter.
 10. A fault in the code that gives a wrong result for a plain input (an off-by-one, a wrong sign, a sum that counts a row twice), even when the specification text is not the issue.
+11. In the operations and the API: an operation that lets a role do an act that the specification keeps for another role or for a second person (IC-2); an operation that returns a value of the restricted store, or that tests the role itself so that the store does not log the attempt (MI-2); an operation that holds a rule or a threshold; an act of a screen that is not an operation.
 
 Do not report style, naming, formatting, missing docstrings, performance, or security features that the design puts out of scope (authentication, encryption). Do not report that the proof of concept simplifies something when a comment or an issue file already says so.
 
@@ -38,4 +39,4 @@ Start with a line `# Review findings: <area>`, then one section for each finding
 - Confidence: high | medium | low
 ```
 
-Put the findings with the largest effect on a borrower or on a regulatory report first. If you looked for each of the ten kinds and found nothing, write the single line `No findings.` after the title and, below it, one line for each kind that says what you checked.
+Put the findings with the largest effect on a borrower or on a regulatory report first. If you looked for each of the eleven kinds and found nothing, write the single line `No findings.` after the title and, below it, one line for each kind that says what you checked.
