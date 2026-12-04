@@ -63,7 +63,15 @@ The user interface is a web application that the server renders: a form and a ta
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py test tests/web/test_shell.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py`. Result: pass (10 shell tests, 1178 in all, parity 0 problems), 2026-12-04.
+
+Decisions for later screen steps:
+
+- A route module exports `router` and `NAV = [("Label", "/path", roles, "one line of text")]`. The fourth item is optional.
+- `los.web.deps`: `SessionDep`, `UserDep` (Annotated dependencies; ruff B008 forbids `Depends(...)` in defaults), `require_role(*roles)` (use as `Annotated[dict, Depends(require_role("x"))]`), `operate(request, name, ...)`, `render(request, template, status_code=200, **ctx)`, `redirect(url, flash=None)` (303, flash cookie shows once), `error_context(outcome)` (gives `message`, `fields`, `blockers`, `code`). Pass `error=error_context(outcome)` to `render` to show the error block of `base.html`.
+- Routes are `async def` so that the session and the route run in one thread (sqlite). `operate` needs `SessionDep` or `UserDep` in the route.
+- `tests/web/conftest.py`: fixtures `client` (no redirect following), `db_path`, `user_with(role)`; helper `sign_in(client, user_id)`.
+- No extra operation was needed.
 
 ## Resume notes
 

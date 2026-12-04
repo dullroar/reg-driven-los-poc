@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Welcome, {{ user.display_name }}</h1>
+<p>Roles: {{ user.roles | join(", ") }}</p>
+<h2>Pages</h2>
+<ul class="pages">
+  {% for e in entries %}<li><a href="{{ e.path }}">{{ e.label }}</a>{% if e.text %} - {{ e.text }}{% endif %}</li>{% endfor %}
+</ul>
+{% endblock %}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LOS{% endblock %} - {{ about.institution_name or "LOS" }}</title>
+  <link rel="stylesheet" href="/static/los.css">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="site-header">
+  <div class="brand">{{ about.institution_name or "LOS" }}</div>
+  <nav aria-label="Main">
+    <ul>
+      {% for item in nav %}<li><a href="{{ item.path }}">{{ item.label }}</a></li>{% endfor %}
+    </ul>
+  </nav>
+  <div class="who">
+    {% if about.now %}<span class="date">{% if about.clock_is_fixed %}demonstration date{% else %}date{% endif %}: {{ about.now[:10] }}</span>{% endif %}
+    {% if user %}
+      <span class="user">{{ user.display_name }} ({{ user.roles | join(", ") }})</span>
+      <form method="post" action="/sign-out" class="inline"><button type="submit">Sign out</button></form>
+    {% endif %}
+  </div>
+</header>
+<main id="content">
+  {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+  {% if error %}
+  <div class="error" role="alert">
+    <p>{{ error.message }}</p>
+    {% if error.fields %}<ul>{% for name, text in error.fields.items() %}<li><strong>{{ name }}</strong>: {{ text }}</li>{% endfor %}</ul>{% endif %}
+    {% if error.blockers %}<ul class="blockers">{% for b in error.blockers %}<li><span class="badge badge-block">{{ b.spec_id }}</span> {{ b.text }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer">Proof of concept. Not legal advice. Demonstration data only.</footer>
+</body>
+</html>
