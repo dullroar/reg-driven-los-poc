@@ -68,7 +68,24 @@ The central idea of the project, for a client with no screen: the catalog says w
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation with the shape of its result, for the screen steps.
+Gate: the full `gate` command. Result: 26 new tests pass, `dev.py check` passes (1194 tests), parity has 0 problems. Date: 2026-12-04.
+
+Decisions:
+
+- Deviation: `error.fields` of a 422 `invalid_fact` from `facts.record` is empty, because `registry.py` is not in `touches`. The message starts with `entity.attribute:`. See `docs/spec/issues/h02-api-facts-invalid-fact-fields.md`.
+- A restricted entity, an unknown entity and an absent entity row are all 404 for `facts.*`.
+- `spec_text.py`: `load_spec_text()`, `requirement_row(spec_text, req_id)`, `section_text(spec_text, heading_prefix)`.
+- A fact in a result: `{attribute, value (text), fact_id, source, as_of_date, verification_status, collected_by, collected_at, supporting_document_id, changed_by, change_reason, superseded_at}`.
+
+Operations and results:
+
+- `catalog.entities`: `{items: [{entity, parents, children, restricted, description}]}`.
+- `catalog.entity`: `{entity, restricted, parents, attributes: [{attribute, label, help, type, obligation_class, code_set (or null), codes: [{code, label}], spec_ids}]}`.
+- `catalog.code_set`: `{code_set, items: [{code, label}]}`.
+- `facts.get`: `{entity, entity_id, facts: {attribute: fact}}`.
+- `facts.record`: `{ok: true, facts: {attribute: fact}}`.
+- `facts.history`: `{items: [fact]}`, oldest first.
+- `why.attribute`: `{entity, attribute, label, help, obligation_class, class_text, requirements, specification_rows, rules, markdown}`.
 
 ## Resume notes
 
