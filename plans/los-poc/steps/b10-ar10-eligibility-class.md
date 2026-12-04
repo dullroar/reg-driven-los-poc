@@ -66,7 +66,9 @@ One applicability rule of specification section 5: a pure function and its tests
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say if the batch draft passed as it was, was repaired, or was replaced.
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require AR-10 && python3 scripts/check_rule_reads.py src/los/rules/ar10_eligibility_class.py`. Result: pass (506 tests), 2026-12-04.
+
+The batch draft was repaired. Two fixes: one line was too long (E501), and the test `PARAMS` lacked the three `pm_` parameters. The module and the parameter file (`pm_majority_ownership_pct`, `pm_minority_ownership_pct`, `pm_minority_throughput_pct`) are as drafted. Function: `eligibility_class(ctx, application_id)`. The principal applicant is the notice recipient, else the first applicant or borrower in ID order.
 
 ## Resume notes
 
