@@ -1,6 +1,6 @@
 ---
 id: a10-runtime
-status: pending
+status: done
 depends_on: [a06-loader, a07-params, a08-calendars]
 touches:
   - src/los/runtime.py
@@ -8,9 +8,9 @@ touches:
   - tests/conftest.py
 lane: none
 gate: python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:49:04Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the runtime object and the plug-in discovery
