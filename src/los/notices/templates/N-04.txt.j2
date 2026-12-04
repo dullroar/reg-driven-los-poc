@@ -1,0 +1,56 @@
+{# version: 1 #}
+LOAN DISCLOSURE (FARM CREDIT ADMINISTRATION RULES)
+
+Creditor: {{ creditor_name }}
+
+INTEREST RATE
+Interest rate: {{ note_rate }} percent.
+Effective interest rate: {{ eir }} percent.
+
+STOCK OR PARTICIPATION CERTIFICATES
+{% if stock %}
+{% for item in stock %}
+- {{ item.stock_class }}: {{ item.amount }}{% if item.included_in_eir %} (included in the effective interest rate){% else %} (not included in the effective interest rate){% endif %}
+
+{% endfor %}
+Total required: {{ stock_total }}. Included in the effective interest rate: {{ stock_in_eir_total }}.
+{% else %}
+No stock or participation certificates are required.
+{% endif %}
+The required stock is at risk. It can be retired only at the discretion of the board of directors.
+
+ORIGINATION CHARGES INCLUDED IN THE EFFECTIVE INTEREST RATE
+{% if charges %}
+{% for item in charges %}
+- {{ item.fee_type }}: {{ item.amount }}
+{% endfor %}
+Total: {{ charges_total }}.
+{% else %}
+No origination charges are included.
+{% endif %}
+
+LOAN OPTIONS
+{% for option in options %}
+Option: {{ option.name }}
+Amount: {{ option.amount }}. Term: {{ option.term_months }} months. Payments: {{ option.payment_frequency }}.
+Prepayment: {{ option.prepayment }}
+Your rights with this option:
+{% for right in option.rights %}
+- {{ right }}
+{% endfor %}
+
+{% endfor %}
+{% if adjustable %}
+ADJUSTABLE RATE
+The rate can change. The first change can be on {{ adjustable.first_adjust_date }}. After that, the rate can change {{ adjustable.frequency }}.
+Index: {{ adjustable.index }}. Margin: {{ adjustable.margin }} percent.
+The rate can change by at most {{ adjustable.periodic_cap }} percentage points at one change.
+The rate can rise by at most {{ adjustable.lifetime_cap }} percentage points over the life of the loan.
+{% if adjustable.floor is not none %}
+The rate can not fall below {{ adjustable.floor }} percent.
+{% endif %}
+Factors that we may consider when the rate changes: {{ adjustable.factors }}
+{% if adjustable.external_index %}
+The index is published outside the institution. You can ask us for the index information at any time. We will give you written notice of a rate change before the new rate takes effect.
+{% endif %}
+{% endif %}

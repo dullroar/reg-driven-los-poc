@@ -1,0 +1,21 @@
+{# version: 1 #}
+NOTICE OF SPECIAL FLOOD HAZARDS
+
+Creditor: {{ creditor_name }}
+Property: {{ property }}
+
+WARNING: The building on this property is in a special flood hazard area (flood zone: {{ flood_zone }}).
+
+Purchase requirement: Federal law requires flood insurance on a building in a special flood hazard area that secures a loan, when the community takes part in the National Flood Insurance Program (NFIP). The insurance must last for the life of the loan. The coverage must be at least the lesser of the loan balance and the NFIP maximum for the building.
+
+Where to buy: You can buy flood insurance from the NFIP. You can also buy it from a private insurer. Private coverage must meet the federal requirements.
+We encourage you to compare policies and prices before you buy.
+
+Federal disaster relief:
+{% if community_participates %}
+The community of this property takes part in the NFIP. Federal disaster relief assistance may be available for flood damage to the building if the President declares a flood disaster.
+{% else %}
+The community of this property does not take part in the NFIP. Federal disaster relief assistance may not be available for flood damage to the building.
+{% endif %}
+
+Please confirm that you received this notice. We keep a record of your receipt.

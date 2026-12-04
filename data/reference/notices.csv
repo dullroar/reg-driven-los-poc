@@ -2,3 +2,12 @@ spec_id,title,template,cite,event_on_send,event_on_receipt,retention_class
 N-01,Notice of action taken (combined ECOA; FCA; FCRA),N-01.txt.j2,"12 CFR 1002.9(a)(2), (b); 12 CFR 617.7300; 15 U.S.C. 1681m",EV-11,notice_received:N-01,ecoa_notice
 N-02,Notice of incompleteness,N-02.txt.j2,12 CFR 1002.9(c)(2),notice_sent:N-02,notice_received:N-02,ecoa_notice
 N-03,Right to receive appraisal copies,N-03.txt.j2,"12 CFR 1002.14(a)(2); 12 CFR 1026.35(c)(5)",notice_sent:N-03,notice_received:N-03,ecoa_notice
+N-04,FCA initial disclosure,N-04.txt.j2,"12 CFR 617.7120; 12 CFR 617.7130",notice_sent:N-04,notice_received:N-04,fca_disclosure
+N-05,Right to interest-rate review,N-05.txt.j2,12 CFR 617.7200,notice_sent:N-05,notice_received:N-05,fca_disclosure
+N-06,Notice of special flood hazards,N-06.txt.j2,"12 CFR 614.4955(b), (d)",notice_sent:N-06,notice_received:N-06,flood_notice
+N-07,Flood escrow notice,N-07.txt.j2,12 CFR 614.4935(b),notice_sent:N-07,notice_received:N-07,flood_notice
+N-08-LE,Loan Estimate (summary sheet),N-08-LE.txt.j2,12 CFR 1026.37,EV-05,notice_received:N-08-LE,reg_z_disclosure
+N-08-CD,Closing Disclosure (summary sheet),N-08-CD.txt.j2,12 CFR 1026.38,notice_sent:N-08-CD,EV-14,reg_z_disclosure
+N-09,Committee decision,N-09.txt.j2,12 CFR 617.7310(e),notice_sent:N-09,notice_received:N-09,credit_review_file
+N-10,Monitoring information request,N-10.txt.j2,"12 CFR 1002.13(b), (c)",notice_sent:N-10,notice_received:N-10,ecoa_notice
+N-11,Territory notice to other FCS institutions,N-11.txt.j2,12 CFR 614.4070(b),notice_sent:N-11,notice_received:N-11,fca_disclosure
