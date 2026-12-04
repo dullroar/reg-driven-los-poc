@@ -45,3 +45,6 @@ Write the gate command, the result and the date here when the gate passes. Add e
 ## Resume notes
 
 (none)
+
+Done. Gate `python3 scripts/check_ci.py && python3 scripts/check_context.py` passed on 2026-12-04.
+The smoke steps call `python3 scripts/dev.py los ...` (the AGENTS.md rule) and not `uv run los`.
