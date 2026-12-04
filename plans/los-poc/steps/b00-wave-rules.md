@@ -1,6 +1,6 @@
 ---
 id: b00-wave-rules
-status: pending
+status: done
 depends_on: [a01-catalog, a03-institution, a09-rules-base]
 touches:
   - plans/los-poc/drafts/rules/**
@@ -8,9 +8,9 @@ lane: none
 gate: python3 tools/batch_wave.py check --wave plans/los-poc/waves/rules.json
 agent: script
 run: python3 scripts/dev.py run -- python tools/batch_wave.py run --wave plans/los-poc/waves/rules.json
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: script cli-default
+claimed_at: "2026-12-04T17:54:31Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Get batch drafts of the 17 remaining rules and their tests
