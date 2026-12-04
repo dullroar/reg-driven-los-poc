@@ -17,9 +17,9 @@ touches:
   - docs/spec/issues/c09-notices-core-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require N-01 N-02 N-03 N-R1 N-R2 N-R3
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: 971 tests, trace require ok for N-01 N-02 N-03 N-R1 N-R2 N-R3"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:04:46Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the notice engine and the first three notices
