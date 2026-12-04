@@ -51,7 +51,14 @@ Layer 1 of the architecture: small modules with no dependency that every other m
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate `python3 scripts/dev.py check`: passed on 2026-12-04 (151 tests).
+
+Decisions for later steps:
+
+- `los.types`: `money`, `rate`, `ratio`, `new_id`, `encode`, `decode`, `YES`, `NO`, `UNKNOWN`, `TRI_VALUES`, `TYPE_NAMES`. Each refuses `float` and `bool` and raises `FactError`. `rate` and `ratio` pad to 3 and 4 places and never round.
+- `los.errors`: `LosError(message, *, spec_ids=())` has `.message` and `.spec_ids`. The subclasses are `FactError`, `ControlError`, `RestrictedError`, `WorkflowError`.
+- `los.clock`: `Clock`, `SystemClock(zone)`, `FixedClock(start)` with `set` and `advance(days, hours)`, `default_clock()`, `INSTITUTION_ZONE`.
+- `los.cli`: `build_parser()` and `main(argv)`. A command module in `los.commands` has `register(subparsers)` and sets `handler` (takes the parsed args, returns the exit code).
 
 ## Resume notes
 
