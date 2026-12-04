@@ -1,0 +1,277 @@
+{
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "max_tokens": 32000,
+  "max_usd": 40,
+  "max_wait_minutes": 70,
+  "instructions": "plans/los-poc/waves/acceptance-instructions.md",
+  "system_files": [
+    "plans/los-poc/architecture.md",
+    "docs/spec/regulation-driven-loan-origination-requirements.md",
+    "tests/conftest.py",
+    "src/los/runtime.py",
+    "src/los/facts.py",
+    "src/los/params.py",
+    "src/los/clock.py",
+    "src/los/monitoring.py",
+    "src/los/controls.py",
+    "src/los/services/*.py",
+    "src/los/workflow/*.py",
+    "src/los/workflow/gates/*.py",
+    "src/los/deadlines/*.py",
+    "src/los/rules/engine.py",
+    "src/los/rules/determinations.py",
+    "src/los/notices/send.py",
+    "src/los/reports/hmda.py",
+    "src/los/db/loader.py",
+    "data/reference/deadline_rules/*.csv",
+    "data/reference/event_types.csv",
+    "data/reference/notices.csv",
+    "data/seed/*/README.md",
+    "data/seed/*/*.csv"
+  ],
+  "units": [
+    {
+      "id": "at-01",
+      "step": "e03-acceptance-trid",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_01.py` for AT-01 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e03-acceptance-trid.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_01.py"
+      ]
+    },
+    {
+      "id": "at-02",
+      "step": "e03-acceptance-trid",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_02.py` for AT-02 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e03-acceptance-trid.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_02.py"
+      ]
+    },
+    {
+      "id": "at-03",
+      "step": "e03-acceptance-trid",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_03.py` for AT-03 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e03-acceptance-trid.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_03.py"
+      ]
+    },
+    {
+      "id": "at-04",
+      "step": "e03-acceptance-trid",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_04.py` for AT-04 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e03-acceptance-trid.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_04.py"
+      ]
+    },
+    {
+      "id": "at-05",
+      "step": "e03-acceptance-trid",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_05.py` for AT-05 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e03-acceptance-trid.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_05.py"
+      ]
+    },
+    {
+      "id": "at-21",
+      "step": "e03-acceptance-trid",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_21.py` for AT-21 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e03-acceptance-trid.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_21.py"
+      ]
+    },
+    {
+      "id": "at-06",
+      "step": "e04-acceptance-coverage",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_06.py` for AT-06 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e04-acceptance-coverage.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_06.py"
+      ]
+    },
+    {
+      "id": "at-07",
+      "step": "e04-acceptance-coverage",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_07.py` for AT-07 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e04-acceptance-coverage.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_07.py"
+      ]
+    },
+    {
+      "id": "at-08",
+      "step": "e04-acceptance-coverage",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_08.py` for AT-08 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e04-acceptance-coverage.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_08.py"
+      ]
+    },
+    {
+      "id": "at-09",
+      "step": "e04-acceptance-coverage",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_09.py` for AT-09 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e04-acceptance-coverage.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_09.py"
+      ]
+    },
+    {
+      "id": "at-20",
+      "step": "e04-acceptance-coverage",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_20.py` for AT-20 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e04-acceptance-coverage.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_20.py"
+      ]
+    },
+    {
+      "id": "at-10",
+      "step": "e05-acceptance-fca",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_10.py` for AT-10 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e05-acceptance-fca.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_10.py"
+      ]
+    },
+    {
+      "id": "at-11",
+      "step": "e05-acceptance-fca",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_11.py` for AT-11 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e05-acceptance-fca.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_11.py"
+      ]
+    },
+    {
+      "id": "at-12",
+      "step": "e05-acceptance-fca",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_12.py` for AT-12 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e05-acceptance-fca.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_12.py"
+      ]
+    },
+    {
+      "id": "at-13",
+      "step": "e05-acceptance-fca",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_13.py` for AT-13 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e05-acceptance-fca.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_13.py"
+      ]
+    },
+    {
+      "id": "at-14",
+      "step": "e05-acceptance-fca",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_14.py` for AT-14 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e05-acceptance-fca.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_14.py"
+      ]
+    },
+    {
+      "id": "at-16",
+      "step": "e05-acceptance-fca",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_16.py` for AT-16 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e05-acceptance-fca.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_16.py"
+      ]
+    },
+    {
+      "id": "at-17",
+      "step": "e05-acceptance-fca",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_17.py` for AT-17 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e05-acceptance-fca.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_17.py"
+      ]
+    },
+    {
+      "id": "at-15",
+      "step": "e06-acceptance-capital-flood-hmda",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_15.py` for AT-15 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e06-acceptance-capital-flood-hmda.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_15.py"
+      ]
+    },
+    {
+      "id": "at-18",
+      "step": "e06-acceptance-capital-flood-hmda",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_18.py` for AT-18 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e06-acceptance-capital-flood-hmda.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_18.py"
+      ]
+    },
+    {
+      "id": "at-19",
+      "step": "e06-acceptance-capital-flood-hmda",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_19.py` for AT-19 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e06-acceptance-capital-flood-hmda.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_19.py"
+      ]
+    },
+    {
+      "id": "at-22",
+      "step": "e06-acceptance-capital-flood-hmda",
+      "prompt": "Write the acceptance test file `tests/acceptance/test_at_22.py` for AT-22 of specification Part II section 11, as the step file below specifies. Use only functions that exist in the code that you were given.",
+      "context": [
+        "plans/los-poc/steps/e06-acceptance-capital-flood-hmda.md"
+      ],
+      "outputs": [
+        "tests/acceptance/test_at_22.py"
+      ]
+    }
+  ]
+}

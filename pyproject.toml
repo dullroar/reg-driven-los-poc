@@ -1,0 +1,55 @@
+[project]
+name = "reg-driven-los-poc"
+version = "0.1.0"
+description = "Proof of concept: a loan origination system built from a regulation-driven specification."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "jinja2>=3.1",
+    "markdown-it-py>=3.0",
+    "python-multipart>=0.0.12",
+    "uvicorn>=0.32",
+]
+
+[project.scripts]
+los = "los.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+# Only the batch wave tool (tools/batch_wave.py) uses this group.
+batch = [
+    "anthropic>=0.75",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "los"
+module-root = "src"
+
+[tool.uv]
+default-groups = ["dev", "batch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers --import-mode=importlib"
+markers = [
+    "spec(*ids): the specification IDs that this test proves (for example AT-08, AR-05, DL-01)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["plans", "scripts/secret_guard.py", "scripts/build_indexes.py", "scripts/check_context.py", "scripts/ctx_common.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["SIM905"]  # a split text is easier to read and to change than a long list of words

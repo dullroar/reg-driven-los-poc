@@ -15,12 +15,28 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
 
 * [build_indexes.py](./build_indexes.py)
   Run me when: I added, renamed, deleted or changed the gist of a memory, a plan or a script, and before every pull request.
+* [check_catalog.py](./check_catalog.py)
+  Run me when: I changed a catalog file in `data/reference/` or section 3 or 4 of the specification.
+* [check_ci.py](./check_ci.py)
+  Run me when: I changed `.github/workflows/test.yml`.
 * [check_context.py](./check_context.py)
   Run me when: I changed any context file, and before every pull request.
+* [check_docs.py](./check_docs.py)
+  Run me when: I changed `README.md`, a file in `docs/walkthrough/`, or one of the reader documents in `docs/`.
+* [check_issues.py](./check_issues.py)
+  Run me when: I wrote or closed a specification issue, or a gate names `scripts/check_issues.py`.
+* [check_parameters.py](./check_parameters.py)
+  Run me when: I changed a file in `data/reference/parameters/`, a reference table of the institution, or
+* [check_review.py](./check_review.py)
+  Run me when: a review triage step gate names `scripts/check_review.py`.
+* [check_rule_reads.py](./check_rule_reads.py)
+  Run me when: I wrote or changed a rule in `src/los/rules/`, or a gate names `scripts/check_rule_reads.py`.
 * [controls-requirements.txt](./controls-requirements.txt)
   Run me when: I change the pinned version of the controls library.
 * [ctx_common.py](./ctx_common.py)
   Run me when: never directly. Other scripts in this folder import it.
+* [dev.py](./dev.py)
+  Run me when: I must test, lint, format or start the project, or a step gate names `scripts/dev.py`.
 * [install_hooks.sh](./install_hooks.sh)
   Run me when: I cloned a repository, or the hooks are missing (check with --check).
 * [prit-01-check.sh](./prit-01-check.sh)
@@ -37,5 +53,9 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: never directly. The prit-*.sh scripts source it.
 * [secret_guard.py](./secret_guard.py)
   Run me when: before a commit or a push (the hooks do it), in CI, before a merge, or to audit a repository for secrets.
+* [spec_sync.py](./spec_sync.py)
+  Run me when: the specification changed here or in the gist, or a gate must prove that the two copies are equal.
+* [trace.py](./trace.py)
+  Run me when: a step gate names `scripts/trace.py`, or I want the list of specification IDs and their coverage.
 
 <!-- END GENERATED INDEX -->

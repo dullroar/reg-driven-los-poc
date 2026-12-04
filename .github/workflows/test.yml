@@ -1,0 +1,24 @@
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.7"
+      - name: Install the locked dependencies
+        run: python3 scripts/dev.py sync
+      - name: Lint and tests
+        run: python3 scripts/dev.py check
+      - name: The specification is equal to its last copy to or from the gist
+        run: python3 scripts/spec_sync.py check

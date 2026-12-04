@@ -1,0 +1,435 @@
+{
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "max_tokens": 32000,
+  "max_usd": 30,
+  "max_wait_minutes": 70,
+  "instructions": "plans/los-poc/waves/rules-instructions.md",
+  "system_files": [
+    "plans/los-poc/architecture.md",
+    "docs/spec/regulation-driven-loan-origination-requirements.md",
+    "src/los/spec.py",
+    "src/los/rules/base.py",
+    "src/los/rules/ar01_primary_purpose.py",
+    "src/los/rules/ar03_reg_z_coverage.py",
+    "tests/rules/test_ar01.py",
+    "tests/rules/test_ar03.py",
+    "data/reference/entities.csv",
+    "data/reference/attributes.csv",
+    "data/reference/attributes.d/*.csv",
+    "data/reference/code_sets.csv",
+    "data/reference/code_sets.d/*.csv",
+    "data/reference/parameters/*.csv",
+    "data/reference/annual_tables.csv"
+  ],
+  "units": [
+    {
+      "id": "ar02-impl",
+      "step": "b02-ar02-dwelling-flags",
+      "prompt": "Write the rule module `src/los/rules/ar02_dwelling_flags.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b02-ar02-dwelling-flags.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar02_dwelling_flags.py",
+        "data/reference/attributes.d/b02-ar02-dwelling-flags.csv",
+        "data/reference/parameters/b02-ar02-dwelling-flags.csv"
+      ]
+    },
+    {
+      "id": "ar02-tests",
+      "step": "b02-ar02-dwelling-flags",
+      "prompt": "Write the test file `tests/rules/test_ar02.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b02-ar02-dwelling-flags.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar02.py"
+      ]
+    },
+    {
+      "id": "ar04-impl",
+      "step": "b04-ar04-trid-coverage",
+      "prompt": "Write the rule module `src/los/rules/ar04_trid_coverage.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b04-ar04-trid-coverage.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar04_trid_coverage.py",
+        "data/reference/attributes.d/b04-ar04-trid-coverage.csv",
+        "data/reference/parameters/b04-ar04-trid-coverage.csv"
+      ]
+    },
+    {
+      "id": "ar04-tests",
+      "step": "b04-ar04-trid-coverage",
+      "prompt": "Write the test file `tests/rules/test_ar04.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b04-ar04-trid-coverage.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar04.py"
+      ]
+    },
+    {
+      "id": "ar05-impl",
+      "step": "b05-ar05-hpml",
+      "prompt": "Write the rule module `src/los/rules/ar05_hpml.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b05-ar05-hpml.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar05_hpml.py",
+        "data/reference/attributes.d/b05-ar05-hpml.csv",
+        "data/reference/parameters/b05-ar05-hpml.csv"
+      ]
+    },
+    {
+      "id": "ar05-tests",
+      "step": "b05-ar05-hpml",
+      "prompt": "Write the test file `tests/rules/test_ar05.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b05-ar05-hpml.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar05.py"
+      ]
+    },
+    {
+      "id": "ar06-impl",
+      "step": "b06-ar06-reg-b-notice-regime",
+      "prompt": "Write the rule module `src/los/rules/ar06_reg_b_notice_regime.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b06-ar06-reg-b-notice-regime.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar06_reg_b_notice_regime.py",
+        "data/reference/attributes.d/b06-ar06-reg-b-notice-regime.csv",
+        "data/reference/parameters/b06-ar06-reg-b-notice-regime.csv"
+      ]
+    },
+    {
+      "id": "ar06-tests",
+      "step": "b06-ar06-reg-b-notice-regime",
+      "prompt": "Write the test file `tests/rules/test_ar06.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b06-ar06-reg-b-notice-regime.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar06.py"
+      ]
+    },
+    {
+      "id": "ar07-impl",
+      "step": "b07-ar07-reg-b-appraisal-and-monitoring",
+      "prompt": "Write the rule module `src/los/rules/ar07_reg_b_appraisal_and_monitoring.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b07-ar07-reg-b-appraisal-and-monitoring.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar07_reg_b_appraisal_and_monitoring.py",
+        "data/reference/attributes.d/b07-ar07-reg-b-appraisal-and-monitoring.csv",
+        "data/reference/parameters/b07-ar07-reg-b-appraisal-and-monitoring.csv"
+      ]
+    },
+    {
+      "id": "ar07-tests",
+      "step": "b07-ar07-reg-b-appraisal-and-monitoring",
+      "prompt": "Write the test file `tests/rules/test_ar07.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b07-ar07-reg-b-appraisal-and-monitoring.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar07.py"
+      ]
+    },
+    {
+      "id": "ar08-impl",
+      "step": "b08-ar08-hmda",
+      "prompt": "Write the rule module `src/los/rules/ar08_hmda.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b08-ar08-hmda.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar08_hmda.py",
+        "data/reference/attributes.d/b08-ar08-hmda.csv",
+        "data/reference/parameters/b08-ar08-hmda.csv"
+      ]
+    },
+    {
+      "id": "ar08-tests",
+      "step": "b08-ar08-hmda",
+      "prompt": "Write the test file `tests/rules/test_ar08.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b08-ar08-hmda.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar08.py"
+      ]
+    },
+    {
+      "id": "ar09-impl",
+      "step": "b09-ar09-fca-eir-disclosure",
+      "prompt": "Write the rule module `src/los/rules/ar09_fca_eir_disclosure.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b09-ar09-fca-eir-disclosure.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar09_fca_eir_disclosure.py",
+        "data/reference/attributes.d/b09-ar09-fca-eir-disclosure.csv",
+        "data/reference/parameters/b09-ar09-fca-eir-disclosure.csv"
+      ]
+    },
+    {
+      "id": "ar09-tests",
+      "step": "b09-ar09-fca-eir-disclosure",
+      "prompt": "Write the test file `tests/rules/test_ar09.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b09-ar09-fca-eir-disclosure.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar09.py"
+      ]
+    },
+    {
+      "id": "ar10-impl",
+      "step": "b10-ar10-eligibility-class",
+      "prompt": "Write the rule module `src/los/rules/ar10_eligibility_class.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b10-ar10-eligibility-class.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar10_eligibility_class.py",
+        "data/reference/attributes.d/b10-ar10-eligibility-class.csv",
+        "data/reference/parameters/b10-ar10-eligibility-class.csv"
+      ]
+    },
+    {
+      "id": "ar10-tests",
+      "step": "b10-ar10-eligibility-class",
+      "prompt": "Write the test file `tests/rules/test_ar10.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b10-ar10-eligibility-class.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar10.py"
+      ]
+    },
+    {
+      "id": "ar11-impl",
+      "step": "b11-ar11-scope-of-financing",
+      "prompt": "Write the rule module `src/los/rules/ar11_scope_of_financing.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b11-ar11-scope-of-financing.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar11_scope_of_financing.py",
+        "data/reference/attributes.d/b11-ar11-scope-of-financing.csv",
+        "data/reference/parameters/b11-ar11-scope-of-financing.csv"
+      ]
+    },
+    {
+      "id": "ar11-tests",
+      "step": "b11-ar11-scope-of-financing",
+      "prompt": "Write the test file `tests/rules/test_ar11.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b11-ar11-scope-of-financing.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar11.py"
+      ]
+    },
+    {
+      "id": "ar12-impl",
+      "step": "b12-ar12-territory",
+      "prompt": "Write the rule module `src/los/rules/ar12_territory.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b12-ar12-territory.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar12_territory.py",
+        "data/reference/attributes.d/b12-ar12-territory.csv",
+        "data/reference/parameters/b12-ar12-territory.csv"
+      ]
+    },
+    {
+      "id": "ar12-tests",
+      "step": "b12-ar12-territory",
+      "prompt": "Write the test file `tests/rules/test_ar12.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b12-ar12-territory.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar12.py"
+      ]
+    },
+    {
+      "id": "ar13-impl",
+      "step": "b13-ar13-collateral-evaluation-type",
+      "prompt": "Write the rule module `src/los/rules/ar13_collateral_evaluation_type.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b13-ar13-collateral-evaluation-type.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar13_collateral_evaluation_type.py",
+        "data/reference/attributes.d/b13-ar13-collateral-evaluation-type.csv",
+        "data/reference/parameters/b13-ar13-collateral-evaluation-type.csv"
+      ]
+    },
+    {
+      "id": "ar13-tests",
+      "step": "b13-ar13-collateral-evaluation-type",
+      "prompt": "Write the test file `tests/rules/test_ar13.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b13-ar13-collateral-evaluation-type.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar13.py"
+      ]
+    },
+    {
+      "id": "ar14-impl",
+      "step": "b14-ar14-ybs",
+      "prompt": "Write the rule module `src/los/rules/ar14_ybs.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b14-ar14-ybs.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar14_ybs.py",
+        "data/reference/attributes.d/b14-ar14-ybs.csv",
+        "data/reference/parameters/b14-ar14-ybs.csv"
+      ]
+    },
+    {
+      "id": "ar14-tests",
+      "step": "b14-ar14-ybs",
+      "prompt": "Write the test file `tests/rules/test_ar14.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b14-ar14-ybs.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar14.py"
+      ]
+    },
+    {
+      "id": "ar15-impl",
+      "step": "b15-ar15-lending-limit",
+      "prompt": "Write the rule module `src/los/rules/ar15_lending_limit.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b15-ar15-lending-limit.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar15_lending_limit.py",
+        "data/reference/attributes.d/b15-ar15-lending-limit.csv",
+        "data/reference/parameters/b15-ar15-lending-limit.csv"
+      ]
+    },
+    {
+      "id": "ar15-tests",
+      "step": "b15-ar15-lending-limit",
+      "prompt": "Write the test file `tests/rules/test_ar15.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b15-ar15-lending-limit.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar15.py"
+      ]
+    },
+    {
+      "id": "ar16-impl",
+      "step": "b16-ar16-flood",
+      "prompt": "Write the rule module `src/los/rules/ar16_flood.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b16-ar16-flood.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar16_flood.py",
+        "data/reference/attributes.d/b16-ar16-flood.csv",
+        "data/reference/parameters/b16-ar16-flood.csv"
+      ]
+    },
+    {
+      "id": "ar16-tests",
+      "step": "b16-ar16-flood",
+      "prompt": "Write the test file `tests/rules/test_ar16.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b16-ar16-flood.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar16.py"
+      ]
+    },
+    {
+      "id": "ar17-impl",
+      "step": "b17-ar17-fcra-adverse-action",
+      "prompt": "Write the rule module `src/los/rules/ar17_fcra_adverse_action.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b17-ar17-fcra-adverse-action.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar17_fcra_adverse_action.py",
+        "data/reference/attributes.d/b17-ar17-fcra-adverse-action.csv",
+        "data/reference/parameters/b17-ar17-fcra-adverse-action.csv"
+      ]
+    },
+    {
+      "id": "ar17-tests",
+      "step": "b17-ar17-fcra-adverse-action",
+      "prompt": "Write the test file `tests/rules/test_ar17.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b17-ar17-fcra-adverse-action.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar17.py"
+      ]
+    },
+    {
+      "id": "ar18-impl",
+      "step": "b18-ar18-risk-based-pricing",
+      "prompt": "Write the rule module `src/los/rules/ar18_risk_based_pricing.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b18-ar18-risk-based-pricing.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar18_risk_based_pricing.py",
+        "data/reference/attributes.d/b18-ar18-risk-based-pricing.csv",
+        "data/reference/parameters/b18-ar18-risk-based-pricing.csv"
+      ]
+    },
+    {
+      "id": "ar18-tests",
+      "step": "b18-ar18-risk-based-pricing",
+      "prompt": "Write the test file `tests/rules/test_ar18.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b18-ar18-risk-based-pricing.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar18.py"
+      ]
+    },
+    {
+      "id": "ar19-impl",
+      "step": "b19-ar19-hvcre",
+      "prompt": "Write the rule module `src/los/rules/ar19_hvcre.py` as the step file below specifies. Write only the module (and, only if the step file's rule needs a fact or a parameter that no catalog file has, the extension CSV files). Another engineer writes the tests from the same step file, without your code: follow the names in the step file exactly.",
+      "context": [
+        "plans/los-poc/steps/b19-ar19-hvcre.md"
+      ],
+      "outputs": [
+        "src/los/rules/ar19_hvcre.py",
+        "data/reference/attributes.d/b19-ar19-hvcre.csv",
+        "data/reference/parameters/b19-ar19-hvcre.csv"
+      ]
+    },
+    {
+      "id": "ar19-tests",
+      "step": "b19-ar19-hvcre",
+      "prompt": "Write the test file `tests/rules/test_ar19.py` for the rule that the step file below specifies. You do not see the rule module: another engineer writes it from the same step file. Test the rule as the specification and the step file state it, through `evaluate(...)` and `RuleContext.for_test(...)`, with the function name, outcome texts, `details` keys and fact names of the step file. Do not import constants from the rule module except the module itself for registration (`import los.rules`).",
+      "context": [
+        "plans/los-poc/steps/b19-ar19-hvcre.md"
+      ],
+      "outputs": [
+        "tests/rules/test_ar19.py"
+      ]
+    }
+  ]
+}

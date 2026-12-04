@@ -67,6 +67,33 @@ Every repository has these directories. Add other directories when the project n
 
 Run `python3 scripts/build_indexes.py` after any change to a memory, a plan or a script. CI runs the same script with `--check` and fails if an index is stale. Run `python3 scripts/check_context.py` to run all checks.
 
+## This project
+
+### Tools
+
+- Run every project tool through `python3 scripts/dev.py`: `check` (lint and all tests), `test [paths]`, `fmt`, `lint`, `los [args]`, `run -- <command>`. The script calls `uv` with the locked dependencies. Do not call `uv`, `pip` or `pytest` directly. Do not change `pyproject.toml` or `uv.lock`: a new dependency is an operator action.
+- Python 3.12. `Decimal` for money, rates and ratios, never `float`. Ruff formats and lints, with a line length of 120.
+
+### Layout
+
+| Path | Purpose |
+| --- | --- |
+| `docs/spec/` | The specification, the record of its copy to the gist, the issue files and the list of deferred IDs. |
+| `docs/institution/` | The working answers to the questions that the specification leaves to the institution. |
+| `data/reference/` | The catalog, the parameters, the calendars and the rule tables, as CSV. |
+| `data/seed/` | The demonstration scenarios, as CSV. |
+| `src/los/` | The product. The layers and their import rules are in the design of the plan (`architecture.md`). |
+| `tests/` | The tests. Each test that proves a specification ID carries `pytest.mark.spec("<ID>")`. |
+| `tools/` | Tools for the operator and the plan driver: `batch_wave.py` sends draft work to a batch API. |
+
+### The specification decides
+
+- `docs/spec/regulation-driven-loan-origination-requirements.md` says what the product must do. Read only the sections that your task names; the file is large.
+- Code that carries out a specification ID names it: `@implements("AR-05")` on the function, a `spec_id` cell in a CSV row, `pytest.mark.spec("AR-05")` on the test. `python3 scripts/trace.py coverage` shows what is missing.
+- If the specification is wrong, silent or unclear, write an issue file in `docs/spec/issues/` and build the more restrictive reading. Do not edit the specification in a step that does not name it in `touches`.
+- The specification is also a public gist. Only the operator copies it: `python3 scripts/spec_sync.py push`. `python3 scripts/spec_sync.py check` fails when the file changed after the last copy.
+- Nothing in this repository is legal advice. No lawyer reviewed the specification or the institution decisions.
+
 ## Validation
 
 Run the smallest check that proves your change. For any change to Markdown, memory, plans or scripts, run `python3 scripts/check_context.py`.

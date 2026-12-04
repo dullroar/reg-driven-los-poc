@@ -1,0 +1,14 @@
+# Run settings for plan los-poc. Sonnet at medium effort, or Codex, for every step.
+jobs: 4
+max_attempts: 4
+max_step_usd: 15
+max_usd: 400
+step_timeout_minutes: 100
+gate_timeout_minutes: 20
+claude_model_standard: sonnet
+claude_model_light: sonnet
+claude_effort_standard: medium
+claude_effort_light: medium
+codex_effort_standard: medium
+codex_effort_light: medium
+gate_shell: bash
