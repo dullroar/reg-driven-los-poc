@@ -1,6 +1,6 @@
 ---
 id: d01-web-shell
-status: pending
+status: done
 depends_on: [h01-api-core]
 touches:
   - src/los/web/__init__.py
@@ -19,9 +19,9 @@ touches:
   - docs/spec/issues/d01-web-shell-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_shell.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:02:36Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the web application shell: app, sign-in, layout, style sheet
