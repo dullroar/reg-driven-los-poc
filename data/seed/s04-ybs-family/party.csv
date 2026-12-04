@@ -1,0 +1,4 @@
+id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,year_began_farming,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy,farming_posture
+s04-p-young,individual,Riley Cornfield,000-00-0401,ssn,1991-06-15,us_citizen,2012,Y,N,200000.00,full_time
+s04-p-parent,individual,Sam Cornfield,000-00-0402,ssn,1962-02-02,us_citizen,1984,Y,Y,160000.00,full_time
+s04-p-guarantor,individual,Taylor Cornfield,000-00-0403,ssn,1958-11-30,us_citizen,1980,Y,Y,900000.00,

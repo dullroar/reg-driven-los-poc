@@ -1,0 +1,3 @@
+id,collateral_id,residential_use
+s03-str-house,s03-col-farm,Y
+s03-str-barn,s03-col-farm,N

@@ -1,0 +1,2 @@
+id,application_id,party_id,role,liability,signs_note
+s08-ap-dev,s08-app,s08-p-dev,applicant,primary,true

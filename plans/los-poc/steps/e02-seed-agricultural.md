@@ -1,6 +1,6 @@
 ---
 id: e02-seed-agricultural
-status: pending
+status: done
 depends_on: [c20-spec-revision-1, a06a-loader-expected, a06b-test-seed-fixture]
 touches:
   - data/seed/s02-ag-operating-llc/*
@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/e02-seed-agricultural-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/seed/test_scenarios_agricultural.py && python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:40:47Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the agricultural and commercial scenarios
@@ -62,7 +62,9 @@ The scenarios of agricultural and commercial credit: the Farm Credit side of the
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate passed on 2026-12-04: scenario tests (18 passed), `python3 scripts/dev.py check` (exit 0) and `python3 scripts/check_context.py` (ok).
+
+Decision: `tests/seed/test_scenarios_agricultural.py` loads `data/seed` itself with `load_seed`, because the shared `seeded_rt` fixture now loads `tests/fixtures/seed/`.
 
 ## Resume notes
 
