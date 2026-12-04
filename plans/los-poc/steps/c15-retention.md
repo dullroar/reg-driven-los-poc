@@ -1,6 +1,6 @@
 ---
 id: c15-retention
-status: pending
+status: done
 depends_on: [c09-notices-core]
 touches:
   - src/los/retention.py
@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/c15-retention-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require RR-1 RR-2 082
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:08:34Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the record retention rules
