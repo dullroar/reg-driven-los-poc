@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/c08-decision-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require CD-1 CD-2 IC-1 IC-2 199 200
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: 979 tests, trace ok"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:05:47Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the credit decision with delegated authority, exceptions and separation of duties
