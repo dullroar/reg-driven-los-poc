@@ -1,6 +1,6 @@
 ---
 id: a05-facts
-status: pending
+status: done
 depends_on: [a04-db]
 touches:
   - src/los/facts.py
@@ -8,9 +8,9 @@ touches:
   - docs/spec/issues/a05-facts-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require F-1 F-2 F-3
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:45:38Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the fact store: every value with its source, never overwritten
