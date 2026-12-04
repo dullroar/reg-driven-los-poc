@@ -22,3 +22,21 @@ jobs:
         run: python3 scripts/dev.py check
       - name: The specification is equal to its last copy to or from the gist
         run: python3 scripts/spec_sync.py check
+      - name: The catalog is whole
+        run: python3 scripts/check_catalog.py
+      - name: The parameters are whole
+        run: python3 scripts/check_parameters.py
+      - name: The rules read only known data
+        run: python3 scripts/check_rule_reads.py
+      - name: The issue files are valid
+        run: python3 scripts/check_issues.py
+      - name: Each specification ID has code and tests
+        run: python3 scripts/trace.py coverage --strict
+      - name: Each requirement is traced
+        run: python3 scripts/trace.py reqs --strict
+      - name: Each operation has one API route
+        run: python3 scripts/check_api_parity.py
+      - name: Smoke run - create the database
+        run: python3 scripts/dev.py los init-db --db var/ci.sqlite3
+      - name: Smoke run - load the demonstration data
+        run: python3 scripts/dev.py los load --db var/ci.sqlite3
