@@ -36,6 +36,12 @@ def test_consumer_purpose_with_a_natural_person_is_covered():
     assert reg_z_coverage(context("consumer"), "CR1").outcome == COVERED
 
 
+def test_consumer_purpose_without_a_borrower_is_indeterminate():
+    result = evaluate("AR-03", context("consumer", role="guarantor"), "CR1")
+    assert result.outcome == INDETERMINATE
+    assert result.missing_facts == ("application:APP1:application_party",)
+
+
 def test_a_guarantor_who_is_a_person_does_not_make_an_entity_loan_covered():
     ctx = RuleContext.for_test(
         facts={

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
+from fractions import Fraction
 
 from los.calc.cashflow import CENT, internal_rate
 from los.spec import implements
@@ -35,11 +36,20 @@ def effective_interest_rate(
 def allocate(total: Decimal, weights: Sequence[Decimal]) -> list[Decimal]:
     """Share `total` among loans in proportion to the weights (the principals). The shares add up to `total`.
 
-    Method `pro_rata_by_principal`. Each share has 2 places. The rounding remainder goes to the largest weight.
+    Method `pro_rata_by_principal`. Round each share down to whole cents first. Assign the remaining cents
+    to the largest fractional remainders, in input order for equal remainders.
     """
-    weight_sum = sum(weights, Decimal(0))
-    if not weights or weight_sum <= 0:
-        raise ValueError("the weights must be positive")
-    shares = [(total * w / weight_sum).quantize(CENT, ROUND_HALF_UP) for w in weights]
-    shares[list(weights).index(max(weights))] += total - sum(shares, Decimal(0))
-    return shares
+    exact_weights = [Fraction(weight) for weight in weights]
+    weight_sum = sum(exact_weights)
+    if weight_sum <= 0 or any(weight < 0 for weight in exact_weights):
+        raise ValueError("the weights must be nonnegative and at least one must be positive")
+    cents = Fraction(total) / Fraction(CENT)
+    if cents.denominator != 1:
+        raise ValueError("the amount must be a whole number of cents")
+    exact = [abs(cents) * weight / weight_sum for weight in exact_weights]
+    shares = [int(part) for part in exact]
+    order = sorted(range(len(shares)), key=lambda i: exact[i] - shares[i], reverse=True)
+    for i in order[: int(abs(cents)) - sum(shares)]:
+        shares[i] += 1
+    sign = -1 if cents < 0 else 1
+    return [CENT * (sign * share) for share in shares]

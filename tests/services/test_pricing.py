@@ -107,3 +107,36 @@ def test_no_derivation_without_inputs(rt):
     _, request = loan(rt, "personal_family_household")
     terms_id = pricing.price(rt, request, {"rate_type": "fixed"}, by=USER)
     assert "apr" not in rt.store.current("pricing_terms", terms_id)
+
+
+@pytest.mark.spec("093")
+@pytest.mark.parametrize("payer", ["seller", "lender"])
+def test_non_borrower_creditor_fee_does_not_raise_eir(rt, payer):
+    _, request = loan(rt, "agricultural")
+    terms_id = pricing.price(rt, request, TERMS, by=USER)
+    baseline = rt.store.get("pricing_terms", terms_id, "eir").value
+    fee_id = pricing.add_fee(
+        rt,
+        request,
+        {"fee_type": "origination", "amount": "500.00", "paid_to_category": "creditor", "paid_by": payer},
+        by=USER,
+    )
+    pricing.derive_pricing(rt, request, by=USER)
+    assert rt.store.get("fee", fee_id, "origination_charge_for_eir").value is False
+    assert rt.store.get("pricing_terms", terms_id, "eir").value == baseline
+
+
+@pytest.mark.spec("051")
+def test_apor_compares_the_actual_term_before_breaking_ties(rt):
+    _, request = loan(rt, "personal_family_household")
+    rt.store.set(
+        "credit_request",
+        request,
+        "term_months",
+        294,
+        source="staff_observed",
+        collected_by=USER,
+        change_reason="Correct the term.",
+    )
+    terms_id = pricing.price(rt, request, TERMS, by=USER)
+    assert rt.store.get("pricing_terms", terms_id, "apor_term_used").value == 20

@@ -1,8 +1,8 @@
 """AR-06 Regulation B notice regime (specification Part II, section 5).
 
 | Condition                                                          | Outcome                          |
-| No credit request, or AR-01 is not decided for a credit request    | indeterminate                    |
 | AR-01 is `consumer` for any credit request of the application      | regime_a, 12 CFR 1002.9(a)(1)    |
+| No consumer request and a purpose is not decided or no request exists | indeterminate                 |
 | Business or agricultural credit, a borrower has revenue at or      | regime_b, 12 CFR 1002.9(a)(3)(i) |
 | below the breakpoint in the preceding fiscal year                  |                                  |
 | Business or agricultural credit, each borrower has revenue over    | regime_c, 12 CFR 1002.9(a)(3)(ii)|
@@ -19,7 +19,7 @@ Subject: an application. Reads: the AR-01 outcome of each credit request of the 
 `reg_b_business_revenue_breakpoint`.
 """
 
-from los.rules.base import INDETERMINATE, Result, RuleContext, rule
+from los.rules.base import INDETERMINATE, UNKNOWN, Result, RuleContext, rule
 from los.spec import implements
 
 REGIME_A = "regime_a"
@@ -77,16 +77,6 @@ def reg_b_notice_regime(ctx: RuleContext, application_id: str) -> Result:
         )
 
     purposes = {cr_id: ctx.outcome("AR-01", cr_id).outcome for cr_id in credit_request_ids}
-    undecided = [cr_id for cr_id, purpose in purposes.items() if purpose not in (CONSUMER, *BUSINESS_PURPOSES)]
-    if undecided:
-        return Result(
-            INDETERMINATE,
-            details=_details(None, []),
-            rationale="The purpose (AR-01) of a credit request is not decided, so the notice regime is not known.",
-            cites=CITES,
-            missing_facts=tuple(f"determination:AR-01:{cr_id}" for cr_id in undecided),
-        )
-
     # Working assumption (issue b06-ar06-reg-b-notice-regime-mixed-application): when one credit request is
     # consumer credit, the most protective regime governs the whole application.
     if CONSUMER in purposes.values():
@@ -98,6 +88,16 @@ def reg_b_notice_regime(ctx: RuleContext, application_id: str) -> Result:
                 "with the reasons or the right to get them."
             ),
             cites=CITES,
+        )
+
+    undecided = [cr_id for cr_id, purpose in purposes.items() if purpose not in BUSINESS_PURPOSES]
+    if undecided:
+        return Result(
+            INDETERMINATE,
+            details=_details(None, []),
+            rationale="The purpose (AR-01) of a credit request is not decided, so the notice regime is not known.",
+            cites=CITES,
+            missing_facts=tuple(f"determination:AR-01:{cr_id}" for cr_id in undecided),
         )
 
     # Business or agricultural credit: the revenue of the borrowers selects regime B or C.
@@ -113,10 +113,14 @@ def reg_b_notice_regime(ctx: RuleContext, application_id: str) -> Result:
             missing_facts=(f"application:{application_id}:application_party",),
         )
 
-    revenues = {party_id: ctx.fact("party", party_id, "gross_revenue_prior_fy") for party_id in party_ids}
+    revenues = {
+        party_id: ctx.fact("party", party_id, "gross_revenue_prior_fy", default=UNKNOWN) for party_id in party_ids
+    }
     revenue_breakpoint = ctx.param("reg_b_business_revenue_breakpoint")
 
-    at_or_below = sorted(party_id for party_id, revenue in revenues.items() if revenue <= revenue_breakpoint)
+    at_or_below = sorted(
+        party_id for party_id, revenue in revenues.items() if revenue != UNKNOWN and revenue <= revenue_breakpoint
+    )
     if at_or_below:
         party_id = at_or_below[0]
         return Result(
@@ -128,6 +132,18 @@ def reg_b_notice_regime(ctx: RuleContext, application_id: str) -> Result:
                 "Notice is due within 30 days; FCA rules still require a written notice with reasons."
             ),
             cites=CITES,
+        )
+
+    missing = tuple(
+        f"party:{party_id}:gross_revenue_prior_fy" for party_id in party_ids if revenues[party_id] == UNKNOWN
+    )
+    if missing:
+        return Result(
+            INDETERMINATE,
+            details=_details(None, party_ids),
+            rationale="Regime C requires revenue above the breakpoint for each borrower, but some revenue is missing.",
+            cites=CITES,
+            missing_facts=missing,
         )
 
     return Result(

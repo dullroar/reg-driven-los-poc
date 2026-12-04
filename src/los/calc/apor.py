@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import sqlite3
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from pathlib import Path
 
 from los.db.loader import reference_loader
@@ -40,5 +40,5 @@ def lookup_apor(
 
 @implements("052")
 def rate_spread(apr: Decimal, apor: Decimal) -> Decimal:
-    """Return the APR less the APOR, in percentage points with 3 places."""
-    return (apr - apor).quantize(Decimal("0.001"), ROUND_HALF_UP)
+    """Return the APR less the APOR without rounding at a coverage threshold."""
+    return apr - apor

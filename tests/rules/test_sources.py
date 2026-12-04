@@ -47,6 +47,14 @@ def source(conn, catalog, clock):
     ]:
         facts.set("purpose_allocation", allocation, "purpose_class", purpose_class, source="seed", collected_by="u")
         facts.set("purpose_allocation", allocation, "amount", amount, source="seed", collected_by="u")
+    facts.set(
+        "credit_request",
+        "CR1",
+        "primary_purpose_analysis",
+        {"conclusion": "consumer", "reasons": "Most proceeds are for household use.", "analyst_user_id": "u"},
+        source="seed",
+        collected_by="u",
+    )
     for link, role, party in [("AP1", "applicant", "P1"), ("AP2", "guarantor", "P2")]:
         facts.set("application_party", link, "role", role, source="seed", collected_by="u")
         facts.set("party", party, "party_kind", "individual", source="seed", collected_by="u")
@@ -98,6 +106,7 @@ def test_two_rules_run_over_the_database(source, conn, clock):
     ctx = RuleContext(source, date(2027, 3, 1))
     first = primary_purpose(ctx, "CR1")
     assert first.outcome == "consumer"
+    assert first.details["method"] == "documented_analysis"
     determinations.store(conn, "AR-01", "CR1", first, ctx, clock)
     ctx3 = RuleContext(source, date(2027, 3, 1))
     assert reg_z_coverage(ctx3, "CR1").outcome == COVERED

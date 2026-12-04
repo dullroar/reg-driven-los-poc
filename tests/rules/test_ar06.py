@@ -156,6 +156,18 @@ def test_mixed_consumer_and_agricultural_requests_is_regime_a(purposes):
     assert run(context(purposes=purposes, revenues=(OVER,))).outcome == "regime_a"
 
 
+@pytest.mark.parametrize("purposes", [("consumer", None), (None, "consumer")])
+def test_consumer_request_governs_with_an_undecided_request(purposes):
+    ctx = context(purposes=purposes, revenues=(None,))
+    assert run(ctx).outcome == "regime_a"
+    assert not ctx.params_read
+
+
+@pytest.mark.parametrize("revenues", [(None, UNDER), (UNDER, None)])
+def test_one_known_revenue_below_breakpoint_gives_regime_b(revenues):
+    assert run(context(revenues=revenues)).outcome == "regime_b"
+
+
 def test_two_agricultural_requests_use_the_revenue_test():
     assert run(context(purposes=("agricultural", "business_commercial"), revenues=(OVER,))).outcome == "regime_c"
 
