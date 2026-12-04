@@ -48,7 +48,18 @@ Three ways to count days: calendar days, general business days and precise busin
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate `python3 scripts/dev.py check && python3 scripts/trace.py require CAL-1 CAL-2 CAL-3 CAL-4` passed on 2026-12-04 (181 tests).
+
+Signatures in `src/los/calendars.py` (every function takes the `Calendars` object as its last argument):
+
+- `Calendars(holidays: dict[date, date], office_closed: frozenset[date])`; `Calendars.from_reference(dir)`.
+- `is_business_day(day, calendar, calendars)`; calendar names `CD`, `BD-G`, `BD-P` (constants `CD`, `BD_G`, `BD_P`).
+- `add_days(start, count, calendar, calendars)`, `nth_day_before(end, count, calendar, calendars)`.
+- `presumed_receipt(sent, calendars)`.
+- `stricter(first, second, direction)` with `DEADLINE` ("deadline") or `WAITING` ("waiting").
+- `reg_b_business_days(start, count, direction, calendars)`.
+- `FCA_PART_617_CALENDAR`, `fca_part_617_calendar()` (carries the CAL-4 marker).
+- Issue file: `docs/spec/issues/a08-calendars-observed-holiday-definition.md`.
 
 ## Resume notes
 
