@@ -1,6 +1,6 @@
 ---
 id: c16-services-intake
-status: pending
+status: done
 depends_on: [c01-calc, c03-states, c04-deadlines-engine, c07-rule-engine, c09-notices-core, c11-monitoring]
 touches:
   - src/los/services/__init__.py
@@ -15,9 +15,9 @@ touches:
   - docs/spec/issues/c16-services-intake-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require 001 059 049
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:00:23Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the services that take an application from first contact to underwriting
