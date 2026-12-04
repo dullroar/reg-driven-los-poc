@@ -1,6 +1,6 @@
 ---
 id: e01-seed-consumer
-status: pending
+status: blocked
 depends_on: [c20-spec-revision-1, a06a-loader-expected]
 touches:
   - data/seed/s01-rural-home/*
