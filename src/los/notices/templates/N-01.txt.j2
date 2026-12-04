@@ -1,0 +1,47 @@
+{# version: 1 #}
+NOTICE OF ACTION TAKEN
+
+Creditor: {{ creditor_name }}
+Address: {{ creditor_address }}
+
+ACTION TAKEN
+{{ action_statement }}
+
+{% if reasons %}
+PRINCIPAL REASONS FOR THIS ACTION
+{% for reason in reasons %}
+{{ reason.rank }}. {{ reason.label }}
+{% endfor %}
+
+{% endif %}
+EQUAL CREDIT OPPORTUNITY NOTICE
+The Federal Equal Credit Opportunity Act prohibits creditors from discriminating against credit applicants on the basis of race, color, religion, national origin, sex, marital status or age (if the applicant can enter into a binding contract). It also prohibits discrimination because all or part of the applicant's income comes from a public assistance program. It also prohibits discrimination because the applicant has in good faith used any right under the Consumer Credit Protection Act. The Federal agency that administers compliance with this law for this creditor is: {{ ecoa_agency_name_address }}
+
+YOUR RIGHT TO A REVIEW
+You may ask for a review of this action. You must make your request in writing. You must make it within {{ review_request_days }} days after you receive this notice.
+How the review works: The credit review committee of {{ creditor_name }} reviews the action. The committee does not include the person who made the decision. As part of the review, an independent evaluation of the collateral is made.
+Whom to contact: Send your written request to {{ creditor_name }} at the address above. Address it to the credit review committee.
+You have the right to appear in person before the credit review committee.
+{% if consumer_report %}
+
+NOTICE ABOUT YOUR CONSUMER REPORT
+We used a consumer report in this action. The report came from:
+{% for report in consumer_report.reports %}
+- {{ report.agency_name }}, {{ report.agency_address }}, telephone {{ report.agency_phone }}
+{% endfor %}
+The agency did not make this decision. The agency cannot tell you why we took this action.
+You have the right to get a free copy of your report from the agency. You must ask for it within {{ consumer_report.free_report_days }} days after you receive this notice.
+You have the right to dispute with the agency the accuracy or completeness of any information in your report.
+{% for report in consumer_report.reports %}
+{% for score in report.scores %}
+Credit score: {{ score.score }}
+  Score range: {{ score.range_low }} to {{ score.range_high }}
+  Date of the score: {{ score.score_date }}
+  Source of the score: {{ report.agency_name }}
+  Key factors:
+{% for factor in score.key_factors %}
+  - {{ factor }}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endif %}
