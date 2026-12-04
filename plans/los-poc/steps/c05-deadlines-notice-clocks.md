@@ -1,6 +1,6 @@
 ---
 id: c05-deadlines-notice-clocks
-status: pending
+status: done
 depends_on: [c04-deadlines-engine]
 touches:
   - src/los/deadlines/notice_clocks.py
@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/c05-deadlines-notice-clocks-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require DL-08 DL-09 DL-09a DL-10 DL-11 DL-12 DL-13 DL-14 DL-14a DL-14b DL-15 DL-16 DL-18 DL-19 DL-20 DL-21 DL-22 DL-23 DL-31 DL-32 DL-R1
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:04:56Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Add the deadlines of notices, appraisal copies, credit review and the HMDA register
