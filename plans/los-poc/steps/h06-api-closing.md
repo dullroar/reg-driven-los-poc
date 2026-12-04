@@ -1,6 +1,6 @@
 ---
 id: h06-api-closing
-status: pending
+status: done
 depends_on: [h01-api-core, c13-closing, c17-services-review]
 touches:
   - src/los/operations/closing.py
@@ -10,9 +10,9 @@ touches:
   - docs/spec/issues/h06-api-closing-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_closing.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require closing.get closing.record_executed_terms closing.consummate disbursements.list disbursements.authorize disbursements.change_payee disbursements.release loans.book loans.snapshot
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:39:01Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for closing, disbursement and booking
@@ -63,7 +63,25 @@ The last acts of origination as operations. The gates G-05, G-06 and G-07 answer
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation with the shape of its result, for the screen steps.
+Gate: the command in the front matter. Result on 2026-12-04: 1427 tests passed; `check_api_parity: 0 problem(s)`.
+
+Decisions:
+
+- Gate refusals map to 409 `gate_blocked` with `error.blockers`. `closing.consummate` and `disbursements.release` run the gate first (`check`) and raise `GateBlocked`. A duty blocker at release (`G06_AUTHORIZER_IS_RELEASER`, `G06_PAYEE_CHANGER_IS_RELEASER`) is left to the workflow function: it gives 403 `control` (203).
+- `loans.book` cannot run G-07 first, because `book` records the terms in its own transaction. It catches the `ControlError` of G-07 and rebuilds the blockers from its message (`gate_blocked_from` in `closing.py`).
+- Helpers in `src/los/operations/closing.py`: `require_application`, `blocker_data`, `gate_blocked_from`.
+
+Operations and results (a blocker is `{"code", "text", "spec_id"}`):
+
+- `closing.get` (query `consummation_date`, default today): `{application_id, status, consummation_date, passed, blockers, groups, terms, loans}`. `groups` keys: `determinations`, `waiting_periods`, `disclosures`, `flood`, `stock`, `evidence`, `terms`, `other`. `terms` items: `{credit_request_id, approved, executed, booked, differences}`; `differences` is a list of `{field, approved, executed}` or null. `loans` items: `{credit_request_id, loan_id}`.
+- `closing.record_executed_terms`: `{ok, credit_request_id, term_set_id}`. Body `{terms}`.
+- `closing.consummate`: `{application_id, status, loan_ids}`. Body `{consummation_date}`.
+- `disbursements.list`: `{items}`; each item has `disbursement_id`, `loan_id`, `amount`, `payee`, `payee_verification`, `authorized_by`, `released_by`, `released_at`, `nominal`, `payee_changed_by`, `state` (`authorized` or `released`) and `blockers` (G-06 for the calling user as releaser).
+- `disbursements.authorize`: `{ok, disbursement_id, loan_id}`. Body `{loan_id, amount, payee, payee_verification?, purpose_allocation_id?, nominal?}`.
+- `disbursements.change_payee`: `{ok, disbursement_id}`. Body `{payee, payee_verification, reason}`.
+- `disbursements.release`: `{ok, disbursement_id, status}`.
+- `loans.book`: `{ok, loan_id, status}`. Body `{booked_terms, classification}`.
+- `loans.snapshot`: `{loan_id, written_at, written_by, content}`; 404 before booking.
 
 ## Resume notes
 
