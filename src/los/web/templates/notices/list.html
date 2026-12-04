@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Notices{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block content %}
+<h1>Notices of application {{ application_id }}</h1>
+<p><a href="/applications/{{ application_id }}">Back to the application</a></p>
+<table>
+  <thead><tr><th>Notice</th><th>Citation</th><th>Deadline rule</th><th>Due</th><th>Status</th><th>Sent</th><th>Act</th></tr></thead>
+  <tbody>
+  {% for n in items %}
+  <tr>
+    <td>{{ n.notice_id }}: {{ n.title }}</td><td>{{ n.citation or "" }}</td><td>{{ n.deadline_rule_id }}</td>
+    <td>{{ n.due_at or "" }}</td><td>{{ n.status }}</td><td>{{ n.sent_count }}</td>
+    <td>
+      <a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview">Preview</a>
+      <form method="post" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/send" class="inline-form">
+        <select name="recipient_party_id" aria-label="Recipient">
+          {% for p in parties %}<option value="{{ p.party_id }}">{{ p.legal_name }}</option>{% endfor %}
+        </select>
+        <select name="method" aria-label="Method">
+          {% for code, text in methods %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
+        </select>
+        <button type="submit">Send</button>
+      </form>
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="7">No notice applies now.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

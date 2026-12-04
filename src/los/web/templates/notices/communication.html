@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Communication {{ c.communication_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block content %}
+<h1>Communication {{ c.communication_id }}: {{ c.notice_id }}</h1>
+<p><a href="/applications/{{ c.application_id }}/notices">Back to the notices</a></p>
+<dl class="facts">
+  <dt>Template version</dt><dd>{{ c.template_version }}</dd>
+  <dt>Recipient</dt><dd>{{ c.recipient_party_id }}</dd>
+  <dt>Method</dt><dd>{{ c.method }}</dd>
+  <dt>Sent at</dt><dd>{{ c.sent_at }}</dd>
+  <dt>Received at</dt><dd>{{ c.received_at or "not yet" }}{% if c.receipt_basis %} ({{ c.receipt_basis }}){% endif %}</dd>
+  <dt>Copy</dt><dd>{{ "yes" if c.is_copy else "no" }}</dd>
+  <dt>SHA-256</dt><dd>{{ c.content_sha256 }}</dd>
+</dl>
+<h2>Text as sent</h2>
+<pre class="notice-text">{{ c.content }}</pre>
+<h2>Data snapshot</h2>
+<dl class="facts">{% for k, v in c.data_snapshot.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+{% if not c.is_copy and not c.received_at %}
+<h2>Record the receipt</h2>
+<form method="post" action="/communications/{{ c.communication_id }}/receipt" class="stack">
+  <label for="received_on">Received on</label>
+  <input type="date" id="received_on" name="received_on" required>
+  <label for="evidence">Basis</label>
+  <select id="evidence" name="evidence"><option value="actual">Actual</option><option value="presumed">Presumed</option></select>
+  <button type="submit">Record the receipt</button>
+</form>
+{% endif %}
+{% endblock %}

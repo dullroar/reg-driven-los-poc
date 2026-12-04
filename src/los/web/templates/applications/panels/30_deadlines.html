@@ -1,0 +1,44 @@
+{# Panel: the legal deadlines (class M), the internal warnings (class O) and the conditions. #}
+{% macro rows(list) %}
+<table>
+  <thead><tr><th>Rule</th><th>Due</th><th>Status</th><th>Trigger event</th><th>Calendar</th><th>Citation</th></tr></thead>
+  <tbody>
+  {% for r in list %}
+  <tr>
+    <td>{{ r.title or r.deadline_rule_id }} <span class="badge">{{ r.deadline_rule_id }}</span></td>
+    <td>{{ r.due_at or "" }}</td>
+    <td>{{ r.status }}</td>
+    <td>{{ r.trigger_event or "" }}</td>
+    <td>{{ r.calendar or "" }}</td>
+    <td>{{ r.citation or "" }}</td>
+  </tr>
+  {% else %}<tr><td colspan="6">None.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+<section aria-label="Deadlines" class="deadlines">
+  <h2>Deadlines</h2>
+  {% if panel.error %}<p class="error" role="alert">{{ panel.error }}</p>{% endif %}
+  <h3>Legal deadlines <span class="badge badge-m">M</span></h3>
+  {{ rows(panel.legal) }}
+  <h3>Internal warnings (not legal deadlines)</h3>
+  <p class="help">Class <span class="badge badge-o">O</span> rows. They help the staff. They are not a legal deadline.</p>
+  {{ rows(panel.internal_warnings) }}
+  <h3>Earliest consummation date</h3>
+  {% if panel.earliest_consummation.date %}
+  <p><strong>{{ panel.earliest_consummation.date }}</strong>. Rows that produce it:</p>
+  <ul>{% for r in panel.earliest_consummation.rows %}<li>{{ r.title or r.deadline_rule_id }} ({{ r.deadline_rule_id }}): {{ r.due_at or "" }}</li>{% endfor %}</ul>
+  {% else %}<p>No waiting period applies now.</p>{% endif %}
+  <h3>Conditions before closing</h3>
+  {% if panel.conditions %}
+  <table>
+    <thead><tr><th>Condition</th><th>Citation</th><th>State</th></tr></thead>
+    <tbody>
+    {% for c in panel.conditions %}
+    <tr><td>{{ c.title or c.deadline_rule_id }}</td><td>{{ c.citation or "" }}</td>
+      <td><span class="badge {{ 'badge-ok' if c.state == 'met' else ('badge-block' if c.state == 'open' else '') }}">{{ c.state }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No condition.</p>{% endif %}
+</section>

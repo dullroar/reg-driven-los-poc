@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Determination {{ d.rule_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block content %}
+{% set base = "/applications/" ~ application_id %}
+<h1>Determination {{ d.rule_id }} (version {{ d.rule_version }})</h1>
+<p><a href="{{ base }}">Back to the application</a></p>
+<dl class="facts">
+  <dt>Subject</dt><dd>{{ d.subject_entity }} {{ d.subject_id }}</dd>
+  <dt>Rule outcome</dt><dd><span class="badge {{ 'badge-block' if d.outcome == 'indeterminate' else 'badge-ok' }}">{{ d.outcome }}</span></dd>
+  {% if d.override and d.override.approved %}<dt>Override</dt><dd><span class="badge badge-block">{{ d.override.outcome }}</span> approved by {{ d.override.approved_by }}</dd>{% endif %}
+  <dt>Rationale</dt><dd>{{ d.rationale }}</dd>
+  <dt>Citations</dt><dd>{% for c in d.cites %}<span class="badge">{{ c }}</span> {% endfor %}</dd>
+  <dt>Evaluated at</dt><dd>{{ d.evaluated_at }}</dd>
+  {% if d.missing_facts %}<dt>Missing facts</dt><dd>{{ d.missing_facts | join(", ") }}</dd>{% endif %}
+</dl>
+
+<h2>Facts that the rule read</h2>
+<table>
+  <thead><tr><th>Fact</th><th>Value</th><th>History</th></tr></thead>
+  <tbody>
+  {% for f in facts %}
+  <tr><td>{{ f.key }}</td><td>{{ f.value }}</td>
+    <td><a href="/e/{{ f.entity }}/{{ f.entity_id }}/{{ f.attribute }}/history">History</a></td></tr>
+  {% else %}<tr><td colspan="3">The rule read no fact.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Parameter versions</h2>
+<dl class="facts">{% for k, v in d.params_read.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% else %}<dd>None.</dd>{% endfor %}</dl>
+
+<h2>Outcomes of other rules that this rule read</h2>
+<dl class="facts">{% for k, v in d.outcomes_read.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% else %}<dd>None.</dd>{% endfor %}</dl>
+
+<h2>Older versions</h2>
+<table>
+  <thead><tr><th>Determination</th><th>Outcome</th><th>Rationale</th><th>Evaluated at</th><th>Replaced at</th></tr></thead>
+  <tbody>
+  {% for e in d.earlier_versions %}
+  <tr><td><a href="{{ base }}/determinations/{{ e.determination_id }}">{{ e.determination_id }}</a></td><td>{{ e.outcome }}</td>
+    <td>{{ e.rationale }}</td><td>{{ e.evaluated_at }}</td><td>{{ e.superseded_at or "" }}</td></tr>
+  {% else %}<tr><td colspan="5">No older version.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Override</h2>
+<table>
+  <thead><tr><th>Outcome</th><th>Reason</th><th>Requested by</th><th>Approved by</th><th>Authority</th><th></th></tr></thead>
+  <tbody>
+  {% for o in d.overrides %}
+  <tr><td>{{ o.outcome }}</td><td>{{ o.reason }}</td><td>{{ o.requested_by }}</td><td>{{ o.approved_by or "" }}</td><td>{{ o.authority or "" }}</td>
+    <td>{% if not o.approved %}
+      <form method="post" action="{{ base }}/determinations/{{ d.determination_id }}/overrides/{{ o.override_id }}/approve" class="inline">
+        <input type="text" name="authority" placeholder="Authority" aria-label="Authority">
+        <button type="submit">Approve the override</button>
+      </form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6">No override.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<h3>Request an override</h3>
+<form method="post" action="{{ base }}/determinations/{{ d.determination_id }}/override" class="stack">
+  <label for="outcome">New outcome</label>
+  <input type="text" id="outcome" name="outcome" required>
+  <label for="reason">Reason</label>
+  <textarea id="reason" name="reason" rows="3" required></textarea>
+  <button type="submit">Request the override</button>
+</form>
+{% endblock %}
