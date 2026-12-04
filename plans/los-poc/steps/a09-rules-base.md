@@ -1,6 +1,6 @@
 ---
 id: a09-rules-base
-status: pending
+status: done
 depends_on: [a05-facts, a07-params]
 touches:
   - src/los/rules/__init__.py
@@ -20,9 +20,9 @@ touches:
   - docs/spec/issues/a09-rules-base-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require AR-01 AR-03 DT-1 && python3 scripts/check_rule_reads.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:48:16Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Put the rule contract in place, with two worked rules and the determination store
