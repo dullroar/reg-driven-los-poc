@@ -256,6 +256,7 @@ def _existing_income_producing(ctx: RuleContext, credit_request_id: str, collate
     return ctx.fact("credit_request", credit_request_id, "cash_flow_supports_permanent_financing", default=None) == "Y"
 
 
+@implements("040", "146")
 def _contributed_capital_pct(ctx: RuleContext, credit_request_id: str) -> Decimal | None:
     """The contributed capital as a percent of the as-completed value, or None when it can not be computed."""
     capital = ctx.fact("credit_request", credit_request_id, "borrower_contributed_capital", default=None)

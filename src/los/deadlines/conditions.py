@@ -129,6 +129,7 @@ def expected_closing_date(rt: Runtime, application_id: str) -> date | None:
     return None
 
 
+@implements("073")
 def flood_notice_due_date(rt: Runtime, application_id: str) -> date | None:
     """DL-27: the parameter `flood_notice_lead_days` before the expected closing date, when that date is known."""
     closing = expected_closing_date(rt, application_id)
@@ -171,6 +172,7 @@ def _holds(rt: Runtime, application_id: str, rule: DeadlineRule) -> bool:
     return applies(rt, application_id, rule)
 
 
+@implements("072", "074", "075")
 def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     """Return `met`, `open` or `not_applicable` for one condition deadline. Gates call it.
 

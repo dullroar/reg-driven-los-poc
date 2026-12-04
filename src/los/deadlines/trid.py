@@ -65,7 +65,7 @@ def revised_estimate_receipt(rt: Runtime, application_id: str, rule: DeadlineRul
 
 
 @deadline("DL-06")
-@implements("DL-06")
+@implements("DL-06", "070")
 def corrected_disclosure_wait(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
     """A corrected Closing Disclosure gives a new wait of 3 BD-P after its receipt."""
     received = receipt_day(rt, trigger, presumed_by_default=False)
@@ -73,7 +73,7 @@ def corrected_disclosure_wait(rt: Runtime, application_id: str, rule: DeadlineRu
 
 
 @deadline("DL-07b")
-@implements("DL-07b")
+@implements("DL-07b", "078")
 def post_consummation_correction(
     rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event
 ) -> Computed | None:

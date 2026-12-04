@@ -86,7 +86,7 @@ def check_duty_pair(rt: Runtime, application_id: str, pair: str, first_users: It
         )
 
 
-@implements("IC-2", "CD-2", "200")
+@implements("IC-2", "CD-2", "200", "214")
 def record_compensating_control(
     rt: Runtime,
     application_id: str,

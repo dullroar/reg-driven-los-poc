@@ -94,7 +94,7 @@ def record_receipt_of_notice(
 # -- Regulation Z: Loan Estimate and Closing Disclosure -----------------------------------------------
 
 
-@implements("N-08")
+@implements("N-08", "057")
 def send_loan_estimate(
     rt: Runtime,
     application_id: str,
@@ -116,7 +116,7 @@ def record_loan_estimate_receipt(
     return record_receipt_of_notice(rt, application_id, "N-08-LE", received_at, by=by, basis=basis)
 
 
-@implements("N-08")
+@implements("N-08", "069")
 def send_closing_disclosure(
     rt: Runtime,
     application_id: str,
@@ -131,6 +131,7 @@ def send_closing_disclosure(
     return _send(rt, application_id, "N-08-CD", data, by=by, method=method, sent_at=sent_at)
 
 
+@implements("069")
 def record_closing_disclosure_receipt(
     rt: Runtime, application_id: str, received_at: datetime, *, by: str, basis: str = "actual"
 ) -> str:
@@ -141,7 +142,7 @@ def record_closing_disclosure_receipt(
 # -- appraisals -------------------------------------------------------------------------------------
 
 
-@implements("N-03")
+@implements("N-03", "066")
 def send_appraisal_rights_notice(
     rt: Runtime, application_id: str, *, by: str, method: str, sent_at: datetime | None = None
 ) -> list[str]:
@@ -206,6 +207,7 @@ def send_rate_review_notice(
     )
 
 
+@implements("073")
 def send_flood_notice(
     rt: Runtime,
     application_id: str,

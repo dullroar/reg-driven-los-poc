@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
+from los.spec import implements
+
 CENT = Decimal("0.01")
 _PRECISION = 60
 
@@ -15,6 +17,7 @@ def _periods(months: int, payments_per_year: int) -> int:
     return months * payments_per_year // 12
 
 
+@implements("186")
 def payment_schedule(
     principal: Decimal,
     annual_rate_pct: Decimal,
