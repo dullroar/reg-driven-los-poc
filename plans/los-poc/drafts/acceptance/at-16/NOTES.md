@@ -1,0 +1,9 @@
+- The Given (notice received 2027-04-05) is recorded with `los.workflow.events.record_event(..., "EV-11", payload={"received_at": ...})`, as the README of s07 says. This payload is the same one that `los.notices.send.record_receipt` writes for N-01.
+- The full path (`services.decision.send_notice_of_action` then `record_notice_receipt`) is not used. G-04 would block it on the s07 seed for these reasons:
+  - the seeded decision `s07-dec-1` has no `adverse_reasons`, no `decided_by` and no reviewer;
+  - no AR-17 determination exists, because `seeded_rt` does not run the rules;
+  - N-01 needs `institution_address`.
+- If the engineer wants the full path, the seed needs those facts, and the test must call `run_rules` before it.
+- The test imports `los.services.review`, which imports `los.workflow.events` and `los.deadlines.*`. This import registers the `event_types.csv` loader and the DL-19 function before the fixture calls `load_reference`. The test needs this, so that `EV-11` and `EV-13` are known event types and the DL-19 row is made.
+- The clock is set to the day of each act, so that `recorded_at` is not before `occurred_at`.
+- The DL-19 due date (2027-05-05) is asserted in the timely test as a check of the window. It is not a separate case of the Then.
