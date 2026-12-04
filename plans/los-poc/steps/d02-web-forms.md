@@ -1,6 +1,6 @@
 ---
 id: d02-web-forms
-status: pending
+status: done
 depends_on: [d01-web-shell, h02-api-facts]
 touches:
   - src/los/web/forms.py
@@ -16,9 +16,9 @@ touches:
   - docs/spec/issues/d02-web-forms-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_forms.py tests/web/test_markdown.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-04: 23 new tests, 1227 in all, parity 0 problems"
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:05:56Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the forms that the catalog drives, the fact history and the page that says why a field exists
