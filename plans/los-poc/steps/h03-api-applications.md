@@ -10,9 +10,9 @@ touches:
   - docs/spec/issues/h03-api-applications-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_applications.py tests/api/test_valuations.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require applications.list applications.create applications.get applications.add_party applications.add_credit_request applications.add_collateral applications.add_child applications.price applications.intent_to_proceed applications.mark_incomplete applications.items_supplied applications.mark_complete applications.withdraw parties.search valuations.order valuations.complete valuations.rely_on
-claimed_by: ""
-claimed_at: ""
-evidence: gate passed 2026-12-04
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:07:35Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operations for intake: applications, parties, credit requests, collateral, pricing, valuations
