@@ -1,6 +1,6 @@
 ---
 id: c17-services-review
-status: pending
+status: done
 depends_on: [c16-services-intake, c05-deadlines-notice-clocks, c08-decision, c10-notices-rest, c12-gates-decision]
 touches:
   - src/los/services/decision.py
@@ -15,9 +15,9 @@ touches:
   - docs/spec/issues/c17-services-review-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require 079 094 061
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:21:43Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the services for the decision notice, credit review and the daily job
