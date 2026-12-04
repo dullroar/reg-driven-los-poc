@@ -1,0 +1,82 @@
+{# One field, and a whole entity form. A field is here because a row of the specification puts it here. #}
+{% macro field_row(f, entity, entity_id) %}
+<div class="field class-{{ f.obligation_class }}{% if f.error %} has-error{% endif %}" id="f-{{ f.attribute }}">
+  <label for="v_{{ f.attribute }}">{{ f.label }}</label>
+  <span class="badge badge-class badge-{{ f.obligation_class }}" title="{{ f.class_name }}">{{ f.obligation_class }}</span>
+  {% if not f.editable %}
+    <output id="v_{{ f.attribute }}" class="derived-value">{{ f.value or "(not set)" }}</output>
+    <span class="read-only">Derived by a rule. Read only.</span>
+  {% elif f.kind == "number" %}
+    <input type="number" id="v_{{ f.attribute }}" name="v_{{ f.attribute }}" step="{{ f.step }}" value="{{ f.value }}">
+  {% elif f.kind == "date" %}
+    <input type="date" id="v_{{ f.attribute }}" name="v_{{ f.attribute }}" value="{{ f.value }}">
+  {% elif f.kind == "tri" %}
+    <fieldset class="tri" id="v_{{ f.attribute }}">
+      <legend class="visually-hidden">{{ f.label }}</legend>
+      {% for code, text in f.options %}
+      <label class="choice"><input type="radio" name="v_{{ f.attribute }}" value="{{ code }}"{% if f.value == code %} checked{% endif %}> {{ text }}</label>
+      {% endfor %}
+    </fieldset>
+  {% elif f.kind == "bool" %}
+    {% if f.value == "true" %}<input type="hidden" name="v_{{ f.attribute }}" value="false">{% endif %}
+    <input type="checkbox" id="v_{{ f.attribute }}" name="v_{{ f.attribute }}" value="true"{% if f.value == "true" %} checked{% endif %}>
+  {% elif f.kind == "select" %}
+    <select id="v_{{ f.attribute }}" name="v_{{ f.attribute }}">
+      <option value="">{% if f.value %}(no change){% else %}(not set){% endif %}</option>
+      {% for code, text in f.options %}<option value="{{ code }}"{% if f.value == code %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  {% elif f.kind == "json" %}
+    <textarea id="v_{{ f.attribute }}" name="v_{{ f.attribute }}" rows="4" spellcheck="false">{{ f.value }}</textarea>
+  {% else %}
+    <input type="text" id="v_{{ f.attribute }}" name="v_{{ f.attribute }}" value="{{ f.value }}">
+  {% endif %}
+  {% if f.error %}<p class="field-error" role="alert">{{ f.error }}</p>{% endif %}
+  {% if f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+  <p class="links">
+    {% for spec_id in f.spec_ids %}<a class="spec-link" href="/why/{{ entity }}/{{ f.attribute }}#{{ spec_id }}">{{ spec_id }}</a> {% endfor %}
+    <a href="/why/{{ entity }}/{{ f.attribute }}">Why is this field here?</a>
+    <a href="/e/{{ entity }}/{{ entity_id }}/{{ f.attribute }}/history">History</a>
+  </p>
+</div>
+{% endmacro %}
+
+{% macro provenance_inputs(posted, sources, verifications) %}
+<fieldset class="provenance">
+  <legend>Source of the values</legend>
+  <div class="field">
+    <label for="source">Source</label>
+    <select id="source" name="source" required>
+      {% for code, text in sources %}<option value="{{ code }}"{% if posted.source == code %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="as_of_date">As-of date</label>
+    <input type="date" id="as_of_date" name="as_of_date" value="{{ posted.as_of_date or '' }}">
+  </div>
+  <div class="field">
+    <label for="verification_status">Verification status</label>
+    <select id="verification_status" name="verification_status">
+      <option value="">(default)</option>
+      {% for code, text in verifications %}<option value="{{ code }}"{% if posted.verification_status == code %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="supporting_document_id">Supporting document</label>
+    <input type="text" id="supporting_document_id" name="supporting_document_id" value="{{ posted.supporting_document_id or '' }}">
+  </div>
+  <div class="field">
+    <label for="change_reason">Reason for the change</label>
+    <input type="text" id="change_reason" name="change_reason" value="{{ posted.change_reason or '' }}">
+    <p class="help">Required when a value changes.</p>
+  </div>
+</fieldset>
+{% endmacro %}
+
+{% macro entity_form(fields, entity, entity_id, posted, sources, verifications) %}
+<form method="post" action="/e/{{ entity }}/{{ entity_id }}/edit" class="entity-form">
+  {% for f in fields %}{{ field_row(f, entity, entity_id) }}{% endfor %}
+  {{ provenance_inputs(posted, sources, verifications) }}
+  <button type="submit">Save</button>
+  <a href="/e/{{ entity }}/{{ entity_id }}">Cancel</a>
+</form>
+{% endmacro %}
