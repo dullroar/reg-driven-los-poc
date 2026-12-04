@@ -1,7 +1,7 @@
 ---
 id: h05-api-decision
 status: pending
-depends_on: [h01-api-core, c17-services-review]
+depends_on: [h01-api-core, c17-services-review, h05a-decision-services]
 touches:
   - src/los/operations/gates.py
   - src/los/operations/underwriting.py
@@ -36,13 +36,13 @@ The acts where a gate or a control can say no. Each refusal comes back as data: 
 | Operation | Method | Path (below `/api/v1`) | Roles | What it does |
 | --- | --- | --- | --- | --- |
 | `gates.check` | GET | `/applications/{application_id}/gates/{gate_id}` | any user | The result of one gate (G-01 to G-07) now: `passed` and the blockers. It changes nothing. |
-| `underwriting.get` | GET | `/applications/{application_id}/underwriting` | underwriter, approver | The result of each underwriting standard and the exceptions on file. |
-| `underwriting.add_exception` | POST | `/applications/{application_id}/underwriting/exceptions` | underwriter, approver | Record an exception to a standard with its reason. |
+| `underwriting.get` | GET | `/applications/{application_id}/underwriting` | underwriter, approver | `services.underwriting.get` (step `h05a`). |
+| `underwriting.add_exception` | POST | `/applications/{application_id}/underwriting/exceptions` | underwriter, approver | `services.underwriting.add_exception` (step `h05a`). |
 | `decisions.record` | POST | `/applications/{application_id}/decision` | underwriter, approver | `services.decision.decide`: `decision`, `risk_rating`, ranked `reasons` (codes of `DenialReason`, never free text), counteroffer terms. |
 | `decisions.get` | GET | `/applications/{application_id}/decision` | any user | The decision on file with its reasons, its approver and the state of the notice of action. |
-| `decisions.record_compensating_control` | POST | `/applications/{application_id}/compensating-controls` | any user | `record_compensating_control`, for a duty pair that one user did. |
-| `decisions.approve_compensating_control` | POST | `/compensating-controls/{control_id}/approve` | any user | Approve it. The approver must be another user. |
-| `decisions.confirm_reasons` | POST | `/decisions/{decision_id}/confirm-reasons` | any user | The review of the reasons that gate G-04 needs. The reviewer must not be the decider. |
+| `decisions.record_compensating_control` | POST | `/applications/{application_id}/compensating-controls` | any user | `services.decision.request_compensating_control` (step `h05a`), for a duty pair that one user did. The control is pending until another user approves it. |
+| `decisions.approve_compensating_control` | POST | `/compensating-controls/{control_id}/approve` | any user | `services.decision.approve_compensating_control` (step `h05a`). The approver is the user of the call and must be another user. |
+| `decisions.confirm_reasons` | POST | `/decisions/{decision_id}/confirm-reasons` | any user | `services.decision.confirm_reasons` (step `h05a`). The reviewer must not be the decider. |
 | `decisions.send_notice` | POST | `/decisions/{decision_id}/notice` | any user | `send_notice_of_action` (gate G-04, then N-01). |
 | `decisions.record_notice_receipt` | POST | `/applications/{application_id}/decision/notice-receipt` | any user | `record_notice_receipt` with `received_on`. |
 | `decisions.accept_counteroffer` | POST | `/applications/{application_id}/counteroffer/accept` | any user | `accept_counteroffer`. |
@@ -82,4 +82,4 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-04. Two attempts stopped as blocked, correctly: four operations had no service function (see `docs/spec/issues/h05-api-decision-missing-service-functions.md`). The orchestrator added step `h05a-decision-services`, which writes them, and this step now depends on it. The table above names the function of each of the four. Decision on the compensating control: two acts (request, then approval by another signed-in user), because over an API a body that names another user as the approver is not a control. Read the `Record` section of `h05a` for the signatures.

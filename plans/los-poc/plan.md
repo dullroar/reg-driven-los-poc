@@ -110,7 +110,8 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `h02-api-facts` | Write the operations for the catalog, the facts and the reason for each field | h01, c16 | agent |
 | `h03-api-applications` | Write the operations for intake: applications, parties, credit requests, collateral, pricing, valuations | h02, c16 | agent |
 | `h04-api-compliance` | Write the operations for determinations, deadlines, events, tasks, notices and fees | h01, c17, c06 | agent |
-| `h05-api-decision` | Write the operations for underwriting, the credit decision, the notice of action and credit review | h01, c17 | agent |
+| `h05a-decision-services` | Write the service functions for underwriting exceptions, the review of reasons and the two acts of a compensating control | c12, c17 | agent |
+| `h05-api-decision` | Write the operations for underwriting, the credit decision, the notice of action and credit review | h01, c17, h05a | agent |
 | `h06-api-closing` | Write the operations for closing, disbursement and booking | h01, c13, c17 | agent |
 | `h07-api-reports` | Write the operations for restricted data and the regulatory reports | h01, c14, c15, c17 | agent |
 | `h08-api-admin` | Write the operations for parameters, the daily job, and the specification, traceability and decision pages | h01, c14, c15, c17 | agent |
