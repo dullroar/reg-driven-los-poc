@@ -15,6 +15,7 @@ from los.db.connection import connect
 from los.db.loader import load_reference, load_seed
 from los.db.schema import init_db
 from los.facts import FactStore
+from los.operations import all_operations
 from los.params import load_parameters
 
 REFERENCE_DIR = Path(__file__).resolve().parents[2] / "data" / "reference"
@@ -45,6 +46,7 @@ class Api:
 @pytest.fixture
 def db_path(tmp_path) -> Path:
     """A temporary database with the reference files, the parameters and the seed, and the clock fixed."""
+    all_operations()  # imports every module that registers a reference loader or an event type
     path = tmp_path / "los.sqlite3"
     catalog = load_catalog(REFERENCE_DIR)
     conn = connect(path)
