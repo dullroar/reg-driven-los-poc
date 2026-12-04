@@ -1,6 +1,6 @@
 ---
 id: c13-closing
-status: pending
+status: done
 depends_on: [c12-gates-decision, c05-deadlines-notice-clocks, c06-deadlines-conditions]
 touches:
   - src/los/workflow/closing.py
@@ -12,9 +12,9 @@ touches:
   - docs/spec/issues/c13-closing-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require G-05 G-06 G-07 IC-3 201 202 203
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:22:05Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write closing, disbursement and booking with their gates and the origination snapshot
