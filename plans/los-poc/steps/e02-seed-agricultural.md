@@ -1,7 +1,7 @@
 ---
 id: e02-seed-agricultural
-status: blocked
-depends_on: [c20-spec-revision-1]
+status: pending
+depends_on: [c20-spec-revision-1, a06a-loader-expected]
 touches:
   - data/seed/s02-ag-operating-llc/*
   - data/seed/s03-farm-real-estate/*
@@ -66,4 +66,4 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-(none)
+Reopened by the orchestrator on 2026-12-04. Cause outside the step: the loader refused `expected.csv`. Step `a06a-loader-expected` now makes `load_seed` skip `expected.csv`, so `los load data/seed` must work and the test loads `data/seed` directly (no copy that omits files). The work of the earlier attempts is on the tag `keep/e02-seed-agricultural`. Start from it: `git checkout keep/e02-seed-agricultural -- data/seed tests/seed docs/spec/issues` (only the paths in `touches`), then check each file against this step file and fix what the gate reports.

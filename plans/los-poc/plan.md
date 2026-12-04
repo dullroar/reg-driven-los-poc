@@ -82,8 +82,9 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `d05-web-decision-closing` | Write the screens for the decision, credit review, closing, disbursement and booking | d03, h05, h06 | agent |
 | `d06-web-admin` | Write the compliance and administration screens: restricted data, reports, parameters, clock, specification browser | d02, h07, h08 | agent |
 | `e00-wave-acceptance` | Get batch drafts of the 22 acceptance tests | e01, e02 | script |
-| `e01-seed-consumer` | Write the consumer scenarios: rural home, higher-priced purchase, flood, HMDA | c20 | agent |
-| `e02-seed-agricultural` | Write the agricultural and commercial scenarios | c20 | agent |
+| `a06a-loader-expected` | Make the loader skip `expected.csv` in a scenario folder | a06 | agent |
+| `e01-seed-consumer` | Write the consumer scenarios: rural home, higher-priced purchase, flood, HMDA | c20, a06a | agent |
+| `e02-seed-agricultural` | Write the agricultural and commercial scenarios | c20, a06a | agent |
 | `e03-acceptance-trid` | Acceptance tests of the TRID timing and fee rules | e00 | script, then agent |
 | `e04-acceptance-coverage` | Acceptance tests of coverage, HPML and re-evaluation | e00 | script, then agent |
 | `e05-acceptance-fca` | Acceptance tests of the Farm Credit rules and credit review | e00 | script, then agent |
