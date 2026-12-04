@@ -1,2 +1,2 @@
-id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,year_began_farming,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy,farming_posture
-s03-p-farmer,individual,Morgan Hillcrest,000-00-0301,ssn,1971-09-20,us_citizen,1995,Y,Y,300000.00,full_time
+id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,year_began_farming,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy,farming_posture,existing_exposure
+s03-p-farmer,individual,Morgan Hillcrest,000-00-0301,ssn,1971-09-20,us_citizen,1995,Y,Y,300000.00,full_time,0.00

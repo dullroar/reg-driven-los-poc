@@ -199,6 +199,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             "produces_agricultural_products": "N",
             "year_began_farming": "2012",
             "other_fcs_rural_home_loan": "N",
+            "existing_exposure": "0.00",
             "identity_verification": '{"method": "id", "result": "verified"}',
             "alert_status": "none",
         },

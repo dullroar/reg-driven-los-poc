@@ -39,7 +39,8 @@ BUSINESS_PURPOSES = ("agricultural", "business_commercial")
 BUSINESS_LOAN = "business_loan_not_real_estate_dependent"
 ABUNDANCE_OF_CAUTION = "abundance_of_caution"
 # These claims rest on documents in the file that no fact describes. The rule accepts them as claimed.
-CLAIMS_TAKEN_AS_STATED = ("lien_not_required_other_reasons", "subsequent_transaction", "us_agency_guaranteed")
+LIEN_NOT_REQUIRED = "lien_not_required_other_reasons"
+CLAIMS_TAKEN_AS_STATED = ("subsequent_transaction", "us_agency_guaranteed")
 
 CITES = ("12 CFR 614.4260(b)", "12 CFR 614.4260(c)", "12 CFR 614.4265(c)", "12 CFR 1026.35(c)(3)")
 
@@ -80,7 +81,13 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
 
     # The income documentation and the business-loan exemption both depend on the primary repayment source.
     # Only a value over the licensed threshold needs the answer.
-    depends_on_real_estate = value > licensed and _depends_on_real_estate(ctx, credit_request_id)
+    depends_on_real_estate = income_documentation = False
+    if value > licensed:
+        source_id = _rank_one_source(ctx, credit_request_id)
+        depends_on_real_estate = _depends_on_real_estate(ctx, source_id)
+        income_documentation = depends_on_real_estate or (
+            ctx.fact("repayment_source", source_id, "depends_on_future_income_of_property") == "Y"
+        )
 
     exemption_basis = ""
     if outcome != VALUATION:
@@ -103,14 +110,14 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
         extras.append("an interior visit (HPML rule)")
     if second_appraisal:
         extras.append("a second appraisal by a different appraiser (HPML rule)")
-    if depends_on_real_estate:
+    if income_documentation:
         extras.append("documentation of the income and debt-servicing capacity of the property")
     if extras:
         text += " Also required: " + " and ".join(extras) + "."
 
     return Result(
         outcome,
-        details=_details(str(value), exemption_basis, hpml_applies, second_appraisal, depends_on_real_estate),
+        details=_details(str(value), exemption_basis, hpml_applies, second_appraisal, income_documentation),
         rationale=text,
         cites=CITES,
     )
@@ -138,9 +145,8 @@ def _transaction_value(ctx: RuleContext, credit_request_id: str) -> Decimal:
     return value
 
 
-def _depends_on_real_estate(ctx: RuleContext, credit_request_id: str) -> bool:
+def _depends_on_real_estate(ctx: RuleContext, source_id: str) -> bool:
     """Say if the rank 1 repayment source depends on the sale or the rental of real estate."""
-    source_id = _rank_one_source(ctx, credit_request_id)
     if ctx.fact("repayment_source", source_id, "depends_on_collateral_sale") == "Y":
         return True
     return ctx.fact("repayment_source", source_id, "depends_on_real_estate_rental") == "Y"
@@ -171,6 +177,8 @@ def _exemption_basis(
     if claim == ABUNDANCE_OF_CAUTION:
         taken = ctx.fact("collateral_link", collateral_link_id, "taken_in_abundance_of_caution", default=False)
         return ABUNDANCE_OF_CAUTION if taken is True else ""
+    if claim == LIEN_NOT_REQUIRED:
+        return claim if ctx.fact("collateral_link", collateral_link_id, "statutorily_required_lien") is False else ""
     if claim in CLAIMS_TAKEN_AS_STATED:
         return claim
     # A claim of the business-loan exemption that fails the test above gives no exemption.

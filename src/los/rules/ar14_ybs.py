@@ -29,6 +29,7 @@ from datetime import date
 from decimal import Decimal
 
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
+from los.rules.relationships import is_effective
 from los.spec import implements
 
 YBS = "ybs"
@@ -53,12 +54,13 @@ def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
             missing_facts=(f"application:{application_id}:primary_obligor",),
         )
 
-    tested = _individuals_to_test(ctx, obligors)
+    tested = _individuals_to_test(ctx, obligors, transaction_date)
     ages = [_age(ctx.fact("party", party_id, "date_of_birth"), transaction_date) for party_id in tested]
     years_farming = [transaction_date.year - ctx.fact("party", party_id, "year_began_farming") for party_id in tested]
     young = bool(ages) and min(ages) <= ctx.param("ybs_young_max_age")
     beginning = bool(years_farming) and min(years_farming) <= ctx.param("ybs_beginning_max_years")
 
+    # Do not deduct receipts without a common source ID (f02-review-rules-fca-shared-farm-income).
     aggregate = sum((_gross_cash_farm_income(ctx, party_id) for party_id in obligors), Decimal(0))
     income_limit = ctx.param("ybs_small_max_income")
     small = aggregate < income_limit
@@ -106,14 +108,14 @@ def _primary_obligors(ctx: RuleContext, application_id: str) -> list[str]:
     return obligors
 
 
-def _individuals_to_test(ctx: RuleContext, obligors: list[str]) -> list[str]:
+def _individuals_to_test(ctx: RuleContext, obligors: list[str], on: date) -> list[str]:
     """Return the individuals whose age and experience count for the young and beginning flags."""
     tested: list[str] = []
     for party_id in obligors:
         if ctx.fact("party", party_id, "party_kind") == "individual":
             candidates = [party_id]
         elif ctx.fact("party", party_id, "closely_held") == "Y":
-            candidates = _influential_owners(ctx, party_id)
+            candidates = _influential_owners(ctx, party_id, on)
         else:
             # An entity that is not closely held never qualifies through its owners.
             candidates = []
@@ -123,10 +125,12 @@ def _individuals_to_test(ctx: RuleContext, obligors: list[str]) -> list[str]:
     return tested
 
 
-def _influential_owners(ctx: RuleContext, entity_id: str) -> list[str]:
+def _influential_owners(ctx: RuleContext, entity_id: str, on: date) -> list[str]:
     """Return the individuals that own the entity and have material influence on it."""
     owners: list[str] = []
     for relationship_id in ctx.children("party", entity_id, "party_relationship"):
+        if not is_effective(ctx, relationship_id, on):
+            continue
         if ctx.fact("party_relationship", relationship_id, "relationship_type") != "owns":
             continue
         # The list also holds the rows in which the entity owns another party. Those do not count.
@@ -142,8 +146,12 @@ def _influential_owners(ctx: RuleContext, entity_id: str) -> list[str]:
 
 
 def _gross_cash_farm_income(ctx: RuleContext, party_id: str) -> Decimal:
-    """Return the gross cash farm income of the newest financial statement of the party."""
-    statements = ctx.children("party", party_id, "financial_statement")
+    """Return the income from the newest statement that can carry income."""
+    statements = [
+        statement_id
+        for statement_id in ctx.children("party", party_id, "financial_statement")
+        if ctx.fact("financial_statement", statement_id, "statement_type", default=None) != "balance_sheet"
+    ]
     if not statements:
         raise MissingFact("party", party_id, "financial_statement")
     newest = statements[0]

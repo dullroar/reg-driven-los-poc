@@ -89,13 +89,15 @@ def context(*parties, owners=(), on=DATE, as_of=None, closing=True):
         parents[("application_party", link_id, "application")] = "APP1"
         facts[("party", party_id)] = dict(party["facts"])
         statement_ids = []
-        for number, (period_end, amount) in enumerate(statements(party["income"]), start=1):
+        for number, (period_end, amount, *statement_type) in enumerate(statements(party["income"]), start=1):
             statement_id = f"FS-{party_id}-{number}"
             statement_ids.append(statement_id)
             facts[("financial_statement", statement_id)] = {
                 "period_end": period_end,
-                "gross_cash_farm_income": Decimal(amount),
+                "statement_type": statement_type[0] if statement_type else "income_statement",
             }
+            if amount is not None:
+                facts[("financial_statement", statement_id)]["gross_cash_farm_income"] = Decimal(amount)
             parents[("financial_statement", statement_id, "party")] = party_id
         children[("party", party_id, "financial_statement")] = statement_ids
     for item in owners:
@@ -111,6 +113,19 @@ def context(*parties, owners=(), on=DATE, as_of=None, closing=True):
 
 def run(ctx):
     return evaluate("AR-14", ctx, "CR1")
+
+
+def test_a_newer_balance_sheet_does_not_replace_an_income_statement():
+    income = [(date(2026, 12, 31), "200000", "tax_return"), (date(2027, 2, 28), None, "balance_sheet")]
+    assert run(context(person("P1", income=income))).details["small"] is True
+
+
+@pytest.mark.parametrize("bounds", [{"effective_to": date(2027, 2, 28)}, {"effective_from": date(2027, 3, 2)}])
+def test_an_inactive_owner_does_not_count_at_closing(bounds):
+    item = owner("P1", "E1", born=date(1995, 1, 1))
+    item["relationship"].update(bounds)
+    result = run(context(entity("E1"), owners=[item], as_of=date(2027, 2, 1)))
+    assert result.details["young"] is False
 
 
 def test_a_party_with_no_flag_is_not_ybs_and_the_details_have_the_fixed_keys():

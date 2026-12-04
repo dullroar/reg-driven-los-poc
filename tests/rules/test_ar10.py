@@ -41,6 +41,12 @@ RURAL_HOME = {
 }
 
 
+def test_a_rural_home_without_a_unit_count_is_indeterminate():
+    result = run(context(collateral={k: v for k, v in RURAL_HOME.items() if k != "residential_units"}))
+    assert result.outcome == "indeterminate"
+    assert "collateral:C1:residential_units" in result.missing_facts
+
+
 def context(*, collateral=None, **changes):
     """One application APP1, principal applicant P1, one credit request CR1, and one collateral C1 if given.
 

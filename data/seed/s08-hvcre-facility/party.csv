@@ -1,2 +1,2 @@
-id,party_kind,entity_type,legal_name,tax_id,tax_id_type,formation_jurisdiction,closely_held,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy
-s08-p-dev,legal_entity,llc,Example Cold Storage LLC,000-00-0801,ein,us_state,Y,N,N,2500000.00
+id,party_kind,entity_type,legal_name,tax_id,tax_id_type,formation_jurisdiction,closely_held,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy,existing_exposure
+s08-p-dev,legal_entity,llc,Example Cold Storage LLC,000-00-0801,ein,us_state,Y,N,N,2500000.00,0.00

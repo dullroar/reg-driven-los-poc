@@ -1,3 +1,3 @@
-id,party_kind,entity_type,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,formation_jurisdiction,year_began_farming,closely_held,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy,farming_posture
-s02-p-llc,legal_entity,llc,Example Prairie Farms LLC,000-00-0201,ein,,,us_state,,Y,Y,Y,800000.00,full_time
-s02-p-owner,individual,,Avery Fieldstone,000-00-0202,ssn,1975-05-05,us_citizen,,2001,,,,,
+id,party_kind,entity_type,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,formation_jurisdiction,year_began_farming,closely_held,produces_agricultural_products,owns_agricultural_land,gross_revenue_prior_fy,farming_posture,existing_exposure
+s02-p-llc,legal_entity,llc,Example Prairie Farms LLC,000-00-0201,ein,,,us_state,,Y,Y,Y,800000.00,full_time,0.00
+s02-p-owner,individual,,Avery Fieldstone,000-00-0202,ssn,1975-05-05,us_citizen,,2001,,,,,,0.00

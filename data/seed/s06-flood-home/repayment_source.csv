@@ -1,2 +1,2 @@
-id,credit_request_id,rank,description,depends_on_collateral_sale,depends_on_real_estate_rental
-s06-rs-1,s06-cr-1,1,Wage income of the applicant,N,N
+id,credit_request_id,rank,description,depends_on_collateral_sale,depends_on_real_estate_rental,depends_on_future_income_of_property
+s06-rs-1,s06-cr-1,1,Wage income of the applicant,N,N,N

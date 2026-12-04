@@ -29,6 +29,7 @@ from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
+from los.rules.relationships import is_effective
 from los.spec import implements
 
 WITHIN_LIMIT = "within_limit"
@@ -64,11 +65,11 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     totals: dict[str, Decimal] = {}
     attributed_ids: set[str] = set()
     for party_id in borrower_ids:
-        total = ctx.fact("party", party_id, "existing_exposure", default=ZERO)
+        total = ctx.fact("party", party_id, "existing_exposure")
         related_ids = _attributed_party_ids(ctx, party_id)
         attributed_ids |= related_ids
         for related_id in sorted(related_ids):
-            total += ctx.fact("party", related_id, "existing_exposure", default=ZERO)
+            total += ctx.fact("party", related_id, "existing_exposure")
         totals[party_id] = total + new_commitment
 
     largest_party = max(sorted(totals), key=lambda party: totals[party])
@@ -136,6 +137,8 @@ def _attributed_party_ids(ctx: RuleContext, party_id: str) -> set[str]:
     """Return the related parties whose loans count against the borrower. A party counts once."""
     attributed: set[str] = set()
     for relationship_id in ctx.children("party", party_id, "party_relationship"):
+        if not is_effective(ctx, relationship_id, ctx.as_of):
+            continue
         from_party = ctx.parent("party_relationship", relationship_id, "from_party")
         to_party = ctx.parent("party_relationship", relationship_id, "to_party")
         outgoing = from_party == party_id
@@ -170,10 +173,16 @@ def _attributes(ctx: RuleContext, relationship_id: str, outgoing: bool) -> bool:
         if ownership is not None and ownership >= _fraction(ctx.param("attribution_control_ownership_pct")):
             return True
         voting = ctx.fact("party_relationship", relationship_id, "voting_pct", default=None)
-        if ownership is None and voting is None:
-            # An ownership link with no share can not be tested. Do not treat it as no control.
+        if voting is not None and _voting_control(ctx, relationship_id, voting):
+            return True
+        if ownership is None:
             raise MissingFact("party_relationship", relationship_id, "ownership_pct")
-        return voting is not None and _voting_control(ctx, relationship_id, voting)
+        if (
+            voting is None
+            and ctx.fact("party_relationship", relationship_id, "control_condition_met", default=None) != "N"
+        ):
+            raise MissingFact("party_relationship", relationship_id, "voting_pct")
+        return False
     if kind == "controls_votes":
         voting = ctx.fact("party_relationship", relationship_id, "voting_pct")
         return _voting_control(ctx, relationship_id, voting)

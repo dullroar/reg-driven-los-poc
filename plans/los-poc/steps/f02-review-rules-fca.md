@@ -50,7 +50,11 @@ Area: AR-10 to AR-16, AR-19. A reviewer of another model family than the author 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Give the count of findings by verdict.
+- 2026-12-04. Gate passed. `python3 scripts/check_review.py rules-fca && python3 scripts/dev.py check`. The review check returned `ok`. Lint and format checks passed. All 1732 tests passed.
+- The batch supplied 17 findings. The review added one. Verdicts: 13 confirmed, 1 rejected, and 4 specification issues. Each confirmed finding had a failing regression before the repair. All 675 focused tests passed after the repairs.
+- AR-15 needs an explicit exposure amount, including zero if the borrower has no exposure. AR-14 and AR-15 apply relationship dates at closing and evaluation, respectively. AR-19 reads and traces `hvcre_dwelling_share_min_pct`.
+- AR-16 adds coverage for each non-exempt building on a collateral link. AR-12 counts property named in a use of proceeds. The open issues record limits for both rules, shared farm income in AR-14, and similar entity participation in AR-10.
+- Parameter checks, rule reads and strict trace coverage passed. The separate context check still reports existing review lane and touch overlaps. The separate issue check still reports two errors in `e02-seed-agricultural-loader-rejects-expected-csv.md`. The separate catalog check still reports eight errors for unchanged code sets and specification references. This step did not change those files or checks.
 
 ## Resume notes
 
