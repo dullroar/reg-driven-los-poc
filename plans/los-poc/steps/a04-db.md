@@ -1,6 +1,6 @@
 ---
 id: a04-db
-status: pending
+status: done
 depends_on: [a01-catalog, a02-foundation]
 touches:
   - src/los/db/__init__.py
@@ -15,9 +15,9 @@ touches:
   - tests/conftest.py
 lane: none
 gate: python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:44:32Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Build the database layer: connection, schema, fact table and generated views
@@ -54,7 +54,15 @@ Layer 3. SQLite through the standard `sqlite3` module. The SQL is in files that 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check`. Result: passed, 188 tests, 2026-12-04. `los init-db --db var/test.sqlite3` made 30 tables and 26 views (the file was deleted).
+
+Decisions for later steps:
+
+- `los.db.connection`: `connect(path=None)` (default from `LOS_DB`, else `var/los.sqlite3`; `":memory:"` works), `transaction(conn)`, `default_path()`. The connection uses `isolation_level=None` (autocommit): a statement outside `transaction(conn)` commits at once. `transaction` issues `BEGIN`/`COMMIT`/`ROLLBACK`, and a nested use joins the outer one.
+- `los.db.schema.init_db(conn, catalog) -> {"tables": n, "views": n}`. It runs `src/los/db/schema/*.sql` in name order, makes one key table for each entity (`id`, parent key columns, `created_at`, `created_by`, all NOT NULL), then makes the views. A parent column `X_id` points to table `X`; `from_` and `to_` prefixes are dropped (`from_party_id` -> `party`). Later SQL files must use `IF NOT EXISTS`.
+- Tables of this step: `code_set` (PK `code_set, code`), `app_user` (`roles` is a JSON array text), `fact` (columns as in architecture section 7; `value` is NOT NULL; a supersession sets `superseded_at` and `changed_by` together; `change_reason` only on a superseded row). `fact.supporting_document_id` has a foreign key to `document(id)`. Triggers: `fact_refuse_delete`, `fact_refuse_overwrite`. Index: `fact_current_unique`.
+- Views: `<entity>_current` has `id`, the parent keys, then each attribute as a text column (the text form of architecture section 5). An attribute named like a key column is not repeated. No view for a restricted entity (`monitoring_information`). Helpers in `los.db.views`: `view_name`, `view_sql`, `create_views`, `quote_identifier`, `quote_literal`.
+- `tests/conftest.py`: fixtures `catalog` (session), `conn`, `clock`.
 
 ## Resume notes
 
