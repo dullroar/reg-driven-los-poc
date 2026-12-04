@@ -1,0 +1,2 @@
+id,party_id,address_type,line1,city,state,postal_code,county_fips
+s06-addr-1,s06-party-1,residence,31 Sample Street,Exampleton,IA,50000,19197
