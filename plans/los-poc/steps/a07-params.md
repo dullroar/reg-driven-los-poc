@@ -1,6 +1,6 @@
 ---
 id: a07-params
-status: pending
+status: done
 depends_on: [a03-institution, a04-db]
 touches:
   - src/los/params.py
@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/a07-params-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require IC-7
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:45:55Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the effective-dated parameters with dual approval of changes
@@ -48,7 +48,14 @@ Parameters are configuration, not loan data (specification section 1). Each one 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require IC-7`. Result: passed (209 tests, IC-7 has code and test), 2026-12-04.
+
+Decisions for later steps:
+
+- `los.db.loader` had no `reference_loader` hook. The loading is the plain function `load_parameters(conn, reference_dir, *, loaded_at=None) -> {"parameters", "annual_values", "counties"}` in `src/los/params.py`. It loads `parameters/*.csv`, `annual_tables.csv` and `territory.csv`. It is safe to run again. a06-loader can register it with the hook.
+- Tables (in `20_parameters.sql`): `parameter` (`parameter_version_id` integer key, unique on `parameter` + `effective_from`; loaded rows have `approved_by = 'reference-load'`), `annual_table` (`annual_table_id`), `territory`, `parameter_change` (`change_id` text, `status` is `proposed` or `approved`).
+- `Params(conn, clock=None)`. `get(name, as_of) -> (value, version_id) | None`. `as_of` is a `date` or an ISO text. An annual table value is decoded as `Money`, and its version ID is `annual_table_id` (`as_of` is not used).
+- `Params.propose_change(name, new_value, effective_from, proposed_by) -> change_id` and `Params.approve_change(change_id, approved_by) -> new version ID`. Both carry `@implements("IC-7")`. `new_value` is the text form of the value. A change must start after the latest version. A `Set` parameter cannot be changed.
 
 ## Resume notes
 
