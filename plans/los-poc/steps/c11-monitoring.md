@@ -1,6 +1,6 @@
 ---
 id: c11-monitoring
-status: pending
+status: done
 depends_on: [a10-runtime, a09-rules-base]
 touches:
   - src/los/monitoring.py
@@ -11,7 +11,7 @@ lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require MI-1 MI-2 127
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate passed 2026-12-04: 1077 tests, MI-1 MI-2 127 marked"
 ---
 
 # Write the restricted store for monitoring information
@@ -49,7 +49,16 @@ Ethnicity, race, sex, marital status and age are collected for the government an
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require MI-1 MI-2 127`. Result: 1077 tests passed; 3 IDs have markers. Date: 2026-12-04.
+
+Interface of `los.monitoring`:
+
+- `should_request(rt, application_id) -> Request(requested, basis)`. Any credit request with AR-07 or AR-08 true gives `requested`. No determination or `indeterminate` gives `basis == "not yet decided"`.
+- `record(rt, application_id, party_id, values, *, by, user_roles) -> dict`: `ControlError` when not requested (logged as a refused write). Derives `age` when `date_of_birth` and `received_at` facts exist.
+- `read(rt, application_id, party_id, *, by, user_roles) -> dict`: only the role `compliance`; else `RestrictedError` after the log row is committed.
+- `access_log_of(rt, application_id) -> list[AccessLogRow]`.
+- Table `access_log` (`src/los/db/schema/47_access_log.sql`); triggers refuse UPDATE and DELETE.
+- The static test matches the whole word `monitoring_information`, because AR-07 has the detail key `monitoring_information_required`.
 
 ## Resume notes
 
