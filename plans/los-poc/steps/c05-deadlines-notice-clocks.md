@@ -1,6 +1,6 @@
 ---
 id: c05-deadlines-notice-clocks
-status: pending
+status: done
 depends_on: [c04-deadlines-engine]
 touches:
   - src/los/deadlines/notice_clocks.py
@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/c05-deadlines-notice-clocks-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require DL-08 DL-09 DL-09a DL-10 DL-11 DL-12 DL-13 DL-14 DL-14a DL-14b DL-15 DL-16 DL-18 DL-19 DL-20 DL-21 DL-22 DL-23 DL-31 DL-32 DL-R1
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:04:56Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Add the deadlines of notices, appraisal copies, credit review and the HMDA register
@@ -48,7 +48,19 @@ The deadlines that count days from an event: Regulation B notices, appraisal cop
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require DL-08 ... DL-R1` (the IDs of the gate). Result: 980 tests passed; `trace.py require` said "ok: 21 ID(s) have their markers". Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `los.deadlines.notice_clocks` registers its functions, event types and the waiver handler on import. The engine does not import it. The start-up code (or the first step that needs these rows) must import it.
+- DL-R1 runs by `warnings(rt, application_id)`. It does not run on import, because an `@on_event("*")` handler would add class O rows to the c04 tests. `install_warning_handler()` registers the handler (after the engine handler); call it once at start-up. A `not_before` row gets no warning. An O row becomes `not_applicable` when its M row is not open.
+- `review_request_is_timely(rt, application_id, received_on: date) -> bool` uses the last EV-11 event (`received_at` in its payload, else the event day).
+- New event types (all plain, registered with `register_event_type`): see the issue file `docs/spec/issues/c05-deadlines-notice-clocks-event-names-and-readings.md`. `committee_meeting_scheduled` carries `meeting_date` in its payload.
+- Rule rows with a suffix in `spec_id`: `DL-08 regime b`, `DL-14 waiting`, `DL-16 waiting`, `DL-16 not closed`. The engine keys a row by `spec_id`, so two rows with one `spec_id` and different `applies_when` would flip each other. DL-14 waiting and DL-16 waiting are `not_before` rows, so `earliest_consummation_date` includes them.
+- A waiver event (`appraisal_copy_waiver`) sets the open `DL-14 waiting` rows to `waived`.
+- DL-15 has a function that gives no row until AR-05 has a determination. The c04 tests would fail otherwise (the engine reads a missing determination as "applies").
+- DL-18 reads the DL-08 and DL-12 rows of the application (open or met) and takes the earlier date.
+- DL-31 uses EV-10 as the final action. DL-32 uses the event `reporting_year_ended`.
 
 ## Resume notes
 
