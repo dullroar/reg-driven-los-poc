@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Young, beginning and small farmers{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Young, beginning and small farmer loans</h1>
+{% include "reports/period.html" %}
+{% if d %}
+<p>Loans: {{ d.loans }}. Amount: {{ d.amount }}.</p>
+<table>
+  <thead><tr><th>Flag</th><th>Count</th><th>Amount</th></tr></thead>
+  <tbody>
+  {% for name, row in flags %}<tr><td>{{ name }}</td><td>{{ row.count }}</td><td>{{ row.amount }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+<h2>Loans with no flags or no amount</h2>
+<ul>{% for loan in d.unflagged %}<li>{{ loan }}</li>{% else %}<li>None.</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

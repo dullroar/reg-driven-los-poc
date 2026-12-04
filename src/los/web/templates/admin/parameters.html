@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Parameters{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Parameters</h1>
+<p><a href="/admin">Back to administration</a>. The value is the version in force on the date of the clock.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Mark</th><th>Source</th><th>Decision</th><th>From</th><th>Pending</th></tr></thead>
+  <tbody>
+  {% for p in items %}
+  <tr><td><a href="/admin/parameters/{{ p.parameter }}">{{ p.parameter }}</a></td><td>{{ p.value }}</td><td>{{ p.unit or "" }}</td>
+    <td>{{ p.mark or "" }}</td><td>{{ p.source or "" }}</td>
+    <td>{% if p.decision %}<a href="/decisions#{{ p.decision }}">{{ p.decision }}</a>{% endif %}</td>
+    <td>{{ p.effective_from }}</td><td>{{ p.pending | length }}</td></tr>
+  {% else %}<tr><td colspan="8">No parameter.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

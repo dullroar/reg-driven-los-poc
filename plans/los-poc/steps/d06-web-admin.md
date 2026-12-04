@@ -1,6 +1,6 @@
 ---
 id: d06-web-admin
-status: pending
+status: done
 depends_on: [d02-web-forms, h07-api-reports, h08-api-admin]
 touches:
   - src/los/web/routes/admin.py
@@ -18,9 +18,9 @@ touches:
   - docs/spec/issues/d06-web-admin-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_admin.py tests/web/test_reports.py tests/web/test_spec_pages.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:56:10Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the compliance and administration screens: restricted data, reports, parameters, clock, specification browser
@@ -60,7 +60,14 @@ The screens of the compliance officer and the administrator, and the pages that 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py test tests/web/test_admin.py tests/web/test_reports.py tests/web/test_spec_pages.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py`. Result: passed on 2026-12-04.
+
+Decisions:
+
+- No new operation was needed. `src/los/operations/extra_d06.py` was not made.
+- Routes: `reports.py` (`/reports`, `/reports/hmda/{quarter}`, `/reports/ybs`, `/reports/overrides`, `/reports/board`, `/reports/retention`, `/lineage/{id}`, `/applications/{id}/monitoring`, `.../monitoring/record`, `.../monitoring/access-log`), `admin.py` (`/admin`, `/admin/parameters`, `/admin/delegations`, `/admin/users`, `/admin/clock`, `/admin/jobs/daily`), `spec.py` (`/spec`, `/trace`, `/trace/{id}`, `/decisions`, `/operations`).
+- The monitoring page has no role check. The operation answers 403 and the store logs the attempt.
+- The clock form sends the offset of the clock now, because `clock.set` needs a time zone in `now`.
 
 ## Resume notes
 

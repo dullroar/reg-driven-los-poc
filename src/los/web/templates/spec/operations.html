@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Operations{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Operations</h1>
+<p>Each act on a screen is one of these API calls.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Name</th><th>Method</th><th>Path</th><th>Roles</th><th>Summary</th></tr></thead>
+  <tbody>
+  {% for o in items %}
+  <tr><td>{{ o.name }}</td><td>{{ o.method }}</td><td><code>/api/v1{{ o.path }}</code></td>
+    <td>{{ o.roles | join(", ") if o.roles else ("none needed" if o.public else "any user") }}</td><td>{{ o.summary }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

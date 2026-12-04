@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}HMDA register {{ quarter }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>HMDA register {{ quarter }}</h1>
+<p><a href="/reports/hmda">Choose another quarter</a> · State: <strong>{{ "locked" if d.locked else "open" }}</strong></p>
+<h2>Rows</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in d.rows %}<tr>{% for c in columns %}<td>{{ row.get(c, "") }}</td>{% endfor %}</tr>
+  {% else %}<tr><td>No row.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+<h2>Validation problems</h2>
+<ul>
+  {% for p in d.problems %}<li>{{ p.credit_request_id }}: {{ p.problems | join("; ") }}</li>{% else %}<li>No problem.</li>{% endfor %}
+</ul>
+{% if not d.locked %}
+<h2>Document an exclusion</h2>
+<form method="post" action="/reports/hmda/{{ quarter }}/exclusions" class="stack">
+  <label for="credit_request_id">Credit request</label>
+  <input type="text" id="credit_request_id" name="credit_request_id" required>
+  <label for="reason">Reason</label>
+  <textarea id="reason" name="reason" rows="3"></textarea>
+  <button type="submit">Document the exclusion</button>
+</form>
+<h2>Lock the register</h2>
+<form method="post" action="/reports/hmda/{{ quarter }}/lock"><button type="submit">Lock the register</button></form>
+{% endif %}
+{% endblock %}
