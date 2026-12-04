@@ -1,6 +1,6 @@
 ---
 id: h05a-decision-services
-status: pending
+status: done
 depends_on: [c12-gates-decision, c17-services-review]
 touches:
   - src/los/services/underwriting.py
@@ -14,9 +14,9 @@ touches:
   - docs/spec/issues/h05a-decision-services-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/services/test_underwriting.py tests/services/test_decision_h05a.py tests/services/test_decision.py tests/workflow && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T20:11:49Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the four service functions that the decision operations need
