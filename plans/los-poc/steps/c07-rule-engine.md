@@ -1,6 +1,6 @@
 ---
 id: c07-rule-engine
-status: pending
+status: done
 depends_on: [a09-rules-base, c02-events]
 touches:
   - src/los/rules/engine.py
@@ -8,9 +8,9 @@ touches:
   - docs/spec/issues/c07-rule-engine-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require F-4 030
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:59:56Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the rule engine: run the rules in order, store determinations, re-evaluate on a changed fact
