@@ -1,12 +1,13 @@
 ---
 id: h05a-decision-services
-status: blocked
+status: pending
 depends_on: [c12-gates-decision, c17-services-review]
 touches:
   - src/los/services/underwriting.py
   - src/los/services/decision.py
   - tests/services/test_underwriting.py
   - tests/services/test_decision_h05a.py
+  - tests/test_catalog.py
   - data/reference/attributes.d/h05a-decision-services.csv
   - data/reference/entities.d/h05a-decision-services.csv
   - data/reference/code_sets.d/h05a-decision-services.csv
@@ -68,3 +69,5 @@ Set `status: done`. Fill `evidence` with the gate command, the result and the da
 Orchestrator, 2026-12-04. Four attempts stopped as blocked, correctly: the first version of this step told the worker to compute the standards, and no code or data defines them (`docs/spec/issues/h05a-decision-services-no-standards-code.md`). Decision: option 2 of that issue, with `record_standards`: the underwriter records the results, the code invents no standard. The text above is the new version.
 
 Orchestrator, 2026-12-04, second reopen. Four attempts stopped as blocked, correctly: the new entities need a row in `data/reference/entities.d/` (`docs/spec/issues/h05a-decision-services-entities-not-in-touches.md`). That file and a `code_sets.d` file are now in `touches`.
+
+Orchestrator, 2026-12-04, third reopen. The work is done and kept at the tag `keep/h05a-work` (one commit). Start with `git cherry-pick keep/h05a-work`. The only failure was `tests/test_catalog.py::test_real_catalog_loads`: it counts 27 entities and the three new entities make 30. `tests/test_catalog.py` is now in `touches`: change the expected count to 30 and add a comment that 27 are the entities of the specification and 3 are process records of step `h05a` (issue `h05a-decision-services-catalog-test-counts-entities.md`). Change nothing else in that file. Then run the gate.
