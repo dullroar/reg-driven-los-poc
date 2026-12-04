@@ -301,6 +301,8 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
         "ratings": [],
         "pricing": [],
         "terms": {},
+        # the shape that the reports read (specification section 7, content shape of the snapshot)
+        "term_sets": {stage: current_terms(rt, credit_request_id, stage) for stage in STAGES},
     }
     for row in rt.conn.execute(
         "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)

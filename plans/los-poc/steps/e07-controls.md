@@ -68,7 +68,13 @@ Specification section 10 gives a test for each control. This step writes each te
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py test tests/controls && python3 scripts/trace.py require IC-1 IC-2 IC-3 IC-4 IC-5 IC-6 IC-7 && python3 scripts/dev.py check`. Result: pass (20 control tests; `check` 1700 passed). Date: 2026-12-04.
+
+- Files: `tests/controls/conftest.py` (fixture `crt`, helpers `fund_loan`, `meet_the_closing_conditions`, `prepare_for_decision`) and `test_ic_1.py` to `test_ic_7.py`. The tests run on the full seed of `data/seed/` (scenarios s02, s04, s05, s09).
+- Mutation proof: with the IC-2 check in `check_duty_pair` (`src/los/controls.py`) switched off, four IC-2 tests failed. The check is restored.
+- Code fault repaired: `book()` wrote the snapshot with `terms[request][stage]` only. The reports (`ybs.snapshot_amount`, `interfaces.booked_loan_records`) and the specification read `term_sets.booked`. Every real booking gave an empty amount in the core export and the YBS report. The snapshot now also has `term_sets` (`src/los/workflow/closing.py`). Unit test: `test_the_snapshot_has_the_booked_term_set_that_the_reports_read` in `tests/workflow/test_closing.py`.
+- Issue file: `docs/spec/issues/e07-controls-seed-decision-has-no-delegation.md`. The seeded denial `s07-dec-1` has no delegation and no EV-10 event, so the IC-1 query lists it. The IC-1 test names it as known history.
+- IC-6 frequency: the specification gives no parameter for the board report frequency. The test checks the report for a period that the caller names.
 
 ## Resume notes
 
