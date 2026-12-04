@@ -49,7 +49,12 @@ Every process function and every service takes one argument that carries what it
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate `python3 scripts/dev.py check`: 275 passed, 2026-12-04.
+
+- `los.runtime`: `Runtime`, `open_runtime`, `close_runtime`, `runtime_for(conn, catalog, clock, reference_dir)`, `on_startup`, `STARTUP`, `discover`.
+- Discovery skips `los.web`, `los.api`, `los.commands`. An import error raises `RuntimeError` with the module name.
+- Fixtures `rt` and `seeded_rt` in `tests/conftest.py`. `rt` also runs `load_parameters`, so `rt.params` has data.
+- `open_runtime` does not run `init_db` or load data: the database must exist already.
 
 ## Resume notes
 

@@ -9,9 +9,13 @@ import pytest
 from los.catalog import load_catalog
 from los.clock import INSTITUTION_ZONE, FixedClock
 from los.db.connection import connect
+from los.db.loader import load_reference, load_seed
 from los.db.schema import init_db
+from los.params import load_parameters
+from los.runtime import runtime_for
 
 REFERENCE_DIR = Path(__file__).resolve().parents[1] / "data" / "reference"
+SEED_DIR = Path(__file__).resolve().parents[1] / "data" / "seed"
 
 
 @pytest.fixture(scope="session")
@@ -27,6 +31,21 @@ def conn(catalog):
     init_db(connection, catalog)
     yield connection
     connection.close()
+
+
+@pytest.fixture
+def rt(conn, catalog, clock):
+    """A runtime over a new in-memory database with the reference files and the parameters loaded."""
+    load_reference(conn, REFERENCE_DIR)
+    load_parameters(conn, REFERENCE_DIR)
+    return runtime_for(conn, catalog, clock, REFERENCE_DIR)
+
+
+@pytest.fixture
+def seeded_rt(rt):
+    """The `rt` runtime with the demonstration scenarios of `data/seed/` loaded."""
+    load_seed(rt.conn, rt.catalog, rt.store, SEED_DIR)
+    return rt
 
 
 @pytest.fixture
