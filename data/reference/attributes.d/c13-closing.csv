@@ -1,0 +1,8 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+collateral_link,lien_position_confirmed,Bool,,E,015,7.3 G-06,Lien position confirmed,The lien position was confirmed at closing from the title evidence. Gate G-06 reads it.
+insurance_policy,coverage_type,Text,,E,161,7.3 G-06,Coverage type,"The kind of cover: hazard or flood. A policy with no value is a flood policy. Gate G-06 looks for a hazard policy."
+disbursement,nominal,Bool,,E,145,7.3 G-06,Nominal advance,The disbursement is a nominal advance. Gate G-06 does not need verified contributed capital for it.
+disbursement,released_at,Timestamp,,E,203,3.13,Released at,When the disbursement was released.
+loan,ybs_young,Bool,,E,095,3.13,Young borrower flag,The booked YBS flag young. It comes from the current AR-14 determination.
+loan,ybs_beginning,Bool,,E,096,3.13,Beginning borrower flag,The booked YBS flag beginning. It comes from the current AR-14 determination.
+loan,ybs_small,Bool,,E,097,3.13,Small borrower flag,The booked YBS flag small. It comes from the current AR-14 determination.
