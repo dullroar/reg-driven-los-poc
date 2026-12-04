@@ -65,7 +65,8 @@ One applicability rule of specification section 5: a pure function and its tests
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say if the batch draft passed as it was, was repaired, or was replaced.
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require AR-05 && python3 scripts/check_rule_reads.py src/los/rules/ar05_hpml.py`. Result: pass (335 tests), 2026-12-04.
+The batch draft was repaired: one lint fix (SIM102, nested `if` in the appraisal exemption). Function: `hpml(ctx, credit_request_id)`.
 
 ## Resume notes
 
