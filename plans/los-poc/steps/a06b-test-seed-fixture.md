@@ -1,6 +1,6 @@
 ---
 id: a06b-test-seed-fixture
-status: pending
+status: done
 depends_on: [a06a-loader-expected]
 touches:
   - tests/fixtures/seed/**
@@ -10,9 +10,9 @@ touches:
   - tests/db/test_loader.py
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:36:00Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # The tests of the earlier steps use a fixed copy of the seed, not `data/seed`

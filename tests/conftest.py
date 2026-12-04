@@ -15,7 +15,7 @@ from los.params import load_parameters
 from los.runtime import runtime_for
 
 REFERENCE_DIR = Path(__file__).resolve().parents[1] / "data" / "reference"
-SEED_DIR = Path(__file__).resolve().parents[1] / "data" / "seed"
+SEED_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "seed"
 
 
 @pytest.fixture(scope="session")
@@ -43,7 +43,7 @@ def rt(conn, catalog, clock):
 
 @pytest.fixture
 def seeded_rt(rt):
-    """The `rt` runtime with the demonstration scenarios of `data/seed/` loaded."""
+    """The `rt` runtime with the fixed seed copy in `tests/fixtures/seed/` loaded."""
     load_seed(rt.conn, rt.catalog, rt.store, SEED_DIR)
     return rt
 
