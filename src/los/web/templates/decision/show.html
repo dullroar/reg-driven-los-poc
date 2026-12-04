@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% from "decision/macros.html" import blockers with context %}
+{% from "decision/macros.html" import reason_selects with context %}
+{% block title %}Decision for {{ application_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
+{% block content %}
+{% set aid = application_id %}
+<h1>Decision for application {{ aid }}</h1>
+<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: <span class="status status-{{ status }}">{{ status }}</span></p>
+<p class="monitoring-line">Monitoring information is held apart from the credit file.</p>
+
+<section class="decision-section" aria-label="Gate G-03">
+  <h2>Gate G-03: before the decision</h2>
+  {{ blockers(gate_blockers) }}
+</section>
+
+<section class="decision-section" aria-label="Underwriting standards">
+  <h2>Underwriting standards</h2>
+  {% if underwriting.standards %}
+  <table>
+    <thead><tr><th>Standard</th><th>Measured</th><th>Threshold</th><th>Met</th></tr></thead>
+    <tbody>
+    {% for s in underwriting.standards %}
+    <tr><td>{{ s.standard }}</td><td>{{ s.measured }}</td><td>{{ s.threshold }}</td>
+      <td><span class="badge {{ 'badge-ok' if s.met else 'badge-block' }}">{{ "yes" if s.met else "no" }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No standard result is on file.</p>{% endif %}
+  <h3>Exceptions <span class="badge">CD-1</span></h3>
+  {% if underwriting.exceptions %}
+  <ul>{% for e in underwriting.exceptions %}<li>{{ e.standard }}: {{ e.compensating_factors }}</li>{% endfor %}</ul>
+  {% else %}<p>No exception on file.</p>{% endif %}
+  {% if status == "underwriting" %}
+  <form method="post" action="/applications/{{ aid }}/underwriting/exceptions" class="stack">
+    <label for="ex_standard">Standard that is not met</label>
+    <select id="ex_standard" name="standard">
+      {% for s in underwriting.standards if not s.met %}<option value="{{ s.standard }}">{{ s.standard }}</option>{% endfor %}
+    </select>
+    <label for="ex_factors">Compensating factors</label>
+    <textarea id="ex_factors" name="compensating_factors" rows="2"></textarea>
+    <button type="submit">Add an exception</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if status == "underwriting" %}
+<section class="decision-section" aria-label="Record the decision">
+  <h2>Record the decision</h2>
+  <form method="post" action="/applications/{{ aid }}/decision" class="stack">
+    <label for="decision">Decision</label>
+    <select id="decision" name="decision">
+      {% for code, label in decisions %}<option value="{{ code }}" {{ "selected" if posted.get("decision") == code }}>{{ label }}</option>{% endfor %}
+    </select>
+    <label for="risk_rating">Risk rating</label>
+    <input type="number" id="risk_rating" name="risk_rating" min="1" value="{{ posted.get('risk_rating', '') }}">
+    <fieldset>
+      <legend>Ranked reasons (needed for a denial or a counteroffer)</legend>
+      {{ reason_selects(reason_options, posted) }}
+    </fieldset>
+    <label for="counteroffer_expires_at">Counteroffer expires on</label>
+    <input type="date" id="counteroffer_expires_at" name="counteroffer_expires_at" value="{{ posted.get('counteroffer_expires_at', '') }}">
+    <label><input type="checkbox" name="applicant_requested_lower_amount" value="yes"> The applicant asked for a lower amount</label>
+    <fieldset>
+      <legend>Terms (counteroffer terms, or approved terms; empty fields come from the file)</legend>
+      {% for cr in app.credit_requests %}
+      <div class="terms-block">
+        <strong>{{ cr.credit_request_id }}</strong>
+        {% for name, label in term_fields %}
+        <label for="{{ cr.credit_request_id }}__{{ name }}">{{ label }}</label>
+        <input type="text" id="{{ cr.credit_request_id }}__{{ name }}" name="{{ cr.credit_request_id }}__{{ name }}" value="{{ posted.get(cr.credit_request_id ~ '__' ~ name, '') }}">
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    <button type="submit">Record the decision</button>
+  </form>
+</section>
+{% endif %}
+
+{% if show_control %}
+<section class="decision-section" aria-label="Compensating control">
+  <h2>Compensating control <span class="badge">IC-2</span></h2>
+  <p>Ask for a compensating control. Another user must approve the request.</p>
+  <form method="post" action="/applications/{{ aid }}/decision/compensating-control" class="stack">
+    <label for="pair">Duty pair</label>
+    <select id="pair" name="pair">{% for code, label in pairs %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+    <label for="reason">Reason</label>
+    <textarea id="reason" name="reason" rows="2">{{ posted.get("reason", "") }}</textarea>
+    <label for="first_users">User IDs of the first duty (comma between)</label>
+    <input type="text" id="first_users" name="first_users" value="{{ posted.get('first_users', '') }}">
+    <label for="second_user">User ID of the second duty</label>
+    <input type="text" id="second_user" name="second_user" value="{{ posted.get('second_user', '') }}">
+    <button type="submit">Ask for the control</button>
+  </form>
+</section>
+{% endif %}
+<section class="decision-section" aria-label="Approve a compensating control">
+  <h2>Approve a compensating control</h2>
+  <form method="post" action="/applications/{{ aid }}/decision/compensating-control/approve" class="stack">
+    <label for="request_id">Request ID</label>
+    <input type="text" id="request_id" name="request_id">
+    <button type="submit">Approve as {{ user.display_name }}</button>
+  </form>
+</section>
+
+{% if decision %}
+<section class="decision-section" aria-label="Decision on file">
+  <h2>Decision on file</h2>
+  <dl class="facts">
+    <dt>Decision</dt><dd>{{ decision.decision }}</dd>
+    <dt>Decided at</dt><dd>{{ decision.decided_at }}</dd>
+    <dt>Decided by</dt><dd>{{ (decision.decided_by or []) | join(", ") if decision.decided_by is not string else decision.decided_by }}</dd>
+    <dt>Authority basis</dt><dd>{{ decision.authority_basis }}</dd>
+    <dt>Risk rating</dt><dd>{{ decision.risk_rating }}</dd>
+    <dt>Reasons confirmed by</dt><dd>{{ (decision.reasons_reviewed_by or []) | join(", ") or "nobody yet" }}</dd>
+    {% if decision.counteroffer_expires_at %}<dt>Counteroffer expires</dt><dd>{{ decision.counteroffer_expires_at }}</dd>{% endif %}
+  </dl>
+  {% if decision.reasons %}
+  <ol>{% for r in decision.reasons %}<li>{{ reason_labels.get(r.code, r.code) }}</li>{% endfor %}</ol>
+  {% endif %}
+</section>
+
+{% if decision.decision in ("deny", "counteroffer") or decision.reasons %}
+<section class="decision-section" aria-label="Notice of action">
+  <h2>Notice of action <span class="badge">G-04</span></h2>
+  {{ blockers(notice_blockers, "No blocker. The notice can go out.") }}
+  <form method="post" action="/applications/{{ aid }}/decision/confirm-reasons" class="inline-form">
+    <input type="hidden" name="decision_id" value="{{ decision.decision_id }}">
+    <button type="submit">Confirm the reasons against the file</button>
+  </form>
+  {% if decision.notice.sent %}
+  <p>Sent at {{ decision.notice.sent_at }}.
+    {% if decision.notice.received_at %}Received {{ decision.notice.received_at }} ({{ decision.notice.receipt_basis }}).{% endif %}</p>
+  {% else %}
+  <form method="post" action="/applications/{{ aid }}/decision/send-notice" class="stack">
+    <input type="hidden" name="decision_id" value="{{ decision.decision_id }}">
+    <label for="method">Method</label>
+    <select id="method" name="method">{% for code, label in methods %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+    <button type="submit">Send the notice of action</button>
+  </form>
+  {% endif %}
+  {% if decision.notice.sent and not decision.notice.received_at %}
+  <form method="post" action="/applications/{{ aid }}/decision/notice-receipt" class="stack">
+    <label for="received_on">Day that the applicant received the notice</label>
+    <input type="date" id="received_on" name="received_on">
+    <button type="submit">Record the receipt</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if status == "counter_offered" %}
+<section class="decision-section" aria-label="Counteroffer">
+  <h2>Counteroffer</h2>
+  <form method="post" action="/applications/{{ aid }}/decision/counteroffer/accept" class="inline-form"><button type="submit">The applicant accepted</button></form>
+  <form method="post" action="/applications/{{ aid }}/decision/counteroffer/reject" class="inline-form"><button type="submit">The applicant refused</button></form>
+</section>
+{% endif %}
+{% if status == "approved" %}
+<section class="decision-section" aria-label="Commitment">
+  <h2>Commitment</h2>
+  <form method="post" action="/applications/{{ aid }}/decision/commitment/accept" class="inline-form"><button type="submit">The applicant accepted the commitment</button></form>
+  <form method="post" action="/applications/{{ aid }}/decision/commitment/not-accepted" class="inline-form"><button type="submit">The commitment was not accepted in time</button></form>
+</section>
+{% endif %}
+{% endif %}
+
+{% if status in ("denied", "under_review") %}
+<section class="decision-section" aria-label="Credit review">
+  <h2>Credit review <span class="badge">DL-19</span></h2>
+  {% if status == "denied" %}
+  <form method="post" action="/applications/{{ aid }}/review/request" class="stack">
+    <label for="review_received_on">Date that the request for review arrived</label>
+    <input type="date" id="review_received_on" name="received_on">
+    <button type="submit">Record the request for review</button>
+  </form>
+  {% else %}
+  <form method="post" action="/applications/{{ aid }}/review/committee" class="stack">
+    <label for="meeting_date">Committee date</label>
+    <input type="date" id="meeting_date" name="meeting_date">
+    <label><input type="checkbox" name="applicant_waived_notice" value="yes"> The applicant waived the notice period</label>
+    <button type="submit">Set the committee date</button>
+  </form>
+  <form method="post" action="/applications/{{ aid }}/review/evaluation" class="inline-form"><button type="submit">The applicant asked for an independent evaluation</button></form>
+  <form method="post" action="/applications/{{ aid }}/review/evaluation/list-sent" class="stack">
+    <label for="evaluators">Three evaluators (one on each line)</label>
+    <textarea id="evaluators" name="evaluators" rows="3"></textarea>
+    <button type="submit">Record the list sent</button>
+  </form>
+  <form method="post" action="/applications/{{ aid }}/review/evaluation/engaged" class="stack">
+    <label for="evaluator">Evaluator that the applicant engaged</label>
+    <input type="text" id="evaluator" name="evaluator">
+    <button type="submit">Record the evaluator</button>
+  </form>
+  <form method="post" action="/applications/{{ aid }}/review/decision" class="stack">
+    <label for="upheld">Committee decision</label>
+    <select id="upheld" name="upheld"><option value="yes">Denial upheld</option><option value="no">Denial reversed</option></select>
+    {{ reason_selects(reason_options, posted) }}
+    <button type="submit">Record the committee decision</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

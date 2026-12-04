@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Origination snapshot of {{ loan_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
+{% block content %}
+<h1>Origination snapshot of loan {{ loan_id }}</h1>
+<p><a href="/applications/{{ application_id }}/booking">Back to the booking</a> · Written at {{ snapshot.written_at }} by {{ snapshot.written_by }}.</p>
+<pre class="snapshot">{{ text }}</pre>
+{% endblock %}

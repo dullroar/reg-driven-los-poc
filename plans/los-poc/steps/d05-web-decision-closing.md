@@ -62,7 +62,13 @@ The screens where a gate can say no. Each one shows the blockers of its gate wit
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py test tests/web/test_decision.py tests/web/test_closing.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py`. Result: 12 step tests pass, 1583 tests pass in `check`, parity has 0 problems. Date: 2026-12-04.
+
+- No new operation was needed. `extra_d05.py` was not made.
+- `src/los/web/routes/decision.py`: `PANELS = {"40_decision.html": ...}`. Pages: `GET/POST /applications/{id}/decision` (roles underwriter, approver), plus POST acts below it (`/underwriting/exceptions`, `/decision/compensating-control`, `/decision/confirm-reasons`, `/decision/send-notice`, `/decision/notice-receipt`, counteroffer and commitment answers, `/review/...`).
+- `src/los/web/routes/closing.py`: `PANELS = {"50_closing.html": ...}`. Pages: `/applications/{id}/closing` (closer), `/disbursements` (funding roles), `/booking` (any user), `/loans/{loan_id}/snapshot`.
+- Shared macros: `templates/decision/macros.html` (`blockers`, `reason_selects`).
+- The booking page marks fields that differ from the executed terms and shows the G-07 blockers with their IDs.
 
 ## Resume notes
 
