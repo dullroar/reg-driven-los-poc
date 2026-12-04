@@ -1,6 +1,6 @@
 ---
 id: c01-calc
-status: pending
+status: done
 depends_on: [a06-loader, a07-params]
 touches:
   - src/los/calc/*
@@ -9,9 +9,9 @@ touches:
   - docs/spec/issues/c01-calc-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require 050 051 052 093
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:49:43Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the calculations: APR, effective interest rate, APOR lookup, rate spread, LTV
