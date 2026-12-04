@@ -1,0 +1,209 @@
+"""The contract of an applicability rule (specification Part II, section 5).
+
+A rule is a pure function. It reads facts, parameters and the outcomes of earlier rules through a
+`RuleContext`, and it returns a `Result`. It does not read the database, the clock or the network.
+
+    @rule("AR-03", subject="credit_request", depends_on=("AR-01",))
+    @implements("AR-03")
+    def reg_z_coverage(ctx: RuleContext, credit_request_id: str) -> Result:
+        ...
+
+The context records each fact and parameter that the rule read. The engine stores that record with the
+determination (specification 3.9 `inputs_snapshot`). That record gives two things for free:
+
+- lineage: each determination points to the fact versions behind it (IC-4);
+- re-evaluation: when a fact changes, the engine finds the determinations that read it (F-4).
+
+A fact that is absent, or a `Tri` fact that is `Unknown`, makes the outcome `indeterminate` (DT-1).
+A rule does not write that logic: `ctx.fact(...)` raises `MissingFact`, and `evaluate` turns it into
+an `indeterminate` result that names the missing fact.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Protocol
+
+INDETERMINATE = "indeterminate"
+UNKNOWN = "Unknown"  # the third value of the `Tri` type (specification 0.3)
+_NO_DEFAULT = object()
+
+
+@dataclass(frozen=True)
+class Result:
+    """What a rule decided. `outcome` is a code from the rule's own list of outcomes."""
+
+    outcome: str
+    details: Mapping[str, Any] = field(default_factory=dict)  # derived values, for example {"rate_spread": "1.500"}
+    rationale: str = ""  # one or two sentences, for the file and the screen
+    cites: tuple[str, ...] = ()  # the governing paragraphs, for example ("12 CFR 1026.3(a)(1)",)
+    missing_facts: tuple[str, ...] = ()  # "entity:id:attribute", only when the outcome is indeterminate
+
+
+class MissingFact(Exception):
+    """A rule needs a fact that is absent or `Unknown`."""
+
+    def __init__(self, entity: str, entity_id: str, attribute: str):
+        super().__init__(f"{entity}:{entity_id}:{attribute}")
+        self.reference = f"{entity}:{entity_id}:{attribute}"
+
+
+class Source(Protocol):
+    """Where a context gets its data. The engine has a database source; tests use `DictSource`."""
+
+    def fact(self, entity: str, entity_id: str, attribute: str) -> tuple[Any, str] | None:
+        """Return (value, fact version ID), or None when no current fact exists."""
+
+    def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
+        """Return the IDs of the child rows, in a stable order."""
+
+    def parent(self, entity: str, entity_id: str, parent_entity: str) -> str | None:
+        """Return the ID of the parent row."""
+
+    def param(self, name: str, as_of: date) -> tuple[Any, str] | None:
+        """Return (value, parameter version ID) of the parameter in effect on the date."""
+
+    def outcome(self, rule_id: str, subject_id: str) -> Result | None:
+        """Return the current result of an earlier rule for a subject."""
+
+
+class RuleContext:
+    """The only door through which a rule reads data. It records what the rule read."""
+
+    def __init__(self, source: Source, as_of: date):
+        self._source = source
+        self.as_of = as_of
+        self.facts_read: dict[str, str] = {}  # "entity:id:attribute" -> fact version ID
+        self.params_read: dict[str, str] = {}  # parameter name -> parameter version ID
+        self.outcomes_read: dict[str, str] = {}  # "rule_id:subject_id" -> outcome
+
+    def fact(self, entity: str, entity_id: str, attribute: str, default: Any = _NO_DEFAULT) -> Any:
+        """Return the current value of a fact.
+
+        Without `default`: an absent fact or an `Unknown` value raises `MissingFact`.
+        With `default`: an absent fact returns the default; an `Unknown` value is returned as it is.
+        """
+        found = self._source.fact(entity, entity_id, attribute)
+        if found is None:
+            if default is _NO_DEFAULT:
+                raise MissingFact(entity, entity_id, attribute)
+            return default
+        value, version = found
+        self.facts_read[f"{entity}:{entity_id}:{attribute}"] = version
+        if value == UNKNOWN and default is _NO_DEFAULT:
+            raise MissingFact(entity, entity_id, attribute)
+        return value
+
+    def children(self, parent_entity: str, parent_id: str, child_entity: str) -> list[str]:
+        return list(self._source.children(parent_entity, parent_id, child_entity))
+
+    def parent(self, entity: str, entity_id: str, parent_entity: str) -> str:
+        found = self._source.parent(entity, entity_id, parent_entity)
+        if found is None:
+            raise MissingFact(entity, entity_id, f"parent:{parent_entity}")
+        return found
+
+    def param(self, name: str) -> Any:
+        """Return the value of a regulatory or institution parameter in effect on `as_of`."""
+        found = self._source.param(name, self.as_of)
+        if found is None:
+            raise MissingFact("parameter", name, "value")
+        value, version = found
+        self.params_read[name] = version
+        return value
+
+    def outcome(self, rule_id: str, subject_id: str) -> Result:
+        """Return the result of an earlier rule. An absent result counts as `indeterminate`."""
+        found = self._source.outcome(rule_id, subject_id) or Result(INDETERMINATE)
+        self.outcomes_read[f"{rule_id}:{subject_id}"] = found.outcome
+        return found
+
+    @classmethod
+    def for_test(
+        cls,
+        *,
+        as_of: date = date(2027, 3, 1),
+        facts: Mapping[tuple[str, str], Mapping[str, Any]] | None = None,
+        children: Mapping[tuple[str, str, str], Sequence[str]] | None = None,
+        parents: Mapping[tuple[str, str, str], str] | None = None,
+        params: Mapping[str, Any] | None = None,
+        outcomes: Mapping[tuple[str, str], Result | str] | None = None,
+    ) -> RuleContext:
+        """Build a context from plain dictionaries. No database is needed.
+
+        facts:    {("credit_request", "CR1"): {"credit_form": "closed_end"}}
+        children: {("credit_request", "CR1", "purpose_allocation"): ["PA1", "PA2"]}
+        parents:  {("credit_request", "CR1", "application"): "APP1"}
+        params:   {"hpml_spread_first_lien_conforming": Decimal("1.5")}
+        outcomes: {("AR-01", "CR1"): "consumer"}   (a text is a Result with only an outcome)
+        """
+        return cls(DictSource(facts or {}, children or {}, parents or {}, params or {}, outcomes or {}), as_of)
+
+
+class DictSource:
+    """A `Source` over dictionaries, for unit tests. See `RuleContext.for_test` for the shapes."""
+
+    def __init__(self, facts, children, parents, params, outcomes):
+        self._facts, self._children, self._parents = facts, children, parents
+        self._params, self._outcomes = params, outcomes
+
+    def fact(self, entity, entity_id, attribute):
+        row = self._facts.get((entity, entity_id), {})
+        return (row[attribute], f"test:{entity}:{entity_id}:{attribute}") if attribute in row else None
+
+    def children(self, parent_entity, parent_id, child_entity):
+        return self._children.get((parent_entity, parent_id, child_entity), ())
+
+    def parent(self, entity, entity_id, parent_entity):
+        return self._parents.get((entity, entity_id, parent_entity))
+
+    def param(self, name, as_of):
+        return (self._params[name], f"test:{name}") if name in self._params else None
+
+    def outcome(self, rule_id, subject_id):
+        found = self._outcomes.get((rule_id, subject_id))
+        return Result(found) if isinstance(found, str) else found
+
+
+RuleFunction = Callable[[RuleContext, str], Result]
+
+
+@dataclass(frozen=True)
+class RuleInfo:
+    rule_id: str
+    subject: str  # the entity that the rule classifies: application, credit_request, collateral, ...
+    depends_on: tuple[str, ...]  # rules whose outcome this rule reads; the engine runs them first
+    version: str
+    function: RuleFunction
+
+
+# {rule ID: RuleInfo}. The engine runs the rules in dependency order.
+RULES: dict[str, RuleInfo] = {}
+
+
+def rule(
+    rule_id: str, *, subject: str, depends_on: tuple[str, ...] = (), version: str = "1"
+) -> Callable[[RuleFunction], RuleFunction]:
+    """Register a rule function. Raise the version when the logic changes."""
+
+    def register(function: RuleFunction) -> RuleFunction:
+        if rule_id in RULES and RULES[rule_id].function.__qualname__ != function.__qualname__:
+            raise ValueError(f"two functions claim rule {rule_id}")
+        RULES[rule_id] = RuleInfo(rule_id, subject, tuple(depends_on), version, function)
+        return function
+
+    return register
+
+
+def evaluate(rule_id: str, ctx: RuleContext, subject_id: str) -> Result:
+    """Run one rule. A missing fact gives `indeterminate` with the name of the fact (DT-1)."""
+    try:
+        return RULES[rule_id].function(ctx, subject_id)
+    except MissingFact as missing:
+        return Result(
+            INDETERMINATE,
+            rationale=f"The rule cannot decide: {missing.reference} is not known.",
+            missing_facts=(missing.reference,),
+        )
