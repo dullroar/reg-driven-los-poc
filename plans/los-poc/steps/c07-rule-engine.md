@@ -1,6 +1,6 @@
 ---
 id: c07-rule-engine
-status: pending
+status: done
 depends_on: [a09-rules-base, c02-events]
 touches:
   - src/los/rules/engine.py
@@ -8,9 +8,9 @@ touches:
   - docs/spec/issues/c07-rule-engine-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require F-4 030
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:59:56Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the rule engine: run the rules in order, store determinations, re-evaluate on a changed fact
@@ -50,7 +50,16 @@ The engine runs every rule for one application in dependency order and stores ea
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require F-4 030`. Result: 845 tests passed; `ok: 2 ID(s) have their markers`. Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `los.rules.engine`: `rule_order()`, `subjects(rt, application_id, subject_entity)`, `run_rules(rt, application_id, *, by="system") -> list[Change]`, `on_fact_change(rt, old, new)`, `install_listener(rt)` (the `@on_startup` hook; tests call it, because the `rt` fixture runs no hooks).
+- `Change` is a tuple `(rule_id, subject_id, old_outcome_or_None, new_outcome)`.
+- A new determination is stored when the outcome, the rule version, the details, the missing facts, the facts read, the parameters read or the outcomes read differ.
+- Event `determinations_changed` payload: `{"changes": [{"rule_id", "subject_id", "old", "new"}]}`. EV-19 payload: `{"fact", "old_fact_id", "new_fact_id", "determinations": [{"rule_id", "subject_id", "determination_id"}]}`. EV-19 holds no fact values.
+- Tasks: kind `resolve_determination`, ref `<rule_id>:<subject_id>`, `spec_id` `DT-1`. The engine opens or closes a task only when the determination changed.
+- Limit: a rule that reads a missing fact with `default=` records no read. A new child row (for example a new purpose allocation) does not start a re-evaluation until a fact that a determination names changes, or until `run_rules` is called.
 
 ## Resume notes
 
