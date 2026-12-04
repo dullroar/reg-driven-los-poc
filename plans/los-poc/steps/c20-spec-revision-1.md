@@ -1,6 +1,6 @@
 ---
 id: c20-spec-revision-1
-status: pending
+status: blocked
 depends_on: [c13-closing, c14-reports, c15-retention, c17-services-review, a03-institution, b02-ar02-dwelling-flags, b04-ar04-trid-coverage, b05-ar05-hpml, b06-ar06-reg-b-notice-regime, b07-ar07-reg-b-appraisal-and-monitoring, b08-ar08-hmda, b09-ar09-fca-eir-disclosure, b10-ar10-eligibility-class, b11-ar11-scope-of-financing, b12-ar12-territory, b13-ar13-collateral-evaluation-type, b14-ar14-ybs, b15-ar15-lending-limit, b16-ar16-flood, b17-ar17-fcra-adverse-action, b18-ar18-risk-based-pricing, b19-ar19-hvcre]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
