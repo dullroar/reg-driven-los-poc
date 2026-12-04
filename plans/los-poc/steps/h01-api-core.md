@@ -1,6 +1,6 @@
 ---
 id: h01-api-core
-status: pending
+status: done
 depends_on: [a10-runtime]
 touches:
   - src/los/operations/__init__.py
@@ -19,9 +19,9 @@ touches:
   - docs/spec/issues/h01-api-core-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/operations/test_registry.py tests/api/test_core.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require system.health system.about system.operations users.list users.get clock.set
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:59:18Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operation registry, the HTTP API and the headless commands
