@@ -1,6 +1,6 @@
 ---
 id: g01-spec-revision-2
-status: pending
+status: done
 depends_on: [f01-review-rules-consumer, f02-review-rules-fca, f03-review-deadlines, f04-review-workflow, f05-review-data-controls, f06-review-notices-web, f07-review-api]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -9,9 +9,9 @@ touches:
   - docs/spec/README.md
 lane: integration
 gate: python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T01:21:31Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Apply the open specification issues to the specification (second revision)
