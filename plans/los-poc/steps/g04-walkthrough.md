@@ -1,6 +1,6 @@
 ---
 id: g04-walkthrough
-status: blocked
+status: pending
 depends_on: [g03-wave-docs]
 touches:
   - docs/walkthrough/01-fact-pattern.md
@@ -55,4 +55,4 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-(none)
+Reopened by the orchestrator on 2026-12-04. Your diagnosis was right: the draft `plans/los-poc/drafts/docs/page-readme/` had links that resolve only in `docs/walkthrough/`. The orchestrator removed that draft on the plan branch; the controls pass there now. Your work is on the tag `keep/g04-walkthrough`. Restore it: `git checkout keep/g04-walkthrough -- docs/walkthrough` (only the paths in `touches`), then run the gate.
