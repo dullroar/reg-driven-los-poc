@@ -1,6 +1,6 @@
 ---
 id: f06-review-notices-web
-status: pending
+status: done
 depends_on: [f00-wave-review]
 touches:
   - plans/los-poc/records/review/notices-web.findings.md
@@ -13,9 +13,9 @@ lane: integration
 gate: python3 scripts/check_review.py notices-web && python3 scripts/dev.py check
 agent: codex
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-05T00:57:04Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Review of notices-web: check each finding, repair what is real
