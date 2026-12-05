@@ -1,6 +1,6 @@
 ---
 id: g05a-load-discover
-status: pending
+status: done
 depends_on: [a06b-test-seed-fixture]
 touches:
   - src/los/commands/load.py
@@ -9,7 +9,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/db/test_load_command.py tests/db/test_loader.py && python3 scripts/dev.py check
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-04: gate passed (test_load_command.py and test_loader.py: 14 passed; dev.py check: 1799 passed)."
 ---
 
 # `los load` runs the plug-in discovery before it loads the reference files

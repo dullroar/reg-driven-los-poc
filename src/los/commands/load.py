@@ -13,6 +13,7 @@ from los.db.schema import init_db
 from los.errors import LosError
 from los.facts import FactStore
 from los.params import load_parameters
+from los.runtime import discover
 
 DEFAULT_SEED = Path(__file__).resolve().parents[3] / "data" / "seed"
 
@@ -49,6 +50,7 @@ def run(args) -> int:
     conn = connect(path)
     try:
         init_db(conn, catalog)
+        discover()
         reference = load_reference(conn, args.reference)
         load_parameters(conn, args.reference)
         seed = load_seed(conn, catalog, FactStore(conn, catalog, default_clock()), args.seed)
