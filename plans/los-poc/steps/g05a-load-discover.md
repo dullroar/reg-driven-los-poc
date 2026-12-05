@@ -7,9 +7,9 @@ touches:
   - tests/db/test_load_command.py
 lane: none
 gate: python3 scripts/dev.py test tests/db/test_load_command.py tests/db/test_loader.py && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: "2026-12-04: gate passed (test_load_command.py and test_loader.py: 14 passed; dev.py check: 1799 passed)."
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T01:47:46Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # `los load` runs the plug-in discovery before it loads the reference files
