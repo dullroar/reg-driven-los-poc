@@ -2,8 +2,12 @@
 id: e07-controls-seed-decision-has-no-delegation
 spec_ids: ["IC-1", "199"]
 kind: gap
-status: open
+status: deferred
 ---
+## Resolution
+
+Deferred (revision 2). Section 10, IC-1: the test text now says that the seeded decision of `s07-denied-review` is known history and that every decision that the system records has a delegation. The code follow-up is in `g01-spec-revision-2-code-followups.md`: load EV-10 for a seeded decision and give `s07-dec-1` a decider and a delegation.
+
 ## What the specification says
 
 Section 10 (IC-1): every decision references a delegation row valid for the approver, exposure, risk rating and exception status at the decision time. The test is a query of decisions without a matching delegation. The goal is zero rows.

@@ -2,8 +2,12 @@
 id: f05-review-data-controls-report-lineage
 spec_ids: [IC-4, G-08]
 kind: unclear
-status: open
+status: deferred
 ---
+## Resolution
+
+Deferred (revision 2). Section 10, IC-4: the specification now defines the sources by field type and requires the version IDs to be stored with a locked row. The proof of concept does not store them for the HMDA register. The code follow-up is in `g01-spec-revision-2-code-followups.md`.
+
 
 ## What the specification says
 

@@ -2,8 +2,12 @@
 id: e08-traceability-call-report-and-reconciliation-out-of-scope
 spec_ids: ["215", "216", "218", "221", "223", "224", "225"]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Scope limitations: the table "Out of scope for a first release" names the ledger reconciliation and Call Report group and says what a real system must send.
+
 ## What the specification says
 
 Part I lists the subledger-to-general-ledger reconciliation (215) and the Call Report and capital reporting data (216 to 225).

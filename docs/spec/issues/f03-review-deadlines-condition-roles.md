@@ -2,8 +2,12 @@
 id: f03-review-deadlines-condition-roles
 spec_ids: [DL-17, DL-26, DL-28, DL-34, G-05]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). New table 7.4 gives the working role of each act and requires a note or a document. The waiver keeps its own path. The institution must still confirm the roles; the table is marked **[P]**. See also `f07-review-api-act-roles`.
+
 
 ## What the specification says
 

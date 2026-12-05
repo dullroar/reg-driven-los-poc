@@ -2,8 +2,12 @@
 id: f02-review-rules-fca-flood-building-data
 spec_ids: [AR-16, OI-05, 160]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). AR-16 has a reading of the per-building limit and cap. The allocation of the loan-level cap across structures, and own unit count and flood determination for each structure, stay open as a stated gap. The code follow-up is in `g01-spec-revision-2-code-followups.md`.
+
 
 ## What the specification says
 

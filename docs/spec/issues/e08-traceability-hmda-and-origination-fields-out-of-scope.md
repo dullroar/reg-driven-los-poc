@@ -2,8 +2,12 @@
 id: e08-traceability-hmda-and-origination-fields-out-of-scope
 spec_ids: ["027", "028", "038", "041", "106", "107", "110", "111", "113", "114", "116", "117", "118", "119", "120", "132"]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Scope limitations: the table "Out of scope for a first release" names the group of the 16 HMDA and origination fields.
+
 ## What the specification says
 
 Part I lists these requirements as data or duties of origination: credit enhancements, branch and officer, debt-to-income ratio, classifications, several HMDA fields and the escrow estimate.

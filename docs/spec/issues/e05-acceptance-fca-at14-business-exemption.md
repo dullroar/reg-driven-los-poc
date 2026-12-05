@@ -2,7 +2,7 @@
 id: e05-acceptance-fca-at14-business-exemption
 spec_ids: ["AT-14", "AR-13"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -21,3 +21,5 @@ The code is not changed. The test of AT-14 sets `depends_on_real_estate_rental` 
 Add to the Given of AT-14: "and the loan depends on the rental of real estate, or no business-loan exemption applies". The operator decides.
 
 ## Resolution
+
+Applied (revision 2). Section 11, test AT-14: the thresholds hold when the loan depends on the rental of real estate, or when no business-loan exemption applies. The test in the code already sets `depends_on_real_estate_rental` to `Y`.

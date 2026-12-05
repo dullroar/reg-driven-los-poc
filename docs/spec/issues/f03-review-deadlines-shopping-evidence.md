@@ -2,8 +2,12 @@
 id: f03-review-deadlines-shopping-evidence
 spec_ids: [DL-03]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Section 7.2, "DL-03": the duty applies unless a record rules out shopping. An empty or incomplete fee list is not such a record. The record is a complete list of services or an application decision, and it must exist by the Loan Estimate date.
+
 
 ## What the specification says
 
