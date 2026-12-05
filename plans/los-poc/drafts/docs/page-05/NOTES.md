@@ -1,0 +1,6 @@
+- Seven excerpts, the maximum. The render() function and the Jinja2 environment with StrictUndefined are described in prose only, with the path src/los/notices/render.py.
+- The excerpt from src/los/notices/send.py stops inside the parameter tuple of the INSERT (after row["retention_class"],) to stay at 24 lines. It is one unbroken piece of the file.
+- The template excerpt is the first 24 lines of N-01.txt.j2, including the long ECOA line, copied as is.
+- I did not name docs/spec/issues/c08-decision-risk-rating-scale.md (cited in the docstring of decision.py) because I was not given that file.
+- The command to run the tests is given in words (the path and the `test` command of scripts/dev.py) so that each backtick span is a plain path, in case the check treats backtick text as a path.
+- Assumption: the label of each DenialReason code in data/reference/code_sets.csv is "Repayment capacity" and "Credit history", as the test asserts; I did not see the CSV.

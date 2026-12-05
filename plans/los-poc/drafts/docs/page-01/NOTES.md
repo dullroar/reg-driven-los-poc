@@ -1,0 +1,4 @@
+- All seven excerpts are copied as whole line runs from the given files; each is 7 to 21 lines.
+- Possible gap (not a page change): `FactStore.set` defaults `verification_status` to "unverified", and `_derive_farm_income` in src/los/services/facts.py uses "derived". Neither value is in the VerificationStatus code set of spec §4, and the store does not check the code set. The page says the store does not check it. Maybe a spec issue or a code fix is needed.
+- The page names `src/los/types.py` and `data/reference/attributes.csv` in prose (no excerpt). The architecture says both exist; please confirm that they exist before the check runs.
+- The Exercise prediction relies on the CHECK `superseded_at IS NOT NULL OR change_reason IS NULL`, which allows a superseded row with a NULL reason. I read that from the SQL; I did not run it.

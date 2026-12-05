@@ -1,0 +1,75 @@
+{
+  "cost_usd": 1.5659,
+  "model": "claude-opus-5-5",
+  "note": "batch msgbatch_01VetznNsyHTu6Uw2rAjmkeL",
+  "units": {
+    "page-01": {
+      "files": [
+        "docs/walkthrough/01-fact-pattern.md"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "g04-walkthrough"
+    },
+    "page-02": {
+      "files": [
+        "docs/walkthrough/02-one-rule-ar03.md"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "g04-walkthrough"
+    },
+    "page-03": {
+      "files": [
+        "docs/walkthrough/03-a-deadline-dl01.md"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "g04-walkthrough"
+    },
+    "page-04": {
+      "files": [
+        "docs/walkthrough/04-a-gate-g05.md"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "g04-walkthrough"
+    },
+    "page-05": {
+      "files": [
+        "docs/walkthrough/05-a-notice-n01.md"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "g04-walkthrough"
+    },
+    "page-06": {
+      "reason": "the reply has no file block",
+      "status": "no-draft"
+    },
+    "page-07": {
+      "files": [
+        "docs/walkthrough/07-a-change-in-the-law.md"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "g04-walkthrough"
+    },
+    "page-readme": {
+      "files": [
+        "docs/walkthrough/README.md"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "g04-walkthrough"
+    }
+  },
+  "usage": {
+    "cache_creation_input_tokens": 83753,
+    "cache_read_input_tokens": 586271,
+    "input_tokens": 158132,
+    "output_tokens": 79732
+  },
+  "wave": "docs",
+  "written_on": "2026-12-04"
+}

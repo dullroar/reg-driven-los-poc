@@ -1,6 +1,6 @@
 ---
 id: g03-wave-docs
-status: pending
+status: done
 depends_on: [g01-spec-revision-2]
 touches:
   - plans/los-poc/drafts/docs/**
@@ -8,9 +8,9 @@ lane: none
 gate: python3 tools/batch_wave.py check --wave plans/los-poc/waves/docs.json
 agent: script
 run: python3 scripts/dev.py run -- python tools/batch_wave.py run --wave plans/los-poc/waves/docs.json
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: script cli-default
+claimed_at: "2026-12-05T01:28:42Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Get batch drafts of the walkthrough pages
