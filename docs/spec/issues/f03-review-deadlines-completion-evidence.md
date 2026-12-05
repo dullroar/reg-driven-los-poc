@@ -1,0 +1,22 @@
+---
+id: f03-review-deadlines-completion-evidence
+spec_ids: [DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31, DL-32]
+kind: gap
+status: open
+---
+
+## What the specification says
+
+These deadlines name outcomes such as a refund and corrected disclosure, a statement of reasons, copies of appraisals when a loan will not close, and the recording or submission of a register.
+
+## The problem
+
+The event catalog does not say what evidence satisfies each of these clocks. For example, a corrected disclosure alone does not prove a refund. One appraisal copy does not prove that all copies went to the applicant. An export of a register does not prove submission. Without completion events, an applicable deadline can stay open even when staff did the work.
+
+## What this step did (the working assumption, the more restrictive reading)
+
+Do not infer completion from an unrelated activity. Keep the clocks open when there is no defined stop evidence.
+
+## Proposed change to the specification
+
+Define the stop evidence and the act that records it for each clock. Define how to match evidence to each refund, valuation, register row, and filing year.

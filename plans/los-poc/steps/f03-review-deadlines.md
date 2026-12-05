@@ -50,7 +50,12 @@ Area: calendars, the deadline engine and every deadline row. A reviewer of anoth
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Give the count of findings by verdict.
+- 2026-12-04. The gate `python3 scripts/check_review.py deadlines && python3 scripts/dev.py check` passed. The review check reported OK. Lint and format checks passed. All 1,750 tests passed.
+- The batch did not supply a draft. The local review recorded 13 confirmed findings, 2 rejected findings, and 7 specification issues. The records are in `records/review/deadlines.findings.md` and `records/review/deadlines.tsv`.
+- A deadline row can name more than one stop event in `stops_on`. Separate the event names with spaces. Stop order uses occurrence time. It uses event ID only to break a tie. A late send for a dated notice can leave the deadline missed and still record the send event ID.
+- Use the send form of EV-11 for notice of action and the receipt form for the review window. N-01 sends can carry `decision` and `decision_id`. Appraisal copy delivery matches the `valuation_id` of the completion event.
+- The DL-07b information event can carry `settlement_event_on`. Do not infer that the event fell outside the window when that date is missing.
+- The API parity check passed. The seven new issue files passed the issue format check. The repository-wide issue check still reports two errors in the existing `e02-seed-agricultural-loader-rejects-expected-csv.md`. The separate context check reports shared lanes and overlapping paths among the existing review steps. This step did not change those files, lanes, or paths.
 
 ## Resume notes
 

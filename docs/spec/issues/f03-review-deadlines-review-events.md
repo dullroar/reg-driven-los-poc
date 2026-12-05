@@ -1,0 +1,22 @@
+---
+id: f03-review-deadlines-review-events
+spec_ids: [DL-20, DL-21, DL-23]
+kind: contradiction
+status: open
+---
+
+## What the specification says
+
+DL-20 gives a deadline before the committee meeting. DL-21 gives a deadline after the meeting. DL-23 counts from receipt of the evaluator list. Section 7.2 also lists the notice send, the scheduled meeting, and the list provided as triggers.
+
+## The problem
+
+A send cannot start the clock that tells staff when to send that notice. A scheduled meeting does not prove the meeting occurred on that date. Sending a list does not prove receipt when the list was mailed.
+
+## What this step did (the working assumption, the more restrictive reading)
+
+Keep the pre-meeting notice date based on the schedule and do not extend the committee decision date without evidence. The current evaluator list event represents provision of the list. It does not record a separate receipt.
+
+## Proposed change to the specification
+
+Use the schedule to compute DL-20 and the notice send to stop it. Define the event that proves the actual meeting for DL-21. Define a separate evaluator list receipt event for DL-23, and do not close the applicant's window on a send date alone.

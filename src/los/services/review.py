@@ -17,10 +17,9 @@ import los.deadlines.conditions  # noqa: F401 - the imports register the deadlin
 import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
-from los.calendars import CD, add_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
-from los.deadlines.notice_clocks import REVIEW_REQUEST_DAYS, review_request_is_timely
+from los.deadlines.notice_clocks import latest_review_receipt, review_request_is_timely, review_window_end
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import _param, _ranked_reasons
 from los.notices.send import send_notice
@@ -32,7 +31,6 @@ from los.workflow.states import status_of, transition
 from los.workflow.tasks import close_task, open_task, tasks_of
 
 REVIEW_REQUEST = "EV-13"
-NOTICE_RECEIVED = "EV-11"
 OUT_OF_TIME = "review_request_out_of_time"
 COMMITTEE_MEETING = "committee_meeting_scheduled"
 COMMITTEE_TASK = "committee_review"
@@ -89,16 +87,12 @@ def request_review(rt: Runtime, application_id: str, received_on: date, *, by: s
                 rt, application_id, "under_review", by=by, occurred_at=event.occurred_at, reason="Review requested."
             )
         return ReviewRequest(True, "The request came inside the review window.")
-    notice = last_event(rt, application_id, NOTICE_RECEIVED)
+    notice = latest_review_receipt(rt, application_id)
     if notice is None:
         reason = "No receipt of the notice of action is on file, so no review window runs."
     else:
-        received = notice.payload.get("received_at")
-        start = date.fromisoformat(str(received)[:10]) if received else notice.occurred_at.date()
-        end = add_days(start, REVIEW_REQUEST_DAYS, CD, rt.calendars)
-        reason = (
-            f"The request came on {received_on.isoformat()}, after the end of the review window on {end.isoformat()}."
-        )
+        end = review_window_end(rt, notice)
+        reason = f"The request came on {received_on.isoformat()}, outside the review window ending {end.isoformat()}."
     record_event(
         rt,
         application_id,

@@ -1,0 +1,23 @@
+finding	verdict	action
+R1	spec-issue	docs/spec/issues/f03-review-deadlines-action-notice.md. Use the send rather than the decision. See test_dl08_requires_notification_not_just_a_decision.
+R2	spec-issue	docs/spec/issues/f03-review-deadlines-review-receipt.md. Require receipt and stop at a timely request. See test_dl19_send_is_not_receipt_and_the_request_stops_the_receipt_clock.
+R3	confirmed	Match copy deliveries to the valuation ID. See test_appraisal_delivery_only_meets_its_own_copy_deadline.
+R4	confirmed	Match the revision send and apply the Closing Disclosure date cutoff. See test_dl04_timely_revised_estimate_meets_the_send_deadline and test_dl04_revised_estimate_on_the_cd_send_day_does_not_meet_the_deadline.
+R5	confirmed	Keep a missed notice deadline and its late send evidence. Keep missed dates in the FCA cap. See test_late_notice_does_not_hide_the_missed_reg_b_or_fca_deadline.
+R6	confirmed	Use the sixth distinct EV-02 in receipt order. See test_trid_clock_uses_the_sixth_actual_receipt_not_the_last_entry.
+R7	confirmed	Order stops by occurred_at with an event ID tie break. See test_stop_event_order_uses_when_the_disclosure_was_sent and test_disclosure_before_application_does_not_stop_the_clock.
+R8	confirmed	Accept each notice stop, use the N-02 send to start the cure clock, and stop that clock at completion. See test_dl09_stops_at_either_required_notice and test_n02_send_starts_the_cure_clock_and_completion_stops_it.
+R9	confirmed	Accept the denial send, not another counteroffer notice. See test_dl10_is_met_by_a_follow_up_adverse_action_notice.
+R10	confirmed	Close open applicant clocks at timely withdrawal. See test_withdrawal_closes_open_applicant_clocks.
+R11	confirmed	Require communication of approval before a pricing notice can satisfy the duty. See test_dl30_two_rows.
+R12	confirmed	Refresh the open flood date and the related class O warning. See test_flood_warning_follows_a_changed_closing_date.
+R13	confirmed	Use the recorded stop even if a determination refresh comes later. See test_a_new_determination_trigger_does_not_reopen_a_met_condition.
+R14	confirmed	Use 3 BD-G from EV-03 for the provider list. See test_dl03_row_and_stop_event.
+R15	spec-issue	docs/spec/issues/f03-review-deadlines-shopping-evidence.md. Do not treat missing fee facts as proof that shopping is prohibited.
+R16	confirmed	Use the notification event when the send and receipt are both on file. See test_dl11_sixty_days_run_from_notification_not_receipt.
+R17	spec-issue	docs/spec/issues/f03-review-deadlines-settlement-event.md. Use the date of the settlement event when known. See test_dl07b_event_on_day_thirty_and_information_received_later.
+R18	spec-issue	docs/spec/issues/f03-review-deadlines-completion-evidence.md. Keep the clocks open rather than infer completion.
+R19	spec-issue	docs/spec/issues/f03-review-deadlines-review-events.md. Keep the planned dates until separate meeting and receipt events are defined.
+R20	rejected	Section 7.2 expressly delays the row until any AR-05 determination. The clock still counts from the original EV-03.
+R21	rejected	Section 7.2 expressly leaves a late DL-14 waiver to compliance. It does not permit a DL-16 waiver.
+R22	spec-issue	docs/spec/issues/f03-review-deadlines-condition-roles.md. Define the role and evidence for each plain condition. Do not add any new attestation acts.

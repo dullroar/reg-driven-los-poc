@@ -122,6 +122,7 @@ def send_notice(
     by: str,
     data: dict[str, Any],
     sent_at: datetime | None = None,
+    event_details: dict[str, Any] | None = None,
 ) -> list[str]:
     """Render a notice, store one communication for each recipient and record the send event once.
 
@@ -175,7 +176,13 @@ def send_notice(
         row["event_on_send"],
         by=by,
         occurred_at=when,
-        payload={"notice_id": notice_id, "communication_ids": ids, "sent_at": when.isoformat(), "method": method},
+        payload={
+            **(event_details or {}),
+            "notice_id": notice_id,
+            "communication_ids": ids,
+            "sent_at": when.isoformat(),
+            "method": method,
+        },
     )
     return ids
 

@@ -114,6 +114,22 @@ def test_dl04_receipt_presumed(app_rt):
     assert row.due_at == date(2027, 3, 12)  # presumed received Mon 03-08; 4 BD-P later is Fri 03-12
 
 
+@pytest.mark.spec("DL-04")
+def test_dl04_revised_estimate_on_the_cd_send_day_does_not_meet_the_deadline(app_rt):
+    record_event(app_rt, APP, "EV-07", by="u1", occurred_at=at(2027, 3, 1))
+    record_event(app_rt, APP, "notice_sent:N-08-CD", by="u1", occurred_at=at(2027, 3, 4, 14))
+    record_event(app_rt, APP, "revised_le_received", by="u1", occurred_at=at(2027, 3, 4))
+    assert rows(app_rt, "DL-04")[0].status == "missed"
+    assert rows(app_rt, "DL-04 receipt") == []
+
+
+@pytest.mark.spec("DL-04")
+def test_dl04_timely_revised_estimate_meets_the_send_deadline(app_rt):
+    record_event(app_rt, APP, "EV-07", by="u1", occurred_at=at(2027, 3, 1))
+    sent = record_event(app_rt, APP, "revised_le_received", by="u1", occurred_at=at(2027, 3, 4))
+    assert rows(app_rt, "DL-04")[0].satisfied_by_event_id == sent.event_id
+
+
 @pytest.mark.spec("DL-07a")
 def test_dl07a_sixty_calendar_days_after_consummation(app_rt):
     record_event(app_rt, APP, "EV-16", by="u1", occurred_at=at(2027, 3, 20))
@@ -130,5 +146,26 @@ def test_dl07b_thirty_days_after_the_information(app_rt):
 @pytest.mark.spec("DL-07b")
 def test_dl07b_not_after_the_thirty_day_window(app_rt):
     record_event(app_rt, APP, "EV-16", by="u1", occurred_at=at(2027, 3, 20))
-    record_event(app_rt, APP, "post_consummation_event_info", by="u1", occurred_at=at(2027, 5, 1))
+    record_event(
+        app_rt,
+        APP,
+        "post_consummation_event_info",
+        by="u1",
+        occurred_at=at(2027, 5, 1),
+        payload={"settlement_event_on": "2027-04-20"},
+    )
     assert rows(app_rt, "DL-07b") == []
+
+
+@pytest.mark.spec("DL-07b")
+def test_dl07b_event_on_day_thirty_and_information_received_later(app_rt):
+    record_event(app_rt, APP, "EV-16", by="u1", occurred_at=at(2027, 3, 20))
+    record_event(
+        app_rt,
+        APP,
+        "post_consummation_event_info",
+        by="u1",
+        occurred_at=at(2027, 5, 1),
+        payload={"settlement_event_on": "2027-04-19"},
+    )
+    assert rows(app_rt, "DL-07b")[0].due_at == date(2027, 5, 31)
