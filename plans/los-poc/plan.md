@@ -108,7 +108,7 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `g05-reader-docs` | Write the reader documents: README, architecture, how to extend, demonstration script, document index | g04, d04, d05, d06, h09, g05a | agent |
 | `g06-ci` | Add the specification checks to continuous integration | e08 | agent |
 | `g06a-check-catalog-tables` | Make `check_catalog.py` read the table of 3.14 by column name and ignore notes in the code sets | g01 | agent |
-| `g07-verify` | Verify the whole product and write the verification record | g02, g05, g06, c21 | agent |
+| `g07-verify` | Verify the whole product and write the verification record | g02, g05, g06, c21, g06a | agent |
 | `g08-audit` | Operator: read the product, run the demonstration, approve | g07 | operator |
 | `h01-api-core` | Write the operation registry, the HTTP API and the headless commands | a10 | agent |
 | `h02-api-facts` | Write the operations for the catalog, the facts and the reason for each field | h01, c16 | agent |
