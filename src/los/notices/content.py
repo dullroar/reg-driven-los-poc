@@ -14,9 +14,12 @@ from decimal import Decimal
 from typing import Any
 
 from los.errors import ControlError, FactError
-from los.notices.render import ADVERSE_DECISIONS, _fact, _param, _ranked_reasons
+from los.notices.render import _fact, _param, _ranked_reasons
+from los.notices.send import recipients_of
+from los.rules.determinations import current
 from los.runtime import Runtime
 from los.spec import implements
+from los.workflow.events import Event, last_event
 
 SUMMARY_LINE = "Summary for the demonstration. This is not the regulatory form."
 _NOT_RECORDED = "not yet recorded"
@@ -113,14 +116,7 @@ def _flood_determination(rt: Runtime, credit_request_id: str) -> tuple[str, str]
 
 
 def _borrower_name(rt: Runtime, application_id: str) -> str:
-    party_id = _optional(rt, "application", application_id, "notice_recipient_party_id")
-    if party_id is None:
-        rows = _children(rt, "application_party", "application_id", application_id)
-        if not rows:
-            raise FactError(f"The application '{application_id}' has no party.")
-        party_id = rt.conn.execute("SELECT party_id FROM application_party WHERE id = ?", (rows[0],)).fetchone()[
-            "party_id"
-        ]
+    party_id = recipients_of(rt, application_id)[0]
     return str(_fact(rt, "party", party_id, "legal_name"))
 
 
@@ -316,22 +312,24 @@ def n08_cd_data(rt: Runtime, application_id: str, credit_request_id: str | None 
 
 @implements("N-09")
 def n09_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
-    """Build the data of N-09 from the latest credit decision of the application: the decision and the reasons."""
-    rows = _children(rt, "credit_decision", "application_id", application_id)
-    if not rows:
-        raise FactError(f"The application '{application_id}' has no credit decision.")
-    decision_id = max(rows, key=lambda row: (str(_optional(rt, "credit_decision", row, "decided_at") or ""), row))
-    decision = _fact(rt, "credit_decision", decision_id, "decision")
-    reasons: list[dict[str, Any]] = []
-    if decision in ADVERSE_DECISIONS:
-        reasons = _ranked_reasons(rt, _fact(rt, "credit_decision", decision_id, "adverse_reasons"))
-        if not reasons:
-            raise FactError("An adverse committee decision needs at least one reason (N-09).")
-    decided_at = _optional(rt, "credit_decision", decision_id, "decided_at")
+    """Read the latest committee decision for this application."""
+    event = last_event(rt, application_id, "committee_decision_made")
+    if event is None:
+        raise FactError("No committee decision is on file.", spec_ids=("N-09",))
+    return committee_notice_data(rt, event)
+
+
+def committee_notice_data(rt: Runtime, event: Event) -> dict[str, Any]:
+    upheld = event.payload.get("upheld")
+    if not isinstance(upheld, bool):
+        raise FactError("The committee decision needs an outcome.", spec_ids=("N-09",))
+    reasons = _ranked_reasons(rt, event.payload.get("reasons")) if upheld else []
+    if upheld and not reasons:
+        raise FactError("An upheld denial needs at least one reason.", spec_ids=("N-09",))
     return {
         "creditor_name": _param(rt, "institution_name"),
-        "decision": _label(rt, "credit_decision.decision", decision),
-        "decided_on": decided_at.date().isoformat() if decided_at else _NOT_RECORDED,
+        "decision": "Denial upheld" if upheld else "Denial reversed",
+        "decided_on": event.occurred_at.date().isoformat(),
         "reasons": reasons,
     }
 
@@ -340,13 +338,14 @@ def n09_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 def n11_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
     """Build the data of N-11: the borrower, the operations location and the credit type."""
     request_id = _credit_request(rt, application_id, credit_request_id)
-    places = [_place(rt, collateral_id) for collateral_id in _collaterals(rt, request_id)]
-    if not places:
-        raise FactError("The territory notice needs the location of the operation (collateral).")
+    territory = current(rt.conn, "AR-12", application_id)
+    counties = territory.details.get("operations_counties") if territory else None
+    if not counties:
+        raise FactError("The territory notice needs the counties of the financed operations from AR-12.")
     return {
         "creditor_name": _param(rt, "institution_name"),
         "borrower_name": _borrower_name(rt, application_id),
-        "locations": places,
+        "locations": [f"county code {county}" for county in counties],
         "credit_type": _label(rt, "credit_request.credit_form", _fact(rt, "credit_request", request_id, "credit_form")),
         "product": _label(rt, "credit_request.product_id", _fact(rt, "credit_request", request_id, "product_id")),
     }

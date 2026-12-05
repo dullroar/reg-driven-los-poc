@@ -25,6 +25,20 @@ def send(api, notice: str = "N-03", method: str = "us_mail"):
     return api.post(f"{APP}/notices/{notice}/send", {"recipient_party_id": PARTY, "method": method}, OFFICER)
 
 
+@pytest.mark.spec("N-11", "DL-33")
+@pytest.mark.operation("notices.applicable", "notices.send")
+def test_territory_notice_appears_when_ar12_requires_notice(api):
+    with open_session(api.db) as rt:
+        rt.conn.execute(
+            "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details,"
+            " evaluated_at) VALUES ('AR-12', '1', 'application', 's01-app-1', 'notice_required', ?, ?)",
+            ('{"record_on_file": false, "operations_counties": ["00002"]}', rt.clock.now().isoformat()),
+        )
+    items = api.get(f"{APP}/notices", OFFICER).json()["items"]
+    assert any(item["notice_id"] == "N-11" and item["deadline_rule_id"] == "DL-33" for item in items)
+    assert send(api, "N-11").status_code == 403
+
+
 @pytest.mark.operation("notices.applicable", "notices.send")
 def test_applicable_notice_leaves_the_list_when_it_is_sent(api):
     prepare(api)

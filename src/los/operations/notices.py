@@ -18,9 +18,10 @@ from los.deadlines.conditions import PREDICATES, condition_state
 from los.deadlines.engine import deadlines_of, load_rules
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
-from los.notices.send import load_notices
+from los.notices.send import load_notices, territory_recipients
 from los.notices.send import record_receipt as record_communication_receipt
 from los.operations.registry import BadRequest, Call, NotFound, operation
+from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
 from los.services import decision as decision_service
 from los.services import disclosures
@@ -113,6 +114,15 @@ def applicable_notices(call: Call) -> dict:
             "SELECT COUNT(*) AS n FROM communication WHERE application_id = ? AND template_id = ?",
             (application_id, notice_id),
         ).fetchone()["n"]
+        if notice_id == "N-11":
+            territory = current(rt.conn, "AR-12", application_id)
+            if (
+                territory
+                and effective_outcome(rt.conn, "AR-12", application_id) == "notice_required"
+                and not territory.details.get("record_on_file")
+            ):
+                items.append(_item(notice_id, notices, "DL-33", None, "open", sent))
+            continue
         for rule in rules:
             if rule.stops_on not in kind.stops:
                 continue
@@ -173,18 +183,24 @@ def preview_notice(call: Call) -> dict:
 )
 def send_notice(call: Call) -> dict:
     """Result: `{"ok": true, "notice_id", "communication_ids"}`: the original first, then the copies (N-R2).
-    `recipient_party_id` must be the designated recipient of the application. `valuation_id` is allowed for N-03
+    Select an identified territory institution for N-11. All identified institutions receive it.
+    Select the designated recipient for other notices. `valuation_id` is allowed for N-03
     only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
     consent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does
     not send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known."""
     application_id = _application(call)
     notice_id, kind = _kind(call)
     body = call.body
-    designated = disclosures.recipients_of(call.rt, application_id)[0]
-    if body["recipient_party_id"] != designated:
-        raise BadRequest(
-            f"the designated recipient of this application is {designated}", {"recipient_party_id": "not the recipient"}
-        )
+    if notice_id == "N-11":
+        if body["recipient_party_id"] not in territory_recipients(call.rt, application_id):
+            raise BadRequest("Select an FCS institution identified for this territory notice.")
+    else:
+        designated = disclosures.recipients_of(call.rt, application_id)[0]
+        if body["recipient_party_id"] != designated:
+            raise BadRequest(
+                f"the designated recipient of this application is {designated}",
+                {"recipient_party_id": "not the recipient"},
+            )
     valuation_id = body.get("valuation_id")
     if valuation_id and notice_id != "N-03":
         raise BadRequest("valuation_id is for N-03 only", {"valuation_id": "not allowed for this notice"})

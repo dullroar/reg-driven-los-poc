@@ -21,7 +21,8 @@ from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.deadlines.notice_clocks import latest_review_receipt, review_request_is_timely, review_window_end
 from los.errors import ControlError, FactError, WorkflowError
-from los.notices.render import _param, _ranked_reasons
+from los.notices.content import committee_notice_data
+from los.notices.render import _ranked_reasons
 from los.notices.send import send_notice
 from los.runtime import Runtime
 from los.services.disclosures import recipients_of
@@ -184,13 +185,15 @@ def committee_decision(
     ranked = _ranked_reasons(rt, list(reasons)) if reasons else []
     if upheld and not ranked:
         raise FactError("An upheld denial needs one or more reasons (N-09).")
-    data = {
-        "creditor_name": _param(rt, "institution_name"),
-        "decision": "Denial upheld" if upheld else "Denial reversed",
-        "decided_on": (sent_at or rt.clock.now()).date().isoformat(),
-        "reasons": ranked if upheld else [],
-    }
     with transaction(rt.conn):
+        event = record_event(
+            rt,
+            application_id,
+            "committee_decision_made",
+            by=by,
+            occurred_at=sent_at,
+            payload={"upheld": upheld, "reasons": ranked if upheld else [], "decided_by": [by]},
+        )
         ids = send_notice(
             rt,
             application_id,
@@ -198,15 +201,8 @@ def committee_decision(
             recipient_party_ids=recipients_of(rt, application_id),
             method=method,
             by=by,
-            data=data,
+            data=committee_notice_data(rt, event),
             sent_at=sent_at,
-        )
-        record_event(
-            rt,
-            application_id,
-            "committee_decision_made",
-            by=by,
-            payload={"upheld": upheld, "reasons": ranked if upheld else [], "decided_by": [by]},
         )
         for task in tasks_of(rt, application_id):
             if task.kind == COMMITTEE_TASK:

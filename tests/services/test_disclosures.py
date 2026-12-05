@@ -6,8 +6,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+import los.rules.ar12_territory  # noqa: F401 - register AR-12 for the territory notice
 from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError, FactError
+from los.rules.engine import run_rules
 from los.services import disclosures
 from los.workflow.events import events_of
 
@@ -160,9 +162,34 @@ def test_the_escrow_notice_needs_the_escrow_flag(app_rt):
 
 @pytest.mark.spec("N-11")
 def test_the_territory_notice_records_the_fact_that_ar12_reads(app_rt):
+    put(app_rt, "application", APP, "notice_recipient_party_id", "P1")
+    key(app_rt, "address", "OP1", party_id="P1")
+    put(app_rt, "address", "OP1", "address_type", "headquarters")
+    put(app_rt, "address", "OP1", "county_fips", "00002")
+    run_rules(app_rt, APP)
+    with pytest.raises(ControlError, match="institution"):
+        disclosures.send_territory_notice(app_rt, APP, by=USER, method=METHOD)
+    assert not communications(app_rt, "N-11")
+    assert app_rt.store.get("application", APP, "territory_notice_sent_on") is None
+    for i in (1, 2):
+        key(app_rt, "party", f"L{i}")
+        key(app_rt, "application_party", f"PL{i}", application_id=APP, party_id=f"L{i}")
+        put(app_rt, "party", f"L{i}", "party_kind", "legal_entity")
+        put(app_rt, "application_party", f"PL{i}", "role", "territory_notice_institution")
     disclosures.send_territory_notice(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 2))
+    assert [row[0] for row in communications(app_rt, "N-11")] == ["L1", "L2"]
     assert app_rt.store.get("application", APP, "territory_notice_sent_on").value == date(2027, 3, 2)
     assert len(events_of(app_rt, APP, "notice_sent:N-11")) == 1
+
+
+@pytest.mark.spec("CAL-2")
+def test_mailed_cd_receipt_uses_three_precise_business_days(app_rt):
+    disclosures.send_closing_disclosure(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 9))
+    with pytest.raises(FactError, match="2027-03-12"):
+        disclosures.record_closing_disclosure_receipt(app_rt, APP, at(2027, 3, 10), by=USER, basis="presumed")
+    assert not events_of(app_rt, APP, "EV-14")
+    disclosures.record_closing_disclosure_receipt(app_rt, APP, at(2027, 3, 12), by=USER, basis="presumed")
+    assert len(events_of(app_rt, APP, "EV-14")) == 1
 
 
 @pytest.mark.spec("N-10", "MI-1")

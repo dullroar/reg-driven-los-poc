@@ -35,6 +35,7 @@ PartyRole,beneficial_owner,Beneficial owner,,,8,4
 PartyRole,seller,Seller,,,9,4
 PartyRole,settlement_agent,Settlement agent,,,10,4
 PartyRole,evaluator,Evaluator,,,11,4
+PartyRole,territory_notice_institution,FCS institution to receive the territory notice,,,12,4
 EntityType,sole_proprietorship,Sole proprietorship,,,1,4
 EntityType,general_partnership,General partnership,,,2,4
 EntityType,limited_partnership,Limited partnership,,,3,4
