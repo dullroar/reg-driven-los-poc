@@ -1,6 +1,6 @@
 ---
 id: g04-walkthrough
-status: pending
+status: blocked
 depends_on: [g03-wave-docs]
 touches:
   - docs/walkthrough/01-fact-pattern.md
