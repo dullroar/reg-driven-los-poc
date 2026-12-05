@@ -27,8 +27,11 @@ def test_a_condition_is_recorded_as_an_event(api):
 
 
 @pytest.mark.operation("deadlines.record_condition")
+@pytest.mark.spec("DL-34")
 def test_record_condition_refusals(api):
     path = f"/applications/{APP}/conditions"
+    assert api.post(path, {"condition": "lending_limit_checked", "note": "  "}, OFFICER).status_code == 400
+    assert api.post(path, {"condition": "lending_limit_checked", "note": "Checked."}, "u-frel").status_code == 403
     unknown = api.post(path, {"condition": "EV-16"}, OFFICER)
     assert unknown.status_code == 400
     assert unknown.json()["error"]["code"] == "bad_request"
@@ -39,3 +42,18 @@ def test_record_condition_refusals(api):
         api.post("/applications/nothing/conditions", {"condition": "lending_limit_checked"}, OFFICER).status_code == 404
     )
     assert api.post(path, {"condition": "lending_limit_checked"}).status_code == 401
+
+
+@pytest.mark.spec("DL-26")
+@pytest.mark.operation("deadlines.record_condition")
+def test_condition_records_the_evidence_document(api):
+    path = f"/applications/{APP}/conditions"
+    body = {"condition": "flood_determination_completed", "evidence_document_id": "missing"}
+    assert api.post(path, body, OFFICER).status_code == 404
+    doc = api.post("/documents", {"document_type": "flood_determination_form", "source": "provider"}, OFFICER)
+    body["evidence_document_id"] = doc.json()["document_id"]
+    event_id = api.post(path, body, OFFICER).json()["event_id"]
+    events = api.get(f"/applications/{APP}/events", OFFICER).json()["items"]
+    assert next(e for e in events if e["event_id"] == event_id)["evidence_document_ids"] == [
+        body["evidence_document_id"]
+    ]

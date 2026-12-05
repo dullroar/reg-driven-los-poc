@@ -192,7 +192,7 @@ def _escrow(
     return True, "", ""
 
 
-@rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"))
+@rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
 @implements("AR-16", "151", "156", "157", "159", "160", "164")
 def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     collateral_id = ctx.parent("collateral_link", collateral_link_id, "collateral")

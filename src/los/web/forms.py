@@ -121,7 +121,7 @@ def with_errors(fields: list[Field], messages: dict[str, str], posted: dict[str,
 def message_fields(fields: list[Field], entity: str, message: str, given: dict[str, str]) -> dict[str, str]:
     """Return the field messages. When `error.fields` is empty, find the attribute in the message (`entity.attr:`)."""
     if given:
-        return dict(given)
+        return {key.removeprefix(f"{entity}."): text for key, text in given.items()}
     found: dict[str, str] = {}
     for item in fields:
         prefix = f"{entity}.{item.attribute}:"

@@ -257,6 +257,37 @@ def read(rt: Runtime, application_id: str, party_id: str, *, by: str, user_roles
     return {attribute: fact.value for attribute, fact in facts.items()}
 
 
+def log_refused_read(
+    rt: Runtime,
+    *,
+    by: str,
+    user_roles: Iterable[str],
+    reason: str,
+    application_id: str = "",
+    party_id: str = "",
+    row_id: str = "",
+) -> None:
+    """Log an incomplete or generic read without returning restricted facts."""
+    if row_id:
+        row = rt.conn.execute(
+            "SELECT application_id, party_id FROM monitoring_information WHERE id = ?", (row_id,)
+        ).fetchone()
+        if row:
+            application_id, party_id = row
+    _log(
+        rt,
+        action="read",
+        application_id=application_id or "(unspecified)",
+        party_id=party_id or "(unspecified)",
+        by=by,
+        user_roles=user_roles,
+        allowed=False,
+        reason=reason,
+    )
+    if not row_id and READ_ROLE not in user_roles:
+        raise RestrictedError("Only compliance can read monitoring information.", spec_ids=("MI-2",))
+
+
 def access_log_of(rt: Runtime, application_id: str) -> list[AccessLogRow]:
     """Return the access log of one application, oldest first, for the compliance screen."""
     rows = rt.conn.execute(

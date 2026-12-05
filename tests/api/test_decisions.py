@@ -254,6 +254,7 @@ def test_one_user_can_not_decide_and_confirm_the_reasons(api, db_path):
 
 
 @pytest.mark.operation("decisions.send_notice")
+@pytest.mark.spec("G-04")
 def test_the_notice_is_stopped_by_gate_g04_until_the_reasons_are_confirmed(api, db_path):
     set_status(db_path, "underwriting")
     decision_id = deny(api, UW1).json()["decision_id"]
@@ -262,6 +263,11 @@ def test_the_notice_is_stopped_by_gate_g04_until_the_reasons_are_confirmed(api, 
     error = blocked.json()["error"]
     assert error["code"] == "gate_blocked"
     assert "G04_REASONS_NOT_REVIEWED" in {blocker["code"] for blocker in error["blockers"]}
+    general = api.post(
+        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": PARTY}, UW1
+    )
+    assert general.status_code == 409
+    assert general.json()["error"]["blockers"] == error["blockers"]
     assert api.post("/decisions/nothing/notice", {"method": "us_mail"}, UW1).status_code == 404
 
 

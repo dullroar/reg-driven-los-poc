@@ -329,6 +329,13 @@ def build_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[st
     quarter_bounds(quarter)
     if is_locked(rt, quarter):
         raise ControlError(f"The quarter {quarter} is locked.", spec_ids=("G-08",))
+    rows = preview_quarter(rt, quarter, by=by, user_roles=user_roles)
+    return _store_quarter(rt, quarter, rows)
+
+
+def preview_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[str]) -> list[tuple[dict, list[str]]]:
+    """Compute open register rows and their problems."""
+    quarter_bounds(quarter)
     roles = tuple(user_roles)
     rows: list[tuple[dict[str, Any], list[str]]] = []
     for application_id, credit_request_id in final_actions(rt, quarter):
@@ -338,6 +345,10 @@ def build_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[st
         except (FactError, WorkflowError) as error:
             row, problems = {"application_id": application_id, "credit_request_id": credit_request_id}, [error.message]
         rows.append((row, problems))
+    return rows
+
+
+def _store_quarter(rt: Runtime, quarter: str, rows: list[tuple[dict, list[str]]]) -> list[dict]:
     with transaction(rt.conn):
         # Replace the full open quarter, including removal of requests that are no longer reportable.
         rt.conn.execute("DELETE FROM hmda_register_row WHERE quarter = ?", (quarter,))

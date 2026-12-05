@@ -40,7 +40,8 @@ def take_action(api):
 # -- HMDA ---------------------------------------------------------------------------------------
 
 
-@pytest.mark.operation("hmda.quarter", "hmda.lock")
+@pytest.mark.operation("hmda.quarter", "hmda.build", "hmda.lock")
+@pytest.mark.spec("G-08")
 def test_quarter_has_rows_and_a_lock_with_open_problems_is_blocked(api):
     take_action(api)
     determine(api, "AR-08", "reportable", collect_demographics=True)
@@ -48,6 +49,9 @@ def test_quarter_has_rows_and_a_lock_with_open_problems_is_blocked(api):
     assert quarter.status_code == 200, quarter.text
     body = quarter.json()
     assert body["locked"] is False
+    assert not sql(api, "SELECT 1 FROM hmda_register_row", fetch=True)
+    built = api.post("/reports/hmda/2027Q1/build", {}, COMPLIANCE)
+    assert built.json()["row_count"] == 1
     assert len(body["rows"]) == 1
     assert body["problems"]
     assert body["problems"][0]["credit_request_id"] == CR

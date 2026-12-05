@@ -20,25 +20,32 @@ CONDITIONS = tuple(name for name in PLAIN_EVENTS if name != WAIVER_EVENT)
     "POST",
     "/applications/{application_id}/conditions",
     summary="Record that a condition before an act is met",
-    body={"condition": "Code", "note": "Text?"},
+    roles=("loan_officer",),
+    body={"condition": "Code", "note": "Text?", "evidence_document_id": "Id?"},
 )
 def record_condition(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "condition", "event_id"}`. `condition` is the name of a plain event
     that a deadline row waits for, for example `flood_determination_completed`, `settlement_provider_list_sent` or
     `lending_limit_checked`. `deadlines.list` shows the state of each condition. 404 for an unknown application.
-    400 `bad_request` for a name that is not a condition event."""
+    Supply a note or a document ID. 400 `bad_request` for missing evidence or an unknown condition."""
     application_id = call.path["application_id"]
     if call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
         raise NotFound(f"there is no application {application_id}")  # read model
     condition = call.body["condition"]
     if condition not in CONDITIONS:
         raise BadRequest(f"{condition} is not a condition event", {"condition": "one of " + ", ".join(CONDITIONS)})
-    note = call.body.get("note")
+    note = (call.body.get("note") or "").strip()
+    document_id = call.body.get("evidence_document_id")
+    if not note and not document_id:
+        raise BadRequest("Supply a note or an evidence document.", {"note": "required without a document"})
+    if document_id and not call.rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (document_id,)).fetchone():
+        raise NotFound("The evidence document does not exist.")
     event = record_event(
         call.rt,
         application_id,
         condition,
         by=call.user["user_id"],
-        payload={"note": note} if note else None,
+        payload={"note": note} if note else {},
+        evidence=[document_id] if document_id else [],
     )
     return {"ok": True, "application_id": application_id, "condition": condition, "event_id": event.event_id}

@@ -63,7 +63,7 @@ def _borrower_party_ids(ctx: RuleContext, application_id: str) -> list[str]:
     return party_ids
 
 
-@rule("AR-06", subject="application", depends_on=("AR-01",))
+@rule("AR-06", subject="application", depends_on=("AR-01",), outcomes=OUTCOMES)
 @implements("AR-06", "060", "061", "062", "063")
 def reg_b_notice_regime(ctx: RuleContext, application_id: str) -> Result:
     credit_request_ids = ctx.children("application", application_id, "credit_request")

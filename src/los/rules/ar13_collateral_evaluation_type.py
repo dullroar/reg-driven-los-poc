@@ -45,7 +45,7 @@ CLAIMS_TAKEN_AS_STATED = ("subsequent_transaction", "us_agency_guaranteed")
 CITES = ("12 CFR 614.4260(b)", "12 CFR 614.4260(c)", "12 CFR 614.4265(c)", "12 CFR 1026.35(c)(3)")
 
 
-@rule("AR-13", subject="collateral_link", depends_on=("AR-01", "AR-05"))
+@rule("AR-13", subject="collateral_link", depends_on=("AR-01", "AR-05"), outcomes=OUTCOMES)
 @implements("AR-13", "016", "053")
 def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Result:
     collateral_id = ctx.parent("collateral_link", collateral_link_id, "collateral")

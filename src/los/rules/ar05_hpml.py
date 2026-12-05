@@ -53,7 +53,7 @@ DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
 BRIDGE_LOAN_MAX_TERM_MONTHS = 12
 
 
-@rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02"))
+@rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02"), outcomes=OUTCOMES)
 @implements("AR-05", "128", "129", "130", "131", "133", "134", "135")
 def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
     coverage = ctx.outcome("AR-03", credit_request_id)

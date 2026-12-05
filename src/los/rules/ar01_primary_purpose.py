@@ -27,7 +27,7 @@ CLASS_TO_OUTCOME = {
 CITES = ("12 CFR 1026.3(a)(1)", "12 CFR 1003.3(c)(9)-(10)")
 
 
-@rule("AR-01", subject="credit_request")
+@rule("AR-01", subject="credit_request", outcomes=OUTCOMES)
 @implements("AR-01", "009")
 def primary_purpose(ctx: RuleContext, credit_request_id: str) -> Result:
     totals: dict[str, Decimal] = {}

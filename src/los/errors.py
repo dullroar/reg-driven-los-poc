@@ -19,6 +19,10 @@ class LosError(Exception):
 class FactError(LosError):
     """A value that the catalog refuses (wrong type, wrong code, wrong format)."""
 
+    def __init__(self, message: str, *, field: str | None = None, spec_ids: tuple[str, ...] = ()) -> None:
+        super().__init__(message, spec_ids=spec_ids)
+        self.field = field
+
 
 class ControlError(LosError):
     """A control of specification section 10 refuses the action (authority, separation of duties)."""

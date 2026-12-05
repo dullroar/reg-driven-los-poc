@@ -59,7 +59,7 @@ CITES = (
 )
 
 
-@rule("AR-02", subject="collateral", depends_on=())
+@rule("AR-02", subject="collateral", depends_on=(), outcomes=OUTCOMES)
 @implements("AR-02", "014", "033")
 def dwelling_flags(ctx: RuleContext, collateral_id: str) -> Result:
     collateral_type = ctx.fact("collateral", collateral_id, "collateral_type")

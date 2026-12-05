@@ -16,15 +16,17 @@ from zoneinfo import ZoneInfo
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.conditions import PREDICATES, condition_state
 from los.deadlines.engine import deadlines_of, load_rules
+from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
 from los.notices.send import load_notices, territory_recipients
 from los.notices.send import record_receipt as record_communication_receipt
-from los.operations.registry import BadRequest, Call, NotFound, operation
+from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
 from los.services import decision as decision_service
 from los.services import disclosures
+from los.workflow.gates import check
 
 Data = Callable[[Runtime, str], dict[str, Any]]
 Send = Callable[..., list[str]]
@@ -54,9 +56,13 @@ def _n01_data(rt: Runtime, application_id: str) -> dict[str, Any]:
 
 
 def _n01_send(rt: Runtime, application_id: str, *, by: str, method: str) -> list[str]:
-    return decision_service.send_notice_of_action(
-        rt, application_id, _decision_of(rt, application_id), by=by, method=method
-    )
+    decision_id = _decision_of(rt, application_id)
+    try:
+        return decision_service.send_notice_of_action(rt, application_id, decision_id, by=by, method=method)
+    except ControlError as error:
+        if "G-04" in error.spec_ids:
+            raise GateBlocked(check(rt, "G-04", application_id, decision_id=decision_id)) from error
+        raise
 
 
 NOTICES: dict[str, NoticeKind] = {
@@ -259,23 +265,29 @@ def get_communication(call: Call) -> dict:
     "POST",
     "/communications/{communication_id}/receipt",
     summary="Record that the recipient received a communication",
-    body={"received_on": "Date", "evidence": "Text?"},
+    body={"received_on": "Date", "evidence": "Text?", "receipt_note": "Text?"},
 )
 def record_receipt(call: Call) -> dict:
     """Result: `{"ok": true, "communication_id", "received_at"}`. The time is noon in the institution zone: only
-    the day counts. `evidence` is the basis of the receipt: `actual` (default) or `presumed`. The receipt records
+    the day counts. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
+    `receipt_note` that describes the evidence. The receipt records
     the event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when
     the receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an
     unknown communication. 422 `invalid_fact` for another basis."""
     row = _communication(call)
     if row["is_copy"]:
         raise BadRequest("record the receipt of the original, not of a copy")
+    basis = call.body.get("evidence") or "actual"
+    note = (call.body.get("receipt_note") or "").strip()
+    if row["received_at"] is None and basis == "actual" and not note:
+        raise FactError("Describe the evidence of actual receipt.", field="receipt_note", spec_ids=("CAL-2",))
     received_at = datetime.combine(call.body["received_on"], time(12, 0), tzinfo=ZoneInfo(INSTITUTION_ZONE))
     record_communication_receipt(
         call.rt,
         row["communication_id"],
         received_at,
-        call.body.get("evidence") or "actual",
+        basis,
+        note=note,
         by=call.user["user_id"],
     )
     return {"ok": True, "communication_id": row["communication_id"], "received_at": received_at.isoformat()}

@@ -109,17 +109,16 @@ def request_review(rt: Runtime, application_id: str, received_on: date, *, by: s
 def schedule_committee(
     rt: Runtime, application_id: str, meeting_date: date, *, by: str, applicant_waived_notice: bool = False
 ) -> Event:
-    """Set the committee meeting (DL-20, DL-21). The date must leave the notice period, unless the applicant agreed."""
+    """Set the committee meeting (DL-20, DL-21). The date must leave the full notice period."""
     _require_status(rt, application_id, "under_review", "Scheduling the committee")
     today = rt.clock.today()
     found = rt.params.get("committee_meeting_notice_days", today)
     if found is None:
         raise ControlError("The parameter 'committee_meeting_notice_days' is not set.", spec_ids=("DL-20",))
     notice_days = int(found[0])
-    if meeting_date < today + timedelta(days=notice_days) and not applicant_waived_notice:
+    if meeting_date < today + timedelta(days=notice_days):
         raise ControlError(
-            f"The meeting on {meeting_date.isoformat()} leaves less than {notice_days} days of notice."
-            " The applicant must agree to a shorter notice.",
+            f"The meeting on {meeting_date.isoformat()} leaves less than {notice_days} days of notice.",
             spec_ids=("DL-20",),
         )
     return record_event(
@@ -185,6 +184,10 @@ def committee_decision(
     ranked = _ranked_reasons(rt, list(reasons)) if reasons else []
     if upheld and not ranked:
         raise FactError("An upheld denial needs one or more reasons (N-09).")
+    for row in rt.conn.execute("SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)):
+        deciders = rt.store.get("credit_decision", row["id"], "decided_by")
+        if deciders and by in deciders.value:
+            raise ControlError("A decision maker of the reviewed loan cannot decide its review.", spec_ids=("079",))
     with transaction(rt.conn):
         event = record_event(
             rt,

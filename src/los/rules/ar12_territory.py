@@ -37,7 +37,7 @@ PRINCIPAL_ROLES = ("applicant", "borrower")
 CITES = ("12 CFR 614.4070(a)", "12 CFR 614.4070(b)", "12 CFR 614.4070(c)")
 
 
-@rule("AR-12", subject="application", depends_on=())
+@rule("AR-12", subject="application", depends_on=(), outcomes=OUTCOMES)
 @implements("AR-12", "090")
 def territory(ctx: RuleContext, application_id: str) -> Result:
     party_id = _principal_applicant(ctx, application_id)

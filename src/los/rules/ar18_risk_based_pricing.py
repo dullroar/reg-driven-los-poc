@@ -46,7 +46,7 @@ MAX_UNITS = 4
 CITES = ("12 CFR 1022.72(a)", "12 CFR 1022.73(c)(1)", "12 CFR 1022.74(d)")
 
 
-@rule("AR-18", subject="credit_request", depends_on=("AR-01",))
+@rule("AR-18", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES)
 @implements("AR-18", "076", "174", "175")
 def risk_based_pricing(ctx: RuleContext, credit_request_id: str) -> Result:
     primary_purpose = ctx.outcome("AR-01", credit_request_id)

@@ -56,6 +56,13 @@ def get_monitoring(call: Call) -> dict:
     application_id = _application(call)
     party_id = call.query.get("party_id", "")
     if not party_id:
+        monitoring.log_refused_read(
+            call.rt,
+            application_id=application_id,
+            by=call.user["user_id"],
+            user_roles=call.user["roles"],
+            reason="Missing party ID.",
+        )
         raise BadRequest("send the query party_id", {"party_id": "required"})
     values = monitoring.read(call.rt, application_id, party_id, by=call.user["user_id"], user_roles=call.user["roles"])
     return {"party_id": party_id, "values": values}

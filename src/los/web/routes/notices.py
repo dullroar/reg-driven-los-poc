@@ -99,7 +99,11 @@ async def communication_page(request: Request, communication_id: str, _user: Use
 @router.post("/communications/{communication_id}/receipt")
 async def receipt(request: Request, communication_id: str, _user: UserDep):
     posted = _posted(await request.form())
-    body = {"received_on": posted.get("received_on", ""), "evidence": posted.get("evidence") or "actual"}
+    body = {
+        "received_on": posted.get("received_on", ""),
+        "evidence": posted.get("evidence") or "actual",
+        "receipt_note": posted.get("receipt_note", ""),
+    }
     outcome = operate(request, "notices.record_receipt", path={"communication_id": communication_id}, body=body)
     if outcome.ok:
         return redirect(f"/communications/{communication_id}", flash="The receipt was recorded.")

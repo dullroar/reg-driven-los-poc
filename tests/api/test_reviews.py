@@ -36,6 +36,7 @@ def test_a_request_with_no_receipt_on_file_is_not_an_error(api, db_path):
 
 
 @pytest.mark.operation("reviews.request", "reviews.schedule_committee")
+@pytest.mark.spec("DL-20")
 def test_a_committee_date_inside_the_notice_period_is_refused(api, db_path):
     under_review(api, db_path)
     path = f"{REVIEW}/committee"
@@ -44,7 +45,7 @@ def test_a_committee_date_inside_the_notice_period_is_refused(api, db_path):
     assert refused.json()["error"]["code"] == "control"
     assert "DL-20" in refused.json()["error"]["spec_ids"]
     waived = api.post(path, {"meeting_date": "2027-03-02", "applicant_waived_notice": True}, OFFICER)
-    assert waived.status_code == 200, waived.text
+    assert waived.status_code == 403, waived.text
     later = api.post(path, {"meeting_date": "2027-05-15"}, OFFICER)
     assert later.status_code == 200, later.text
     assert later.json() == {"ok": True, "application_id": APP, "status": "under_review", "meeting_date": "2027-05-15"}
@@ -94,12 +95,15 @@ def test_the_evaluation_needs_a_review_under_way(api):
 
 
 @pytest.mark.operation("reviews.request", "reviews.committee_decision")
+@pytest.mark.spec("079")
 def test_the_committee_upholds_the_denial(api, db_path):
     under_review(api, db_path)
     refused = api.post(f"{REVIEW}/decision", {"upheld": True}, UW1)
     assert refused.status_code == 422
     assert refused.json()["error"]["code"] == "invalid_fact"
-    done = api.post(f"{REVIEW}/decision", {"upheld": True, "reasons": ["credit_history"]}, UW1)
+    body = {"upheld": True, "reasons": ["credit_history"]}
+    assert api.post(f"{REVIEW}/decision", body, UW1).status_code == 403
+    done = api.post(f"{REVIEW}/decision", body, "u-uw2")
     assert done.status_code == 200, done.text
     assert done.json()["status"] == "denied"
     assert done.json()["communication_ids"]
@@ -108,7 +112,7 @@ def test_the_committee_upholds_the_denial(api, db_path):
 @pytest.mark.operation("reviews.request", "reviews.committee_decision")
 def test_the_committee_reverses_the_denial(api, db_path):
     under_review(api, db_path)
-    done = api.post(f"{REVIEW}/decision", {"upheld": False}, UW1)
+    done = api.post(f"{REVIEW}/decision", {"upheld": False}, "u-uw2")
     assert done.status_code == 200, done.text
     assert done.json()["status"] == "underwriting"
 

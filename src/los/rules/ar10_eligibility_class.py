@@ -64,7 +64,7 @@ PM_RATIONALE = {
 }
 
 
-@rule("AR-10", subject="application", depends_on=("AR-01",))
+@rule("AR-10", subject="application", depends_on=("AR-01",), outcomes=OUTCOMES)
 @implements("AR-10", "083", "084", "088", "089")
 def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
     party_id = _principal_applicant(ctx, application_id)

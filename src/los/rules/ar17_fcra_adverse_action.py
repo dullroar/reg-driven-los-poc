@@ -28,7 +28,7 @@ OUTCOMES = (CONTENT_REQUIRED, NOT_REQUIRED, INDETERMINATE)
 CITES = ("15 U.S.C. 1681m(a)",)
 
 
-@rule("AR-17", subject="application", depends_on=())
+@rule("AR-17", subject="application", depends_on=(), outcomes=OUTCOMES)
 @implements("AR-17", "171", "172", "173")
 def fcra_adverse_action(ctx: RuleContext, application_id: str) -> Result:
     # A report of any party counts, not only of a borrower: a decision can rest on the report of a guarantor

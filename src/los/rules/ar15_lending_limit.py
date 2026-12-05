@@ -42,7 +42,7 @@ ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
 
 
-@rule("AR-15", subject="application", depends_on=())
+@rule("AR-15", subject="application", depends_on=(), outcomes=OUTCOMES)
 @implements("AR-15", "044", "045")
 def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     borrower_ids = _borrower_party_ids(ctx, application_id)

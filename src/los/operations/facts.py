@@ -8,11 +8,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from los import monitoring
+from los.db.connection import transaction
 from los.errors import FactError
 from los.facts import Fact
+from los.operations.applications import decode_values
 from los.operations.registry import Call, NotFound, operation
 from los.services import facts as fact_service
-from los.types import UNKNOWN, decode
+from los.services import pricing
 
 _PROVENANCE = (
     "source",
@@ -27,7 +30,7 @@ _PROVENANCE = (
 )
 
 
-def _target(call: Call) -> tuple[str, str]:
+def _target(call: Call, *, reading: bool = False) -> tuple[str, str]:
     """Return `(entity, entity_id)`. 404 for an unknown entity, a restricted entity or an absent row."""
     entity, entity_id = call.path["entity"], call.path["entity_id"]
     try:
@@ -35,6 +38,14 @@ def _target(call: Call) -> tuple[str, str]:
     except KeyError:
         raise NotFound(f"there is no entity {entity}") from None
     if definition.restricted:
+        if reading:
+            monitoring.log_refused_read(
+                call.rt,
+                row_id=entity_id,
+                by=call.user["user_id"],
+                user_roles=call.user["roles"],
+                reason="Generic fact read.",
+            )
         raise NotFound(f"there is no entity {entity}")  # restricted data has no facts here
     row = call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone()  # read model
     if row is None:
@@ -55,7 +66,7 @@ def get_facts(call: Call) -> dict:
     """Result: `{"entity", "entity_id", "facts": {attribute: {"attribute", "value" (text), "fact_id", "source",
     "as_of_date", "verification_status", "collected_by", "collected_at", "supporting_document_id", "changed_by",
     "change_reason", "superseded_at"}}}`. 404 for an unknown or restricted entity."""
-    entity, entity_id = _target(call)
+    entity, entity_id = _target(call, reading=True)
     current = call.rt.store.current(entity, entity_id)
     return {"entity": entity, "entity_id": entity_id, "facts": {name: _shape(fact) for name, fact in current.items()}}
 
@@ -82,35 +93,28 @@ def record_facts(call: Call) -> dict:
     `change_reason`. 404 for an unknown or restricted entity.
     """
     entity, entity_id = _target(call)
+    if entity in {"disbursement", "loan", "credit_decision"}:
+        raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
-    decoded: dict[str, Any] = {}
-    for attribute, text in body["values"].items():
-        where = f"{entity}.{attribute}"
-        try:
-            attr = call.rt.catalog.attribute(entity, attribute)
-        except KeyError:
-            raise FactError(f"The attribute '{where}' does not exist.") from None
-        if attr.obligation_class == "D":
-            raise FactError(f"{where} is derived by a rule. It can not be recorded here.", spec_ids=("F-3",))
-        if not isinstance(text, str):
-            raise FactError(f"{where}: send the value as text.")
-        if text.strip() == "":
-            continue
-        try:
-            decoded[attribute] = text if text == UNKNOWN else decode(text, attr.type)
-        except FactError as error:
-            raise FactError(f"{where}: {error.message}") from None
+    if entity == "fee" and {"fee_type", "imposed_at"}.intersection(body["values"]):
+        raise FactError("The fee operation sets the fee type and imposition time.", spec_ids=("G-01",))
+    decoded = decode_values(call, entity, body["values"], text_only=True)
     options = {key: body[key] for key in ("as_of_date", "verification_status", "supporting_document_id") if key in body}
-    facts = fact_service.record_facts(
-        call.rt,
-        entity,
-        entity_id,
-        decoded,
-        by=call.user["user_id"],
-        source=body["source"],
-        change_reason=body.get("change_reason"),
-        **options,
-    )
+    with transaction(call.rt.conn):
+        facts = fact_service.record_facts(
+            call.rt,
+            entity,
+            entity_id,
+            decoded,
+            by=call.user["user_id"],
+            source=body["source"],
+            change_reason=body.get("change_reason"),
+            **options,
+        )
+        if entity == "fee" and {"amount", "paid_to_category", "paid_by"}.intersection(decoded):
+            pricing.derive_fee_flags(call.rt, entity_id, by=call.user["user_id"])
+            parent = call.rt.conn.execute("SELECT credit_request_id FROM fee WHERE id = ?", (entity_id,)).fetchone()
+            pricing.derive_pricing(call.rt, parent[0], by=call.user["user_id"])
     return {"ok": True, "facts": {fact.attribute: _shape(fact) for fact in facts}}
 
 
@@ -122,7 +126,7 @@ def record_facts(call: Call) -> dict:
 )
 def get_history(call: Call) -> dict:
     """Result: `{"items": [<fact as in facts.get>]}`, oldest first. 404 for an unknown attribute or entity."""
-    entity, entity_id = _target(call)
+    entity, entity_id = _target(call, reading=True)
     try:
         call.rt.catalog.attribute(entity, call.path["attribute"])
     except KeyError:

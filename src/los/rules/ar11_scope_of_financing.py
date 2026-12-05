@@ -65,7 +65,7 @@ HUNDRED = Decimal("100")
 FOUR_PLACES = Decimal("0.0001")
 
 
-@rule("AR-11", subject="application", depends_on=("AR-10",))
+@rule("AR-11", subject="application", depends_on=("AR-10",), outcomes=OUTCOMES)
 @implements("AR-11", "085", "086", "087")
 def scope_of_financing(ctx: RuleContext, application_id: str) -> Result:
     eligibility = ctx.outcome("AR-10", application_id)

@@ -20,7 +20,7 @@ OUTCOMES = (EXEMPT_PURPOSE, EXEMPT_NOT_NATURAL_PERSON, COVERED, INDETERMINATE)
 BORROWER_ROLES = {"applicant", "co_applicant", "borrower", "co_borrower"}
 
 
-@rule("AR-03", subject="credit_request", depends_on=("AR-01",))
+@rule("AR-03", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES)
 @implements("AR-03")
 def reg_z_coverage(ctx: RuleContext, credit_request_id: str) -> Result:
     primary_purpose = ctx.outcome("AR-01", credit_request_id)

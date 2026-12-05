@@ -83,13 +83,13 @@ def test_the_meeting_sets_the_notice_and_decision_dates(denied):
     assert due(denied, "DL-21") == [date(2027, 7, 1)]
 
 
-def test_a_meeting_with_too_little_notice_is_refused_unless_the_applicant_agreed(denied):
+def test_a_meeting_with_too_little_notice_is_refused(denied):
     to_review(denied)  # the clock is 2027-03-01 and the notice period is 15 days
     with pytest.raises(ControlError, match="less than 15 days"):
         review.schedule_committee(denied, APP, date(2027, 3, 15), by=USER)
     assert events_of(denied, APP, "committee_meeting_scheduled") == []
-    event = review.schedule_committee(denied, APP, date(2027, 3, 15), by=USER, applicant_waived_notice=True)
-    assert event.payload["applicant_waived_notice"] is True
+    with pytest.raises(ControlError, match="less than 15 days"):
+        review.schedule_committee(denied, APP, date(2027, 3, 15), by=USER, applicant_waived_notice=True)
     review.schedule_committee(denied, APP, date(2027, 3, 16), by=USER)
 
 

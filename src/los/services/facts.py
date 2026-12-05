@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from los.db.connection import transaction
@@ -134,8 +135,8 @@ def record_facts(
         raise FactError("Only the application workflow sets the action taken and its date.", spec_ids=("WF-2",))
     with transaction(rt.conn):
         for attribute, value in values.items():
-            facts.append(
-                rt.store.set(
+            try:
+                fact = rt.store.set(
                     entity,
                     entity_id,
                     attribute,
@@ -147,7 +148,11 @@ def record_facts(
                     supporting_document_id=supporting_document_id,
                     change_reason=change_reason,
                 )
-            )
+            except FactError as error:
+                raise FactError(error.message, field=f"{entity}.{attribute}", spec_ids=error.spec_ids) from error
+            facts.append(fact)
+        if entity == "income_line" and {"agricultural", "amount", "ownership_share_pct"}.intersection(values):
+            _derive_farm_income(rt, entity_id, by)
         for attribute, value in values.items():
             element = TRID_SOURCES.get((entity, attribute))
             if element is None or (isinstance(value, str) and value == UNKNOWN):
@@ -157,6 +162,34 @@ def record_facts(
         if entity == "application_party" and values.get("role") in APPLICANT_ROLES:
             _record_known_applicant_elements(rt, entity_id, by)
     return facts
+
+
+@implements("AR-14")
+def _derive_farm_income(rt: Runtime, line_id: str, by: str) -> None:
+    statement = rt.conn.execute("SELECT financial_statement_id FROM income_line WHERE id = ?", (line_id,)).fetchone()[0]
+    total = Decimal(0)
+    has_income = False
+    for row in rt.conn.execute("SELECT id FROM income_line WHERE financial_statement_id = ?", (statement,)):
+        facts = {k: v.value for k, v in rt.store.current("income_line", row[0]).items()}
+        if facts.get("agricultural") is False:
+            continue
+        amount, share = facts.get("amount"), facts.get("ownership_share_pct")
+        if facts.get("agricultural") is not True or not isinstance(amount, Decimal) or not isinstance(share, Decimal):
+            has_income = False
+            break
+        total += amount * share
+        has_income = True
+    if has_income or rt.store.get("financial_statement", statement, "gross_cash_farm_income"):
+        rt.store.set(
+            "financial_statement",
+            statement,
+            "gross_cash_farm_income",
+            total.quantize(Decimal("0.01")) if has_income else UNKNOWN,
+            source="system_derived",
+            verification_status="derived",
+            collected_by=by,
+            change_reason="Income lines changed.",
+        )
 
 
 def _record_known_applicant_elements(rt: Runtime, link_id: str, by: str) -> None:
