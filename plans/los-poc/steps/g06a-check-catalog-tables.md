@@ -8,9 +8,9 @@ touches:
   - tests/tools/test_check_scripts.py
 lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/dev.py test tests/test_check_catalog.py tests/test_catalog.py && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: "Gate passed on 2026-12-04: check_catalog.py reports 0 problems; test_check_catalog.py, test_catalog.py and dev.py check pass (1804 tests). Counts before to after: names 260 to 299, IDs 136 to 149, codes 140 to 139. Helper valid_catalog in tests/tools/test_check_scripts.py now writes each spec pair under its own entity."
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T02:21:59Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # `check_catalog.py` reads the table of 3.14 and ignores notes in the code sets
