@@ -1,0 +1,9 @@
+finding	verdict	action
+R1	confirmed	Send N-11 only to identified FCS institutions. test_the_territory_notice_records_the_fact_that_ar12_reads checks both the refusal and the recipients.
+R2	confirmed	Check the TRID presumed receipt date against the institution calendar. test_mailed_cd_receipt_uses_three_precise_business_days checks EV-14.
+R3	confirmed	Refuse oral delivery for N-01 and N-09. test_decision_notices_require_written_delivery checks both notices.
+R4	confirmed	Render N-09 from the committee event in the send transaction. test_n09_prints_the_decision_and_the_reasons_in_rank_order checks the outcome and date after review.
+R5	confirmed	Read the financed counties from AR-12. test_n11_prints_borrower_location_and_credit_type and test_n11_needs_the_location_of_the_operation cover different counties and missing data.
+R6	confirmed	List N-11 from the AR-12 notice requirement. test_territory_notice_appears_when_ar12_requires_notice checks the headless operation used by the screen.
+R7	spec-issue	docs/spec/issues/f06-review-notices-web-territory-recipient.md records the proposed role and the working assumption.
+R8	confirmed	Check the applicant role before recording a party TRID element. test_non_applicant_facts_do_not_start_trid_elements covers a seller who later becomes a co-applicant.

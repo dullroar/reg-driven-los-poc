@@ -18,40 +18,20 @@ import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los import monitoring
+from los.db.connection import transaction
 from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import appraisal_notice_data
-from los.notices.send import record_receipt, send_notice
+from los.notices.send import recipients_of as recipients_of
+from los.notices.send import record_receipt, send_notice, territory_recipients
 from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, record_event
 
 OBSERVED = "staff_observed"
-PRIMARY = "primary"
 APPRAISAL_NOTICE_EVENT = "appraisal_notice_sent"
 APPRAISAL_COPY_EVENT = "appraisal_copy_delivered"
-
-
-def recipients_of(rt: Runtime, application_id: str) -> list[str]:
-    """The designated recipient first, then the other primary applicants (N-R2).
-
-    The designated recipient is `notice_recipient_party_id`. When it is not on file, it is the first party
-    of the application that has the liability `primary`, else the first party.
-    """
-    rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
-    ).fetchall()
-    if not rows:
-        raise FactError(f"The application '{application_id}' has no party.")
-    primary = []
-    for row in rows:
-        liability = rt.store.get("application_party", row["id"], "liability")
-        if liability is not None and liability.value == PRIMARY and row["party_id"] not in primary:
-            primary.append(row["party_id"])
-    fact = rt.store.get("application", application_id, "notice_recipient_party_id")
-    designated = str(fact.value) if fact is not None else (primary[0] if primary else rows[0]["party_id"])
-    return [designated, *[party_id for party_id in primary if party_id != designated]]
 
 
 def _send(
@@ -257,12 +237,22 @@ def send_territory_notice(
 ) -> list[str]:
     """Send N-11 and record the fact `territory_notice_sent_on`, which AR-12 reads. Then run the rules."""
     data = content.n11_data(rt, application_id, credit_request_id)
-    ids = _send(rt, application_id, "N-11", data, by=by, method=method, sent_at=sent_at)
-    when = sent_at if sent_at is not None else rt.clock.now()
-    rt.store.set(
-        "application", application_id, "territory_notice_sent_on", when.date(), source=OBSERVED, collected_by=by
-    )
-    run_rules(rt, application_id, by=by)
+    with transaction(rt.conn):
+        ids = send_notice(
+            rt,
+            application_id,
+            "N-11",
+            data=data,
+            recipient_party_ids=territory_recipients(rt, application_id),
+            by=by,
+            method=method,
+            sent_at=sent_at,
+        )
+        when = sent_at if sent_at is not None else rt.clock.now()
+        rt.store.set(
+            "application", application_id, "territory_notice_sent_on", when.date(), source=OBSERVED, collected_by=by
+        )
+        run_rules(rt, application_id, by=by)
     return ids
 
 

@@ -22,6 +22,7 @@ from los.workflow.events import TRID_ELEMENT_EVENT, events_of, record_trid_eleme
 
 DEFAULT_VERIFICATION = "stated"
 WORKFLOW_ACTION_FACTS = frozenset({"action_taken", "action_taken_date"})
+APPLICANT_ROLES = {"applicant", "co_applicant", "borrower", "co_borrower"}
 
 # (entity, attribute) -> TRID element (Regulation Z 1026.2(a)(3)(ii)). An income figure comes from several attributes.
 TRID_SOURCES: dict[tuple[str, str], str] = {
@@ -66,14 +67,16 @@ def create_row(
     return row_id
 
 
-def application_of(rt: Runtime, entity: str, entity_id: str) -> list[str]:
+def application_of(rt: Runtime, entity: str, entity_id: str, *, applicant_only: bool = False) -> list[str]:
     """Return the IDs of the applications that an entity row belongs to, in ID order."""
     found: set[str] = set()
-    _walk(rt, entity, entity_id, found, set())
+    _walk(rt, entity, entity_id, found, set(), applicant_only)
     return sorted(found)
 
 
-def _walk(rt: Runtime, entity: str, entity_id: str, found: set[str], seen: set[tuple[str, str]]) -> None:
+def _walk(
+    rt: Runtime, entity: str, entity_id: str, found: set[str], seen: set[tuple[str, str]], applicant_only: bool
+) -> None:
     if (entity, entity_id) in seen:
         return
     seen.add((entity, entity_id))
@@ -81,16 +84,18 @@ def _walk(rt: Runtime, entity: str, entity_id: str, found: set[str], seen: set[t
         found.add(entity_id)
         return
     if entity == "party":
-        for row in rt.conn.execute(
-            "SELECT DISTINCT application_id FROM application_party WHERE party_id = ?", (entity_id,)
-        ):
-            found.add(row[0])
+        for row in rt.conn.execute("SELECT id, application_id FROM application_party WHERE party_id = ?", (entity_id,)):
+            if applicant_only:
+                role = rt.store.get("application_party", row["id"], "role")
+                if role is None or role.value not in APPLICANT_ROLES:
+                    continue
+            found.add(row["application_id"])
         return
     if entity == "collateral":
         for row in rt.conn.execute(
             "SELECT DISTINCT credit_request_id FROM collateral_link WHERE collateral_id = ?", (entity_id,)
         ):
-            _walk(rt, "credit_request", row[0], found, seen)
+            _walk(rt, "credit_request", row[0], found, seen, applicant_only)
         return
     names = {e.entity for e in rt.catalog.entities()}
     try:
@@ -102,7 +107,7 @@ def _walk(rt: Runtime, entity: str, entity_id: str, found: set[str], seen: set[t
             f"SELECT {quote_identifier(column)} FROM {quote_identifier(entity)} WHERE id = ?", (entity_id,)
         ).fetchone()
         if row is not None:
-            _walk(rt, parent_table(column, names), row[0], found, seen)
+            _walk(rt, parent_table(column, names), row[0], found, seen, applicant_only)
 
 
 @implements("056")
@@ -147,9 +152,29 @@ def record_facts(
             element = TRID_SOURCES.get((entity, attribute))
             if element is None or (isinstance(value, str) and value == UNKNOWN):
                 continue
-            for application_id in application_of(rt, entity, entity_id):
+            for application_id in application_of(rt, entity, entity_id, applicant_only=True):
                 _record_element_once(rt, application_id, element, by)
+        if entity == "application_party" and values.get("role") in APPLICANT_ROLES:
+            _record_known_applicant_elements(rt, entity_id, by)
     return facts
+
+
+def _record_known_applicant_elements(rt: Runtime, link_id: str, by: str) -> None:
+    """A new applicant link can make facts already on file relevant to this application."""
+    link = rt.conn.execute("SELECT application_id, party_id FROM application_party WHERE id = ?", (link_id,)).fetchone()
+    rows = rt.conn.execute(
+        "SELECT 'party', id FROM party WHERE id = ?"
+        " UNION ALL SELECT 'financial_statement', id FROM financial_statement WHERE party_id = ?"
+        " UNION ALL SELECT 'income_line', i.id FROM income_line i JOIN financial_statement f"
+        " ON f.id = i.financial_statement_id WHERE f.party_id = ?",
+        (link["party_id"],) * 3,
+    )
+    for entity, entity_id in rows:
+        for (source_entity, attribute), element in TRID_SOURCES.items():
+            if source_entity == entity:
+                fact = rt.store.get(entity, entity_id, attribute)
+                if fact is not None and fact.value != UNKNOWN:
+                    _record_element_once(rt, link["application_id"], element, by)
 
 
 def _record_element_once(rt: Runtime, application_id: str, element: str, by: str) -> None:

@@ -80,9 +80,6 @@ def add_party(
         link_id = create_row(
             rt, "application_party", by=by, parents={"application_id": application_id, "party_id": party_id}
         )
-        # The party facts come after the link, so that TRID elements find the application.
-        if not isinstance(party, str):
-            record_facts(rt, "party", party_id, party, by=by, source=source)
         record_facts(
             rt,
             "application_party",
@@ -91,6 +88,9 @@ def add_party(
             by=by,
             source=source,
         )
+        # Use the party role to decide whether these facts count as applicant TRID elements.
+        if not isinstance(party, str):
+            record_facts(rt, "party", party_id, party, by=by, source=source)
         run_rules(rt, application_id, by=by)
     return PartyLink(party_id, link_id)
 

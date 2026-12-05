@@ -11,6 +11,16 @@ USER = "u1"
 PURPOSE = {"use_of_proceeds": "purchase_dwelling", "purpose_class": "personal_family_household", "amount": "50000.00"}
 
 
+@pytest.mark.spec("056")
+def test_non_applicant_facts_do_not_start_trid_elements(rt):
+    app = intake.create_application(rt, by=USER, channel="online")
+    link = intake.add_party(rt, app, {"legal_name": "Sample Organization"}, "seller", "none", False, by=USER)
+    record_facts(rt, "party", link.party_id, {"gross_revenue_prior_fy": "45000.00"}, by=USER, source="document")
+    assert not events_of(rt, app, "EV-02")
+    intake.add_party(rt, app, link.party_id, "co_applicant", "primary", True, by=USER)
+    assert {event.payload["element"] for event in events_of(rt, app, "EV-02")} == {"name", "income"}
+
+
 def test_error_names_the_field_and_keeps_nothing(rt):
     app = intake.create_application(rt, by=USER, channel="online")
     party = intake.add_party(rt, app, {}, "applicant", "primary", True, by=USER).party_id

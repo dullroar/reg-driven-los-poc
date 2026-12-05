@@ -14,11 +14,12 @@
     <td>
       <a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview">Preview</a>
       <form method="post" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/send" class="inline-form">
+        {% if n.notice_id == "N-11" %}<p>All identified territory institutions receive this notice.</p>{% endif %}
         <select name="recipient_party_id" aria-label="Recipient">
-          {% for p in parties %}<option value="{{ p.party_id }}">{{ p.legal_name }}</option>{% endfor %}
+          {% for p in parties if (p.role == "territory_notice_institution") == (n.notice_id == "N-11") %}<option value="{{ p.party_id }}">{{ p.legal_name }}</option>{% endfor %}
         </select>
         <select name="method" aria-label="Method">
-          {% for code, text in methods %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
+          {% for code, text in methods if code != "oral" or n.notice_id not in ("N-01", "N-09") %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
         </select>
         <button type="submit">Send</button>
       </form>

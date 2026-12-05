@@ -16,7 +16,10 @@ import hashlib
 import json
 from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.calendars import presumed_receipt
+from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.errors import ControlError, FactError
 from los.notices.render import render
@@ -98,6 +101,57 @@ def record_e_consent(rt: Runtime, party_id: str, consented_at: datetime, method:
     return consent_id
 
 
+TERRITORY_ROLE = "territory_notice_institution"
+
+
+def territory_recipients(rt: Runtime, application_id: str) -> list[str]:
+    """Return each FCS institution identified for this application."""
+    recipients = []
+    for row in rt.conn.execute(
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+    ):
+        role = rt.store.get("application_party", row["id"], "role")
+        if role and role.value == TERRITORY_ROLE:
+            kind = rt.store.get("party", row["party_id"], "party_kind")
+            if not kind or kind.value != "legal_entity":
+                raise ControlError("A territory notice institution must be a legal entity.", spec_ids=("N-11",))
+            if row["party_id"] not in recipients:
+                recipients.append(row["party_id"])
+    if not recipients:
+        raise ControlError("Identify the FCS institutions for the territory notice.", spec_ids=("N-11",))
+    return recipients
+
+
+def recipients_of(rt: Runtime, application_id: str) -> list[str]:
+    """The designated recipient first, then the other primary applicants (N-R2).
+
+    The designated recipient is `notice_recipient_party_id`. When it is not on file, it is the first party
+    of the application that has the liability `primary`, else the first party.
+    """
+    rows = rt.conn.execute(
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+    ).fetchall()
+    if not rows:
+        raise FactError(f"The application '{application_id}' has no party.")
+    primary = []
+    borrower_parties = []
+    for row in rows:
+        role = rt.store.get("application_party", row["id"], "role")
+        if role and role.value == TERRITORY_ROLE:
+            continue
+        borrower_parties.append(row["party_id"])
+        liability = rt.store.get("application_party", row["id"], "liability")
+        if liability is not None and liability.value == "primary" and row["party_id"] not in primary:
+            primary.append(row["party_id"])
+    fact = rt.store.get("application", application_id, "notice_recipient_party_id")
+    if not borrower_parties:
+        raise FactError("The application has no borrower notice recipient.")
+    designated = str(fact.value) if fact is not None else (primary[0] if primary else borrower_parties[0])
+    if designated not in borrower_parties:
+        raise FactError("The designated borrower recipient is not a borrower party of this application.")
+    return [designated, *[party_id for party_id in primary if party_id != designated]]
+
+
 def _check_recipients(rt: Runtime, application_id: str, recipients: list[str]) -> None:
     if not recipients:
         raise FactError("A notice needs at least one recipient.", spec_ids=("N-R2",))
@@ -132,10 +186,14 @@ def send_notice(
     """
     if method not in METHODS:
         raise FactError(f"'{method}' is not a delivery method. The methods are: {', '.join(METHODS)}.")
+    if notice_id in {"N-01", "N-09"} and method == "oral":
+        raise ControlError(f"{notice_id} requires written delivery.", spec_ids=(notice_id,))
     if not by:
         raise FactError("Say who sent the notice (by).")
     row = _notice(rt, notice_id)
     recipients = list(recipient_party_ids)
+    if notice_id == "N-11" and recipients != territory_recipients(rt, application_id):
+        raise ControlError("Send N-11 to the identified FCS institutions.", spec_ids=("N-11",))
     _check_recipients(rt, application_id, recipients)
     now = rt.clock.now()
     when = _aware(sent_at if sent_at is not None else now, "The send time")
@@ -195,7 +253,8 @@ def record_receipt(rt: Runtime, communication_id: str, received_at: datetime, ba
         raise FactError("Say who recorded the receipt (by).")
     _aware(received_at, "The receipt time")
     comm = rt.conn.execute(
-        "SELECT application_id, template_id, received_at FROM communication WHERE communication_id = ?",
+        "SELECT application_id, template_id, received_at, sent_at, method FROM communication"
+        " WHERE communication_id = ?",
         (communication_id,),
     ).fetchone()
     if comm is None:
@@ -203,6 +262,14 @@ def record_receipt(rt: Runtime, communication_id: str, received_at: datetime, ba
     if comm["received_at"] is not None:
         raise ControlError("The receipt of this communication is recorded already.")
     notice_id = comm["template_id"]
+    if notice_id in {"N-08-LE", "N-08-CD"} and basis == "presumed":
+        if comm["method"] == "in_person":
+            raise FactError("An in-person TRID disclosure requires actual receipt.", spec_ids=("CAL-2",))
+        zone = ZoneInfo(INSTITUTION_ZONE)
+        sent_day = datetime.fromisoformat(comm["sent_at"]).astimezone(zone).date()
+        expected = presumed_receipt(sent_day, rt.calendars)
+        if received_at.astimezone(zone).date() != expected:
+            raise FactError(f"The presumed receipt date is {expected}.", spec_ids=("CAL-2",))
     row = _notice(rt, notice_id)
     with transaction(rt.conn):
         rt.conn.execute(

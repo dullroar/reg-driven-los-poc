@@ -7,12 +7,14 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+import los.rules.ar12_territory  # noqa: F401 - register AR-12 for the territory notice
 from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import render
 from los.notices.send import load_notices, record_receipt, send_notice
-from los.workflow.events import events_of
+from los.rules.engine import run_rules
+from los.workflow.events import events_of, record_event
 
 APP = "APP1"
 CR = "CR1"
@@ -339,17 +341,31 @@ def test_n09_prints_the_decision_and_the_reasons_in_rank_order(app_rt):
     key(app_rt, "credit_decision", "DEC1", application_id=APP)
     put(app_rt, "credit_decision", "DEC1", "decision", "deny")
     put(app_rt, "credit_decision", "DEC1", "decided_at", datetime(2027, 6, 1, 15, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE)))
-    put(
+    record_event(
         app_rt,
-        "credit_decision",
-        "DEC1",
-        "adverse_reasons",
-        [{"rank": 2, "code": "credit_history"}, {"rank": 1, "code": "repayment_capacity"}],
+        APP,
+        "committee_decision_made",
+        by="u1",
+        occurred_at=datetime(2027, 6, 2, 10, tzinfo=ZoneInfo(INSTITUTION_ZONE)),
+        payload={
+            "upheld": True,
+            "reasons": [{"rank": 2, "code": "credit_history"}, {"rank": 1, "code": "repayment_capacity"}],
+            "decided_by": ["u1"],
+        },
     )
     text = text_of("N-09", content.n09_data(app_rt, APP))
-    assert "Decision: Deny" in text
-    assert "Date of decision: 2027-06-01" in text
+    assert "Decision: Denial upheld" in text
+    assert "Date of decision: 2027-06-02" in text
     assert text.index("1. ") < text.index("2. ")
+    record_event(
+        app_rt,
+        APP,
+        "committee_decision_made",
+        by="u1",
+        occurred_at=datetime(2027, 6, 3, 10, tzinfo=ZoneInfo(INSTITUTION_ZONE)),
+        payload={"upheld": False, "reasons": [], "decided_by": ["u1"]},
+    )
+    assert "Decision: Denial reversed" in text_of("N-09", content.n09_data(app_rt, APP))
 
 
 @pytest.mark.spec("N-09")
@@ -357,22 +373,29 @@ def test_n09_an_adverse_decision_needs_a_reason(app_rt):
     key(app_rt, "credit_decision", "DEC1", application_id=APP)
     put(app_rt, "credit_decision", "DEC1", "decision", "deny")
     put(app_rt, "credit_decision", "DEC1", "adverse_reasons", [])
+    record_event(
+        app_rt, APP, "committee_decision_made", by="u1", payload={"upheld": True, "reasons": [], "decided_by": ["u1"]}
+    )
     with pytest.raises(FactError):
         content.n09_data(app_rt, APP)
 
 
 @pytest.mark.spec("N-11")
 def test_n11_prints_borrower_location_and_credit_type(app_rt):
+    put(app_rt, "application", APP, "notice_recipient_party_id", "P1")
+    key(app_rt, "address", "OP1", party_id="P1")
+    put(app_rt, "address", "OP1", "address_type", "operations")
+    put(app_rt, "address", "OP1", "county_fips", "00002")
+    run_rules(app_rt, APP)
     text = text_of("N-11", content.n11_data(app_rt, APP))
     assert "Borrower: Sample Farm LLC" in text
-    assert "100 Example Road" in text
-    assert "ST, county code 00001" in text
+    assert "county code 00002" in text
+    assert "00001" not in text
     assert "Type of credit: Closed end (Term real estate loan)" in text
 
 
 @pytest.mark.spec("N-11")
 def test_n11_needs_the_location_of_the_operation(app_rt):
-    app_rt.conn.execute("DELETE FROM collateral_link")
     with pytest.raises(FactError):
         content.n11_data(app_rt, APP)
 

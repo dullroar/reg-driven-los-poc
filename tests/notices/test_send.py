@@ -103,6 +103,25 @@ def test_paper_delivery_needs_no_consent(app_rt):
     assert len(send(app_rt, method="us_mail")) == 1
 
 
+@pytest.mark.spec("N-01", "N-09")
+@pytest.mark.parametrize("notice_id", ["N-01", "N-09"])
+def test_decision_notices_require_written_delivery(app_rt, notice_id):
+    data = dict(
+        creditor_name="Sample lender",
+        creditor_address="Sample address",
+        action_statement="Denied",
+        reasons=[{"rank": 1, "label": "Repayment capacity"}],
+        ecoa_agency_name_address="FCA",
+        review_request_days=30,
+        consumer_report=None,
+        decision="Denial upheld",
+        decided_on="2027-03-01",
+    )
+    with pytest.raises(ControlError, match="written"):
+        send_notice(app_rt, APP, notice_id, recipient_party_ids=["P1"], method="oral", by="u1", data=data)
+    assert app_rt.conn.execute("SELECT count(*) FROM communication").fetchone()[0] == 0
+
+
 @pytest.mark.spec("N-R3")
 def test_a_legal_entity_needs_no_consent(app_rt):
     app_rt.store.set("party", "P1", "party_kind", "legal_entity", source="seed", collected_by="u1")
