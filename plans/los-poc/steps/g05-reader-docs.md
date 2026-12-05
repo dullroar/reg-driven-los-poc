@@ -1,6 +1,6 @@
 ---
 id: g05-reader-docs
-status: pending
+status: done
 depends_on: [g04-walkthrough, d04-web-compliance-panels, d05-web-decision-closing, d06-web-admin, h09-headless-scenario, g05a-load-discover]
 touches:
   - README.md
@@ -13,9 +13,9 @@ touches:
   - docs/api.md
 lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T01:53:31Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Write the reader documents: README, architecture, how to extend, demonstration script, document index
@@ -53,7 +53,7 @@ The documents that a person reads first. They must be true: each command in them
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/check_docs.py reader && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py check && python3 scripts/check_context.py`. Result: pass (1799 tests passed), 2026-12-04. Work restored from tag `keep/g05-reader-docs`. The "Known problem" paragraph is removed from `README.md`. `los init-db` and `los load` ran on a temporary database and worked.
 
 ## Resume notes
 
