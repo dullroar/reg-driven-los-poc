@@ -1,6 +1,6 @@
 ---
 id: g05-reader-docs
-status: pending
+status: blocked
 depends_on: [g04-walkthrough, d04-web-compliance-panels, d05-web-decision-closing, d06-web-admin, h09-headless-scenario]
 touches:
   - README.md
