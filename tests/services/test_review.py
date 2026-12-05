@@ -133,6 +133,18 @@ def test_an_upheld_denial_goes_back_to_denied_and_sends_n09(denied):
     assert len(events_of(denied, APP, "committee_decision_made")) == 1
 
 
+@pytest.mark.spec("DL-21", "N-09")
+def test_committee_decision_event_preserves_rank_and_actor(denied):
+    to_review(denied)
+    review.committee_decision(denied, APP, True, ["credit_history", "repayment_capacity"], by=USER)
+    event = events_of(denied, APP, "committee_decision_made")[0]
+    assert event.payload["decided_by"] == [USER]
+    assert [(item["rank"], item["code"]) for item in event.payload["reasons"]] == [
+        (1, "credit_history"),
+        (2, "repayment_capacity"),
+    ]
+
+
 def test_an_upheld_denial_needs_a_reason(denied):
     to_review(denied)
     with pytest.raises(FactError):

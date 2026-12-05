@@ -2,12 +2,13 @@
 
 import json
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
 from los.errors import ControlError, FactError, WorkflowError
+from los.services.decision import accept_commitment
 from los.workflow.closing import (
     authorize_disbursement,
     book,
@@ -96,6 +97,7 @@ def crt(rt):
 
 
 def _loan(rt):
+    accept_commitment(rt, APP, by="u-closer")
     return consummate(rt, APP, by="u-closer", consummation_date=DAY)[0]
 
 
@@ -113,22 +115,38 @@ def _funded(rt):
 # -- consummation ---------------------------------------------------------------------------------
 
 
+@pytest.mark.spec("WF-1", "G-05")
+def test_consummation_requires_acceptance_of_the_commitment(crt):
+    with pytest.raises(WorkflowError, match="closing_prep"):
+        consummate(crt, APP, by="u-closer", consummation_date=DAY)
+    assert events_of(crt, APP, "EV-16") == []
+    assert status_of(crt, APP) == "approved"
+
+
+@pytest.mark.spec("EV-16")
+def test_consummation_cannot_record_a_future_event(crt):
+    accept_commitment(crt, APP, by="u-closer")
+    with pytest.raises(WorkflowError, match="future"):
+        consummate(crt, APP, by="u-closer", consummation_date=crt.clock.today() + timedelta(days=1))
+    assert events_of(crt, APP, "EV-16") == []
+
+
 @pytest.mark.spec("G-05", "201")
 def test_consummation_creates_the_loans_and_writes_ev16(crt):
-    loan_ids = consummate(crt, APP, by="u-closer", consummation_date=DAY)
-    assert len(loan_ids) == 1
+    loan_id = _loan(crt)
     assert status_of(crt, APP) == "consummated"
     assert [e.payload["consummation_date"] for e in events_of(crt, APP, "EV-16")] == ["2027-03-01"]
     assert crt.conn.execute("SELECT credit_request_id FROM loan").fetchall()[0][0] == REQUEST
-    assert crt.store.get("loan", loan_ids[0], "consummated_at") is not None
+    assert crt.store.get("loan", loan_id, "consummated_at") is not None
 
 
 @pytest.mark.spec("G-05", "201")
 def test_a_blocked_consummation_writes_nothing(crt):
+    accept_commitment(crt, APP, by="u-closer")
     record_terms(crt, REQUEST, "executed", {**TERMS, "rate": "5.260"}, by="u-closer")
     with pytest.raises(ControlError, match="G05_TERMS_DIFFER"):
         consummate(crt, APP, by="u-closer", consummation_date=DAY)
-    assert status_of(crt, APP) == "approved"
+    assert status_of(crt, APP) == "closing_prep"
     assert events_of(crt, APP, "EV-16") == []
     assert crt.conn.execute("SELECT count(*) FROM loan").fetchone()[0] == 0
 
@@ -142,6 +160,7 @@ def test_consummation_needs_an_approved_application(crt):
 
 @pytest.mark.spec("G-05", "AR-16")
 def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt):
+    accept_commitment(crt, APP, by="u-closer")
     _determine(crt, "AR-16", LINK, "designated_loan", notice_required=True, escrow_required=False)
     record_event(crt, APP, "determinations_changed", by="setup")
     with pytest.raises(ControlError) as blocked:
@@ -263,6 +282,33 @@ def test_a_booked_rate_that_differs_by_one_basis_point_blocks_booking(crt):
     assert crt.conn.execute("SELECT count(*) FROM term_set WHERE stage = 'booked'").fetchone()[0] == 0
     book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
     assert status_of(crt, APP) == "booked"
+
+
+@pytest.mark.spec("G-07", "IC-3")
+def test_booking_rechecks_approved_terms_if_executed_terms_change(crt):
+    loan_id = _funded(crt)
+    changed = {**TERMS, "rate": "5.260"}
+    record_executed_terms(crt, REQUEST, changed, by="u-closer")
+    with pytest.raises(ControlError, match="G07_TERMS_DIFFER"):
+        book(crt, loan_id, changed, CLASSIFICATION, by="u-closer")
+    assert events_of(crt, APP, "EV-18") == []
+
+
+@pytest.mark.spec("103", "197")
+def test_snapshot_identifies_original_fact_and_determination_versions(crt):
+    loan_id = _funded(crt)
+    fact = crt.store.get("collateral", COLLATERAL, "has_structure")
+    book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
+    _fact(crt, "collateral", COLLATERAL, "has_structure", "Y")
+    content = json.loads(crt.conn.execute("SELECT content FROM origination_snapshot").fetchone()[0])
+    assert content["fact_versions"]["collateral"][COLLATERAL]["has_structure"] == fact.fact_id
+    ybs = next(item for item in content["determinations"] if item["rule_id"] == "AR-14")
+    assert (
+        crt.conn.execute(
+            "SELECT rule_id FROM determination WHERE determination_id = ?", (ybs["determination_id"],)
+        ).fetchone()[0]
+        == "AR-14"
+    )
 
 
 @pytest.mark.spec("G-07")

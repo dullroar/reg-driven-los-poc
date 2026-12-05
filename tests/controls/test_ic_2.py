@@ -111,7 +111,7 @@ def test_authorize_versus_release(crt, disbursement):
     assert "G06_AUTHORIZER_IS_RELEASER" in _codes(crt, disbursement, "u-fauth")
     assert "G06_AUTHORIZER_IS_RELEASER" not in _codes(crt, disbursement, "u-frel")
     _compensate(crt, AUTHORIZE_VS_RELEASE, "u-fauth")
-    assert "G06_AUTHORIZER_IS_RELEASER" not in _codes(crt, disbursement, "u-fauth")
+    assert "G06_AUTHORIZER_IS_RELEASER" in _codes(crt, disbursement, "u-fauth")
 
 
 def test_change_payee_versus_release(crt, disbursement):

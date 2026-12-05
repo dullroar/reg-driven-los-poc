@@ -1,6 +1,7 @@
 """The gates G-01 to G-04 and the gate frame (G-01, G-02, G-03, G-04, DT-1)."""
 
 import json
+from datetime import timedelta
 
 import pytest
 
@@ -142,6 +143,17 @@ def test_a_receipt_that_is_not_reached_does_not_count(grt):
     ]
 
 
+@pytest.mark.spec("G-01", "058")
+def test_g01_intent_before_receipt_does_not_allow_a_fee(grt):
+    _determine(grt, "AR-04", REQUEST, "covered")
+    now = grt.clock.now()
+    record_event(grt, APP, "EV-06", by="u", occurred_at=now - timedelta(hours=1))
+    record_event(grt, APP, "EV-05", by="u", payload={"received_at": now.isoformat(), "receipt_basis": "actual"})
+    assert _codes(check(grt, "G-01", APP, credit_request_id=REQUEST, fee_type="appraisal")) == [
+        "G01_NO_INTENT_TO_PROCEED"
+    ]
+
+
 @pytest.mark.spec("G-01")
 def test_a_loan_that_is_not_trid_has_no_fee_blocker(grt):
     _determine(grt, "AR-04", REQUEST, "not_covered")
@@ -176,6 +188,12 @@ def test_verification_documents_on_a_loan_that_is_not_trid_pass(grt):
     assert check(grt, "G-02", APP, credit_request_id=REQUEST).passed
     _determine(grt, "AR-04", REQUEST, "indeterminate")
     assert _codes(check(grt, "G-02", APP)) == ["AR-04_INDETERMINATE"]
+
+
+@pytest.mark.spec("G-02")
+def test_g02_cannot_use_an_uncovered_request_from_another_application(grt):
+    _determine(grt, "AR-04", REQUEST, "not_covered")
+    assert _codes(check(grt, "G-02", "OTHER", credit_request_id=REQUEST)) == ["G02_REQUEST_NOT_IN_APPLICATION"]
 
 
 @pytest.mark.spec("058")

@@ -75,7 +75,7 @@ def closing(db_path, api):
         _fact(rt, "party", "P1", "entity_type", "sole_proprietorship")
         _fact(rt, "collateral", "COL1", "has_structure", "N")
         _fact(rt, "collateral_link", "CL1", "lien_position_confirmed", True)
-        _fact(rt, "application", APP, "status", "approved", source="system_derived")
+        _fact(rt, "application", APP, "status", "closing_prep", source="system_derived")
         _determine(rt, "AR-04", REQUEST, "not_covered")
         _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
         _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)

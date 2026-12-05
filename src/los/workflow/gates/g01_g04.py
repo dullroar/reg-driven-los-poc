@@ -16,8 +16,11 @@ Blocker codes:
 
 from __future__ import annotations
 
+from datetime import datetime, time
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.deadlines.trid import receipt_day
 from los.errors import ControlError, FactError
 from los.notices.render import _consumer_report_content
@@ -54,13 +57,26 @@ def _request_ids(rt: Runtime, application_id: str) -> list[str]:
 # -- G-01 and G-02 --------------------------------------------------------------------------------
 
 
-def _loan_estimate_received(rt: Runtime, application_id: str) -> bool:
-    """True when an EV-05 has a receipt (actual or presumed) that is reached today."""
-    today = rt.clock.today()
-    return any(
-        receipt_day(rt, event, presumed_by_default=True) <= today
-        for event in events_of(rt, application_id, LOAN_ESTIMATE_EVENT)
-    )
+def _loan_estimate_receipt(rt: Runtime, application_id: str) -> datetime | None:
+    """Return the first receipt that occurred. Date-only evidence has day precision."""
+    now = rt.clock.now()
+    zone = ZoneInfo(INSTITUTION_ZONE)
+    receipts = []
+    for event in events_of(rt, application_id, LOAN_ESTIMATE_EVENT):
+        if event.occurred_at > now:
+            continue
+        actual = str(event.payload.get("received_at") or "")
+        if len(actual) > 10:
+            receipt = datetime.fromisoformat(actual)
+            if receipt.tzinfo is None:
+                receipt = receipt.replace(tzinfo=zone)
+        elif not actual and event.payload.get("receipt_basis") == "actual":
+            receipt = event.occurred_at
+        else:
+            receipt = datetime.combine(receipt_day(rt, event, presumed_by_default=True), time.min, tzinfo=zone)
+        if receipt <= now:
+            receipts.append(receipt)
+    return min(receipts, default=None)
 
 
 @gate("G-01")
@@ -85,7 +101,8 @@ def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_ty
         return result_of([])
     if fee_type == CREDIT_REPORT_FEE:
         return result_of([])
-    if not _loan_estimate_received(rt, application_id):
+    receipt = _loan_estimate_receipt(rt, application_id)
+    if receipt is None:
         blockers.append(
             Blocker(
                 "G01_NO_LOAN_ESTIMATE_RECEIPT",
@@ -93,11 +110,15 @@ def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_ty
                 "G-01",
             )
         )
-    if not events_of(rt, application_id, INTENT_TO_PROCEED_EVENT):
+    now = rt.clock.now()
+    if not any(
+        event.occurred_at <= now and (receipt is None or receipt <= event.occurred_at)
+        for event in events_of(rt, application_id, INTENT_TO_PROCEED_EVENT)
+    ):
         blockers.append(
             Blocker(
                 "G01_NO_INTENT_TO_PROCEED",
-                f"A '{fee_type}' fee is not allowed before the consumer says that they intend to proceed (EV-06).",
+                f"A '{fee_type}' fee needs intent to proceed (EV-06) after the consumer receives the Loan Estimate.",
                 "G-01",
             )
         )
@@ -112,7 +133,13 @@ def verification_documents_gate(rt: Runtime, application_id: str, **context: Any
     `context["credit_request_id"]` limits the check to one credit request. With none, each request counts.
     """
     wanted = context.get("credit_request_id")
-    request_ids = [str(wanted)] if wanted else _request_ids(rt, application_id)
+    request_ids = _request_ids(rt, application_id)
+    if wanted:
+        if wanted not in request_ids:
+            return result_of(
+                [Blocker("G02_REQUEST_NOT_IN_APPLICATION", "The credit request is not in this application.", "G-02")]
+            )
+        request_ids = [wanted]
     blockers: list[Blocker] = []
     covered = False
     for credit_request_id in request_ids:
@@ -122,7 +149,7 @@ def verification_documents_gate(rt: Runtime, application_id: str, **context: Any
             covered = True
     if blockers:
         return result_of(blockers)
-    if covered and not events_of(rt, application_id, LOAN_ESTIMATE_EVENT):
+    if covered and not any(e.occurred_at <= rt.clock.now() for e in events_of(rt, application_id, LOAN_ESTIMATE_EVENT)):
         return result_of(
             [
                 Blocker(
@@ -253,6 +280,8 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
             )
         )
     if context.get("decision") == "deny":
+        # Do not prevent a denial for a condition that prevents approval.
+        # See f04-review-workflow-denial-gate.
         return result_of(blockers)
 
     blockers.extend(determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"]))

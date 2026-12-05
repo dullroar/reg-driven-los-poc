@@ -135,6 +135,15 @@ def test_g05_a_duty_with_no_record_blocks(grt):
     assert "DL-13_NOT_MET" in _codes(_g05(grt))
 
 
+@pytest.mark.spec("G-05", "DL-02", "DL-05")
+def test_g05_requires_waiting_period_trigger_events(grt):
+    _determine(grt, "AR-04", REQUEST, "covered")
+    assert {"DL-02_NOT_MET", "DL-05_NOT_MET"} <= set(_codes(_g05(grt)))
+    record_event(grt, APP, "EV-05", by="setup")
+    assert "DL-02_NOT_MET" not in _codes(_g05(grt))
+    assert "DL-05_NOT_MET" in _codes(_g05(grt))
+
+
 @pytest.mark.spec("G-05")
 def test_g05_a_condition_that_is_open_blocks(grt):
     _determine(grt, "AR-09", REQUEST, "required")
@@ -169,6 +178,16 @@ def test_g05_an_entity_borrower_needs_the_signing_authority_evidence(grt):
     assert _codes(_g05(grt)) == ["G05_SIGNING_AUTHORITY_MISSING"]
     _fact(grt, "application_party", "AP1", "signing_authority_evidence", "DOC-2")
     assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "004")
+def test_g05_legal_entity_needs_signing_evidence_even_without_entity_type(grt):
+    _row(grt, "party", "P2")
+    _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
+    _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    _fact(grt, "party", "P2", "party_kind", "legal_entity")
+    _fact(grt, "application", APP, "joint_intent_evidence", "Signed by both applicants")
+    assert _codes(_g05(grt)) == ["G05_SIGNING_AUTHORITY_MISSING"]
 
 
 @pytest.mark.spec("G-05", "201", "IC-3")
@@ -217,6 +236,10 @@ def test_g06_a_structure_needs_a_hazard_policy(consummated):
     assert _codes(_g06(consummated)) == ["G06_HAZARD_INSURANCE_MISSING"]
     _row(consummated, "insurance_policy", "IP1", collateral_id=COLLATERAL)
     _fact(consummated, "insurance_policy", "IP1", "coverage_type", "hazard")
+    _fact(consummated, "insurance_policy", "IP1", "effective_date", date(2027, 1, 1))
+    _fact(consummated, "insurance_policy", "IP1", "expiry_date", date(2027, 2, 28))
+    assert _codes(_g06(consummated)) == ["G06_HAZARD_INSURANCE_MISSING"]
+    _fact(consummated, "insurance_policy", "IP1", "expiry_date", date(2027, 3, 1))
     assert _g06(consummated).passed
 
 
@@ -227,6 +250,11 @@ def test_g06_a_designated_loan_needs_the_flood_policy_in_force(consummated):
     assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
     for event_type in ("flood_determination_completed", "flood_insurance_in_force", "notice_sent:N-05"):
         record_event(consummated, APP, event_type, by="setup")
+    _row(consummated, "insurance_policy", "FLOOD", collateral_id=COLLATERAL)
+    _fact(consummated, "insurance_policy", "FLOOD", "effective_date", date(2027, 1, 1))
+    _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 2, 28))
+    assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
+    _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 3, 1))
     assert _g06(consummated).passed
 
 
@@ -259,7 +287,7 @@ def test_g06_the_payee_must_be_verified_and_the_disbursement_authorized(consumma
 
 
 @pytest.mark.spec("G-06", "203", "IC-2")
-def test_g06_the_authorizer_can_not_release_unless_a_control_exists(consummated):
+def test_g06_the_authorizer_can_not_release_even_with_a_control(consummated):
     assert _codes(_g06(consummated, releaser="u-auth")) == ["G06_AUTHORIZER_IS_RELEASER"]
     consummated.conn.execute("INSERT INTO app_user VALUES ('u-boss', 'u-boss', '[]')")
     record_compensating_control(
@@ -271,7 +299,7 @@ def test_g06_the_authorizer_can_not_release_unless_a_control_exists(consummated)
         first_users=["u-auth"],
         second_user="u-auth",
     )
-    assert _g06(consummated, releaser="u-auth").passed
+    assert _codes(_g06(consummated, releaser="u-auth")) == ["G06_AUTHORIZER_IS_RELEASER"]
 
 
 @pytest.mark.spec("G-06", "203")

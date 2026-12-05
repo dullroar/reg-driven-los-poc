@@ -8,6 +8,7 @@ Test: "Seed a one-basis-point rate difference: booking blocked."
 import pytest
 
 from los.errors import ControlError
+from los.services.decision import accept_commitment
 from los.workflow.closing import book, consummate, record_executed_terms
 from los.workflow.decision import record_decision
 from los.workflow.events import events_of
@@ -48,7 +49,8 @@ def test_a_one_basis_point_difference_in_the_executed_rate_blocks_consummation(c
         crt, OPERATING_APP, "approve", by="u-appr1", risk_rating=5, approved_terms={OPERATING_REQUEST: OPERATING_TERMS}
     )
     record_executed_terms(crt, OPERATING_REQUEST, {**OPERATING_TERMS, "rate": "6.490"}, by="u-closer")
+    accept_commitment(crt, OPERATING_APP, by="u-officer")
     with pytest.raises(ControlError, match="G05_TERMS_DIFFER"):
         consummate(crt, OPERATING_APP, by="u-closer", consummation_date=crt.clock.today())
-    assert status_of(crt, OPERATING_APP) == "approved"
+    assert status_of(crt, OPERATING_APP) == "closing_prep"
     assert crt.conn.execute("SELECT count(*) FROM loan").fetchone()[0] == 0

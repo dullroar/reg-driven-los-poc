@@ -1,7 +1,7 @@
 """Decision services: decide, the notice of action, its receipt, and the answer to a counteroffer or a commitment."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -85,11 +85,11 @@ def deny(rt):
     return service.decide(rt, APP, "deny", by=APPROVER, risk_rating=5, adverse_reasons=["credit_history"])
 
 
-def counteroffer(rt):
+def counteroffer(rt, decision="counteroffer"):
     return service.decide(
         rt,
         APP,
-        "counteroffer",
+        decision,
         by=APPROVER,
         risk_rating=5,
         adverse_reasons=["credit_history"],
@@ -176,6 +176,25 @@ def test_a_counteroffer_notice_starts_dl10_and_acceptance_approves_the_terms(drt
     stage = drt.conn.execute("SELECT stage, amount FROM term_set WHERE credit_request_id = ?", (REQUEST,)).fetchall()
     assert [(r["stage"], r["amount"]) for r in stage] == [("approved", "300000.00")]
     assert drt.store.get("credit_request", REQUEST, "approved_amount").value == Decimal("300000.00")
+
+
+@pytest.mark.spec("WF-3", "063")
+def test_a_reduced_approval_counteroffer_can_be_accepted(drt):
+    decision_id = counteroffer(drt, "approve_reduced")
+    review_reasons(drt, decision_id)
+    service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    assert [d.status for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"] == ["open"]
+    assert service.accept_counteroffer(drt, APP, by=APPROVER).payload["decision_id"] == decision_id
+    assert status_of(drt, APP) == "approved"
+
+
+@pytest.mark.spec("063")
+def test_counteroffer_cannot_be_accepted_after_expiry(drt):
+    counteroffer(drt)
+    with pytest.raises(WorkflowError, match="expired"):
+        service.accept_counteroffer(drt, APP, by=APPROVER, accepted_at=datetime(2027, 4, 2, 12, tzinfo=UTC))
+    assert events_of(drt, APP, "counteroffer_accepted") == []
+    assert status_of(drt, APP) == "counter_offered"
 
 
 def test_a_refused_counteroffer_denies_the_application(drt):

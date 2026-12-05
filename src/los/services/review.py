@@ -206,7 +206,7 @@ def committee_decision(
             application_id,
             "committee_decision_made",
             by=by,
-            payload={"upheld": upheld, "reasons": [item["code"] for item in ranked]},
+            payload={"upheld": upheld, "reasons": ranked if upheld else [], "decided_by": [by]},
         )
         for task in tasks_of(rt, application_id):
             if task.kind == COMMITTEE_TASK:

@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from los.controls import AUTHORIZE_VS_RELEASE, CHANGE_PAYEE_VS_RELEASE, check_duty_pair
+from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
 from los.deadlines.engine import _rules, applies, deadlines_of, earliest_consummation_date
 from los.errors import ControlError, WorkflowError
 from los.rules import determinations
@@ -169,8 +169,9 @@ def _party_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
             )
         )
     for row in applicants:
+        party_kind = fact_value(rt, "party", row["party_id"], "party_kind")
         entity_type = fact_value(rt, "party", row["party_id"], "entity_type")
-        if not _present(entity_type) or entity_type == NOT_AN_ENTITY:
+        if party_kind != "legal_entity" and (not _present(entity_type) or entity_type == NOT_AN_ENTITY):
             continue
         if not _present(fact_value(rt, "application_party", row["id"], "signing_authority_evidence")):
             blockers.append(
@@ -227,6 +228,18 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
     """Stop consummation until each condition of G-05 holds. `context["consummation_date"]` defaults to today."""
     blockers = _indeterminate_blockers(rt, application_id)
     consummation_date = _day(context.get("consummation_date"), rt.clock.today())
+    ids = request_ids(rt, application_id)
+    waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
+    recorded_waits = {
+        d.deadline_rule_id
+        for d in deadlines_of(rt, application_id)
+        if d.status in ("open", "met", "waived") and d.due_at is not None
+    }
+    for rule in waiting:
+        if applies(rt, application_id, rule) and rule.spec_id not in recorded_waits:
+            blockers.append(
+                Blocker(f"{rule.spec_id}_NOT_MET", f"The event for {rule.spec_id} is not on file.", rule.spec_id)
+            )
     earliest = earliest_consummation_date(rt, application_id)
     if earliest is not None and consummation_date < earliest:
         blockers.append(
@@ -240,7 +253,6 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
-    ids = request_ids(rt, application_id)
     blockers.extend(_stock_blockers(rt, ids))
     blockers.extend(_party_blockers(rt, application_id))
     blockers.extend(_terms_blockers(rt, ids, "approved", "executed", "G05_TERMS_DIFFER", "G-05"))
@@ -250,43 +262,48 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
 # -- G-06 -----------------------------------------------------------------------------------------
 
 
-def _insurance_blockers(rt: Runtime, application_id: str, credit_request_id: str, links: list[dict[str, str]]):
+def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, str]]):
     blockers: list[Blocker] = []
-    designated = False
     for link in links:
+        collateral_id = link["collateral_id"]
+        policies = [
+            row[0]
+            for row in rt.conn.execute("SELECT id FROM insurance_policy WHERE collateral_id = ?", (collateral_id,))
+        ]
         found = determination_blockers(rt, link["id"], ["AR-16"])
         blockers.extend(found)
         if not found and determinations.effective_outcome(rt.conn, "AR-16", link["id"]) == DESIGNATED:
-            designated = True
-    if designated:
-        unmet = condition_blocker(rt, application_id, FLOOD_CONDITION)
-        if unmet is not None:
-            blockers.append(
-                Blocker(
-                    "G06_FLOOD_POLICY_NOT_IN_FORCE",
-                    f"The loan is a designated loan. {unmet.text}",
-                    FLOOD_CONDITION,
+            unmet = condition_blocker(rt, application_id, FLOOD_CONDITION)
+            if unmet is not None or not any(_active_policy(rt, policy_id, "flood") for policy_id in policies):
+                blockers.append(
+                    Blocker(
+                        "G06_FLOOD_POLICY_NOT_IN_FORCE",
+                        f"The collateral '{collateral_id}' has no evidence of flood insurance in force.",
+                        FLOOD_CONDITION,
+                    )
                 )
-            )
-    for link in links:
-        collateral_id = link["collateral_id"]
         has_structure = fact_value(rt, "collateral", collateral_id, "has_structure") == Y or (
             rt.conn.execute("SELECT 1 FROM structure WHERE collateral_id = ?", (collateral_id,)).fetchone() is not None
         )
         if not has_structure:
             continue
-        policies = rt.conn.execute(
-            "SELECT id FROM insurance_policy WHERE collateral_id = ? ORDER BY id", (collateral_id,)
-        ).fetchall()
-        if not any(fact_value(rt, "insurance_policy", p["id"], "coverage_type") == "hazard" for p in policies):
+        if not any(_active_policy(rt, policy_id, "hazard") for policy_id in policies):
             blockers.append(
                 Blocker(
                     "G06_HAZARD_INSURANCE_MISSING",
-                    f"The collateral '{collateral_id}' has a structure and no hazard insurance policy.",
+                    f"The collateral '{collateral_id}' has a structure and no hazard insurance in force.",
                     "G-06",
                 )
             )
     return blockers
+
+
+def _active_policy(rt: Runtime, policy_id: str, coverage_type: str) -> bool:
+    if (fact_value(rt, "insurance_policy", policy_id, "coverage_type") or "flood") != coverage_type:
+        return False
+    start = fact_value(rt, "insurance_policy", policy_id, "effective_date")
+    end = fact_value(rt, "insurance_policy", policy_id, "expiry_date")
+    return start is not None and end is not None and start <= rt.clock.today() <= end
 
 
 def _capital_blockers(rt: Runtime, disbursement_id: str, credit_request_id: str) -> list[Blocker]:
@@ -319,16 +336,15 @@ def _duty_blockers(rt: Runtime, application_id: str, disbursement_id: str, relea
         blockers.append(Blocker("G06_NOT_AUTHORIZED", "The disbursement is not authorized.", "203"))
     if not releaser:
         return blockers
+    # The disbursement record requires two different users, even with an IC-2 control on file.
+    # See f04-review-workflow-disbursement-separation.
+    if authorizer == releaser:
+        blockers.append(Blocker("G06_AUTHORIZER_IS_RELEASER", "The disbursement authorizer cannot release it.", "203"))
     payee = rt.store.get("disbursement", disbursement_id, "payee")
-    pairs = [
-        (AUTHORIZE_VS_RELEASE, [authorizer] if _present(authorizer) else [], "G06_AUTHORIZER_IS_RELEASER"),
-        (CHANGE_PAYEE_VS_RELEASE, [payee.collected_by] if payee is not None else [], "G06_PAYEE_CHANGER_IS_RELEASER"),
-    ]
-    for pair, first_users, code in pairs:
-        try:
-            check_duty_pair(rt, application_id, pair, first_users, releaser)
-        except ControlError as error:
-            blockers.append(Blocker(code, error.message, "203"))
+    try:
+        check_duty_pair(rt, application_id, CHANGE_PAYEE_VS_RELEASE, [payee.collected_by] if payee else [], releaser)
+    except ControlError as error:
+        blockers.append(Blocker("G06_PAYEE_CHANGER_IS_RELEASER", error.message, "203"))
     return blockers
 
 
@@ -367,7 +383,7 @@ def disbursement_gate(rt: Runtime, application_id: str, *, disbursement_id: str,
                     "G-06",
                 )
             )
-    blockers.extend(_insurance_blockers(rt, application_id, credit_request_id, links))
+    blockers.extend(_insurance_blockers(rt, application_id, links))
     blockers.extend(_capital_blockers(rt, disbursement_id, credit_request_id))
     payee = fact_value(rt, "disbursement", disbursement_id, "payee")
     if not _present(payee) or not _present(fact_value(rt, "disbursement", disbursement_id, "payee_verification")):
@@ -389,7 +405,8 @@ def booking_gate(rt: Runtime, application_id: str, *, loan_id: str, **context: A
         return result_of(
             [Blocker("G07_LOAN_UNKNOWN", f"The loan '{loan_id}' is not a loan of '{application_id}'.", "G-07")]
         )
-    blockers = _terms_blockers(rt, [found[0]], "executed", "booked", "G07_TERMS_DIFFER", "G-07")
+    blockers = _terms_blockers(rt, [found[0]], "approved", "executed", "G07_TERMS_DIFFER", "G-07")
+    blockers.extend(_terms_blockers(rt, [found[0]], "executed", "booked", "G07_TERMS_DIFFER", "G-07"))
     for attribute, code, label in BOOKED_FACTS:
         if not _present(fact_value(rt, "loan", loan_id, attribute)):
             blockers.append(Blocker(code, f"The {label} of the loan '{loan_id}' is not set.", "G-07"))
