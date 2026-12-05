@@ -39,7 +39,7 @@ OUTCOMES = (YBS, NOT_YBS, INDETERMINATE)
 CITES = ("FCA YBS reporting guidance", "12 CFR 614.4165")
 
 
-@rule("AR-14", subject="credit_request", depends_on=("AR-10",))
+@rule("AR-14", subject="credit_request", depends_on=("AR-10",), outcomes=OUTCOMES)
 @implements("AR-14", "095", "096", "097", "098", "099", "100", "101", "102")
 def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
     application_id = ctx.parent("credit_request", credit_request_id, "application")

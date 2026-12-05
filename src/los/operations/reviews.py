@@ -45,7 +45,7 @@ def request_review(call: Call) -> dict:
 )
 def schedule_committee(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status", "meeting_date"}`. 404 for an unknown application. 403
-    `control` when the date leaves less than the notice period and the applicant did not agree (DL-20). 409
+    `control` when the date leaves less than the notice period (DL-20). 409
     `workflow` when the application is not `under_review`."""
     application_id = call.path["application_id"]
     require_application(call, application_id)

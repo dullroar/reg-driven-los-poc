@@ -154,6 +154,14 @@ async def hmda_page(request: Request, quarter: str, _user: UserDep):
     return _hmda_page(request, quarter)
 
 
+@router.post("/reports/hmda/{quarter}/build")
+async def hmda_build(request: Request, quarter: str, _user: UserDep):
+    outcome = operate(request, "hmda.build", path={"quarter": quarter}, body={})
+    if outcome.ok:
+        return redirect(f"/reports/hmda/{quarter}", flash="The register rows were stored.")
+    return _hmda_page(request, quarter, error=error_context(outcome), status_code=outcome.status)
+
+
 @router.post("/reports/hmda/{quarter}/exclusions")
 async def hmda_exclusion(request: Request, quarter: str, _user: UserDep):
     posted = _posted(await request.form())

@@ -27,7 +27,7 @@ CITES = ("12 CFR 617.7105", "12 CFR 617.7125", "12 CFR 617.7130")
 NO_DETAILS = {"existing_borrower_trigger": False, "allocation_method": ""}
 
 
-@rule("AR-09", subject="credit_request", depends_on=("AR-03",))
+@rule("AR-09", subject="credit_request", depends_on=("AR-03",), outcomes=OUTCOMES)
 @implements("AR-09", "071", "093")
 def fca_eir_disclosure(ctx: RuleContext, credit_request_id: str) -> Result:
     reg_z = ctx.outcome("AR-03", credit_request_id)

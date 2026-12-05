@@ -86,7 +86,11 @@ def test_underwriter_is_refused_and_logged_and_compliance_reads(api):
 
 
 @pytest.mark.operation("monitoring.get")
+@pytest.mark.spec("MI-2")
 def test_get_needs_a_party(api):
+    assert api.get(APP, UNDERWRITER).status_code == 403
+    log = api.get(f"{APP}/access-log", COMPLIANCE).json()["items"]
+    assert log[-1]["user_id"] == UNDERWRITER and not log[-1]["allowed"]
     response = api.get(APP, COMPLIANCE)
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "bad_request"

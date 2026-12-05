@@ -8,6 +8,31 @@ PARTY = "/entities/party/s01-party-1/facts"
 REQUEST = "/entities/credit_request/s01-cr-1/facts"
 
 
+@pytest.mark.spec("IC-2", "WF-2")
+@pytest.mark.parametrize("entity", ["disbursement", "loan", "credit_decision"])
+def test_workflow_rows_have_no_generic_fact_writer(api, entity):
+    from los.operations import open_session
+    from los.services.facts import create_row
+
+    with open_session(api.db) as rt:
+        parents = {"application_id": "s01-app-1"}
+        if entity == "loan":
+            parents = {"credit_request_id": "s01-cr-1"}
+        elif entity == "disbursement":
+            loan = create_row(rt, "loan", by="u-closer", parents={"credit_request_id": "s01-cr-1"})
+            parents = {"loan_id": loan}
+        row = create_row(rt, entity, by="u-closer", parents=parents)
+    response = api.post(f"/entities/{entity}/{row}/facts", {"values": {}, "source": "document"}, "u-officer")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_fact"
+
+
+@pytest.mark.spec("DT-1")
+def test_money_requires_a_number(api):
+    body = {"values": {"requested_amount": "Unknown"}, "source": "document", "change_reason": "test"}
+    assert api.post(REQUEST, body, "u-officer").status_code == 422
+
+
 def test_get_gives_facts_with_provenance(api):
     data = api.get(PARTY, "u-officer").json()
     fact = data["facts"]["date_of_birth"]
@@ -50,6 +75,7 @@ def test_bad_money_is_422_and_writes_nothing(api):
     assert before == "250000.00"
 
 
+@pytest.mark.spec("F-1")
 def test_bad_value_writes_nothing_for_the_other_cells(api):
     body = {
         "values": {"requested_amount": "300000.00", "term_months": "abc"},
@@ -59,6 +85,7 @@ def test_bad_value_writes_nothing_for_the_other_cells(api):
     response = api.post(REQUEST, body, "u-officer")
     assert response.status_code == 422
     assert "term_months" in response.json()["error"]["message"]
+    assert "credit_request.term_months" in response.json()["error"]["fields"]
     assert api.get(REQUEST, "u-officer").json()["facts"]["requested_amount"]["value"] == "250000.00"
 
 

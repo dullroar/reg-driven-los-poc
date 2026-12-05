@@ -163,6 +163,7 @@ def request_override(call: Call) -> dict:
     "POST",
     "/overrides/{override_id}/approve",
     summary="Approve an override as a second user",
+    roles=("approver", "compliance"),
     body={"authority": "Text?"},
 )
 def approve_override(call: Call) -> dict:

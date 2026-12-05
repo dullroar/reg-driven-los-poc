@@ -70,18 +70,25 @@ def test_get_unknown_determination_is_404(api):
 
 
 @pytest.mark.operation("determinations.request_override", "determinations.approve_override", "determinations.get")
+@pytest.mark.spec("F-3")
 def test_override_needs_a_second_user(api):
     run(api)
     item = by_rule(api)["AR-01"]
     determination_id = item["determination_id"]
+    invalid = api.post(
+        f"/determinations/{determination_id}/override", {"outcome": "invalid", "reason": "test"}, OFFICER
+    )
+    assert invalid.status_code == 422
     asked = api.post(
-        f"/determinations/{determination_id}/override", {"outcome": "other", "reason": "The file shows it."}, OFFICER
+        f"/determinations/{determination_id}/override",
+        {"outcome": "consumer", "reason": "The file shows it."},
+        "u-appr2",
     )
     assert asked.status_code == 200, asked.text
     override_id = asked.json()["override_id"]
     assert asked.json()["approved"] is False
 
-    same = api.post(f"/overrides/{override_id}/approve", {}, OFFICER)
+    same = api.post(f"/overrides/{override_id}/approve", {}, "u-appr2")
     assert same.status_code == 403
     assert same.json()["error"]["code"] == "control"
 
@@ -89,13 +96,13 @@ def test_override_needs_a_second_user(api):
     assert approved.status_code == 200, approved.text
     assert approved.json()["approved"] is True
 
-    again = api.post(f"/overrides/{override_id}/approve", {}, UNDERWRITER)
+    again = api.post(f"/overrides/{override_id}/approve", {}, APPROVER)
     assert again.status_code == 403
     assert again.json()["error"]["code"] == "control"
 
     shown = by_rule(api)["AR-01"]
     assert shown["outcome"] == item["outcome"]
-    assert shown["effective_outcome"] == "other"
+    assert shown["effective_outcome"] == "consumer"
     assert shown["override"]["approved_by"] == APPROVER
     detail = api.get(f"/determinations/{determination_id}", OFFICER).json()
     assert detail["overrides"][0]["authority"] == "credit policy 4"

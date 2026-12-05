@@ -65,7 +65,7 @@ LAND_DEVELOPMENT_USES = {"construct_farm_improvements", "develop_land"}
 CITES = ("12 CFR 628.2 (definition of high volatility commercial real estate exposure)", "12 CFR 628.32(j)")
 
 
-@rule("AR-19", subject="credit_request", depends_on=("AR-01",))
+@rule("AR-19", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES)
 @implements("AR-19", "137", "138", "139", "140", "141", "142", "148", "149")
 def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
     transaction_date = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None) or ctx.as_of

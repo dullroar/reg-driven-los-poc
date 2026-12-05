@@ -245,7 +245,9 @@ def send_notice(
     return ids
 
 
-def record_receipt(rt: Runtime, communication_id: str, received_at: datetime, basis: str, *, by: str) -> None:
+def record_receipt(
+    rt: Runtime, communication_id: str, received_at: datetime, basis: str, *, by: str, note: str = ""
+) -> None:
     """Record the receipt of a communication, once. `basis` is `actual` or `presumed` (3.10)."""
     if basis not in BASES:
         raise FactError(f"'{basis}' is not a receipt basis. The bases are: {', '.join(BASES)}.")
@@ -281,6 +283,7 @@ def record_receipt(rt: Runtime, communication_id: str, received_at: datetime, ba
         "communication_id": communication_id,
         "received_at": received_at.isoformat(),
         "receipt_basis": basis,
+        **({"receipt_note": note} if note else {}),
     }
     record_event(rt, comm["application_id"], row["event_on_receipt"], by=by, occurred_at=received_at, payload=payload)
     if notice_id == "N-01":

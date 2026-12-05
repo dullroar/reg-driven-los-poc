@@ -40,7 +40,7 @@ MANUFACTURED_HOME = "manufactured_home"
 CITES = ("12 CFR 1026.19(e)(1)(i)", "12 CFR 1026.19(f)(1)(i)")
 
 
-@rule("AR-04", subject="credit_request", depends_on=("AR-03",))
+@rule("AR-04", subject="credit_request", depends_on=("AR-03",), outcomes=OUTCOMES)
 @implements("AR-04")
 def trid_coverage(ctx: RuleContext, credit_request_id: str) -> Result:
     reg_z = ctx.outcome("AR-03", credit_request_id)

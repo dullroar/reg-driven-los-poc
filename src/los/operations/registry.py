@@ -194,7 +194,8 @@ def outcome_for_error(error: BaseException) -> Outcome | None:
         blockers = [_blocker(item) for item in getattr(error.result, "blockers", ())]
         return error_outcome(409, "gate_blocked", str(error), blockers=blockers)
     if isinstance(error, FactError):
-        return error_outcome(422, "invalid_fact", error.message, fields={})
+        fields = {error.field: error.message} if error.field else {}
+        return error_outcome(422, "invalid_fact", error.message, fields=fields)
     return None
 
 

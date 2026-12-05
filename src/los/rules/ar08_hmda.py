@@ -70,7 +70,7 @@ CITES = (
 )
 
 
-@rule("AR-08", subject="credit_request", depends_on=("AR-01", "AR-02"))
+@rule("AR-08", subject="credit_request", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
 @implements("AR-08")
 def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
     # The institution test of 12 CFR 1003.2(g), with the volume thresholds of 1003.3(c)(11) and (12), is an

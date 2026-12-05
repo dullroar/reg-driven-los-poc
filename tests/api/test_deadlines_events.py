@@ -21,6 +21,7 @@ def prepare(api) -> None:
 
 
 @pytest.mark.operation("deadlines.list")
+@pytest.mark.spec("DL-R1")
 def test_internal_warnings_are_apart_from_the_legal_deadlines(api):
     prepare(api)
     result = api.get(f"{APP}/deadlines", OFFICER).json()
@@ -36,6 +37,10 @@ def test_internal_warnings_are_apart_from_the_legal_deadlines(api):
     assert first["citation"]
     warning = next(row for row in result["internal_warnings"] if row["deadline_rule_id"] == "DL-01")
     assert warning["due_at"] < first["due_at"]
+    next_due = api.get("/applications", OFFICER).json()["items"][0]["next_deadline"]
+    assert next_due["due_at"] == min(
+        r["due_at"] for r in legal.values() if r["status"] == "open" and r["due_at"] and r["method"] != "not_before"
+    )
     assert result["earliest_consummation"] == {"date": None, "rows": []}
     states = {row["deadline_rule_id"]: row["state"] for row in result["conditions"]}
     assert states["DL-03"] == "open"

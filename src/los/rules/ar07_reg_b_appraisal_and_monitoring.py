@@ -39,7 +39,7 @@ class _Undecided(Exception):
         self.reason = reason
 
 
-@rule("AR-07", subject="credit_request", depends_on=("AR-01", "AR-02"))
+@rule("AR-07", subject="credit_request", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
 @implements("AR-07", "064", "065", "121")
 def reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> Result:
     dwelling_flags: dict[str, bool] = {}

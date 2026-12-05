@@ -177,6 +177,7 @@ class RuleInfo:
     depends_on: tuple[str, ...]  # rules whose outcome this rule reads; the engine runs them first
     version: str
     function: RuleFunction
+    outcomes: tuple[str, ...] = ()
 
 
 # {rule ID: RuleInfo}. The engine runs the rules in dependency order.
@@ -184,14 +185,14 @@ RULES: dict[str, RuleInfo] = {}
 
 
 def rule(
-    rule_id: str, *, subject: str, depends_on: tuple[str, ...] = (), version: str = "1"
+    rule_id: str, *, subject: str, depends_on: tuple[str, ...] = (), version: str = "1", outcomes: tuple[str, ...] = ()
 ) -> Callable[[RuleFunction], RuleFunction]:
     """Register a rule function. Raise the version when the logic changes."""
 
     def register(function: RuleFunction) -> RuleFunction:
         if rule_id in RULES and RULES[rule_id].function.__qualname__ != function.__qualname__:
             raise ValueError(f"two functions claim rule {rule_id}")
-        RULES[rule_id] = RuleInfo(rule_id, subject, tuple(depends_on), version, function)
+        RULES[rule_id] = RuleInfo(rule_id, subject, tuple(depends_on), version, function, outcomes)
         return function
 
     return register

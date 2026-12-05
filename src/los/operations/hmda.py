@@ -27,12 +27,12 @@ def _stored(call: Call, quarter: str) -> list[Any]:
     "hmda.quarter",
     "GET",
     "/reports/hmda/{quarter}",
-    summary="Build the register rows of a quarter",
+    summary="Read the register rows of a quarter",
     roles=("compliance",),
 )
 def hmda_quarter(call: Call) -> dict:
     """Result: `{"quarter", "locked": bool, "rows": [register row], "problems": [{"credit_request_id",
-    "problems": [text]}]}`. An open quarter is built again and stored. A locked quarter is not built: the stored
+    "problems": [text]}]}`. An open quarter shows a preview. A locked quarter shows the stored
     rows are returned. 422 `invalid_fact` for a text that is not a quarter such as `2027Q1`."""
     quarter = call.path["quarter"]
     locked = hmda.is_locked(call.rt, quarter)
@@ -40,13 +40,37 @@ def hmda_quarter(call: Call) -> dict:
         hmda.quarter_bounds(quarter)
         rows = [json.loads(item["row"]) for item in _stored(call, quarter)]
     else:
-        rows = hmda.build_quarter(call.rt, quarter, by=call.user["user_id"], user_roles=call.user["roles"])
+        preview = hmda.preview_quarter(call.rt, quarter, by=call.user["user_id"], user_roles=call.user["roles"])
+        return {
+            "quarter": quarter,
+            "locked": False,
+            "rows": [row for row, _ in preview],
+            "problems": [
+                {"credit_request_id": row["credit_request_id"], "problems": problems}
+                for row, problems in preview
+                if problems
+            ],
+        }
     problems = [
         {"credit_request_id": item["credit_request_id"], "problems": json.loads(item["problems"])}
         for item in _stored(call, quarter)
         if not item["validated"]
     ]
     return {"quarter": quarter, "locked": locked, "rows": rows, "problems": problems}
+
+
+@operation(
+    "hmda.build",
+    "POST",
+    "/reports/hmda/{quarter}/build",
+    summary="Store the register rows of an open quarter",
+    roles=("compliance",),
+    body={},
+)
+def build_register(call: Call) -> dict:
+    quarter = call.path["quarter"]
+    rows = hmda.build_quarter(call.rt, quarter, by=call.user["user_id"], user_roles=call.user["roles"])
+    return {"quarter": quarter, "row_count": len(rows)}
 
 
 @operation(

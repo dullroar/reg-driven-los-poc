@@ -331,7 +331,13 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     # Stage 3. The Loan Estimate goes out. The applicant receives it and says that they want to proceed.
     # ------------------------------------------------------------------------------------------------
     loan_estimate = ok(api.post(f"/applications/{app}/notices/N-08-LE/send", notice_body, officer))
-    ok(api.post(f"/communications/{loan_estimate['communication_ids'][0]}/receipt", {"received_on": day_one}, officer))
+    ok(
+        api.post(
+            f"/communications/{loan_estimate['communication_ids'][0]}/receipt",
+            {"received_on": day_one, "receipt_note": "Applicant signed the receipt."},
+            officer,
+        )
+    )
     intent = ok(
         api.post(f"/applications/{app}/intent-to-proceed", {"method": "in_person", "who": "Rowan Example"}, officer)
     )
@@ -346,7 +352,13 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     complete = ok(api.post(f"/applications/{app}/complete", {}, officer))
     assert complete["status"] == "underwriting"
     # Each flag of the conditions before the decision: the lending limit check (DL-34) is done by the lender.
-    ok(api.post(f"/applications/{app}/conditions", {"condition": "lending_limit_checked"}, officer))
+    ok(
+        api.post(
+            f"/applications/{app}/conditions",
+            {"condition": "lending_limit_checked", "note": "Checked the lending limit."},
+            officer,
+        )
+    )
     gate = ok(api.get(f"/applications/{app}/gates/G-03", officer))
     assert gate["passed"] is True, gate["blockers"]
 
@@ -387,7 +399,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     ok(
         api.post(
             f"/communications/{closing_disclosure['communication_ids'][0]}/receipt",
-            {"received_on": day_one},
+            {"received_on": day_one, "receipt_note": "Applicant signed the receipt."},
             officer,
         )
     )
@@ -417,7 +429,13 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             elif code == "DL-25_NOT_MET":
                 ok(api.post(f"/applications/{app}/notices/N-05/send", notice_body, officer))
             elif code == "DL-26_NOT_MET":
-                ok(api.post(f"/applications/{app}/conditions", {"condition": "flood_determination_completed"}, officer))
+                ok(
+                    api.post(
+                        f"/applications/{app}/conditions",
+                        {"condition": "flood_determination_completed", "note": "Reviewed the flood determination."},
+                        officer,
+                    )
+                )
             elif code == "G05_BEFORE_EARLIEST_CONSUMMATION_DATE":
                 earliest = ok(api.get(f"/applications/{app}/deadlines", officer))["earliest_consummation"]["date"]
                 ok(api.post("/clock", {"now": f"{earliest}T09:00:00-06:00"}, admin))

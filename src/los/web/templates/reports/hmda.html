@@ -19,6 +19,7 @@
   {% for p in d.problems %}<li>{{ p.credit_request_id }}: {{ p.problems | join("; ") }}</li>{% else %}<li>No problem.</li>{% endfor %}
 </ul>
 {% if not d.locked %}
+<form method="post" action="/reports/hmda/{{ quarter }}/build"><button type="submit">Store register rows</button></form>
 <h2>Document an exclusion</h2>
 <form method="post" action="/reports/hmda/{{ quarter }}/exclusions" class="stack">
   <label for="credit_request_id">Credit request</label>

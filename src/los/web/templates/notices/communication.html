@@ -22,6 +22,8 @@
 <form method="post" action="/communications/{{ c.communication_id }}/receipt" class="stack">
   <label for="received_on">Received on</label>
   <input type="date" id="received_on" name="received_on" required>
+  <label for="receipt_note">Evidence of actual receipt</label>
+  <input id="receipt_note" name="receipt_note">
   <label for="evidence">Basis</label>
   <select id="evidence" name="evidence"><option value="actual">Actual</option><option value="presumed">Presumed</option></select>
   <button type="submit">Record the receipt</button>

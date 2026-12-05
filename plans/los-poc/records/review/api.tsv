@@ -1,0 +1,20 @@
+finding	verdict	action
+R1	confirmed	Refuse generic fact writes on disbursements, decisions and booked loans. The workflow already protects both action facts. See test_workflow_rows_have_no_generic_fact_writer.
+R2	confirmed	Reserve fee creation for fees.charge. Keep fee type and imposition time under that operation. See test_fee_has_a_dedicated_operation. The specification gives no matching fee gate for stock or insurance records.
+R3	confirmed	The send service already checks the presumed TRID date under CAL-2. Require a note for actual receipt through notices.record_receipt and keep it on the event. See test_receipt_refusals.
+R4	confirmed	Require the loan officer role and a nonempty note or an existing evidence document. See test_record_condition_refusals and issue f07-review-api-act-roles for the interim role.
+R5	confirmed	Check the requested outcome against the registered rule outcomes. Limit approval to an approver or compliance user and keep the independent-person check. See test_override_needs_a_second_user. Fee flags have no determination override route.
+R6	rejected	IC-2 requires an independent approver. At use, check_duty_pair passes the actual duty users to has_compensating_control. A participant's approval cannot authorize that conflict.
+R7	rejected	G-01 fee_gate checks the request owner before any exception. A mismatch returns G01_REQUEST_NOT_IN_APPLICATION. impose_fee also checks G-01 with the stored owner.
+R8	confirmed	Exclude decision makers of the reviewed loan. The committee event already records its deciding user. See test_the_committee_upholds_the_denial.
+R9	confirmed	Log generic restricted reads and missing-party attempts in the monitoring store. Preserve the generic 404. See test_get_needs_a_party.
+R10	confirmed	Select an open class M deadline and exclude not_before rules from the work list. See test_internal_warnings_are_apart_from_the_legal_deadlines.
+R11	rejected	G-05 requires the date to be reached. The closing workflow refuses a future date before it records consummation.
+R12	confirmed	Enforce the full DL-20 period even when the client sends the old waiver flag. See test_a_committee_date_inside_the_notice_period_is_refused.
+R13	confirmed	Refresh the fee flags and pricing after a fee input changes. Derive the farm income from the agricultural lines and the ownership shares. See test_agricultural_line_records_the_party_share.
+R14	confirmed	Decode typed API inputs against the catalog. Limit JSON booleans to Bool. The store still reads earlier unknown values. See test_money_requires_a_number.
+R15	confirmed	Add documents.record and documents.request_verification. Record the request event only after G-02 passes. See test_document_and_verification_request.
+R16	confirmed	Preview open HMDA rows on GET. Store them with hmda.build. See test_quarter_has_rows_and_a_lock_with_open_problems_is_blocked.
+R17	confirmed	Return G-04 blockers from both notice routes and identify the invalid fact field. See test_the_notice_is_stopped_by_gate_g04_until_the_reasons_are_confirmed and test_bad_value_writes_nothing_for_the_other_cells.
+R18	confirmed	Use the notice recipient first. Otherwise use the first applicant or borrower link in ID order. See test_borrower_is_principal_when_there_is_no_notice_recipient.
+R19	spec-issue	See docs/spec/issues/f07-review-api-act-roles.md. The institution must define roles and delegated authority for each act.

@@ -130,11 +130,13 @@ def test_record_a_receipt(api):
 
 
 @pytest.mark.operation("notices.record_receipt")
+@pytest.mark.spec("CAL-2")
 def test_receipt_refusals(api):
     prepare(api)
     communication_id = send(api).json()["communication_ids"][0]
     path = f"/communications/{communication_id}/receipt"
     assert api.post("/communications/none/receipt", {"received_on": "2027-03-02"}, OFFICER).status_code == 404
+    assert api.post(path, {"received_on": "2027-03-02"}, OFFICER).status_code == 422
     bad_day = api.post(path, {"received_on": "next week"}, OFFICER)
     assert bad_day.status_code == 422
     assert bad_day.json()["error"]["code"] == "invalid_fact"
@@ -159,6 +161,25 @@ def test_fee_gate_g01_blocks_an_appraisal_fee_before_the_loan_estimate(api):
     assert allowed.status_code == 200, allowed.text
     assert allowed.json()["ok"] is True
     assert allowed.json()["fee_id"]
+
+
+@pytest.mark.operation("fees.charge")
+@pytest.mark.spec("049", "F-4")
+def test_fee_flags_follow_the_current_payee(api):
+    prepare(api)
+    body = {"credit_request_id": "s01-cr-1", "fee_type": "credit_report", "amount": "45.00"}
+    fee = api.post(f"{APP}/fees", body, OFFICER).json()["fee_id"]
+    path = f"/entities/fee/{fee}/facts"
+    for category, expected in [("creditor", True), ("third_party", False)]:
+        updated = api.post(
+            path,
+            {"values": {"paid_to_category": category}, "source": "document", "change_reason": "Corrected payee."},
+            OFFICER,
+        )
+        assert updated.status_code == 200, updated.text
+        facts = api.get(path, OFFICER).json()["facts"]
+        assert facts["finance_charge"]["value"] is expected
+        assert facts["origination_charge_for_eir"]["value"] is expected
 
 
 @pytest.mark.operation("fees.charge")

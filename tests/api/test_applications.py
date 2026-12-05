@@ -37,6 +37,43 @@ COLLATERAL = {
 }
 
 
+@pytest.mark.spec("G-01")
+def test_fee_has_a_dedicated_operation():
+    from los.operations.applications import _OWN_OPERATION
+
+    assert "fee" in _OWN_OPERATION
+
+
+@pytest.mark.spec("AR-10")
+def test_borrower_is_principal_when_there_is_no_notice_recipient(api):
+    app = make_application(api)
+    path = f"/applications/{app}/parties"
+    body = {"party_id": "s01-party-1", "role": "borrower", "liability": "primary", "signs_note": True}
+    assert api.post(path, body, OFFICER).status_code == 200
+    item = next(row for row in api.get("/applications", OFFICER).json()["items"] if row["application_id"] == app)
+    assert item["principal_applicant"] == "Rowan Meadowbrook"
+
+
+@pytest.mark.spec("AR-14")
+def test_agricultural_line_records_the_party_share(api):
+    def child(parent, row, entity, values):
+        result = api.post(
+            f"/entities/{parent}/{row}/children/{entity}", {"values": values, "source": "document"}, OFFICER
+        )
+        assert result.status_code == 200, result.text
+        return result.json()["entity_id"]
+
+    statement = child("party", "s01-party-1", "financial_statement", {"statement_type": "tax_return"})
+    child(
+        "financial_statement",
+        statement,
+        "income_line",
+        {"agricultural": True, "amount": "400.00", "ownership_share_pct": "0.25"},
+    )
+    facts = api.get(f"/entities/financial_statement/{statement}/facts", OFFICER).json()["facts"]
+    assert facts["gross_cash_farm_income"]["value"] == "100.00"
+
+
 def make_application(api) -> str:
     response = api.post("/applications", {"channel": "in_person"}, OFFICER)
     assert response.status_code == 200, response.text

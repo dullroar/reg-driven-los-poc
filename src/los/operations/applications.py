@@ -13,19 +13,29 @@ from typing import Any
 
 from los.db.connection import transaction
 from los.db.schema import parent_table
+from los.deadlines.engine import deadlines_of, load_rules
 from los.errors import FactError
 from los.operations.registry import BadRequest, Call, NotFound, operation
 from los.rules.engine import run_rules
 from los.services import intake
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
-from los.types import UNKNOWN, decode, new_id
+from los.types import decode, new_id
 from los.workflow.states import allowed_next, status_of
 from los.workflow.tasks import tasks_of
 
 # Child entities that have an operation of their own: `add_child` must not go around their checks.
 _OWN_OPERATION = frozenset(
-    {"credit_request", "purpose_allocation", "pricing_terms", "valuation", "credit_decision", "loan", "disbursement"}
+    {
+        "credit_request",
+        "purpose_allocation",
+        "pricing_terms",
+        "valuation",
+        "credit_decision",
+        "loan",
+        "disbursement",
+        "fee",
+    }
 )
 _PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_spread", "eir")
 
@@ -33,7 +43,7 @@ _PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_sp
 # ------------------------------------------------------------------------------------------------ helpers
 
 
-def decode_values(call: Call, entity: str, values: Mapping[str, Any]) -> dict[str, Any]:
+def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_only: bool = False) -> dict[str, Any]:
     """Decode a map of attribute to text with the types of the catalog. A bad value raises `FactError`.
 
     An empty text is left out. A value that is already a `bool` or an `int` stays as it is.
@@ -44,20 +54,26 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any]) -> dict[st
         try:
             attr = call.rt.catalog.attribute(entity, attribute)
         except KeyError:
-            raise FactError(f"The attribute '{where}' does not exist.") from None
+            raise FactError(f"The attribute '{where}' does not exist.", field=where) from None
         if attr.obligation_class == "D":
-            raise FactError(f"{where} is derived by a rule. It can not be recorded here.", spec_ids=("F-3",))
-        if isinstance(text, bool) or (isinstance(text, int) and attr.type in ("Int", "Year")):
+            raise FactError(
+                f"{where} is derived by a rule. It can not be recorded here.", field=where, spec_ids=("F-3",)
+            )
+        if not text_only and (
+            (type(text) is bool and attr.type == "Bool") or (type(text) is int and attr.type in ("Int", "Year"))
+        ):
             decoded[attribute] = text
             continue
         if not isinstance(text, str):
-            raise FactError(f"{where}: send the value as text.")
+            raise FactError(f"{where}: send the value as text.", field=where)
         if text.strip() == "":
             continue
         try:
-            decoded[attribute] = text if text == UNKNOWN else decode(text, attr.type)
+            if text == "Unknown" and attr.type not in ("Tri", "Text"):
+                raise FactError(f"{attr.type} does not accept Unknown.")
+            decoded[attribute] = decode(text, attr.type)
         except FactError as error:
-            raise FactError(f"{where}: {error.message}") from None
+            raise FactError(f"{where}: {error.message}", field=where) from None
     return decoded
 
 
@@ -103,6 +119,7 @@ def list_applications(call: Call) -> dict:
     keeps the applications with that status."""
     rt = call.rt
     wanted = call.query.get("status")
+    waiting = {rule.spec_id for rule in load_rules(rt.reference_dir) if rule.method == "not_before"}
     items = []
     for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():  # read model
         application_id = row[0]
@@ -110,23 +127,29 @@ def list_applications(call: Call) -> dict:
         if wanted and status != wanted:
             continue
         facts = current_values(call, "application", application_id)
-        principal = None
-        for link in rt.conn.execute(  # read model
-            "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
-        ).fetchall():
-            if current_values(call, "application_party", link["id"]).get("role") == "applicant":
-                principal = current_values(call, "party", link["party_id"]).get("legal_name")
-                break
+        party_id = facts.get("notice_recipient_party_id")
+        if not party_id:
+            for link in rt.conn.execute(  # read model
+                "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+            ):
+                if current_values(call, "application_party", link["id"]).get("role") in ("borrower", "applicant"):
+                    party_id = link["party_id"]
+                    break
+        principal = current_values(call, "party", party_id).get("legal_name") if party_id else None
         amounts = [
             current_values(call, "credit_request", r[0]).get("requested_amount")
             for r in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,))
         ]
         amounts = [a for a in amounts if a is not None]
-        deadline = rt.conn.execute(  # read model
-            "SELECT due_at, deadline_rule_id FROM deadline WHERE application_id = ? AND status = 'open'"
-            " AND due_at IS NOT NULL ORDER BY due_at, deadline_id LIMIT 1",
-            (application_id,),
-        ).fetchone()
+        deadline = min(
+            (
+                d
+                for d in deadlines_of(rt, application_id, "open")
+                if d.cls == "M" and d.due_at and d.deadline_rule_id not in waiting
+            ),
+            key=lambda d: (d.due_at, d.deadline_id),
+            default=None,
+        )
         items.append(
             {
                 "application_id": application_id,
@@ -135,7 +158,9 @@ def list_applications(call: Call) -> dict:
                 "received_at": facts.get("received_at"),
                 "principal_applicant": principal,
                 "requested_amount": sum(amounts) if amounts else None,
-                "next_deadline": {"due_at": deadline[0], "deadline_rule_id": deadline[1]} if deadline else None,
+                "next_deadline": {"due_at": deadline.due_at, "deadline_rule_id": deadline.deadline_rule_id}
+                if deadline
+                else None,
                 "open_tasks": len(tasks_of(rt, application_id)),
             }
         )
@@ -382,8 +407,7 @@ def add_child(call: Call) -> dict:
     with transaction(rt.conn):
         child_id = create_row(rt, child, by=by, parents={child_definition.parents[0]: entity_id}, entity_id=new_id())
         record_facts(rt, child, child_id, values, by=by, source=body["source"], **_provenance(body))
-        if child == "fee":
-            pricing_service.derive_fee_flags(rt, child_id, by=by)
+
         for application_id in application_of(rt, child, child_id):
             run_rules(rt, application_id, by=by)
     return {"ok": True, "entity": child, "entity_id": child_id}
