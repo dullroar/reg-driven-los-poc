@@ -1,6 +1,6 @@
 ---
 id: g07-verify
-status: pending
+status: blocked
 depends_on: [g02-gist-sync-2, g05-reader-docs, g06-ci, c21-gist-sync-1]
 touches:
   - plans/los-poc/records/verify.md
