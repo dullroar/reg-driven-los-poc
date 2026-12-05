@@ -1,0 +1,18 @@
+finding	verdict	action
+R1	confirmed	Require explicit commitment acceptance. `test_consummation_requires_acceptance_of_the_commitment`.
+R2	confirmed	Refuse a future date. `test_consummation_cannot_record_a_future_event`.
+R3	confirmed	Require both applicable wait records before applying the date check. `test_g05_requires_waiting_period_trigger_events`.
+R4	confirmed	Require an active flood policy for each designated link as well as DL-28 evidence. `test_g06_a_designated_loan_needs_the_flood_policy_in_force`.
+R5	confirmed	Check both policy dates. `test_g06_a_structure_needs_a_hazard_policy`.
+R6	confirmed	Use the offered amount in the exposure check. `test_delegation_must_cover_counteroffer_amount`.
+R7	confirmed	Use the offer terms at send and the EV-10 state at acceptance. `test_a_reduced_approval_counteroffer_can_be_accepted`.
+R8	confirmed	Check the institution date at acceptance. `test_counteroffer_cannot_be_accepted_after_expiry`.
+R9	confirmed	Compare the intent time with the receipt. `test_g01_intent_before_receipt_does_not_allow_a_fee`.
+R10	confirmed	Check request ownership before AR-04. `test_g02_cannot_use_an_uncovered_request_from_another_application`.
+R11	confirmed	Use the legal entity fact even without the subtype. `test_g05_legal_entity_needs_signing_evidence_even_without_entity_type`.
+R12	confirmed	Recheck all three stages at booking. `test_booking_rechecks_approved_terms_if_executed_terms_change`.
+R13	confirmed	Store fact IDs and determination IDs. `test_snapshot_identifies_original_fact_and_determination_versions`.
+R14	confirmed	Check the date of EV-10 in the audit. `test_delegation_audit_uses_the_decision_date`.
+R15	confirmed	Store the ranked records and `decided_by`. `test_committee_decision_event_preserves_rank_and_actor`.
+R16	spec-issue	docs/spec/issues/f04-review-workflow-disbursement-separation.md
+R17	spec-issue	docs/spec/issues/f04-review-workflow-denial-gate.md

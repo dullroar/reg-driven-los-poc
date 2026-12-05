@@ -146,6 +146,29 @@ def test_decisions_without_delegation_is_empty_then_finds_a_lost_limit(drt):
     assert len(decisions_without_delegation(drt)) == 1
 
 
+@pytest.mark.spec("IC-1")
+def test_delegation_audit_uses_the_decision_date(drt):
+    decision_id = _approve(drt)
+    drt.conn.execute("UPDATE delegation SET effective_from = '2027-03-02' WHERE delegation_id = 'DEL-AP1'")
+    assert decisions_without_delegation(drt) == [decision_id]
+
+
+@pytest.mark.spec("IC-1", "063")
+def test_delegation_must_cover_counteroffer_amount(drt):
+    with pytest.raises(ControlError, match="no delegated authority"):
+        record_decision(
+            drt,
+            APP,
+            "counteroffer",
+            by="u-appr1",
+            risk_rating=5,
+            adverse_reasons=["collateral_value"],
+            counteroffer_terms={REQUEST: {"amount": "4000000.00", "payment_amount": "21000.00"}},
+            counteroffer_expires_at=date(2027, 4, 1),
+        )
+    assert events_of(drt, APP, "EV-10") == []
+
+
 def test_a_decision_with_no_authority_basis_is_listed(drt):
     _row(drt, "credit_decision", "D-LOOSE", application_id=APP)
     assert decisions_without_delegation(drt) == ["D-LOOSE"]

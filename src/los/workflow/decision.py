@@ -340,7 +340,7 @@ def record_decision(
         raise ControlError(f"The decision gate {DECISION_GATE} blocks: {'; '.join(blockers)}", spec_ids=("G-03",))
 
     # the amounts that this decision sets
-    overrides = {**approved, **counter} if state == "approved" else {}
+    overrides = {**approved, **counter} if state == "approved" else counter if state == "counter_offered" else {}
     overrides = {k: v for k, v in overrides.items() if "amount" in v}
     amounts = {k: money(v["amount"]) for k, v in overrides.items()}
     exposure = _exposure(rt, application_id, amounts)
@@ -451,6 +451,7 @@ def decisions_without_delegation(rt: Runtime) -> list[str]:
             problems.append(decision_id)
             continue
         user = deciders[0]
+        decision_day = event.occurred_at.date().isoformat()
         roles = json.loads(
             (rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (user,)).fetchone() or {"roles": "[]"})[
                 "roles"
@@ -459,6 +460,8 @@ def decisions_without_delegation(rt: Runtime) -> list[str]:
         within = (
             delegation["role"] in roles
             and delegation["user_id"] in ("", user)
+            and (not delegation["effective_from"] or delegation["effective_from"] <= decision_day)
+            and (not delegation["effective_to"] or decision_day <= delegation["effective_to"])
             and Decimal(delegation["max_exposure"]) >= Decimal(event.payload["exposure"])
             and delegation["weakest_risk_rating"] >= int(event.payload["risk_rating"])
             and (delegation["can_approve_exceptions"] == 1 or not event.payload.get("exceptions"))

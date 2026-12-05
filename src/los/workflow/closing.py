@@ -83,19 +83,20 @@ def record_executed_terms(rt: Runtime, credit_request_id: str, terms: dict[str, 
 def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: date) -> list[str]:
     """Consummate the loans of an application. Return the loan IDs, one for each credit request.
 
-    Run G-05. Write EV-16. Create the loans. Move the application to `consummated`. An `approved` application
-    moves to `closing_prep` first.
+    After commitment acceptance, run G-05. Then write EV-16, create the loans and move to `consummated`.
     """
     _require_user(by)
     status = status_of(rt, application_id)
-    if status not in ("approved", "closing_prep"):
-        raise WorkflowError(f"The application is '{status}'. Consummation needs 'approved' or 'closing_prep'.")
+    if status != "closing_prep":
+        raise WorkflowError(
+            f"The application is '{status}'. Consummation needs 'closing_prep' after commitment acceptance."
+        )
+    if consummation_date > rt.clock.today():
+        raise WorkflowError("Consummation cannot be recorded for a future date.")
     _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date))
     when = _at(rt, consummation_date)
     loan_ids: list[str] = []
     with transaction(rt.conn):
-        if status == "approved":
-            transition(rt, application_id, "closing_prep", by=by, reason="closing started")
         record_event(
             rt,
             application_id,
@@ -252,10 +253,6 @@ def _set_classification(rt: Runtime, loan_id: str, credit_request_id: str, class
             put(f"ybs_{flag}", current.details.get(flag) in (True, "true", "True"))
 
 
-def _snapshot_facts(rt: Runtime, entity: str, entity_id: str) -> dict[str, Any]:
-    return {name: fact.value for name, fact in sorted(rt.store.current(entity, entity_id).items())}
-
-
 def _snapshot_determinations(rt: Runtime, subjects: list[str]) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     for subject in dict.fromkeys(subjects):
@@ -270,6 +267,7 @@ def _snapshot_determinations(rt: Runtime, subjects: list[str]) -> list[dict[str,
                 continue
             found.append(
                 {
+                    "determination_id": item.determination_id,
                     "rule_id": item.rule_id,
                     "rule_version": item.rule_version,
                     "subject_id": item.subject_id,
@@ -289,11 +287,19 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
     credit_request_id, application_id = _application_of_loan(rt, loan_id)
     subjects = [application_id]
     requests = request_ids(rt, application_id)
+    fact_versions: dict[str, dict[str, dict[str, int]]] = {}
+
+    def snapshot_facts(entity: str, entity_id: str) -> dict[str, Any]:
+        facts = rt.store.current(entity, entity_id)
+        fact_versions.setdefault(entity, {})[entity_id] = {name: fact.fact_id for name, fact in facts.items()}
+        return {name: fact.value for name, fact in facts.items()}
+
     content: dict[str, Any] = {
         "loan_id": loan_id,
         "application_id": application_id,
         "credit_request_id": credit_request_id,
-        "application": _snapshot_facts(rt, "application", application_id),
+        "application": snapshot_facts("application", application_id),
+        "fact_versions": fact_versions,
         "parties": [],
         "credit_requests": [],
         "collateral": [],
@@ -309,15 +315,13 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
     ).fetchall():
         content["parties"].append(
             {
-                "application_party": _snapshot_facts(rt, "application_party", row["id"]) | {"id": row["id"]},
-                "party": _snapshot_facts(rt, "party", row["party_id"]) | {"id": row["party_id"]},
+                "application_party": snapshot_facts("application_party", row["id"]) | {"id": row["id"]},
+                "party": snapshot_facts("party", row["party_id"]) | {"id": row["party_id"]},
             }
         )
     for request_id in requests:
         subjects.append(request_id)
-        content["credit_requests"].append(
-            {"id": request_id, "facts": _snapshot_facts(rt, "credit_request", request_id)}
-        )
+        content["credit_requests"].append({"id": request_id, "facts": snapshot_facts("credit_request", request_id)})
         for pricing in rt.conn.execute(
             "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY id", (request_id,)
         ).fetchall():
@@ -325,7 +329,7 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
                 {
                     "id": pricing["id"],
                     "credit_request_id": request_id,
-                    "facts": _snapshot_facts(rt, "pricing_terms", pricing["id"]),
+                    "facts": snapshot_facts("pricing_terms", pricing["id"]),
                 }
             )
         content["terms"][request_id] = {stage: current_terms(rt, request_id, stage) for stage in STAGES}
@@ -334,24 +338,25 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
             content["collateral"].append(
                 {
                     "link_id": link["id"],
-                    "link": _snapshot_facts(rt, "collateral_link", link["id"]),
+                    "link": snapshot_facts("collateral_link", link["id"]),
                     "collateral_id": link["collateral_id"],
-                    "collateral": _snapshot_facts(rt, "collateral", link["collateral_id"]),
+                    "collateral": snapshot_facts("collateral", link["collateral_id"]),
                 }
             )
             for valuation in rt.conn.execute(
                 "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY id", (link["collateral_id"],)
             ).fetchall():
-                facts = _snapshot_facts(rt, "valuation", valuation["id"])
-                if facts.get("relied_on_for_decision") is True:
-                    content["valuations_relied_on"].append({"id": valuation["id"], "facts": facts})
+                if fact_value(rt, "valuation", valuation["id"], "relied_on_for_decision") is True:
+                    content["valuations_relied_on"].append(
+                        {"id": valuation["id"], "facts": snapshot_facts("valuation", valuation["id"])}
+                    )
     for decision in rt.conn.execute(
         "SELECT id FROM credit_decision WHERE application_id = ? ORDER BY id", (application_id,)
     ).fetchall():
-        facts = _snapshot_facts(rt, "credit_decision", decision["id"])
+        facts = snapshot_facts("credit_decision", decision["id"])
         content["ratings"].append({"decision_id": decision["id"], "risk_rating": facts.get("risk_rating")})
     content["determinations"] = _snapshot_determinations(rt, subjects)
-    content["loan"] = _snapshot_facts(rt, "loan", loan_id)
+    content["loan"] = snapshot_facts("loan", loan_id)
     return json.loads(json.dumps(content, sort_keys=True, default=_json_text))
 
 

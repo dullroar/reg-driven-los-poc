@@ -159,11 +159,11 @@ def record_executed_terms(call: Call) -> dict:
 )
 def consummate(call: Call) -> dict:
     """Result: `{"application_id", "status", "loan_ids"}`. 404 for an unknown application. 409 `gate_blocked` with
-    the blockers of G-05. 409 `workflow` when the application is not `approved` or `closing_prep`."""
+    the blockers of G-05. 409 `workflow` when the commitment was not accepted or the date is in the future."""
     application_id = call.path["application_id"]
     require_application(call, application_id)
     day = call.body["consummation_date"]
-    if status_of(call.rt, application_id) in ("approved", "closing_prep"):
+    if status_of(call.rt, application_id) == "closing_prep" and day <= call.rt.clock.today():
         result = check(call.rt, "G-05", application_id, consummation_date=day)
         if not result.passed:
             raise GateBlocked(result)

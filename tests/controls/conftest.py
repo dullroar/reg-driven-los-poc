@@ -13,6 +13,7 @@ import pytest
 import los.workflow.decision  # noqa: F401  (registers the delegation loader)
 from los.db.loader import load_seed
 from los.rules.engine import run_rules
+from los.services.decision import accept_commitment
 from los.workflow.closing import authorize_disbursement, consummate, record_executed_terms, release_disbursement
 from los.workflow.decision import record_decision
 from los.workflow.events import record_event
@@ -119,6 +120,7 @@ def fund_loan(rt, application_id: str, request_id: str, terms: dict) -> str:
     record_decision(rt, application_id, "approve", by="u-appr1", risk_rating=5, approved_terms={request_id: terms})
     record_executed_terms(rt, request_id, terms, by="u-closer")
     meet_the_closing_conditions(rt, application_id, request_id)
+    accept_commitment(rt, application_id, by="u-officer")
     loan_id = consummate(rt, application_id, by="u-closer", consummation_date=rt.clock.today())[0]
     disbursement_id = authorize_disbursement(
         rt, loan_id, terms["amount"], "Seller of the goods", by="u-fauth", payee_verification="call-back"

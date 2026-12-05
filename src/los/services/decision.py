@@ -29,13 +29,12 @@ from los.services.disclosures import recipients_of, record_receipt_of_notice
 from los.spec import implements
 from los.types import new_id
 from los.workflow import decision as workflow_decision
-from los.workflow.events import Event, record_event
+from los.workflow.events import Event, last_event, record_event
 from los.workflow.gates import check
 from los.workflow.states import status_of, transition
 from los.workflow.terms import record_terms
 
 NOTICE_OF_ACTION = "N-01"
-COUNTEROFFER = "counteroffer"
 COUNTEROFFER_NOTIFIED = "counteroffer_notified"
 COUNTEROFFER_ACCEPTED = "counteroffer_accepted"
 
@@ -203,7 +202,7 @@ def send_notice_of_action(
             sent_at=sent_at,
             event_details={"decision": decision.value, "decision_id": decision_id} if decision else None,
         )
-        if decision is not None and decision.value == COUNTEROFFER:
+        if rt.store.get("credit_decision", decision_id, "counteroffer_terms") is not None:
             record_event(
                 rt,
                 application_id,
@@ -235,16 +234,10 @@ def _counteroffer(rt: Runtime, application_id: str) -> tuple[str, dict[str, Any]
     status = status_of(rt, application_id)
     if status != "counter_offered":
         raise WorkflowError(f"The application is '{status}'. It has no open counteroffer.")
-    rows = rt.conn.execute("SELECT id FROM credit_decision WHERE application_id = ? ORDER BY id", (application_id,))
-    found = []
-    for row in rows.fetchall():
-        decision = rt.store.get("credit_decision", row["id"], "decision")
-        if decision is not None and decision.value == COUNTEROFFER:
-            decided = rt.store.get("credit_decision", row["id"], "decided_at")
-            found.append((str(decided.value) if decided else "", row["id"]))
-    if not found:
+    event = last_event(rt, application_id, "EV-10")
+    if event is None or event.payload.get("state") != "counter_offered" or not event.payload.get("decision_id"):
         raise WorkflowError("The application has no counteroffer decision.")
-    decision_id = max(found)[1]
+    decision_id = event.payload["decision_id"]
     terms = rt.store.get("credit_decision", decision_id, "counteroffer_terms")
     return decision_id, dict(terms.value) if terms is not None else {}
 
@@ -257,6 +250,12 @@ def accept_counteroffer(rt: Runtime, application_id: str, *, by: str, accepted_a
     moves to `approved`. A state other than `counter_offered` raises `WorkflowError`.
     """
     decision_id, offered = _counteroffer(rt, application_id)
+    when = accepted_at if accepted_at is not None else rt.clock.now()
+    if when.tzinfo is None or when.utcoffset() is None:
+        raise FactError("The counteroffer acceptance time needs a UTC offset.")
+    expires = rt.store.get("credit_decision", decision_id, "counteroffer_expires_at")
+    if expires is None or when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() > expires.value:
+        raise WorkflowError("The counteroffer has expired or has no expiry date.")
     request_ids = [
         row["id"]
         for row in rt.conn.execute(
@@ -282,7 +281,7 @@ def accept_counteroffer(rt: Runtime, application_id: str, *, by: str, accepted_a
             application_id,
             COUNTEROFFER_ACCEPTED,
             by=by,
-            occurred_at=accepted_at,
+            occurred_at=when,
             payload={"decision_id": decision_id},
         )
         transition(
