@@ -1,6 +1,6 @@
 ---
 id: g06a-check-catalog-tables
-status: pending
+status: done
 depends_on: [g01-spec-revision-2]
 touches:
   - scripts/check_catalog.py
@@ -8,9 +8,9 @@ touches:
   - tests/tools/test_check_scripts.py
 lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/dev.py test tests/test_check_catalog.py tests/test_catalog.py && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T02:21:59Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # `check_catalog.py` reads the table of 3.14 and ignores notes in the code sets
