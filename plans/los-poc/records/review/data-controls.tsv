@@ -1,0 +1,16 @@
+finding	verdict	action
+R1	confirmed	Replace the open quarter on rebuild and remove rows on documented exclusion. Test test_a_request_that_became_excluded_does_not_stay_in_the_quarter and test_documented_exclusion_removes_an_existing_register_row.
+R2	confirmed	Limit the register to applicant and borrower roles and to HMDA monitoring fields. Test test_hmda_does_not_export_reg_b_marital_status_or_a_non_applicant.
+R3	confirmed	Keep unresolved HPML unknown and fail row validation. Test test_indeterminate_hpml_keeps_the_register_row_unvalidated.
+R4	confirmed	Match an exact ID in the event evidence list. Test test_document_application_requires_an_exact_evidence_id.
+R5	confirmed	Start the large-business clock at notification of action and check both ends of the request window. Test test_large_business_period_does_not_start_with_an_incompleteness_notice and test_large_business_request_before_notification_does_not_extend_the_period.
+R6	confirmed	Keep action facts out of the general write service. Test test_application_action_facts_are_written_only_by_workflow.
+R7	confirmed	Check the approver against the actual users of the duty pair. Test test_existing_control_does_not_allow_its_approver_to_do_both_duties.
+R8	confirmed	Use the same collateral selection for the register and its lineage. Test test_register_lineage_uses_the_same_collateral_as_the_row.
+R9	confirmed	Use the same income inputs and calculation for the register and its lineage. Test test_register_income_lineage_uses_the_same_statement_and_rounding_as_the_row.
+R10	confirmed	Follow only determinations written before the consumer determination. Test test_lineage_does_not_follow_a_determination_written_later_at_the_same_time.
+R11	confirmed	Do not extend the prior parameter version beyond its original end date. Test test_approved_change_does_not_extend_an_expired_version.
+R12	confirmed	Hold a batch when a record or amount is unusable. Test test_a_batch_with_an_unusable_record_is_held.
+R13	confirmed	Validate the full supported length and require two numeric check digits. Test test_uli_accepts_both_loan_id_length_limits.
+R14	confirmed	Add the document type to the catalog. Test test_preprinted_waiver_is_a_catalog_code and test_waiver_refused_for_a_preprinted_form.
+R15	spec-issue	docs/spec/issues/f05-review-data-controls-report-lineage.md

@@ -302,3 +302,4 @@ document.document_type,title_evidence,Title evidence,,,8,3.10
 document.document_type,note,Note,,,9,3.10
 document.document_type,notice,Notice,,,10,3.10
 document.document_type,other,Other,,,11,3.10
+document.document_type,preprinted_waiver_form,Pre-printed waiver form,,,12,4

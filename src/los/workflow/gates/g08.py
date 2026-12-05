@@ -3,8 +3,8 @@
 Context: `quarter` (for example `2027Q1`). The gate is about a quarter, not one application, so the
 `application_id` argument is not used: pass an empty text.
 
-Blocker codes: `G08_QUARTER_INVALID`, `G08_ALREADY_LOCKED`, `G08_ROW_MISSING`, `G08_ROW_NOT_VALID`, and the
-determination codes for AR-08 of an application with a final action in the quarter.
+Blocker codes: `G08_QUARTER_INVALID`, `G08_ALREADY_LOCKED`, `G08_ROW_MISSING`, `G08_ROW_NOT_VALID`,
+`G08_ROW_STALE`, and the determination codes for AR-08 of an application with a final action in the quarter.
 
 The gate registers when this module is imported. `los.runtime.discover` imports it with all other modules.
 """
@@ -48,16 +48,15 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
     blockers: list[Blocker] = []
     if hmda.is_locked(rt, quarter):
         blockers.append(Blocker("G08_ALREADY_LOCKED", f"The quarter {quarter} is locked already.", "G-08"))
+    reportable = set()
     for _application_id, credit_request_id in _request_ids_with_final_action(rt, quarter):
         found = determination_blockers(rt, credit_request_id, ["AR-08"])
         blockers.extend(found)
         if found or determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) != hmda.REPORTABLE:
             continue
-        excluded = rt.conn.execute(
-            "SELECT 1 FROM hmda_exclusion WHERE credit_request_id = ?", (credit_request_id,)
-        ).fetchone()
-        if excluded:
+        if hmda.is_excluded(rt, credit_request_id):
             continue
+        reportable.add(credit_request_id)
         row = rt.conn.execute(
             "SELECT validated, problems FROM hmda_register_row WHERE credit_request_id = ? AND quarter = ?",
             (credit_request_id, quarter),
@@ -79,6 +78,12 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
                     "G-08",
                 )
             )
+    stored = rt.conn.execute(
+        "SELECT credit_request_id FROM hmda_register_row WHERE quarter = ? ORDER BY credit_request_id", (quarter,)
+    )
+    for row in stored:
+        if row["credit_request_id"] not in reportable:
+            blockers.append(Blocker("G08_ROW_STALE", "The register contains an obsolete row. Build it again.", "G-08"))
     return result_of(blockers)
 
 

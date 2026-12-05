@@ -70,6 +70,16 @@ def test_second_approval_is_refused(params):
         params.approve_change(change_id, "user-c")
 
 
+def test_approved_change_does_not_extend_an_expired_version(params, conn):
+    parameter = "prompt_decision_notice_days"
+    conn.execute("UPDATE parameter SET effective_to = '2027-03-31' WHERE parameter = ?", (parameter,))
+    change = params.propose_change(parameter, "25", date(2027, 5, 1), "user-a")
+    params.approve_change(change, "user-b")
+    assert params.get(parameter, date(2027, 3, 31))[0] == 30
+    assert params.get(parameter, date(2027, 4, 1)) is None
+    assert params.get(parameter, date(2027, 5, 1))[0] == 25
+
+
 def test_annual_table_value_is_read_by_name(params):
     value, version = params.get("conforming_limit.2027.baseline_1_unit", date(2027, 3, 1))
     assert value == Decimal("855400.00")

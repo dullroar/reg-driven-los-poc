@@ -39,8 +39,11 @@ def _total(records: Sequence[Mapping[str, Any]], amount_field: str) -> Decimal:
     total = Decimal(0)
     for index, record in enumerate(records, start=1):
         try:
-            total += Decimal(str(record[amount_field]))
-        except (KeyError, InvalidOperation):
+            amount = Decimal(str(record[amount_field]))
+            if not amount.is_finite():
+                raise InvalidOperation
+            total += amount
+        except (KeyError, TypeError, InvalidOperation):
             raise FactError(f"Record {index} has no valid amount in '{amount_field}'.") from None
     return total
 

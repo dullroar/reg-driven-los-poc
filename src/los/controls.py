@@ -63,12 +63,15 @@ def _check_pair_name(pair: str) -> None:
         raise ControlError(f"The duty pair '{pair}' is not known. The pairs are: {', '.join(DUTY_PAIRS)}.")
 
 
-def has_compensating_control(rt: Runtime, application_id: str, pair: str) -> bool:
-    """True when a compensating control row exists for the application and the pair."""
-    row = rt.conn.execute(
-        "SELECT 1 FROM compensating_control WHERE application_id = ? AND duty_pair = ?", (application_id, pair)
-    ).fetchone()
-    return row is not None
+def has_compensating_control(
+    rt: Runtime, application_id: str, pair: str, *, duty_users: set[str] | frozenset[str] = frozenset()
+) -> bool:
+    """True when an independent user approved a control for the application and pair."""
+    rows = rt.conn.execute(
+        "SELECT approved_by FROM compensating_control WHERE application_id = ? AND duty_pair = ?",
+        (application_id, pair),
+    )
+    return any(row["approved_by"] not in duty_users for row in rows)
 
 
 @implements("IC-2", "CD-2", "200")
@@ -78,7 +81,8 @@ def check_duty_pair(rt: Runtime, application_id: str, pair: str, first_users: It
     Raise `ControlError` unless a `compensating_control` row exists for the application and the pair.
     """
     _check_pair_name(pair)
-    if second_user in set(first_users) and not has_compensating_control(rt, application_id, pair):
+    users = set(first_users)
+    if second_user in users and not has_compensating_control(rt, application_id, pair, duty_users=users):
         raise ControlError(
             f"The user '{second_user}' did both duties of the pair '{pair}'. "
             "A compensating control, approved by another user, is needed first.",

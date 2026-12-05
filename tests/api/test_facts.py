@@ -88,6 +88,16 @@ def test_empty_text_means_no_change(api):
     assert api.get(PARTY, "u-officer").json()["facts"]["legal_name"]["value"] == "Rowan Meadowbrook"
 
 
+@pytest.mark.spec("WF-2")
+@pytest.mark.parametrize(("attribute", "value"), [("action_taken", "denied"), ("action_taken_date", "2027-04-01")])
+def test_application_action_facts_are_written_only_by_workflow(api, attribute, value):
+    path = "/entities/application/s01-app-1/facts"
+    before = api.get(path, "u-officer").json()["facts"].get(attribute)
+    body = {"values": {attribute: value}, "source": "system_derived", "change_reason": "test"}
+    assert api.post(path, body, "u-officer").status_code == 422
+    assert api.get(path, "u-officer").json()["facts"].get(attribute) == before
+
+
 def test_history_shows_two_versions_after_a_change(api):
     body = {"values": {"legal_name": "Second Name"}, "source": "document", "change_reason": "correction"}
     assert api.post(PARTY, body, "u-officer").status_code == 200

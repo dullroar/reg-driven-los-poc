@@ -122,6 +122,12 @@ def test_uli_has_two_check_digits_that_verify():
 
 
 @pytest.mark.spec("105")
+@pytest.mark.parametrize("length", [1, 23])
+def test_uli_accepts_both_loan_id_length_limits(length):
+    assert hmda.check_uli(hmda.uli(LEI, "A" * length))
+
+
+@pytest.mark.spec("105")
 def test_uli_check_digits_catch_a_change():
     value = hmda.uli(LEI, "LOAN123")
     changed = value[:25] + ("4" if value[25] != "4" else "5") + value[26:]
@@ -178,6 +184,25 @@ def test_rate_spread_is_empty_when_the_loan_is_not_an_hpml(hrt):
     assert hmda.validate_row(row) == []
 
 
+@pytest.mark.spec("DT-1", "G-08")
+def test_indeterminate_hpml_keeps_the_register_row_unvalidated(hrt):
+    _determine(hrt, "AR-05", CR, "indeterminate")
+    row = hmda.build_quarter(hrt, QUARTER, by="u-compliance", user_roles=COMPLIANCE)[0]
+    assert row["hpml"] is None
+    assert [b.code for b in check(hrt, "G-08", "", quarter=QUARTER).blockers] == ["G08_ROW_NOT_VALID"]
+
+
+@pytest.mark.spec("108", "123", "MI-2")
+def test_hmda_does_not_export_reg_b_marital_status_or_a_non_applicant(hrt):
+    _row(hrt, "party", "P2")
+    _row(hrt, "application_party", "AP2", application_id=APP, party_id="P2")
+    _fact(hrt, "application_party", "AP2", "role", "authorized_signer")
+    monitoring.record(hrt, APP, PARTY, {"marital_status": "married"}, by="u-compliance", user_roles=COMPLIANCE)
+    monitoring.record(hrt, APP, "P2", {"sex": "male"}, by="u-compliance", user_roles=COMPLIANCE)
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    assert row["monitoring"] == {PARTY: {"sex": "female"}}
+
+
 @pytest.mark.spec("080")
 def test_validate_row_names_each_missing_field(hrt):
     row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
@@ -219,6 +244,24 @@ def test_underwriter_cannot_build_a_row_with_monitoring_information(hrt):
 def test_g08_is_registered():
     assert "G-08" in GATES
     assert g08_module.register_lock_gate is GATES["G-08"]
+
+
+@pytest.mark.spec("080", "G-08")
+def test_a_request_that_became_excluded_does_not_stay_in_the_quarter(hrt):
+    assert len(hmda.build_quarter(hrt, QUARTER, by="u-compliance", user_roles=COMPLIANCE)) == 1
+    _determine(hrt, "AR-08", CR, "excluded", exclusion_reason="under_minimum_amount")
+    assert [b.code for b in check(hrt, "G-08", "", quarter=QUARTER).blockers] == ["G08_ROW_STALE"]
+    assert hmda.build_quarter(hrt, QUARTER, by="u-compliance", user_roles=COMPLIANCE) == []
+    assert hrt.conn.execute("SELECT count(*) FROM hmda_register_row").fetchone()[0] == 0
+    assert check(hrt, "G-08", "", quarter=QUARTER).passed
+
+
+@pytest.mark.spec("080", "G-08")
+def test_documented_exclusion_removes_an_existing_register_row(hrt):
+    hmda.build_quarter(hrt, QUARTER, by="u-compliance", user_roles=COMPLIANCE)
+    hmda.document_exclusion(hrt, CR, "Not a covered loan.", by="u-compliance")
+    g08_module.lock_quarter(hrt, QUARTER, by="u-compliance")
+    assert hrt.conn.execute("SELECT count(*) FROM hmda_register_row").fetchone()[0] == 0
 
 
 @pytest.mark.spec("G-08", "080")
@@ -343,6 +386,7 @@ def test_lineage_follows_the_earlier_determinations_to_any_depth(hrt):
     occupancy_id = _fact_id(hrt, "collateral", COL, "occupancy")
     _determine(hrt, "AR-01", CR, "consumer", facts_read={f"collateral:{COL}:occupancy": occupancy_id})
     _determine(hrt, "AR-03", CR, "covered", outcomes_read={f"AR-01:{CR}": "consumer"})
+    _determine(hrt, "AR-05", CR, "hpml", outcomes_read={f"AR-03:{CR}": "covered"})
     top = determinations.current(hrt.conn, "AR-05", CR)
     tree = lineage.lineage(hrt, top.determination_id)
     assert [e.determination.rule_id for e in tree.earlier] == ["AR-03"]
@@ -381,7 +425,48 @@ def test_lineage_of_register_facts_and_a_ybs_flag(hrt):
         lineage.lineage_of_report_value(hrt, "other", "x", "y")
 
 
+@pytest.mark.spec("IC-4")
+def test_register_lineage_uses_the_same_collateral_as_the_row(hrt):
+    _row(hrt, "collateral", "COL0")
+    _row(hrt, "collateral_link", "CL0", credit_request_id=CR, collateral_id="COL0")
+    _fact(hrt, "collateral", "COL0", "census_tract", "00000000000")
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    found = lineage.lineage_of_report_value(hrt, "hmda", CR, "census_tract")
+    assert found.value == row["census_tract"]
+    assert found.fact.key == f"collateral:{COL}:census_tract"
+
+
+@pytest.mark.spec("IC-4")
+def test_register_income_lineage_uses_the_same_statement_and_rounding_as_the_row(hrt):
+    _fact(hrt, "financial_statement", STATEMENT, "period_end", date(2026, 12, 31))
+    _row(hrt, "financial_statement", "FS9", party_id=PARTY)
+    _fact(hrt, "financial_statement", "FS9", "period_end", date(2025, 12, 31))
+    _fact(hrt, "financial_statement", "FS9", "income_relied_on", Decimal("1.00"))
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    found = lineage.lineage_of_report_value(hrt, "hmda", CR, "income_thousands")
+    assert found.fact.key == f"financial_statement:{STATEMENT}:income_relied_on"
+    assert found.value == row["income_thousands"] == "86"
+
+
+@pytest.mark.spec("IC-4")
+def test_lineage_does_not_follow_a_determination_written_later_at_the_same_time(hrt):
+    top = determinations.current(hrt.conn, "AR-05", CR)
+    original = determinations.current(hrt.conn, "AR-03", CR)
+    _determine(hrt, "AR-03", CR, "exempt")
+    assert (
+        lineage.lineage(hrt, top.determination_id).earlier[0].determination.determination_id
+        == original.determination_id
+    )
+
+
 # -- the interface batches ------------------------------------------------------------------------
+
+
+@pytest.mark.spec("IC-5")
+@pytest.mark.parametrize("record", [None, {"amount": "NaN"}, {"amount": "Infinity"}])
+def test_a_batch_with_an_unusable_record_is_held(hrt, record):
+    batch = interfaces.build_batch(hrt, "test", [{"amount": "1.00"}], "amount")
+    assert interfaces.receive_batch(hrt, batch.batch_id, [record]).status == "held"
 
 
 def _records(count):

@@ -164,8 +164,8 @@ class Params:
     def approve_change(self, change_id: str, approved_by: str) -> int:
         """Approve a change. Return the ID of the new version.
 
-        The approver must be another user than the proposer. The old version ends the day before the new
-        one starts. No row is deleted; only `effective_to` of the old version and `status` of the change change.
+        The approver must be another user than the proposer. The old version ends no later than the day before
+        the new one starts. No version is deleted.
         """
         change = self.conn.execute("SELECT * FROM parameter_change WHERE change_id = ?", (change_id,)).fetchone()
         if change is None:
@@ -189,10 +189,11 @@ class Params:
                     "the change must start after the latest version of the parameter", spec_ids=("IC-7",)
                 )
             before = (date.fromisoformat(start) - timedelta(days=1)).isoformat()
-            self.conn.execute(
-                "UPDATE parameter SET effective_to = ? WHERE parameter_version_id = ?",
-                (before, old["parameter_version_id"]),
-            )
+            if old["effective_to"] is None or old["effective_to"] > before:
+                self.conn.execute(
+                    "UPDATE parameter SET effective_to = ? WHERE parameter_version_id = ?",
+                    (before, old["parameter_version_id"]),
+                )
             now = self.clock.now().isoformat()
             cursor = self.conn.execute(
                 "INSERT INTO parameter (parameter, scope, value, type, unit, effective_from, effective_to, mark,"

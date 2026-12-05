@@ -33,11 +33,7 @@ def determine(api, rule_id, outcome, facts_read=None, **details) -> int:
 
 
 def take_action(api):
-    response = api.post(
-        "/entities/application/s01-app-1/facts",
-        {"values": {"action_taken": "originated", "action_taken_date": "2027-02-28"}, "source": "document"},
-        OFFICER,
-    )
+    response = api.post("/applications/s01-app-1/withdraw", {}, OFFICER)
     assert response.status_code == 200, response.text
 
 
@@ -89,7 +85,7 @@ def test_exclusion_then_lock_then_locked_quarter(api):
     assert locked.json() == {"ok": True, "quarter": "2027Q1", "locked": True}
     again = api.get("/reports/hmda/2027Q1", COMPLIANCE).json()
     assert again["locked"] is True
-    assert len(again["rows"]) == 1
+    assert again["rows"] == []
     second = api.post("/reports/hmda/2027Q1/lock", {}, COMPLIANCE)
     assert second.status_code == 409
     assert second.json()["error"]["code"] == "gate_blocked"
