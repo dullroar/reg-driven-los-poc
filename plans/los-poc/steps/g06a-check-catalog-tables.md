@@ -1,6 +1,6 @@
 ---
 id: g06a-check-catalog-tables
-status: pending
+status: done
 depends_on: [g01-spec-revision-2]
 touches:
   - scripts/check_catalog.py
@@ -10,7 +10,7 @@ lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/dev.py test tests/test_check_catalog.py tests/test_catalog.py && python3 scripts/dev.py check
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "Gate passed on 2026-12-04: check_catalog.py reports 0 problems; test_check_catalog.py, test_catalog.py and dev.py check pass (1804 tests). Counts before to after: names 260 to 299, IDs 136 to 149, codes 140 to 139. Helper valid_catalog in tests/tools/test_check_scripts.py now writes each spec pair under its own entity."
 ---
 
 # `check_catalog.py` reads the table of 3.14 and ignores notes in the code sets

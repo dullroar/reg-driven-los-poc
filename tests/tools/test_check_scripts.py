@@ -44,10 +44,15 @@ def valid_catalog(module, root: Path) -> dict:
     names, reqs = module.spec_names(text)
     reference = root / "data" / "reference"
     entities = [[name, "", "3", "N", name] for name in module.ENTITIES]
-    attributes = [["party", name, "Text", "", "M", "", section, name, ""] for name, section in names.items()]
+    placed = {(entity, name) for entity, name, _ in module.spec_pairs(text)}
+    known = {row[0] for row in entities}
+    placed = {(entity if entity in known else "party", name) for entity, name in placed}
+    placed |= {("party", name) for name in names if name not in {attribute for _, attribute in placed}}
+    placed |= {(entity, name) for entity, wanted in module.CHILD_ATTRIBUTES.items() for name in wanted.split()}
+    attributes = [
+        [entity, name, "Text", "", "M", "", names.get(name, "3"), name, ""] for entity, name in sorted(placed)
+    ]
     attributes[0][5] = " ".join(sorted(reqs))
-    for entity, wanted in module.CHILD_ATTRIBUTES.items():
-        attributes += [[entity, name, "Text", "", "M", "", "3", name, ""] for name in wanted.split()]
     codes = {**{k: v.split() for k, v in module.FIXED_CODES.items()}, **module.spec_codes(text)}
     code_rows = [
         [name, code, code, "", "", str(i), "4"] for name, values in codes.items() for i, code in enumerate(values)
