@@ -5,6 +5,7 @@ depends_on: [g01-spec-revision-2]
 touches:
   - scripts/check_catalog.py
   - tests/test_check_catalog.py
+  - tests/tools/test_check_scripts.py
 lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/dev.py test tests/test_check_catalog.py tests/test_catalog.py && python3 scripts/dev.py check
 claimed_by: ""
@@ -42,4 +43,4 @@ Set `status: done`. Fill `evidence` with the gate command, the result and the da
 
 ## Resume notes
 
-(none)
+Reopened by the orchestrator on 2026-12-04. Your diagnosis was right, and your counts match what the step asks (names 260 to 299, IDs 136 to 149, codes 140 to 139). `tests/tools/test_check_scripts.py` is now in `touches`. Allowed change there: only the helper `valid_catalog`, so that it writes each pair of `spec_pairs(text)` under its own entity (and uses the entities that already exist). Do not change the assertions of the three tests, and keep the pair check. Your work is on the tag `keep/g06a-check-catalog-tables`. Restore it: `git checkout keep/g06a-check-catalog-tables -- scripts/check_catalog.py tests/test_check_catalog.py`, then fix the helper and run the gate.
