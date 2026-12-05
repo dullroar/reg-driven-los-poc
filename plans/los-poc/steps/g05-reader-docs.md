@@ -1,7 +1,7 @@
 ---
 id: g05-reader-docs
-status: blocked
-depends_on: [g04-walkthrough, d04-web-compliance-panels, d05-web-decision-closing, d06-web-admin, h09-headless-scenario]
+status: pending
+depends_on: [g04-walkthrough, d04-web-compliance-panels, d05-web-decision-closing, d06-web-admin, h09-headless-scenario, g05a-load-discover]
 touches:
   - README.md
   - docs/README.md
@@ -57,4 +57,4 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-(none)
+Reopened by the orchestrator on 2026-12-04. Both of your findings were right. (1) The orchestrator changed the fence of the two indented excerpts (`01-fact-pattern.md` and `06-restricted-data.md`) to `text` on the plan branch; the format check and `check_docs.py walkthrough` pass. (2) Step `g05a-load-discover` fixed `los load`: it now runs the discovery, so `event_type`, `delegation` and APOR have rows. Remove the "Known problem" paragraph from `README.md` and any note about it in the other pages. Your work is on the tag `keep/g05-reader-docs`. Restore it: `git checkout keep/g05-reader-docs -- README.md docs` (then `git checkout HEAD -- docs/walkthrough docs/spec` so that only paths in `touches` change), then run the gate.

@@ -104,7 +104,8 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `g02-gist-sync-2` | Operator: copy the final specification to the public gist | g01, c21 | operator |
 | `g03-wave-docs` | Get batch drafts of the walkthrough pages | g01 | script |
 | `g04-walkthrough` | Write the walkthrough: from a regulation to working code, in seven pages | g03 | script, then agent |
-| `g05-reader-docs` | Write the reader documents: README, architecture, how to extend, demonstration script, document index | g04, d04, d05, d06, h09 | agent |
+| `g05a-load-discover` | Make `los load` run the plug-in discovery, so the event types and delegations load | a06b | agent |
+| `g05-reader-docs` | Write the reader documents: README, architecture, how to extend, demonstration script, document index | g04, d04, d05, d06, h09, g05a | agent |
 | `g06-ci` | Add the specification checks to continuous integration | e08 | agent |
 | `g07-verify` | Verify the whole product and write the verification record | g02, g05, g06, c21 | agent |
 | `g08-audit` | Operator: read the product, run the demonstration, approve | g07 | operator |
