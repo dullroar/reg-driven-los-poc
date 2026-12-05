@@ -35,6 +35,11 @@ def test_real_catalog_loads():
     assert {a.attribute for a in catalog.attributes("address")} >= {"address_type", "line1", "county_fips"}
 
 
+@pytest.mark.spec("DL-R3")
+def test_preprinted_waiver_is_a_catalog_code(catalog):
+    assert catalog.has_code("document.document_type", "preprinted_waiver_form")
+
+
 def test_real_catalog_codes():
     catalog = load_catalog(REAL)
     assert catalog.has_code("Tri", "Unknown")

@@ -50,7 +50,12 @@ Area: catalog, facts, parameters, monitoring, controls, reports, retention. A re
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Give the count of findings by verdict.
+- 2026-12-04. `python3 scripts/check_review.py data-controls && python3 scripts/dev.py check` passed. Review, lint and format checks passed. All 1,783 tests passed. The HTTP tests required a run outside the sandbox.
+- The batch had no draft. Direct review confirmed 14 findings, rejected none and opened one specification issue. The 20 selected regression cases gave 17 failures and 3 passes on the original commit. All 20 passed after the repairs.
+- G-08 blocks an obsolete register row with `G08_ROW_STALE`. Rebuild the open quarter to remove obsolete rows. A documented exclusion removes the row from open quarters.
+- The open register lineage query returns all income input versions in `ValueLineage.facts`. It does not prove the source of a locked register value. See `f05-review-data-controls-report-lineage` for revision 2.
+- The pre-printed waiver type is now in the catalog. The rule that refuses this type is unchanged.
+- The separate context check still reports the pre-existing plan graph overlap among f05, f06 and f07. The separate catalog and issue checks still report the existing section 3.14 parser mismatches and the malformed e02 issue. The graph fields, the parser and the e02 issue were not changed.
 
 ## Resume notes
 

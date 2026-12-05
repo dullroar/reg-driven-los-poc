@@ -137,3 +137,17 @@ def test_a_compensating_control_needs_a_third_user(crt):
                 second_user="u-appr1",
             )
     assert crt.conn.execute("SELECT count(*) FROM compensating_control").fetchone()[0] == 0
+
+
+def test_existing_control_does_not_allow_its_approver_to_do_both_duties(crt):
+    record_compensating_control(
+        crt,
+        OPERATING_APP,
+        ENTER_FACTS_VS_APPROVE,
+        reason="Independent review.",
+        approved_by="u-appr2",
+        first_users={"u-appr1"},
+        second_user="u-appr1",
+    )
+    with pytest.raises(ControlError, match="compensating control"):
+        check_duty_pair(crt, OPERATING_APP, ENTER_FACTS_VS_APPROVE, {"u-appr2"}, "u-appr2")

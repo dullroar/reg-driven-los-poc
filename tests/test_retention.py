@@ -105,6 +105,21 @@ def test_regime_c_request_after_60_days_does_not_count(rt):
 
 
 @pytest.mark.spec("RR-1")
+def test_large_business_period_does_not_start_with_an_incompleteness_notice(rt):
+    make(rt, "regime_c")
+    record_event(rt, APP, "notice_of_incompleteness_sent", by="u1", occurred_at=at(2027, 3, 2))
+    assert disposal_date(rt, record("ecoa_business_large")) is None
+
+
+@pytest.mark.spec("RR-1")
+def test_large_business_request_before_notification_does_not_extend_the_period(rt):
+    make(rt, "regime_c")
+    record_event(rt, APP, "retention_requested", by="u1", occurred_at=at(2027, 3, 2))
+    notify(rt, at(2027, 3, 8))
+    assert disposal_date(rt, record("ecoa_business_large")) == date(2027, 5, 7)
+
+
+@pytest.mark.spec("RR-1")
 def test_the_longest_period_wins(rt):
     make(rt, "regime_a")
     notify(rt, at(2027, 3, 8))
@@ -161,6 +176,18 @@ def test_a_denied_application_inside_the_review_window_is_not_in_the_report(rt):
     # The 60 days end on 2027-05-07. The review window (30 days) ends on 2027-04-07, before that date.
     assert disposal_report(rt, date(2027, 5, 6)) == []
     assert [i.record_id for i in disposal_report(rt, date(2027, 5, 7))] == ["D1"]
+
+
+@pytest.mark.spec("RR-1")
+def test_document_application_requires_an_exact_evidence_id(rt):
+    make(rt)
+    for document_id in ("D_1", "DX1"):
+        rt.conn.execute("INSERT INTO document (id, created_at, created_by) VALUES (?, ?, 'u1')", (document_id, NOW))
+        set_fact(rt, "document", document_id, "document_type", "application_form")
+    record_event(rt, APP, "EV-04", by="u1", occurred_at=at(2027, 3, 2), evidence=["DX1"])
+    notify(rt, at(2027, 3, 8))
+    set_retention_class(rt, "D_1")
+    assert disposal_report(rt, date(2030, 1, 1)) == []
 
 
 @pytest.mark.spec("RR-2")

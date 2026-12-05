@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from los.errors import FactError
+from los.reports import hmda
 from los.rules import determinations
 from los.rules.determinations import Determination
 from los.runtime import Runtime
@@ -72,6 +73,7 @@ class ValueLineage:
     value: Any
     lineage: Lineage | None
     fact: FactSource | None
+    facts: tuple[FactSource, ...] = ()
 
 
 def _source_of(row: sqlite3.Row) -> FactSource:
@@ -113,7 +115,12 @@ def _build(rt: Runtime, found: Determination, seen: frozenset[int]) -> Lineage:
     earlier: list[Lineage] = []
     for key in sorted(found.outcomes_read):
         rule_id, _, subject_id = key.partition(":")
-        before = determination_at(rt, rule_id, subject_id, found.evaluated_at)
+        row = rt.conn.execute(
+            "SELECT * FROM determination WHERE rule_id = ? AND subject_id = ? AND determination_id < ?"
+            " ORDER BY determination_id DESC LIMIT 1",
+            (rule_id, subject_id, found.determination_id),
+        ).fetchone()
+        before = determinations._from_row(row) if row else None  # noqa: SLF001
         if before is not None and before.determination_id not in seen:
             earlier.append(_build(rt, before, seen | {before.determination_id}))
     return Lineage(found, tuple(facts), tuple(parameters), tuple(earlier))
@@ -174,17 +181,15 @@ def _hmda_value(rt: Runtime, credit_request_id: str, field: str) -> ValueLineage
     owner = rt.conn.execute("SELECT application_id FROM credit_request WHERE id = ?", (credit_request_id,)).fetchone()
     if owner is None:
         raise FactError(f"The credit request '{credit_request_id}' does not exist.")
-    link = rt.conn.execute(
-        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
-    ).fetchone()
+    link = hmda.chosen_link(rt, credit_request_id)
     pricing = rt.conn.execute(
         "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY rowid DESC", (credit_request_id,)
     ).fetchall()
     ids = {
         "application": owner["application_id"],
         "request": credit_request_id,
-        "link": link["id"] if link else "",
-        "collateral": link["collateral_id"] if link else "",
+        "link": link[0] if link else "",
+        "collateral": link[1] if link else "",
     }
     found_fact = None
     if field in _HMDA_FACTS:
@@ -203,13 +208,12 @@ def _hmda_value(rt: Runtime, credit_request_id: str, field: str) -> ValueLineage
         if found is not None:
             found_lineage = lineage(rt, found.determination_id)
     if field == "income_thousands":
-        statements = rt.conn.execute(
-            "SELECT s.id FROM financial_statement s JOIN application_party a ON a.party_id = s.party_id"
-            " WHERE a.application_id = ? ORDER BY s.id DESC",
-            (owner["application_id"],),
-        ).fetchall()
-        for statement in statements:
-            found_fact = found_fact or _current_fact(rt, "financial_statement", statement["id"], "income_relied_on")
+        inputs = hmda.income_inputs(rt, hmda.applicant_ids(rt, owner["application_id"]))
+        sources = tuple(source for fact in inputs if (source := _fact_version(rt, str(fact.fact_id))) is not None)
+        if sources:
+            return ValueLineage(
+                "hmda", credit_request_id, field, hmda.income_thousands(inputs), None, sources[0], sources
+            )
     if found_fact is None and found_lineage is None:
         raise FactError(f"The register field '{field}' has no fact or determination behind it.")
     return ValueLineage(

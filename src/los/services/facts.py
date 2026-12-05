@@ -21,6 +21,7 @@ from los.types import UNKNOWN, new_id
 from los.workflow.events import TRID_ELEMENT_EVENT, events_of, record_trid_element
 
 DEFAULT_VERIFICATION = "stated"
+WORKFLOW_ACTION_FACTS = frozenset({"action_taken", "action_taken_date"})
 
 # (entity, attribute) -> TRID element (Regulation Z 1026.2(a)(3)(ii)). An income figure comes from several attributes.
 TRID_SOURCES: dict[tuple[str, str], str] = {
@@ -124,6 +125,8 @@ def record_facts(
     on file, the function records EV-02 for the element (once for each application); the sixth element gives EV-03.
     """
     facts: list[Fact] = []
+    if entity == "application" and not WORKFLOW_ACTION_FACTS.isdisjoint(values):
+        raise FactError("Only the application workflow sets the action taken and its date.", spec_ids=("WF-2",))
     with transaction(rt.conn):
         for attribute, value in values.items():
             facts.append(

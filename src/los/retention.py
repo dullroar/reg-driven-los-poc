@@ -41,7 +41,6 @@ INCOMPLETE_NOTICE = "notice_of_incompleteness_sent"
 CONSUMMATION = "EV-16"
 LARGE_BUSINESS_REQUEST_MONTHS = 12
 REVIEW_WINDOW_DAYS = REVIEW_REQUEST_DAYS
-REQUEST_WINDOW_DAYS = 60
 REVIEW_STATES = ("denied", "under_review")
 OPEN_REVIEW_RULES = ("DL-20", "DL-21")
 TRID_RULES = frozenset({"DL-01", "DL-02", "DL-04", "DL-05", "DL-06", "DL-07a", "DL-07b"})
@@ -197,16 +196,17 @@ def _is_open(rt: Runtime, application_id: str, opened: str, closed: str) -> bool
     return bool(both) and both[-1].event_type == opened
 
 
+def _action_notification_day(rt: Runtime, application_id: str) -> date | None:
+    action = _last_of(events_of(rt, application_id, NOTICE_ACTION))
+    return None if action is None else parse_day(action.payload.get("received_at")) or event_day(action)
+
+
 def _notification_day(rt: Runtime, application_id: str) -> date | None:
     """Date of notification of action or of incompleteness: the latest of the two."""
-    days: list[date] = []
-    action = _last_of(events_of(rt, application_id, NOTICE_ACTION))
-    if action is not None:
-        days.append(parse_day(action.payload.get("received_at")) or event_day(action))
+    action = _action_notification_day(rt, application_id)
     incomplete = _last_of(events_of(rt, application_id, INCOMPLETE_NOTICE))
-    if incomplete is not None:
-        days.append(event_day(incomplete))
-    return max(days) if days else None
+    days = [day for day in (action, event_day(incomplete) if incomplete else None) if day is not None]
+    return max(days, default=None)
 
 
 def _event_day_of(rt: Runtime, application_id: str, event_type: str) -> date | None:
@@ -253,6 +253,8 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
     anchor: date | None
     if rule.runs_from == "notification":
         anchor = _notification_day(rt, application_id)
+    elif rule.runs_from == "action_notification":
+        anchor = _action_notification_day(rt, application_id)
     elif rule.runs_from == "consummation":
         anchor = _event_day_of(rt, application_id, CONSUMMATION)
     elif rule.runs_from == "later_of_consummation_or_due":
@@ -284,7 +286,7 @@ def _large_business_date(rt: Runtime, rule: Rule, application_id: str, anchor: d
     """Regime C: 60 days, or 12 months when the applicant asks in writing inside the 60 days."""
     end = add_days(anchor, int(rule.period_value), CD, rt.calendars)
     for request in events_of(rt, application_id, "retention_requested"):
-        if event_day(request) <= add_days(anchor, REQUEST_WINDOW_DAYS, CD, rt.calendars):
+        if anchor <= event_day(request) <= end:
             return add_months(anchor, LARGE_BUSINESS_REQUEST_MONTHS)
     return end
 
@@ -360,8 +362,10 @@ def disposal_date(rt: Runtime, record: Record) -> date | None:
 
 def _application_of_document(rt: Runtime, document_id: str) -> str | None:
     row = rt.conn.execute(
-        "SELECT application_id FROM event WHERE evidence_document_ids LIKE ? ORDER BY event_id LIMIT 1",
-        (f'%"{document_id}"%',),
+        "SELECT application_id FROM event"
+        " WHERE EXISTS (SELECT 1 FROM json_each(event.evidence_document_ids) WHERE value = ?)"
+        " ORDER BY event_id LIMIT 1",
+        (document_id,),
     ).fetchone()
     return None if row is None else row["application_id"]
 
