@@ -2,8 +2,12 @@
 id: f06-review-notices-web-territory-recipient
 spec_ids: [N-11, AR-12]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Section 4: new party role `territory_notice_institution`, with who identifies and who verifies the list (staff identify, a compliance user verifies).
+
 
 ## What the specification says
 

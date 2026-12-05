@@ -2,8 +2,12 @@
 id: f03-review-deadlines-completion-evidence
 spec_ids: [DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31, DL-32]
 kind: gap
-status: open
+status: deferred
 ---
+## Resolution
+
+Deferred (revision 2). Section 7.2 states the reading: no completion is inferred, and a clock with no stop evidence stays open. It also states that each clock needs a completion event and an act. Who defines the events: the operator, with the institution, in a later revision. The code follow-up is in `g01-spec-revision-2-code-followups.md`.
+
 
 ## What the specification says
 

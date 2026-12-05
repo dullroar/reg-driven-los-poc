@@ -2,8 +2,12 @@
 id: f02-review-rules-fca-shared-farm-income
 spec_ids: [AR-14, 097]
 kind: unclear
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). AR-14 has a reading: the rule sums the recorded shares and does not deduct shared receipts. Counting them once needs a source operation ID on each income line.
+
 
 ## What the specification says
 

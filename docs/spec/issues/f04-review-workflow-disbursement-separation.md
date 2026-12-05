@@ -2,8 +2,12 @@
 id: f04-review-workflow-disbursement-separation
 spec_ids: [G-06, IC-2, "203"]
 kind: contradiction
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2) as proposed. Section 10, IC-2: a compensating control never lets one user authorize and release the same disbursement. Section 7.3 repeats it for G-06.
+
 
 ## What the specification says
 

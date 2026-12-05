@@ -2,6 +2,29 @@
 
 Newest first. Each line names the issue files (in `issues/`) that caused the change.
 
+## Revision 2 (2026-12-04)
+
+No ID was added, removed or renumbered.
+
+- New section "Proven by a reference implementation" near the top: this repository, what it defers, and that the Part III answers are working assumptions.
+- 6.2 and 7.2: the send of EV-11 stops DL-08, not EV-10. (f03-review-deadlines-action-notice)
+- 7.2: DL-19 counts from receipt only; the fallback to the send day is removed. (f03-review-deadlines-review-receipt)
+- 7.2: readings for DL-20, DL-21, DL-23 and the evaluator list receipt. (f03-review-deadlines-review-events)
+- 7.2: the settlement event date of DL-07b. (f03-review-deadlines-settlement-event)
+- 7.2: the evidence that rules out shopping for DL-03. (f03-review-deadlines-shopping-evidence)
+- 7.2: clocks with no stop evidence stay open. (f03-review-deadlines-completion-evidence)
+- 7.2: the event that proves communication of the approval for DL-30. (f01-review-rules-consumer-risk-pricing-gate)
+- 7.3: G-03 for a denial; DL-30 in G-05; G-06 and IC-2. (f04-review-workflow-denial-gate, f01-review-rules-consumer-risk-pricing-gate, f04-review-workflow-disbursement-separation)
+- New 7.4: roles of the acts. (f03-review-deadlines-condition-roles, f07-review-api-act-roles)
+- 4: party role `territory_notice_institution`; `similar_entity_participation` is not granted. (f06-review-notices-web-territory-recipient, f02-review-rules-fca-similar-entity)
+- 5: readings for AR-09, AR-10, AR-12, AR-14, AR-16, AR-17 and AR-18. (f01-review-rules-consumer-eir-shared-costs, f02-review-rules-fca-similar-entity, f02-review-rules-fca-financed-location, e01-seed-consumer-ar14-consumer-loan, f02-review-rules-fca-shared-farm-income, f02-review-rules-fca-flood-building-data, f01-review-rules-consumer-report-use)
+- 10: IC-1 known history; IC-2 compensating control; IC-4 locked rows. (e07-controls-seed-decision-has-no-delegation, f04-review-workflow-disbursement-separation, f05-review-data-controls-report-lineage)
+- 11: AT-14 Given. (e05-acceptance-fca-at14-business-exemption)
+- Scope limitations: requirements out of scope for a first release. (e08-traceability-call-report-and-reconciliation-out-of-scope, e08-traceability-cecl-fatca-hvcre-out-of-scope, e08-traceability-hmda-and-origination-fields-out-of-scope)
+- Rejected, no change: the loader fault, already fixed in code. (e02-seed-agricultural-loader-rejects-expected-csv)
+
+Follow-ups for code are in `issues/g01-spec-revision-2-code-followups.md`. Issues that c20 deferred: the code now skips `expected.csv`; the other c20 follow-ups are not part of this revision.
+
 ## Revision 1 (2026-12-04)
 
 No ID was added, removed or renumbered.

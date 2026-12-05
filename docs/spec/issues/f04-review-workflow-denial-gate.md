@@ -2,8 +2,12 @@
 id: f04-review-workflow-denial-gate
 spec_ids: [G-03, CD-1, CD-2, IC-1]
 kind: unclear
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Section 7.3, "G-03 for a denial": it lists the conditions for every decision and the conditions only for an offer, and says how an authorized denial is recorded. The code already builds this path.
+
 
 ## What the specification says
 

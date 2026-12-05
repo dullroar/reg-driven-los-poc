@@ -2,8 +2,12 @@
 id: f03-review-deadlines-action-notice
 spec_ids: [DL-08, EV-10, EV-11]
 kind: contradiction
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2) as proposed. Section 6.2: EV-10 no longer stops DL-08; the send of EV-11 does. Section 7.2 has the reading. The code already builds it.
+
 
 ## What the specification says
 

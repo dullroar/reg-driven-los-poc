@@ -1,9 +1,17 @@
 ---
 id: e02-seed-agricultural-loader-rejects-expected-csv
-spec_ids: []
+spec_ids: ["§ 12"]
 kind: unclear
-status: open
+status: rejected
 ---
+## Resolution
+
+Rejected (revision 2). This issue is about code, not about the specification. The specification is right and needs no change. The loader now skips `expected.csv` (`EXPECTED_FILE` in `src/los/db/loader.py`), so the fault is fixed.
+
+## What the specification says
+
+The specification names no seed file layout. The plan says the layout below.
+
 ## What the plan says
 
 A scenario folder holds one CSV file for each entity, a `README.md` and `expected.csv`.

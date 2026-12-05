@@ -2,8 +2,12 @@
 id: f03-review-deadlines-review-receipt
 spec_ids: [DL-19, EV-11, EV-13]
 kind: contradiction
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2) as proposed. Section 7.2, "Clock of DL-19": the fallback to the send day is removed. A receipt event carries its date and basis. The code already builds the restrictive reading.
+
 
 ## What the specification says
 

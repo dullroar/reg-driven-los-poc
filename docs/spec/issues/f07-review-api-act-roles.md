@@ -2,8 +2,12 @@
 id: f07-review-api-act-roles
 spec_ids: [IC-2, F-3, G-05, DL-34]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). New table 7.4 lists the acts, the roles, the evidence and the independent approval for the demonstration. Delegation limits stay with IC-1. The institution must confirm the interim roles.
+
 
 ## What the specification says
 

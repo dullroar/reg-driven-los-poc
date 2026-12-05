@@ -44,7 +44,9 @@ The acceptance, control and review steps wrote more specification issues. This s
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/dev.py check && python3 scripts/check_context.py`. Result: passed (65 issues closed, 1798 tests passed), 2026-12-04.
+
+Decisions: 26 issues closed (19 applied, 5 deferred, 1 rejected counting e02; see each `## Resolution`). Code follow-ups are in `docs/spec/issues/g01-spec-revision-2-code-followups.md`. New table 7.4 (roles of the acts) and the party role `territory_notice_institution` are working assumptions.
 
 ## Resume notes
 

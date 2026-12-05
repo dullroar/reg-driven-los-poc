@@ -2,8 +2,12 @@
 id: f03-review-deadlines-settlement-event
 spec_ids: [DL-07b]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Section 7.2, "DL-07b": the event `post_consummation_event_info` carries `settlement_event_on`. The time at which the creditor learns of the event is kept apart.
+
 
 ## What the specification says
 

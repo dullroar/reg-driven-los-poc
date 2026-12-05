@@ -2,8 +2,12 @@
 id: f02-review-rules-fca-financed-location
 spec_ids: [AR-12, 090]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). AR-12 has a reading: a financed operation is a property that a use of proceeds names; a lien alone does not make an operation; a missing county gives `indeterminate`.
+
 
 ## What the specification says
 

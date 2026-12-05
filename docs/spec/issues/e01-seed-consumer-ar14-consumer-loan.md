@@ -2,7 +2,7 @@
 id: e01-seed-consumer-ar14-consumer-loan
 spec_ids: ["AR-14", "096"]
 kind: unclear
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -22,4 +22,4 @@ State that AR-14 does not apply (outcome `not_applicable`) when AR-01 is `consum
 
 ## Resolution
 
-Open.
+Deferred (revision 2). The specification now states the target in the AR-14 section: `not_applicable` when AR-01 is `consumer`. It also states that the proof of concept gives `indeterminate`, which is the more restrictive reading. The follow-up for code is in `g01-spec-revision-2-code-followups.md`: add the outcome to the rule and remove the AR-14 lines from the `expected.csv` files of the consumer scenarios.

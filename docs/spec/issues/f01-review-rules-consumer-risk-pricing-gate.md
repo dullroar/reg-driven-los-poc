@@ -2,8 +2,12 @@
 id: f01-review-rules-consumer-risk-pricing-gate
 spec_ids: [AR-18, DL-30, G-05]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Section 7.2 names the event that proves communication of the approval (the send of EV-11) and the DL-30 reading. Section 7.3 adds DL-30 to G-05. The code does not check DL-30 at the closing gate yet; the follow-up is in `g01-spec-revision-2-code-followups.md`.
+
 
 ## What the specification says
 

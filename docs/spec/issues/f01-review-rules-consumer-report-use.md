@@ -2,8 +2,12 @@
 id: f01-review-rules-consumer-report-use
 spec_ids: [AR-17, AR-18]
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). A reading after AR-17 states the target (decision use and pricing use tied to the act) and the current flag reading. The code follow-up is in `g01-spec-revision-2-code-followups.md`.
+
 
 ## What the specification says
 

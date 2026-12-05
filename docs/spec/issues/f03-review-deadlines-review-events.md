@@ -2,8 +2,12 @@
 id: f03-review-deadlines-review-events
 spec_ids: [DL-20, DL-21, DL-23]
 kind: contradiction
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). Section 7.2, DL-20 to DL-23: the schedule gives DL-20 and the notice send stops it; the proof for DL-21 is a decision or meeting event; a separate `evaluator_list_received` event is needed for DL-23. The event `evaluator_list_received` is not built; the follow-up is in `g01-spec-revision-2-code-followups.md`.
+
 
 ## What the specification says
 

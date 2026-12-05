@@ -2,8 +2,12 @@
 id: f01-review-rules-consumer-eir-shared-costs
 spec_ids: [AR-09, '093']
 kind: gap
-status: open
+status: applied
 ---
+## Resolution
+
+Applied (revision 2). AR-09 has a reading: the closing group, the shared costs and the per-loan shares must be recorded, and the shares sum to the original cost. The proof of concept does not record closing groups. The follow-up for code, with the test of two loans that close together and one that closes apart, is in `g01-spec-revision-2-code-followups.md`.
+
 
 ## What the specification says
 
