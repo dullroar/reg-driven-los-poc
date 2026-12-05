@@ -1,6 +1,6 @@
 ---
 id: g04-walkthrough
-status: pending
+status: done
 depends_on: [g03-wave-docs]
 touches:
   - docs/walkthrough/01-fact-pattern.md
@@ -16,9 +16,9 @@ gate: python3 scripts/check_docs.py walkthrough && python3 scripts/check_context
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/docs.json --step g04-walkthrough
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T01:31:32Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Write the walkthrough: from a regulation to working code, in seven pages
