@@ -1,14 +1,14 @@
 ---
 id: g07-verify
-status: pending
+status: done
 depends_on: [g02-gist-sync-2, g05-reader-docs, g06-ci, c21-gist-sync-1, g06a-check-catalog-tables]
 touches:
   - plans/los-poc/records/verify.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/spec_sync.py check && python3 scripts/check_docs.py walkthrough && python3 scripts/check_docs.py reader && python3 scripts/check_ci.py && python3 scripts/check_api_parity.py --docs && test -s plans/los-poc/records/verify.md && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T02:26:58Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Verify the whole product and write the verification record
