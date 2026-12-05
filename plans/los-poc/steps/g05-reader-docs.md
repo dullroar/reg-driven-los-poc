@@ -53,7 +53,7 @@ The documents that a person reads first. They must be true: each command in them
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/check_docs.py reader && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py check && python3 scripts/check_context.py`. Result: pass (1799 tests passed), 2026-12-04. Work restored from tag `keep/g05-reader-docs`. The "Known problem" paragraph is removed from `README.md`. `los init-db` and `los load` ran on a temporary database and worked.
 
 ## Resume notes
 
