@@ -13,8 +13,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, timedelta
 
+from los.calendars import add_days
 from los.db.connection import transaction
-from los.deadlines.engine import Computed, DeadlineRule, _rules, applies, deadline, parse_day
+from los.deadlines.engine import Computed, DeadlineRule, _rules, applies, deadline, event_day, parse_day, stop_events
 from los.errors import ControlError, FactError
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
@@ -85,6 +86,12 @@ def _predicate(rule_id: str) -> Callable[[Predicate], Predicate]:
     return register
 
 
+@_predicate("DL-03")
+def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> bool:
+    # f03-review-deadlines-shopping-evidence: a partial fee list does not prove that nobody may shop.
+    return True
+
+
 @_predicate("DL-25")
 def _differential_rates(rt: Runtime, application_id: str) -> bool:
     found = rt.params.get(DIFFERENTIAL_RATES_PARAMETER, rt.clock.today())
@@ -148,6 +155,8 @@ def _register_function_rows() -> None:
         def condition_row(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
             if not PREDICATES[rule_id](rt, application_id):
                 return None
+            if rule_id == "DL-03":
+                return Computed(add_days(event_day(trigger), int(rule.days), rule.calendar, rt.calendars), rule.title)
             if rule_id == "DL-27":
                 return Computed(flood_notice_due_date(rt, application_id), rule.title)
             return Computed(None, rule.title)
@@ -167,9 +176,9 @@ def _rows_of(rt: Runtime, rule_id: str) -> list[DeadlineRule]:
 
 
 def _holds(rt: Runtime, application_id: str, rule: DeadlineRule) -> bool:
-    if rule.method == "function":
-        return PREDICATES[rule.spec_id](rt, application_id)
-    return applies(rt, application_id, rule)
+    return applies(rt, application_id, rule) and (
+        rule.method != "function" or PREDICATES[rule.spec_id](rt, application_id)
+    )
 
 
 @implements("072", "074", "075")
@@ -183,7 +192,7 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     live = [r for r in _rows_of(rt, rule_id) if _holds(rt, application_id, r)]
     if not live:
         return NOT_APPLICABLE
-    if any(events_of(rt, application_id, r.stops_on) for r in live):
+    if any(stop_events(rt, application_id, r) for r in live):
         return MET
     return OPEN
 

@@ -1,5 +1,5 @@
 spec_id,title,trigger,stops_on,applies_when,method,days,calendar,obligation_class,cite,part_i
-DL-03,Provide written list of settlement providers when shopping is permitted,EV-03,settlement_provider_list_sent,AR-04=covered,condition,,,M,§ 1026.19(e)(1)(vi)(C),057
+DL-03,Provide written list of settlement providers when shopping is permitted,EV-03,settlement_provider_list_sent,AR-04=covered,function,3,BD-G,M,§ 1026.19(e)(1)(vi)(C),057
 DL-17,HPML escrow account established before consummation,determinations_changed,escrow_account_established,AR-05.escrow_required=true,condition,,,M,§ 1026.35(b)(1),075
 DL-24,EIR disclosure no later than loan closing,determinations_changed,notice_sent:N-04,AR-09=required,condition,,,M,§ 617.7105,071
 DL-25,Notice of right to request interest-rate review no later than loan closing,determinations_changed,notice_sent:N-05,,function,,,M,§ 617.7200,071

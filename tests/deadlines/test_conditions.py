@@ -70,9 +70,9 @@ def test_dl03_row_and_stop_event(app_rt):
     determine(app_rt, "AR-04", "application", APP, "covered")
     record_event(app_rt, APP, "EV-03", by="u1", occurred_at=at(2027, 3, 1))
     (row,) = rows(app_rt, "DL-03")
-    assert (row.status, row.due_at) == ("open", None)
+    assert (row.status, row.due_at) == ("open", date(2027, 3, 4))
     assert condition_state(app_rt, APP, "DL-03") == "open"
-    record_event(app_rt, APP, "settlement_provider_list_sent", by="u1")
+    record_event(app_rt, APP, "settlement_provider_list_sent", by="u1", occurred_at=at(2027, 3, 4))
     assert rows(app_rt, "DL-03")[0].status == "met"
     assert condition_state(app_rt, APP, "DL-03") == "met"
 
@@ -144,6 +144,10 @@ def test_dl30_two_rows(app_rt, outcome):
     changed(app_rt)
     ids = {d.deadline_rule_id for d in deadlines_of(app_rt, APP)}
     assert ids & {"DL-30", "DL-30 score"} == {"DL-30" if outcome == "notice_required" else "DL-30 score"}
+    assert condition_state(app_rt, APP, "DL-30") == "open"
+    record_event(app_rt, APP, "risk_based_pricing_notice_sent", by="u1")
+    assert condition_state(app_rt, APP, "DL-30") == "open"
+    record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
     assert condition_state(app_rt, APP, "DL-30") == "open"
     record_event(app_rt, APP, "risk_based_pricing_notice_sent", by="u1")
     assert condition_state(app_rt, APP, "DL-30") == "met"
@@ -232,6 +236,16 @@ def test_dl27_no_date_without_closing_date_and_no_row_without_notice(app_rt):
     assert rows(app_rt, "DL-27")[0].due_at is None
     determine(app_rt, "AR-16", "collateral_link", LINK, "not_in_sfha", notice_required=False)
     assert condition_state(app_rt, APP, "DL-27") == "not_applicable"
+
+
+@pytest.mark.spec("DL-26")
+def test_a_new_determination_trigger_does_not_reopen_a_met_condition(app_rt):
+    add_link(app_rt)
+    determine(app_rt, "AR-16", "collateral_link", LINK, "designated_loan")
+    changed(app_rt)
+    done = record_event(app_rt, APP, "flood_determination_completed", by="u1")
+    changed(app_rt)
+    assert {row.satisfied_by_event_id for row in rows(app_rt, "DL-26")} == {done.event_id}
 
 
 @pytest.mark.spec("DL-28")

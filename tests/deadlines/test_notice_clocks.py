@@ -9,6 +9,7 @@ import pytest
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import deadlines_of, earliest_consummation_date
 from los.deadlines.notice_clocks import review_request_is_timely, warnings
+from los.services.facts import create_row
 from los.workflow.events import record_event
 
 APP = "APP1"
@@ -74,6 +75,23 @@ def test_dl08_regime_b_row(app_rt):
     assert rows(app_rt, "DL-08 regime b")[0].due_at == date(2027, 3, 31)
 
 
+@pytest.mark.spec("DL-08")
+def test_dl08_requires_notification_not_just_a_decision(app_rt):
+    record(app_rt, "EV-04", at(2027, 3, 1))
+    record(app_rt, "EV-10", at(2027, 3, 3))
+    assert rows(app_rt, "DL-08")[0].status == "open"
+    sent = record(app_rt, "EV-11", at(2027, 3, 4))
+    assert rows(app_rt, "DL-08")[0].satisfied_by_event_id == sent.event_id
+
+
+@pytest.mark.spec("DL-09")
+@pytest.mark.parametrize("notice", ["notice_of_incompleteness_sent", "EV-11"])
+def test_dl09_stops_at_either_required_notice(app_rt, notice):
+    record(app_rt, "EV-01", at(2027, 3, 1))
+    sent = record(app_rt, notice, at(2027, 3, 5))
+    assert rows(app_rt, "DL-09")[0].satisfied_by_event_id == sent.event_id
+
+
 @pytest.mark.spec("DL-09")
 def test_dl09_thirty_days_from_application(app_rt):
     record(app_rt, "EV-01", at(2027, 3, 1))
@@ -86,10 +104,48 @@ def test_dl09a_cure_period_is_a_parameter(app_rt):
     assert rows(app_rt, "DL-09a")[0].due_at == date(2027, 3, 31)
 
 
+@pytest.mark.spec("DL-09", "DL-09a")
+def test_n02_send_starts_the_cure_clock_and_completion_stops_it(app_rt):
+    record(app_rt, "EV-01", at(2027, 3, 1))
+    notice = record(app_rt, "notice_sent:N-02", at(2027, 3, 5))
+    assert rows(app_rt, "DL-09")[0].satisfied_by_event_id == notice.event_id
+    assert rows(app_rt, "DL-09a")[0].due_at == date(2027, 4, 4)
+    complete = record(app_rt, "EV-04", at(2027, 3, 10))
+    assert rows(app_rt, "DL-09a")[0].satisfied_by_event_id == complete.event_id
+
+
+@pytest.mark.spec("DL-11")
+def test_dl11_sixty_days_run_from_notification_not_receipt(app_rt):
+    record(app_rt, "EV-11", at(2027, 3, 1))
+    record(app_rt, "EV-11", at(2027, 3, 5), received_at="2027-03-05")
+    record(app_rt, "statement_of_reasons_requested", at(2027, 5, 1))
+    assert rows(app_rt, "DL-11") == []
+
+
+@pytest.mark.spec("DL-R1", "DL-27")
+def test_flood_warning_follows_a_changed_closing_date(app_rt):
+    request = create_row(app_rt, "credit_request", by="u1", parents={"application_id": APP})
+    collateral = create_row(app_rt, "collateral", by="u1")
+    create_row(app_rt, "collateral_link", by="u1", parents={"credit_request_id": request, "collateral_id": collateral})
+    record(app_rt, "determinations_changed", at(2027, 3, 1), expected_closing_date="2027-06-30")
+    record(app_rt, "EV-09", at(2027, 3, 2), expected_closing_date="2027-06-25")
+    assert rows(app_rt, "DL-27")[0].due_at == date(2027, 6, 15)
+    assert rows(app_rt, "DL-27", "O")[0].due_at == date(2027, 6, 10)
+
+
 @pytest.mark.spec("DL-10")
 def test_dl10_ninety_days_after_counteroffer(app_rt):
     record(app_rt, "counteroffer_notified", at(2027, 3, 1))
     assert rows(app_rt, "DL-10")[0].due_at == date(2027, 5, 30)
+
+
+@pytest.mark.spec("DL-10")
+def test_dl10_is_met_by_a_follow_up_adverse_action_notice(app_rt):
+    record(app_rt, "counteroffer_notified", at(2027, 3, 1))
+    record(app_rt, "EV-11", at(2027, 3, 2), decision="counteroffer")
+    assert rows(app_rt, "DL-10")[0].status == "open"
+    denial = record(app_rt, "EV-11", at(2027, 4, 1), decision="deny")
+    assert rows(app_rt, "DL-10")[0].satisfied_by_event_id == denial.event_id
 
 
 @pytest.mark.spec("DL-11")
@@ -201,6 +257,18 @@ def test_dl18_never_later_than_dl08(app_rt):
     assert rows(app_rt, "DL-18")[0].due_at == date(2027, 3, 31)
 
 
+@pytest.mark.spec("DL-08", "DL-18")
+def test_late_notice_does_not_hide_the_missed_reg_b_or_fca_deadline(app_rt):
+    record(app_rt, "EV-04", at(2027, 3, 1))
+    record(app_rt, "EV-10", at(2027, 4, 2))
+    notice = record(app_rt, "EV-11", at(2027, 4, 3))
+    for rule_id in ("DL-08", "DL-18"):
+        (row,) = rows(app_rt, rule_id)
+        assert row.status == "missed"
+        assert row.satisfied_by_event_id == notice.event_id
+        assert row.due_at == date(2027, 3, 31)
+
+
 @pytest.mark.spec("DL-18")
 def test_dl18_parameter_when_it_is_the_earlier_date(app_rt):
     record(app_rt, "EV-10", at(2027, 3, 10))
@@ -218,6 +286,31 @@ def test_dl19_review_request_window(app_rt):
 @pytest.mark.spec("DL-19")
 def test_dl19_no_notice_is_never_timely(app_rt):
     assert review_request_is_timely(app_rt, APP, date(2027, 5, 5)) is False
+
+
+@pytest.mark.spec("DL-19")
+def test_dl19_send_is_not_receipt_and_the_request_stops_the_receipt_clock(app_rt):
+    record(app_rt, "EV-11", at(2027, 4, 1))
+    assert rows(app_rt, "DL-19") == []
+    assert not review_request_is_timely(app_rt, APP, date(2027, 4, 3))
+    record(app_rt, "EV-11", at(2027, 4, 5), received_at="2027-04-05")
+    assert not review_request_is_timely(app_rt, APP, date(2027, 4, 4))
+    request = record(app_rt, "EV-13", at(2027, 5, 5))
+    (row,) = rows(app_rt, "DL-19")
+    assert row.status == "met"
+    assert row.satisfied_by_event_id == request.event_id
+
+
+@pytest.mark.spec("DL-14", "DL-16")
+def test_appraisal_delivery_only_meets_its_own_copy_deadline(app_rt):
+    record(app_rt, "EV-08", at(2027, 3, 1), valuation_id="VAL1")
+    second = record(app_rt, "EV-08", at(2027, 3, 2), valuation_id="VAL2")
+    delivered = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), valuation_id="VAL2")
+    for rule_id in ("DL-14", "DL-16"):
+        first_row, second_row = rows(app_rt, rule_id)
+        assert first_row.status == "open"
+        assert second_row.trigger_event_id == second.event_id
+        assert second_row.satisfied_by_event_id == delivered.event_id
 
 
 @pytest.mark.spec("DL-20")
@@ -287,6 +380,8 @@ def test_dlr1_no_warning_for_a_waiting_period(app_rt):
 def test_dlr1_warning_closes_when_the_deadline_is_met(app_rt):
     record(app_rt, "EV-04", at(2027, 3, 1))
     record(app_rt, "EV-10", at(2027, 3, 5))
+    assert rows(app_rt, "DL-08", "O")[0].status == "open"
+    record(app_rt, "EV-11", at(2027, 3, 5))
     assert rows(app_rt, "DL-08")[0].status == "met"
     assert rows(app_rt, "DL-08", "O")[0].status == "not_applicable"
 

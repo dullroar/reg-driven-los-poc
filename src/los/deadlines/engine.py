@@ -28,6 +28,41 @@ METHODS = ("days_after", "not_before", "condition", "function")
 STATUSES = ("open", "met", "missed", "waived", "not_applicable")
 REG_B = "REG-B"
 NOT_BEFORE = "not_before"
+DATED_NOTICES = {"DL-01", "DL-03", "DL-04", "DL-08", "DL-08 regime b", "DL-09", "DL-10", "DL-12", "DL-18"}
+WITHDRAWABLE = {
+    "DL-01",
+    "DL-02",
+    "DL-03",
+    "DL-04",
+    "DL-04 receipt",
+    "DL-05",
+    "DL-06",
+    "DL-08",
+    "DL-08 regime b",
+    "DL-09",
+    "DL-09a",
+    "DL-10",
+    "DL-12",
+    "DL-13",
+    "DL-15",
+    "DL-17",
+    "DL-18",
+    "DL-19",
+    "DL-20",
+    "DL-21",
+    "DL-22",
+    "DL-23",
+    "DL-24",
+    "DL-25",
+    "DL-26",
+    "DL-27",
+    "DL-28",
+    "DL-29",
+    "DL-30",
+    "DL-30 score",
+    "DL-33",
+    "DL-34",
+}
 
 
 @dataclass(frozen=True)
@@ -53,6 +88,7 @@ class Computed:
 
     due_at: date | None
     note: str = ""
+    cutoff: date | None = None
 
 
 @dataclass(frozen=True)
@@ -235,42 +271,121 @@ def sync(rt: Runtime, application_id: str) -> None:
                 _sync_one(rt, application_id, rule, trigger, now)
 
 
+def event_order(event: Event) -> tuple[datetime, int]:
+    """Order by when an act happened. Use record order to break a tie."""
+    return event.occurred_at, event.event_id
+
+
+def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Event]:
+    """Return the events that can satisfy the rule, in occurrence order."""
+    stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
+    if rule.spec_id in ("DL-09", "DL-08", "DL-08 regime b", "DL-12", "DL-18"):
+        stops = [e for e in stops if e.event_type != "EV-11" or not e.payload.get("received_at")]
+    if rule.spec_id == "DL-10":
+        stops = [
+            e
+            for e in stops
+            if e.event_type == "counteroffer_accepted"
+            or (e.payload.get("decision") == "deny" and not e.payload.get("received_at"))
+        ]
+    if rule.spec_id in ("DL-30", "DL-30 score"):
+        approvals = [
+            e
+            for e in events_of(rt, application_id, "EV-11")
+            if not e.payload.get("received_at") and e.payload.get("decision") in ("approve", "approve_reduced")
+        ]
+        approvals.extend(events_of(rt, application_id, "counteroffer_accepted"))
+        consummated = events_of(rt, application_id, "EV-16")
+        stops = [
+            e
+            for e in stops
+            if any(event_order(a) <= event_order(e) for a in approvals)
+            and all(event_order(e) < event_order(c) for c in consummated)
+        ]
+    return sorted(stops, key=event_order)
+
+
 def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Event | None:
-    if not rule.stops_on:
-        return None
-    later = [e for e in events_of(rt, application_id, rule.stops_on) if e.event_id > trigger.event_id]
-    return later[0] if later else None
+    for event in stop_events(rt, application_id, rule):
+        if rule.spec_id == "DL-19":
+            receipt = parse_day(trigger.payload.get("received_at"))
+            if receipt is not None and event_day(event) >= receipt:
+                return event
+            continue
+        if rule.spec_id in ("DL-14", "DL-16") and (
+            event.payload.get("valuation_id") != trigger.payload.get("valuation_id")
+        ):
+            continue
+        if (
+            rule.spec_id == "DL-10"
+            and event.event_type == "counteroffer_accepted"
+            and (event.payload.get("decision_id") != trigger.payload.get("decision_id"))
+        ):
+            continue
+        if rule.trigger == "determinations_changed" or event_order(event) > event_order(trigger):
+            return event
+    return None
 
 
 def _sync_one(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event, now: str) -> None:
     holds = applies(rt, application_id, rule)
     existing = rt.conn.execute(
-        "SELECT deadline_id, status FROM deadline WHERE application_id = ? AND deadline_rule_id = ?"
+        "SELECT deadline_id, status, due_at, satisfied_by_event_id FROM deadline"
+        " WHERE application_id = ? AND deadline_rule_id = ?"
         " AND trigger_event_id = ? AND class = ?",
         (application_id, rule.spec_id, trigger.event_id, rule.obligation_class),
     ).fetchone()
     stop = _stop_event(rt, application_id, rule, trigger)
+    withdrawal = (
+        next((e for e in events_of(rt, application_id, "EV-12") if event_order(e) > event_order(trigger)), None)
+        if rule.spec_id in WITHDRAWABLE
+        else None
+    )
+    refresh = rule.trigger == "determinations_changed" or rule.spec_id in ("DL-04", "DL-04 receipt")
+    can_invalidate = rule.spec_id in ("DL-04", "DL-30", "DL-30 score")
+    result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
+    due = result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None
+    withdrawn = (
+        withdrawal is not None
+        and (stop is None or event_order(withdrawal) < event_order(stop))
+        and (due is None or rule.method == NOT_BEFORE or event_day(withdrawal) <= due)
+    )
+    cutoff_missed = (
+        result is not None and result.cutoff is not None and (stop is None or event_day(stop) >= result.cutoff)
+    )
+    late = rule.spec_id in DATED_NOTICES and stop is not None and due is not None and event_day(stop) > due
+    missed = cutoff_missed or late
+    satisfied = stop.event_id if stop and not cutoff_missed and not withdrawn else None
     if existing is not None:
         status = existing["status"]
-        new = None
-        if status == "open" and not holds:
-            new = ("not_applicable", None)
-        elif status == "not_applicable" and holds:
-            new = ("met", stop.event_id) if stop else ("open", None)
-        elif status == "open" and stop is not None:
-            new = ("met", stop.event_id)
-        if new is not None:
+        new = status
+        if (
+            status in ("open", "not_applicable")
+            or (can_invalidate and status == "met")
+            or (status == "missed" and rule.spec_id in DATED_NOTICES and satisfied is not None and holds)
+        ):
+            if not holds or withdrawn or (refresh and result is None):
+                new = "not_applicable"
+            elif missed:
+                new = "missed"
+            else:
+                new = "met" if satisfied is not None else "open"
+        evidence = satisfied if new in ("met", "missed") else None
+        if new != status or evidence != existing["satisfied_by_event_id"]:
             rt.conn.execute(
                 "UPDATE deadline SET status = ?, satisfied_by_event_id = ? WHERE deadline_id = ?",
-                (new[0], new[1], existing["deadline_id"]),
+                (new, evidence, existing["deadline_id"]),
             )
+        if refresh and result is not None and status in ("open", "not_applicable"):
+            due_at = due.isoformat() if due else None
+            if due_at != existing["due_at"]:
+                rt.conn.execute(
+                    "UPDATE deadline SET due_at = ? WHERE deadline_id = ?", (due_at, existing["deadline_id"])
+                )
         return
-    if not holds:
-        return
-    result = compute(rt, application_id, rule, trigger)
     if result is None:
         return
-    status, satisfied = ("met", stop.event_id) if stop else ("open", None)
+    status = "not_applicable" if withdrawn else "missed" if missed else "met" if satisfied else "open"
     rt.conn.execute(
         "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
         " satisfied_by_event_id, class, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",

@@ -195,7 +195,7 @@ def record_trid_element(
 ) -> Event:
     """Record EV-02 for one of the six TRID elements. The sixth different element derives EV-03.
 
-    EV-03 is recorded once, with the `occurred_at` of the last EV-02. The fact
+    EV-03 is recorded once, with the `occurred_at` of the sixth distinct receipt. The fact
     `application.trid_application_at` gets the same time, with the source `system_derived`.
     """
     if element not in TRID_ELEMENTS:
@@ -205,14 +205,22 @@ def record_trid_element(
     )
     if first_event(rt, application_id, TRID_APPLICATION_EVENT) is not None:
         return event
-    on_file = {e.payload.get("element") for e in events_of(rt, application_id, TRID_ELEMENT_EVENT)}
-    if not set(TRID_ELEMENTS) <= on_file:
+    on_file = set()
+    sixth = None
+    for receipt in events_of(rt, application_id, TRID_ELEMENT_EVENT):
+        name = receipt.payload.get("element")
+        if name in TRID_ELEMENTS:
+            on_file.add(name)
+        if len(on_file) == len(TRID_ELEMENTS):
+            sixth = receipt
+            break
+    if sixth is None:
         return event
     rt.store.set(
         "application",
         application_id,
         "trid_application_at",
-        event.occurred_at,
+        sixth.occurred_at,
         source="system_derived",
         collected_by=by,
     )
@@ -221,7 +229,7 @@ def record_trid_element(
         application_id,
         TRID_APPLICATION_EVENT,
         by=by,
-        occurred_at=event.occurred_at,
-        payload={"last_element": element},
+        occurred_at=sixth.occurred_at,
+        payload={"last_element": sixth.payload["element"]},
     )
     return event

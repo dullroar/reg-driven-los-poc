@@ -82,6 +82,8 @@ def test_full_path_to_underwriting_with_deadlines(rt):
     (dl08,) = rows(rt, app, "DL-08")
     assert dl08.status == "open"
     record_event(rt, app, "EV-10", by=USER)
+    assert rows(rt, app, "DL-08")[0].status == "open"
+    record_event(rt, app, "EV-11", by=USER)
     (dl08,) = rows(rt, app, "DL-08")
     assert dl08.status == "met"
 

@@ -201,6 +201,7 @@ def send_notice_of_action(
             by=by,
             data=data,
             sent_at=sent_at,
+            event_details={"decision": decision.value, "decision_id": decision_id} if decision else None,
         )
         if decision is not None and decision.value == COUNTEROFFER:
             record_event(

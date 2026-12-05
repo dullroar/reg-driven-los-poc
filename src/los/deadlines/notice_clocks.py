@@ -18,7 +18,7 @@ from los.db.connection import transaction
 from los.deadlines.engine import Computed, DeadlineRule, deadline, event_day, load_rules, parse_day
 from los.runtime import Runtime
 from los.spec import implements
-from los.workflow.events import Event, events_of, last_event, on_event, register_event_type
+from los.workflow.events import Event, events_of, on_event, register_event_type
 
 NOTICE_DELIVERED = "EV-11"
 APPRAISAL_COPY_DELIVERED = "appraisal_copy_delivered"
@@ -37,6 +37,7 @@ NOTICE_CAP_RULES = ("DL-08", "DL-08 regime b", "DL-12")
 
 for _name, _definition in (
     ("notice_of_incompleteness_sent", "Written notice of incompleteness sent to the applicant"),
+    ("notice_sent:N-02", "Notice N-02 (incompleteness) sent"),
     ("counteroffer_notified", "Counteroffer notified to the applicant"),
     ("counteroffer_accepted", "Applicant accepted or used the counteroffer"),
     ("statement_of_reasons_requested", "Applicant asked for the statement of reasons"),
@@ -61,10 +62,12 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
     """30 CD after the request, when the request comes within 60 CD after the notification."""
     requested = event_day(trigger)
     notices = [e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.occurred_at <= trigger.occurred_at]
-    if notices:
-        notified = parse_day(notices[-1].payload.get("received_at")) or event_day(notices[-1])
-        if requested > add_days(notified, REQUEST_WINDOW_DAYS, CD, rt.calendars):
-            return None
+    sends = [e for e in notices if not e.payload.get("received_at")]
+    if not notices:
+        return None
+    notified = event_day(sends[-1]) if sends else _receipt_day(notices[-1])
+    if not notified <= requested <= add_days(notified, REQUEST_WINDOW_DAYS, CD, rt.calendars):
+        return None
     return Computed(add_days(requested, REASONS_DAYS, CD, rt.calendars), "statement of reasons due")
 
 
@@ -144,7 +147,7 @@ def decision_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
     marks = ",".join("?" for _ in NOTICE_CAP_RULES)
     rows = rt.conn.execute(
         f"SELECT due_at FROM deadline WHERE application_id = ? AND class = 'M' AND due_at IS NOT NULL"
-        f" AND status IN ('open', 'met') AND deadline_rule_id IN ({marks})",
+        f" AND status IN ('open', 'met', 'missed') AND deadline_rule_id IN ({marks})",
         (application_id, *NOTICE_CAP_RULES),
     ).fetchall()
     for row in rows:
@@ -156,25 +159,35 @@ def _receipt_day(event: Event) -> date:
     return parse_day(event.payload.get("received_at")) or event_day(event)
 
 
-def _review_window_end(rt: Runtime, event: Event) -> date:
+def review_window_end(rt: Runtime, event: Event) -> date:
     return add_days(_receipt_day(event), REVIEW_REQUEST_DAYS, CD, rt.calendars)
 
 
 @deadline("DL-19")
 @implements("DL-19")
-def review_request_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """30 CD after the applicant receives the notice (`received_at`; else the event day)."""
-    note = "" if trigger.payload.get("received_at") else "receipt date not recorded; counted from the event day"
-    return Computed(_review_window_end(rt, trigger), note or "request for review window")
+def review_request_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """30 CD after the applicant receives the notice. A send is not evidence of receipt."""
+    if not trigger.payload.get("received_at"):
+        return None  # f03-review-deadlines-review-receipt
+    return Computed(review_window_end(rt, trigger), "request for review window")
+
+
+def latest_review_receipt(rt: Runtime, application_id: str) -> Event | None:
+    """Return the latest EV-11 with evidence of receipt."""
+    return max(
+        (e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.payload.get("received_at")),
+        key=lambda e: (_receipt_day(e), e.event_id),
+        default=None,
+    )
 
 
 @implements("DL-19")
 def review_request_is_timely(rt: Runtime, application_id: str, received_on: date) -> bool:
     """True when a review request that arrives on `received_on` is inside the window of the last notice."""
-    notice = last_event(rt, application_id, NOTICE_DELIVERED)
+    notice = latest_review_receipt(rt, application_id)
     if notice is None:
         return False
-    return received_on <= _review_window_end(rt, notice)
+    return _receipt_day(notice) <= received_on <= review_window_end(rt, notice)
 
 
 def _meeting_date(trigger: Event) -> date | None:
@@ -237,13 +250,21 @@ def warnings(rt: Runtime, application_id: str) -> None:
         ).fetchall():
             if row["deadline_rule_id"] in waiting:
                 continue
+            warn_on = date.fromisoformat(row["due_at"]) - timedelta(days=lead)
             existing = rt.conn.execute(
-                "SELECT deadline_id, status FROM deadline WHERE application_id = ? AND deadline_rule_id = ?"
+                "SELECT deadline_id, status, due_at FROM deadline WHERE application_id = ? AND deadline_rule_id = ?"
                 " AND trigger_event_id = ? AND class = 'O'",
                 (application_id, row["deadline_rule_id"], row["trigger_event_id"]),
             ).fetchone()
             if existing is not None:
-                if row["status"] != "open" and existing["status"] == "open":
+                if row["status"] == "open" and (
+                    existing["status"] == "not_applicable" or existing["due_at"] != warn_on.isoformat()
+                ):
+                    rt.conn.execute(
+                        "UPDATE deadline SET due_at = ?, status = 'open' WHERE deadline_id = ?",
+                        (warn_on.isoformat(), existing["deadline_id"]),
+                    )
+                elif row["status"] != "open" and existing["status"] == "open":
                     rt.conn.execute(
                         "UPDATE deadline SET status = 'not_applicable' WHERE deadline_id = ?",
                         (existing["deadline_id"],),
@@ -251,7 +272,6 @@ def warnings(rt: Runtime, application_id: str) -> None:
                 continue
             if row["status"] != "open":
                 continue
-            warn_on = date.fromisoformat(row["due_at"]) - timedelta(days=lead)
             rt.conn.execute(
                 "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
                 " satisfied_by_event_id, class, note, created_at) VALUES (?,?,?,?,?,'open',NULL,'O',?,?)",
