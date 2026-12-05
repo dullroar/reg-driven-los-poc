@@ -51,7 +51,7 @@ The teaching documents of the project. Each page follows one thread from the reg
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/check_docs.py walkthrough && python3 scripts/check_context.py`. Result: 0 problems; all context checks ok. Date: 2026-12-04. The pages were restored from the tag `keep/g04-walkthrough`.
 
 ## Resume notes
 
