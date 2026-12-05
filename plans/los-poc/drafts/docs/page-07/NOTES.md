@@ -1,0 +1,5 @@
+1. The page names the folder `docs/spec/issues/` and the file `docs/spec/gist-sync.json` in backticks. I was not given these paths as files, but docs/spec/README.md and the architecture say that both exist. If the check does not accept a folder path, remove the backticks.
+2. Contradiction: the architecture says "A rule never holds a threshold". However, src/los/rules/ar05_hpml.py holds BRIDGE_LOAN_MAX_TERM_MONTHS = 12. The page states this as a limit. A parameter such as hpml_bridge_loan_max_term_months could close the gap.
+3. Section 3.9 names `rule_version`. I was not given the code that sets it (src/los/rules/base.py, the engine), so the page quotes the specification only and shows no code for it.
+4. The page says that CSV rows bypass the IC-7 approval because load_parameters sets approved_by to "reference-load". This could be worth an issue of kind `gap` against IC-7.
+5. The exercise prediction comes from the AR-15 arithmetic: 15 percent of 150,000,000.00 is less than the limit at the old base, which already gives over_limit. It assumes that the seed scenario s05 behaves as the existing assertions show.

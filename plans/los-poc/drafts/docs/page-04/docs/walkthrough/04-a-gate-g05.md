@@ -1,0 +1,160 @@
+# A gate: G-05, the stop before consummation
+
+After this page you can follow one gate from the specification to the code and the tests. You can find the row of G-05 in the specification and the function that carries it out. You can say where each blocker code comes from and which test proves it. You can also see how the act of consummation uses the gate, and why the act writes nothing when the gate blocks.
+
+## The thread
+
+1. **G-05 and DT-1: what a gate is** (Part II, section 7.3 and section 3.9 of `docs/spec/regulation-driven-loan-origination-requirements.md`).
+
+   Section 7.3 says: "A gate is a hard stop." G-05 stands "before" consummation. Its conditions are: "No `indeterminate` determinations; `earliest_consummation_date` reached; DL-13 to DL-17 met; DL-24 and DL-25 met; DL-26 to DL-29 met; stock purchase and at-risk disclosure complete; joint-intent and signing-authority evidence on file; approved terms equal document terms (201)". Rule DT-1 in section 3.9 adds that `indeterminate` "is treated as the most restrictive outcome for gating".
+
+   A gate does not raise an error for a business reason. It returns a list of blockers. Each blocker has a code, a plain text and the specification ID behind it. A person can then see what is missing and why the law asks for it.
+
+Source: `src/los/workflow/gates/__init__.py`
+
+```python
+@dataclass(frozen=True)
+class Blocker:
+    """One reason why an act is stopped."""
+
+    code: str
+    text: str
+    spec_id: str
+
+
+@dataclass(frozen=True)
+class GateResult:
+    """The result of a gate. `passed` is true when `blockers` is empty."""
+
+    passed: bool
+    blockers: tuple[Blocker, ...] = ()
+```
+
+2. **G-05, DT-1, DL-02 and DL-05: the first checks** (sections 7.3, 3.9 and 7.2).
+
+   The decorator `@gate("G-05")` puts the function in the registry of gates when its module is imported. The decorator `@implements("G-05", "201")` names the specification IDs, so that the trace script can find the code. The function first collects one blocker for each current determination that is `indeterminate` (DT-1). It reads all determinations of the application, its credit requests, its collateral links and its collateral, not a fixed list of rules. Then it checks that the trigger events of the TRID waiting periods (DL-02, DL-05) are on file when those rules apply. Without the trigger event, no waiting period can be computed, so the gate must stop.
+
+Source: `src/los/workflow/gates/g05_g07.py`
+
+```python
+@gate("G-05")
+@implements("G-05", "201")
+def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
+    """Stop consummation until each condition of G-05 holds. `context["consummation_date"]` defaults to today."""
+    blockers = _indeterminate_blockers(rt, application_id)
+    consummation_date = _day(context.get("consummation_date"), rt.clock.today())
+    ids = request_ids(rt, application_id)
+    waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
+    recorded_waits = {
+        d.deadline_rule_id
+        for d in deadlines_of(rt, application_id)
+        if d.status in ("open", "met", "waived") and d.due_at is not None
+    }
+    for rule in waiting:
+        if applies(rt, application_id, rule) and rule.spec_id not in recorded_waits:
+            blockers.append(
+                Blocker(f"{rule.spec_id}_NOT_MET", f"The event for {rule.spec_id} is not on file.", rule.spec_id)
+            )
+```
+
+3. **DL-R2, the conditions, and IC-3** (sections 7.2, 7.3 and 10).
+
+   DL-R2 in section 7.2 defines `earliest_consummation_date` as "the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16". The gate compares the planned consummation date with it. The blocker of this check names DL-R2, not G-05, because DL-R2 is the rule that gives the date. Next, the gate reads each condition deadline in the tuple `CONDITION_RULES` (DL-13 to DL-17 and DL-24 to DL-29). Last, it checks the stock purchase, the parties and the terms. The terms check is the three-way reconciliation of IC-3 (section 10): the approved terms must equal the executed terms. The function reads in the same order as the row in section 7.3.
+
+Source: `src/los/workflow/gates/g05_g07.py`
+
+```python
+    earliest = earliest_consummation_date(rt, application_id)
+    if earliest is not None and consummation_date < earliest:
+        blockers.append(
+            Blocker(
+                "G05_BEFORE_EARLIEST_CONSUMMATION_DATE",
+                f"Consummation on {consummation_date.isoformat()} is before the earliest date {earliest.isoformat()}.",
+                "DL-R2",
+            )
+        )
+    for rule_id in CONDITION_RULES:
+        found = _duty_blocker(rt, application_id, rule_id)
+        if found is not None:
+            blockers.append(found)
+    blockers.extend(_stock_blockers(rt, ids))
+    blockers.extend(_party_blockers(rt, application_id))
+    blockers.extend(_terms_blockers(rt, ids, "approved", "executed", "G05_TERMS_DIFFER", "G-05"))
+    return result_of(blockers)
+```
+
+4. **How one condition is read** (section 7.3, and the reading "Condition state" in section 7.2).
+
+   Section 7.3 says that passing a gate "requires each listed item to be `met`, `not_applicable` by a determination, or overridden by an approved exception with authority". The gate does not decide this alone. It reads the rows that the deadline engine wrote. A row with the status `met`, `waived` or `not_applicable` passes. An `open` or `missed` row blocks. With no row, the condition passes only when the duty does not apply. So the gate and the deadline engine always agree: they read the same rows. The status `waived` lets a waiver of DL-14 (DL-14a) pass the gate.
+
+Source: `src/los/workflow/gates/__init__.py`
+
+```python
+def condition_blocker(rt: Runtime, application_id: str, deadline_rule_id: str) -> Blocker | None:
+    """Return a blocker when the condition deadline `deadline_rule_id` is not satisfied, else `None`.
+
+    The deadline rows decide: `met`, `waived` and `not_applicable` pass, and an `open` or `missed` row blocks.
+    With no row, the condition passes only when the duty does not apply (`condition_state`).
+    """
+    rows = [r for r in deadlines_of(rt, application_id) if r.deadline_rule_id == deadline_rule_id]
+    if rows:
+        unmet = [r for r in rows if r.status not in SATISFIED_STATUSES]
+        if not unmet:
+            return None
+        text = f"The condition {deadline_rule_id} is not satisfied (status '{unmet[0].status}')."
+    elif condition_state(rt, application_id, deadline_rule_id) == "not_applicable":
+        return None
+    else:
+        text = f"The condition {deadline_rule_id} is not satisfied. No record of it is on file."
+    return Blocker(f"{deadline_rule_id}_NOT_MET", text, deadline_rule_id)
+```
+
+5. **WF-1 and EV-16: the act that the gate stops** (sections 6.1 and 6.2).
+
+   The state diagram of section 6.1 says: "ClosingPrep --> Consummated : all closing gates pass". The function `consummate` is the only code that writes EV-16 (consummation). It checks the state, then runs G-05 through `check`. The helper `_refuse` raises a `ControlError` when the result has blockers. This happens before the transaction starts, so the act writes no event, no loan and no new status. Only when the gate passes does the function write EV-16 and move the application to `consummated` (WF-1).
+
+Source: `src/los/workflow/closing.py`
+
+```python
+@implements("G-05", "201")
+def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: date) -> list[str]:
+    """Consummate the loans of an application. Return the loan IDs, one for each credit request.
+
+    After commitment acceptance, run G-05. Then write EV-16, create the loans and move to `consummated`.
+    """
+    _require_user(by)
+    status = status_of(rt, application_id)
+    if status != "closing_prep":
+        raise WorkflowError(
+            f"The application is '{status}'. Consummation needs 'closing_prep' after commitment acceptance."
+        )
+    if consummation_date > rt.clock.today():
+        raise WorkflowError("Consummation cannot be recorded for a future date.")
+    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date))
+    when = _at(rt, consummation_date)
+```
+
+6. **G-05 in the tests** (section 7.3).
+
+   The fixture `grt` builds an application that passes G-05. Each test then removes one fact or adds one record, and expects exactly one blocker code. Then it supplies the missing evidence and expects the gate to pass. This pattern proves two things: the condition blocks, and the condition is the only thing that blocks. Each test carries `pytest.mark.spec(...)` with the IDs that it proves.
+
+Source: `tests/workflow/test_gates_g05_g07.py`
+
+```python
+@pytest.mark.spec("G-05")
+def test_g05_a_stock_purchase_needs_the_at_risk_disclosure(grt):
+    _row(grt, "stock_purchase", "SP1", credit_request_id=REQUEST)
+    assert _codes(_g05(grt)) == ["G05_AT_RISK_DISCLOSURE_MISSING"]
+    _fact(grt, "stock_purchase", "SP1", "at_risk_disclosure_id", "DOC-1")
+    assert _g05(grt).passed
+```
+
+Run the tests of this page with `python3 scripts/dev.py test tests/workflow/test_gates_g05_g07.py`.
+
+## What the proof of concept does not do
+
+The gate does not check that a person really did an act. A condition is met when the event of the act is on file. Section 7.2 marks this reading **[U]**. Revision 2 of section 7.3 adds DL-30 (the risk-based pricing notice) to G-05, but the tuple `CONDITION_RULES` in `src/los/workflow/gates/g05_g07.py` does not name DL-30, so this gate does not check it. The code asks for joint-intent evidence only when the application has two or more applicants, and for signing-authority evidence only for an entity borrower; these are readings of the project, not text of the specification. When G-05 blocks, `consummate` raises one `ControlError` whose message joins the codes and texts of all blockers.
+
+## Exercise
+
+Open `src/los/workflow/gates/g05_g07.py`. In `consummation_gate`, remove the line `blockers.extend(_stock_blockers(rt, ids))`. Predict the result before you run the tests: `test_g05_a_stock_purchase_needs_the_at_risk_disclosure` in `tests/workflow/test_gates_g05_g07.py` fails at its first `assert`, because the gate returns no blocker. All other G-05 tests pass, because the fixture has no stock purchase. Run `python3 scripts/dev.py test tests/workflow/test_gates_g05_g07.py` to check your prediction. Then put the line back.
