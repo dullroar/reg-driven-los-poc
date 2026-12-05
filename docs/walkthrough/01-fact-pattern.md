@@ -78,7 +78,7 @@ def record_facts(call: Call) -> dict:
 
 Source: `src/los/facts.py`
 
-```python
+```text
         now = self.clock.now().isoformat()
         old: Fact | None
         with transaction(self.conn):

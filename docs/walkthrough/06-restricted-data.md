@@ -59,7 +59,7 @@ A rule reads facts only through its source. The database source checks the catal
 
 Source: `src/los/rules/sources.py`
 
-```python
+```text
     def _check(self, entity: str) -> None:
         if self.catalog.entity(entity).restricted:
             raise RestrictedError(f"The entity '{entity}' holds restricted data. No rule reads it (MI-2).")
