@@ -1,6 +1,6 @@
 ---
 id: f05-review-data-controls
-status: pending
+status: done
 depends_on: [f00-wave-review]
 touches:
   - plans/los-poc/records/review/data-controls.findings.md
@@ -13,9 +13,9 @@ lane: integration
 gate: python3 scripts/check_review.py data-controls && python3 scripts/dev.py check
 agent: codex
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-05T00:37:25Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Review of data-controls: check each finding, repair what is real
