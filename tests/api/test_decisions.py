@@ -223,17 +223,41 @@ def test_a_decision_is_refused_by_role_gate_and_reason(api, db_path):
 
 
 @pytest.mark.operation("decisions.record", "underwriting.record_standards", "underwriting.add_exception")
-def test_a_standard_that_is_not_met_needs_an_exception(api, db_path):
+@pytest.mark.spec("CD-1")
+def test_an_offer_with_a_standard_that_is_not_met_needs_an_exception(api, db_path):
     set_status(db_path, "underwriting")
+    prepare(db_path, g03=True)
     api.post(f"/applications/{APP}/underwriting/standards", {"standards": [{"standard": "dscr", "met": False}]}, UW1)
-    refused = deny(api, UW1)
+    offer = {
+        "decision": "counteroffer",
+        "risk_rating": 7,
+        "reasons": ["repayment_capacity"],
+        "counteroffer_terms": {REQUEST: TERMS},
+        "counteroffer_expires_at": "2027-03-31",
+    }
+    refused = api.post(f"/applications/{APP}/decision", offer, UW1)
     assert refused.status_code == 403
     assert "CD-1" in refused.json()["error"]["spec_ids"]
     added = api.post(
         f"/applications/{APP}/underwriting/exceptions", {"standard": "dscr", "compensating_factors": "Reserves."}, UW1
     )
     assert added.status_code == 200, added.text
-    assert deny(api, APPR1).status_code == 200
+    offered = api.post(f"/applications/{APP}/decision", offer, APPR1)
+    assert offered.status_code == 200, offered.text
+
+
+@pytest.mark.operation("decisions.record", "decisions.get", "underwriting.record_standards")
+@pytest.mark.spec("G-03", "CD-1")
+def test_a_denial_for_a_standard_that_is_not_met_needs_no_exception(api, db_path):
+    set_status(db_path, "underwriting")
+    standards = [{"standard": "dscr", "measured": "0.94", "threshold": "1.25", "met": False}]
+    api.post(f"/applications/{APP}/underwriting/standards", {"standards": standards}, UW1)
+    decided = deny(api, APPR1)
+    assert decided.status_code == 200, decided.text
+    assert decided.json()["status"] == "denied"
+    found = api.get(f"/applications/{APP}/decision", APPR1).json()
+    assert [(item["standard"], item["met"]) for item in found["standards"]] == [("dscr", False)]
+    assert not found["exceptions"]
 
 
 # -- the reasons and the notice of action ----------------------------------------------------------------
