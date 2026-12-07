@@ -141,7 +141,7 @@ def test_history_unknown_attribute_is_404(api):
     assert response.json()["error"]["code"] == "not_found"
 
 
-@pytest.mark.parametrize("role_user", ["u-comp", "u-admin", "u-officer"])
+@pytest.mark.parametrize("role_user", ["u-comp", "u-uw1", "u-officer"])
 def test_restricted_entity_is_404_for_each_role(api, role_user):
     path = "/entities/monitoring_information/x/facts"
     assert api.get(path, role_user).status_code == 404

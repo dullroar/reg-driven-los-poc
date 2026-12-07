@@ -320,7 +320,7 @@ def test_a_booked_rate_that_differs_from_the_executed_rate_is_gate_blocked(closi
     response = closing.post(
         f"/loans/{loan_id}/book",
         {"booked_terms": {**TERMS, "rate": "5.260"}, "classification": CLASSIFICATION},
-        OFFICER,
+        CLOSER,
     )
     assert response.status_code == 409
     error = response.json()["error"]
@@ -333,18 +333,18 @@ def test_a_booked_rate_that_differs_from_the_executed_rate_is_gate_blocked(closi
 @pytest.mark.operation("loans.book")
 def test_book_refusals(closing):
     body = {"booked_terms": TERMS, "classification": CLASSIFICATION}
-    assert closing.post("/loans/nothing/book", body, OFFICER).status_code == 404
+    assert closing.post("/loans/nothing/book", body, CLOSER).status_code == 404
     loan_id = consummate(closing)
-    early = closing.post(f"/loans/{loan_id}/book", body, OFFICER)
+    early = closing.post(f"/loans/{loan_id}/book", body, CLOSER)
     assert early.status_code == 409
     assert early.json()["error"]["code"] == "workflow"
-    assert closing.post(f"/loans/{loan_id}/book", {"classification": {}}, OFFICER).status_code == 400
+    assert closing.post(f"/loans/{loan_id}/book", {"classification": {}}, CLOSER).status_code == 400
 
 
 @pytest.mark.operation("loans.book", "loans.snapshot")
 def test_booking_stores_a_snapshot_that_reads_the_same_twice(closing):
     loan_id = funded(closing)
-    booked = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, OFFICER)
+    booked = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, CLOSER)
     assert booked.status_code == 200, booked.text
     assert booked.json()["status"] == "booked"
     first = closing.get(f"/loans/{loan_id}/snapshot", OFFICER)
@@ -354,8 +354,8 @@ def test_booking_stores_a_snapshot_that_reads_the_same_twice(closing):
     content = first.json()["content"]
     assert content["terms"][REQUEST]["booked"]["rate"] == "5.250"
     assert content["terms"][REQUEST]["approved"]["amount"] == "400000.00"
-    assert first.json()["written_by"] == OFFICER
-    again = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, OFFICER)
+    assert first.json()["written_by"] == CLOSER
+    again = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, CLOSER)
     assert again.status_code == 409
 
 

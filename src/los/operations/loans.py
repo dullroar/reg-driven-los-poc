@@ -28,6 +28,7 @@ def _require_loan(call: Call, loan_id: str) -> str:
     "POST",
     "/loans/{loan_id}/book",
     summary="Book a loan",
+    roles=("closer",),
     body={"booked_terms": "Object", "classification": "Object"},
 )
 def book_loan(call: Call) -> dict:

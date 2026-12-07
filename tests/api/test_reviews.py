@@ -2,15 +2,15 @@
 
 import pytest
 
-from tests.api.test_decisions import APP, OFFICER, UW1, notice_sent
+from tests.api.test_decisions import APP, APPR1, COMP, OFFICER, UW1, notice_sent
 
 REVIEW = f"/applications/{APP}/review"
 LIST = ["Evaluator A", "Evaluator B", "Evaluator C"]
 
 
-def under_review(api, db_path):
+def under_review(api, db_path, decider=UW1):
     """An application with a denial, its notice received on 2027-04-05 and a timely request for review."""
-    notice_sent(api, db_path)
+    notice_sent(api, db_path, decider)
     api.post(f"/applications/{APP}/decision/notice-receipt", {"received_on": "2027-04-05"}, OFFICER)
     asked = api.post(REVIEW, {"received_on": "2027-04-20"}, OFFICER)
     assert asked.status_code == 200, asked.text
@@ -40,25 +40,23 @@ def test_a_request_with_no_receipt_on_file_is_not_an_error(api, db_path):
 def test_a_committee_date_inside_the_notice_period_is_refused(api, db_path):
     under_review(api, db_path)
     path = f"{REVIEW}/committee"
-    refused = api.post(path, {"meeting_date": "2027-03-02"}, OFFICER)
+    refused = api.post(path, {"meeting_date": "2027-03-02"}, COMP)
     assert refused.status_code == 403
     assert refused.json()["error"]["code"] == "control"
     assert "DL-20" in refused.json()["error"]["spec_ids"]
-    waived = api.post(path, {"meeting_date": "2027-03-02", "applicant_waived_notice": True}, OFFICER)
+    waived = api.post(path, {"meeting_date": "2027-03-02", "applicant_waived_notice": True}, COMP)
     assert waived.status_code == 403, waived.text
-    later = api.post(path, {"meeting_date": "2027-05-15"}, OFFICER)
+    later = api.post(path, {"meeting_date": "2027-05-15"}, COMP)
     assert later.status_code == 200, later.text
     assert later.json() == {"ok": True, "application_id": APP, "status": "under_review", "meeting_date": "2027-05-15"}
 
 
 @pytest.mark.operation("reviews.schedule_committee")
 def test_a_committee_needs_a_review_under_way(api):
-    refused = api.post(f"{REVIEW}/committee", {"meeting_date": "2027-05-15"}, OFFICER)
+    refused = api.post(f"{REVIEW}/committee", {"meeting_date": "2027-05-15"}, COMP)
     assert refused.status_code == 409
     assert refused.json()["error"]["code"] == "workflow"
-    assert (
-        api.post("/applications/nothing/review/committee", {"meeting_date": "2027-05-15"}, OFFICER).status_code == 404
-    )
+    assert api.post("/applications/nothing/review/committee", {"meeting_date": "2027-05-15"}, COMP).status_code == 404
 
 
 @pytest.mark.operation(
@@ -97,13 +95,14 @@ def test_the_evaluation_needs_a_review_under_way(api):
 @pytest.mark.operation("reviews.request", "reviews.committee_decision")
 @pytest.mark.spec("079")
 def test_the_committee_upholds_the_denial(api, db_path):
-    under_review(api, db_path)
-    refused = api.post(f"{REVIEW}/decision", {"upheld": True}, UW1)
+    under_review(api, db_path, APPR1)
+    refused = api.post(f"{REVIEW}/decision", {"upheld": True}, APPR1)
     assert refused.status_code == 422
     assert refused.json()["error"]["code"] == "invalid_fact"
     body = {"upheld": True, "reasons": ["credit_history"]}
-    assert api.post(f"{REVIEW}/decision", body, UW1).status_code == 403
-    done = api.post(f"{REVIEW}/decision", body, "u-uw2")
+    decider = api.post(f"{REVIEW}/decision", body, APPR1)
+    assert (decider.status_code, decider.json()["error"]["code"]) == (403, "control")
+    done = api.post(f"{REVIEW}/decision", body, "u-appr2")
     assert done.status_code == 200, done.text
     assert done.json()["status"] == "denied"
     assert done.json()["communication_ids"]
@@ -112,14 +111,14 @@ def test_the_committee_upholds_the_denial(api, db_path):
 @pytest.mark.operation("reviews.request", "reviews.committee_decision")
 def test_the_committee_reverses_the_denial(api, db_path):
     under_review(api, db_path)
-    done = api.post(f"{REVIEW}/decision", {"upheld": False}, "u-uw2")
+    done = api.post(f"{REVIEW}/decision", {"upheld": False}, "u-appr2")
     assert done.status_code == 200, done.text
     assert done.json()["status"] == "underwriting"
 
 
 @pytest.mark.operation("reviews.committee_decision")
 def test_a_committee_decision_needs_a_review_under_way(api):
-    refused = api.post(f"{REVIEW}/decision", {"upheld": False}, UW1)
+    refused = api.post(f"{REVIEW}/decision", {"upheld": False}, APPR1)
     assert refused.status_code == 409
     assert refused.json()["error"]["code"] == "workflow"
-    assert api.post("/applications/nothing/review/decision", {"upheld": False}, UW1).status_code == 404
+    assert api.post("/applications/nothing/review/decision", {"upheld": False}, APPR1).status_code == 404

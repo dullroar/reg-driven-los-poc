@@ -16,7 +16,7 @@ register_event_type("verification_documents_requested", "The lender requested ve
     "POST",
     "/documents",
     summary="Record a received document",
-    roles=("loan_officer", "compliance"),
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"document_type": "Code", "source": "Text"},
 )
 def record_document(call: Call) -> dict:
@@ -40,7 +40,7 @@ def record_document(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/verification-requests",
     summary="Request verification documents",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"credit_request_id": "Id", "document_type": "Code"},
 )
 def request_verification(call: Call) -> dict:

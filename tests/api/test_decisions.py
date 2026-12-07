@@ -85,11 +85,11 @@ def deny(api, user=UW1, reasons=("repayment_capacity",)):
     )
 
 
-def ready_for_notice(api, db_path):
+def ready_for_notice(api, db_path, decider=UW1):
     """An application that is denied, with its reasons confirmed by a second user and AR-17 decided."""
     set_status(db_path, "underwriting")
     prepare(db_path)
-    decided = deny(api)
+    decided = deny(api, decider)
     assert decided.status_code == 200, decided.text
     decision_id = decided.json()["decision_id"]
     confirmed = api.post(f"/decisions/{decision_id}/confirm-reasons", {}, UW2)
@@ -97,9 +97,9 @@ def ready_for_notice(api, db_path):
     return decision_id
 
 
-def notice_sent(api, db_path):
-    decision_id = ready_for_notice(api, db_path)
-    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, UW1)
+def notice_sent(api, db_path, decider=UW1):
+    decision_id = ready_for_notice(api, db_path, decider)
+    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
     assert sent.status_code == 200, sent.text
     return decision_id
 
@@ -282,23 +282,23 @@ def test_one_user_can_not_decide_and_confirm_the_reasons(api, db_path):
 def test_the_notice_is_stopped_by_gate_g04_until_the_reasons_are_confirmed(api, db_path):
     set_status(db_path, "underwriting")
     decision_id = deny(api, UW1).json()["decision_id"]
-    blocked = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, UW1)
+    blocked = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
     assert blocked.status_code == 409
     error = blocked.json()["error"]
     assert error["code"] == "gate_blocked"
     assert "G04_REASONS_NOT_REVIEWED" in {blocker["code"] for blocker in error["blockers"]}
     general = api.post(
-        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": PARTY}, UW1
+        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": PARTY}, COMP
     )
     assert general.status_code == 409
     assert general.json()["error"]["blockers"] == error["blockers"]
-    assert api.post("/decisions/nothing/notice", {"method": "us_mail"}, UW1).status_code == 404
+    assert api.post("/decisions/nothing/notice", {"method": "us_mail"}, COMP).status_code == 404
 
 
 @pytest.mark.operation("decisions.send_notice", "decisions.get", "notices.communication")
 def test_the_notice_of_action_is_stored(api, db_path):
     decision_id = ready_for_notice(api, db_path)
-    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, UW1)
+    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
     assert sent.status_code == 200, sent.text
     ids = sent.json()["communication_ids"]
     assert len(ids) == 1
@@ -314,7 +314,7 @@ def test_the_notice_of_action_is_stored(api, db_path):
 @pytest.mark.operation("decisions.send_notice")
 def test_a_bad_method_is_refused(api, db_path):
     decision_id = ready_for_notice(api, db_path)
-    refused = api.post(f"/decisions/{decision_id}/notice", {"method": "carrier_pigeon"}, UW1)
+    refused = api.post(f"/decisions/{decision_id}/notice", {"method": "carrier_pigeon"}, COMP)
     assert refused.status_code in (403, 422)
     assert refused.json()["error"]["code"] in ("invalid_fact", "control")
 
@@ -433,29 +433,32 @@ def test_the_commitment_answer(api, db_path, act, status):
 
 @pytest.mark.operation("decisions.record_compensating_control", "decisions.approve_compensating_control")
 def test_a_control_needs_the_approval_of_another_user(api):
-    asked = api.post(
-        f"/applications/{APP}/compensating-controls",
-        {
-            "pair": "enter_facts_vs_approve",
-            "reason": "Only one staff member was on duty.",
-            "first_users": [UW2],
-            "second_user": UW1,
-        },
-        OFFICER,
-    )
-    assert asked.status_code == 200, asked.text
-    assert asked.json()["status"] == "pending"
-    request_id = asked.json()["request_id"]
-    path = f"/compensating-controls/{request_id}/approve"
-    for user in (OFFICER, UW1, UW2):  # the requester and the two users of the pair
-        refused = api.post(path, {}, user)
+    def ask(requester, first, second):
+        asked = api.post(
+            f"/applications/{APP}/compensating-controls",
+            {
+                "pair": "enter_facts_vs_approve",
+                "reason": "Only one staff member was on duty.",
+                "first_users": [first],
+                "second_user": second,
+            },
+            requester,
+        )
+        assert asked.status_code == 200, asked.text
+        assert asked.json()["status"] == "pending"
+        return f"/compensating-controls/{asked.json()['request_id']}/approve"
+
+    # Only the compliance role approves. It is refused as the requester and as each user of the pair.
+    for parties in ((COMP, UW2, UW1), (OFFICER, COMP, UW1), (OFFICER, UW2, COMP)):
+        refused = api.post(ask(*parties), {}, COMP)
         assert refused.status_code == 403
         assert refused.json()["error"]["code"] == "control"
         assert "IC-2" in refused.json()["error"]["spec_ids"]
-    approved = api.post(path, {}, APPR1)
+    path = ask(OFFICER, UW2, UW1)
+    approved = api.post(path, {}, COMP)
     assert approved.status_code == 200, approved.text
     assert approved.json()["control_id"]
-    again = api.post(path, {}, "u-appr2")
+    again = api.post(path, {}, COMP)
     assert again.status_code == 403
     assert again.json()["error"]["code"] == "control"
 
@@ -468,7 +471,7 @@ def test_a_control_request_refusals(api):
     assert refused.status_code == 403
     assert refused.json()["error"]["code"] == "control"
     assert api.post("/applications/nothing/compensating-controls", body, OFFICER).status_code == 404
-    assert api.post("/compensating-controls/nothing/approve", {}, APPR1).status_code == 404
+    assert api.post("/compensating-controls/nothing/approve", {}, COMP).status_code == 404
 
 
 # -- no restricted value -----------------------------------------------------------------------------

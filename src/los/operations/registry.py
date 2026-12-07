@@ -29,6 +29,12 @@ DEMO_NOW_KEY = "demo_now"
 OK = 200
 # Body types that are not decoded from text.
 PASS_THROUGH = ("Object", "List")
+# A user with only this role reads these groups and these operations, and no other `GET` operation. The monitoring
+# read stays here so that the store refuses it and writes the attempt to the access log (MI-2). A step that adds an
+# operation of the appraiser desk adds its name to `APPRAISER_READS`.
+APPRAISER = "appraiser"
+APPRAISER_GROUPS = ("users.", "system.", "catalog.")
+APPRAISER_READS = frozenset({"monitoring.get"})
 
 
 class NotFound(Exception):
@@ -284,6 +290,13 @@ def _reads_only(rt: Runtime, roles: list[str]) -> bool:
     return set(roles) <= read_only
 
 
+def _outside_appraiser_reads(op: Operation, roles: list[str]) -> bool:
+    """True when a user with only the role appraiser asks for a read that this role does not have."""
+    if op.public or op.method != "GET" or set(roles) != {APPRAISER}:
+        return False
+    return not (op.name.startswith(APPRAISER_GROUPS) or op.name in APPRAISER_READS)
+
+
 def call_operation(
     session: Runtime,
     user_id: str | None,
@@ -305,6 +318,8 @@ def call_operation(
         return error_outcome(403, "role", f"{name} changes data. Your role can only read.")
     if user is not None and op.roles and not set(op.roles) & set(user["roles"]):
         return error_outcome(403, "role", f"{name} needs one of these roles: {', '.join(op.roles)}")
+    if user is not None and _outside_appraiser_reads(op, user["roles"]):
+        return error_outcome(403, "role", f"{name} is not part of the work of an appraiser.")
     decoded: dict[str, Any] = {}
     if op.method == "POST":
         decoded_body, refusal = check_body(op, body or {})

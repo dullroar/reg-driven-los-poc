@@ -24,6 +24,9 @@ FAUTH = "u-fauth"
 FREL = "u-frel"
 COMP = "u-comp"
 ADMIN = "u-admin"
+APPRAISER = "u-appraiser"
+# The party of the institution data that the user of the appraiser is linked to.
+APPRAISER_PARTY = "inst-party-appraiser"
 
 
 class CheckFailed(AssertionError):

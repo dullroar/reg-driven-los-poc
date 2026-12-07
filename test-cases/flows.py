@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-from harness import ADMIN, APPR1, CLOSER, FAUTH, FREL, OFFICER, Case
+from harness import ADMIN, APPR1, APPRAISER, APPRAISER_PARTY, CLOSER, FAUTH, FREL, OFFICER, Case
 
 
 def set_clock(c: Case, when: str):
@@ -196,14 +196,11 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
         "price the credit request",
     )
     # The appraisal gives the estimated value: the sixth TRID element.
-    evaluator = ids["evaluator"] = add_party(
-        c,
-        app,
-        {"party_kind": "legal_entity", "legal_name": p["appraiser"]},
-        "evaluator",
-        liability="none",
-        signs_note=False,
-    )
+    # Only the appraiser who is the evaluator completes an appraisal, so the evaluator is the linked party.
+    link = {"party_id": APPRAISER_PARTY, "role": "evaluator", "liability": "none", "signs_note": False}
+    evaluator = ids["evaluator"] = c.ok(c.api.post(f"/applications/{app}/parties", link, OFFICER), "add the evaluator")[
+        "party_id"
+    ]
     valuation = ids["valuation"] = c.ok(
         c.api.post(f"/collateral/{collateral}/valuations", {"evaluator_party_id": evaluator}, OFFICER),
         "order the appraisal",
@@ -221,7 +218,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
                     "credential": p["appraisal"]["credential"],
                 }
             },
-            OFFICER,
+            APPRAISER,
         ),
         "complete the appraisal",
     )
@@ -354,7 +351,7 @@ def fund_and_book(c: Case, app, ids, p) -> str:
     )
     c.expect(released["status"] == "funded", "the status is funded", released)
     booked = c.ok(
-        c.api.post(f"/loans/{loan}/book", {"booked_terms": p["terms"], "classification": p["classification"]}, OFFICER),
+        c.api.post(f"/loans/{loan}/book", {"booked_terms": p["terms"], "classification": p["classification"]}, CLOSER),
         "book the loan",
     )
     c.expect(booked["status"] == "booked", "the status is booked", booked)

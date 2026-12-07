@@ -140,6 +140,7 @@ def test_a_booked_rate_that_differs_shows_the_difference_and_blocks(client, appr
     sign_in(client, REL)
     assert client.post(f"{DISBURSEMENTS}/{disbursement_id(client)}/release").status_code == 303
     fields = {f"term_{name}": value for name, value in TERMS.items()} | CLASSIFICATION
+    sign_in(client, "u-closer")  # only the closer books a loan
     wrong = client.post(f"{BOOKING}/{loan_id}", data=dict(fields, term_rate="5.500"))
     assert wrong.status_code == 409
     assert 'class="blockers"' in wrong.text and "G-07" in wrong.text

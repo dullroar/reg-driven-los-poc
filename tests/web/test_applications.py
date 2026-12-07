@@ -185,12 +185,13 @@ def test_add_existing_party_by_search(officer):
     assert "Rowan Meadowbrook" in officer.get(base).text
 
 
-def test_valuation_order_and_rely_on(officer):
+def test_valuation_order_and_rely_on(officer, user_with):
     base = "/applications/s01-app-1/collateral/s01-col-1/valuations"
     assert "No valuation yet." in officer.get(base).text
     _post_ok(officer, f"{base}/order", {"evaluator_party_id": "s01-party-1"})
     page = officer.get(base).text
     valuation_id = page.split("<h3>", 1)[1].split("</h3>", 1)[0]
+    sign_in(officer, user_with("underwriter"))  # the user who analyses the credit chooses the value
     _post_ok(officer, f"{base}/{valuation_id}/rely-on", {})
     assert valuation_id in officer.get(base).text
 

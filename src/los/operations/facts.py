@@ -76,6 +76,7 @@ def get_facts(call: Call) -> dict:
     "POST",
     "/entities/{entity}/{entity_id}/facts",
     summary="Record facts of one entity row with their source",
+    roles=("loan_officer", "customer_service_rep", "underwriter", "compliance"),
     body={
         "values": "Object",
         "source": "Code",
@@ -96,6 +97,10 @@ def record_facts(call: Call) -> dict:
     if entity in {"disbursement", "loan", "credit_decision"}:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
+    if entity == "valuation" and {"value", "valuation_kind", "completed_at", "evaluator_party_id"}.intersection(
+        body["values"]
+    ):
+        raise FactError("The valuation operations set the result and the evaluator.", spec_ids=("IC-2",))
     if entity == "fee" and {"fee_type", "imposed_at"}.intersection(body["values"]):
         raise FactError("The fee operation sets the fee type and imposition time.", spec_ids=("G-01",))
     decoded = decode_values(call, entity, body["values"], text_only=True)
