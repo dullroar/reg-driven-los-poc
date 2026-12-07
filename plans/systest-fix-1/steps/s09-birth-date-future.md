@@ -1,6 +1,6 @@
 ---
 id: s09-birth-date-future
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/services/facts.py
@@ -9,9 +9,9 @@ lane: facts
 gate: python3 scripts/dev.py test tests/services/test_facts.py tests/api && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:43:40Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Refuse a date of birth in the future
 
