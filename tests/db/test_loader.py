@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pytest
 
+import los.services.intake  # noqa: F401 - registers the step that numbers the applications of the seed
 from los.cli import main
+from los.db import loader
 from los.db.connection import connect
-from los.db.loader import LoadError, load_reference, load_seed, reference_loader
+from los.db.loader import LoadError, after_seed, load_reference, load_seed, reference_loader
 from los.facts import FactStore
 
 REFERENCE = Path(__file__).resolve().parents[2] / "data" / "reference"
@@ -38,10 +40,36 @@ def test_registered_loader_is_called_when_its_file_exists(conn):
     try:
         load_reference(conn, REFERENCE)
     finally:
-        from los.db import loader
-
         loader._REFERENCE_LOADERS["holidays.csv"].remove(hook)
     assert calls == ["holidays.csv"]
+
+
+def test_a_step_after_the_seed_runs_in_the_transaction_of_the_load(conn, catalog, store):
+    seen = []
+
+    def step(connection, facts):
+        seen.append((connection.in_transaction, facts))
+        raise LoadError("the step stops the load")
+
+    load_reference(conn, REFERENCE)
+    after_seed(step)
+    try:
+        with pytest.raises(LoadError, match="the step stops the load"):
+            load_seed(conn, catalog, store, SEED)
+    finally:
+        loader._SEED_STEPS.remove(step)
+    assert seen == [(True, store)]
+    assert conn.execute("SELECT count(*) FROM application").fetchone()[0] == 0
+
+
+@pytest.mark.spec("001")
+def test_the_load_of_the_seed_numbers_the_applications_in_the_order_of_the_ids(conn, catalog, store):
+    load_reference(conn, REFERENCE)
+    load_seed(conn, catalog, store, SEED)
+    ids = [r["id"] for r in conn.execute("SELECT id FROM application ORDER BY id")]
+    numbers = [store.get("application", app, "application_number").value for app in ids]
+    assert numbers
+    assert numbers == sorted(set(numbers))
 
 
 def test_roles_come_from_the_reference_file(conn):

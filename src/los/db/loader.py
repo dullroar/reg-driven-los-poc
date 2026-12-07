@@ -25,6 +25,9 @@ Seed files (`data/seed/<scenario>/`):
   demonstration clock. `seed_clock(seed_dir)` returns the moment of that key.
 - A row that the catalog refuses stops the load with the file name, the line number and the reason.
   The whole load is one transaction: a stop leaves no partial data.
+- A module can register a function `(conn, store)` with `@after_seed`, for example to set a derived value.
+  `load_seed` calls each one after the seed rows, in the same transaction. A module must be imported before
+  the call. This layer imports no service.
 """
 
 from __future__ import annotations
@@ -58,6 +61,8 @@ _OPTIONS = ("_source", "_as_of_date", "_verification_status")
 
 ReferenceLoader = Callable[[sqlite3.Connection, Path], None]
 _REFERENCE_LOADERS: dict[str, list[ReferenceLoader]] = {}
+SeedStep = Callable[[sqlite3.Connection, FactStore], None]
+_SEED_STEPS: list[SeedStep] = []
 
 
 class LoadError(LosError):
@@ -72,6 +77,13 @@ def reference_loader(filename: str) -> Callable[[ReferenceLoader], ReferenceLoad
         return function
 
     return register
+
+
+def after_seed(function: SeedStep) -> SeedStep:
+    """Register a function `(conn, store)` that `load_seed` calls after the seed rows, in its transaction."""
+    if function not in _SEED_STEPS:
+        _SEED_STEPS.append(function)
+    return function
 
 
 def load_reference(conn: sqlite3.Connection, reference_dir: str | Path) -> dict[str, int]:
@@ -300,4 +312,6 @@ def load_seed(
         for where, party_id in party_links:
             if conn.execute("SELECT 1 FROM party WHERE id = ?", (party_id,)).fetchone() is None:
                 raise LoadError(f"{where}: there is no party {party_id}")
+        for step in _SEED_STEPS:
+            step(conn, store)
     return {"users": users, "rows": count}
