@@ -40,6 +40,7 @@ Each job aid step did the work of one role in a browser. Where the product was w
 - A finding that needs a decision of the owner, or a change of the specification, is not for this step. Write an issue file, keep the task of the job aid short of that point, and say in the job aid in one plain sentence what the product does not do. Then the line "Known problem:" goes too.
 - Run each walk again: `python3 scripts/dev.py run -- python tools/capture_screens.py --all`. Each image is new.
 - If there is no finding, write that in the list and run the gate.
+- **Owner decision (2026-12-07): a denial notice that is due shows on a work list.** Step `c05-work-lists` treats a `denied` application as final, so the section `representative` of `worklists.mine` does not show a notice of action (or another notice, disclosure or copy) that is still due on a denied or withdrawn application. A legal deadline does not end with the decision. Show each open legal deadline that ends with a notice, a disclosure or a copy (`NOTICE_STOPS` and `NOTICE_RULES` in `src/los/reports/worklists.py`) for each application, also a denied or withdrawn one, until the row is `met` or `missed`. Write the test first (a denied application with an open notice of action is on the list; after the send it is not). Add it to the list of findings.
 
 ## Do not change
 
