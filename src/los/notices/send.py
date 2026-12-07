@@ -21,7 +21,8 @@ from zoneinfo import ZoneInfo
 from los.calendars import presumed_receipt
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
-from los.errors import ControlError, FactError
+from los.deadlines.engine import applies, load_rules
+from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import render
 from los.runtime import Runtime, on_startup
 from los.spec import implements
@@ -32,6 +33,8 @@ METHODS = ("in_person", "us_mail", "courier", "electronic", "oral")
 BASES = ("actual", "presumed")
 RECEIPT_EVENT_OF_N01 = "EV-11"
 NATURAL_PERSON_KIND = "individual"
+# {notice: the deadline row whose `applies_when` says whether the notice applies}
+APPLICABILITY_ROWS = {"N-04": "DL-24", "N-08-LE": "DL-01", "N-08-CD": "DL-05"}
 
 
 def load_notices(rt: Runtime) -> dict[str, dict[str, str]]:
@@ -165,6 +168,24 @@ def _check_recipients(rt: Runtime, application_id: str, recipients: list[str]) -
             raise FactError(f"The party '{party_id}' is not a party of the application '{application_id}'.")
 
 
+@implements("N-04", "N-08", "AT-06")
+def check_applies(rt: Runtime, application_id: str, notice_id: str) -> None:
+    """Stop with `WorkflowError` when the determinations say that the notice does not apply.
+
+    The test is the `applies_when` test of the deadline row of the notice. The list of applicable notices
+    calls this function too. A missing or `indeterminate` determination does not stop the send (DT-1).
+    """
+    row_id = APPLICABILITY_ROWS.get(notice_id)
+    if row_id is None:
+        return
+    for rule in load_rules(rt.reference_dir):
+        if rule.spec_id == row_id and not applies(rt, application_id, rule):
+            raise WorkflowError(
+                f"The notice {notice_id} does not apply to this application: it needs {', '.join(rule.applies_when)}.",
+                spec_ids=(notice_id,),
+            )
+
+
 @implements("N-R2")
 def send_notice(
     rt: Runtime,
@@ -191,6 +212,7 @@ def send_notice(
     if not by:
         raise FactError("Say who sent the notice (by).")
     row = _notice(rt, notice_id)
+    check_applies(rt, application_id, notice_id)
     recipients = list(recipient_party_ids)
     if notice_id == "N-11" and recipients != territory_recipients(rt, application_id):
         raise ControlError("Send N-11 to the identified FCS institutions.", spec_ids=("N-11",))
