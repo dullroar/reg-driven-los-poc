@@ -1,0 +1,6 @@
+/* The home page: the work lists of the user. A wide table moves sideways inside its frame. */
+.work { margin-bottom: 1.5rem; }
+.work-frame { overflow-x: auto; }
+.work td { vertical-align: top; }
+.work td ul { list-style: none; margin: 0; padding: 0; }
+.work td .mark { white-space: nowrap; }
