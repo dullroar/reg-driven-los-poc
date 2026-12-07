@@ -148,6 +148,17 @@ def get_decision(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/compensating-controls",
     summary="Ask for a compensating control for a duty pair that one user did",
+    roles=(
+        "loan_officer",
+        "customer_service_rep",
+        "underwriter",
+        "approver",
+        "closer",
+        "funding_authorizer",
+        "funding_releaser",
+        "compliance",
+        "administrator",
+    ),
     body={"pair": "Text", "reason": "Text", "first_users": "List", "second_user": "Text"},
 )
 def record_compensating_control(call: Call) -> dict:
@@ -174,6 +185,7 @@ def record_compensating_control(call: Call) -> dict:
     "POST",
     "/compensating-controls/{control_id}/approve",
     summary="Approve a request for a compensating control as another user",
+    roles=("compliance",),
 )
 def approve_compensating_control(call: Call) -> dict:
     """Result: `{"ok": true, "request_id", "control_id", "status"}`. `{control_id}` in the path is the ID of the
@@ -195,6 +207,7 @@ def approve_compensating_control(call: Call) -> dict:
     "POST",
     "/decisions/{decision_id}/confirm-reasons",
     summary="Confirm the adverse reasons of a decision against the file",
+    roles=("underwriter", "approver", "compliance"),
 )
 def confirm_reasons(call: Call) -> dict:
     """Result: `{"ok": true, "decision_id", "application_id"}`. The reviewer is the user of the call and must not be
@@ -211,6 +224,7 @@ def confirm_reasons(call: Call) -> dict:
     "POST",
     "/decisions/{decision_id}/notice",
     summary="Send the notice of action (N-01) for a decision",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"method": "Code"},
 )
 def send_notice(call: Call) -> dict:
@@ -237,6 +251,7 @@ def send_notice(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/decision/notice-receipt",
     summary="Record the day that the applicant received the notice of action",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"received_on": "Date"},
 )
 def record_notice_receipt(call: Call) -> dict:
@@ -268,6 +283,7 @@ def _answer(call: Call, act: Any) -> dict:
     "POST",
     "/applications/{application_id}/counteroffer/accept",
     summary="The applicant accepted the counteroffer",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def accept_counteroffer(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `approved`. 404 for an unknown
@@ -280,6 +296,7 @@ def accept_counteroffer(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/counteroffer/reject",
     summary="The applicant refused the counteroffer",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def reject_counteroffer(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `denied`. 404 for an unknown application.
@@ -292,6 +309,7 @@ def reject_counteroffer(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/commitment/accept",
     summary="The applicant accepted the commitment",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def accept_commitment(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `closing_prep`. 404 for an unknown
@@ -304,6 +322,7 @@ def accept_commitment(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/commitment/not-accepted",
     summary="The applicant did not accept the commitment in time",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def commitment_not_accepted(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `approved_not_accepted`. 404 for an

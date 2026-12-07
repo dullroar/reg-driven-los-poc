@@ -20,7 +20,7 @@ MONITORING_LINE = "held apart from the credit file"
     "GET",
     "/applications/{application_id}/underwriting",
     summary="The standard results and the exceptions on file",
-    roles=("underwriter", "approver"),
+    roles=("underwriter", "approver", "examiner"),
 )
 def get_underwriting(call: Call) -> dict:
     """Result: `{"application_id", "standards", "exceptions", "monitoring_information"}`. `standards` is a list of

@@ -73,6 +73,7 @@ def get_monitoring(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/monitoring",
     summary="Record the monitoring information of one party",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"party_id": "Id", "values": "Object"},
 )
 def record_monitoring(call: Call) -> dict:
@@ -94,7 +95,7 @@ def record_monitoring(call: Call) -> dict:
     "GET",
     "/applications/{application_id}/monitoring/access-log",
     summary="Read the access log of the monitoring information of an application",
-    roles=("compliance",),
+    roles=("compliance", "examiner"),
 )
 def access_log(call: Call) -> dict:
     """Result: `{"items": [{"log_id", "at", "user_id", "roles", "action", "entity", "application_id", "party_id",

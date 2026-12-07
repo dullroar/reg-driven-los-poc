@@ -259,7 +259,7 @@ def get_application(call: Call) -> dict:
     "POST",
     "/applications",
     summary="Take a new application",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"channel": "Code", "received_at": "Timestamp?"},
 )
 def create_application(call: Call) -> dict:
@@ -277,7 +277,7 @@ def create_application(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/parties",
     summary="Put a party on an application",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={
         "party_id": "Id?",
         "party": "Object?",
@@ -315,7 +315,7 @@ def add_party(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/credit-requests",
     summary="Add a credit request with its purposes",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"facts": "Object", "purposes": "List", "source": "Code?"},
 )
 def add_credit_request(call: Call) -> dict:
@@ -347,7 +347,7 @@ def add_credit_request(call: Call) -> dict:
     "POST",
     "/credit-requests/{credit_request_id}/collateral",
     summary="Add a collateral to a credit request",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"collateral": "Object", "link": "Object", "source": "Code?"},
 )
 def add_collateral(call: Call) -> dict:
@@ -372,6 +372,7 @@ def add_collateral(call: Call) -> dict:
     "POST",
     "/entities/{entity}/{entity_id}/children/{child_entity}",
     summary="Make a child entity row of a parent row with its first facts",
+    roles=("loan_officer", "customer_service_rep", "underwriter"),
     body={
         "values": "Object",
         "source": "Code",
@@ -443,7 +444,7 @@ def price(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/intent-to-proceed",
     summary="Record that the applicant wants to proceed",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"method": "Code", "who": "Text"},
 )
 def intent_to_proceed(call: Call) -> dict:
@@ -461,7 +462,7 @@ def intent_to_proceed(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/incomplete",
     summary="Mark an application incomplete and list the missing items",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"missing_items": "List"},
 )
 def mark_incomplete(call: Call) -> dict:
@@ -478,7 +479,7 @@ def mark_incomplete(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/items-supplied",
     summary="Record that the applicant supplied the missing items",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"items": "List?"},
 )
 def items_supplied(call: Call) -> dict:
@@ -511,7 +512,7 @@ def mark_complete(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/withdraw",
     summary="Record that the applicant withdrew",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={},
 )
 def withdraw(call: Call) -> dict:

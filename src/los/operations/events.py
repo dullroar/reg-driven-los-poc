@@ -83,6 +83,17 @@ def list_tasks(call: Call) -> dict:
     "POST",
     "/tasks/{task_id}/close",
     summary="Close a task",
+    roles=(
+        "loan_officer",
+        "customer_service_rep",
+        "underwriter",
+        "approver",
+        "closer",
+        "funding_authorizer",
+        "funding_releaser",
+        "compliance",
+        "administrator",
+    ),
     body={},
 )
 def close_task(call: Call) -> dict:

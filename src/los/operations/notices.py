@@ -199,6 +199,7 @@ def preview_notice(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/notices/{notice_id}/send",
     summary="Send one notice and store the text as sent",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"recipient_party_id": "Id", "method": "Code", "valuation_id": "Id?"},
 )
 def send_notice(call: Call) -> dict:
@@ -283,6 +284,7 @@ def get_communication(call: Call) -> dict:
     "POST",
     "/communications/{communication_id}/receipt",
     summary="Record that the recipient received a communication",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"received_on": "Date", "evidence": "Text?", "receipt_note": "Text?"},
 )
 def record_receipt(call: Call) -> dict:

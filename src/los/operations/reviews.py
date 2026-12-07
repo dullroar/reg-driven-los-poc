@@ -23,6 +23,7 @@ def _state(call: Call, application_id: str) -> dict[str, Any]:
     "POST",
     "/applications/{application_id}/review",
     summary="Handle the written request for credit review of a denial",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"received_on": "Date"},
 )
 def request_review(call: Call) -> dict:
@@ -41,6 +42,7 @@ def request_review(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/review/committee",
     summary="Set the date of the credit review committee",
+    roles=("approver", "compliance"),
     body={"meeting_date": "Date", "applicant_waived_notice": "Bool?"},
 )
 def schedule_committee(call: Call) -> dict:
@@ -65,6 +67,7 @@ def schedule_committee(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/review/evaluation",
     summary="Record that the applicant asked for an independent evaluation",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
 )
 def request_evaluation(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. 404 for an unknown application. 409 `workflow` when the
@@ -80,6 +83,7 @@ def request_evaluation(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/review/evaluation/list-sent",
     summary="Record that the list of three evaluators went to the applicant",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"evaluators": "List"},
 )
 def evaluator_list_sent(call: Call) -> dict:
@@ -97,6 +101,7 @@ def evaluator_list_sent(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/review/evaluation/engaged",
     summary="Record that the applicant engaged an evaluator from the list",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"evaluator": "Text"},
 )
 def evaluator_engaged(call: Call) -> dict:
@@ -114,6 +119,7 @@ def evaluator_engaged(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/review/decision",
     summary="Record the committee decision and send the notice of it",
+    roles=("approver",),
     body={"upheld": "Bool", "reasons": "List?"},
 )
 def committee_decision(call: Call) -> dict:

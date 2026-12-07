@@ -21,6 +21,18 @@ def count_decisions(db_path) -> int:
         conn.close()
 
 
+def add_compliance_role(db_path, user_id: str) -> None:
+    """Give a user a second role. The decision screen admits only the credit analyst and the approver, and the
+    notice of action and the request for review need another role (step `t05-screens-decision`)."""
+    conn = connect(db_path)
+    try:
+        conn.execute(
+            "UPDATE app_user SET roles = ? WHERE user_id = ?", (json.dumps(["underwriter", "compliance"]), user_id)
+        )
+    finally:
+        conn.close()
+
+
 @pytest.mark.spec("G-03")
 def test_an_underwriter_sees_the_blockers_of_gate_g03(client):
     sign_in(client, UW1)
@@ -58,10 +70,12 @@ def test_a_denial_is_recorded_and_the_notice_goes_out(client, db_path):
     assert "Repayment capacity" in page.text
     decision_id = page.text.split('name="decision_id" value="')[1].split('"')[0]
     assert "G04" in page.text  # the notice is blocked until a second user confirms the reasons
+    add_compliance_role(db_path, UW1)  # a credit analyst alone does not send the notice
     blocked = client.post(f"{PAGE}/send-notice", data={"decision_id": decision_id, "method": "us_mail"})
     assert blocked.status_code == 409
     sign_in(client, UW2)
     assert client.post(f"{PAGE}/confirm-reasons", data={"decision_id": decision_id}).status_code == 303
+    add_compliance_role(db_path, UW2)
     sent = client.post(f"{PAGE}/send-notice", data={"decision_id": decision_id, "method": "us_mail"})
     assert sent.status_code == 303
     received = client.post(f"{PAGE}/notice-receipt", data={"received_on": "2027-03-02"})
@@ -71,6 +85,7 @@ def test_a_denial_is_recorded_and_the_notice_goes_out(client, db_path):
 
 def test_a_request_for_review_says_timely_or_out_of_time(client, db_path):
     set_status(db_path, "denied")
+    add_compliance_role(db_path, UW1)
     sign_in(client, UW1)
     late = client.post(f"/applications/{APP}/review/request", data={"received_on": "2027-03-01"})
     assert late.status_code in (303, 409)

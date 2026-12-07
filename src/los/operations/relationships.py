@@ -23,7 +23,7 @@ def _party(call: Call, party_id: str) -> str:
     "POST",
     "/parties/{party_id}/relationships",
     summary="Record a relationship from one party to another party",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"to_party_id": "Id", "values": "Object", "source": "Code?"},
 )
 def add_relationship(call: Call) -> dict:

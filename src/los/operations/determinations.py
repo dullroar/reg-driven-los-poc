@@ -126,6 +126,17 @@ def get_determination(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/determinations/run",
     summary="Evaluate the rules of an application again",
+    roles=(
+        "loan_officer",
+        "customer_service_rep",
+        "underwriter",
+        "approver",
+        "closer",
+        "funding_authorizer",
+        "funding_releaser",
+        "compliance",
+        "administrator",
+    ),
     body={},
 )
 def run_determinations(call: Call) -> dict:
@@ -148,6 +159,17 @@ def run_determinations(call: Call) -> dict:
     "POST",
     "/determinations/{determination_id}/override",
     summary="Ask to override a determination",
+    roles=(
+        "loan_officer",
+        "customer_service_rep",
+        "underwriter",
+        "approver",
+        "closer",
+        "funding_authorizer",
+        "funding_releaser",
+        "compliance",
+        "administrator",
+    ),
     body={"outcome": "Text", "reason": "Text"},
 )
 def request_override(call: Call) -> dict:

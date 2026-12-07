@@ -17,20 +17,20 @@ def order(api, evaluator: str = "s01-party-1") -> str:
 
 @pytest.mark.operation("valuations.order", "valuations.complete", "valuations.rely_on")
 def test_order_complete_and_rely_on(api):
-    first = order(api)
+    first = order(api, "inst-party-appraiser")
     second = order(api)
     done = api.post(
         f"/valuations/{first}/complete",
         {"facts": {"value": "275000.00", "valuation_kind": "appraisal", "report_date": "2027-03-01"}},
-        OFFICER,
+        "u-appraiser",
     )
     assert done.status_code == 200, done.text
     facts = api.get(f"/entities/valuation/{first}/facts", OFFICER).json()["facts"]
     assert facts["value"]["value"] == "275000.00"
     assert facts["completed_at"]["value"]
 
-    assert api.post(f"/valuations/{first}/rely-on", {}, OFFICER).status_code == 200
-    assert api.post(f"/valuations/{second}/rely-on", {}, OFFICER).status_code == 200
+    assert api.post(f"/valuations/{first}/rely-on", {}, "u-uw1").status_code == 200
+    assert api.post(f"/valuations/{second}/rely-on", {}, "u-uw1").status_code == 200
     relied = api.get(f"/entities/valuation/{first}/facts", OFFICER).json()["facts"]["relied_on_for_decision"]
     assert relied["value"] is False
     latest = api.get(f"/entities/valuation/{second}/facts", OFFICER).json()["facts"]["relied_on_for_decision"]
@@ -55,6 +55,6 @@ def test_complete_refusals(api):
 
 @pytest.mark.operation("valuations.rely_on")
 def test_rely_on_unknown_is_404(api):
-    response = api.post("/valuations/nothing/rely-on", {}, OFFICER)
+    response = api.post("/valuations/nothing/rely-on", {}, "u-uw1")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"

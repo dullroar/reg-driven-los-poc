@@ -54,7 +54,34 @@ Read `plans/role-pilot/reference/findings.md`, row F-08. Of 104 operations, 69 n
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passes: `python3 scripts/dev.py test tests/api tests/operations tests/web` passes, `check_issues.py` and `check_api_parity.py` have 0 problems, `test-cases/run.py` passes 23 of 23 cases, `dev.py check` passes 2044 tests.
+
+Decisions that later steps need:
+
+- Each `POST` operation names its roles as a literal tuple. A new operation also goes into the table of `tests/api/test_operation_roles.py`.
+- `reviews.committee_decision` is `approver` only. The matrix also gives `compliance`, but specification section 7.4 does not, and the specification wins.
+- The limit on the reads of the appraiser is in `registry.py`. A user whose only role is `appraiser` reads `users.*`, `system.*`, `catalog.*` and the names in `APPRAISER_READS`. Step `c07-appraiser-desk` adds the operations of the desk to that set. `monitoring.get` is in the set so that the store refuses the read and logs it.
+- The examiner is added to `underwriting.get`, `hmda.quarter` and `monitoring.access_log`. `hmda.quarter` gives a user without the role `compliance` no monitoring values. For an open quarter it refuses the user (403), because the preview reads the monitoring store. Steps `e04` and `j06` need this.
+- The rule of `valuations.complete` is in `src/los/operations/valuations.py`, not in the service, because `src/los/services` is not in `touches`. A valuation with no kind counts as an appraisal. `facts.record` refuses `value`, `valuation_kind`, `completed_at` and `evaluator_party_id` of a valuation.
+- `monitoring.py` needed no change.
+- No new table or column. `docs/api.md` is for step `v02-sync-and-walk`.
+
+Gaps on the screens (not changed in this step; for `t05-screens-decision` and the other screen steps):
+
+- The decision screen admits only `underwriter` and `approver`. From it, they can no longer send the notice of action, record its receipt, record the answer of the applicant, or record a request for review or an evaluation. The approval of a compensating control (`compliance`) is not reachable from it.
+- Two tests in `tests/web/test_decision.py` give a credit analyst the added role `compliance` to use these acts. Remove that when the screen is repaired.
+- Other screens can show an act that the role can no longer do (step `t03-screen-helpers`).
+
+Changes to the acting user or input in `test-cases/` (no expected result changed):
+
+- `flows.py`: the evaluator of the appraisal is the party `inst-party-appraiser`, not a new party with the name from the data. `u-appraiser` completes the appraisal (was the officer).
+- `flows.py`: `u-closer` books the loan (was the officer).
+- `cases.py`: `u-uw1` relies on the appraisal, in two places (was the officer).
+- `cases.py`: the officer sends N-01, in four places (was `u-appr1`).
+- `cases.py`: `u-comp` schedules the committee, in two places (was the officer).
+- `harness.py`: new constants `APPRAISER` and `APPRAISER_PARTY`.
+
+Changes in `tests/`: the same changes of the acting user. `test_decisions.py`: only `compliance` approves a compensating control now, so the test uses one request for each way in which that user is a party. `test_reviews.py`: an approver is the decider in the test that refuses the decider.
 
 ## Resume notes
 

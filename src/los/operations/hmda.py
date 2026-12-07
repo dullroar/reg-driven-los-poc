@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from los import monitoring
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.reports import hmda
 from los.workflow.gates.g08 import lock_quarter, register_lock_gate
@@ -28,17 +29,21 @@ def _stored(call: Call, quarter: str) -> list[Any]:
     "GET",
     "/reports/hmda/{quarter}",
     summary="Read the register rows of a quarter",
-    roles=("compliance",),
+    roles=("compliance", "examiner"),
 )
 def hmda_quarter(call: Call) -> dict:
     """Result: `{"quarter", "locked": bool, "rows": [register row], "problems": [{"credit_request_id",
     "problems": [text]}]}`. An open quarter shows a preview. A locked quarter shows the stored
-    rows are returned. 422 `invalid_fact` for a text that is not a quarter such as `2027Q1`."""
+    rows are returned. 422 `invalid_fact` for a text that is not a quarter such as `2027Q1`. A user without the role
+    compliance gets no monitoring values: the rows of a locked quarter come without them, and the preview of an open
+    quarter is refused (403, on the access log)."""
     quarter = call.path["quarter"]
     locked = hmda.is_locked(call.rt, quarter)
     if locked:
         hmda.quarter_bounds(quarter)
         rows = [json.loads(item["row"]) for item in _stored(call, quarter)]
+        if monitoring.READ_ROLE not in call.user["roles"]:
+            rows = [{key: value for key, value in row.items() if key != "monitoring"} for row in rows]
     else:
         preview = hmda.preview_quarter(call.rt, quarter, by=call.user["user_id"], user_roles=call.user["roles"])
         return {

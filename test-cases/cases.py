@@ -65,7 +65,7 @@ def hp01(c: Case):
     c.expect(bool(le) and le[0]["due_at"] == "2027-03-04", "DL-01 (Loan Estimate) is due Thu 2027-03-04", le)
 
     notice = {"recipient_party_id": ids["primary"], "method": "in_person"}
-    c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, OFFICER), "rely on the appraisal")
+    c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, UW1), "rely on the appraisal")
     c.ok(
         c.api.post(f"/applications/{app}/notices/N-03/send", {**notice, "valuation_id": ids["valuation"]}, OFFICER),
         "send the appraisal copy N-03",
@@ -119,7 +119,7 @@ def hp01(c: Case):
         "approve the credit",
     )
     c.expect(decided["status"] == "approved", "the status is approved", decided)
-    n01 = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, APPR1)
+    n01 = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, OFFICER)
     if n01.status != 200:
         c.note(f"The notice of action N-01 for an approval was refused: HTTP {n01.status} {n01.error}")
     c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicants accept the commitment")
@@ -331,7 +331,7 @@ def hp04(c: Case):
         "the reasons are kept in rank order",
         got["reasons"],
     )
-    blocked = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "us_mail"}, APPR1)
+    blocked = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "us_mail"}, OFFICER)
     c.expect(
         blocked.status in (403, 409), "N-01 is refused before a second user confirms the reasons (G-04)", blocked.body
     )
@@ -341,7 +341,7 @@ def hp04(c: Case):
         c.api.post(f"/decisions/{decided['decision_id']}/confirm-reasons", {}, UW2),
         "a second user confirms the reasons",
     )
-    sent = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "us_mail"}, APPR1)
+    sent = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "us_mail"}, OFFICER)
     c.note(f"N-01 after confirmation: HTTP {sent.status} {sent.error or ''}")
     c.ok(
         c.api.post(f"/applications/{app}/decision/notice-receipt", {"received_on": "2027-04-05"}, OFFICER),
@@ -354,10 +354,10 @@ def hp04(c: Case):
     )
     c.expect(asked.get("timely") is True, "a request on day 30 is timely", asked)
     c.expect(asked.get("status") == "under_review", "the status is under_review", asked)
-    early = c.api.post(f"/applications/{app}/review/committee", {"meeting_date": "2027-05-10"}, OFFICER)
+    early = c.api.post(f"/applications/{app}/review/committee", {"meeting_date": "2027-05-10"}, COMP)
     c.refused(early, "a meeting with less than the notice period is refused (DL-20)", 403, "control")
     c.ok(
-        c.api.post(f"/applications/{app}/review/committee", {"meeting_date": "2027-06-01"}, OFFICER),
+        c.api.post(f"/applications/{app}/review/committee", {"meeting_date": "2027-06-01"}, COMP),
         "schedule the committee for 2027-06-01",
     )
     rows = {
@@ -558,7 +558,7 @@ def ec06(c: Case):
         c.api.post(f"/decisions/{decided['decision_id']}/confirm-reasons", {}, UW2),
         "a second user confirms the reasons",
     )
-    c.ok(c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "us_mail"}, APPR1), "send N-01 by mail")
+    c.ok(c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "us_mail"}, OFFICER), "send N-01 by mail")
     c.ok(
         c.api.post(f"/applications/{app}/decision/notice-receipt", {"received_on": "2027-04-05"}, OFFICER),
         "record receipt 2027-04-05",
@@ -869,7 +869,7 @@ def ec13(c: Case):
     )
     c.note(f"AR-16 rationale: {found.get('AR-16', {}).get('rationale')}")
     notice = {"recipient_party_id": ids["primary"], "method": "in_person"}
-    c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, OFFICER), "rely on the appraisal")
+    c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, UW1), "rely on the appraisal")
     le = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the LE")
     c.ok(
         c.api.post(
