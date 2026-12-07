@@ -1,0 +1,14 @@
+# Run settings for plan role-pilot. An Opus session is the orchestrator. Sonnet at medium effort, or Codex, does each step.
+jobs: 3
+max_attempts: 4
+max_step_usd: 15
+max_usd: 300
+step_timeout_minutes: 120
+gate_timeout_minutes: 30
+claude_model_standard: sonnet
+claude_model_light: sonnet
+claude_effort_standard: medium
+claude_effort_light: medium
+codex_effort_standard: medium
+codex_effort_light: medium
+gate_shell: bash

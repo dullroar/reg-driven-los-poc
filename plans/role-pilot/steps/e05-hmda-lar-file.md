@@ -1,0 +1,66 @@
+---
+id: e05-hmda-lar-file
+status: pending
+depends_on: [e04-reports-page, a01-setup]
+touches:
+  - data/reference/hmda_fig_codes.csv
+  - src/los/reports/hmda.py
+  - src/los/operations/hmda.py
+  - src/los/web/routes/reports.py
+  - src/los/web/templates/reports/hmda.html
+  - src/los/web/templates/reports/hmda_choose.html
+  - docs/regulatory-reporting.md
+  - tests/reports/test_hmda_lar.py
+  - tests/api/test_hmda_lar.py
+  - tests/web/test_reports.py
+  - docs/spec/issues/c14-reports-hmda-codes.md
+  - docs/spec/issues/e05-hmda-lar-file.md
+lane: none
+gate: python3 scripts/dev.py test tests/reports tests/api tests/web && python3 scripts/check_ste.py docs/regulatory-reporting.md && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
+agent: claude
+fallback: codex
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+# Give the HMDA register as a file in the layout of the filing guide, with a list of its gaps
+
+## The finding (F-20, low)
+
+Read `plans/role-pilot/reference/findings.md`, row F-20. The HMDA register is a page only. The register that a lender files is a text file with one line for each row and a fixed order of fields. The codes of the register are the internal codes (issue `c14-reports-hmda-codes.md`).
+
+This step is useful and not necessary (decision D-8).
+
+## Read first
+
+- `plans/role-pilot/reference/hmda-lar-fields.md` (step `a01-setup` wrote it): the fields of the file in order, with the valid codes. This file is the only source of the layout. Do not write a field from memory.
+- Specification: requirement 080, AR-08, gate G-08, and the fields that `docs/spec/deferred.csv` defers (106, 107, 110, 111, 113, 114, 116 to 120).
+- `src/los/reports/hmda.py`, `src/los/operations/hmda.py`, `docs/spec/issues/c14-reports-hmda-codes.md`.
+
+## Change
+
+- Write the tests first.
+- Add `data/reference/hmda_fig_codes.csv`: for each field of the file that the register holds, each internal code with the code of the filing guide. A test fails when an internal code of a register field has no row.
+- Write a function that makes the file text for one year: the transmittal sheet line, then one line for each register row of the four quarters, each field in the order of the filing guide, with the separator of the guide.
+- A field that the product does not build (the deferred fields) gets no invented value. Leave it empty, and list it in the gap list. The answer of the operation gives the gap list: the field number, the name and the reason from `docs/spec/deferred.csv`.
+- Add the operation `hmda.lar_file` (`GET`, roles `compliance` and `examiner`): the file text, the count of lines and the gap list. It refuses a quarter of the year that is not locked, unless the caller gives `draft=true`; a draft file has the word DRAFT in its file name.
+- On the screen: the HMDA page lists the quarters that have rows, so that the user does not type a quarter. A link "Download the register file" gives the file with a `Content-Disposition` header. The page shows the gap list and says that a file with gaps cannot be filed.
+- Add a part on the file and its gaps to `docs/regulatory-reporting.md`.
+- Set `c14-reports-hmda-codes.md` to `applied` with a "Resolution" part if the mapping is complete for the built fields. Write the new issue file for each field where the guide and the specification do not agree.
+
+## Do not change
+
+- The register rows and the lock (G-08). Files outside `touches`. The `gate` command.
+
+## Done when
+
+- A test compares the file of the booked home loan of the test data with the layout of `hmda-lar-fields.md`: the count of fields in each line and the code of each built field.
+- The gate passes.
+
+## Record
+
+(none yet)
+
+## Resume notes
+
+(none)
