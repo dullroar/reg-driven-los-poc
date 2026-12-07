@@ -93,3 +93,12 @@ If the driver starts this step again from the plan head, keep this branch or cop
 
 - No new table and no new operation. Thus the step needs no file in `system_tables.d` or `operation_roles.d`.
 - The "Record" section waits for a gate that passes.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Take the recommended way. `tests/api/test_names.py`, `src/los/db/loader.py` and `tests/db/test_loader.py` are now in `touches`.
+
+1. Number the seed applications at the load of the seed, in the transaction of `load_seed`, through a registry of functions that run after the seed rows (the database layer imports no service). Register the numbering from `intake.py` and remove the `@on_startup` hook. A read must never write data, also not the first read of a user who can only read. Prove it with a test in `tests/db/test_loader.py` or `tests/services/test_intake.py`.
+2. Change the two expected texts in `tests/api/test_names.py` as attempt 1 wrote above.
+3. Do not change `tests/api/test_reports.py`: its count must stay equal before and after a read.
+4. Update the test and the comment that attempt 1 named, and the issue file text ("at the load of the seed"). Then run the gate.
