@@ -1,6 +1,6 @@
 ---
 id: d03-report-use
-status: pending
+status: done
 depends_on: [d01-bureau, c04-application-number]
 touches:
   - data/reference/attributes.d/d03-report-use.csv
@@ -26,9 +26,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/rules tests/services tests/api tests/notices tests/acceptance && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T22:50:27Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Record which credit report a decision and a pricing used, and make AR-17 and AR-18 read it
 
