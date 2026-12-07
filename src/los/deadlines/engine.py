@@ -28,6 +28,7 @@ METHODS = ("days_after", "not_before", "condition", "function")
 STATUSES = ("open", "met", "missed", "waived", "not_applicable")
 REG_B = "REG-B"
 NOT_BEFORE = "not_before"
+STATE_TRIGGER = "determinations_changed"
 DATED_NOTICES = {"DL-01", "DL-03", "DL-04", "DL-08", "DL-08 regime b", "DL-09", "DL-10", "DL-12", "DL-18"}
 WITHDRAWABLE = {
     "DL-01",
@@ -260,6 +261,9 @@ def sync(rt: Runtime, application_id: str) -> None:
     For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
     from the time of the trigger event, also for an old event); set an open row to `met` when a stop event
     follows; set an open row to `not_applicable` when the row no longer applies; open it again when it applies again.
+
+    The trigger `determinations_changed` is different. It says that the state of the application changed, not that
+    a new duty started. Such a rule has one row for each subject. The latest event updates that row.
     """
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
 
@@ -267,8 +271,20 @@ def sync(rt: Runtime, application_id: str) -> None:
     now = rt.clock.now().isoformat()
     with transaction(rt.conn):
         for rule in rules:
-            for trigger in events_of(rt, application_id, rule.trigger):
-                _sync_one(rt, application_id, rule, trigger, now)
+            triggers = events_of(rt, application_id, rule.trigger)
+            if rule.trigger != STATE_TRIGGER:
+                for trigger in triggers:
+                    _sync_one(rt, application_id, rule, trigger, now)
+                continue
+            by_subject: dict[str, list[Event]] = {}
+            for trigger in triggers:
+                by_subject.setdefault(_subject_of(application_id, trigger), []).append(trigger)
+            for found in by_subject.values():
+                _sync_one(rt, application_id, rule, found[-1], now, first=found[0])
+
+
+def _subject_of(application_id: str, trigger: Event) -> str:
+    return str(trigger.payload.get("subject_id") or application_id)
 
 
 def event_order(event: Event) -> tuple[datetime, int]:
@@ -322,26 +338,41 @@ def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: E
             and (event.payload.get("decision_id") != trigger.payload.get("decision_id"))
         ):
             continue
-        if rule.trigger == "determinations_changed" or event_order(event) > event_order(trigger):
+        if rule.trigger == STATE_TRIGGER or event_order(event) > event_order(trigger):
             return event
     return None
 
 
-def _sync_one(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event, now: str) -> None:
+def _sync_one(
+    rt: Runtime,
+    application_id: str,
+    rule: DeadlineRule,
+    trigger: Event,
+    now: str,
+    *,
+    first: Event | None = None,
+) -> None:
+    """Bring one row up to date. `first` is the oldest trigger event of a state rule (see `sync`)."""
     holds = applies(rt, application_id, rule)
+    state_rule = rule.trigger == STATE_TRIGGER
+    column, value = (
+        ("subject_id", _subject_of(application_id, trigger)) if state_rule else ("trigger_event_id", trigger.event_id)
+    )
     existing = rt.conn.execute(
         "SELECT deadline_id, status, due_at, satisfied_by_event_id FROM deadline"
         " WHERE application_id = ? AND deadline_rule_id = ?"
-        " AND trigger_event_id = ? AND class = ?",
-        (application_id, rule.spec_id, trigger.event_id, rule.obligation_class),
+        f" AND {column} = ? AND class = ? ORDER BY deadline_id DESC LIMIT 1",
+        (application_id, rule.spec_id, value, rule.obligation_class),
     ).fetchone()
     stop = _stop_event(rt, application_id, rule, trigger)
+    # A withdrawal after the oldest trigger event ends the duty. A later run of the rules does not start it again.
+    start = first or trigger
     withdrawal = (
-        next((e for e in events_of(rt, application_id, "EV-12") if event_order(e) > event_order(trigger)), None)
+        next((e for e in events_of(rt, application_id, "EV-12") if event_order(e) > event_order(start)), None)
         if rule.spec_id in WITHDRAWABLE
         else None
     )
-    refresh = rule.trigger == "determinations_changed" or rule.spec_id in ("DL-04", "DL-04 receipt")
+    refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
     can_invalidate = rule.spec_id in ("DL-04", "DL-30", "DL-30 score")
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None
@@ -393,7 +424,7 @@ def _sync_one(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Eve
             application_id,
             rule.spec_id,
             trigger.event_id,
-            str(trigger.payload.get("subject_id") or application_id),
+            _subject_of(application_id, trigger),
             result.due_at.isoformat() if result.due_at else None,
             status,
             satisfied,
