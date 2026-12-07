@@ -19,6 +19,7 @@ from los.deadlines.engine import load_rules, mark_missed
 from los.deadlines.notice_clocks import warnings
 from los.runtime import Runtime
 from los.spec import implements
+from los.workflow.events import last_event
 from los.workflow.states import status_of, transition
 from los.workflow.tasks import open_task
 
@@ -44,15 +45,20 @@ def _application_ids(rt: Runtime) -> list[str]:
 
 @implements("DL-09a")
 def _close_incomplete(rt: Runtime, today: date) -> list[str]:
-    """Close an `incomplete` application on the day after its cure period (DL-09a). The last day is still open."""
+    """Close an `incomplete` application on the day after its cure period (DL-09a). The last day is still open.
+
+    Only a notice recorded after the latest change to `incomplete` counts. The cure period of an earlier notice
+    does not close an application that became incomplete again.
+    """
     closed = []
     for application_id in _application_ids(rt):
         if status_of(rt, application_id) != "incomplete":
             continue
+        marked = last_event(rt, application_id, "state_changed")
         row = rt.conn.execute(
             "SELECT due_at FROM deadline WHERE application_id = ? AND deadline_rule_id = ? AND class = 'M'"
-            " AND due_at IS NOT NULL ORDER BY deadline_id DESC LIMIT 1",
-            (application_id, CURE_RULE),
+            " AND due_at IS NOT NULL AND trigger_event_id > ? ORDER BY deadline_id DESC LIMIT 1",
+            (application_id, CURE_RULE, marked.event_id if marked is not None else 0),
         ).fetchone()
         if row is None or date.fromisoformat(row["due_at"]) >= today:
             continue

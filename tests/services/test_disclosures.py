@@ -10,8 +10,9 @@ import los.rules.ar12_territory  # noqa: F401 - register AR-12 for the territory
 from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError, FactError
 from los.rules.engine import run_rules
-from los.services import disclosures
+from los.services import disclosures, intake
 from los.workflow.events import events_of
+from los.workflow.states import transition
 
 APP = "APP1"
 CR = "CR1"
@@ -79,6 +80,12 @@ def app_rt(rt):
     return rt
 
 
+def received(rt) -> str:
+    """Move the application from `inquiry` to `received`."""
+    transition(rt, APP, "received", by=USER)
+    return APP
+
+
 def communications(rt, notice_id):
     rows = rt.conn.execute(
         "SELECT recipient_party_id, is_copy, received_at FROM communication WHERE template_id = ? ORDER BY rowid",
@@ -106,6 +113,16 @@ def test_the_appraisal_rights_notice_records_the_event_that_dl13_waits_for(app_r
     assert communications(app_rt, "N-03") == [("P1", 0, None), ("P2", 1, None)]
     assert len(events_of(app_rt, APP, "notice_sent:N-03")) == 1
     assert len(events_of(app_rt, APP, "appraisal_notice_sent")) == 1
+
+
+@pytest.mark.spec("N-02", "DL-09a", "RR-1")
+def test_the_incompleteness_notice_records_the_events_that_the_clocks_wait_for(app_rt):
+    intake.mark_incomplete(app_rt, received(app_rt), ["Tax return"], by=USER)
+    ids = disclosures.send_incompleteness_notice(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 5))
+    assert len(ids) == 2
+    assert len(events_of(app_rt, APP, "notice_sent:N-02")) == 1
+    (event,) = events_of(app_rt, APP, "notice_of_incompleteness_sent")  # retention counts from this event
+    assert event.occurred_at == at(2027, 3, 5)
 
 
 @pytest.mark.spec("N-08")
