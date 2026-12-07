@@ -19,6 +19,7 @@ touches:
   - docs/spec/issues/d06-score-notices.md
   - docs/spec/issues/f01-review-rules-consumer-risk-pricing-gate.md
   - data/reference/system_tables.d/d06-score-notices.csv
+  - tests/api/operation_roles.d/d06-score-notices.csv
 lane: none
 gate: python3 scripts/dev.py test tests/notices tests/deadlines tests/workflow tests/acceptance tests/tools && python3 scripts/check_issues.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude

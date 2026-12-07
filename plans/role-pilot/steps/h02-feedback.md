@@ -16,6 +16,7 @@ touches:
   - tests/web/test_text_feedback.py
   - tests/db/test_schema.py
   - data/reference/system_tables.d/h02-feedback.csv
+  - tests/api/operation_roles.d/h02-feedback.csv
 lane: none
 gate: python3 scripts/dev.py test tests/api tests/web tests/db && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

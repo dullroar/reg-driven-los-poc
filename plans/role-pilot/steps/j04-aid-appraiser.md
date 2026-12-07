@@ -8,6 +8,7 @@ touches:
   - docs/job-aids/images/appraiser
   - plans/role-pilot/records/walk-findings-appraiser.md
   - data/reference/system_tables.d/j04-aid-appraiser.csv
+  - tests/api/operation_roles.d/j04-aid-appraiser.csv
 lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk appraiser && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Appraiser.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Appraiser.md" && test -s plans/role-pilot/records/walk-findings-appraiser.md && python3 scripts/check_context.py
 agent: claude
