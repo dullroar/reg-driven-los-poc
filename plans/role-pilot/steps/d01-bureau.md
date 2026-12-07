@@ -1,6 +1,6 @@
 ---
 id: d01-bureau
-status: pending
+status: done
 depends_on: [c02-operation-roles]
 touches:
   - src/los/services/credit_bureau.py
@@ -16,9 +16,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/services tests/api && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T21:19:10Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Add the simulated credit bureau and the operation that gets a credit report
 
@@ -56,8 +56,42 @@ Read `plans/role-pilot/reference/findings.md`, row F-17. No loan of the demonstr
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passes.
+
+- Command: the `gate` command of this file, after `python3 scripts/dev.py fmt`.
+- Result: 394 tests of `tests/services` and `tests/api` pass. All the check scripts pass. `python3 scripts/dev.py check` passes with 2107 tests.
+- The roles of `credit_reports.pull` are in `tests/api/operation_roles.d/d01-bureau.csv`. This closes the failed check of attempt 1 (see "Resume notes").
+- The decisions that later steps need are under "Facts that later steps need" in "Resume notes".
 
 ## Resume notes
 
-(none)
+2026-12-07. The work of the step is complete and committed. The gate does not pass, because one file that must change is not in `touches`.
+
+**Failed check.** `tests/api/test_operation_roles.py::test_the_roles_are_those_of_the_matrix`. The test holds a table of each `POST` operation and its roles. The new operation `credit_reports.pull` is not in the table. The record of step `c02-operation-roles` says that a new operation also goes into this table.
+
+**Necessary decision (orchestrator).** Add `tests/api/test_operation_roles.py` to `touches` of this step. Among the later steps, only `h02-feedback` names this file in `touches`.
+
+**What remains after that.** Add this entry to `POST_ROLES` in the test, then run the gate:
+
+```python
+    "credit_reports.pull": (LO, CSR),
+```
+
+If the driver starts the step again from the plan head, keep the commit of this branch, or do the work again.
+
+**Results on 2026-12-07.**
+
+- `python3 scripts/dev.py check`: lint passes; 2067 tests pass, 1 test fails (the test above).
+- `check_catalog`, `check_parameters`, `check_issues`, `check_api_parity`, `trace.py coverage --strict`, `trace.py reqs --strict`, `check_context`: pass.
+
+**Facts that later steps need.**
+
+- `credit_reports.pull` records no event: no event type for a credit report exists.
+- The fact `credit_score.key_factors` is a list of texts, because the notice prints each item as stored. `credit_reports.list` gives each factor as `{"code", "text"}`. The codes are in `data/reference/credit_bureau_factors.csv` (for `d04-scorecard`).
+- The stored `cra_name` does not hold the word "(fictional)". A screen or a notice adds it (decision D-3). The notice code in `src/los/notices/` does not add it yet (for `d06-score-notices`).
+- `used_in_decision` and `used_in_pricing` are `Unknown` after a pull. Thus a rule that reads them can be `indeterminate` until step `d03-report-use`.
+- The step added no table and no column, so there is no file in `data/reference/system_tables.d/`.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Do not add `tests/api/test_operation_roles.py` to this step. The test now also reads `tests/api/operation_roles.d/*.csv`, so that steps in parallel do not change one shared file (see the `README.md` there). This step has its own file in `touches`: create `tests/api/operation_roles.d/d01-bureau.csv` with the header `method,operation,roles` and this row: `POST,credit_reports.pull,loan_officer customer_service_rep`. Then run the gate. The rest of the work of attempt 1 stays.
