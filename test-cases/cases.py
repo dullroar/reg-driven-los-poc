@@ -171,6 +171,13 @@ def hp02(c: Case):
     c.expect(found.get("AR-09") == "required", "AR-09 says the EIR disclosure is required", found.get("AR-09"))
     c.expect(found.get("AR-10") == "farmer_rancher_aquatic", "AR-10 says eligible as a farmer", found.get("AR-10"))
     c.expect(found.get("AR-15") == "within_limit", "AR-15 says within the lending limit", found.get("AR-15"))
+    ybs_id = determinations(c, app)["AR-14"]["determination_id"]
+    ybs = c.ok(c.api.get(f"/determinations/{ybs_id}", OFFICER), "read the AR-14 determination")
+    c.expect(
+        ybs["details"].get("qualifying_party_ids") == sorted(ids["owners"]),
+        "AR-14 reads both owners of the LLC",
+        ybs["details"],
+    )
     deadlines = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read the deadlines")
     rules = [r["deadline_rule_id"] for r in deadlines["legal"]]
     c.expect("DL-01" not in rules, "no Loan Estimate deadline (DL-01) exists", rules)
@@ -268,23 +275,12 @@ def deny(c: Case, app, reasons=("repayment_capacity", "collateral_value")):
     )
     body = {"decision": "deny", "risk_rating": 5, "reasons": list(reasons)}
     first = c.api.post(f"/applications/{app}/decision", body, APPR1)
-    c.expect(
+    c.need(
         first.status == 200,
         "a denial for an unmet standard needs no exception (spec 7.3, G-03 for a denial)",
         first.body,
     )
-    if first.status == 200:
-        return first.body
-    # Work around SYS-D02 so that the rest of the denial path can be tested.
-    c.ok(
-        c.api.post(
-            f"/applications/{app}/underwriting/exceptions",
-            {"standard": "debt_service_coverage", "compensating_factors": "None. Recorded only to get past SYS-D02."},
-            UW1,
-        ),
-        "workaround: record an exception",
-    )
-    return c.ok(c.api.post(f"/applications/{app}/decision", body, APPR1), "record the denial after the workaround")
+    return first.body
 
 
 # =========================================================================================================
@@ -827,11 +823,7 @@ def ec11(c: Case):
         "control",
     )
     users = c.ok(c.api.get("/users"), "list users")
-    admins = [
-        u
-        for u in users.get("items", users)
-        if "administrator" in str(u.get("roles")) and u.get("user_id") != "u-test-admin2"
-    ]
+    admins = [u for u in users.get("items", users) if "administrator" in str(u.get("roles"))]
     c.expect(len(admins) >= 2, "the demonstration data has a second administrator to approve parameter changes", admins)
 
 

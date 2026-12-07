@@ -1,6 +1,6 @@
 ---
 id: v01-system-retest
-status: pending
+status: done
 depends_on: [s01-flood-escrow, s02-flood-coverage, s03-notice-address-and-admin, s04-purpose-analysis-stale, s05-denial-without-exception, s06-party-relationship-operation, s07-notice-incompleteness, s08-notice-applicability, s09-birth-date-future, s10-docs-and-questions]
 touches:
   - test-cases/run.py
@@ -14,9 +14,9 @@ lane: none
 gate: python3 test-cases/run.py && test -s test-cases/results/cycle-2-run.md && test -s test-cases/results/cycle-2-summary.md && python3 scripts/check_docs.py reader && python3 scripts/dev.py check
 agent: claude
 fallback: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T17:04:46Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Remove ENV-1 and the workarounds, run the system test, write the cycle 2 record
 
@@ -57,7 +57,14 @@ The runner starts the API on 127.0.0.1. If the sandbox refuses it, write the err
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passed: `python3 test-cases/run.py && test -s test-cases/results/cycle-2-run.md && test -s test-cases/results/cycle-2-summary.md && python3 scripts/check_docs.py reader && python3 scripts/dev.py check`. Results: 23 of 23 cases (811 checks, 0 failed), the reader check with 0 problems, then lint and 1913 tests. `check_context.py`, `check_api_parity.py --docs` and `check_issues.py --closed` passed too.
+
+Decisions and notes for the operator (`v02-audit`):
+
+- All findings SYS-D01 to SYS-D10 have the state `fixed` in `test-cases/results/cycle-2-summary.md`. SYS-D10 is a documentation finding. No case tests it; the state comes from the record of step s10.
+- No expected result changed. HP-02 has one new check (AR-14 reads both owners), and records `material_influence` `Y`, which AR-14 needs.
+- `docs/traceability.md` did not change. Its table was already equal to the output of `python3 scripts/trace.py matrix`.
+- Read "Limits that remain" in the cycle 2 summary.
 
 ## Resume notes
 
