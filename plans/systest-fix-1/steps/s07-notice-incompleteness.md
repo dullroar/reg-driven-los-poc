@@ -1,6 +1,6 @@
 ---
 id: s07-notice-incompleteness
-status: pending
+status: done
 depends_on: [s01-flood-escrow]
 touches:
   - src/los/operations/notices.py
@@ -16,9 +16,9 @@ lane: notices
 gate: python3 scripts/dev.py test tests/api/test_notices_fees.py tests/notices tests/services && python3 scripts/check_issues.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:45:09Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Let N-02 (notice of incompleteness) be previewed and sent, and close the cure period
 
