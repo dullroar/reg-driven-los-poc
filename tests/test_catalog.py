@@ -35,6 +35,14 @@ def test_real_catalog_loads():
     assert {a.attribute for a in catalog.attributes("address")} >= {"address_type", "line1", "county_fips"}
 
 
+@pytest.mark.spec("028")
+def test_application_has_the_two_assigned_users(catalog):
+    for name in ("assigned_officer_user_id", "assigned_csr_user_id"):
+        attribute = catalog.attribute("application", name)
+        assert (attribute.type, attribute.spec_ids) == ("Id", ("028",))
+        assert attribute.label and attribute.help
+
+
 @pytest.mark.spec("DL-R3")
 def test_preprinted_waiver_is_a_catalog_code(catalog):
     assert catalog.has_code("document.document_type", "preprinted_waiver_form")

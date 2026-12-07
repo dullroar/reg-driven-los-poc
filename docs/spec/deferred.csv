@@ -1,6 +1,6 @@
 id,reason
 027,"The proof of concept stores guarantor roles but has no guarantee or credit-enhancement logic; a real system needs guarantee terms, insurer data and valuation of the enhancement."
-028,"Approval authority is built (delegations, IC-1) but the originating branch and loan officer are not kept as facts; a real system needs an organization model."
+028,"Built: approval authority (delegations, IC-1), and the loan officer and customer service representative of an application as facts. Not built: the originating institution and branch as facts of an application; a real system needs an organization model."
 038,"The proof of concept does not compute a debt-to-income ratio; a real system needs a standard for monthly debt and income."
 041,"No industry, commodity or business-activity classification is kept; a real system needs the institution code lists."
 106,"The HMDA preapproval indicator is not built; a real system needs the field on the application and the HMDA edit."

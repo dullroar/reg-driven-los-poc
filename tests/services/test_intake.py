@@ -45,6 +45,23 @@ def test_create_application_holds_no_applicant_data(rt):
     assert set(facts) == {"channel", "received_at", "status"}
 
 
+@pytest.mark.spec("028")
+@pytest.mark.parametrize(
+    ("roles", "attribute"),
+    [
+        ('["loan_officer"]', "assigned_officer_user_id"),
+        ('["customer_service_rep"]', "assigned_csr_user_id"),
+        ('["customer_service_rep", "loan_officer"]', "assigned_officer_user_id"),
+    ],
+)
+def test_the_user_who_takes_an_application_is_assigned_by_role(rt, roles, attribute):
+    rt.conn.execute(
+        "INSERT OR REPLACE INTO app_user (user_id, display_name, roles) VALUES (?, 'Example User', ?)", (USER, roles)
+    )
+    facts = rt.store.current("application", new_application(rt))
+    assert {name: fact.value for name, fact in facts.items() if name.startswith("assigned_")} == {attribute: USER}
+
+
 @pytest.mark.spec("001")
 def test_two_applications_have_different_ids(rt):
     assert new_application(rt) != new_application(rt)

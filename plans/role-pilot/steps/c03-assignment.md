@@ -53,8 +53,29 @@ Read `plans/role-pilot/reference/findings.md`, row F-22. An application has no a
 
 ## Record
 
-(none yet)
+State on 2026-12-07. The work is complete, but the gate does not pass. See "Resume notes".
+
+- `python3 scripts/dev.py check`: lint passes. 2062 tests pass, 1 test fails (`test_the_roles_are_those_of_the_matrix`).
+- These checks pass: `check_catalog.py`, `check_parameters.py`, `check_issues.py`, `check_api_parity.py`, `trace.py coverage --strict`, `trace.py reqs --strict`, `check_context.py`.
+
+Decisions that later steps need:
+
+- The new operation is `applications.assign`: `POST /applications/{application_id}/assignment`. Body: `assigned_officer_user_id`, `assigned_csr_user_id`, `change_reason`. A change of a user who is set needs `change_reason`. The first value needs none.
+- `applications.list` rows have `assigned_officer_user_id`, `assigned_officer_name`, `assigned_csr_user_id` and `assigned_csr_name`. The filters are `assigned_to` (a user ID or `me`; officer or representative) and `open` (`true` removes each terminal state, which includes `denied`).
+- A user with the roles loan officer and representative who takes an application is only the officer.
+- `facts.record` refuses a change of the two assignment attributes. The check is in `decode_values`. A value that does not change passes.
+- The generic fact edit screen shows the two attributes as text fields. A screen step (`t04`) can replace them with the assignment act. No screen calls `applications.assign` yet.
+- The row 028 of `docs/spec/deferred.csv` stays. It now says what is built and what is not.
+- No table or column is new. Thus there is no file in `data/reference/system_tables.d/`.
 
 ## Resume notes
 
-(none)
+**Blocked: one file that the step must change is not in `touches`.**
+
+- Failed check: `tests/api/test_operation_roles.py::test_the_roles_are_those_of_the_matrix`.
+- Cause: the test holds the exact list of `POST` operations and their roles (`POST_ROLES`). The step adds the operation `applications.assign`. Thus each correct form of this step fails the test until the list has the new operation.
+- Necessary decision (orchestrator): add `tests/api/test_operation_roles.py` to `touches`.
+- Then add this one entry to `POST_ROLES` in that file, and run the gate:
+  `"applications.assign": (LO, CSR, CO),`
+- No other work remains. Keep the commit of this branch: do not do the work again.
+- `plans/role-pilot/reference/role-matrix.md` does not name `applications.assign`. The roles come from the text of this step. The owner of the matrix can add the row.
