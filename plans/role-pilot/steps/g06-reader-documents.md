@@ -13,6 +13,7 @@ touches:
   - docs/spec/issues/c20-spec-revision-1-preprinted-waiver-code.md
   - data/reference/system_tables.d/g06-reader-documents.csv
   - tests/api/operation_roles.d/g06-reader-documents.csv
+  - docs/traceability.md
 lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_ste.py docs/what-this-proves.md && python3 scripts/check_terms.py docs/what-this-proves.md && python3 scripts/check_issues.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
@@ -50,6 +51,7 @@ Read `plans/role-pilot/reference/findings.md`, row F-21. The reader documents de
   5. What this project refused to build, and why (D-8).
 - Set the two old issue files to `applied` with a "Resolution" part that names the data that exists now. Check the data first.
 - No document names a path in the folder of the plans.
+- **`docs/traceability.md`.** The gate runs `check_docs.py reader`, which compares this file with `python3 scripts/trace.py matrix`. Each step changes the matrix. Make it current: keep the text above `## The table` and the table heading, and put the output of `python3 scripts/trace.py matrix` as the table. Step `v02-sync-and-walk` makes it current again at the end.
 
 ## Do not change
 

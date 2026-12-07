@@ -8,6 +8,8 @@ Edit this index by hand. Add one line each time you add a file.
 | [architecture.md](./architecture.md) | The design as built: the layers, the fact pattern, the catalog, the plug-in by decorator, the operations and the request path of one act. |
 | [extending.md](./extending.md) | For a team that builds a real system: what to replace first, where the seam is, and recipes to add an attribute, a rule, a deadline, a notice, a gate, an operation, a screen or a parameter. |
 | [api.md](./api.md) | The product with no screens: what an operation is, how to call it, how values travel, the errors, and the table of operations. |
+| [data-dictionary.md](./data-dictionary.md) | Each table of the database: its columns, types, keys and meaning. Made by `python3 scripts/gen_data_dictionary.py`. |
+| [glossary.md](./glossary.md) | The terms that the screens and the job aids use, with the meaning of each one. |
 | [demo-script.md](./demo-script.md) | A 20-minute demonstration with the seed scenarios: who signs in, which page, what to click. |
 | [walkthrough/](./walkthrough/README.md) | Seven pages that follow a regulation to code, a test and a screen. |
 | [traceability.md](./traceability.md) | Each specification ID with its code and its tests. Made by `python3 scripts/trace.py matrix`. |

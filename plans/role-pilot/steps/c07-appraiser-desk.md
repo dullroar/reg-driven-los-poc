@@ -1,7 +1,7 @@
 ---
 id: c07-appraiser-desk
 status: pending
-depends_on: [t04-screens-applications]
+depends_on: [t04-screens-applications, c05-work-lists]
 touches:
   - src/los/services/valuation.py
   - src/los/operations/valuations.py
@@ -19,6 +19,7 @@ touches:
   - docs/spec/issues/c07-appraiser-desk.md
   - data/reference/system_tables.d/c07-appraiser-desk.csv
   - tests/api/operation_roles.d/c07-appraiser-desk.csv
+  - src/los/operations/registry.py
 lane: app-screens
 gate: python3 scripts/dev.py test tests/api tests/services tests/web && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
@@ -66,4 +67,4 @@ Read `plans/role-pilot/reference/findings.md`, rows F-09 and F-10. The list "Eva
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-07: `src/los/operations/registry.py` refuses each `GET` of a user who is only an appraiser, except the names in `APPRAISER_READS` and the groups in `APPRAISER_GROUPS`. Step `c05-work-lists` added `worklists.mine` there. If this step adds an operation that the appraiser reads (for example `valuations.mine`), add its name to `APPRAISER_READS`. The file is in `touches` for this reason only.
