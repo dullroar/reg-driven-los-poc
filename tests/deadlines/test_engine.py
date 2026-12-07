@@ -166,11 +166,11 @@ def test_mark_missed_marks_open_deadlines_only(app_rt):
     record_event(app_rt, APP, "settlement_provider_list_sent", by="u1", occurred_at=at(2027, 3, 4))
     record_event(app_rt, APP, "EV-16", by="u1", occurred_at=at(2027, 3, 20))
     assert mark_missed(app_rt, date(2027, 3, 4)) == 0
-    # DL-01 is met; DL-02 is a not_before row; DL-07a is due 2027-05-19.
+    # DL-01 and DL-02 are met; DL-07a is due 2027-05-19.
     assert mark_missed(app_rt, date(2027, 5, 20)) == 1
     assert rule_rows(app_rt, "DL-07a")[0].status == "missed"
     assert rule_rows(app_rt, "DL-01")[0].status == "met"
-    assert rule_rows(app_rt, "DL-02")[0].status == "open"
+    assert rule_rows(app_rt, "DL-02")[0].status == "met"
 
 
 def test_mark_missed_sets_an_open_dl01(app_rt):

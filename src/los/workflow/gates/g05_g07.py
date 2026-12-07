@@ -23,6 +23,7 @@ from decimal import Decimal
 from typing import Any
 
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
+from los.deadlines.conditions import condition_state
 from los.deadlines.engine import _rules, applies, deadlines_of, earliest_consummation_date
 from los.errors import ControlError, WorkflowError
 from los.rules import determinations
@@ -44,6 +45,9 @@ CONDITION_RULES = (
     "DL-27",
     "DL-28",
     "DL-29",
+    # b03-deadlines-final-status: both duties must be complete before credit is extended.
+    "DL-33",
+    "DL-34",
 )
 APPLICANT_ROLES = ("applicant", "co_applicant", "borrower", "co_borrower")
 NOT_AN_ENTITY = "sole_proprietorship"
@@ -185,14 +189,22 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
 def _duty_blocker(rt: Runtime, application_id: str, rule_id: str) -> Blocker | None:
     """`condition_blocker` for any deadline rule of the list, also a rule with a day count.
 
+    A condition that `condition_state` calls `open` blocks also when its rows say that it passes. Thus the list
+    of conditions and the gate agree.
+
     `condition_blocker` reads the deadline rows. With no row it asks `condition_state`, which knows only the
     rules with the method `condition` or `function`. For a rule with a day count and no row, the duty is open
     when the rule applies (an absent or `indeterminate` determination counts as applies, DT-1).
     """
     family = [r for r in _rules(rt) if r.spec_id == rule_id or r.spec_id.startswith(rule_id + " ")]
     has_row = any(d.deadline_rule_id == rule_id for d in deadlines_of(rt, application_id))
-    if has_row or not family or all(r.method in ("condition", "function") for r in family):
-        return condition_blocker(rt, application_id, rule_id)
+    is_condition = bool(family) and all(r.method in ("condition", "function") for r in family)
+    if has_row or not family or is_condition:
+        found = condition_blocker(rt, application_id, rule_id)
+        if found is None and is_condition and condition_state(rt, application_id, rule_id) == "open":
+            text = f"The condition {rule_id} is not satisfied. No record of it is on file."
+            found = Blocker(f"{rule_id}_NOT_MET", text, rule_id)
+        return found
     if any(applies(rt, application_id, r) for r in family if r.spec_id == rule_id):
         return Blocker(
             f"{rule_id}_NOT_MET", f"The condition {rule_id} is not satisfied. No record of it is on file.", rule_id

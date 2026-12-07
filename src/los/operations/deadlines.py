@@ -40,10 +40,13 @@ def _row(item: Deadline, rule: DeadlineRule | None) -> dict[str, Any]:
 
 
 def _condition_rows(rules: list[DeadlineRule]) -> dict[str, DeadlineRule]:
-    """The first rule row of each condition deadline: a `condition` row, or a row that has a predicate."""
+    """The first rule row of each condition deadline, except the dated settlement provider list duty."""
     found: dict[str, DeadlineRule] = {}
     for rule in rules:
         base = rule.spec_id.split(" ")[0]
+        # b03-deadlines-final-status: DL-03 stays in legal deadlines; it is not a closing condition.
+        if base == "DL-03":
+            continue
         if rule.method == CONDITION or base in PREDICATES:
             found.setdefault(base, rule)
     return found

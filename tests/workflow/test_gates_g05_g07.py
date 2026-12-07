@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
+from los.deadlines.conditions import condition_state
 from los.workflow import closing  # noqa: F401  (registers G-05 to G-07)
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, check
@@ -56,7 +57,7 @@ def _codes(result):
 
 
 @pytest.fixture
-def grt(rt):
+def grt(rt, request):
     """An approved application with one request that passes G-05; a loan and a disbursement that pass G-06."""
     _row(rt, "party", "P1")
     _row(rt, "application", APP)
@@ -73,10 +74,14 @@ def grt(rt):
     _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
     _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
     _determine(rt, "AR-09", REQUEST, "not_required")
+    _determine(rt, "AR-12", APP, "in_territory")
     _determine(rt, "AR-16", LINK, "no_structure")
     _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
     record_event(rt, APP, "determinations_changed", by="setup")
     record_event(rt, APP, "notice_sent:N-05", by="setup")
+    record_event(rt, APP, "EV-01", by="setup")
+    if getattr(request, "param", True):
+        record_event(rt, APP, "lending_limit_checked", by="setup")
     record_terms(rt, REQUEST, "approved", TERMS, by="u-appr")
     record_terms(rt, REQUEST, "executed", TERMS, by="u-closer")
     _row(rt, "loan", LOAN, credit_request_id=REQUEST)
@@ -109,6 +114,26 @@ def test_the_gates_are_registered():
 
 @pytest.mark.spec("G-05")
 def test_g05_passes(grt):
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "DL-33")
+def test_g05_requires_territory_evidence_when_outside_territory(grt):
+    _determine(grt, "AR-12", APP, "out_of_territory")
+    record_event(grt, APP, "lending_limit_checked", by="setup")
+    record_event(grt, APP, "determinations_changed", by="setup")
+    assert condition_state(grt, APP, "DL-33") == "open"
+    assert _codes(_g05(grt)) == ["DL-33_NOT_MET"]
+    record_event(grt, APP, "territory_requirement_met", by="setup")
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "DL-34")
+@pytest.mark.parametrize("grt", [False], indirect=True, ids=["no_lending_limit_check"])
+def test_g05_requires_the_lending_limit_check(grt):
+    assert condition_state(grt, APP, "DL-34") == "open"
+    assert _codes(_g05(grt)) == ["DL-34_NOT_MET"]
+    record_event(grt, APP, "lending_limit_checked", by="setup")
     assert _g05(grt).passed
 
 
@@ -153,6 +178,20 @@ def test_g05_a_condition_that_is_open_blocks(grt):
     record_event(grt, APP, "notice_sent:N-04", by="setup")
     record_event(grt, APP, "notice_sent:N-05", by="setup")
     assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "DL-24")
+def test_g05_a_condition_that_is_open_blocks_when_its_row_is_old(grt):
+    # The determination changed and no event ran the deadline rows again. The row still says `not_applicable`.
+    record_event(grt, APP, "determinations_changed", by="setup")
+    grt.conn.execute(
+        "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, status, class,"
+        " created_at) SELECT ?, 'DL-24', MAX(event_id), ?, 'not_applicable', 'M', 'x' FROM event",
+        (APP, APP),
+    )
+    _determine(grt, "AR-09", REQUEST, "required")
+    assert condition_state(grt, APP, "DL-24") == "open"
+    assert "DL-24_NOT_MET" in _codes(_g05(grt))
 
 
 @pytest.mark.spec("G-05")
