@@ -70,7 +70,10 @@ def _determine(rt, rule_id, subject_id, outcome, **details):
 def crt(rt):
     """A runtime with an approved application: one request, one collateral without a structure, equal terms."""
     for user_id, role in [("u-closer", "closer"), ("u-auth", "funding_authorizer"), ("u-rel", "funding_releaser")]:
-        rt.conn.execute("INSERT INTO app_user VALUES (?, ?, ?)", (user_id, user_id, json.dumps([role])))
+        rt.conn.execute(
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+            (user_id, user_id, json.dumps([role])),
+        )
     _row(rt, "party", "P1")
     _row(rt, "application", APP)
     _row(rt, "application_party", "AP1", application_id=APP, party_id="P1")

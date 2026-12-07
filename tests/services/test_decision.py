@@ -49,7 +49,10 @@ def determine(rt, rule_id, subject_id, outcome, **details):
 def drt(rt):
     """An application in underwriting that meets the gate G-03, with two primary applicants."""
     for user_id, role in [("u-officer", "loan_officer"), (REVIEWER, "underwriter"), (APPROVER, "approver")]:
-        rt.conn.execute("INSERT INTO app_user VALUES (?, ?, ?)", (user_id, user_id, json.dumps([role])))
+        rt.conn.execute(
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+            (user_id, user_id, json.dumps([role])),
+        )
     rt.conn.execute(
         "INSERT INTO parameter (parameter, scope, value, type, unit, effective_from, mark, source, decision,"
         " approved_by, approved_at) VALUES ('institution_address', 'institution', ?, 'Text', '', '2026-01-01', 'P',"

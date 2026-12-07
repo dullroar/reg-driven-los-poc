@@ -410,7 +410,7 @@ def test_g06_the_payee_must_be_verified_and_the_disbursement_authorized(consumma
 @pytest.mark.spec("G-06", "203", "IC-2")
 def test_g06_the_authorizer_can_not_release_even_with_a_control(consummated):
     assert _codes(_g06(consummated, releaser="u-auth")) == ["G06_AUTHORIZER_IS_RELEASER"]
-    consummated.conn.execute("INSERT INTO app_user VALUES ('u-boss', 'u-boss', '[]')")
+    consummated.conn.execute("INSERT INTO app_user (user_id, display_name, roles) VALUES ('u-boss', 'u-boss', '[]')")
     record_compensating_control(
         consummated,
         APP,

@@ -88,6 +88,7 @@ class Operation:
     public: bool
     body: dict[str, str]
     handler: Callable[[Call], Any]
+    read_only_allowed: bool = False
 
 
 # The registry. A test can add an operation and remove it again.
@@ -103,11 +104,17 @@ def operation(
     roles: tuple[str, ...] = (),
     public: bool = False,
     body: dict[str, str] | None = None,
+    read_only_allowed: bool = False,
 ) -> Callable[[Callable[[Call], Any]], Callable[[Call], Any]]:
-    """Register a handler as an operation. Write each argument as plain text: a script reads the source."""
+    """Register a handler as an operation. Write each argument as plain text: a script reads the source.
+
+    `read_only_allowed` lets a user with only read-only roles call a `POST` operation.
+    """
 
     def register(handler: Callable[[Call], Any]) -> Callable[[Call], Any]:
-        REGISTRY[name] = Operation(name, method, path, summary, tuple(roles), public, dict(body or {}), handler)
+        REGISTRY[name] = Operation(
+            name, method, path, summary, tuple(roles), public, dict(body or {}), handler, read_only_allowed
+        )
         return handler
 
     return register
@@ -250,13 +257,31 @@ def check_body(op: Operation, body: dict[str, Any]) -> tuple[dict[str, Any] | No
 
 
 def load_user(rt: Runtime, user_id: str | None) -> dict[str, Any] | None:
-    """Return `{"user_id", "display_name", "roles"}` for the user, or `None`."""
+    """Return `{"user_id", "display_name", "roles", "role_labels", "party_id"}` for the user, or `None`.
+
+    `role_labels` is in the order of `roles`.
+    """
     if not user_id:
         return None
-    row = rt.conn.execute("SELECT user_id, display_name, roles FROM app_user WHERE user_id = ?", (user_id,)).fetchone()
+    sql = "SELECT user_id, display_name, roles, party_id FROM app_user WHERE user_id = ?"
+    row = rt.conn.execute(sql, (user_id,)).fetchone()
     if row is None:
         return None
-    return {"user_id": row["user_id"], "display_name": row["display_name"], "roles": json.loads(row["roles"])}
+    roles = json.loads(row["roles"])
+    labels = {r["role"]: r["label"] for r in rt.conn.execute("SELECT role, label FROM app_role")}
+    return {
+        "user_id": row["user_id"],
+        "display_name": row["display_name"],
+        "roles": roles,
+        "role_labels": [labels.get(role, role) for role in roles],
+        "party_id": row["party_id"],
+    }
+
+
+def _reads_only(rt: Runtime, roles: list[str]) -> bool:
+    """True when each role of the user is read-only. A user with no role is read-only too."""
+    read_only = {r["role"] for r in rt.conn.execute("SELECT role FROM app_role WHERE read_only = 1")}
+    return set(roles) <= read_only
 
 
 def call_operation(
@@ -276,6 +301,8 @@ def call_operation(
     user = load_user(session, user_id)
     if user is None and not op.public:
         return error_outcome(401, "no_user", "name a known user in the header X-LOS-User")
+    if user is not None and op.method == "POST" and not op.read_only_allowed and _reads_only(session, user["roles"]):
+        return error_outcome(403, "role", f"{name} changes data. Your role can only read.")
     if user is not None and op.roles and not set(op.roles) & set(user["roles"]):
         return error_outcome(403, "role", f"{name} needs one of these roles: {', '.join(op.roles)}")
     decoded: dict[str, Any] = {}
