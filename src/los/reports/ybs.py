@@ -20,15 +20,29 @@ from los.spec import implements
 FLAGS = ("young", "beginning", "small")
 
 
-def snapshot_flags(content: dict[str, Any]) -> dict[str, bool] | None:
-    """The three YBS flags of a snapshot (the AR-14 determination in it), or `None` when it has none."""
+def _ar14_items(content: dict[str, Any]) -> list[dict[str, Any]]:
+    """The AR-14 determinations of the credit request of the loan. A snapshot can hold those of other requests."""
     found = content.get("determinations", [])
     items = found.values() if isinstance(found, dict) else found
-    for item in items:
-        if isinstance(item, dict) and item.get("rule_id") == "AR-14":
-            details = item.get("details", {})
-            if all(flag in details for flag in FLAGS):
-                return {flag: details[flag] is True for flag in FLAGS}
+    own = content.get("credit_request_id")
+    return [
+        item
+        for item in items
+        if isinstance(item, dict) and item.get("rule_id") == "AR-14" and item.get("subject_id", own) == own
+    ]
+
+
+def snapshot_not_applicable(content: dict[str, Any]) -> bool:
+    """True when the effective outcome of AR-14 in the snapshot is `not_applicable`."""
+    return any(item.get("effective_outcome") == "not_applicable" for item in _ar14_items(content))
+
+
+def snapshot_flags(content: dict[str, Any]) -> dict[str, bool] | None:
+    """The three YBS flags of a snapshot (the AR-14 determination in it), or `None` when it has none."""
+    for item in _ar14_items(content):
+        details = item.get("details", {})
+        if all(flag in details for flag in FLAGS):
+            return {flag: details[flag] is True for flag in FLAGS}
     return None
 
 
@@ -44,7 +58,8 @@ def ybs_report(rt: Runtime, period_start: date, period_end: date) -> dict[str, A
     """Counts and amounts of the loans booked from `period_start` to `period_end` (both days count).
 
     The result has `loans` and `amount` for all loans, a `{count, amount}` entry for each flag, `any_flag`,
-    `no_flag`, and `unflagged`: the IDs of the snapshots that hold no flags or no amount.
+    `no_flag`, and `unflagged`: the IDs of the snapshots that hold no flags or no amount. A loan with AR-14
+    `not_applicable` is not agricultural credit: the report does not count it and does not list it.
     """
     zero = lambda: {"count": 0, "amount": Decimal(0)}  # noqa: E731
     report: dict[str, Any] = {
@@ -63,6 +78,8 @@ def ybs_report(rt: Runtime, period_start: date, period_end: date) -> dict[str, A
         if not period_start <= written <= period_end:
             continue
         content = json.loads(row["content"])
+        if snapshot_not_applicable(content):
+            continue
         flags = snapshot_flags(content)
         amount = snapshot_amount(content)
         if flags is None or amount is None:

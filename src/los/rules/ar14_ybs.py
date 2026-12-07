@@ -7,6 +7,9 @@
 
 The three flags are independent. The outcome is `ybs` when one flag or more is true. Else it is `not_ybs`.
 
+YBS reporting covers agricultural credit only. When AR-01 is `consumer`, the outcome is `not_applicable` and
+the rule reads no farming fact. When AR-01 is `indeterminate`, the outcome is `indeterminate`.
+
 Primary obligors are the application parties that sign the note with primary liability. A guarantor never
 counts, also when it signs. No primary obligor gives `indeterminate`.
 
@@ -18,8 +21,8 @@ Age is in whole years: the birthday on the transaction date counts as reached. E
 holds only the share of the party, so the rule adds the facts as they are. The loan transaction date is
 `expected_closing_date`, else the evaluation date. The booking snapshot freezes the result (103).
 
-Subject: a credit request. Reads: `expected_closing_date` of the credit request; `role`, `liability` and
-`signs_note` of each `application_party` row; `party_kind`, `closely_held`, `date_of_birth` and
+Subject: a credit request. Reads: the AR-01 outcome and `expected_closing_date` of the credit request;
+`role`, `liability` and `signs_note` of each `application_party` row; `party_kind`, `closely_held`, `date_of_birth` and
 `year_began_farming` of the parties; `relationship_type` and `material_influence` of the `party_relationship`
 rows of a closely held entity; `period_end` and `gross_cash_farm_income` of the newest `financial_statement`
 of each primary obligor. AR-10 is a dependency for the order of the engine only.
@@ -34,14 +37,30 @@ from los.spec import implements
 
 YBS = "ybs"
 NOT_YBS = "not_ybs"
-OUTCOMES = (YBS, NOT_YBS, INDETERMINATE)
+NOT_APPLICABLE = "not_applicable"
+OUTCOMES = (YBS, NOT_YBS, NOT_APPLICABLE, INDETERMINATE)
 
 CITES = ("FCA YBS reporting guidance", "12 CFR 614.4165")
 
 
-@rule("AR-14", subject="credit_request", depends_on=("AR-10",), outcomes=OUTCOMES)
+@rule("AR-14", subject="credit_request", depends_on=("AR-01", "AR-10"), version="2", outcomes=OUTCOMES)
 @implements("AR-14", "095", "096", "097", "098", "099", "100", "101", "102")
 def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
+    primary_purpose = ctx.outcome("AR-01", credit_request_id).outcome
+    if primary_purpose == "consumer":
+        return Result(
+            NOT_APPLICABLE,
+            rationale="The primary purpose (AR-01) is consumer. YBS reporting covers agricultural credit only.",
+            cites=CITES,
+        )
+    if primary_purpose == INDETERMINATE:
+        return Result(
+            INDETERMINATE,
+            rationale="The primary purpose (AR-01) is not decided, so the YBS flags cannot be set.",
+            cites=CITES,
+            missing_facts=(f"determination:AR-01:{credit_request_id}",),
+        )
+
     application_id = ctx.parent("credit_request", credit_request_id, "application")
     transaction_date = _transaction_date(ctx, credit_request_id)
 

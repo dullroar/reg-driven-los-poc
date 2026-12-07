@@ -22,9 +22,9 @@ from los.runtime import Runtime, on_startup
 from los.spec import implements
 from los.types import UNKNOWN
 from los.workflow.events import record_event
+from los.workflow.tasks import RESOLVE_KIND as TASK_KIND
 from los.workflow.tasks import close_tasks, open_task
 
-TASK_KIND = "resolve_determination"
 CHANGED_EVENT = "determinations_changed"
 FACT_CHANGED_EVENT = "EV-19"
 
@@ -107,20 +107,64 @@ def _differs(old: determinations.Determination | None, new: Result, ctx: RuleCon
     )
 
 
+def _value(rt: Runtime, entity: str, entity_id: str, attribute: str) -> object:
+    found = rt.store.get(entity, entity_id, attribute)
+    return None if found is None or found.value in ("", UNKNOWN) else found.value
+
+
+def _describe(rt: Runtime, entity: str, entity_id: str) -> str:
+    """Return a description of a row for a person. It never holds the ID of the row."""
+    if entity == "party":
+        return str(_value(rt, "party", entity_id, "legal_name") or "a party with no recorded name")
+    if entity == "application_party":
+        row = rt.conn.execute("SELECT party_id FROM application_party WHERE id = ?", (entity_id,)).fetchone()
+        return _describe(rt, "party", row["party_id"]) if row else "a party of the application"
+    if entity == "collateral_link":
+        row = rt.conn.execute("SELECT collateral_id FROM collateral_link WHERE id = ?", (entity_id,)).fetchone()
+        return _describe(rt, "collateral", row["collateral_id"]) if row else "a collateral of the application"
+    if entity == "collateral":
+        code = _value(rt, "collateral", entity_id, "collateral_type")
+        labels = {c.code: c.label for c in rt.catalog.codes("CollateralType")}
+        text = f"the collateral ({labels.get(code, 'type not recorded')})"
+        state = _value(rt, "collateral", entity_id, "state")
+        return f"{text} in {state}" if state else text
+    if entity == "credit_request":
+        amount = _value(rt, "credit_request", entity_id, "requested_amount")
+        return f"the credit request of {amount}" if amount else "the credit request"
+    return f"the {entity.replace('_', ' ')}"
+
+
+def _describe_missing(rt: Runtime, path: str) -> str:
+    """Return the text for one missing fact path, "entity:id:attribute"."""
+    entity, _, rest = path.partition(":")
+    if entity == "determination":
+        return f"the result of {rest.partition(':')[0]}"
+    entity_id, _, attribute = rest.partition(":")
+    if entity == "parameter":
+        return f"the parameter {entity_id.replace('_', ' ')}"
+    try:
+        label = rt.catalog.attribute(entity, attribute).label
+    except KeyError:
+        # Not an attribute of the catalog, for example "primary_obligor" or "child:pricing_terms".
+        label = attribute.rpartition(":")[2].replace("_", " ")
+    return f"{label} of {_describe(rt, entity, entity_id)}"
+
+
 def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, result: Result) -> None:
     ref = f"{rule_id}:{subject_id}"
     if result.outcome == INDETERMINATE:
-        missing = ", ".join(result.missing_facts) or "unknown"
+        missing = "; ".join(_describe_missing(rt, path) for path in result.missing_facts) or "unknown"
+        subject = _describe(rt, RULES[rule_id].subject, subject_id)
         open_task(
             rt,
             application_id,
             TASK_KIND,
-            f"Resolve {rule_id} for {subject_id}: missing {missing}",
+            f"Resolve {rule_id} for {subject}. Missing: {missing}.",
             spec_id="DT-1",
             ref=ref,
         )
     else:
-        close_tasks(rt, application_id, TASK_KIND, ref)
+        close_tasks(rt, application_id, TASK_KIND, ref, reason=f"{rule_id} has the outcome {result.outcome}.")
 
 
 @implements("AR-16", "164")

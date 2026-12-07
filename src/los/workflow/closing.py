@@ -245,7 +245,8 @@ def _set_classification(rt: Runtime, loan_id: str, credit_request_id: str, class
         weight = None if found is None else found[0]
     if weight not in (None, ""):
         put("risk_weight", Decimal(str(weight)))
-    # AR-14: the YBS flags come from the current determination, never from the caller.
+    # AR-14: the YBS flags come from the current determination, never from the caller. A loan with the effective
+    # outcome `not_applicable` gets no flags.
     outcome = determinations.effective_outcome(rt.conn, "AR-14", credit_request_id)
     current = determinations.current(rt.conn, "AR-14", credit_request_id)
     if current is not None and outcome in ("ybs", "not_ybs"):

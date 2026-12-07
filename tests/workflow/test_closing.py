@@ -331,6 +331,32 @@ def test_snapshot_identifies_original_fact_and_determination_versions(crt):
     )
 
 
+@pytest.mark.spec("G-07", "AR-14")
+def test_a_loan_with_ar14_not_applicable_books_with_no_ybs_flags(crt):
+    _determine(crt, "AR-14", REQUEST, "not_applicable")
+    loan_id = _funded(crt)
+    book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
+    assert status_of(crt, APP) == "booked"
+    for flag in ("ybs_young", "ybs_beginning", "ybs_small"):
+        assert crt.store.get("loan", loan_id, flag) is None
+    content = json.loads(crt.conn.execute("SELECT content FROM origination_snapshot").fetchone()[0])
+    ybs = next(item for item in content["determinations"] if item["rule_id"] == "AR-14")
+    assert ybs["effective_outcome"] == "not_applicable"
+
+
+@pytest.mark.spec("G-07", "AR-14", "DT-1")
+@pytest.mark.parametrize("outcome", ["indeterminate", None])
+def test_an_undecided_or_absent_ar14_blocks_booking(crt, outcome):
+    loan_id = _funded(crt)
+    if outcome is None:
+        crt.conn.execute("UPDATE determination SET superseded_at = 'x' WHERE rule_id = 'AR-14'")
+    else:
+        _determine(crt, "AR-14", REQUEST, outcome)
+    with pytest.raises(ControlError, match="G07_YBS_FLAGS_MISSING"):
+        book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
+    assert status_of(crt, APP) == "funded"
+
+
 @pytest.mark.spec("G-07")
 def test_booking_needs_the_classification(crt):
     loan_id = _funded(crt)

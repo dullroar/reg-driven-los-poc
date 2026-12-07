@@ -355,6 +355,38 @@ def test_ybs_report_equals_the_snapshots_after_a_fact_changes(hrt):
     assert ybs.ybs_report(hrt, date(2027, 4, 1), date(2027, 6, 30))["loans"] == 0
 
 
+@pytest.mark.spec("104", "AR-14")
+@pytest.mark.parametrize("details", [{}, {"young": True, "beginning": False, "small": True}])
+def test_ybs_report_leaves_out_a_loan_with_ar14_not_applicable(hrt, details):
+    """The second case is an approved override to `not_applicable`: the details keep the flags.
+
+    The snapshot also holds the AR-14 result of another credit request. It does not count for this loan.
+    """
+    _row(hrt, "loan", "LN4", credit_request_id=CR)
+    content = {
+        "credit_request_id": CR,
+        "determinations": [
+            {
+                "rule_id": "AR-14",
+                "subject_id": "CR-OTHER",
+                "effective_outcome": "ybs",
+                "details": {"young": True, "beginning": True, "small": True},
+            },
+            {"rule_id": "AR-14", "subject_id": CR, "effective_outcome": "not_applicable", "details": details},
+        ],
+        "term_sets": {"booked": {"amount": "90000.00"}},
+    }
+    hrt.conn.execute(
+        "INSERT INTO origination_snapshot (loan_id, written_at, written_by, content) VALUES (?,?,?,?)",
+        ("LN4", hrt.clock.now().isoformat(), "u-book", json.dumps(content)),
+    )
+    report = ybs.ybs_report(hrt, date(2027, 1, 1), date(2027, 3, 31))
+    assert report["unflagged"] == []
+    assert report["loans"] == 0
+    assert report["amount"] == Decimal(0)
+    assert report["any_flag"]["count"] == report["no_flag"]["count"] == 0
+
+
 @pytest.mark.spec("104")
 def test_ybs_report_lists_a_snapshot_without_flags(hrt):
     _row(hrt, "loan", "LN3", credit_request_id=CR)

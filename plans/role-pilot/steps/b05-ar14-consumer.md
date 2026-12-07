@@ -1,6 +1,6 @@
 ---
 id: b05-ar14-consumer
-status: pending
+status: done
 depends_on: [b03-deadlines-final-status]
 touches:
   - src/los/rules/ar14_ybs.py
@@ -28,9 +28,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/rules tests/workflow tests/seed tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T19:44:41Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give AR-14 the outcome not_applicable for a consumer loan, and close the task of a resolved rule
 
@@ -64,9 +64,32 @@ Read `plans/role-pilot/reference/findings.md`, row F-16. Each consumer loan gets
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. Attempt 2 starts from `keep/b05-partial` and applies the orchestrator decision below. The gate passes.
+
+**Gate.** Each of the four commands of `gate` ran alone, in order, and passed:
+rules, workflow, seed and acceptance tests (983 passed); `python3 scripts/check_issues.py` (75 files, 0 problems);
+`python3 test-cases/run.py` (23 of 23 cases, 704 API calls); `python3 scripts/dev.py check` (1996 passed).
+`python3 scripts/check_context.py` and `python3 scripts/check_api_parity.py` also pass.
+
+**Decisions that later steps need.**
+
+- AR-14 (rule version 2) is `not_applicable` when AR-01 is `consumer`. Such a loan has no `ybs_*` facts. G-07 does not ask for them. The YBS report does not count the loan and does not list it as `unflagged`. A compliance mark must not read the absent flags as a gap.
+- The YBS report reads only the AR-14 result of the credit request of the loan. A snapshot can also hold the results of other requests.
+- `determinations.approve_override` closes the open task of the rule and subject (`close_resolve_tasks`), unless the effective outcome is `indeterminate`. The temporary database trigger of attempt 1 is gone. A call of `determinations.approve_override` in `los.rules` alone closes no task.
+- The reason of a closed task is at the end of its title, after "Closed:". The task table has no column for a reason.
+- `Task.fact_paths` holds the raw paths of the missing facts. The task operations do not give this field.
+- A later approved override to `indeterminate` does not open the task again. The gates still block.
+
+**Open points outside this step.**
+
+- `src/los/reports/lineage.py` (`_ybs_value`) takes the first AR-14 result of a snapshot. In an application with two or more credit requests, it can take the result of another request. The file is outside `touches`.
+- The AR-14 section of the specification still says that the proof of concept does not build `not_applicable`. Step `s01-spec-revision-3` must remove that text and read `docs/spec/issues/b05-ar14-consumer.md`.
+- `docs/spec/issues/g01-spec-revision-2-code-followups.md` still lists the AR-14 follow-up. The file is outside `touches`.
+- `tests/fixtures/seed/s01-rural-home/expected.csv` does not exist. Nothing changed there.
 
 ## Resume notes
+
+Nothing remains. The note below is history.
 
 ### Orchestrator decision, 2026-12-07 (after attempt 1)
 
