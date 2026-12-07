@@ -23,7 +23,7 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules tests/services tests/api tests/notices tests/acceptance && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""

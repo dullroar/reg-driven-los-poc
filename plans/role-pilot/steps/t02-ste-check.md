@@ -9,7 +9,7 @@ touches:
 lane: scripts
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/check_ste.py docs/glossary.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: claude sonnet
 claimed_at: "2026-12-07T19:18:05Z"
 evidence: gate passed 2026-12-07 (driver-verified)

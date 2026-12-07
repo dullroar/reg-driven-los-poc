@@ -10,7 +10,7 @@ touches:
 lane: none
 gate: python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check && python3 scripts/check_context.py
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""

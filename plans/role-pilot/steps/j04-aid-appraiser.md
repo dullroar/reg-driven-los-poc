@@ -10,7 +10,7 @@ touches:
 lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk appraiser && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Appraiser.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Appraiser.md" && test -s plans/role-pilot/records/walk-findings-appraiser.md && python3 scripts/check_context.py
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""

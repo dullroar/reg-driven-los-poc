@@ -14,7 +14,7 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api tests/web && python3 scripts/check_ste.py docs/regulatory-reporting.md && python3 scripts/check_terms.py docs/regulatory-reporting.md && python3 scripts/check_api_parity.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""

@@ -18,12 +18,13 @@ touches:
   - tests/web/test_closing.py
   - src/los/operations/deadlines.py
   - tests/api/test_deadlines_events.py
+  - tests/controls/conftest.py
   - docs/spec/issues/b03-deadlines-final-status.md
   - docs/spec/issues/f03-review-deadlines-completion-evidence.md
 lane: deadlines
 gate: python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""

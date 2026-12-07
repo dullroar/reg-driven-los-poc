@@ -8,7 +8,7 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/test_demo_command.py tests/test_cli.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""
