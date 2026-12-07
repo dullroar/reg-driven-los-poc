@@ -45,7 +45,23 @@ Read `plans/role-pilot/reference/findings.md`, row F-06. The denied agricultural
 
 ## Record
 
-(none yet)
+Date: 2026-12-07.
+
+Command: `python3 scripts/dev.py test tests/deadlines tests/workflow tests/web && python3 test-cases/run.py && python3 scripts/dev.py check` (run as three commands, after `python3 scripts/dev.py fmt`).
+
+Result: pass. 467 tests in the first part. 23 of 23 system test cases. Lint clean and 1998 tests in `check`.
+
+Decisions that later steps need:
+
+- `condition_state` did not change. The gates and the operation that lists the applicable notices still read `open`, `met` or `not_applicable`. No gate file changed.
+- `condition_status` (new, `src/los/deadlines/conditions.py`) gives the state and the reason to a person. It splits the `open` of `condition_state` into `open`, `not_determined` and `waived`.
+- `deadlines.list` gives `state` and `reason` for each condition.
+- A condition that no determination rule controls (DL-25, DL-34) is `open` until its act is on file. This is also true for a denied application such as `s07-app`.
+- The predicates in `PREDICATES` now give `applies`, `not_applicable` or `not_determined`, not true or false.
+- For step `t04-screens-applications`: the template `30_deadlines.html` has no style for `not_determined`. It must show it as a state that blocks.
+- For step `t04-screens-applications`: DL-14a is a waiver, not a duty to do. It is `open` when AR-07 says that the copy duty applies, also with no waiver on file. This step did not change that reading.
+- No act of the product sets a condition row to `waived` now. If a later step adds one, check gate G-05: `_duty_blocker` also blocks when `condition_state` is `open`.
+- `docs/api.md` and `docs/openapi.json` did not change. Step `v02-sync-and-walk` makes them current.
 
 ## Resume notes
 
