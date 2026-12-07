@@ -9,8 +9,9 @@ touches:
   - test-cases/README.md
   - test-cases/results/cycle-2-run.md
   - test-cases/results/cycle-2-summary.md
+  - docs/traceability.md
 lane: none
-gate: python3 test-cases/run.py && test -s test-cases/results/cycle-2-run.md && test -s test-cases/results/cycle-2-summary.md && python3 scripts/dev.py check
+gate: python3 test-cases/run.py && test -s test-cases/results/cycle-2-run.md && test -s test-cases/results/cycle-2-summary.md && python3 scripts/check_docs.py reader && python3 scripts/dev.py check
 agent: claude
 fallback: operator
 claimed_by: ""
@@ -36,6 +37,7 @@ Each fix step has its own regression test. This step proves the fixes together, 
 - Change case HP-02 to record each ownership with the new operation of step `s06` (`POST /parties/{party_id}/relationships`), and check that AR-14 then reads the owners.
 - Change case EC-11 to look for a second administrator that the seed gives (not `u-test-admin2`).
 - Update `test-cases/README.md`: remove the section on ENV-1 and the option, and add the new operation to the HP-02 row. Do not change any expected result.
+- Replace the table in `docs/traceability.md` with the output of `python3 scripts/trace.py matrix`, and keep the text above it (steps that ran beside `s10` can have made it stale again).
 - Run `python3 test-cases/run.py --report test-cases/results/cycle-2-run.md`.
 - Write `test-cases/results/cycle-2-summary.md` in the form of the cycle 1 summary: the result table, and each finding SYS-D01 to SYS-D10 with the state `fixed` and the step that fixed it, or `open` with the failed check. List the issue files that the steps wrote.
 
