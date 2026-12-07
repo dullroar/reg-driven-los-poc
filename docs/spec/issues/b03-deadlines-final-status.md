@@ -31,10 +31,11 @@ Section 7.2 gives "not before" dates (DL-02, DL-04, DL-05, DL-06, DL-14, DL-16) 
   - DL-31: the register and its lock record no event for the application.
   - DL-32: no event proves the submission.
 - DL-03 is not in G-05. The list of G-05 in section 7.3 does not hold it. It is a dated duty at the time of the Loan Estimate, and a block at closing cannot make it timely.
-- DL-33 and DL-34 are not in G-05 yet. This step could not change the closing tests that a new blocker needs.
+- The conditions panel excludes DL-03. Its legal deadline row stays, with its final status. A missed duty stays visible.
+- G-05 checks DL-33 and DL-34. Section 7.4 names DL-34 as a condition of G-05. DL-33 is due before credit is extended.
 
 ## Proposed change to the specification
 
 - State the status of a "not before" row and of a duty "before consummation" after EV-16.
-- State if DL-33 and DL-34 belong to the list of G-05. The more restrictive reading is yes: each must be done before an act that comes before consummation.
+- Add DL-33 and DL-34 to the list of G-05. Each must be done before an act that comes before consummation.
 - State that DL-03 is a dated duty and not a condition before closing. Then the list of conditions must not show it as one.

@@ -43,7 +43,8 @@ def test_internal_warnings_are_apart_from_the_legal_deadlines(api):
     )
     assert result["earliest_consummation"] == {"date": None, "rows": []}
     states = {row["deadline_rule_id"]: row["state"] for row in result["conditions"]}
-    assert states["DL-03"] == "open"
+    assert "DL-03" not in states  # A dated duty stays in the legal deadlines, not the closing conditions.
+    assert legal["DL-03"]["status"] == "open"
     assert states["DL-24"] == "not_applicable"
 
 

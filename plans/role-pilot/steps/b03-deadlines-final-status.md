@@ -26,7 +26,7 @@ agent: claude
 fallback: codex
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-07 attempt 2: 425 focused tests pass; 74 issue files pass; 23 system cases pass. Full gate fails: 1949 passed, 1 failed, 4 errors. Control fixtures need DL-34 evidence outside touches."
 ---
 # Give each legal deadline of a closed loan a final status, and explain the missed DL-03
 
@@ -66,7 +66,7 @@ The compliance marks of step `e01-regime-status` read these rows. An `open` row 
 
 ## Record
 
-Date: 2026-12-07. The step is not done. See "Resume notes".
+Date: 2026-12-07. Attempt 2 applies the orchestrator decisions below. The step remains blocked by test fixture scope.
 
 **Cause of the `missed` DL-03.** The test flow is wrong, and the rule is right. `test-cases/` never records `settlement_provider_list_sent` for HP-01, although no record rules out shopping (specification 7.2, reading of DL-03). Gate G-05 does not read DL-03, and the list of G-05 in section 7.3 does not hold it.
 
@@ -78,6 +78,9 @@ For step `v01-system-test`: HP-01 must record the condition `settlement_provider
 - At consummation an `open` DL-30, DL-14a or overdue DL-03 row gets a final status.
 - DL-14b and "DL-16 not closed" end when the copy of each completed valuation went out.
 - G-05 blocks when the state of a condition of its list is `open`, also when an old row says that it passes.
+- G-05 checks DL-33 and DL-34. The closing fixtures record AR-12, EV-01 and `lending_limit_checked`.
+- The conditions panel excludes DL-03. Its legal deadline row stays visible for the compliance marks.
+- The engine test expects DL-02 to be `met` after consummation. Its other assertions stay.
 
 **Result on HP-01.** The booked loan has these class M rows that are not final or are `missed`: DL-03 `missed`, DL-07a `open` (due after closing), DL-31 `open` (due after the quarter). No other row is `open`.
 
@@ -85,14 +88,54 @@ For step `v01-system-test`: HP-01 must record the condition `settlement_provider
 
 **For later steps.**
 
-- `b04-conditions-applicability`: the list of conditions still shows DL-03, DL-30, DL-33 and DL-34, and G-05 does not read them. Thus the list and the gate do not agree for these four.
+- `b04-conditions-applicability`: DL-03 is no longer a closing condition. G-05 now checks DL-33 and DL-34.
 - `d06-score-notices`: add DL-30 and "DL-30 score" to G-05, as planned.
 
-**Checks.** `python3 test-cases/run.py`: 23 of 23 cases pass. `python3 scripts/check_issues.py`: pass. `python3 scripts/dev.py check`: lint passes, 1938 tests pass, 1 fails (see below). The gate command therefore does not pass yet.
+**Attempt 1 checks.** The system test and issue check passed. The full suite had one old DL-02 assertion failure.
+
+**Attempt 2 regression evidence.** Before the repair, the new DL-33 and DL-34 tests failed because G-05 passed.
+The API assertion also failed because the conditions list still contained DL-03.
+After the repair, all 425 deadline, workflow and acceptance tests pass. All 23 system test cases pass (708 API calls).
+The issue check reports 74 files and no problems.
+
+**Attempt 2 gate.** Ran the unchanged command:
+
+```text
+python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
+```
+
+Result: failed. The first three commands pass. The full check passes lint and formatting, then reports
+1949 passed, 1 failed and 4 errors. Each failure or setup error has the blocker `DL-34_NOT_MET`.
+The scoped API and web checks also pass: `python3 scripts/dev.py test tests/api/test_closing.py tests/api/test_deadlines_events.py tests/web/test_closing.py -x -q`.
+`python3 scripts/build_indexes.py`, `python3 scripts/check_context.py` and `git diff --check` pass.
+
+The sandbox cache is read-only. A retry used a temporary cache. API tests hung in the sandbox.
+The gate ran outside the sandbox, with no change to its command.
 
 ## Resume notes
 
-**Failed check.** `tests/deadlines/test_engine.py`, test `test_mark_missed_marks_open_deadlines_only`, line 173. It asserts that DL-02 is `open` after consummation on 2027-03-20. This step demands `met`. The file is not in `touches`.
+### Current blocker after attempt 2
+
+`tests/controls/conftest.py` is outside `touches`. Its `fund_loan` helper calls `meet_the_closing_conditions`
+before consummation. That helper records N-04 and N-05 but does not record `lending_limit_checked`.
+G-05 correctly blocks the loan on DL-34. The affected tests are:
+
+- `tests/controls/test_ic_3.py::test_a_one_basis_point_difference_in_the_booked_rate_blocks_booking` (setup error).
+- `tests/controls/test_ic_4.py::test_a_ybs_flag_resolves_to_fact_versions` (failure).
+- `tests/controls/test_ic_5.py::test_a_batch_that_lost_one_record_in_transit_is_held` (setup error).
+- `tests/controls/test_ic_5.py::test_a_batch_that_arrives_whole_is_accepted` (setup error).
+- `tests/controls/test_ic_5.py::test_a_batch_with_a_changed_amount_is_held` (setup error).
+
+The orchestrator must add `tests/controls/conftest.py` to `touches` before the next attempt.
+Repair that fixture to record EV-01 and `lending_limit_checked`, so DL-34 has a trigger and completion evidence.
+Keep each control assertion and the G-05 blocker. Run formatting, the unchanged gate and the context checks again.
+No change was made outside the allowed files and this step record.
+
+### History
+
+The following notes record the resolved scope questions from attempt 1.
+
+**Attempt 1 failed check.** `tests/deadlines/test_engine.py`, test `test_mark_missed_marks_open_deadlines_only`, expected DL-02 to be `open` after consummation. The file was outside `touches` at that time.
 
 **Necessary decision (orchestrator).**
 

@@ -45,6 +45,9 @@ CONDITION_RULES = (
     "DL-27",
     "DL-28",
     "DL-29",
+    # b03-deadlines-final-status: both duties must be complete before credit is extended.
+    "DL-33",
+    "DL-34",
 )
 APPLICANT_ROLES = ("applicant", "co_applicant", "borrower", "co_borrower")
 NOT_AN_ENTITY = "sole_proprietorship"
