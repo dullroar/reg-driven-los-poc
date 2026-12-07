@@ -1,6 +1,6 @@
 ---
 id: b05-ar14-consumer
-status: pending
+status: done
 depends_on: [b03-deadlines-final-status]
 touches:
   - src/los/rules/ar14_ybs.py
@@ -28,9 +28,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/rules tests/workflow tests/seed tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T19:44:41Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give AR-14 the outcome not_applicable for a consumer loan, and close the task of a resolved rule
 
