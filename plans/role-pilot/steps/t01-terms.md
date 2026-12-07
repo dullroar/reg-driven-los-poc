@@ -47,7 +47,26 @@ The owner wants clear and consistent terms on each screen, job aid, help text an
 
 ## Record
 
-(none yet)
+2026-12-07. Each part of the gate passed, run as one command for each part:
+
+- `python3 scripts/dev.py test tests/tools`: 102 passed.
+- `python3 scripts/check_terms.py docs/glossary.md`: 0 problems.
+- `python3 scripts/check_context.py`: all `ok`.
+- `python3 scripts/dev.py check`: lint passed, 1940 tests passed.
+- `python3 scripts/check_terms.py --glossary docs/glossary.md`: 0 problems.
+
+`scripts/AGENTS.md` is not in `touches`. `scripts/build_indexes.py` changed it because of the new script, as `plan.md` ("Parallelism") says. `check_context.py` fails without this change.
+
+Decisions that later steps need:
+
+- An exception is an item of `do_not_use` that starts with `+`, for example `+data file`. The CSV keeps the four columns.
+- Each term of the CSV is correct text. For example, `credit request` does not report `request`.
+- A plural is another word. The CSV names each forbidden plural.
+- The ignore mark is `check_terms: ignore <reason>` in `<!-- -->` or `{# #}` on the line of the problem. A mark with no reason is a problem.
+- A script cannot see a meaning. It does not check `loan` before booking, or `deadline` alone for an internal warning. It also does not check `requirement` for a condition, because `requirement` is a term.
+- In an HTML template the script does not read attribute values (`title`, `aria-label`, `placeholder`) or text inside Jinja marks.
+- After a change to the CSV, run `python3 scripts/check_terms.py --write-glossary`.
+- On this date, `python3 scripts/check_terms.py src/los/web/templates` reports 20 problems. This step did not change the screens.
 
 ## Resume notes
 
