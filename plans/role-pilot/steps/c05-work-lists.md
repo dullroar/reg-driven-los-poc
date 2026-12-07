@@ -1,6 +1,6 @@
 ---
 id: c05-work-lists
-status: pending
+status: done
 depends_on: [c04-application-number, e01-regime-status]
 touches:
   - src/los/operations/worklists.py
@@ -14,9 +14,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/reports && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T23:08:49Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Add one operation that gives each user the work lists of their roles
 
@@ -62,8 +62,28 @@ The owner wants a start screen for each role that says "these are your open loan
 
 ## Record
 
-(none yet)
+Gate, 2026-12-07:
+`python3 scripts/dev.py test tests/api tests/reports && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`
+
+Result: passed. The tests of `tests/api` and `tests/reports`: 399 pass. `check_api_parity`: 0 problems. `check`: lint passes, 2284 tests pass.
+
+`worklists.mine` is in `APPRAISER_READS` in `src/los/operations/registry.py`. Step `c07-appraiser-desk` adds its own name to the same list.
+
+Decisions that later steps need:
+
+- `worklists.mine` (`GET /worklists/mine`) gives `{"sections": [{"section_id", "title", "description", "columns", "rows"}]}`. The section IDs are `officer`, `representative`, `analyst`, `approver`, `appraiser`, `closer`, `authorizer`, `releaser`, `compliance`.
+- The operation names no roles. The step adds no table and no column. Thus the step has no file in `operation_roles.d` or `system_tables.d`.
+- A row of the section `appraiser` has no `status` and no `worst_mark`. The two can show the credit decision. It has the principal applicant, as the step says for each row. The owner can remove the name: decision D-1 does not give it to the appraiser, and `names.resolve` does not give the name of an application to the appraiser.
+- The funding roles have one section each, with different titles.
+
+Readings that the step text does not give:
+
+- An open application has no final status. A `denied` application is final. Thus the representative does not see a denial notice that is due. The owner can change this reading.
+- A notice is due when an open legal deadline ends with a notice, a disclosure or a copy. The list is `NOTICE_STOPS` and `NOTICE_RULES` in `src/los/reports/worklists.py`.
+- The product records no recommendation. The standard results on file are the recommendation for the section of the approver. Step `d04-scorecard` adds a recommendation of the scorecard, which this section does not read.
+- The states of closing are `closing_prep`, `consummated` and `funded`.
+- For the funding authorizer, a loan with no disbursement waits, and a disbursement with a payee that is not verified waits. A later draw on a loan that has a disbursement does not show.
 
 ## Resume notes
 
-(none)
+None. Attempt 1 stopped because `registry.py` was not in `touches`. The orchestrator added it, and attempt 2 completed the step.
