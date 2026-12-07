@@ -11,9 +11,9 @@ lane: notices
 gate: python3 scripts/dev.py test tests/api/test_notices_fees.py tests/notices && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: "gate passed 2026-12-07"
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:52:35Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Refuse to send a notice that does not apply, such as a Loan Estimate for an exempt loan
 
