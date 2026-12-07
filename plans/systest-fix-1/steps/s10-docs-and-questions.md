@@ -55,6 +55,8 @@ Questions for the owner (from `test-cases/results/2026-12-07-summary.md`, sectio
 
 ## Resume notes
 
+2026-12-07 (retry): Reviewed commit `aa2328c` on this step's branch. The worktree was clean. The three document corrections and the four deferred issues are present. Ran the exact gate again. The issue check and API parity check passed. The reader check failed with the same 15-line difference in `docs/traceability.md`. Ran `python3 scripts/check_context.py` separately; it passed. The blocker remains. No gate, scope, product code or document outside this step's scope was changed. The operator must update the traceability table outside this step before the gate can pass.
+
 2026-12-07: blocked on one check of the gate. The work of this step is complete and committed.
 
 Done:
