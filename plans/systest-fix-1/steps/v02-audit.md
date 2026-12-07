@@ -1,15 +1,15 @@
 ---
 id: v02-audit
-status: pending
+status: done
 depends_on: [v01-system-retest]
 touches:
   - plans/systest-fix-1/records/audit.md
 lane: none
 gate: test -s plans/systest-fix-1/records/audit.md && grep -q "^approved-on:.20" plans/systest-fix-1/records/audit.md
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-07T17:07:14Z"
+evidence: gate passed 2026-12-07 (operator step, driver-verified)
 ---
 # Operator: read the cycle 2 record and the issue files, approve
 
