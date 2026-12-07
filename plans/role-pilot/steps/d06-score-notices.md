@@ -109,3 +109,11 @@ State on 2026-12-07: partial. The gate does not pass. The orchestrator must add 
 ### After the two needs
 
 Run the gate. Then write the record and update the last paragraph of the f01 issue file.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+The files of both needs are in `touches` now. Step `t06-screens-closing` now runs after this step, because it also changes `tests/web/test_closing.py`.
+
+1. **Need 1.** Repair the three closing fixtures so that they record what a real closing has: an AR-18 determination (as in `tests/workflow/test_gates_g05_g07.py`). Do not make G-05 pass a loan with no AR-18 determination, and do not remove or weaken an assertion.
+2. **Need 2.** Do it as attempt 1 wrote: N-12 and N-13 in `NOTICES` with the stop event; one send function for each in `disclosures.py` (N-13 refuses the method `oral`, 12 CFR 1022.74(d)(2)(iv)); the two rows in `APPLICABILITY_ROWS`; `fcra` in `NOTICE_REGIMES` of the compliance file. Prove preview, send and the refusals with tests in the new file `tests/api/test_score_notices.py` that carry `pytest.mark.operation`, and in `tests/services/test_disclosures.py` and `tests/reports/test_compliance_file.py` where they fit.
+3. If an operation names roles, add them in `tests/api/operation_roles.d/d06-score-notices.csv`. Then run the gate.
