@@ -52,7 +52,19 @@ The owner wants a data dictionary for all tables. The data for it exists: the ca
 
 ## Record
 
-(none yet)
+2026-12-07. Gate: `python3 scripts/dev.py test tests/tools && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check`. Result: pass (131 tool tests; 1969 tests in all).
+
+Decisions that later steps need:
+
+- After a change to a catalog file, a SQL file of `src/los/db/schema/` or `data/reference/system_tables.csv`, run `python3 scripts/gen_data_dictionary.py`. Then commit `docs/data-dictionary.md`. A new table or column also needs a row in `system_tables.csv`.
+- No test in `dev.py check` compares the committed document with the input. Only `--check` does. Thus a later step that changes an input does not fail before `v02-sync-and-walk`.
+- The script repeats the rule for key tables and views of `src/los/db/schema.py` and `views.py`. One test compares the document with a new database.
+- Entities, attributes and tables are in the order of the alphabet. The columns of a system table keep the order of the SQL file. Codes keep their `sort_order`.
+- `scripts/AGENTS.md` is not in `touches`. `scripts/build_indexes.py` changed it because of the new script, as `plan.md` ("Parallelism") says.
+- `docs/README.md` has no line for the document yet. Step `g06-reader-documents` adds it.
+- `check_ste.py` reports one problem in the document: "obtained", in the description of the entity `credit_report` in `data/reference/entities.csv`. This step does not change the catalog.
+- `check_terms.py` reports words in the document, from the catalog texts and from technical uses such as "SQL file". It is a document for developers. The gate does not run this check on it.
+- The comment in `src/los/db/schema/42_deadlines.sql` is still old (see the record of `b02-deadline-rows-once`). This step does not change SQL files. The description of the table `deadline` in `system_tables.csv` gives the present behaviour.
 
 ## Resume notes
 
