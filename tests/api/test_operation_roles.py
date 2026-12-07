@@ -1,5 +1,8 @@
 """The roles of each operation (finding F-08; `plans/role-pilot/reference/role-matrix.md`)."""
 
+import csv
+from pathlib import Path
+
 import pytest
 
 from los.db.connection import connect
@@ -15,6 +18,8 @@ LO, CSR, CA, AP, APR, CL = (
 )
 FA, FR, CO, EX, AD = "funding_authorizer", "funding_releaser", "compliance", "examiner", "administrator"
 STAFF = (LO, CSR, CA, AP, CL, FA, FR, CO, AD)
+KNOWN_ROLES = {*STAFF, APR, EX}
+ROLE_FILES = Path(__file__).parent / "operation_roles.d"
 
 # Each `POST` operation and its roles, copied from the role matrix.
 POST_ROLES = {
@@ -95,6 +100,41 @@ GET_ROLES = {
 }
 
 
+def load_role_files(folder: Path, post: dict, get: dict, known: set) -> tuple[dict, dict, list]:
+    """Merge the roles of each `<step-id>.csv` file in the folder into copies of the two maps.
+
+    Files are read in sorted name order. The result is the two merged maps and a list of
+    problems. Each problem names its file. A missing folder is not a problem.
+    """
+    maps = {"POST": dict(post), "GET": dict(get)}
+    source = dict.fromkeys([*post, *get], "the dicts of this module")
+    problems = []
+    for path in sorted(folder.glob("*.csv")) if folder.is_dir() else []:
+        with path.open(newline="", encoding="utf-8") as handle:
+            reader = csv.DictReader(handle)
+            if reader.fieldnames != ["method", "operation", "roles"]:
+                problems.append(f"{path.name}: the header is {reader.fieldnames}")
+                continue
+            for line, row in enumerate(reader, start=2):
+                where = f"{path.name} line {line}"
+                method, name, roles = row["method"], row["operation"], (row["roles"] or "").split()
+                if method not in maps:
+                    problems.append(f"{where}: the method {method!r} is not POST or GET")
+                elif not roles:
+                    problems.append(f"{where}: {name} has no roles")
+                elif unknown := sorted(set(roles) - known):
+                    problems.append(f"{where}: {name} has unknown roles {unknown}")
+                elif name in source:
+                    problems.append(f"{where}: {name} is already in {source[name]}")
+                else:
+                    maps[method][name] = tuple(roles)
+                    source[name] = path.name
+    return maps["POST"], maps["GET"], problems
+
+
+EXPECTED_POST, EXPECTED_GET, ROLE_FILE_PROBLEMS = load_role_files(ROLE_FILES, POST_ROLES, GET_ROLES, KNOWN_ROLES)
+
+
 def operations(method: str) -> dict:
     return {op.name: op for op in all_operations() if op.method == method}
 
@@ -105,11 +145,53 @@ def test_each_post_operation_names_a_role():
 
 def test_the_roles_are_those_of_the_matrix():
     assert {name: set(op.roles) for name, op in operations("POST").items()} == {
-        name: set(roles) for name, roles in POST_ROLES.items()
+        name: set(roles) for name, roles in EXPECTED_POST.items()
     }
     assert {name: set(op.roles) for name, op in operations("GET").items() if op.roles} == {
-        name: set(roles) for name, roles in GET_ROLES.items()
+        name: set(roles) for name, roles in EXPECTED_GET.items()
     }
+
+
+def test_the_role_files_name_each_operation_once():
+    assert ROLE_FILE_PROBLEMS == []
+
+
+def test_the_loader_merges_a_good_file(tmp_path):
+    (tmp_path / "s1.csv").write_text("method,operation,roles\nPOST,a.new,loan_officer closer\nGET,b.new,examiner\n")
+    post, get, problems = load_role_files(tmp_path, {"a.old": (LO,)}, {}, KNOWN_ROLES)
+    assert (post, get, problems) == ({"a.old": (LO,), "a.new": (LO, CL)}, {"b.new": (EX,)}, [])
+
+
+def test_the_loader_accepts_a_missing_folder(tmp_path):
+    assert load_role_files(tmp_path / "none", {"a.old": (LO,)}, {}, KNOWN_ROLES) == ({"a.old": (LO,)}, {}, [])
+
+
+def test_the_loader_names_the_file_of_a_duplicate(tmp_path):
+    header = "method,operation,roles\n"
+    (tmp_path / "s1.csv").write_text(header + "POST,a.new,loan_officer\nPOST,a.old,closer\n")
+    (tmp_path / "s2.csv").write_text(header + "POST,a.new,closer\n")
+    post, _, problems = load_role_files(tmp_path, {"a.old": (LO,)}, {}, KNOWN_ROLES)
+    assert problems == [
+        "s1.csv line 3: a.old is already in the dicts of this module",
+        "s2.csv line 2: a.new is already in s1.csv",
+    ]
+    assert post == {"a.old": (LO,), "a.new": (LO,)}
+
+
+def test_the_loader_reports_a_bad_role_method_or_header(tmp_path):
+    (tmp_path / "s1.csv").write_text(
+        "method,operation,roles\nPOST,a.new,loan_officer boss\nPUT,b.new,closer\nGET,c.new,\n"
+    )
+    (tmp_path / "s2.csv").write_text("operation,roles\nx,closer\n")
+    post, get, problems = load_role_files(tmp_path, {}, {}, KNOWN_ROLES)
+    assert (post, get) == ({}, {})
+    assert [problem.split(":")[0] for problem in problems] == [
+        "s1.csv line 2",
+        "s1.csv line 3",
+        "s1.csv line 4",
+        "s2.csv",
+    ]
+    assert "unknown roles ['boss']" in problems[0]
 
 
 def test_the_examiner_can_call_no_post_operation(api):
@@ -121,7 +203,9 @@ def test_the_examiner_can_call_no_post_operation(api):
 
 
 def test_the_appraiser_changes_only_what_the_matrix_gives():
-    assert [name for name, op in operations("POST").items() if APR in op.roles] == ["valuations.complete"]
+    expected = sorted(name for name, roles in EXPECTED_POST.items() if APR in roles)
+    assert "valuations.complete" in expected
+    assert sorted(name for name, op in operations("POST").items() if APR in op.roles) == expected
 
 
 @pytest.mark.operation("loans.book")

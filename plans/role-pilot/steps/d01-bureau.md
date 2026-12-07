@@ -11,6 +11,7 @@ touches:
   - tests/api/test_credit_reports.py
   - docs/spec/issues/d01-bureau.md
   - data/reference/system_tables.d/d01-bureau.csv
+  - tests/api/operation_roles.d/d01-bureau.csv
 lane: none
 gate: python3 scripts/dev.py test tests/services tests/api && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
 agent: claude

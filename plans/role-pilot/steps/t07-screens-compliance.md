@@ -12,6 +12,7 @@ touches:
   - tests/web/test_notices.py
   - tests/web/test_text_compliance.py
   - data/reference/system_tables.d/t07-screens-compliance.csv
+  - tests/api/operation_roles.d/t07-screens-compliance.csv
 lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/compliance src/los/web/templates/notices && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

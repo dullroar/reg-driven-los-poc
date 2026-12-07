@@ -11,6 +11,7 @@ touches:
   - tests/web/test_applications.py
   - tests/web/test_text_applications.py
   - data/reference/system_tables.d/t04-screens-applications.csv
+  - tests/api/operation_roles.d/t04-screens-applications.csv
 lane: app-screens
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/applications && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

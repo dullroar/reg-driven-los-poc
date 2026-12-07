@@ -11,6 +11,7 @@ touches:
   - tests/api/test_regimes.py
   - docs/spec/issues/e01-regime-status.md
   - data/reference/system_tables.d/e01-regime-status.csv
+  - tests/api/operation_roles.d/e01-regime-status.csv
 lane: none
 gate: python3 scripts/dev.py test tests/reports tests/api && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

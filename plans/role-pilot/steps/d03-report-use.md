@@ -21,6 +21,7 @@ touches:
   - docs/spec/issues/d03-report-use.md
   - docs/spec/issues/f01-review-rules-consumer-report-use.md
   - data/reference/system_tables.d/d03-report-use.csv
+  - tests/api/operation_roles.d/d03-report-use.csv
 lane: none
 gate: python3 scripts/dev.py test tests/rules tests/services tests/api tests/notices tests/acceptance && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude

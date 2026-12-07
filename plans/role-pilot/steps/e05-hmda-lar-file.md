@@ -16,6 +16,7 @@ touches:
   - docs/spec/issues/c14-reports-hmda-codes.md
   - docs/spec/issues/e05-hmda-lar-file.md
   - data/reference/system_tables.d/e05-hmda-lar-file.csv
+  - tests/api/operation_roles.d/e05-hmda-lar-file.csv
 lane: none
 gate: python3 scripts/dev.py test tests/reports tests/api tests/web && python3 scripts/check_ste.py docs/regulatory-reporting.md && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude

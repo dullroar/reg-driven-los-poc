@@ -6,6 +6,7 @@ touches:
   - src/los/commands/demo.py
   - tests/test_demo_command.py
   - data/reference/system_tables.d/h03-demo-command.csv
+  - tests/api/operation_roles.d/h03-demo-command.csv
 lane: none
 gate: python3 scripts/dev.py test tests/test_demo_command.py tests/test_cli.py && python3 scripts/dev.py check
 agent: claude
