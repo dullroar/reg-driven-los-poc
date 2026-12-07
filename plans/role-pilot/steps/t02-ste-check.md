@@ -1,0 +1,58 @@
+---
+id: t02-ste-check
+status: pending
+depends_on: [t01-terms]
+touches:
+  - scripts/check_ste.py
+  - data/reference/ste_words.csv
+  - tests/tools/test_check_ste.py
+lane: scripts
+gate: python3 scripts/dev.py test tests/tools && python3 scripts/check_ste.py docs/glossary.md && python3 scripts/check_context.py && python3 scripts/dev.py check
+agent: claude
+fallback: codex
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+# Write the check of Simplified Technical English for text for people
+
+## Why
+
+The owner wants Simplified Technical English (ASD-STE100) in each text for a person. A person or a model can write it, and a script can catch the common faults. The script does not prove that a text is correct STE. It finds the faults that a rule can find.
+
+## Read first
+
+- `plans/role-pilot/reference/screen-standard.md`, part 1.
+- `AGENTS.md`, standing rule 3.
+- The record of step `t01-terms`.
+
+## Change
+
+- Write `scripts/check_ste.py`. It takes Markdown files. It reads the text outside code blocks, code spans, tables of data and link addresses. It reports, with the file and the line:
+  - a sentence of a numbered step with more than 20 words;
+  - each other sentence with more than 25 words;
+  - a numbered step that does not start with a verb of the list of instruction verbs (for example "Click", "Select", "Type", "Open", "Read", "Make sure") or with a condition ("If ...", "When ...") before the verb;
+  - a numbered step with two instructions that "and then" or "; " joins;
+  - a paragraph with more than six sentences;
+  - a word or a phrase of `data/reference/ste_words.csv`.
+- Write `data/reference/ste_words.csv` with the columns `avoid,use,reason`. Give it 60 rows or more of common words that STE writers replace with a simple word (for example "utilize" to "use", "in order to" to "to", "prior to" to "before", "commence" to "start", "terminate" to "stop"), and the passive forms that a rule can find with low error ("is required to be", "must be done by"). Do not copy the dictionary of the ASD-STE100 document: it has a copyright. Write the list from general knowledge of plain technical English.
+- A line can carry the mark `check_ste: ignore` in a comment with a reason. The text of a regulation in a quote block is never checked.
+- The option `--max-problems N` lets a caller accept a count of problems. The default is 0.
+- Write tests on small samples for each rule.
+
+## Do not change
+
+- The documents that exist. Many of them do not pass this check, and this plan does not rewrite them. The job aids and the new documents of this plan must pass. Files outside `touches`. The `gate` command.
+
+## Done when
+
+- `python3 scripts/check_ste.py docs/glossary.md` passes.
+- The gate passes.
+
+## Record
+
+(none yet)
+
+## Resume notes
+
+(none)

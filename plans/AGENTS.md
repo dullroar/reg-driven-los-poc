@@ -21,5 +21,7 @@ Read the list. Open only the plans whose "Read me when" line matches your task.
 
 * [for-each-plan/plan.md](./for-each-plan/plan.md)
   Read me when: you want to see the format of a plan. (Template only. Copy this folder to start a plan.)
+* [role-pilot/plan.md](./role-pilot/plan.md)
+  Read me when: you start, continue or review the plan that makes the product ready for a pilot by job role (role-pilot): roles, work lists, a simulated credit bureau, compliance marks, job aids, Swagger, a data dictionary and a container.
 
 <!-- END GENERATED INDEX -->

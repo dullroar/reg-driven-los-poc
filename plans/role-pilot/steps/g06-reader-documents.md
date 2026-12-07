@@ -1,0 +1,67 @@
+---
+id: g06-reader-documents
+status: pending
+depends_on: [k01-walk-findings]
+touches:
+  - README.md
+  - docs/README.md
+  - docs/architecture.md
+  - docs/extending.md
+  - docs/demo-script.md
+  - docs/what-this-proves.md
+  - docs/spec/issues/c20-spec-revision-1-institution-address-parameter.md
+  - docs/spec/issues/c20-spec-revision-1-preprinted-waiver-code.md
+lane: none
+gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_ste.py docs/what-this-proves.md && python3 scripts/check_terms.py docs/what-this-proves.md && python3 scripts/check_issues.py && python3 scripts/check_context.py && python3 scripts/dev.py check
+agent: claude
+fallback: codex
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+# Bring the reader documents up to date, and write what the product proves and what it does not
+
+## The finding (F-21, low)
+
+Read `plans/role-pilot/reference/findings.md`, row F-21. The reader documents describe the product before this plan: eight roles, ten users, a clock that a person sets by hand, no container, no job aid.
+
+## Read first
+
+- `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/extending.md`, `docs/demo-script.md`.
+- `plans/role-pilot/reference/decisions.md`, D-8, and `plans/role-pilot/reference/findings.md`.
+- The documents that this plan added: `docs/glossary.md`, `docs/data-dictionary.md`, `docs/openapi.json`, `docs/regulatory-reporting.md`, `docs/run-with-docker.md`, `docs/job-aids/`.
+- `scripts/check_docs.py`: what the command `reader` checks. Both commands refuse a link into the folder of the plans.
+- The output of `python3 scripts/trace.py coverage` and `python3 scripts/trace.py reqs`, `docs/spec/deferred.csv`, and the specification item OI-10.
+
+## Change
+
+- **`README.md`.** Put a part "Try it with Docker" before the quick start, with a link to `docs/run-with-docker.md`. Change the quick start to `los demo` and the start page; keep the four commands that `check_docs.py reader` looks for. Add the job aids, the Swagger page and the data dictionary to the map.
+- **`docs/README.md`.** Add one line for each new document and for the folder of the job aids.
+- **`docs/architecture.md`.** The roles and the users of today, the read-only role, the role file, the demonstration package, the compliance marks. Correct the count of users.
+- **`docs/extending.md`.** How to add a role, a regime of the dashboard, an application of the demonstration portfolio, a job aid with its walk.
+- **`docs/demo-script.md`.** Make it a short tour that uses the start page and the demonstration portfolio. Remove the step that sets the clock by hand. Point to the job aids for the detail.
+- **`docs/what-this-proves.md`** (new), for a person who decides if this way of work is worth more money. Not more than two pages:
+  1. The claim: a lender that is regulated enough can build a working loan origination system from the regulations.
+  2. The proof, with numbers that a command gives: the count of requirements, of rules, of deadlines, of notices, of tests; the count of applications that the system test takes through; what a tester of each role can do. Name the command beside each number.
+  3. What it does not prove: no lawyer reviewed it; the open questions of the owner; the items of `docs/spec/deferred.csv`; the regimes of OI-10 that the specification set aside; no real connection to another system; no authentication.
+  4. What a team does next to adapt it to one institution: the decisions of `docs/institution/decisions.md`, the labels and the role matrix, and what must not change (each "must do" of the specification).
+  5. What this project refused to build, and why (D-8).
+- Set the two old issue files to `applied` with a "Resolution" part that names the data that exists now. Check the data first.
+- No document names a path in the folder of the plans.
+
+## Do not change
+
+- The generated documents (`docs/api.md`, `docs/openapi.json`, `docs/data-dictionary.md`, `docs/traceability.md`). The specification. Files outside `touches`. The `gate` command.
+
+## Done when
+
+- A person who reads `README.md` gets to the start page with Docker or with one command.
+- The gate passes.
+
+## Record
+
+(none yet)
+
+## Resume notes
+
+(none)

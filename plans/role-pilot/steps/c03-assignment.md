@@ -1,0 +1,59 @@
+---
+id: c03-assignment
+status: pending
+depends_on: [c02-operation-roles]
+touches:
+  - data/reference/attributes.d/c03-assignment.csv
+  - src/los/operations/applications.py
+  - src/los/services/intake.py
+  - tests/api/test_assignment.py
+  - tests/api/test_applications.py
+  - tests/services/test_intake.py
+  - tests/test_catalog.py
+  - docs/spec/deferred.csv
+  - docs/spec/issues/c03-assignment.md
+lane: none
+gate: python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
+agent: claude
+fallback: codex
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+# Record the loan officer and the customer service representative of an application
+
+## The finding (F-22, medium)
+
+Read `plans/role-pilot/reference/findings.md`, row F-22. An application has no assigned officer. Requirement 028 (originating institution, branch, loan officer and approver) is in `docs/spec/deferred.csv`. The list of applications filters by status only. A loan officer cannot see "my open applications".
+
+## Read first
+
+- Specification Part I, requirement 028, and section 3 for the entity `application`.
+- `data/reference/attributes.csv` (the rows of `application`) and one file in `data/reference/attributes.d/` for the form.
+- `src/los/operations/applications.py` (`applications.create`, `applications.list`) and `src/los/services/intake.py`.
+
+## Change
+
+- Write the tests first.
+- Add two attributes of `application` in `data/reference/attributes.d/c03-assignment.csv`: `assigned_officer_user_id` and `assigned_csr_user_id`, with the requirement ID 028, labels and help text.
+- `applications.create` sets `assigned_officer_user_id` to the acting user when that user is a loan officer. When a customer service representative makes the application, it sets `assigned_csr_user_id`, and the officer is not set.
+- Add the operation `applications.assign` (`POST`, roles `loan_officer`, `customer_service_rep`, `compliance`): it sets one or both users. It refuses a user who does not have the right role. It records the change as a fact with a reason, as each fact change.
+- `applications.list` takes the new filters `assigned_to` (a user ID, or `me`) and `open` (`true` gives each application that has no final status). It gives the display names of the two users in each row.
+- Requirement 028 has parts that stay not built: the branch and the organization model. Change its row in `docs/spec/deferred.csv` to say what is built now and what is not, or remove the row if `python3 scripts/trace.py reqs --strict` then passes. Write the issue file with the reading that you built.
+
+## Do not change
+
+- The delegation rules (IC-1). The screens. Files outside `touches`. The `gate` command.
+
+## Done when
+
+- A test proves that two loan officers each see their own open applications with `assigned_to=me`.
+- The gate passes.
+
+## Record
+
+(none yet)
+
+## Resume notes
+
+(none)
