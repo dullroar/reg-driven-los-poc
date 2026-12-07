@@ -1,6 +1,6 @@
 ---
 id: s04-purpose-analysis-stale
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/rules/ar01_primary_purpose.py
@@ -11,9 +11,9 @@ lane: rules
 gate: python3 scripts/dev.py test tests/rules/test_ar01.py tests/acceptance/test_at_20.py && python3 scripts/check_issues.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:24:38Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Stop a purpose analysis from deciding AR-01 after the purpose allocations change
 
