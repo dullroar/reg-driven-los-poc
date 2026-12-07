@@ -81,3 +81,12 @@ Facts for the next agent and for later steps:
 - A temporary browser check (not kept) measured the page at a width of 1200 pixels. The table did not scroll, and the header was on one line for the compliance user.
 - The page shows the name of a credit request from `names.resolve`, because the `subject` of a reason holds an amount with no format.
 - The step adds no table and no operation. Thus it has no CSV file in `system_tables.d` or `operation_roles.d`.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+`tests/web/test_screen_helpers.py` is now in `touches`. Do not only add "Compliance dashboard" to the two lists: later steps add more navigation entries (reports, the appraiser desk, help), and each would break these tests again. Change the two tests so that they prove their intent and do not pin the full list:
+
+1. `test_home_is_first_in_the_navigation`: the first entry is "Home", and "Administration", "Applications", "Compliance dashboard" and "Specification" are among the entries of `u-admin`.
+2. `test_a_number_in_a_nav_entry_gives_the_order`: the first entry is "Home", the second is "Early" (number 1) and the last is "Late" (number 900); "Applications" comes after "Early" and before "Late".
+
+Keep the other tests of that file. In the tests of this step, prove that the entry "Compliance dashboard" shows for a role that may call `regimes.dashboard` and does not show for a role that may not (for example the appraiser). Then run the gate.
