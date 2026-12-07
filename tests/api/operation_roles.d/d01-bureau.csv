@@ -1,0 +1,2 @@
+method,operation,roles
+POST,credit_reports.pull,loan_officer customer_service_rep

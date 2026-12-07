@@ -56,7 +56,12 @@ Read `plans/role-pilot/reference/findings.md`, row F-17. No loan of the demonstr
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passes.
+
+- Command: the `gate` command of this file, after `python3 scripts/dev.py fmt`.
+- Result: 394 tests of `tests/services` and `tests/api` pass. All the check scripts pass. `python3 scripts/dev.py check` passes with 2107 tests.
+- The roles of `credit_reports.pull` are in `tests/api/operation_roles.d/d01-bureau.csv`. This closes the failed check of attempt 1 (see "Resume notes").
+- The decisions that later steps need are under "Facts that later steps need" in "Resume notes".
 
 ## Resume notes
 
