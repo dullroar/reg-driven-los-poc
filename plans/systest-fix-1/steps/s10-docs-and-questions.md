@@ -15,9 +15,9 @@ lane: docs
 gate: python3 scripts/check_issues.py --closed && python3 scripts/check_api_parity.py --docs && python3 scripts/check_docs.py reader && python3 scripts/check_context.py
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: "2026-12-07: Full gate passed. Issues: 72 files, 0 problems. API parity: 104 operations, 104 with API tests, 0 problems. Reader and context checks passed."
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:55:46Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Correct the two documents and record the four questions for the owner
 
