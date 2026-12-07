@@ -1,7 +1,7 @@
 ---
 id: h02-feedback
 status: pending
-depends_on: [h01-start-page]
+depends_on: [h01-start-page, c07-appraiser-desk]
 touches:
   - src/los/db/schema/61_feedback.sql
   - src/los/services/feedback.py
