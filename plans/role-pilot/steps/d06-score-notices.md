@@ -67,4 +67,35 @@ Read `plans/role-pilot/reference/findings.md`, row F-17. When AR-18 applies, the
 
 ## Resume notes
 
-(none)
+State on 2026-12-07: partial. The gate does not pass. The orchestrator must add files to `touches`.
+
+### Built
+
+- Notices N-12 and N-13: rows in `notices.csv`, templates, `n12_data` and `n13_data` in `content.py`, and `tests/notices/test_n12_n13.py`.
+- G-05 checks DL-30. The gate also reads the row `DL-30 score` (`_duty_blocker`).
+- The two issue files.
+
+### Checks on 2026-12-07
+
+- Pass: `python3 test-cases/run.py` (23 of 23), `scripts/check_issues.py`, `scripts/trace.py coverage --strict`, `scripts/trace.py reqs --strict`, `scripts/check_context.py`, lint and format.
+- Fail: `python3 scripts/dev.py check`. 33 tests fail, all in three files outside `touches`.
+
+### Need 1: three test files
+
+- `tests/workflow/test_closing.py`, `tests/api/test_closing.py`, `tests/web/test_closing.py`.
+- Their fixtures write determinations by hand and write none for AR-18. With no determination, DL-30 applies (DT-1), so G-05 blocks.
+- Probable repair, not tried: add `_determine(rt, "AR-18", REQUEST, "not_applicable")` to each fixture, as in `tests/workflow/test_gates_g05_g07.py`.
+- Do not make G-05 pass a loan with no AR-18 determination. That weakens DT-1.
+
+### Need 2: the operations (no client can preview or send N-12 or N-13 yet)
+
+- `src/los/operations/notices.py`: add N-12 and N-13 to `NOTICES`, with the stop event `risk_based_pricing_notice_sent`.
+- `src/los/services/disclosures.py`: add one send function for each. Refuse the method `oral` for N-13 (12 CFR 1022.74(d)(2)(iv)).
+- `src/los/notices/send.py`: add `"N-12": "DL-30"` and `"N-13": "DL-30 score"` to `APPLICABILITY_ROWS`. Without this, `notices.applicable` lists both notices.
+- A test in `tests/api/` with `pytest.mark.operation` for preview and send, also the refusal with no named report.
+- Consider `src/los/reports/compliance_file.py`: add N-12 and N-13 to `NOTICE_REGIMES` with `fcra`.
+- Check that no step in parallel touches these files.
+
+### After the two needs
+
+Run the gate. Then write the record and update the last paragraph of the f01 issue file.

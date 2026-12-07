@@ -3,7 +3,7 @@
 Blocker codes (the part before `{n}` is fixed; a determination or a condition adds its own code):
 
 - G-05: `G05_INDETERMINATE_DETERMINATION`, `G05_BEFORE_EARLIEST_CONSUMMATION_DATE`, `DL-13_NOT_MET` to
-  `DL-29_NOT_MET` (the condition deadlines of `CONDITION_RULES`), `G05_AT_RISK_DISCLOSURE_MISSING`,
+  `DL-34_NOT_MET` (the condition deadlines of `CONDITION_RULES`), `G05_AT_RISK_DISCLOSURE_MISSING`,
   `G05_JOINT_INTENT_EVIDENCE_MISSING`, `G05_SIGNING_AUTHORITY_MISSING`, `G05_TERMS_MISSING`, `G05_TERMS_DIFFER`,
   `G05_FLOOD_COVERAGE_SHORT`.
 - G-06: `G06_DISBURSEMENT_UNKNOWN`, `G06_STATUS`, `G06_LIEN_POSITION_NOT_CONFIRMED`,
@@ -45,6 +45,8 @@ CONDITION_RULES = (
     "DL-27",
     "DL-28",
     "DL-29",
+    # DL-30 also covers the row "DL-30 score". AR-18 decides which of the two rows applies.
+    "DL-30",
     # b03-deadlines-final-status: both duties must be complete before credit is extended.
     "DL-33",
     "DL-34",
@@ -199,6 +201,10 @@ def _duty_blocker(rt: Runtime, application_id: str, rule_id: str) -> Blocker | N
     family = [r for r in _rules(rt) if r.spec_id == rule_id or r.spec_id.startswith(rule_id + " ")]
     has_row = any(d.deadline_rule_id == rule_id for d in deadlines_of(rt, application_id))
     is_condition = bool(family) and all(r.method in ("condition", "function") for r in family)
+    # A rule with a second row ID ("DL-30 score") can be met with no row under its own ID. `condition_blocker`
+    # reads only the own ID, so `condition_state`, which reads each row of the rule, decides here.
+    if is_condition and not has_row and len(family) > 1 and condition_state(rt, application_id, rule_id) == "met":
+        return None
     if has_row or not family or is_condition:
         found = condition_blocker(rt, application_id, rule_id)
         if found is None and is_condition and condition_state(rt, application_id, rule_id) == "open":

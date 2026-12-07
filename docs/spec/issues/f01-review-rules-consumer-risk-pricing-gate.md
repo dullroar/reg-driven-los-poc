@@ -8,6 +8,8 @@ status: applied
 
 Applied (revision 2). Section 7.2 names the event that proves communication of the approval (the send of EV-11) and the DL-30 reading. Section 7.3 adds DL-30 to G-05. The code does not check DL-30 at the closing gate yet; the follow-up is in `g01-spec-revision-2-code-followups.md`.
 
+Built later (step `d06-score-notices`): gate G-05 checks DL-30. The notices N-12 and N-13 exist, and their send records the DL-30 event. The preview and send operations for them are not connected yet. See `d06-score-notices.md`.
+
 
 ## What the specification says
 
