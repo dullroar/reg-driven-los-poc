@@ -1,6 +1,6 @@
 ---
 id: g01-openapi
-status: pending
+status: done
 depends_on: [t03-screen-helpers, a01-setup]
 touches:
   - src/los/api/app.py
@@ -22,9 +22,9 @@ lane: scripts
 gate: python3 scripts/dev.py test tests/api tests/tools tests/web && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && test -s memory/api-documents-stay-current.md && python3 scripts/check_api_parity.py --docs && python3 scripts/check_docs.py reader && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T23:16:24Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give each operation a full OpenAPI description, and serve Swagger with no file from another host
 
