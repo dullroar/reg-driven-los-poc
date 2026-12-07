@@ -80,3 +80,7 @@ Decisions that later steps need:
   `"applications.assign": (LO, CSR, CO),`
 - No other work remains. Keep the commit of this branch: do not do the work again.
 - `plans/role-pilot/reference/role-matrix.md` does not name `applications.assign`. The roles come from the text of this step. The owner of the matrix can add the row.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Do not add `tests/api/test_operation_roles.py` to this step. The test now also reads `tests/api/operation_roles.d/*.csv`, so that steps in parallel do not change one shared file (see the `README.md` there). This step has its own file in `touches`: create `tests/api/operation_roles.d/c03-assignment.csv` with the header `method,operation,roles` and this row: `POST,applications.assign,loan_officer customer_service_rep compliance`. Then run the gate. The rest of the work of attempt 1 stays.
