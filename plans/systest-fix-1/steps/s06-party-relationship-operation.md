@@ -1,6 +1,6 @@
 ---
 id: s06-party-relationship-operation
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/operations/relationships.py
@@ -12,9 +12,9 @@ lane: api
 gate: python3 scripts/dev.py test tests/api/test_relationships.py tests/services/test_relationships.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:33:56Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Add an operation that records a relationship between two parties
 
