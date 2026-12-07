@@ -13,6 +13,9 @@ touches:
   - docs/spec/issues/c04-application-number.md
   - data/reference/system_tables.d/c04-application-number.csv
   - tests/api/operation_roles.d/c04-application-number.csv
+  - tests/api/test_names.py
+  - src/los/db/loader.py
+  - tests/db/test_loader.py
 lane: none
 gate: python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
