@@ -1,6 +1,6 @@
 ---
 id: s02-flood-coverage
-status: pending
+status: done
 depends_on: [s01-flood-escrow]
 touches:
   - src/los/deadlines/conditions.py
@@ -15,9 +15,9 @@ lane: flood
 gate: python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance/test_at_15.py && python3 scripts/check_issues.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:33:32Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Make the flood insurance condition compare the policy amount with the required coverage
 
