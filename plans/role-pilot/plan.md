@@ -159,16 +159,17 @@ Then run `python3 scripts/build_indexes.py` and `python3 scripts/check_context.p
 
 ## What the owner must still decide
 
-These points do not block the loop. Each one changes what a compliance reader sees.
+This point does not block the loop. It changes what a compliance reader sees.
 
 - The four questions of the system test (issue files `systest-o1` to `systest-o4`). Two of them give an `indeterminate` outcome on common loans, and thus a mark "Attention".
-- The role labels of D-1: this plan shows "Loan Officer" on the screens and explains "Financial Services Officer" in the glossary.
-- The name of the fictional credit bureau (D-3) and the limits of the scorecard (D-4).
-- The definition of the compliance marks (D-5).
 
-The owner decided these points on 2026-12-07:
+## What the owner decided on 2026-12-07
 
 - A person records the scored decision. The scorecard gives only a recommendation (D-4).
 - The compliance dashboard is simple: one line for each application and one mark for each regime (step `e02-dashboard-screen`).
 - The Swagger documents must be complete and must stay current. Step `g01-openapi` proves each operation with a test and writes a memory for the agents that come later. Step `v02-sync-and-walk` adds the check to CI.
-- If the examiner may read the values of the monitoring information. This plan says no (the more restrictive reading of MI-2).
+- The role labels of D-1 are accepted: the screens show "Loan Officer", and the glossary explains "Financial Services Officer".
+- The name of the fictional credit bureau (D-3) and the limits of the scorecard (D-4) are approved.
+- The first wording of the compliance marks (D-5) is approved. A later change is a change to `docs/institution/`.
+- The examiner does not read the values of the monitoring information (D-1).
+- The three steps that are useful and not necessary stay in the plan: `e05-hmda-lar-file`, `h02-feedback` and `t09-entry-forms`.

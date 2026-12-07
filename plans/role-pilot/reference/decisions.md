@@ -133,4 +133,4 @@ Not in this plan:
 - A workflow designer or a form designer.
 - The regimes that the specification set aside (OI-10): OFAC, the SAFE Act and NMLS, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law. Step `g06-reader-documents` names them as limits.
 
-Three steps are useful and not necessary. The owner can remove them before the start with no effect on the other steps: `e05-hmda-lar-file`, `h02-feedback`, `t09-entry-forms`.
+Three steps are useful and not necessary. The owner can remove them before the start with no effect on the other steps: `e05-hmda-lar-file`, `h02-feedback`, `t09-entry-forms`. On 2026-12-07 the owner decided to keep the three steps.
