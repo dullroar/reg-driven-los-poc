@@ -1,6 +1,6 @@
 ---
 id: c03-assignment
-status: pending
+status: done
 depends_on: [c02-operation-roles]
 touches:
   - data/reference/attributes.d/c03-assignment.csv
@@ -18,9 +18,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T21:19:28Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Record the loan officer and the customer service representative of an application
 
