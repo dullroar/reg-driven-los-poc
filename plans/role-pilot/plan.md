@@ -28,6 +28,7 @@ The product works, and the system test proves it through the API. The research o
 The main decisions:
 
 - **The specification still decides.** Each new thing is a decision of the institution, recorded in `reference/decisions.md` and copied to `docs/institution/`. No step removes or weakens a duty of the specification. Where a step needs a reading, it writes an issue file and builds the more restrictive reading.
+- **The specification stays current, and it leads.** Step `s01-spec-revision-3` applies the issue files of this plan to the specification, and step `s02-gist-sync-3` copies it to the public gist. The specification drives the code: a change needs a regulation source, a decision of the institution or a real defect of the text, and it stays inside the regulation. Code that differs from the specification with no such support is a code defect, not a reason to change the specification.
 - **Simple wins.** Decision D-8 lists what the plan refuses to build. Three steps are useful and not necessary: `e05-hmda-lar-file`, `h02-feedback` and `t09-entry-forms`.
 - **A job aid is a test.** Each job aid has a walk: a file that a tool runs in a real browser on a new demonstration database. The images of the job aid come from the walk, and each role has its own image folder. When a screen changes, the walk fails or the images change.
 - **The demonstration data goes through the front door.** The portfolio calls the same operations as a person, with users who have the right roles. No step writes a row into the database to make a state.
@@ -90,7 +91,9 @@ The main decisions:
 | `k01-walk-findings` | Repair the defects that the walks found; complete the job aids | | j01 to j07, h02, h04, e05 | agent |
 | `g06-reader-documents` | The reader documents, and what the product proves | F-21 | k01 | agent |
 | `v01-system-test` | New system test cases; cycle 3 | | k01 and the feature steps | agent, else operator |
-| `v02-sync-and-walk` | Each generated document current; the checks in CI; each walk and check again | | v01, g06 | agent |
+| `s01-spec-revision-3` | Apply the issue files of this plan to the specification (revision 3) | | v01, g06 | agent |
+| `s02-gist-sync-3` | Copy the specification to the public gist; give the owner the deferred questions | | s01 | operator |
+| `v02-sync-and-walk` | Each generated document current; the checks in CI; each walk and check again | | v01, g06, s02 | agent |
 | `v03-container-audit` | Build and run the container; follow each job aid with new eyes | | v02 | orchestrator |
 | `v04-audit` | The owner tries each role and approves | | v03 | owner |
 
@@ -104,7 +107,7 @@ The plan has four narrow places and three wide ones.
 - **Narrow: the application screens.** `t04`, `c07`, `d02` and `t09` change the same route module and templates. They are in the lane `app-screens` and depend on each other in that order.
 - **Narrow: the demonstration.** `g03`, `g04`, `h03` and `g05` run in that order.
 - **Wide: the job aids.** `j01` to `j07` touch different files. Each walk starts its own server on a free port.
-- **Narrow: the end.** `k01` touches the product widely and runs alone. Then `g06` and `v01` together, then `v02`, `v03`, `v04`.
+- **Narrow: the end.** `k01` touches the product widely and runs alone. Then `g06` and `v01` together, then `s01`, `s02`, `v02`, `v03`, `v04`.
 
 Two rules keep steps in parallel apart: a step changes only the files in `touches`, and a step that adds a script is in the lane `scripts`, because each new script changes the generated index `scripts/AGENTS.md`.
 
@@ -128,8 +131,9 @@ The orchestrator:
    `ralph-looper --repo <path to this repository> --plan role-pilot --agent claude --jobs 3`
 3. Reads `--status`. When a step fails, reads its "Resume notes" and decides: start it again, correct its `touches`, split it into two step files, or ask the owner. It does not write the code of a step, and it never weakens a gate, a test or a control.
 4. Runs the gate of a step from its own session when the sandbox of the loop refuses a tool that the step needs. This is probable for `g05-capture-tool` and the job aid steps (a browser and a port) and for `v01-system-test` (a port).
-5. Does step `v03-container-audit` itself, with agents that it starts from the session.
-6. Stops for the owner at `v04-audit`.
+5. Does step `s02-gist-sync-3`: reads the diff of the specification against the rule of direction, gives the owner the deferred questions, and runs `python3 scripts/spec_sync.py push`.
+6. Does step `v03-container-audit` itself, with agents that it starts from the session.
+7. Stops for the owner at `v04-audit`.
 
 All state is in the step files on the plan branch. An orchestrator of the other vendor continues from there with no hand-over text.
 

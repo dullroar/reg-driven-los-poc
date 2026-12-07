@@ -12,7 +12,7 @@ Use this prompt for each loop iteration. It has no chat history, so keep it comp
 > The product must work with no screens. Each thing that a client can do is one operation in `src/los/operations/` with `@operation`, with a test in `tests/api/` that carries `pytest.mark.operation`. A screen in `src/los/web/` calls operations and imports nothing else from the product. Do not go around that rule.
 > For a repair, first write a test that fails because of the finding. Then repair the code in the smallest way. The test stays.
 > Code that carries out a specification ID names it with `@implements("<ID>")`, and its test carries `pytest.mark.spec("<ID>")`.
-> This plan adds things that the specification does not hold: job roles, a simulated credit bureau, a scorecard, compliance marks. They are decisions of the institution (`decisions.md`). They never remove or weaken a thing that the specification demands. If your step needs a reading that the specification and `decisions.md` do not give, do not guess silently. Write the issue file that your step names, in this form, build the more restrictive reading, and continue. Do not edit the specification.
+> This plan adds things that the specification does not hold: job roles, a simulated credit bureau, a scorecard, compliance marks. They are decisions of the institution (`decisions.md`). They never remove or weaken a thing that the specification demands. If your step needs a reading that the specification and `decisions.md` do not give, do not guess silently. Write the issue file that your step names, in this form, build the more restrictive reading, and continue. Do not edit the specification: only step `s01-spec-revision-3` edits it, from the issue files.
 >
 > ```markdown
 > ---
@@ -55,11 +55,12 @@ The product stays simple. Each "must do" of the specification stays. A later tea
 - `docs/openapi.json` and `docs/data-dictionary.md` are equal to what their scripts make. The Swagger page opens at `/api/docs` with no file from another host.
 - The page `/compliance/dashboard` shows one row for each application and one mark for each regime. The demonstration portfolio has one application or more for each of the four marks.
 - `python3 scripts/check_context.py`, `python3 scripts/check_api_parity.py --docs`, `python3 scripts/check_catalog.py`, `python3 scripts/check_parameters.py`, `python3 scripts/check_issues.py`, `python3 scripts/trace.py coverage --strict` and `python3 scripts/trace.py reqs --strict` pass.
+- `docs/spec/CHANGELOG.md` has the entry of revision 3 (or `s01` records that no issue was open), no issue is open, and `python3 scripts/spec_sync.py check` passes.
 - The container record `plans/role-pilot/records/container-audit.md` and the owner record `plans/role-pilot/records/audit.md` are complete.
 
 ## Out of scope
 
 - Each item of decision D-8 in `plans/role-pilot/reference/decisions.md`: real connections to other systems, authentication, a customer portal, servicing, the general ledger, a pricing engine, and the regimes that the specification set aside.
-- A change to the specification text and the gist. The steps write issue files. The owner decides them.
+- A change to the specification that the issue files and the decisions do not support. The steps write issue files; step `s01-spec-revision-3` applies them by the rule of direction (the specification leads the code), and step `s02-gist-sync-3` copies the result to the gist. An issue that needs the owner stays deferred for the owner.
 - The questions for the owner that are open from the system test (O1 to O4). They stay issue files.
 - The publication of the container image. The owner publishes it after the plan is merged.

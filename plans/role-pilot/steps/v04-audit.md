@@ -21,7 +21,7 @@ evidence: ""
 4. Open the compliance dashboard. Find one application for each of the four marks. Go from a red mark to the regulation text.
 5. Open the Swagger page (`/api/docs`) and `docs/data-dictionary.md`.
 6. Read `docs/what-this-proves.md`. Decide if it says the truth.
-7. Read the issue files that the steps wrote (`docs/spec/issues/`, the files with the step IDs of this plan). Decide each one now or later. A decision that changes the specification needs a specification revision and `python3 scripts/spec_sync.py push`.
+7. Read the change log entry of revision 3 (`docs/spec/CHANGELOG.md`) and the issue files that step `s01-spec-revision-3` deferred for the owner. Decide each one now or later. A decision that changes the specification needs a specification revision and `python3 scripts/spec_sync.py push`.
 8. Write `plans/role-pilot/records/audit.md` with a line `approved-on: <date>` and any notes. Do not write a personal name.
 
 ## After the approval
