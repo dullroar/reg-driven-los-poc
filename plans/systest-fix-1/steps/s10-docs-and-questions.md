@@ -57,6 +57,8 @@ Questions for the owner (from `test-cases/results/2026-12-07-summary.md`, sectio
 
 ## Resume notes
 
+2026-12-07 (operator): the plan now allows `docs/traceability.md` in `touches` (plan commit fec67ad). The operator merged `plan/systest-fix-1` into this branch and replaced the table with the output of `python3 scripts/trace.py matrix`. The full gate passes. Run the gate once more, then write the Record and set the status.
+
 2026-12-07 (retry): Reviewed commit `aa2328c` on this step's branch. The worktree was clean. The three document corrections and the four deferred issues are present. Ran the exact gate again. The issue check and API parity check passed. The reader check failed with the same 15-line difference in `docs/traceability.md`. Ran `python3 scripts/check_context.py` separately; it passed. The blocker remains. No gate, scope, product code or document outside this step's scope was changed. The operator must update the traceability table outside this step before the gate can pass.
 
 2026-12-07: blocked on one check of the gate. The work of this step is complete and committed.

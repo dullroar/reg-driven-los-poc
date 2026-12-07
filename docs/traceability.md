@@ -35,7 +35,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 003 | Applicant legal name and identity | done | data/reference/attributes.csv | - |
 | 004 | Applicant type: individual, partnership, corporation, trust, LLC, etc. | done | data/reference/attributes.csv | tests/workflow/test_gates_g05_g07.py |
 | 005 | Party roles: applicant, co-applicant, primary obligor, guarantor, collateral owner | done | data/reference/attributes.csv | - |
-| 006 | Ownership interests and relationships between parties | done | data/reference/attributes.csv | - |
+| 006 | Ownership interests and relationships between parties | done | data/reference/attributes.csv, src/los/services/relationships.py | tests/api/test_relationships.py, tests/services/test_relationships.py |
 | 007 | Applicant address and contact information | done | data/reference/attributes.csv | - |
 | 008 | Loan purpose, including multiple purposes and allocation of proceeds | done | data/reference/attributes.csv | - |
 | 009 | Agricultural, business, commercial or consumer purpose | done | data/reference/attributes.csv, data/reference/attributes.d/a09-rules-base.csv, src/los/rules/ar01_primary_purpose.py | - |
@@ -51,7 +51,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 019 | Repayment sources, including dependence on collateral sale or refinancing | done | data/reference/attributes.csv | - |
 | 020 | Credit history, credit scores and source of credit information | done | data/reference/attributes.csv | - |
 | 021 | Application, completion, decision, consummation and funding dates | done | data/reference/attributes.csv, src/los/workflow/events.py | tests/workflow/test_events.py, tests/workflow/test_tasks.py |
-| 022 | Action taken: approved, denied, withdrawn, incomplete, approved but not accepted, originat | done | data/reference/attributes.csv, src/los/workflow/gates/g01_g04.py, src/los/workflow/states.py | tests/workflow/test_states.py |
+| 022 | Action taken: approved, denied, withdrawn, incomplete, approved but not accepted, originat | done | data/reference/attributes.csv, src/los/workflow/gates/g01_g04.py, src/los/workflow/states.py | tests/workflow/test_decision.py, tests/workflow/test_states.py |
 | 023 | Specific reasons for denial or other adverse action | done | data/reference/attributes.csv, data/reference/attributes.d/c12-gates-decision.csv, src/los/services/decision.py, src/los/workflow/gates/g01_g04.py | tests/services/test_decision_h05a.py |
 | 024 | Loan product, term, amortization, maturity and payment frequency | done | data/reference/attributes.csv | - |
 | 025 | Interest rate, rate type, index, margin and adjustment terms | done | data/reference/attributes.csv | - |
@@ -189,7 +189,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 161 | Actual coverage, carrier, policy and effective date | done | data/reference/attributes.csv, data/reference/attributes.d/c13-closing.csv | - |
 | 162 | Private flood insurance acceptance determination | done | data/reference/attributes.csv | - |
 | 163 | Flood hazard notice and receipt evidence | done | data/reference/attributes.csv | - |
-| 164 | Flood insurance escrow determination | done | data/reference/attributes.csv, data/reference/attributes.d/a09-rules-base.csv, src/los/rules/ar16_flood.py | - |
+| 164 | Flood insurance escrow determination | done | data/reference/attributes.csv, data/reference/attributes.d/a09-rules-base.csv, src/los/rules/ar16_flood.py, src/los/rules/engine.py | tests/acceptance/test_at_15.py |
 | 165 | Flood determination and insurance monitoring arrangements | done | data/reference/attributes.csv | - |
 | 166 | Identity verification and supporting evidence | done | data/reference/attributes.csv | - |
 | 167 | Identity theft red flags | done | data/reference/attributes.csv | - |
@@ -257,25 +257,25 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | F-4 | When a fact changes, every determination that used it is re-evaluated, and any change in o | done | src/los/rules/engine.py | tests/api/test_notices_fees.py, tests/rules/test_engine.py |
 | MI-1 | Whether to request is decided by AR-07 and AR-08, never by staff discretion. | done | src/los/monitoring.py, src/los/services/disclosures.py | tests/services/test_disclosures.py, tests/test_monitoring.py, tests/web/test_decision.py |
 | MI-2 | No underwriting, pricing or decision rule, screen or report may read this store. Read acce | done | src/los/monitoring.py, src/los/rules/sources.py | tests/api/test_monitoring.py, tests/db/test_views.py, tests/reports/test_reports.py, tests/rules/test_sources.py, tests/test_monitoring.py |
-| DT-1 | indeterminate is treated as the most restrictive outcome for gating. A loan cannot close o | done | src/los/rules/determinations.py, src/los/workflow/gates/__init__.py | tests/api/test_facts.py, tests/reports/test_reports.py, tests/rules/test_base.py, tests/rules/test_determinations.py, tests/workflow/test_gates_g01_g04.py, tests/workflow/test_gates_g05_g07.py |
-| CD-1 | § 614.4150(i) requires documentation, for each loan, of compliance with underwriting stand | done | src/los/services/underwriting.py, src/los/workflow/decision.py | tests/services/test_underwriting.py, tests/workflow/test_decision.py |
+| DT-1 | indeterminate is treated as the most restrictive outcome for gating. A loan cannot close o | done | src/los/rules/determinations.py, src/los/workflow/gates/__init__.py | tests/acceptance/test_at_15.py, tests/api/test_facts.py, tests/reports/test_reports.py, tests/rules/test_base.py, tests/rules/test_determinations.py, tests/rules/test_engine.py, tests/workflow/test_gates_g01_g04.py, tests/workflow/test_gates_g05_g07.py |
+| CD-1 | § 614.4150(i) requires documentation, for each loan, of compliance with underwriting stand | done | src/los/services/underwriting.py, src/los/workflow/decision.py | tests/api/test_decisions.py, tests/services/test_decision.py, tests/services/test_underwriting.py, tests/workflow/test_decision.py |
 | CD-2 | The decider may not be the same user who entered the financial facts or ordered the valuat | done | src/los/controls.py, src/los/workflow/decision.py | tests/workflow/test_decision.py |
 | AR-01 | Primary purpose (009) [V for the exemption text; U for the commentary factors] | done | src/los/rules/ar01_primary_purpose.py | tests/rules/test_ar01.py |
 | AR-02 | Dwelling flags (014, 033) | done | src/los/rules/ar02_dwelling_flags.py | tests/rules/test_ar02.py |
 | AR-03 | Regulation Z coverage [V] | done | src/los/rules/ar03_reg_z_coverage.py | tests/rules/test_ar03.py |
-| AR-04 | TRID [V] | done | src/los/rules/ar04_trid_coverage.py | tests/rules/test_ar04.py |
+| AR-04 | TRID [V] | done | src/los/rules/ar04_trid_coverage.py | tests/api/test_notices_fees.py, tests/rules/test_ar04.py |
 | AR-05 | HPML (128–136) [V] | done | src/los/rules/ar05_hpml.py | tests/calc/test_calc.py, tests/rules/test_ar05.py, tests/web/test_applications.py |
 | AR-06 | Regulation B notice regime (060–063) [V] | done | src/los/rules/ar06_reg_b_notice_regime.py | tests/rules/test_ar06.py |
 | AR-07 | Regulation B appraisal copies and monitoring information [V] | done | src/los/rules/ar07_reg_b_appraisal_and_monitoring.py | tests/rules/test_ar07.py |
 | AR-08 | HMDA (105–120) [V for transaction tests; institution test per OI-01] | done | src/los/rules/ar08_hmda.py | tests/rules/test_ar08.py |
-| AR-09 | FCA effective interest rate disclosure (071, 093) [V] | done | src/los/rules/ar09_fca_eir_disclosure.py | tests/rules/test_ar09.py |
+| AR-09 | FCA effective interest rate disclosure (071, 093) [V] | done | src/los/rules/ar09_fca_eir_disclosure.py | tests/api/test_notices_fees.py, tests/rules/test_ar09.py |
 | AR-10 | Eligibility class (083–089) [V] | done | src/los/rules/ar10_eligibility_class.py | tests/api/test_applications.py, tests/rules/test_ar10.py |
 | AR-11 | Scope of financing and credit posture (084–087) [V] | done | src/los/rules/ar11_scope_of_financing.py | tests/rules/test_ar11.py |
 | AR-12 | Territory (090) [V] | done | src/los/rules/ar12_territory.py | tests/rules/test_ar12.py |
 | AR-13 | Collateral evaluation type (016, 053) [V] | done | src/los/rules/ar13_collateral_evaluation_type.py | tests/rules/test_ar13.py, tests/workflow/test_gates_g01_g04.py |
-| AR-14 | YBS (095–104) [V for the small test and entity look-through; U for exact age and experienc | done | src/los/rules/ar14_ybs.py, src/los/services/facts.py | tests/api/test_applications.py, tests/rules/test_ar14.py |
-| AR-15 | Lending limit and attribution (044, 045) [V] | done | src/los/rules/ar15_lending_limit.py | tests/rules/test_ar15.py |
-| AR-16 | Flood (151–165) [V] | done | src/los/rules/ar16_flood.py | tests/rules/test_ar16.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
+| AR-14 | YBS (095–104) [V for the small test and entity look-through; U for exact age and experienc | done | src/los/rules/ar14_ybs.py, src/los/services/facts.py | tests/api/test_applications.py, tests/api/test_relationships.py, tests/rules/test_ar14.py |
+| AR-15 | Lending limit and attribution (044, 045) [V] | done | src/los/rules/ar15_lending_limit.py | tests/api/test_relationships.py, tests/rules/test_ar15.py |
+| AR-16 | Flood (151–165) [V] | done | src/los/rules/ar16_flood.py, src/los/rules/engine.py, src/los/workflow/gates/g05_g07.py | tests/acceptance/test_at_15.py, tests/notices/test_n04_n11.py, tests/rules/test_ar16.py, tests/rules/test_engine.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | AR-17 | FCRA adverse action (062, 171–173) [U] | done | src/los/rules/ar17_fcra_adverse_action.py | tests/rules/test_ar17.py |
 | AR-18 | Risk-based pricing (076, 174, 175) [V in part] | done | src/los/rules/ar18_risk_based_pricing.py | tests/rules/test_ar18.py |
 | AR-19 | HVCRE (137–150) [V] | done | src/los/rules/ar19_hvcre.py | tests/rules/test_ar19.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
@@ -295,8 +295,8 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | DL-07a | Refund of tolerance excess and corrected disclosure | done | data/reference/deadline_rules/c04-deadlines-engine.csv, src/los/deadlines/engine.py | tests/deadlines/test_trid.py |
 | DL-07b | Corrected disclosure for a post-consummation settlement event that changes an amount paid | done | data/reference/deadline_rules/c04-deadlines-engine.csv, src/los/deadlines/trid.py | tests/deadlines/test_trid.py |
 | DL-08 | Notify applicant of action taken | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv | tests/deadlines/test_notice_clocks.py, tests/services/test_daily.py |
-| DL-09 | Incomplete application: notify of action taken or send written notice of incompleteness | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv | tests/deadlines/test_engine.py, tests/deadlines/test_notice_clocks.py |
-| DL-09a | Period for applicant to supply missing items | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/services/daily.py | tests/deadlines/test_notice_clocks.py, tests/services/test_daily.py |
+| DL-09 | Incomplete application: notify of action taken or send written notice of incompleteness | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/services/disclosures.py | tests/api/test_notices_fees.py, tests/deadlines/test_engine.py, tests/deadlines/test_notice_clocks.py |
+| DL-09a | Period for applicant to supply missing items | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/notices/content.py, src/los/services/daily.py | tests/api/test_notices_fees.py, tests/deadlines/test_notice_clocks.py, tests/services/test_daily.py, tests/services/test_disclosures.py |
 | DL-10 | Adverse action notice if counteroffer not accepted or used | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/services/daily.py | tests/deadlines/test_notice_clocks.py, tests/services/test_daily.py |
 | DL-11 | Statement of reasons on request | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/deadlines/notice_clocks.py | tests/deadlines/test_notice_clocks.py |
 | DL-12 | Regime C: notify of action | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv | tests/deadlines/test_notice_clocks.py |
@@ -318,7 +318,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | DL-26 | Flood hazard determination on the standard form | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/api/test_extra_h09.py, tests/deadlines/test_conditions.py |
 | DL-27 | Notice of special flood hazards to borrower | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/deadlines/test_conditions.py, tests/deadlines/test_notice_clocks.py |
 | DL-28 | Flood insurance in force | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/deadlines/test_conditions.py |
-| DL-29 | Flood escrow notice | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/deadlines/test_conditions.py |
+| DL-29 | Flood escrow notice | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/acceptance/test_at_15.py, tests/deadlines/test_conditions.py |
 | DL-30 | Risk-based pricing notice or score disclosure | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/deadlines/test_conditions.py |
 | DL-31 | Record on the loan/application register | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/deadlines/notice_clocks.py | tests/deadlines/test_notice_clocks.py |
 | DL-32 | Annual register submission | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/deadlines/notice_clocks.py | tests/deadlines/test_notice_clocks.py |
@@ -329,27 +329,27 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | DL-R3 | Waiting-period waivers (§ 1026.19(e)(1)(v), (f)(1)(iv)) require a dated, handwritten-or-ty | done | src/los/deadlines/conditions.py | tests/deadlines/test_conditions.py, tests/test_catalog.py |
 | G-01 | Imposing any fee other than a bona fide credit report fee (TRID loans) | done | src/los/workflow/gates/g01_g04.py | tests/api/test_applications.py, tests/workflow/test_fees.py, tests/workflow/test_gates_g01_g04.py |
 | G-02 | Requiring verification documents from a consumer (TRID loans) | done | src/los/workflow/gates/g01_g04.py | tests/api/test_documents.py, tests/workflow/test_gates_g01_g04.py |
-| G-03 | Credit decision | done | src/los/workflow/gates/g01_g04.py | tests/web/test_decision.py, tests/workflow/test_decision.py, tests/workflow/test_gates_g01_g04.py |
+| G-03 | Credit decision | done | src/los/workflow/gates/g01_g04.py | tests/api/test_decisions.py, tests/services/test_decision.py, tests/web/test_decision.py, tests/workflow/test_decision.py, tests/workflow/test_gates_g01_g04.py |
 | G-04 | Sending an adverse action notice | done | src/los/services/decision.py, src/los/workflow/gates/g01_g04.py | tests/api/test_decisions.py, tests/services/test_decision_h05a.py, tests/workflow/test_gates_g01_g04.py |
-| G-05 | Consummation | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
+| G-05 | Consummation | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/acceptance/test_at_15.py, tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | G-06 | Disbursement | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | G-07 | Booking | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | G-08 | HMDA register lock for the quarter | done | src/los/workflow/gates/g08.py | tests/api/test_reports.py, tests/reports/test_reports.py |
-| N-01 | Notice of action taken (combined ECOA, FCA, FCRA) | done | data/reference/notices.csv, src/los/notices/render.py | tests/notices/test_n01_n03.py, tests/notices/test_send.py |
-| N-02 | Notice of incompleteness | done | data/reference/notices.csv, src/los/notices/render.py | tests/notices/test_render.py |
+| N-01 | Notice of action taken (combined ECOA, FCA, FCRA) | done | data/reference/notices.csv, src/los/notices/render.py | tests/notices/test_n01_n03.py, tests/notices/test_send.py, tests/test_params.py |
+| N-02 | Notice of incompleteness | done | data/reference/notices.csv, src/los/notices/content.py, src/los/notices/render.py, src/los/services/disclosures.py | tests/api/test_notices_fees.py, tests/notices/test_n01_n03.py, tests/notices/test_render.py, tests/services/test_disclosures.py |
 | N-03 | Right to receive appraisal copies | done | data/reference/notices.csv, src/los/notices/render.py, src/los/services/disclosures.py | tests/notices/test_render.py, tests/notices/test_send.py, tests/services/test_disclosures.py |
-| N-04 | FCA initial disclosure | done | data/reference/notices.csv, src/los/notices/content.py, src/los/services/disclosures.py | tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
+| N-04 | FCA initial disclosure | done | data/reference/notices.csv, src/los/notices/content.py, src/los/notices/send.py, src/los/services/disclosures.py | tests/api/test_notices_fees.py, tests/notices/test_n04_n11.py, tests/notices/test_send.py, tests/services/test_disclosures.py |
 | N-05 | Right to interest-rate review | done | data/reference/notices.csv, src/los/notices/content.py | tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
 | N-06 | Notice of special flood hazards | done | data/reference/notices.csv, src/los/notices/content.py | tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
-| N-07 | Flood escrow notice | done | data/reference/notices.csv, src/los/notices/content.py | tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
-| N-08 | Loan Estimate, Closing Disclosure | done | data/reference/notices.csv, src/los/notices/content.py, src/los/services/disclosures.py | tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
+| N-07 | Flood escrow notice | done | data/reference/notices.csv, src/los/notices/content.py | tests/acceptance/test_at_15.py, tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
+| N-08 | Loan Estimate, Closing Disclosure | done | data/reference/notices.csv, src/los/notices/content.py, src/los/notices/send.py, src/los/services/disclosures.py | tests/api/test_notices_fees.py, tests/notices/test_n04_n11.py, tests/notices/test_send.py, tests/services/test_disclosures.py |
 | N-09 | Committee decision | done | data/reference/notices.csv, src/los/notices/content.py | tests/notices/test_n04_n11.py, tests/notices/test_send.py, tests/services/test_review.py |
 | N-10 | Monitoring information request | done | data/reference/notices.csv, src/los/notices/content.py | tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
 | N-11 | Territory notice to other FCS institutions | done | data/reference/notices.csv, src/los/notices/content.py | tests/api/test_notices_fees.py, tests/notices/test_n04_n11.py, tests/services/test_disclosures.py |
 | N-R1 | N-01 is generated from the decision record. Reasons print in ranked order and may not be e | done | src/los/notices/render.py | tests/notices/test_n01_n03.py |
 | N-R2 | Where an application has several primary applicants, the original goes to the designated r | done | src/los/notices/send.py | tests/notices/test_send.py |
 | N-R3 | Electronic delivery to a consumer requires recorded E-SIGN consent before the first electr | done | src/los/notices/send.py | tests/notices/test_send.py |
-| RR-1 | Each DOCUMENT and COMMUNICATION carries a retention_class; the disposal date is computed,  | done | src/los/retention.py | tests/test_retention.py |
+| RR-1 | Each DOCUMENT and COMMUNICATION carries a retention_class; the disposal date is computed,  | done | src/los/retention.py | tests/services/test_disclosures.py, tests/test_retention.py |
 | RR-2 | Withdrawn, denied and incomplete applications are retained on the same schedule as origina | done | src/los/retention.py | tests/test_retention.py |
 | IC-1 | Every decision references a delegation row valid for the approver, exposure, risk rating a | done | src/los/workflow/decision.py | tests/controls/test_ic_1.py, tests/web/test_decision.py, tests/workflow/test_decision.py |
 | IC-2 | Incompatible duties are enforced by the system: enter facts versus approve; order valuatio | done | src/los/controls.py, src/los/services/decision.py, src/los/workflow/decision.py | tests/api/test_facts.py, tests/controls/test_ic_2.py, tests/services/test_decision_h05a.py, tests/workflow/test_decision.py, tests/workflow/test_gates_g05_g07.py |
@@ -363,20 +363,20 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | AT-03 | Closing Disclosure hand-delivered Tue 2027-03-09 | done | - | tests/acceptance/test_at_03.py |
 | AT-04 | Closing Disclosure received; APR later becomes inaccurate under § 1026.22 | done | - | tests/acceptance/test_at_04.py |
 | AT-05 | Application complete 2027-03-01 | done | - | tests/acceptance/test_at_05.py |
-| AT-06 | Agricultural operating loan to an LLC | done | - | tests/acceptance/test_at_06.py |
+| AT-06 | Agricultural operating loan to an LLC | done | src/los/notices/send.py | tests/acceptance/test_at_06.py, tests/api/test_notices_fees.py, tests/notices/test_send.py |
 | AT-07 | Agricultural real estate loan with a first lien that includes the farmhouse | done | - | tests/acceptance/test_at_07.py |
 | AT-08 | First-lien, conforming, principal-dwelling consumer loan; APOR 6.550 on the rate-set date | done | - | tests/acceptance/test_at_08.py |
 | AT-09 | HPML purchase; seller acquired 85 days before the consumer's contract for $200,000 | done | - | tests/acceptance/test_at_09.py |
 | AT-10 | Individual signer born 1991-06-15 | done | - | tests/acceptance/test_at_10.py |
 | AT-11 | Two primary obligors with gross cash farm income of $200,000 and $160,000; guarantor with  | done | - | tests/acceptance/test_at_11.py |
 | AT-12 | Lending limit base $200,000,000; borrower total including attributed loans $27,500,000 | done | - | tests/acceptance/test_at_12.py |
-| AT-13 | Borrower A owns 30% of voting stock of B and A's employee is B's chief financial officer | done | - | tests/acceptance/test_at_13.py |
+| AT-13 | Borrower A owns 30% of voting stock of B and A's employee is B's chief financial officer | done | - | tests/acceptance/test_at_13.py, tests/api/test_relationships.py |
 | AT-14 | Real estate transaction value $250,000 | done | - | tests/acceptance/test_at_14.py |
 | AT-15 | Building in an SFHA; community participates; loan $400,000; NFIP maximum for the property  | done | - | tests/acceptance/test_at_15.py |
 | AT-16 | Denial notice received by applicant 2027-04-05 | done | - | tests/acceptance/test_at_16.py, tests/services/test_decision.py, tests/services/test_review.py |
 | AT-17 | Committee meets 2027-06-01 | done | - | tests/acceptance/test_at_17.py, tests/services/test_review.py |
 | AT-18 | Construction loan of $450,000 for a commercial facility, made 2026 | done | - | tests/acceptance/test_at_18.py |
 | AT-19 | Final action on a reportable application on 2027-02-10 | done | - | tests/acceptance/test_at_19.py |
-| AT-20 | A purpose allocation is edited after AR-03 returned "exempt" so that consumer use is now p | done | - | tests/acceptance/test_at_20.py |
+| AT-20 | A purpose allocation is edited after AR-03 returned "exempt" so that consumer use is now p | done | - | tests/acceptance/test_at_20.py, tests/rules/test_ar01.py |
 | AT-21 | TRID loan; Loan Estimate not yet received by the consumer | done | - | tests/acceptance/test_at_21.py |
 | AT-22 | An underwriter opens the decision screen | done | - | tests/acceptance/test_at_22.py |
