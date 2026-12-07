@@ -1,6 +1,6 @@
 ---
 id: t01-terms
-status: pending
+status: done
 depends_on: []
 touches:
   - docs/glossary.md
@@ -11,9 +11,9 @@ lane: scripts
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/check_terms.py docs/glossary.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T19:02:51Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Write the glossary and the check of terms
 
