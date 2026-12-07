@@ -33,6 +33,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: a review triage step gate names `scripts/check_review.py`.
 * [check_rule_reads.py](./check_rule_reads.py)
   Run me when: I wrote or changed a rule in `src/los/rules/`, or a gate names `scripts/check_rule_reads.py`.
+* [check_ste.py](./check_ste.py)
+  Run me when: I wrote or changed a job aid, a help text or another new document for people, or a word in
 * [check_terms.py](./check_terms.py)
   Run me when: I wrote or changed a screen, a job aid, a help text or the glossary, or a term in
 * [controls-requirements.txt](./controls-requirements.txt)
