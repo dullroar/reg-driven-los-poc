@@ -58,8 +58,37 @@ The owner wants six job roles to test the product. Three have no system role tod
 
 ## Record
 
-(none yet)
+2026-12-07. The work of the step is complete. The gate does not pass yet (see "Resume notes").
+
+Decisions that later steps need:
+
+- The table `app_role` holds the roles of `data/reference/roles.csv`. `load_reference` must run before `load_seed`.
+- `app_user.party_id` is null for most users. `u-appraiser` links to the party `inst-party-appraiser`.
+- The party `inst-party-appraiser` has no party role. A party role is a value of `application_party`, and the institution seed has no application. Step `c07-appraiser-desk` lists "only a party with the party role `evaluator`". It must decide how the evaluator of the institution gets into that list, for example through the user link.
+- `users.list` and `users.get` give `roles` (codes), `role_labels` (same order) and `party_id`. `system.roles` is `GET /api/v1/roles`.
+- A user with only read-only roles, or with no role, gets 403 `role` on each `POST` operation. The argument `read_only_allowed=True` of `@operation` removes that refusal. No operation has it.
+- The institution decisions are P-13 to P-16, not P-13 to P-17. `reference/decisions.md` puts D-2 in P-13 and gives P-14 to D-3, P-15 to D-4 and P-16 to D-5.
+- `docs/data-dictionary.md`, `docs/api.md` and `docs/openapi.json` are not changed.
 
 ## Resume notes
 
-(none)
+Blocked on one file that is not in `touches`: `data/reference/system_tables.csv`.
+
+Results on 2026-12-07:
+
+- `python3 scripts/dev.py check`: 2019 tests pass, 1 fails. The failure is `tests/tools/test_gen_data_dictionary.py::test_the_document_agrees_with_the_database`. It needs a description for each table and column of the SQL files.
+- `python3 scripts/check_issues.py`, `python3 scripts/check_api_parity.py`, `python3 test-cases/run.py` (23 of 23), `python3 scripts/check_parameters.py` and `python3 scripts/check_context.py` pass.
+
+Necessary decision (orchestrator): add `data/reference/system_tables.csv` to `touches`. Then add these rows at the end of that file and run the gate. Keep this branch, because the work is complete on it.
+
+```csv
+app_role,,"The system roles, with their labels."
+app_role,role,"The code of the role."
+app_role,label,"The name of the role that the screens show."
+app_role,read_only,"1 when the role reads and does not change data."
+app_role,description,"What a person with the role does."
+app_role,sort_order,"The position of the role in a list."
+app_user,party_id,"The party that the user works for. Empty for most users."
+```
+
+`python3 scripts/gen_data_dictionary.py` accepts these rows on a temporary copy of the input files. `docs/data-dictionary.md` is then not current until step `v02-sync-and-walk` makes it again, or add it to `touches` too.

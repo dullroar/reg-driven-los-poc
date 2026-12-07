@@ -4,6 +4,7 @@ Reference files (`data/reference/`):
 
 - `load_reference(conn, reference_dir)` copies the code sets (`code_sets.csv` and `code_sets.d/`) into the
   table `code_set`.
+- `roles.csv` (columns `role,label,read_only,description,sort_order`) fills the table `app_role`.
 - Other steps own the tables of their own files. A module registers a loader for a file with
   `@reference_loader("holidays.csv")`. The function takes `(conn, path)`. `load_reference` calls each
   registered loader whose file exists in the reference folder. A module must be imported before the call.
@@ -11,7 +12,9 @@ Reference files (`data/reference/`):
 Seed files (`data/seed/<scenario>/`):
 
 - `load_seed(conn, catalog, store, seed_dir)` reads the scenario folders in name order.
-- `users.csv` fills `app_user` (columns `user_id,display_name,roles`; `roles` has names with spaces between).
+- `users.csv` fills `app_user` (columns `user_id,display_name,roles,party_id`; `roles` has names with spaces
+  between; `party_id` can be empty). Each role must be in `app_role`, so `load_reference` runs first. Each
+  `party_id` must be a party when the load ends.
 - Each other file `<entity>.csv` has the column `id`, the parent key columns of the entity and one column
   for each attribute that the scenario sets. The loader inserts the key row. Then it calls `FactStore.set`
   for each cell that is not empty, with `source="seed"` and `collected_by="seed"`.
@@ -47,19 +50,11 @@ EXPECTED_FILE = "expected.csv"
 SETTINGS_FILE = "settings.csv"
 # The same key as `los.operations.registry.DEMO_NOW_KEY`. This layer does not import the operations.
 DEMO_NOW_KEY = "demo_now"
-_USER_COLUMNS = ["user_id", "display_name", "roles"]
+ROLES_FILE = "roles.csv"
+_USER_COLUMNS = ["user_id", "display_name", "roles", "party_id"]
+_ROLE_COLUMNS = ["role", "label", "read_only", "description", "sort_order"]
 _SETTING_COLUMNS = ["key", "value"]
 _OPTIONS = ("_source", "_as_of_date", "_verification_status")
-ROLES = (
-    "loan_officer",
-    "underwriter",
-    "approver",
-    "closer",
-    "funding_authorizer",
-    "funding_releaser",
-    "compliance",
-    "administrator",
-)
 
 ReferenceLoader = Callable[[sqlite3.Connection, Path], None]
 _REFERENCE_LOADERS: dict[str, list[ReferenceLoader]] = {}
@@ -138,21 +133,40 @@ def _rows(path: Path) -> tuple[list[str], list[tuple[int, dict[str, str]]]]:
     return fields, rows
 
 
-def _load_users(conn: sqlite3.Connection, path: Path) -> int:
+@reference_loader(ROLES_FILE)
+def _load_roles(conn: sqlite3.Connection, path: Path) -> None:
+    fields, rows = _rows(path)
+    if fields != _ROLE_COLUMNS:
+        raise LoadError(f"{path.name}: the columns must be {','.join(_ROLE_COLUMNS)}")
+    for line, row in rows:
+        if not row["role"] or not row["label"] or row["read_only"] not in ("Y", "N") or not row["sort_order"].isdigit():
+            raise LoadError(f"{path.name}:{line}: role, label, read_only (Y or N) and sort_order are required")
+        conn.execute(
+            "INSERT OR REPLACE INTO app_role (role, label, read_only, description, sort_order) VALUES (?, ?, ?, ?, ?)",
+            (row["role"], row["label"], int(row["read_only"] == "Y"), row["description"], int(row["sort_order"])),
+        )
+
+
+def _load_users(conn: sqlite3.Connection, path: Path) -> tuple[list[tuple[str, str]], int]:
+    """Load the users. Return the number of rows and `(where, party_id)` of each row that names a party."""
     fields, rows = _rows(path)
     if fields != _USER_COLUMNS:
         raise LoadError(f"{path.name}: the columns must be {','.join(_USER_COLUMNS)}")
+    known = {r["role"] for r in conn.execute("SELECT role FROM app_role")}
+    links = []
     for line, row in rows:
         roles = row["roles"].split()
-        bad = [r for r in roles if r not in ROLES]
+        bad = [r for r in roles if r not in known]
         if not row["user_id"] or not row["display_name"] or bad:
             reason = f"unknown role {bad[0]}" if bad else "user_id and display_name are required"
             raise LoadError(f"{path.name}:{line}: {reason}")
         conn.execute(
-            "INSERT OR REPLACE INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
-            (row["user_id"], row["display_name"], json.dumps(roles)),
+            "INSERT OR REPLACE INTO app_user (user_id, display_name, roles, party_id) VALUES (?, ?, ?, ?)",
+            (row["user_id"], row["display_name"], json.dumps(roles), row["party_id"] or None),
         )
-    return len(rows)
+        if row["party_id"]:
+            links.append((f"{path.name}:{line}", row["party_id"]))
+    return links, len(rows)
 
 
 def _settings(path: Path) -> list[tuple[str, str]]:
@@ -263,11 +277,14 @@ def load_seed(
     created_at = store.clock.now().isoformat()
     users = 0
     count = 0
+    party_links: list[tuple[str, str]] = []
     with transaction(conn):
         for folder in sorted(p for p in root.iterdir() if p.is_dir()):
             users_file = folder / USERS_FILE
             if users_file.exists():
-                users += _load_users(conn, users_file)
+                links, loaded = _load_users(conn, users_file)
+                party_links += links
+                users += loaded
             settings_file = folder / SETTINGS_FILE
             if settings and settings_file.exists():
                 _load_settings(conn, settings_file, set_clock)
@@ -279,4 +296,8 @@ def load_seed(
             for entity in order:
                 if entity in known:
                     count += _load_entity_file(conn, catalog, store, known[entity], entity, created_at)
+        # The users load before the parties, so the links are checked at the end.
+        for where, party_id in party_links:
+            if conn.execute("SELECT 1 FROM party WHERE id = ?", (party_id,)).fetchone() is None:
+                raise LoadError(f"{where}: there is no party {party_id}")
     return {"users": users, "rows": count}

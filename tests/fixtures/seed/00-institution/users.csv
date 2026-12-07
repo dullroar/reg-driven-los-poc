@@ -1,11 +1,15 @@
-user_id,display_name,roles
-u-officer,Olivia Oakridge,loan_officer
-u-uw1,Ulysses Underhill,underwriter
-u-uw2,Una Underwood,underwriter
-u-appr1,Avery Ashford,approver
-u-appr2,Amara Alder,approver
-u-closer,Corin Cedar,closer
-u-fauth,Fiona Fairbanks,funding_authorizer
-u-frel,Felix Fenwick,funding_releaser
-u-comp,Colette Compton,compliance
-u-admin,Adrian Aldridge,administrator
+user_id,display_name,roles,party_id
+u-officer,Olivia Oakridge,loan_officer,
+u-officer2,Oscar Orchard,loan_officer,
+u-csr,Cora Sorrel,customer_service_rep,
+u-uw1,Ulysses Underhill,underwriter,
+u-uw2,Una Underwood,underwriter,
+u-appraiser,Vera Valmont,appraiser,inst-party-appraiser
+u-appr1,Avery Ashford,approver,
+u-appr2,Amara Alder,approver,
+u-closer,Corin Cedar,closer,
+u-fauth,Fiona Fairbanks,funding_authorizer,
+u-frel,Felix Fenwick,funding_releaser,
+u-comp,Colette Compton,compliance,
+u-exam,Ezra Elmwood,examiner,
+u-admin,Adrian Aldridge,administrator,

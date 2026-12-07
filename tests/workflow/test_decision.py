@@ -63,7 +63,10 @@ def drt(rt):
         ("u-appr1", "approver"),
         ("u-appr2", "approver"),
     ]:
-        rt.conn.execute("INSERT INTO app_user VALUES (?, ?, ?)", (user_id, user_id, json.dumps([role])))
+        rt.conn.execute(
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+            (user_id, user_id, json.dumps([role])),
+        )
     _row(rt, "party", "P1")
     _row(rt, "application", APP)
     _row(rt, "application_party", "AP1", application_id=APP, party_id="P1")

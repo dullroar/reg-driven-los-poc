@@ -44,7 +44,44 @@ def test_registered_loader_is_called_when_its_file_exists(conn):
     assert calls == ["holidays.csv"]
 
 
+def test_roles_come_from_the_reference_file(conn):
+    load_reference(conn, REFERENCE)
+    rows = {r["role"]: r for r in conn.execute("SELECT * FROM app_role")}
+    assert len(rows) == 11
+    assert {"customer_service_rep", "appraiser", "examiner"} <= set(rows)
+    assert [role for role, r in rows.items() if r["read_only"]] == ["examiner"]
+
+
+def test_a_role_that_the_file_does_not_hold_is_refused(conn, catalog, store, tmp_path):
+    load_reference(conn, REFERENCE)
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "users.csv").write_text("user_id,display_name,roles,party_id\nu1,A,teller,\n")
+    with pytest.raises(LoadError, match=r"users\.csv:2: unknown role teller"):
+        load_seed(conn, catalog, store, tmp_path)
+
+
+def test_a_user_with_an_unknown_party_is_refused(conn, catalog, store, tmp_path):
+    load_reference(conn, REFERENCE)
+    folder = tmp_path / "s99"
+    folder.mkdir()
+    (folder / "users.csv").write_text("user_id,display_name,roles,party_id\nu1,A,appraiser,nobody\n")
+    with pytest.raises(LoadError, match=r"users\.csv:2: .*nobody"):
+        load_seed(conn, catalog, store, tmp_path)
+    assert conn.execute("SELECT count(*) FROM app_user").fetchone()[0] == 0
+
+
+def test_the_demonstration_seed_has_the_users_of_the_job_roles(conn, catalog, store):
+    load_reference(conn, REFERENCE)
+    assert load_seed(conn, catalog, store, REFERENCE.parent / "seed")["users"] == 15
+    row = conn.execute(
+        "SELECT p.legal_name FROM app_user u JOIN party_current p ON p.id = u.party_id WHERE u.user_id = 'u-appraiser'"
+    ).fetchone()
+    assert row["legal_name"] == "Prairie Benchmark Appraisal LLC"
+
+
 def test_load_seed_users_and_party_view(conn, catalog, store):
+    load_reference(conn, REFERENCE)
     counts = load_seed(conn, catalog, store, SEED)
     assert counts["users"] >= 10
     roles = {json.loads(r["roles"])[0] for r in conn.execute("SELECT roles FROM app_user")}
@@ -56,6 +93,7 @@ def test_load_seed_users_and_party_view(conn, catalog, store):
 
 
 def test_scenario_has_no_property_address(conn, catalog, store):
+    load_reference(conn, REFERENCE)
     load_seed(conn, catalog, store, SEED)
     assert store.get("collateral", "s01-col-1", "address") is None
     assert store.get("credit_request", "s01-cr-1", "requested_amount").value is not None
@@ -123,13 +161,13 @@ def test_command_reset_and_refusal(tmp_path, capsys):
     seed = ["--seed", str(SEED)]
     assert main(["load", "--db", str(db), *seed]) == 0
     conn = connect(db)
-    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 1
+    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 2  # the scenario and the evaluator
     conn.close()
     assert main(["load", "--db", str(db), *seed]) == 1
     assert "--reset" in capsys.readouterr().out
     assert main(["load", "--db", str(db), *seed, "--reset"]) == 0
     conn = connect(db)
-    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 1
+    assert conn.execute("SELECT count(*) FROM party").fetchone()[0] == 2
     conn.close()
 
 

@@ -24,6 +24,24 @@ def about(call: Call) -> dict:
     }
 
 
+@operation("system.roles", "GET", "/roles", summary="List the system roles with their labels", public=True)
+def roles(call: Call) -> dict:
+    """Result: `{"items": [{"role", "label", "description", "read_only": bool}]}`, in the order of the role file."""
+    # read model
+    rows = call.rt.conn.execute("SELECT role, label, description, read_only FROM app_role ORDER BY sort_order, role")
+    return {
+        "items": [
+            {
+                "role": row["role"],
+                "label": row["label"],
+                "description": row["description"],
+                "read_only": bool(row["read_only"]),
+            }
+            for row in rows
+        ]
+    }
+
+
 @operation("system.operations", "GET", "/operations", summary="List each operation of the API", public=True)
 def operations(call: Call) -> dict:
     """Result: `{"items": [{"name", "method", "path", "roles": [text], "public": bool, "summary", "body": {}}]}`.

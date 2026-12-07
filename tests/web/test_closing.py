@@ -40,7 +40,7 @@ def approved(db_path):
     rt = open_runtime(db_path, clock=FixedClock(NOW), reference_dir=REFERENCE_DIR)
     try:
         rt.conn.execute(
-            "INSERT INTO app_user VALUES (?, ?, ?)",
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
             (BOTH, BOTH, json.dumps(["funding_authorizer", "funding_releaser"])),
         )
         _row(rt, "party", "P1")
