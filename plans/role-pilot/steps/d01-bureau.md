@@ -59,4 +59,29 @@ Read `plans/role-pilot/reference/findings.md`, row F-17. No loan of the demonstr
 
 ## Resume notes
 
-(none)
+2026-12-07. The work of the step is complete and committed. The gate does not pass, because one file that must change is not in `touches`.
+
+**Failed check.** `tests/api/test_operation_roles.py::test_the_roles_are_those_of_the_matrix`. The test holds a table of each `POST` operation and its roles. The new operation `credit_reports.pull` is not in the table. The record of step `c02-operation-roles` says that a new operation also goes into this table.
+
+**Necessary decision (orchestrator).** Add `tests/api/test_operation_roles.py` to `touches` of this step. Among the later steps, only `h02-feedback` names this file in `touches`.
+
+**What remains after that.** Add this entry to `POST_ROLES` in the test, then run the gate:
+
+```python
+    "credit_reports.pull": (LO, CSR),
+```
+
+If the driver starts the step again from the plan head, keep the commit of this branch, or do the work again.
+
+**Results on 2026-12-07.**
+
+- `python3 scripts/dev.py check`: lint passes; 2067 tests pass, 1 test fails (the test above).
+- `check_catalog`, `check_parameters`, `check_issues`, `check_api_parity`, `trace.py coverage --strict`, `trace.py reqs --strict`, `check_context`: pass.
+
+**Facts that later steps need.**
+
+- `credit_reports.pull` records no event: no event type for a credit report exists.
+- The fact `credit_score.key_factors` is a list of texts, because the notice prints each item as stored. `credit_reports.list` gives each factor as `{"code", "text"}`. The codes are in `data/reference/credit_bureau_factors.csv` (for `d04-scorecard`).
+- The stored `cra_name` does not hold the word "(fictional)". A screen or a notice adds it (decision D-3). The notice code in `src/los/notices/` does not add it yet (for `d06-score-notices`).
+- `used_in_decision` and `used_in_pricing` are `Unknown` after a pull. Thus a rule that reads them can be `indeterminate` until step `d03-report-use`.
+- The step added no table and no column, so there is no file in `data/reference/system_tables.d/`.
