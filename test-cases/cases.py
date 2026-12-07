@@ -1019,9 +1019,7 @@ def ec15(c: Case):
     record(c, "purpose_allocation", machine, {"amount": "30000.00"}, reason="Applicant changed the use of funds")
     record(c, "purpose_allocation", family, {"amount": "90000.00"}, reason="Applicant changed the use of funds")
     third = outcomes(c, app)
-    c.note(
-        f"After the edit to 25 percent farm: AR-01 {third.get('AR-01')}, AR-03 {third.get('AR-03')}"
-    )
+    c.note(f"After the edit to 25 percent farm: AR-01 {third.get('AR-01')}, AR-03 {third.get('AR-03')}")
     c.expect(
         third.get("AR-01") != "agricultural",
         "the old analysis (made at 58 percent farm use) does not still decide after the edit",
