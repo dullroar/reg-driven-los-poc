@@ -1,6 +1,6 @@
 ---
 id: s01-flood-escrow
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/rules/engine.py
@@ -15,9 +15,9 @@ lane: flood
 gate: python3 scripts/dev.py test tests/rules tests/notices tests/acceptance/test_at_15.py && python3 scripts/check_issues.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:22:03Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Record the escrow result of AR-16, so that N-07 can go out and DL-29 can be met
 
