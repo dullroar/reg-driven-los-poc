@@ -57,4 +57,36 @@ Read `plans/role-pilot/reference/findings.md`, row F-12. An application that a u
 
 ## Resume notes
 
-(none)
+Date: 2026-12-07. State: blocked. The change is written and committed. The gate fails on 3 tests in files that are not in `touches`.
+
+### Results
+
+- `python3 scripts/dev.py check`: lint passed. 2224 tests passed, 3 failed.
+- `python3 test-cases/run.py` (23 of 23), `check_catalog.py`, `check_parameters.py`, `check_issues.py` and `check_api_parity.py`: passed.
+
+### The 3 failures
+
+1. `tests/api/test_names.py::test_an_application_shows_its_principal_applicant` expects `Rowan Meadowbrook`. The text is now `A-2027-0001 Rowan Meadowbrook`.
+2. `tests/api/test_names.py::test_an_application_with_no_party_has_a_text` expects `Application with no applicant`. The text of a new application is now its number, `A-2027-0002`.
+
+   `src/los/operations/names.py` (step t03) already puts the number before the name. Thus the two new texts are correct, and the two tests are old.
+
+3. `tests/api/test_reports.py::test_retention_report_deletes_nothing` counts the facts before and after a read. The count goes from 35 to 36. The cause is the design of this step: `number_applications` in `intake.py` runs at the first start of the runtime, which here is that read. The seed loader is not in `touches`, so a start-up hook was the only place.
+
+### Decision that is necessary (orchestrator)
+
+Add these files to `touches`. No pending step names them.
+
+- `tests/api/test_names.py`: change the two expected texts as shown above.
+- `src/los/db/loader.py`: number the seed applications in `load_seed`. This is the "first load" of the step text, and then a read never writes data.
+
+How to do the loader change: the database layer must not import the services. Add a registry for functions that run after the seed rows, as `reference_loader` does for reference files. `load_seed` calls them in its transaction. Register the numbering from `intake.py` in place of `@on_startup`. The function then needs the connection and the fact store, not a `Runtime`. Update `test_an_application_with_no_number_gets_one_once` in `tests/services/test_intake.py`, and the comment about the first start in `tests/api/test_application_number.py`. Change "when the product first opens the database" in the issue file to "at the load of the seed". Failure 3 then goes away with no change to `test_reports.py`.
+
+If the start-up hook must stay, add `tests/api/test_reports.py` to `touches` in place of the loader, and make one read before the first count. This is not the recommended way: a `GET` of a user who can only read would still cause a write at the first start.
+
+If the driver starts this step again from the plan head, keep this branch or copy these notes first.
+
+### Other notes
+
+- No new table and no new operation. Thus the step needs no file in `system_tables.d` or `operation_roles.d`.
+- The "Record" section waits for a gate that passes.

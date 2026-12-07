@@ -13,15 +13,17 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import los.deadlines.conditions  # noqa: F401 - the imports register the deadline handler and the functions
 import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
+from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.errors import FactError, WorkflowError
 from los.rules.engine import run_rules
-from los.runtime import Runtime
+from los.runtime import Runtime, on_startup
 from los.services.facts import application_of, create_row, record_facts
 from los.spec import implements
 from los.types import money, new_id
@@ -32,6 +34,14 @@ STATED = "applicant_stated"
 OBSERVED = "staff_observed"
 # Each assignment attribute of `application` and the role that its user must have. The officer comes first.
 ASSIGNMENT_ROLES = {"assigned_officer_user_id": "loan_officer", "assigned_csr_user_id": "customer_service_rep"}
+NUMBER = "application_number"
+# The actor of a number that the product gives to an application that has none.
+SYSTEM_USER = "system"
+# The applications with no number, in the order of their IDs.
+_UNNUMBERED = (
+    "SELECT id, created_at FROM application WHERE id NOT IN"
+    " (SELECT entity_id FROM fact WHERE entity = 'application' AND attribute = 'application_number') ORDER BY id"
+)
 
 
 @dataclass(frozen=True)
@@ -46,11 +56,14 @@ class PartyLink:
 def create_application(rt: Runtime, *, by: str, channel: str, received_at: datetime | None = None) -> str:
     """Make an application and return its ID. The ID is a `new_id()`, so it holds no applicant data.
 
-    Records EV-01 and moves the application from `inquiry` to `received`. A loan officer who makes the application
-    is its loan officer. A customer service representative who is not a loan officer is its representative.
+    The application also gets its number for people, with the year of the clock. Records EV-01 and moves the
+    application from `inquiry` to `received`. A loan officer who makes the application is its loan officer. A
+    customer service representative who is not a loan officer is its representative.
     """
     with transaction(rt.conn):
+        # The insert comes first: it locks the database, so no other writer can take the same number.
         application_id = create_row(rt, "application", by=by, entity_id=new_id())
+        _give_number(rt, application_id, rt.clock.today().year, by=by)
         when = received_at or rt.clock.now()
         record_facts(
             rt, "application", application_id, {"channel": channel, "received_at": when}, by=by, source=OBSERVED
@@ -63,6 +76,48 @@ def create_application(rt: Runtime, *, by: str, channel: str, received_at: datet
         transition(rt, application_id, "received", by=by, occurred_at=when, reason="Application received.")
         run_rules(rt, application_id, by=by)
     return application_id
+
+
+@on_startup
+@implements("001")
+def number_applications(rt: Runtime) -> None:
+    """Give a number to each application that has none, for example an application of the seed.
+
+    The order is the order of the application IDs, so the same seed always gives the same numbers. The year is
+    the year of the receipt of the application, or of its row when no receipt time is on file.
+    """
+    tables = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('application', 'fact')"
+    if rt.conn.execute(tables).fetchone()[0] != 2 or rt.conn.execute(_UNNUMBERED).fetchone() is None:
+        return
+    zone = ZoneInfo(INSTITUTION_ZONE)
+    with transaction(rt.conn):
+        # A write that changes nothing locks the database before the read of the numbers on file.
+        rt.conn.execute("UPDATE application SET id = id WHERE 0")
+        for row in rt.conn.execute(_UNNUMBERED).fetchall():
+            received = rt.store.get("application", row["id"], "received_at")
+            moment = received.value if received else None
+            if not isinstance(moment, datetime):
+                moment = datetime.fromisoformat(row["created_at"])
+            _give_number(rt, row["id"], moment.astimezone(zone).year, by=SYSTEM_USER)
+
+
+def _give_number(rt: Runtime, application_id: str, year: int, *, by: str) -> None:
+    """Set the number `A-<year>-<four digits>`: one more than the highest number of that year on file."""
+    prefix = f"A-{year}-"
+    highest = rt.conn.execute(
+        "SELECT max(CAST(substr(value, ?) AS INTEGER)) FROM fact"
+        " WHERE entity = 'application' AND attribute = ? AND value LIKE ?",
+        (len(prefix) + 1, NUMBER, f"{prefix}%"),
+    ).fetchone()[0]
+    rt.store.set(
+        "application",
+        application_id,
+        NUMBER,
+        f"{prefix}{(highest or 0) + 1:04d}",
+        source="system_derived",
+        collected_by=by,
+        verification_status="derived",
+    )
 
 
 @implements("028")
