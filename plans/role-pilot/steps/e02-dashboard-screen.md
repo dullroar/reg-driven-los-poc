@@ -10,6 +10,7 @@ touches:
   - tests/web/test_text_dashboard.py
   - data/reference/system_tables.d/e02-dashboard-screen.csv
   - tests/api/operation_roles.d/e02-dashboard-screen.csv
+  - tests/web/test_screen_helpers.py
 lane: none
 gate: python3 scripts/dev.py test tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
