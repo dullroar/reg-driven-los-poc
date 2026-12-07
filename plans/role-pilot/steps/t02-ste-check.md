@@ -51,7 +51,26 @@ The owner wants Simplified Technical English (ASD-STE100) in each text for a per
 
 ## Record
 
-(none yet)
+2026-12-07. Each part of the gate passed, run as one command for each part:
+
+- `python3 scripts/dev.py test tests/tools`: 122 passed.
+- `python3 scripts/check_ste.py docs/glossary.md`: 0 problems.
+- `python3 scripts/check_context.py`: all `ok`.
+- `python3 scripts/dev.py check`: lint passed, 1960 tests passed.
+
+`scripts/AGENTS.md` is not in `touches`. `scripts/build_indexes.py` changed it because of the new script, as `plan.md` ("Parallelism") says.
+
+Decisions that later steps need:
+
+- Each numbered item is a procedure step. Use a bullet list for a numbered list that only describes.
+- The verbs that can start a step are the set `VERBS` in `scripts/check_ste.py`. Add a correct verb there when a step needs it.
+- A step that starts with "If" or "When" needs a comma and then the verb: "If the page shows an error, read it."
+- An indented paragraph after an empty line below a step has the limit of 25 words, not 20.
+- A list item has the same limit of six sentences as a paragraph.
+- The script does not read tables, quote blocks, code, comments, link addresses or front matter. A code span counts as one word.
+- The list of words has no verb forms but the ones that it names. Add a form as a new row.
+- The ignore mark is `<!-- check_ste: ignore <reason> -->`. A mark with no reason is a problem.
+- The script reuses functions of `scripts/check_terms.py`. A change to those functions changes both checks.
 
 ## Resume notes
 
