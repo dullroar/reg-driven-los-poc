@@ -53,9 +53,19 @@ The compliance specialist must see at once which applications are out of complia
 
 ## Record
 
-(none yet)
+2026-12-07. Command: `python3 scripts/dev.py test tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`. Result: pass. The web tests gave 184 passed. The parity check gave 0 problems. The full check gave 2230 passed.
+
+Decisions that later steps need:
+
+- The page is `/compliance/dashboard`. The query `show=all` shows all applications. With no query, it shows the applications with a problem.
+- The reasons are on the same page. The ID of each part is `reasons-<application_id>-<regime_id>`. Step `e03-compliance-file` can change the link of a cell to its page.
+- A cell shows the shape only. The text of the mark stays in the page for a screen reader (`dashboard.css`).
+- The two navigation tests in `tests/web/test_screen_helpers.py` do not pin the full list of entries. A new navigation entry does not break them.
+- The step adds no table and no operation.
 
 ## Resume notes
+
+No work remains. The notes below are the history of attempt 1. The orchestrator decision was applied on 2026-12-07.
 
 2026-12-07. The work of this step is complete and committed. The gate does not pass. The cause is a file outside `touches`.
 
