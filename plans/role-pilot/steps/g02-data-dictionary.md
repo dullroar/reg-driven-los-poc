@@ -1,6 +1,6 @@
 ---
 id: g02-data-dictionary
-status: pending
+status: done
 depends_on: [t02-ste-check]
 touches:
   - scripts/gen_data_dictionary.py
@@ -11,9 +11,9 @@ lane: scripts
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T19:29:47Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Make the data dictionary of all tables from the catalog and the schema
 
