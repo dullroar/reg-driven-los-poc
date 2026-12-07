@@ -21,7 +21,7 @@ from los.services import intake
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
 from los.types import decode, new_id
-from los.workflow.states import allowed_next, status_of
+from los.workflow.states import allowed_next, is_terminal, status_of
 from los.workflow.tasks import tasks_of
 
 # Child entities that have an operation of their own: `add_child` must not go around their checks.
@@ -68,6 +68,8 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
             raise FactError(f"{where}: send the value as text.", field=where)
         if text.strip() == "":
             continue
+        if _changes_assignment(call, entity, attribute, text):
+            raise FactError(f"{where}: use the operation applications.assign to set this user.", field=where)
         try:
             if text == "Unknown" and attr.type not in ("Tri", "Text"):
                 raise FactError(f"{attr.type} does not accept Unknown.")
@@ -75,6 +77,16 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
         except FactError as error:
             raise FactError(f"{where}: {error.message}", field=where) from None
     return decoded
+
+
+def _changes_assignment(call: Call, entity: str, attribute: str, text: str) -> bool:
+    """True when a generic fact write would change an assigned user. Only `applications.assign` may do that.
+
+    A form sends each current value again, so a value that does not change is not a change.
+    """
+    if entity != "application" or attribute not in intake.ASSIGNMENT_ROLES:
+        return False
+    return text != current_values(call, entity, call.path.get("entity_id", "")).get(attribute)
 
 
 def current_values(call: Call, entity: str, entity_id: str) -> dict[str, Any]:
@@ -115,18 +127,31 @@ def _provenance(body: Mapping[str, Any]) -> dict[str, Any]:
 def list_applications(call: Call) -> dict:
     """Result: `{"items": [{"application_id", "status", "channel", "received_at", "principal_applicant" (legal name
     or null), "requested_amount" (text, the sum of the credit requests, or null), "next_deadline": {"due_at",
-    "deadline_rule_id"} or null, "open_tasks" (count)}]}`, sorted by `application_id`. Query: `status` (optional)
-    keeps the applications with that status."""
+    "deadline_rule_id"} or null, "open_tasks" (count), "assigned_officer_user_id", "assigned_officer_name",
+    "assigned_csr_user_id", "assigned_csr_name" (each null when no user is set)}]}`, sorted by `application_id`.
+    Query, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)
+    keeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the
+    applications with no final status; `false` keeps all. 400 for another value of `open`."""
     rt = call.rt
     wanted = call.query.get("status")
+    assigned_to = call.query.get("assigned_to")
+    if assigned_to == "me":
+        assigned_to = call.user["user_id"]
+    open_text = call.query.get("open", "")
+    if open_text not in ("", "true", "false"):
+        raise BadRequest("open must be true or false", {"open": "send true or false"})
+    names = dict(rt.conn.execute("SELECT user_id, display_name FROM app_user").fetchall())  # read model
     waiting = {rule.spec_id for rule in load_rules(rt.reference_dir) if rule.method == "not_before"}
     items = []
     for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():  # read model
         application_id = row[0]
         status = status_of(rt, application_id)
-        if wanted and status != wanted:
+        if (wanted and status != wanted) or (open_text == "true" and is_terminal(status)):
             continue
         facts = current_values(call, "application", application_id)
+        officer, csr = (facts.get(name) for name in intake.ASSIGNMENT_ROLES)
+        if assigned_to and assigned_to not in (officer, csr):
+            continue
         party_id = facts.get("notice_recipient_party_id")
         if not party_id:
             for link in rt.conn.execute(  # read model
@@ -162,6 +187,10 @@ def list_applications(call: Call) -> dict:
                 if deadline
                 else None,
                 "open_tasks": len(tasks_of(rt, application_id)),
+                "assigned_officer_user_id": officer,
+                "assigned_officer_name": names.get(officer),
+                "assigned_csr_user_id": csr,
+                "assigned_csr_name": names.get(csr),
             }
         )
     return {"items": items}
@@ -270,6 +299,28 @@ def create_application(call: Call) -> dict:
         call.rt, by=call.user["user_id"], channel=body["channel"], received_at=body.get("received_at")
     )
     return _status_result(call, application_id)
+
+
+@operation(
+    "applications.assign",
+    "POST",
+    "/applications/{application_id}/assignment",
+    summary="Set the loan officer and the representative of an application",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={"assigned_officer_user_id": "Text?", "assigned_csr_user_id": "Text?", "change_reason": "Text?"},
+)
+def assign(call: Call) -> dict:
+    """Result: `{"ok": true, "application_id", "assigned_officer_user_id", "assigned_csr_user_id"}` (each user is
+    null when it is not set). Send one user or the two. 400 when none is sent. 422 `invalid_fact` (nothing written)
+    for a user who does not have the right role, or for a change of a user with no `change_reason`. 404 for an
+    unknown application."""
+    application_id = _application(call)
+    users = {name: call.body[name] for name in intake.ASSIGNMENT_ROLES if name in call.body}
+    if not users:
+        raise BadRequest("send assigned_officer_user_id, assigned_csr_user_id, or the two")
+    intake.assign(call.rt, application_id, users, by=call.user["user_id"], change_reason=call.body.get("change_reason"))
+    facts = current_values(call, "application", application_id)
+    return {"ok": True, "application_id": application_id, **{n: facts.get(n) for n in intake.ASSIGNMENT_ROLES}}
 
 
 @operation(

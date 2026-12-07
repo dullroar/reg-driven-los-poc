@@ -1,6 +1,6 @@
 ---
 id: c03-assignment
-status: pending
+status: done
 depends_on: [c02-operation-roles]
 touches:
   - data/reference/attributes.d/c03-assignment.csv
@@ -18,9 +18,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T21:19:28Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Record the loan officer and the customer service representative of an application
 
@@ -54,8 +54,37 @@ Read `plans/role-pilot/reference/findings.md`, row F-22. An application has no a
 
 ## Record
 
-(none yet)
+State on 2026-12-07. The work is complete and the gate passes (attempt 2).
+
+- `python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py`: 406 tests pass.
+- `python3 scripts/dev.py check`: lint passes, 2102 tests pass.
+- These checks pass: `check_catalog.py`, `check_parameters.py`, `check_issues.py`, `check_api_parity.py`, `trace.py coverage --strict`, `trace.py reqs --strict`.
+- The roles of `applications.assign` are in `tests/api/operation_roles.d/c03-assignment.csv`.
+
+Decisions that later steps need:
+
+- The new operation is `applications.assign`: `POST /applications/{application_id}/assignment`. Body: `assigned_officer_user_id`, `assigned_csr_user_id`, `change_reason`. A change of a user who is set needs `change_reason`. The first value needs none.
+- `applications.list` rows have `assigned_officer_user_id`, `assigned_officer_name`, `assigned_csr_user_id` and `assigned_csr_name`. The filters are `assigned_to` (a user ID or `me`; officer or representative) and `open` (`true` removes each terminal state, which includes `denied`).
+- A user with the roles loan officer and representative who takes an application is only the officer.
+- `facts.record` refuses a change of the two assignment attributes. The check is in `decode_values`. A value that does not change passes.
+- The generic fact edit screen shows the two attributes as text fields. A screen step (`t04`) can replace them with the assignment act. No screen calls `applications.assign` yet.
+- The row 028 of `docs/spec/deferred.csv` stays. It now says what is built and what is not.
+- No table or column is new. Thus there is no file in `data/reference/system_tables.d/`.
 
 ## Resume notes
 
-(none)
+No work remains. Attempt 2 did the orchestrator decision below, and the gate passes. The text of attempt 1 stays as history.
+
+**Blocked (attempt 1, now resolved): one file that the step must change is not in `touches`.**
+
+- Failed check: `tests/api/test_operation_roles.py::test_the_roles_are_those_of_the_matrix`.
+- Cause: the test holds the exact list of `POST` operations and their roles (`POST_ROLES`). The step adds the operation `applications.assign`. Thus each correct form of this step fails the test until the list has the new operation.
+- Necessary decision (orchestrator): add `tests/api/test_operation_roles.py` to `touches`.
+- Then add this one entry to `POST_ROLES` in that file, and run the gate:
+  `"applications.assign": (LO, CSR, CO),`
+- No other work remains. Keep the commit of this branch: do not do the work again.
+- `plans/role-pilot/reference/role-matrix.md` does not name `applications.assign`. The roles come from the text of this step. The owner of the matrix can add the row.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Do not add `tests/api/test_operation_roles.py` to this step. The test now also reads `tests/api/operation_roles.d/*.csv`, so that steps in parallel do not change one shared file (see the `README.md` there). This step has its own file in `touches`: create `tests/api/operation_roles.d/c03-assignment.csv` with the header `method,operation,roles` and this row: `POST,applications.assign,loan_officer customer_service_rep compliance`. Then run the gate. The rest of the work of attempt 1 stays.

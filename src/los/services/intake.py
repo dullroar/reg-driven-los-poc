@@ -7,6 +7,7 @@ the events that these functions record.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -29,6 +30,8 @@ from los.workflow.states import allowed_next, status_of, transition
 
 STATED = "applicant_stated"
 OBSERVED = "staff_observed"
+# Each assignment attribute of `application` and the role that its user must have. The officer comes first.
+ASSIGNMENT_ROLES = {"assigned_officer_user_id": "loan_officer", "assigned_csr_user_id": "customer_service_rep"}
 
 
 @dataclass(frozen=True)
@@ -39,11 +42,12 @@ class PartyLink:
     link_id: str
 
 
-@implements("001")
+@implements("001", "028")
 def create_application(rt: Runtime, *, by: str, channel: str, received_at: datetime | None = None) -> str:
     """Make an application and return its ID. The ID is a `new_id()`, so it holds no applicant data.
 
-    Records EV-01 and moves the application from `inquiry` to `received`.
+    Records EV-01 and moves the application from `inquiry` to `received`. A loan officer who makes the application
+    is its loan officer. A customer service representative who is not a loan officer is its representative.
     """
     with transaction(rt.conn):
         application_id = create_row(rt, "application", by=by, entity_id=new_id())
@@ -51,10 +55,35 @@ def create_application(rt: Runtime, *, by: str, channel: str, received_at: datet
         record_facts(
             rt, "application", application_id, {"channel": channel, "received_at": when}, by=by, source=OBSERVED
         )
+        roles = _roles_of(rt, by)
+        own = next((name for name, role in ASSIGNMENT_ROLES.items() if role in roles), None)
+        if own:
+            record_facts(rt, "application", application_id, {own: by}, by=by, source=OBSERVED)
         record_event(rt, application_id, "EV-01", by=by, occurred_at=when, payload={"channel": channel})
         transition(rt, application_id, "received", by=by, occurred_at=when, reason="Application received.")
         run_rules(rt, application_id, by=by)
     return application_id
+
+
+@implements("028")
+def assign(
+    rt: Runtime, application_id: str, users: Mapping[str, str], *, by: str, change_reason: str | None = None
+) -> None:
+    """Set the loan officer, the representative, or the two. `users` maps an assignment attribute to a user ID.
+
+    Each user must have the role of the attribute. If one does not, nothing is written and `FactError` rises. A
+    change of a user who is already set needs a `change_reason`, as each change of a fact does.
+    """
+    _require_application(rt, application_id)
+    for attribute, user_id in users.items():
+        role = ASSIGNMENT_ROLES[attribute]
+        if role not in _roles_of(rt, user_id):
+            field = f"application.{attribute}"
+            raise FactError(f"{field}: choose a user who has the role {role}.", field=field)
+    with transaction(rt.conn):
+        reason = (change_reason or "").strip() or None
+        record_facts(rt, "application", application_id, users, by=by, source=OBSERVED, change_reason=reason)
+        run_rules(rt, application_id, by=by)
 
 
 def add_party(
@@ -210,6 +239,12 @@ def withdraw(rt: Runtime, application_id: str, *, by: str) -> Event:
         event = record_event(rt, application_id, "EV-12", by=by)
         transition(rt, application_id, "withdrawn", by=by, occurred_at=event.occurred_at, reason="Applicant withdrew.")
     return event
+
+
+def _roles_of(rt: Runtime, user_id: str) -> list[str]:
+    """The roles of a user. An unknown user has no role."""
+    row = rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (user_id,)).fetchone()
+    return json.loads(row["roles"]) if row else []
 
 
 def _require_application(rt: Runtime, application_id: str) -> None:
