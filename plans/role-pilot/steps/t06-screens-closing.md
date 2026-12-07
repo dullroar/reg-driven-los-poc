@@ -7,6 +7,7 @@ touches:
   - src/los/web/routes/closing.py
   - tests/web/test_closing.py
   - tests/web/test_text_closing.py
+  - data/reference/system_tables.d/t06-screens-closing.csv
 lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/closing && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

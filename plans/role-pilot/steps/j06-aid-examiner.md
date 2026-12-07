@@ -7,6 +7,7 @@ touches:
   - docs/job-aids/walks/examiner.json
   - docs/job-aids/images/examiner
   - plans/role-pilot/records/walk-findings-examiner.md
+  - data/reference/system_tables.d/j06-aid-examiner.csv
 lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk examiner && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Examiner.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Examiner.md" && test -s plans/role-pilot/records/walk-findings-examiner.md && python3 scripts/check_context.py
 agent: claude

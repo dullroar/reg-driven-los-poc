@@ -14,6 +14,7 @@ touches:
   - tests/web/test_screen_helpers.py
   - tests/web/test_shell.py
   - tests/web/test_forms.py
+  - data/reference/system_tables.d/t03-screen-helpers.csv
 lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

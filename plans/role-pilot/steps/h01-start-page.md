@@ -15,6 +15,7 @@ touches:
   - tests/web/test_help.py
   - tests/web/test_text_start.py
   - tests/web/test_shell.py
+  - data/reference/system_tables.d/h01-start-page.csv
 lane: none
 gate: python3 scripts/dev.py test tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

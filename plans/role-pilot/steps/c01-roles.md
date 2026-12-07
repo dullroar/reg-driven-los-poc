@@ -15,6 +15,7 @@ touches:
   - docs/institution/decisions.md
   - docs/institution/decisions.csv
   - docs/spec/issues/c01-roles.md
+  - data/reference/system_tables.d/c01-roles.csv
 lane: loader
 gate: python3 scripts/dev.py test tests/db tests/operations tests/api && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude

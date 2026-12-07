@@ -125,6 +125,43 @@ def test_a_table_or_column_with_no_description_fails(generator, tree, capsys, re
     assert not (tree / "docs/data-dictionary.md").exists()
 
 
+DESCRIPTION_HEADER = "table,column,description\n"
+
+
+def test_a_description_in_a_fragment_counts(generator, tree):
+    write(tree, "data/reference/system_tables.csv", DESCRIPTIONS.replace("note,kind,The kind.\n", ""))
+    write(tree, "data/reference/system_tables.d/s01.csv", DESCRIPTION_HEADER + "note,kind,The kind from a fragment.\n")
+    assert run(generator, tree) == 0
+    assert "| The kind from a fragment. |" in document(tree)
+
+
+def test_a_row_in_a_fragment_and_in_the_main_file_fails(generator, tree, capsys):
+    write(tree, "data/reference/system_tables.d/s01.csv", DESCRIPTION_HEADER + "note,kind,Another kind.\n")
+    assert run(generator, tree) == 2
+    error = capsys.readouterr().err
+    assert "system_tables.d/s01.csv: two rows for the column note.kind" in error
+    assert not (tree / "docs/data-dictionary.md").exists()
+
+
+def test_a_row_in_two_fragments_fails(generator, tree, capsys):
+    write(tree, "data/reference/system_tables.csv", DESCRIPTIONS.replace("note,kind,The kind.\n", ""))
+    write(tree, "data/reference/system_tables.d/s01.csv", DESCRIPTION_HEADER + "note,kind,One.\n")
+    write(tree, "data/reference/system_tables.d/s02.csv", DESCRIPTION_HEADER + "note,kind,Two.\n")
+    assert run(generator, tree) == 2
+    assert "system_tables.d/s02.csv: two rows for the column note.kind" in capsys.readouterr().err
+
+
+def test_a_fragment_with_a_wrong_header_fails(generator, tree, capsys):
+    write(tree, "data/reference/system_tables.d/s01.csv", "table,description\nnote,Text.\n")
+    assert run(generator, tree) == 2
+    assert "s01.csv: the columns must be table,column,description" in capsys.readouterr().err
+
+
+def test_a_missing_fragment_folder_is_fine(generator, tree):
+    assert not (tree / "data/reference/system_tables.d").exists()
+    assert run(generator, tree) == 0
+
+
 def test_a_description_of_an_unknown_column_fails(generator, tree, capsys):
     write(tree, "data/reference/system_tables.csv", DESCRIPTIONS + "note,gone,An old column.\n")
     assert run(generator, tree) == 2

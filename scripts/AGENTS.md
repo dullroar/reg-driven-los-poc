@@ -44,7 +44,7 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
 * [dev.py](./dev.py)
   Run me when: I must test, lint, format or start the project, or a step gate names `scripts/dev.py`.
 * [gen_data_dictionary.py](./gen_data_dictionary.py)
-  Run me when: I changed a catalog file (entities, attributes, code sets), a file in `src/los/db/schema/` or
+  Run me when: I changed a catalog file (entities, attributes, code sets), a file in `src/los/db/schema/`, or
 * [install_hooks.sh](./install_hooks.sh)
   Run me when: I cloned a repository, or the hooks are missing (check with --check).
 * [prit-01-check.sh](./prit-01-check.sh)

@@ -10,6 +10,7 @@ touches:
   - test-cases/cases.py
   - test-cases/harness.py
   - docs/spec/issues/c02-operation-roles.md
+  - data/reference/system_tables.d/c02-operation-roles.csv
 lane: none
 gate: python3 scripts/dev.py test tests/api tests/operations tests/web && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
