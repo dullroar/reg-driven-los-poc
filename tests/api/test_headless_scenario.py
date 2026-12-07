@@ -2,12 +2,45 @@
 
 No screen, no service function, no direct write to the database. The test reads the blockers of each gate from the
 answer of the API and satisfies each one with an API call. It never skips a gate.
+
+The database holds the reference files and the seed of the repository (`data/`), as `los load` builds it.
 """
 
 import importlib.util
 from pathlib import Path
 
 import pytest
+
+from los.catalog import load_catalog
+from los.clock import FixedClock
+from los.db.connection import connect
+from los.db.loader import load_reference, load_seed
+from los.db.schema import init_db
+from los.facts import FactStore
+from los.operations import all_operations
+from los.params import load_parameters
+from tests.api.conftest import NOW, REFERENCE_DIR
+
+SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
+
+
+@pytest.fixture
+def db_path(tmp_path) -> Path:
+    """Replace the shared fixture: load the seed of the repository, not the fixed copy of the tests."""
+    all_operations()  # imports every module that registers a reference loader or an event type
+    path = tmp_path / "los.sqlite3"
+    catalog = load_catalog(REFERENCE_DIR)
+    conn = connect(path)
+    try:
+        init_db(conn, catalog)
+        load_reference(conn, REFERENCE_DIR)
+        load_parameters(conn, REFERENCE_DIR)
+        load_seed(conn, catalog, FactStore(conn, catalog, FixedClock(NOW)), SEED_DIR)
+        conn.execute("INSERT INTO app_setting (key, value) VALUES ('demo_now', ?)", (NOW.isoformat(),))
+    finally:
+        conn.close()
+    return path
+
 
 # The example is a script, not a package: load it from its path.
 _PATH = Path(__file__).resolve().parents[2] / "examples" / "headless_client.py"
@@ -381,12 +414,8 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     assert decision["decision"] == "approve"
     assert decision["decided_by"] == [approver]
     assert decision["reasons"] == []  # an approval has no adverse reasons, so no second user confirms any
-    # The notice of action (N-01) needs the parameter `institution_address`. The reference data has no value
-    # for it and one administrator can not approve a change of a parameter alone (IC-7). See the issue file.
-    notice = api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, approver)
-    assert notice.status_code in (200, 403), notice.text
-    if notice.status_code == 403:
-        assert notice.json()["error"]["code"] == "control"
+    # The notice of action (N-01) prints the address of the institution, from the reference data.
+    ok(api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, approver))
     accepted = ok(api.post(f"/applications/{app}/commitment/accept", {}, officer))
     assert accepted["status"] == "closing_prep"
 

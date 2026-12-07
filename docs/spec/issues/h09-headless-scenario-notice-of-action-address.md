@@ -2,7 +2,7 @@
 id: h09-headless-scenario-notice-of-action-address
 spec_ids: ["N-01", "IC-7", "1"]
 kind: improvement
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -24,4 +24,10 @@ List the parameters that a notice needs (the address of the institution first) i
 
 ## Resolution
 
-Deferred. The specification already names `institution_address` (section 1.1, revision 1) and says that N-01 is not produced without it. A later data step must add a value and a second administrator to the demonstration data. Whether N-01 must precede acceptance of the commitment is a question for counsel.
+Applied by step `s03-notice-address-and-admin` of plan `systest-fix-1`. The specification already names `institution_address` (section 1.1, revision 1) and says that N-01 is not produced without it.
+
+- The reference data has an invented address (`data/reference/parameters/systest-s03-notice-address.csv`).
+- The demonstration data has a second administrator, `u-admin2`.
+- The scenario test now needs a successful N-01.
+
+The sections above describe the state before this step. One question stays for counsel, and this step does not answer it: must N-01 precede the acceptance of the commitment?
