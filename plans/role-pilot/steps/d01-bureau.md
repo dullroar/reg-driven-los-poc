@@ -86,3 +86,7 @@ If the driver starts the step again from the plan head, keep the commit of this 
 - The stored `cra_name` does not hold the word "(fictional)". A screen or a notice adds it (decision D-3). The notice code in `src/los/notices/` does not add it yet (for `d06-score-notices`).
 - `used_in_decision` and `used_in_pricing` are `Unknown` after a pull. Thus a rule that reads them can be `indeterminate` until step `d03-report-use`.
 - The step added no table and no column, so there is no file in `data/reference/system_tables.d/`.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Do not add `tests/api/test_operation_roles.py` to this step. The test now also reads `tests/api/operation_roles.d/*.csv`, so that steps in parallel do not change one shared file (see the `README.md` there). This step has its own file in `touches`: create `tests/api/operation_roles.d/d01-bureau.csv` with the header `method,operation,roles` and this row: `POST,credit_reports.pull,loan_officer customer_service_rep`. Then run the gate. The rest of the work of attempt 1 stays.
