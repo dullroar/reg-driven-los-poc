@@ -1,6 +1,6 @@
 ---
 id: c04-application-number
-status: pending
+status: done
 depends_on: [c03-assignment]
 touches:
   - data/reference/attributes.d/c04-application-number.csv
@@ -20,9 +20,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T22:23:44Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give each application a number that a person can read
 
