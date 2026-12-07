@@ -16,13 +16,14 @@ pytestmark = pytest.mark.spec("AR-17")
 CENTRAL = timezone(timedelta(hours=-6))
 
 
-def context(parties=None, used=None, scores=None, used_in_pricing=None):
+def context(parties=None, used=None, scores=None, used_in_pricing=None, decisions=None):
     """One application APP1. The usual case: party P1 with report CR1, used in the decision, scores S2 and S1.
 
     parties: {party ID: [credit report ID, ...]}, in the order of the application_party rows.
     used:    {credit report ID: True or False}. A report that is not in this dict has no used_in_decision fact.
     scores:  {credit report ID: [credit score ID, ...]}.
     used_in_pricing: {credit report ID: True or False}. Absent reports get False.
+    decisions: {decision ID: (day of March 2027, {credit report ID: [credit score ID, ...]} or None)}.
     """
     parties = {"P1": ["CR1"]} if parties is None else parties
     used = {"CR1": True} if used is None else used
@@ -71,6 +72,14 @@ def context(parties=None, used=None, scores=None, used_in_pricing=None):
                 }
                 parents[("credit_score", score_id, "credit_report")] = report_id
     children[("application", "APP1", "application_party")] = link_ids
+    children[("application", "APP1", "credit_decision")] = list(decisions or {})
+    for decision_id, (day, named) in (decisions or {}).items():
+        decision_facts: dict = {"decided_at": datetime(2027, 3, day, 12, 0, tzinfo=CENTRAL)}
+        if named is not None:
+            decision_facts["credit_reports_used"] = [
+                {"credit_report_id": report_id, "credit_score_ids": ids} for report_id, ids in named.items()
+            ]
+        facts[("credit_decision", decision_id)] = decision_facts
     return RuleContext.for_test(facts=facts, children=children, parents=parents)
 
 
@@ -155,3 +164,57 @@ def test_the_context_records_the_used_in_decision_fact():
     ctx = context()
     evaluate("AR-17", ctx, "APP1")
     assert "credit_report:CR1:used_in_decision" in ctx.facts_read
+
+
+def two_reports(decisions, used=None):
+    """Party P1 with the reports CR1 (score S1) and CR2 (score S2), and the given decisions."""
+    return context(
+        parties={"P1": ["CR1", "CR2"]},
+        used=used or {},
+        scores={"CR1": ["S1"], "CR2": ["S2"]},
+        decisions=decisions,
+    )
+
+
+@pytest.mark.spec("173")
+def test_the_reports_that_the_decision_names_are_the_only_ones_read():
+    ctx = two_reports({"D1": (1, {"CR2": ["S2"]})}, used={"CR1": True, "CR2": True})
+    result = evaluate("AR-17", ctx, "APP1")
+    assert result.outcome == "content_required"
+    assert list(result.details["credit_report_ids"]) == ["CR2"]
+    assert list(result.details["score_disclosure_ids"]) == ["S2"]
+    assert list(result.details["party_ids"]) == ["P1"]
+    assert list(result.details["decision_ids"]) == ["D1"]
+    assert "credit_decision:D1:credit_reports_used" in ctx.facts_read
+
+
+def test_a_decision_that_names_its_reports_needs_no_use_flag():
+    result = evaluate("AR-17", two_reports({"D1": (1, {"CR1": ["S1"]})}), "APP1")
+    assert result.outcome == "content_required"
+    assert list(result.details["score_disclosure_ids"]) == ["S1"]
+
+
+@pytest.mark.parametrize("named", [None, {}])
+def test_a_decision_that_names_no_report_keeps_the_flag_reading(named):
+    result = evaluate("AR-17", two_reports({"D1": (1, named)}, used={"CR1": True}), "APP1")
+    assert result.outcome == "indeterminate"  # the flag of CR2 is not known
+    assert result.missing_facts == ("credit_report:CR2:used_in_decision",)
+
+
+def test_the_latest_decision_counts():
+    decisions = {"D2": (2, {"CR2": ["S2"]}), "D1": (1, {"CR1": ["S1"]})}
+    result = evaluate("AR-17", two_reports(decisions), "APP1")
+    assert list(result.details["credit_report_ids"]) == ["CR2"]
+
+
+def test_a_later_decision_that_names_none_goes_back_to_the_flags():
+    decisions = {"D1": (1, {"CR1": ["S1"]}), "D2": (2, None)}
+    result = evaluate("AR-17", two_reports(decisions, used={"CR1": True, "CR2": True}), "APP1")
+    assert list(result.details["credit_report_ids"]) == ["CR1", "CR2"]
+    assert "decision_ids" not in result.details
+
+
+def test_two_decisions_at_the_same_time_count_both():
+    decisions = {"D1": (1, {"CR1": ["S1"]}), "D2": (1, {"CR2": ["S2"]})}
+    result = evaluate("AR-17", two_reports(decisions), "APP1")
+    assert list(result.details["credit_report_ids"]) == ["CR1", "CR2"]

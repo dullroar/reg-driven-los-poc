@@ -8,6 +8,8 @@ status: applied
 
 Applied (revision 2). A reading after AR-17 states the target (decision use and pricing use tied to the act) and the current flag reading. The code follow-up is in `g01-spec-revision-2-code-followups.md`.
 
+Built (plan `role-pilot`, step `d03-report-use`): a decision records the credit reports and scores that it used (`credit_decision.credit_reports_used`). The pricing terms record the report and score that the pricing used (`pricing_terms.used_credit_report_id` and `used_credit_score_id`). AR-17, AR-18 and N-01 read these records. With no record, they read the use flags as before. The readings that the specification does not give are in `d03-report-use.md`. The sections below describe the state before this step.
+
 
 ## What the specification says
 

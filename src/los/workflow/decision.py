@@ -32,6 +32,7 @@ from los.controls import ENTER_FACTS_VS_APPROVE, ORDER_VALUATION_VS_DECIDE, chec
 from los.db.loader import reference_loader
 from los.errors import ControlError, FactError, WorkflowError
 from los.rules import determinations
+from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.spec import implements
 from los.types import money, new_id
@@ -293,6 +294,40 @@ def _reasons(rt: Runtime, reasons: Iterable[str]) -> list[dict[str, Any]]:
     return [{"rank": rank, "code": code} for rank, code in enumerate(ranked, start=1)]
 
 
+@implements("173", "AR-17")
+def _reports_used(rt: Runtime, application_id: str, report_ids: Iterable[str]) -> list[dict[str, Any]]:
+    """The record of the named credit reports, each with all its scores. A bad name raises `FactError`.
+
+    A report must be a report of a party of the application. The call names reports and not scores, so each
+    score of a named report counts (the more restrictive reading).
+    """
+    named = list(report_ids)
+    if not all(isinstance(report_id, str) for report_id in named):
+        raise FactError("Give each credit report by its ID.", field="credit_report_ids")
+    if len(set(named)) != len(named):
+        raise FactError("A credit report can be named only once.", field="credit_report_ids")
+    used: list[dict[str, Any]] = []
+    for report_id in named:
+        found = rt.conn.execute(
+            "SELECT 1 FROM credit_report WHERE id = ? AND party_id IN "
+            "(SELECT party_id FROM application_party WHERE application_id = ?)",
+            (report_id, application_id),
+        ).fetchone()
+        if found is None:
+            raise FactError(
+                f"The credit report '{report_id}' is not a report of a party of the application.",
+                field="credit_report_ids",
+            )
+        scores = rt.conn.execute("SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,))
+        used.append({"credit_report_id": report_id, "credit_score_ids": [row["id"] for row in scores.fetchall()]})
+    return used
+
+
+def _has_named_reports(rt: Runtime, application_id: str) -> bool:
+    rows = rt.conn.execute("SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)).fetchall()
+    return any(_fact_value(rt, "credit_decision", row["id"], "credit_reports_used") for row in rows)
+
+
 def _approved_terms(
     rt: Runtime, request_ids: list[str], overrides: Mapping[str, Mapping[str, Any]]
 ) -> dict[str, dict[str, Any]]:
@@ -322,12 +357,15 @@ def record_decision(
     counteroffer_expires_at: date | None = None,
     applicant_requested_lower_amount: bool = False,
     approved_terms: Mapping[str, Mapping[str, Any]] | None = None,
+    credit_report_ids: Iterable[str] = (),
 ) -> str:
     """Record a credit decision. Return the `decision_id`. Every check runs before the first write.
 
     Order: the gate G-03 (when registered), CD-1 (offers of credit only), IC-2, IC-1, the reasons, then the writes: the
     `credit_decision` facts, the approved terms, the event EV-10 and the transition.
     `approved_terms` adds term fields that the facts do not give (for example `payment_amount`).
+    `credit_report_ids` are the credit reports that the decision used. The decision stores them with their scores,
+    each one gets `used_in_decision`, and the rules run again. An empty list names no report.
     """
     if rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
         raise WorkflowError(f"The application '{application_id}' does not exist.")
@@ -344,6 +382,7 @@ def record_decision(
     exception_list = [dict(e) for e in exceptions]
     counter = _overrides(counteroffer_terms, request_ids, "counteroffer_terms")
     approved = _overrides(approved_terms, request_ids, "approved_terms")
+    reports_used = _reports_used(rt, application_id, credit_report_ids)
 
     # (1) the decision gate
     blockers = _gate_blockers(rt, application_id, decision)
@@ -399,6 +438,26 @@ def record_decision(
     if state == "counter_offered":
         put("counteroffer_terms", counter)
         put("counteroffer_expires_at", counteroffer_expires_at)
+
+    # The reports that the decision used. A later decision that names none also changes what AR-17 reads,
+    # when an earlier decision named reports.
+    run_again = bool(reports_used) or _has_named_reports(rt, application_id)
+    if reports_used:
+        put("credit_reports_used", reports_used)
+        for item in reports_used:
+            report_id = item["credit_report_id"]
+            if _fact_value(rt, "credit_report", report_id, "used_in_decision") is not True:
+                rt.store.set(
+                    "credit_report",
+                    report_id,
+                    "used_in_decision",
+                    True,
+                    source=DECISION_SOURCE,
+                    collected_by=by,
+                    change_reason=f"used in the credit decision {decision_id}",
+                )
+    if run_again:
+        run_rules(rt, application_id, by=by)
 
     # approved terms
     for credit_request_id, terms in terms_by_request.items():

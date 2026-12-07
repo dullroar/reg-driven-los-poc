@@ -5,7 +5,9 @@ from decimal import Decimal
 
 import pytest
 
-from los.services import intake, pricing
+from los.errors import FactError
+from los.rules import determinations
+from los.services import credit_bureau, intake, pricing
 from los.workflow.events import events_of
 
 USER = "u1"
@@ -140,3 +142,53 @@ def test_apor_compares_the_actual_term_before_breaking_ties(rt):
     )
     terms_id = pricing.price(rt, request, TERMS, by=USER)
     assert rt.store.get("pricing_terms", terms_id, "apor_term_used").value == 20
+
+
+def bureau_report(rt, app, tax_id="000-00-0712"):
+    """Add a borrower with a tax ID and get a report of the fictional bureau for that person."""
+    facts = {"party_kind": "individual", "legal_name": "Pat Example", "tax_id": tax_id}
+    party = intake.add_party(rt, app, facts, "co_borrower", "primary", True, by=USER).party_id
+    return credit_bureau.pull_report(rt, party, application_id=app, permissible_purpose="credit_transaction", by=USER)
+
+
+@pytest.mark.spec("174")
+def test_pricing_stores_the_report_and_the_score_that_it_used(rt):
+    app, request = loan(rt, "personal_family_household")
+    pulled = bureau_report(rt, app)
+    terms = {**TERMS, "used_credit_report_id": pulled.credit_report_id, "materially_less_favorable_terms": "Y"}
+    terms_id = pricing.price(rt, request, terms, by=USER)
+    facts = rt.store.current("pricing_terms", terms_id)
+    assert facts["used_credit_report_id"].value == pulled.credit_report_id
+    assert facts["used_credit_score_id"].value == pulled.credit_score_id
+    assert rt.store.get("credit_report", pulled.credit_report_id, "used_in_pricing").value is True
+    found = determinations.current(rt.conn, "AR-18", request)
+    assert found.details["credit_report_ids"] == [pulled.credit_report_id]
+
+
+@pytest.mark.spec("174")
+def test_pricing_refuses_a_report_or_a_score_that_does_not_fit(rt):
+    app, request = loan(rt, "personal_family_household")
+    first = bureau_report(rt, app)
+    second = bureau_report(rt, app, "000-00-0655")
+    other_app, _ = loan(rt, "personal_family_household")
+    foreign = bureau_report(rt, other_app, "000-00-0601")
+    refused = (
+        {"used_credit_report_id": "nothing"},
+        {"used_credit_report_id": foreign.credit_report_id},
+        {"used_credit_score_id": first.credit_score_id},
+        {"used_credit_report_id": first.credit_report_id, "used_credit_score_id": second.credit_score_id},
+    )
+    for extra in refused:
+        with pytest.raises(FactError):
+            pricing.price(rt, request, {**TERMS, **extra}, by=USER)
+    assert rt.conn.execute("SELECT 1 FROM pricing_terms WHERE credit_request_id = ?", (request,)).fetchone() is None
+
+
+@pytest.mark.spec("174")
+def test_a_new_report_replaces_the_report_and_the_score(rt):
+    app, request = loan(rt, "personal_family_household")
+    first = bureau_report(rt, app)
+    second = bureau_report(rt, app, "000-00-0655")
+    pricing.price(rt, request, {**TERMS, "used_credit_report_id": first.credit_report_id}, by=USER)
+    terms_id = pricing.price(rt, request, {"used_credit_report_id": second.credit_report_id}, by=USER)
+    assert rt.store.get("pricing_terms", terms_id, "used_credit_score_id").value == second.credit_score_id

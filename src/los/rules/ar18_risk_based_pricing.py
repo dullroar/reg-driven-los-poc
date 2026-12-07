@@ -8,6 +8,10 @@
 | The terms are materially less favorable                              | notice_required, 12 CFR 1022.72(a)          |
 | The terms are not materially less favorable                          | not_applicable                              |
 
+When the current pricing terms name the credit report that the pricing used (`used_credit_report_id`), and it
+is a report of a borrower, the rule reads only that report. If not, it reads the `used_in_pricing` flag of each
+report of each borrower.
+
 Subject: a credit request. Reads: the AR-01 outcome of the credit request; `role` of each application party;
 `used_in_pricing` of each credit report of each borrower; `collateral_type`, `residential_units` and
 `attached_to_real_property` of each linked collateral; `rate_set_date` (only when there are several rows) and
@@ -46,7 +50,7 @@ MAX_UNITS = 4
 CITES = ("12 CFR 1022.72(a)", "12 CFR 1022.73(c)(1)", "12 CFR 1022.74(d)")
 
 
-@rule("AR-18", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES)
+@rule("AR-18", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES, version="2")
 @implements("AR-18", "076", "174", "175")
 def risk_based_pricing(ctx: RuleContext, credit_request_id: str) -> Result:
     primary_purpose = ctx.outcome("AR-01", credit_request_id)
@@ -125,12 +129,24 @@ def _reports_used_in_pricing(ctx: RuleContext, credit_request_id: str) -> list[s
     for link_id in ctx.children("application", application_id, "application_party"):
         if ctx.fact("application_party", link_id, "role") in BORROWER_ROLES:
             party_ids.add(ctx.parent("application_party", link_id, "party"))
+    named = _report_named_by_terms(ctx, credit_request_id)
+    if named and any(named in ctx.children("party", party_id, "credit_report") for party_id in party_ids):
+        return [named]
     used: set[str] = set()
     for party_id in sorted(party_ids):
         for report_id in ctx.children("party", party_id, "credit_report"):
             if ctx.fact("credit_report", report_id, "used_in_pricing"):
                 used.add(report_id)
     return sorted(used)
+
+
+def _report_named_by_terms(ctx: RuleContext, credit_request_id: str) -> str | None:
+    """Return the credit report that the current pricing terms name, or None."""
+    terms_ids = ctx.children("credit_request", credit_request_id, "pricing_terms")
+    named = {item: ctx.fact("pricing_terms", item, "used_credit_report_id", default=None) for item in terms_ids}
+    if not any(named.values()):
+        return None
+    return named[_current_pricing_terms(ctx, credit_request_id)]
 
 
 def _secured_by_one_to_four_unit_residential_real_property(ctx: RuleContext, credit_request_id: str) -> bool:

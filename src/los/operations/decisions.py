@@ -30,6 +30,7 @@ ATTRIBUTES = (
     "counteroffer_terms",
     "counteroffer_expires_at",
     "reasons_reviewed_by",
+    "credit_reports_used",
 )
 
 
@@ -60,20 +61,24 @@ def _decision_row(call: Call, decision_id: str) -> Any:
         "counteroffer_expires_at": "Date?",
         "applicant_requested_lower_amount": "Bool?",
         "approved_terms": "Object?",
+        "credit_report_ids": "List?",
     },
 )
 def record_decision(call: Call) -> dict:
     """Result: `{"application_id", "status", "decision_id"}`. `decision` is `approve`, `approve_reduced`,
     `counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard
-    results and the exceptions on file are used (`underwriting.record_standards`). 404 for an unknown application.
+    results and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the
+    credit reports that the decision used (`credit_reports.list`). 404 for an unknown application.
     403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a
     duty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`
-    when the state does not allow the decision. 422 `invalid_fact` for a bad value."""
+    when the state does not allow the decision. 422 `invalid_fact` for a bad value or a credit report that is not
+    a report of a party of the application."""
     application_id = call.path["application_id"]
     require_application(call, application_id)
     body = call.body
     details: dict[str, Any] = {"risk_rating": body["risk_rating"], "adverse_reasons": body.get("reasons") or ()}
-    for key in ("counteroffer_terms", "counteroffer_expires_at", "applicant_requested_lower_amount", "approved_terms"):
+    optional = ("counteroffer_terms", "counteroffer_expires_at", "applicant_requested_lower_amount", "approved_terms")
+    for key in (*optional, "credit_report_ids"):
         if key in body:
             details[key] = body[key]
     try:
@@ -96,10 +101,11 @@ def record_decision(call: Call) -> dict:
 def get_decision(call: Call) -> dict:
     """Result: `{"application_id", "status", "decision_id", "decision", "decided_at", "decided_by" (a list),
     "authority_basis", "risk_rating", "standards", "exceptions", "reasons" (a ranked list of `{"rank", "code"}`),
-    "counteroffer_terms", "counteroffer_expires_at", "reasons_reviewed_by" (a list), "notice",
-    "monitoring_information"}`. A value that is not on file is null. `notice` is `{"sent", "communication_ids",
-    "sent_at", "received_at", "receipt_basis"}` for the original of N-01. `monitoring_information` is the one line
-    `held apart from the credit file`. 404 for an unknown application or an application with no decision."""
+    "counteroffer_terms", "counteroffer_expires_at", "reasons_reviewed_by" (a list), "credit_reports_used" (a list
+    of `{"credit_report_id", "credit_score_ids"}`), "notice", "monitoring_information"}`. A value that is not on
+    file is null. `notice` is `{"sent", "communication_ids", "sent_at", "received_at", "receipt_basis"}` for the
+    original of N-01. `monitoring_information` is the one line `held apart from the credit file`. 404 for an
+    unknown application or an application with no decision."""
     application_id = call.path["application_id"]
     require_application(call, application_id)
     rt = call.rt
@@ -138,6 +144,7 @@ def get_decision(call: Call) -> dict:
         "counteroffer_terms": value["counteroffer_terms"],
         "counteroffer_expires_at": value["counteroffer_expires_at"],
         "reasons_reviewed_by": value["reasons_reviewed_by"] or [],
+        "credit_reports_used": value["credit_reports_used"] or [],
         "notice": notice,
         "monitoring_information": MONITORING_LINE,
     }
