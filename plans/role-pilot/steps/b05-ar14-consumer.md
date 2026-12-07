@@ -1,7 +1,7 @@
 ---
 id: b05-ar14-consumer
 status: pending
-depends_on: []
+depends_on: [b03-deadlines-final-status]
 touches:
   - src/los/rules/ar14_ybs.py
   - src/los/rules/engine.py
@@ -17,6 +17,13 @@ touches:
   - tests/fixtures/seed/s01-rural-home/expected.csv
   - docs/spec/issues/e01-seed-consumer-ar14-consumer-loan.md
   - docs/spec/issues/b05-ar14-consumer.md
+  - src/los/workflow/gates/g05_g07.py
+  - src/los/workflow/closing.py
+  - src/los/reports/ybs.py
+  - tests/workflow/test_closing.py
+  - tests/reports/test_reports.py
+  - src/los/operations/determinations.py
+  - tests/api/test_determinations.py
 lane: none
 gate: python3 scripts/dev.py test tests/rules tests/workflow tests/seed tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
@@ -61,4 +68,13 @@ Read `plans/role-pilot/reference/findings.md`, row F-16. Each consumer loan gets
 
 ## Resume notes
 
-(none)
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Attempt 1 did the work inside the old `touches` and stopped correctly: gate G-07 blocked the booking of a consumer loan (`G07_YBS_FLAGS_MISSING`), and the files to repair were outside `touches`. The work of attempt 1 is kept at the tag `keep/b05-partial`. This step now runs after `b03-deadlines-final-status`, because both steps change `g05_g07.py` and `closing.py`.
+
+1. Start from the work of attempt 1. Copy its files, but not this step file: `git checkout keep/b05-partial -- src/los/rules/ar14_ybs.py src/los/rules/engine.py src/los/workflow/tasks.py tests/rules/test_ar14.py tests/rules/test_engine.py tests/workflow/test_tasks.py data/seed/s01-rural-home/expected.csv data/seed/s06-flood-home/expected.csv data/seed/s09-hmda-home/expected.csv data/seed/s10-hpml-purchase/expected.csv docs/spec/issues/e01-seed-consumer-ar14-consumer-loan.md docs/spec/issues/b05-ar14-consumer.md`. Read `git show keep/b05-partial -- plans/role-pilot/steps/b05-ar14-consumer.md` for the notes of attempt 1. Step `b03` changed `g05_g07.py` and `closing.py` since: read its record first.
+2. Accepted reading (the issue file `docs/spec/issues/b05-ar14-consumer.md` keeps it for the specification revision): when the effective outcome of AR-14 is `not_applicable`, booking assigns no YBS flags, G-07 does not ask for them, and the YBS report neither counts the loan nor lists it under `unflagged`. An absent determination and `indeterminate` still block. Write the tests first (`tests/workflow/test_closing.py`, `tests/reports/test_reports.py`).
+3. Remove the temporary database trigger `close_tasks_on_override`. The approval of an override closes the task in code: the operation that approves an override (`src/los/operations/determinations.py`) closes the open task of that rule and subject after the approval, with the reason, unless the new outcome is `indeterminate`. Prove it with a test in `tests/api/test_determinations.py` that carries `pytest.mark.operation`. Keep the tests of `tests/workflow/test_tasks.py` for `close_tasks`.
+4. `tests/fixtures/seed/s01-rural-home/expected.csv` does not exist: leave it.
+5. Do not add `fact_paths` to the task operations in this step. The API gives `missing_facts` of each determination already.
+6. Then run the gate. `tests/api/test_headless_scenario.py` and the system test cases HP-01 and HP-05 must pass with no change to them.

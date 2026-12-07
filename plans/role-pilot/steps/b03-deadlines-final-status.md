@@ -12,6 +12,12 @@ touches:
   - tests/deadlines/test_final_status.py
   - tests/deadlines/test_trid.py
   - tests/workflow/test_gates_g05_g07.py
+  - tests/deadlines/test_engine.py
+  - tests/workflow/test_closing.py
+  - tests/api/test_closing.py
+  - tests/web/test_closing.py
+  - src/los/operations/deadlines.py
+  - tests/api/test_deadlines_events.py
   - docs/spec/issues/b03-deadlines-final-status.md
   - docs/spec/issues/f03-review-deadlines-completion-evidence.md
 lane: deadlines
