@@ -1,0 +1,24 @@
+{# version: 1 #}
+{{ summary_line }}
+
+LOAN ESTIMATE (SUMMARY SHEET)
+
+Creditor: {{ creditor_name }}
+
+TERMS
+Loan amount: {{ loan_amount }}
+Term: {{ term_months }} months
+Interest rate: {{ note_rate }} percent
+APR: {{ apr }}
+Payments: {{ payment_frequency }}
+Rate lock ends: {{ rate_lock_expiry }}
+
+FEES AND TOLERANCE BUCKETS
+{% for fee in fees %}
+- {{ fee.fee_type }}: {{ fee.amount }} (tolerance bucket: {{ fee.bucket }})
+{% endfor %}
+Total fees: {{ fees_total }}
+
+DATES
+First payment: {{ first_payment_date }}
+Maturity: {{ maturity_date }}

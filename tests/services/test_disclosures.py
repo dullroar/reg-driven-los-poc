@@ -1,0 +1,217 @@
+"""Disclosure services: each one builds the data, sends the notice and records the event that a deadline waits for."""
+
+from datetime import date, datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+import pytest
+
+import los.rules.ar12_territory  # noqa: F401 - register AR-12 for the territory notice
+from los.clock import INSTITUTION_ZONE
+from los.errors import ControlError, FactError
+from los.rules.engine import run_rules
+from los.services import disclosures
+from los.workflow.events import events_of
+
+APP = "APP1"
+CR = "CR1"
+USER = "u1"
+METHOD = "us_mail"
+
+
+def put(rt, entity, entity_id, attribute, value):
+    source = (
+        "system_derived" if attribute in {"eir", "apr", "origination_charge_for_eir", "escrow_required"} else "seed"
+    )
+    rt.store.set(entity, entity_id, attribute, value, source=source, collected_by=USER, change_reason="test change")
+
+
+def key(rt, table, row_id, **columns):
+    now = rt.clock.now().isoformat()
+    names = ", ".join(["id", *columns, "created_at", "created_by"])
+    marks = ", ".join("?" * (len(columns) + 3))
+    rt.conn.execute(
+        f"INSERT INTO {table} ({names}) VALUES ({marks})",  # noqa: S608 - fixed test names
+        (row_id, *columns.values(), now, USER),
+    )
+
+
+def at(year, month, day):
+    return datetime(year, month, day, 10, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE))
+
+
+@pytest.fixture
+def app_rt(rt):
+    """An application with two primary applicants, one credit request, pricing, a collateral and a flood record."""
+    key(rt, "application", APP)
+    for party, link in (("P1", "AP1"), ("P2", "AP2"), ("P3", "AP3")):
+        key(rt, "party", party)
+        key(rt, "application_party", link, application_id=APP, party_id=party)
+        put(rt, "party", party, "legal_name", f"Sample Party {party}")
+    put(rt, "application_party", "AP1", "liability", "primary")
+    put(rt, "application_party", "AP2", "liability", "primary")
+    put(rt, "application_party", "AP3", "liability", "secondary")
+    key(rt, "credit_request", CR, application_id=APP)
+    put(rt, "credit_request", CR, "product_id", "term_real_estate")
+    put(rt, "credit_request", CR, "credit_form", "closed_end")
+    put(rt, "credit_request", CR, "requested_amount", Decimal("400000.00"))
+    put(rt, "credit_request", CR, "term_months", 240)
+    put(rt, "credit_request", CR, "payment_frequency", "monthly")
+    put(rt, "credit_request", CR, "first_payment_date", date(2027, 5, 1))
+    put(rt, "credit_request", CR, "maturity_date", date(2047, 4, 1))
+    put(rt, "credit_request", CR, "prepayment_terms", "No penalty after the first year.")
+    key(rt, "pricing_terms", "PT1", credit_request_id=CR)
+    put(rt, "pricing_terms", "PT1", "rate_type", "fixed")
+    put(rt, "pricing_terms", "PT1", "note_rate", Decimal("7.250"))
+    put(rt, "pricing_terms", "PT1", "eir", Decimal("7.612"))
+    put(rt, "pricing_terms", "PT1", "apr", Decimal("7.500"))
+    put(rt, "pricing_terms", "PT1", "rate_set_date", date(2027, 2, 20))
+    key(rt, "collateral", "COL1")
+    put(rt, "collateral", "COL1", "state", "ST")
+    put(rt, "collateral", "COL1", "county_fips", "00001")
+    put(rt, "collateral", "COL1", "address", {"line": "100 Example Road", "city": "Sampletown"})
+    key(rt, "collateral_link", "CL1", credit_request_id=CR, collateral_id="COL1")
+    key(rt, "flood_determination", "FD1", collateral_id="COL1")
+    put(rt, "flood_determination", "FD1", "in_sfha", "Y")
+    put(rt, "flood_determination", "FD1", "community_participates", "Y")
+    put(rt, "flood_determination", "FD1", "flood_zone", "ae")
+    put(rt, "flood_determination", "FD1", "escrow_required", True)
+    return rt
+
+
+def communications(rt, notice_id):
+    rows = rt.conn.execute(
+        "SELECT recipient_party_id, is_copy, received_at FROM communication WHERE template_id = ? ORDER BY rowid",
+        (notice_id,),
+    )
+    return [tuple(row) for row in rows.fetchall()]
+
+
+def test_the_designated_recipient_comes_first_then_the_other_primary_applicants(app_rt):
+    assert disclosures.recipients_of(app_rt, APP) == ["P1", "P2"]
+    put(app_rt, "application", APP, "notice_recipient_party_id", "P2")
+    assert disclosures.recipients_of(app_rt, APP) == ["P2", "P1"]
+
+
+def test_an_application_with_no_party_has_no_recipient(rt):
+    key(rt, "application", APP)
+    with pytest.raises(FactError):
+        disclosures.recipients_of(rt, APP)
+
+
+@pytest.mark.spec("N-03")
+def test_the_appraisal_rights_notice_records_the_event_that_dl13_waits_for(app_rt):
+    ids = disclosures.send_appraisal_rights_notice(app_rt, APP, by=USER, method=METHOD)
+    assert len(ids) == 2
+    assert communications(app_rt, "N-03") == [("P1", 0, None), ("P2", 1, None)]
+    assert len(events_of(app_rt, APP, "notice_sent:N-03")) == 1
+    assert len(events_of(app_rt, APP, "appraisal_notice_sent")) == 1
+
+
+@pytest.mark.spec("N-08")
+def test_the_loan_estimate_records_ev05_and_its_receipt(app_rt):
+    disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))
+    assert len(events_of(app_rt, APP, "EV-05")) == 1
+    disclosures.record_loan_estimate_receipt(app_rt, APP, at(2027, 3, 4), by=USER)
+    assert communications(app_rt, "N-08-LE")[0][2] is not None
+    assert len(events_of(app_rt, APP, "notice_received:N-08-LE")) == 1
+    with pytest.raises(FactError, match="waits for a receipt"):
+        disclosures.record_loan_estimate_receipt(app_rt, APP, at(2027, 3, 5), by=USER)
+
+
+@pytest.mark.spec("N-08")
+def test_the_closing_disclosure_receipt_records_ev14(app_rt):
+    disclosures.send_closing_disclosure(app_rt, APP, by=USER, method=METHOD)
+    assert len(events_of(app_rt, APP, "notice_sent:N-08-CD")) == 1
+    disclosures.record_closing_disclosure_receipt(app_rt, APP, at(2027, 3, 3), by=USER)
+    (event,) = events_of(app_rt, APP, "EV-14")
+    assert event.payload["received_at"].startswith("2027-03-03")
+
+
+@pytest.mark.spec("N-04")
+def test_the_fca_disclosure_records_its_send_event(app_rt):
+    disclosures.send_fca_disclosure(app_rt, APP, by=USER, method=METHOD)
+    assert len(events_of(app_rt, APP, "notice_sent:N-04")) == 1
+
+
+@pytest.mark.spec("N-05")
+def test_the_rate_review_notice_needs_differential_rates(app_rt):
+    disclosures.send_rate_review_notice(app_rt, APP, by=USER, method=METHOD)
+    assert len(events_of(app_rt, APP, "notice_sent:N-05")) == 1
+    app_rt.conn.execute("UPDATE parameter SET value = 'false' WHERE parameter = 'offers_differential_rates'")
+    with pytest.raises(ControlError):
+        disclosures.send_rate_review_notice(app_rt, APP, by=USER, method=METHOD)
+
+
+@pytest.mark.spec("N-06", "N-07")
+def test_the_flood_notices_and_the_receipt_that_dl27_waits_for(app_rt):
+    disclosures.send_flood_notice(app_rt, APP, by=USER, method=METHOD)
+    disclosures.send_flood_escrow_notice(app_rt, APP, by=USER, method=METHOD)
+    assert len(events_of(app_rt, APP, "notice_sent:N-07")) == 1
+    disclosures.record_flood_notice_receipt(app_rt, APP, at(2027, 3, 8), by=USER)
+    assert len(events_of(app_rt, APP, "notice_received:N-06")) == 1
+
+
+@pytest.mark.spec("N-07")
+def test_the_escrow_notice_needs_the_escrow_flag(app_rt):
+    put(app_rt, "flood_determination", "FD1", "escrow_required", False)
+    with pytest.raises(ControlError):
+        disclosures.send_flood_escrow_notice(app_rt, APP, by=USER, method=METHOD)
+    assert communications(app_rt, "N-07") == []
+
+
+@pytest.mark.spec("N-11")
+def test_the_territory_notice_records_the_fact_that_ar12_reads(app_rt):
+    put(app_rt, "application", APP, "notice_recipient_party_id", "P1")
+    key(app_rt, "address", "OP1", party_id="P1")
+    put(app_rt, "address", "OP1", "address_type", "headquarters")
+    put(app_rt, "address", "OP1", "county_fips", "00002")
+    run_rules(app_rt, APP)
+    with pytest.raises(ControlError, match="institution"):
+        disclosures.send_territory_notice(app_rt, APP, by=USER, method=METHOD)
+    assert not communications(app_rt, "N-11")
+    assert app_rt.store.get("application", APP, "territory_notice_sent_on") is None
+    for i in (1, 2):
+        key(app_rt, "party", f"L{i}")
+        key(app_rt, "application_party", f"PL{i}", application_id=APP, party_id=f"L{i}")
+        put(app_rt, "party", f"L{i}", "party_kind", "legal_entity")
+        put(app_rt, "application_party", f"PL{i}", "role", "territory_notice_institution")
+    disclosures.send_territory_notice(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 2))
+    assert [row[0] for row in communications(app_rt, "N-11")] == ["L1", "L2"]
+    assert app_rt.store.get("application", APP, "territory_notice_sent_on").value == date(2027, 3, 2)
+    assert len(events_of(app_rt, APP, "notice_sent:N-11")) == 1
+
+
+@pytest.mark.spec("CAL-2")
+def test_mailed_cd_receipt_uses_three_precise_business_days(app_rt):
+    disclosures.send_closing_disclosure(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 9))
+    with pytest.raises(FactError, match="2027-03-12"):
+        disclosures.record_closing_disclosure_receipt(app_rt, APP, at(2027, 3, 10), by=USER, basis="presumed")
+    assert not events_of(app_rt, APP, "EV-14")
+    disclosures.record_closing_disclosure_receipt(app_rt, APP, at(2027, 3, 12), by=USER, basis="presumed")
+    assert len(events_of(app_rt, APP, "EV-14")) == 1
+
+
+@pytest.mark.spec("N-10", "MI-1")
+def test_monitoring_information_is_requested_only_when_should_request_is_true(app_rt):
+    with pytest.raises(ControlError, match="not yet decided"):
+        disclosures.request_monitoring_information(app_rt, APP, by=USER, method=METHOD)
+    assert communications(app_rt, "N-10") == []
+    for rule, details in (("AR-07", '{"monitoring_information_required": true}'), ("AR-08", "{}")):
+        app_rt.conn.execute(
+            "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details,"
+            " evaluated_at) VALUES (?, '1', 'credit_request', ?, 'applies', ?, ?)",
+            (rule, CR, details, app_rt.clock.now().isoformat()),
+        )
+    disclosures.request_monitoring_information(app_rt, APP, by=USER, method=METHOD)
+    assert len(events_of(app_rt, APP, "notice_sent:N-10")) == 1
+
+
+@pytest.mark.spec("065")
+def test_a_valuation_copy_records_the_event_that_dl14_waits_for(app_rt):
+    key(app_rt, "valuation", "VAL1", collateral_id="COL1")
+    event = disclosures.deliver_valuation_copy(app_rt, APP, "VAL1", by=USER, method=METHOD)
+    assert event.event_type == "appraisal_copy_delivered"
+    assert event.payload["valuation_id"] == "VAL1"
+    with pytest.raises(FactError):
+        disclosures.deliver_valuation_copy(app_rt, APP, "other", by=USER, method=METHOD)

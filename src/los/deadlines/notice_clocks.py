@@ -1,0 +1,300 @@
+"""The deadlines of notices, appraisal copies, credit review and the HMDA register (specification 7.2).
+
+Most rows are data in `data/reference/deadline_rules/c05-deadlines-notice-clocks.csv`. This module holds the rows
+that a day count cannot say, the internal warnings (DL-R1) and the test of a review request (DL-19).
+
+Import this module to register its functions, its event types and its handlers. The engine does not import it.
+The warnings (DL-R1) run when `warnings(rt, application_id)` is called. `install_warning_handler()` makes them
+run after `sync` on every event; the start-up code calls it once.
+"""
+
+from __future__ import annotations
+
+import calendar
+from datetime import date, timedelta
+
+from los.calendars import CD, DEADLINE, WAITING, add_days, reg_b_business_days
+from los.db.connection import transaction
+from los.deadlines.engine import Computed, DeadlineRule, deadline, event_day, load_rules, parse_day
+from los.runtime import Runtime
+from los.spec import implements
+from los.workflow.events import Event, events_of, on_event, register_event_type
+
+NOTICE_DELIVERED = "EV-11"
+APPRAISAL_COPY_DELIVERED = "appraisal_copy_delivered"
+APPRAISAL_COPY_WAIVER = "appraisal_copy_waiver"
+COMMITTEE_MEETING = "committee_meeting_scheduled"
+REQUEST_WINDOW_DAYS = 60
+REVIEW_REQUEST_DAYS = 30
+REASONS_DAYS = 30
+APPRAISAL_COPY_WAIT = 3
+COMMITTEE_NOTICE_DAYS = 15
+COMMITTEE_DECISION_DAYS = 30
+REGISTER_DAYS = 30
+WARNING_LEAD_PARAMETER = "deadline_warning_lead_days"
+WARNING_NOTE = "internal warning, not the legal deadline"
+NOTICE_CAP_RULES = ("DL-08", "DL-08 regime b", "DL-12")
+
+for _name, _definition in (
+    ("notice_of_incompleteness_sent", "Written notice of incompleteness sent to the applicant"),
+    ("notice_sent:N-02", "Notice N-02 (incompleteness) sent"),
+    ("counteroffer_notified", "Counteroffer notified to the applicant"),
+    ("counteroffer_accepted", "Applicant accepted or used the counteroffer"),
+    ("statement_of_reasons_requested", "Applicant asked for the statement of reasons"),
+    ("appraisal_notice_sent", "Notice of the right to receive appraisal copies sent"),
+    (APPRAISAL_COPY_DELIVERED, "Copy of an appraisal or written valuation delivered to the applicant"),
+    (APPRAISAL_COPY_WAIVER, "Applicant waived the timing of the appraisal copy"),
+    ("will_not_consummate", "Determination that consummation will not occur"),
+    (COMMITTEE_MEETING, "Credit review committee meeting set; the payload `meeting_date` holds the date"),
+    ("committee_notice_sent", "Applicant told when the committee will meet"),
+    ("committee_decision_made", "Committee decision made"),
+    ("independent_evaluation_requested", "Applicant asked for an independent collateral evaluation"),
+    ("evaluator_list_provided", "List of three approved independent evaluators given to the applicant"),
+    ("evaluator_engaged", "Applicant engaged an independent evaluator"),
+    ("reporting_year_ended", "The HMDA reporting year ended"),
+):
+    register_event_type(_name, _definition)
+
+
+@deadline("DL-11")
+@implements("DL-11")
+def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """30 CD after the request, when the request comes within 60 CD after the notification."""
+    requested = event_day(trigger)
+    notices = [e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.occurred_at <= trigger.occurred_at]
+    sends = [e for e in notices if not e.payload.get("received_at")]
+    if not notices:
+        return None
+    notified = event_day(sends[-1]) if sends else _receipt_day(notices[-1])
+    if not notified <= requested <= add_days(notified, REQUEST_WINDOW_DAYS, CD, rt.calendars):
+        return None
+    return Computed(add_days(requested, REASONS_DAYS, CD, rt.calendars), "statement of reasons due")
+
+
+def _has_waiver(rt: Runtime, application_id: str) -> bool:
+    return bool(events_of(rt, application_id, APPRAISAL_COPY_WAIVER))
+
+
+@deadline("DL-14")
+@implements("DL-14")
+def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """The copy is due promptly on completion: the completion date. No consummation date is known here."""
+    return Computed(event_day(trigger), "appraisal copy due promptly")
+
+
+@deadline("DL-14 waiting")
+@implements("DL-14")
+def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Consummation not before 3 REG-B business days after the copy is delivered, unless DL-14a is on file."""
+    if _has_waiver(rt, application_id):
+        return None
+    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+    return Computed(due, "DL-14 waiting")
+
+
+@deadline("DL-15")
+@implements("DL-15")
+def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """3 REG-B business days after EV-03. No row exists before the first AR-05 determination.
+
+    The row has `days_after` in the CSV, so the engine gives the same date when this function is not loaded.
+    See the issue file: the engine reading (no determination counts as applies) would give every loan a row.
+    """
+    known = rt.conn.execute(
+        "SELECT 1 FROM determination WHERE rule_id = 'AR-05' AND superseded_at IS NULL AND subject_id IN"
+        " (SELECT ? UNION SELECT id FROM credit_request WHERE application_id = ?) LIMIT 1",
+        (application_id, application_id),
+    ).fetchone()
+    if known is None:
+        return None
+    return Computed(reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, DEADLINE, rt.calendars))
+
+
+@deadline("DL-16")
+@implements("DL-16")
+def hpml_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """The HPML copy is due promptly on completion: the completion date."""
+    return Computed(event_day(trigger), "HPML appraisal copy due promptly")
+
+
+@deadline("DL-16 waiting")
+@implements("DL-16")
+def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """Consummation not before 3 REG-B business days after the HPML copy is delivered. No waiver counts."""
+    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+    return Computed(due, "DL-16 waiting")
+
+
+@on_event(APPRAISAL_COPY_WAIVER)
+def _waiver_on_file(rt: Runtime, event: Event) -> None:
+    """A waiver (DL-14a) closes the open DL-14 waiting rows."""
+    with transaction(rt.conn):
+        rt.conn.execute(
+            "UPDATE deadline SET status = 'waived' WHERE application_id = ? AND deadline_rule_id = 'DL-14 waiting'"
+            " AND status = 'open' AND class = 'M'",
+            (event.application_id,),
+        )
+
+
+@deadline("DL-18")
+@implements("DL-18")
+def decision_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """Prompt notice: the parameter in days, and never later than the DL-08 or DL-12 date (the earlier)."""
+    start = event_day(trigger)
+    found = rt.params.get("prompt_decision_notice_days", start)
+    count = int(found[0]) if found is not None else 30
+    due = add_days(start, count, CD, rt.calendars)
+    marks = ",".join("?" for _ in NOTICE_CAP_RULES)
+    rows = rt.conn.execute(
+        f"SELECT due_at FROM deadline WHERE application_id = ? AND class = 'M' AND due_at IS NOT NULL"
+        f" AND status IN ('open', 'met', 'missed') AND deadline_rule_id IN ({marks})",
+        (application_id, *NOTICE_CAP_RULES),
+    ).fetchall()
+    for row in rows:
+        due = min(due, date.fromisoformat(row["due_at"]))
+    return Computed(due, "FCA notice of decision")
+
+
+def _receipt_day(event: Event) -> date:
+    return parse_day(event.payload.get("received_at")) or event_day(event)
+
+
+def review_window_end(rt: Runtime, event: Event) -> date:
+    return add_days(_receipt_day(event), REVIEW_REQUEST_DAYS, CD, rt.calendars)
+
+
+@deadline("DL-19")
+@implements("DL-19")
+def review_request_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """30 CD after the applicant receives the notice. A send is not evidence of receipt."""
+    if not trigger.payload.get("received_at"):
+        return None  # f03-review-deadlines-review-receipt
+    return Computed(review_window_end(rt, trigger), "request for review window")
+
+
+def latest_review_receipt(rt: Runtime, application_id: str) -> Event | None:
+    """Return the latest EV-11 with evidence of receipt."""
+    return max(
+        (e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.payload.get("received_at")),
+        key=lambda e: (_receipt_day(e), e.event_id),
+        default=None,
+    )
+
+
+@implements("DL-19")
+def review_request_is_timely(rt: Runtime, application_id: str, received_on: date) -> bool:
+    """True when a review request that arrives on `received_on` is inside the window of the last notice."""
+    notice = latest_review_receipt(rt, application_id)
+    if notice is None:
+        return False
+    return _receipt_day(notice) <= received_on <= review_window_end(rt, notice)
+
+
+def _meeting_date(trigger: Event) -> date | None:
+    return parse_day(trigger.payload.get("meeting_date"))
+
+
+@deadline("DL-20")
+@implements("DL-20")
+def committee_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """At least 15 CD before the meeting: the meeting date minus 15 days."""
+    meeting = _meeting_date(trigger)
+    if meeting is None:
+        return None
+    return Computed(meeting - timedelta(days=COMMITTEE_NOTICE_DAYS), "committee meeting notice")
+
+
+@deadline("DL-21")
+@implements("DL-21")
+def committee_decision_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """30 CD after the meeting."""
+    meeting = _meeting_date(trigger)
+    if meeting is None:
+        return None
+    return Computed(add_days(meeting, COMMITTEE_DECISION_DAYS, CD, rt.calendars), "committee decision")
+
+
+@deadline("DL-31")
+@implements("DL-31")
+def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """30 CD after the end of the calendar quarter of the final action."""
+    action = event_day(trigger)
+    month = (action.month - 1) // 3 * 3 + 3
+    quarter_end = date(action.year, month, calendar.monthrange(action.year, month)[1])
+    return Computed(add_days(quarter_end, REGISTER_DAYS, CD, rt.calendars), "register row")
+
+
+@deadline("DL-32")
+@implements("DL-32")
+def annual_register_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """March 1 of the year after the reporting year."""
+    return Computed(date(event_day(trigger).year + 1, 3, 1), "annual register submission")
+
+
+@implements("DL-R1")
+def warnings(rt: Runtime, application_id: str) -> None:
+    """Add a class O row for each open class M row that has a date. It records no event.
+
+    The O row is due at the M date minus `deadline_warning_lead_days` (calendar days). A `not_before` row is
+    not a deadline and gets no warning. When the M row is no longer open, its O row becomes `not_applicable`.
+    """
+    waiting = {r.spec_id for r in load_rules(rt.reference_dir) if r.method == "not_before"}
+    now = rt.clock.now()
+    found = rt.params.get(WARNING_LEAD_PARAMETER, now.date())
+    lead = int(found[0]) if found is not None else 0
+    with transaction(rt.conn):
+        for row in rt.conn.execute(
+            "SELECT * FROM deadline WHERE application_id = ? AND class = 'M' AND due_at IS NOT NULL"
+            " ORDER BY deadline_id",
+            (application_id,),
+        ).fetchall():
+            if row["deadline_rule_id"] in waiting:
+                continue
+            warn_on = date.fromisoformat(row["due_at"]) - timedelta(days=lead)
+            existing = rt.conn.execute(
+                "SELECT deadline_id, status, due_at FROM deadline WHERE application_id = ? AND deadline_rule_id = ?"
+                " AND trigger_event_id = ? AND class = 'O'",
+                (application_id, row["deadline_rule_id"], row["trigger_event_id"]),
+            ).fetchone()
+            if existing is not None:
+                if row["status"] == "open" and (
+                    existing["status"] == "not_applicable" or existing["due_at"] != warn_on.isoformat()
+                ):
+                    rt.conn.execute(
+                        "UPDATE deadline SET due_at = ?, status = 'open' WHERE deadline_id = ?",
+                        (warn_on.isoformat(), existing["deadline_id"]),
+                    )
+                elif row["status"] != "open" and existing["status"] == "open":
+                    rt.conn.execute(
+                        "UPDATE deadline SET status = 'not_applicable' WHERE deadline_id = ?",
+                        (existing["deadline_id"],),
+                    )
+                continue
+            if row["status"] != "open":
+                continue
+            rt.conn.execute(
+                "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
+                " satisfied_by_event_id, class, note, created_at) VALUES (?,?,?,?,?,'open',NULL,'O',?,?)",
+                (
+                    application_id,
+                    row["deadline_rule_id"],
+                    row["trigger_event_id"],
+                    row["subject_id"],
+                    warn_on.isoformat(),
+                    WARNING_NOTE,
+                    now.isoformat(),
+                ),
+            )
+
+
+def _warn_on_event(rt: Runtime, event: Event) -> None:
+    warnings(rt, event.application_id)
+
+
+def install_warning_handler() -> None:
+    """Run `warnings` after each event. Call it once at start-up, after `los.deadlines.engine` is imported.
+
+    The handler is not registered on import: a handler for every event would add class O rows to each test
+    that imports this module. The engine handler registered first, so `sync` runs before `warnings`.
+    """
+    on_event("*")(_warn_on_event)

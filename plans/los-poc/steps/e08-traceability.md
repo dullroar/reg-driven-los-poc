@@ -1,6 +1,6 @@
 ---
 id: e08-traceability
-status: pending
+status: done
 depends_on: [e07-controls]
 touches:
   - src/**
@@ -11,9 +11,9 @@ touches:
   - docs/spec/issues/e08-traceability-*.md
 lane: integration
 gate: python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T23:24:18Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Close the traceability: every specification ID has code and a test, or a recorded reason
@@ -47,7 +47,21 @@ evidence: ""
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check`. Result: pass (1700 tests). Date: 2026-12-04.
+
+Start state: all rule-like IDs were `done`. 47 requirements were `missing: code`.
+
+Markers added (each in code that carries out the requirement):
+
+- 040, 146: `_contributed_capital_pct` in `ar19_hvcre.py` (the contributed capital percent of the as-completed value).
+- 057: `send_loan_estimate`. 069: `send_closing_disclosure` and `record_closing_disclosure_receipt`. 066: `send_appraisal_rights_notice` (the spec says N-03 satisfies the HPML statement).
+- 073: `send_flood_notice` and `flood_notice_due_date`. 072, 074, 075: `condition_state` in `deadlines/conditions.py` (it tracks the stop events of DL-26, DL-28 and DL-17).
+- 070: `corrected_disclosure_wait` (DL-06). 078: `post_consummation_correction` (DL-07b; the refund part is DL-07a, in the engine data).
+- 159: AR-16 `flood` (the NFIP limit key and limit). 186: `payment_schedule`. 213: `build_batch` and `receive_batch` (IC-5). 214: `record_compensating_control`.
+
+Deferred (32 IDs, `docs/spec/deferred.csv`): 027, 028, 038, 041, 106 to 120 (except 108, 109, 112, 115), 132, 150, 181, 182, 189, 191 to 194, 209, 215, 216, 218, 221, 223 to 225. Three issue files (kind `gap`) in `docs/spec/issues/e08-traceability-*.md`.
+
+Note: `trace.py` does not read the `part_i` column of the deadline rule tables. A CSV marker for a requirement needs a `spec_id` column.
 
 ## Resume notes
 

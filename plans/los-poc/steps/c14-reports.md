@@ -1,6 +1,6 @@
 ---
 id: c14-reports
-status: pending
+status: done
 depends_on: [c11-monitoring, c12-gates-decision, c05-deadlines-notice-clocks]
 touches:
   - src/los/reports/*
@@ -10,9 +10,9 @@ touches:
   - docs/spec/issues/c14-reports-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require G-08 IC-4 IC-5 IC-6 080 104 105
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:21:48Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the HMDA register, the YBS report, the lineage query, the interface batch control and the board report
@@ -55,7 +55,18 @@ Regulatory reports are the end of the fact pattern: each value on a report must 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require G-08 IC-4 IC-5 IC-6 080 104 105`. Result: 1324 tests passed; the trace check printed `ok: 7 ID(s) have their markers`. Date: 2026-12-04.
+
+Decisions for later steps:
+
+- `los.reports.hmda`: `uli(lei, loan_id)`, `check_uli(value)`, `loan_id_for(credit_request_id)`, `quarter_bounds("2027Q1")`, `is_locked`, `final_actions(rt, quarter)`, `build_row(rt, credit_request_id, *, by, user_roles)` (raises `RestrictedError` without the role `compliance`), `validate_row(row) -> list[str]`, `build_quarter(rt, quarter, *, by, user_roles)` (stores `hmda_register_row`), `document_exclusion(rt, credit_request_id, reason, *, by)`.
+- `los.workflow.gates.g08`: gate `G-08` with `check(rt, "G-08", "", quarter="2027Q1")` (the application ID is not used) and `lock_quarter(rt, quarter, *, by)`. `gates/__init__.py` is unchanged, so the gate registers when `g08` is imported; `los.runtime.discover` does that.
+- `los.reports.ybs.ybs_report(rt, start, end)`: reads `origination_snapshot.content`. Shape in `docs/spec/issues/c14-reports-snapshot-shape.md`. c13 must write `determinations` (a list with the AR-14 entry and its `details`) and `term_sets.booked.amount`.
+- `49_reports.sql` also holds `CREATE TABLE IF NOT EXISTS origination_snapshot` with the columns of c13. It is a no-op after `48_closing.sql`.
+- `los.reports.lineage`: `lineage(rt, determination_id) -> Lineage` (`.determination`, `.facts`, `.parameters`, `.earlier`, `.all_facts()`), `lineage_of_report_value(rt, "hmda"|"ybs", key, field) -> ValueLineage`.
+- `los.reports.interfaces`: `build_batch`, `mark_sent`, `receive_batch(rt, batch_id, records, amount_field="amount")`, `export_booked_loans(rt) -> (Batch, csv_text)`, `to_csv`, `from_csv`.
+- `los.reports.board.overrides_and_exceptions(rt, start, end)`: items with `kind`, `date`, `subject`, `details`, oldest first.
+- Issues: `c14-reports-hmda-codes.md` (FIG codes **[U]**), `c14-reports-snapshot-shape.md`.
 
 ## Resume notes
 

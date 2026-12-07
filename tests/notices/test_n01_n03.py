@@ -1,0 +1,182 @@
+"""N-01 notice of action: content items, ranked reasons (N-R1), the AR-17 content and the receipt event (EV-11)."""
+
+import json
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from los.clock import INSTITUTION_ZONE
+from los.errors import ControlError, FactError
+from los.notices.render import notice_of_action_data, render
+from los.notices.send import record_receipt, send_notice
+from los.workflow.events import events_of
+
+APP = "APP1"
+DECISION = "DEC1"
+ADDRESS = "100 Example Road, Sampletown, ST 00000"
+
+
+def put(rt, entity, entity_id, attribute, value):
+    rt.store.set(entity, entity_id, attribute, value, source="seed", collected_by="u1", change_reason="test change")
+
+
+@pytest.fixture
+def app_rt(rt):
+    now = rt.clock.now().isoformat()
+    rt.conn.execute(
+        "INSERT INTO parameter (parameter, scope, value, type, unit, effective_from, mark, source, decision,"
+        " approved_by, approved_at) VALUES ('institution_address', 'institution', ?, 'Text', '', '2026-01-01', 'P',"
+        " 'test', '', 'u2', ?)",
+        (ADDRESS, now),
+    )
+    rt.conn.execute("INSERT INTO application (id, created_at, created_by) VALUES (?, ?, 'u1')", (APP, now))
+    rt.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (now,))
+    rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+        (APP, now),
+    )
+    rt.conn.execute(
+        "INSERT INTO credit_decision (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')",
+        (DECISION, APP, now),
+    )
+    put(rt, "credit_decision", DECISION, "decision", "deny")
+    put(
+        rt,
+        "credit_decision",
+        DECISION,
+        "adverse_reasons",
+        [{"rank": 2, "code": "credit_history"}, {"rank": 1, "code": "repayment_capacity"}],
+    )
+    set_ar17(rt, "not_required", {})
+    return rt
+
+
+def set_ar17(rt, outcome, details):
+    rt.conn.execute("UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-17'", (rt.clock.now().isoformat(),))
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-17', '1', 'application', ?, ?, ?, ?)",
+        (APP, outcome, json.dumps(details), rt.clock.now().isoformat()),
+    )
+
+
+def add_report(rt):
+    now = rt.clock.now().isoformat()
+    rt.conn.execute(
+        "INSERT INTO credit_report (id, party_id, created_at, created_by) VALUES ('R1', 'P1', ?, 'u1')", (now,)
+    )
+    rt.conn.execute(
+        "INSERT INTO credit_score (id, credit_report_id, created_at, created_by) VALUES ('S1', 'R1', ?, 'u1')", (now,)
+    )
+    put(rt, "credit_report", "R1", "cra_name", "Sample Credit Bureau")
+    put(rt, "credit_report", "R1", "cra_address", "1 Bureau Way, Sampletown")
+    put(rt, "credit_report", "R1", "cra_phone", "800-555-0100")
+    put(rt, "credit_score", "S1", "score", 640)
+    put(rt, "credit_score", "S1", "model_name", "Sample Model")
+    put(rt, "credit_score", "S1", "range_low", 300)
+    put(rt, "credit_score", "S1", "range_high", 850)
+    put(rt, "credit_score", "S1", "score_date", date(2027, 2, 15))
+    put(rt, "credit_score", "S1", "key_factors", ["High balances", "Short credit history"])
+    set_ar17(rt, "content_required", {"credit_report_ids": ["R1"], "score_disclosure_ids": ["S1"]})
+
+
+def text_of(rt):
+    return render("N-01", notice_of_action_data(rt, APP, DECISION)).text
+
+
+@pytest.mark.spec("N-01")
+def test_n01_has_every_required_content_item(app_rt):
+    text = text_of(app_rt)
+    assert "Your application for credit was denied." in text  # statement of action
+    assert "Demonstration Farm Credit, ACA" in text and ADDRESS in text  # creditor name and address
+    assert "Equal Credit Opportunity Act" in text  # the anti-discrimination notice
+    assert "Farm Credit Administration" in text  # the agency that administers it
+    assert "Repayment capacity" in text  # a principal reason
+    assert "may ask for a review" in text
+    assert "in writing" in text and "within 30 days after you receive this notice" in text
+    assert "independent evaluation of the collateral" in text
+    assert "Whom to contact" in text
+    assert "appear in person before the credit review committee" in text
+    assert "consumer report" not in text.lower()  # no report used: no AR-17 content
+
+
+@pytest.mark.spec("N-R1")
+def test_n01_reasons_print_in_rank_order(app_rt):
+    text = text_of(app_rt)
+    assert text.index("1. Repayment capacity") < text.index("2. Credit history")
+
+
+@pytest.mark.spec("N-R1")
+def test_n01_reasons_are_codes_only_and_free_text_is_not_read(app_rt):
+    put(
+        app_rt,
+        "credit_decision",
+        DECISION,
+        "adverse_reasons",
+        [{"rank": 1, "code": "credit_history", "text": "The applicant is rude"}],
+    )
+    assert "rude" not in text_of(app_rt)
+    put(app_rt, "credit_decision", DECISION, "adverse_reasons", [{"rank": 1, "code": "failed to score"}])
+    with pytest.raises(FactError):
+        notice_of_action_data(app_rt, APP, DECISION)
+
+
+@pytest.mark.spec("N-R1")
+def test_n01_an_adverse_decision_with_no_reason_is_refused(app_rt):
+    put(app_rt, "credit_decision", DECISION, "adverse_reasons", [])
+    with pytest.raises(FactError):
+        notice_of_action_data(app_rt, APP, DECISION)
+
+
+@pytest.mark.spec("N-R1")
+def test_n01_decision_of_another_application_is_refused(app_rt):
+    with pytest.raises(FactError):
+        notice_of_action_data(app_rt, "APP2", DECISION)
+
+
+@pytest.mark.spec("N-01")
+def test_n01_with_a_consumer_report_has_the_ar17_content(app_rt):
+    add_report(app_rt)
+    text = text_of(app_rt)
+    assert "Sample Credit Bureau, 1 Bureau Way, Sampletown, telephone 800-555-0100" in text  # agency
+    assert "The agency did not make this decision" in text
+    assert "free copy of your report" in text and "within 60 days" in text
+    assert "right to dispute" in text
+    assert "Credit score: 640" in text
+    assert "Score range: 300 to 850" in text
+    assert "Date of the score: 2027-02-15" in text
+    assert "Source of the score: Sample Credit Bureau" in text
+    assert "- High balances" in text and "- Short credit history" in text
+
+
+@pytest.mark.spec("N-01")
+def test_n01_waits_for_a_missing_ar17_determination(app_rt):
+    app_rt.conn.execute("UPDATE determination SET superseded_at = ?", (app_rt.clock.now().isoformat(),))
+    with pytest.raises(ControlError):
+        notice_of_action_data(app_rt, APP, DECISION)
+
+
+@pytest.mark.spec("N-01")
+def test_n01_needs_the_creditor_address(app_rt):
+    app_rt.conn.execute("DELETE FROM parameter WHERE parameter = 'institution_address'")
+    with pytest.raises(ControlError, match="institution_address"):
+        notice_of_action_data(app_rt, APP, DECISION)
+
+
+@pytest.mark.spec("N-01")
+def test_n01_send_records_ev11_and_receipt_records_ev11_with_received_at(app_rt):
+    data = notice_of_action_data(app_rt, APP, DECISION)
+    (communication_id,) = send_notice(
+        app_rt, APP, "N-01", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data
+    )
+    (sent,) = events_of(app_rt, APP, "EV-11")
+    assert "received_at" not in sent.payload
+    received = datetime(2027, 3, 4, 12, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    record_receipt(app_rt, communication_id, received, "actual", by="u1")
+    receipts = [e for e in events_of(app_rt, APP, "EV-11") if "received_at" in e.payload]
+    assert [e.payload["received_at"] for e in receipts] == [received.isoformat()]
+    assert receipts[0].occurred_at == received
+    (named,) = events_of(app_rt, APP, "notice_received:N-01")
+    assert named.payload["received_at"] == received.isoformat()

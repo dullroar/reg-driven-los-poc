@@ -1,0 +1,7 @@
+- AR-05 outcome texts are not known to this test. The tests give AR-05 as Result("hpml") or Result("not_hpml") with the details keys appraisal_required, principal_dwelling_collateral_id and second_appraisal_required. They assume that AR-13 reads only these details and the indeterminate outcome. If AR-05 fixes other key names, the helper hpml() and NO_HPML must change.
+- "Empty" exemption_basis is asserted as falsy, so None and "" both pass.
+- The real property list is assumed to be: farm_real_estate, dwelling_1_4, multifamily, commercial_real_estate, unimproved_land, and manufactured_home when attached. The type "other" is not tested because the step file does not say whether it is real estate.
+- Assumption on the more restrictive reading: a manufactured home with attached_to_real_property = Unknown gives indeterminate and names that fact (architecture section 9: only exemption flags take a default).
+- An absent AR-05 result counts as indeterminate (RuleContext.outcome), so it gives indeterminate for a dwelling_1_4.
+- The test "HPML overrides a claimed exemption" follows "the stricter rule wins". It does not assert exemption_basis, because the step file does not say whether the basis is kept.
+- Repayment sources with Unknown values in the business exemption are not tested. The step file says that both facts "must be known N", but it does not say whether Unknown gives no exemption or indeterminate. Proposal: Unknown gives indeterminate (DT-1).

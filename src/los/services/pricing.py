@@ -1,0 +1,297 @@
+"""Pricing: store the pricing terms, record the rate-set event and derive the APR, the APOR, the spread and the EIR.
+
+Specification Part II section 3.7, requirements 049 to 052 and 093. The derived values come from `los.calc`
+and have the source `system_derived`. The finance charge rules are simplified: see the issue
+`docs/spec/issues/c16-services-intake-finance-charge-simplified.md`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from decimal import Decimal
+from typing import Any
+
+from los.calc.apor import lookup_apor, rate_spread
+from los.calc.apr import amount_financed, apr
+from los.calc.cashflow import payment_schedule
+from los.calc.eir import effective_interest_rate
+from los.db.connection import transaction
+from los.errors import FactError
+from los.facts import Fact
+from los.rules import determinations
+from los.rules.engine import run_rules
+from los.runtime import Runtime
+from los.services.facts import application_of, create_row, record_facts
+from los.spec import implements
+from los.workflow.events import record_event
+
+OBSERVED = "staff_observed"
+DERIVED = "system_derived"
+DERIVED_STATUS = "derived"
+
+PAYMENTS_PER_YEAR = {"monthly": 12, "quarterly": 4, "semiannual": 2, "annual": 1}
+
+# {paid_to_category: (finance_charge, origination_charge_for_eir)}. A fee paid to the creditor for making the
+# loan is both. A fee paid to an affiliate is a finance charge but not an origination charge. A fee paid to a third
+# party is neither (an appraisal, a credit report, a title or a recording fee). A fee that the seller or the
+# lender pays is not a finance charge of the borrower.
+FEE_FLAGS: dict[str, tuple[bool, bool]] = {
+    "creditor": (True, True),
+    "affiliate": (True, False),
+    "third_party": (False, False),
+}
+BORROWER_PAYER = "applicant"
+
+
+def _principal(facts: Mapping[str, Fact]) -> Decimal | None:
+    for name in ("note_amount", "approved_amount", "requested_amount"):
+        if name in facts:
+            return Decimal(facts[name].value)
+    return None
+
+
+def _request_facts(rt: Runtime, credit_request_id: str) -> dict[str, Fact]:
+    return rt.store.current("credit_request", credit_request_id)
+
+
+def _terms_id(rt: Runtime, credit_request_id: str) -> str | None:
+    row = rt.conn.execute("SELECT id FROM pricing_terms WHERE credit_request_id = ?", (credit_request_id,)).fetchone()
+    return row[0] if row else None
+
+
+def _rows(rt: Runtime, entity: str, credit_request_id: str) -> list[str]:
+    sql = f"SELECT id FROM {entity} WHERE credit_request_id = ? ORDER BY id"
+    return [row[0] for row in rt.conn.execute(sql, (credit_request_id,)).fetchall()]
+
+
+def _applications(rt: Runtime, credit_request_id: str) -> list[str]:
+    found = application_of(rt, "credit_request", credit_request_id)
+    if not found:
+        raise FactError(f"The credit request '{credit_request_id}' does not exist.")
+    return found
+
+
+def add_fee(rt: Runtime, credit_request_id: str, facts: Mapping[str, Any], *, by: str, source: str = OBSERVED) -> str:
+    """Make a fee row and derive its two Bool flags. Return the fee ID."""
+    applications = _applications(rt, credit_request_id)
+    with transaction(rt.conn):
+        fee_id = create_row(rt, "fee", by=by, parents={"credit_request_id": credit_request_id})
+        record_facts(rt, "fee", fee_id, facts, by=by, source=source)
+        derive_fee_flags(rt, fee_id, by=by)
+        for application_id in applications:
+            run_rules(rt, application_id, by=by)
+    return fee_id
+
+
+def add_stock_purchase(
+    rt: Runtime, credit_request_id: str, facts: Mapping[str, Any], *, by: str, source: str = OBSERVED
+) -> str:
+    """Make a `stock_purchase` row (the borrower stock that the credit request requires). Return its ID."""
+    applications = _applications(rt, credit_request_id)
+    with transaction(rt.conn):
+        stock_id = create_row(rt, "stock_purchase", by=by, parents={"credit_request_id": credit_request_id})
+        record_facts(rt, "stock_purchase", stock_id, facts, by=by, source=source)
+        for application_id in applications:
+            run_rules(rt, application_id, by=by)
+    return stock_id
+
+
+@implements("049")
+def derive_fee_flags(rt: Runtime, fee_id: str, *, by: str = "system") -> list[Fact]:
+    """Derive `finance_charge` and `origination_charge_for_eir` of one fee from `FEE_FLAGS`.
+
+    A fee with no `paid_to_category` gets no flags. Return the facts that were stored.
+    """
+    facts = rt.store.current("fee", fee_id)
+    category = facts.get("paid_to_category")
+    if category is None or category.value not in FEE_FLAGS:
+        return []
+    finance, origination = FEE_FLAGS[category.value]
+    payer = facts.get("paid_by")
+    if payer is not None and payer.value != BORROWER_PAYER:
+        finance = origination = False
+    values = {"finance_charge": finance, "origination_charge_for_eir": origination}
+    return _store_derived(rt, "fee", fee_id, values, by=by)
+
+
+def _store_derived(rt: Runtime, entity: str, entity_id: str, values: Mapping[str, Any], *, by: str) -> list[Fact]:
+    return record_facts(
+        rt,
+        entity,
+        entity_id,
+        values,
+        by=by,
+        source=DERIVED,
+        verification_status=DERIVED_STATUS,
+        change_reason="Derived again from changed inputs.",
+    )
+
+
+@implements("049")
+def price(
+    rt: Runtime, credit_request_id: str, terms: Mapping[str, Any], *, by: str, change_reason: str | None = None
+) -> str:
+    """Store the pricing terms of a credit request, record EV-09 and derive the pricing values.
+
+    EV-09 is recorded when `rate_set_date` is set or changed. Return the ID of the `pricing_terms` row.
+    """
+    applications = _applications(rt, credit_request_id)
+    with transaction(rt.conn):
+        terms_id = _terms_id(rt, credit_request_id) or create_row(
+            rt, "pricing_terms", by=by, parents={"credit_request_id": credit_request_id}
+        )
+        before = rt.store.get("pricing_terms", terms_id, "rate_set_date")
+        record_facts(
+            rt,
+            "pricing_terms",
+            terms_id,
+            terms,
+            by=by,
+            source=OBSERVED,
+            change_reason=change_reason or "Pricing changed.",
+        )
+        after = rt.store.get("pricing_terms", terms_id, "rate_set_date")
+        if after is not None and (before is None or before.value != after.value):
+            for application_id in applications:
+                record_event(rt, application_id, "EV-09", by=by, payload={"rate_set_date": after.value.isoformat()})
+        for application_id in applications:
+            run_rules(rt, application_id, by=by)
+        derive_pricing(rt, credit_request_id, by=by)
+    return terms_id
+
+
+def _outcome(rt: Runtime, rule_id: str, credit_request_id: str) -> str | None:
+    return determinations.effective_outcome(rt.conn, rule_id, credit_request_id)
+
+
+@implements("049", "050", "051", "052", "093")
+def derive_pricing(rt: Runtime, credit_request_id: str, *, by: str = "system") -> list[Fact]:
+    """Derive the pricing values that the rules ask for. Return the facts that were stored.
+
+    AR-03 `covered`: `apr`, and with a rate-set date and an APOR table: `apor`, `apor_table_date`,
+    `apor_term_used` and `rate_spread`. AR-09 `required`: `eir`. An input that is absent means that the value
+    is not derived yet; the function stores nothing for it. A schedule that the calculation cannot handle
+    raises `FactError`.
+    """
+    terms_id = _terms_id(rt, credit_request_id)
+    if terms_id is None:
+        return []
+    request = _request_facts(rt, credit_request_id)
+    terms = rt.store.current("pricing_terms", terms_id)
+    principal = _principal(request)
+    if principal is None or "note_rate" not in terms or "term_months" not in request:
+        return []
+    for fee_id in _rows(rt, "fee", credit_request_id):
+        derive_fee_flags(rt, fee_id, by=by)
+    per_year = (
+        PAYMENTS_PER_YEAR.get(str(request["payment_frequency"].value), 12) if "payment_frequency" in request else 12
+    )
+    amortization = request["amortization_months"].value if "amortization_months" in request else None
+    try:
+        payments = payment_schedule(
+            principal, Decimal(terms["note_rate"].value), int(request["term_months"].value), amortization, per_year
+        )
+    except ValueError as error:
+        raise FactError(f"credit_request.term_months: {error}") from None
+    stored: list[Fact] = []
+    if _outcome(rt, "AR-03", credit_request_id) == "covered":
+        stored += _derive_apr(rt, credit_request_id, terms_id, principal, payments, per_year, by)
+        stored += _derive_apor(rt, credit_request_id, terms_id, terms, request, by)
+    if _outcome(rt, "AR-09", credit_request_id) == "required":
+        stored += _derive_eir(rt, credit_request_id, terms_id, principal, payments, per_year, by)
+    return stored
+
+
+def _fee_total(rt: Runtime, credit_request_id: str, flag: str) -> Decimal:
+    total = Decimal(0)
+    for fee_id in _rows(rt, "fee", credit_request_id):
+        facts = rt.store.current("fee", fee_id)
+        if flag in facts and facts[flag].value is True and "amount" in facts:
+            total += Decimal(facts["amount"].value)
+    return total
+
+
+def _derive_apr(
+    rt: Runtime,
+    credit_request_id: str,
+    terms_id: str,
+    principal: Decimal,
+    payments: list[Decimal],
+    per_year: int,
+    by: str,
+) -> list[Fact]:
+    prepaid = _fee_total(rt, credit_request_id, "finance_charge")
+    try:
+        value = apr(amount_financed(principal, prepaid), payments, per_year)
+    except ValueError as error:
+        raise FactError(f"pricing_terms.apr: {error}") from None
+    return _store_derived(rt, "pricing_terms", terms_id, {"apr": value}, by=by)
+
+
+def _derive_apor(
+    rt: Runtime,
+    credit_request_id: str,
+    terms_id: str,
+    terms: Mapping[str, Fact],
+    request: Mapping[str, Fact],
+    by: str,
+) -> list[Fact]:
+    if (
+        "rate_set_date" not in terms
+        or "rate_type" not in terms
+        or "apr" not in rt.store.current("pricing_terms", terms_id)
+    ):
+        return []
+    rate_set = terms["rate_set_date"].value
+    rate_type = "fixed" if terms["rate_type"].value == "fixed" else "adjustable"
+    years = _closest_term(rt, rate_type, rate_set, int(request["term_months"].value))
+    if years is None:
+        return []
+    found = lookup_apor(rt.conn, rate_type, years, rate_set)
+    if found is None:
+        return []
+    apor_value, table_date = found
+    apr_value = Decimal(rt.store.current("pricing_terms", terms_id)["apr"].value)
+    values = {
+        "apor": apor_value,
+        "apor_table_date": table_date,
+        "apor_term_used": years,
+        "rate_spread": rate_spread(apr_value, apor_value),
+    }
+    return _store_derived(rt, "pricing_terms", terms_id, values, by=by)
+
+
+def _closest_term(rt: Runtime, rate_type: str, rate_set: Any, term_months: int) -> int | None:
+    """Return the nearest table term in years. Only an exact tie goes to the longer term."""
+    rows = rt.conn.execute(
+        "SELECT DISTINCT term_years FROM apor WHERE rate_type = ? AND table_date <= ?",
+        (rate_type, rate_set.isoformat()),
+    ).fetchall()
+    terms = [row[0] for row in rows]
+    if not terms:
+        return None
+    return min(terms, key=lambda t: (abs(12 * t - term_months), -t))
+
+
+def _derive_eir(
+    rt: Runtime,
+    credit_request_id: str,
+    terms_id: str,
+    principal: Decimal,
+    payments: list[Decimal],
+    per_year: int,
+    by: str,
+) -> list[Fact]:
+    stock = Decimal(0)
+    for stock_id in _rows(rt, "stock_purchase", credit_request_id):
+        facts = rt.store.current("stock_purchase", stock_id)
+        if "amount" in facts:
+            stock += Decimal(facts["amount"].value)
+            # The EIR counts this stock, so the notice N-04 must show it as included.
+            _store_derived(rt, "stock_purchase", stock_id, {"included_in_eir": True}, by=by)
+    origination = _fee_total(rt, credit_request_id, "origination_charge_for_eir")
+    try:
+        value = effective_interest_rate(principal, payments, stock, origination, payments_per_year=per_year)
+    except ValueError as error:
+        raise FactError(f"pricing_terms.eir: {error}") from None
+    return _store_derived(rt, "pricing_terms", terms_id, {"eir": value}, by=by)

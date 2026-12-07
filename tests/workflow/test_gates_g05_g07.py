@@ -1,0 +1,378 @@
+"""The gates G-05 to G-07: each condition of the specification gives one blocker code."""
+
+import json
+from datetime import date
+
+import pytest
+
+from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
+from los.workflow import closing  # noqa: F401  (registers G-05 to G-07)
+from los.workflow.events import record_event
+from los.workflow.gates import GATES, check
+from los.workflow.terms import record_terms
+
+APP = "APP1"
+REQUEST = "CR1"
+LINK = "CL1"
+COLLATERAL = "COL1"
+LOAN = "LN1"
+DISBURSEMENT = "DB1"
+TERMS = {
+    "amount": "400000.00",
+    "rate": "5.250",
+    "maturity_date": "2037-03-01",
+    "first_payment_date": "2027-04-01",
+    "accrual_basis": "actual_365",
+    "payment_frequency": "monthly",
+    "payment_amount": "2500.00",
+}
+
+
+def _row(rt, table, row_id, **parents):
+    names = ["id", *parents, "created_at", "created_by"]
+    values = [row_id, *parents.values(), rt.clock.now().isoformat(), "setup"]
+    rt.conn.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})", values)
+
+
+def _fact(rt, entity, entity_id, attribute, value, by="setup", source="applicant_stated"):
+    rt.store.set(entity, entity_id, attribute, value, source=source, collected_by=by, change_reason="test")
+
+
+def _determine(rt, rule_id, subject_id, outcome, **details):
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = 'x' WHERE rule_id = ? AND subject_id = ?", (rule_id, subject_id)
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, missing_facts,"
+        " facts_read, params_read, outcomes_read, rationale, cites, evaluated_at)"
+        " VALUES (?, '1', 'x', ?, ?, ?, '[]', '{}', '{}', '{}', '', '[]', ?)",
+        (rule_id, subject_id, outcome, json.dumps(details), rt.clock.now().isoformat()),
+    )
+
+
+def _codes(result):
+    return sorted(b.code for b in result.blockers)
+
+
+@pytest.fixture
+def grt(rt):
+    """An approved application with one request that passes G-05; a loan and a disbursement that pass G-06."""
+    _row(rt, "party", "P1")
+    _row(rt, "application", APP)
+    _row(rt, "application_party", "AP1", application_id=APP, party_id="P1")
+    _row(rt, "credit_request", REQUEST, application_id=APP)
+    _row(rt, "collateral", COLLATERAL)
+    _row(rt, "collateral_link", LINK, credit_request_id=REQUEST, collateral_id=COLLATERAL)
+    _fact(rt, "application_party", "AP1", "role", "applicant")
+    _fact(rt, "party", "P1", "entity_type", "sole_proprietorship")
+    _fact(rt, "collateral", COLLATERAL, "has_structure", "N")
+    _fact(rt, "collateral_link", LINK, "lien_position_confirmed", True)
+    _fact(rt, "application", APP, "status", "approved", source="system_derived")
+    _determine(rt, "AR-04", REQUEST, "not_covered")
+    _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
+    _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
+    _determine(rt, "AR-09", REQUEST, "not_required")
+    _determine(rt, "AR-16", LINK, "no_structure")
+    _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
+    record_event(rt, APP, "determinations_changed", by="setup")
+    record_event(rt, APP, "notice_sent:N-05", by="setup")
+    record_terms(rt, REQUEST, "approved", TERMS, by="u-appr")
+    record_terms(rt, REQUEST, "executed", TERMS, by="u-closer")
+    _row(rt, "loan", LOAN, credit_request_id=REQUEST)
+    _row(rt, "disbursement", DISBURSEMENT, loan_id=LOAN)
+    _fact(rt, "disbursement", DISBURSEMENT, "payee", "Ada Farm LLC", by="u-clerk")
+    _fact(rt, "disbursement", DISBURSEMENT, "payee_verification", "call-back", by="u-auth")
+    _fact(rt, "disbursement", DISBURSEMENT, "authorized_by", "u-auth", by="u-auth")
+    return rt
+
+
+def _g05(rt, **context):
+    return check(rt, "G-05", APP, consummation_date=date(2027, 3, 1), **context)
+
+
+def _g06(rt, releaser="u-rel"):
+    return check(rt, "G-06", APP, disbursement_id=DISBURSEMENT, released_by=releaser)
+
+
+def _g07(rt):
+    return check(rt, "G-07", APP, loan_id=LOAN)
+
+
+def test_the_gates_are_registered():
+    for gate_id in ("G-05", "G-06", "G-07"):
+        assert gate_id in GATES
+
+
+# -- G-05 -----------------------------------------------------------------------------------------
+
+
+@pytest.mark.spec("G-05")
+def test_g05_passes(grt):
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "DT-1")
+def test_g05_an_indeterminate_determination_blocks(grt):
+    _determine(grt, "AR-10", APP, "indeterminate")
+    assert _codes(_g05(grt)) == ["G05_INDETERMINATE_DETERMINATION"]
+
+
+@pytest.mark.spec("G-05", "DL-R2")
+def test_g05_blocks_before_the_earliest_consummation_date(grt):
+    event = record_event(grt, APP, "EV-05", by="setup")
+    grt.conn.execute(
+        "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status, class,"
+        " created_at) VALUES (?, 'DL-02', ?, ?, '2027-03-10', 'open', 'M', 'x')",
+        (APP, event.event_id, REQUEST),
+    )
+    assert _codes(_g05(grt)) == ["G05_BEFORE_EARLIEST_CONSUMMATION_DATE"]
+    assert check(grt, "G-05", APP, consummation_date="2027-03-10").passed
+
+
+@pytest.mark.spec("G-05")
+def test_g05_a_duty_with_no_record_blocks(grt):
+    _determine(grt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
+    assert "DL-13_NOT_MET" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("G-05", "DL-02", "DL-05")
+def test_g05_requires_waiting_period_trigger_events(grt):
+    _determine(grt, "AR-04", REQUEST, "covered")
+    assert {"DL-02_NOT_MET", "DL-05_NOT_MET"} <= set(_codes(_g05(grt)))
+    record_event(grt, APP, "EV-05", by="setup")
+    assert "DL-02_NOT_MET" not in _codes(_g05(grt))
+    assert "DL-05_NOT_MET" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("G-05")
+def test_g05_a_condition_that_is_open_blocks(grt):
+    _determine(grt, "AR-09", REQUEST, "required")
+    record_event(grt, APP, "determinations_changed", by="setup")
+    assert "DL-24_NOT_MET" in _codes(_g05(grt))
+    record_event(grt, APP, "notice_sent:N-04", by="setup")
+    record_event(grt, APP, "notice_sent:N-05", by="setup")
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05")
+def test_g05_a_stock_purchase_needs_the_at_risk_disclosure(grt):
+    _row(grt, "stock_purchase", "SP1", credit_request_id=REQUEST)
+    assert _codes(_g05(grt)) == ["G05_AT_RISK_DISCLOSURE_MISSING"]
+    _fact(grt, "stock_purchase", "SP1", "at_risk_disclosure_id", "DOC-1")
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05")
+def test_g05_two_applicants_need_the_joint_intent_evidence(grt):
+    _row(grt, "party", "P2")
+    _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
+    _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    assert _codes(_g05(grt)) == ["G05_JOINT_INTENT_EVIDENCE_MISSING"]
+    _fact(grt, "application", APP, "joint_intent_evidence", {"how": "signed statement", "when": "2027-01-05"})
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05")
+def test_g05_an_entity_borrower_needs_the_signing_authority_evidence(grt):
+    _fact(grt, "party", "P1", "entity_type", "llc")
+    assert _codes(_g05(grt)) == ["G05_SIGNING_AUTHORITY_MISSING"]
+    _fact(grt, "application_party", "AP1", "signing_authority_evidence", "DOC-2")
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "004")
+def test_g05_legal_entity_needs_signing_evidence_even_without_entity_type(grt):
+    _row(grt, "party", "P2")
+    _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
+    _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    _fact(grt, "party", "P2", "party_kind", "legal_entity")
+    _fact(grt, "application", APP, "joint_intent_evidence", "Signed by both applicants")
+    assert _codes(_g05(grt)) == ["G05_SIGNING_AUTHORITY_MISSING"]
+
+
+@pytest.mark.spec("G-05", "201", "IC-3")
+def test_g05_the_executed_terms_must_equal_the_approved_terms(grt):
+    record_terms(grt, REQUEST, "executed", {**TERMS, "rate": "5.251"}, by="u-closer")
+    assert _codes(_g05(grt)) == ["G05_TERMS_DIFFER"]
+
+
+@pytest.mark.spec("G-05", "201")
+def test_g05_missing_executed_terms_block(grt):
+    _row(grt, "credit_request", "CR2", application_id=APP)
+    record_terms(grt, "CR2", "approved", TERMS, by="u-appr")
+    assert _codes(_g05(grt)) == ["G05_TERMS_MISSING"]
+
+
+# -- G-06 -----------------------------------------------------------------------------------------
+
+
+@pytest.mark.spec("G-06", "203")
+def test_g06_passes(grt):
+    _fact(grt, "application", APP, "status", "consummated", source="system_derived")
+    assert _g06(grt).passed
+
+
+@pytest.mark.spec("G-06")
+def test_g06_unknown_disbursement_and_status(grt):
+    assert _codes(_g06(grt)) == ["G06_STATUS"]
+    assert _codes(check(grt, "G-06", APP, disbursement_id="nope")) == ["G06_DISBURSEMENT_UNKNOWN"]
+
+
+@pytest.fixture
+def consummated(grt):
+    _fact(grt, "application", APP, "status", "consummated", source="system_derived")
+    return grt
+
+
+@pytest.mark.spec("G-06")
+def test_g06_lien_position_must_be_confirmed(consummated):
+    _fact(consummated, "collateral_link", LINK, "lien_position_confirmed", False)
+    assert _codes(_g06(consummated)) == ["G06_LIEN_POSITION_NOT_CONFIRMED"]
+
+
+@pytest.mark.spec("G-06")
+def test_g06_a_structure_needs_a_hazard_policy(consummated):
+    _fact(consummated, "collateral", COLLATERAL, "has_structure", "Y")
+    assert _codes(_g06(consummated)) == ["G06_HAZARD_INSURANCE_MISSING"]
+    _row(consummated, "insurance_policy", "IP1", collateral_id=COLLATERAL)
+    _fact(consummated, "insurance_policy", "IP1", "coverage_type", "hazard")
+    _fact(consummated, "insurance_policy", "IP1", "effective_date", date(2027, 1, 1))
+    _fact(consummated, "insurance_policy", "IP1", "expiry_date", date(2027, 2, 28))
+    assert _codes(_g06(consummated)) == ["G06_HAZARD_INSURANCE_MISSING"]
+    _fact(consummated, "insurance_policy", "IP1", "expiry_date", date(2027, 3, 1))
+    assert _g06(consummated).passed
+
+
+@pytest.mark.spec("G-06", "AR-16")
+def test_g06_a_designated_loan_needs_the_flood_policy_in_force(consummated):
+    _determine(consummated, "AR-16", LINK, "designated_loan", notice_required=False, escrow_required=False)
+    record_event(consummated, APP, "determinations_changed", by="setup")
+    assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
+    for event_type in ("flood_determination_completed", "flood_insurance_in_force", "notice_sent:N-05"):
+        record_event(consummated, APP, event_type, by="setup")
+    _row(consummated, "insurance_policy", "FLOOD", collateral_id=COLLATERAL)
+    _fact(consummated, "insurance_policy", "FLOOD", "effective_date", date(2027, 1, 1))
+    _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 2, 28))
+    assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
+    _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 3, 1))
+    assert _g06(consummated).passed
+
+
+@pytest.mark.spec("G-06", "AR-19")
+def test_g06_contributed_capital_must_be_verified_before_a_non_nominal_advance(consummated):
+    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion="contributed_capital")
+    assert _codes(_g06(consummated)) == ["G06_CONTRIBUTED_CAPITAL_NOT_VERIFIED"]
+    _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "Y")
+    assert _g06(consummated).passed
+
+
+@pytest.mark.spec("G-06", "AR-19")
+def test_g06_a_nominal_advance_needs_no_verified_capital(consummated):
+    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion="contributed_capital")
+    _fact(consummated, "disbursement", DISBURSEMENT, "nominal", True)
+    assert _g06(consummated).passed
+
+
+@pytest.mark.spec("G-06", "DT-1")
+def test_g06_a_missing_ar19_determination_blocks(consummated):
+    consummated.conn.execute("UPDATE determination SET superseded_at = 'x' WHERE rule_id = 'AR-19'")
+    assert _codes(_g06(consummated)) == ["AR-19_MISSING"]
+
+
+@pytest.mark.spec("G-06", "203")
+def test_g06_the_payee_must_be_verified_and_the_disbursement_authorized(consummated):
+    _row(consummated, "disbursement", "DB2", loan_id=LOAN)
+    result = check(consummated, "G-06", APP, disbursement_id="DB2", released_by="u-rel")
+    assert _codes(result) == ["G06_NOT_AUTHORIZED", "G06_PAYEE_NOT_VERIFIED"]
+
+
+@pytest.mark.spec("G-06", "203", "IC-2")
+def test_g06_the_authorizer_can_not_release_even_with_a_control(consummated):
+    assert _codes(_g06(consummated, releaser="u-auth")) == ["G06_AUTHORIZER_IS_RELEASER"]
+    consummated.conn.execute("INSERT INTO app_user VALUES ('u-boss', 'u-boss', '[]')")
+    record_compensating_control(
+        consummated,
+        APP,
+        AUTHORIZE_VS_RELEASE,
+        reason="small office",
+        approved_by="u-boss",
+        first_users=["u-auth"],
+        second_user="u-auth",
+    )
+    assert _codes(_g06(consummated, releaser="u-auth")) == ["G06_AUTHORIZER_IS_RELEASER"]
+
+
+@pytest.mark.spec("G-06", "203")
+def test_g06_the_user_who_last_changed_the_payee_can_not_release(consummated):
+    _fact(consummated, "disbursement", DISBURSEMENT, "payee", "Other Payee", by="u-rel")
+    assert _codes(_g06(consummated)) == ["G06_PAYEE_CHANGER_IS_RELEASER"]
+
+
+# -- G-07 -----------------------------------------------------------------------------------------
+
+
+def _ready_to_book(rt):
+    record_terms(rt, REQUEST, "booked", TERMS, by="u-closer")
+    _fact(rt, "loan", LOAN, "gl_account_map", {"loan": "1100"})
+    _fact(rt, "loan", LOAN, "call_report_category", "RC-C 4")
+    _fact(rt, "loan", LOAN, "risk_weight", "100")
+    _fact(rt, "loan", LOAN, "cecl_segment", "farm_real_estate")
+    for flag in ("ybs_young", "ybs_beginning", "ybs_small"):
+        _fact(rt, "loan", LOAN, flag, False)
+
+
+@pytest.mark.spec("G-07", "202")
+def test_g07_passes(grt):
+    _ready_to_book(grt)
+    assert _g07(grt).passed
+
+
+@pytest.mark.spec("G-07")
+def test_g07_unknown_loan(grt):
+    assert _codes(check(grt, "G-07", APP, loan_id="nope")) == ["G07_LOAN_UNKNOWN"]
+
+
+@pytest.mark.spec("G-07", "202", "IC-3")
+def test_g07_one_basis_point_of_rate_blocks(grt):
+    _ready_to_book(grt)
+    record_terms(grt, REQUEST, "booked", {**TERMS, "rate": "5.260"}, by="u-closer")
+    assert _codes(_g07(grt)) == ["G07_TERMS_DIFFER"]
+
+
+@pytest.mark.spec("G-07", "202")
+def test_g07_each_field_of_the_terms_counts(grt):
+    _ready_to_book(grt)
+    for field, value in [
+        ("amount", "399999.99"),
+        ("maturity_date", "2037-03-02"),
+        ("first_payment_date", "2027-04-02"),
+        ("accrual_basis", "actual_360"),
+        ("payment_amount", "2500.01"),
+        ("payment_frequency", "quarterly"),
+    ]:
+        record_terms(grt, REQUEST, "booked", {**TERMS, field: value}, by="u-closer")
+        assert _codes(_g07(grt)) == ["G07_TERMS_DIFFER"], field
+    record_terms(grt, REQUEST, "booked", TERMS, by="u-closer")
+    assert _g07(grt).passed
+
+
+@pytest.mark.spec("G-07")
+def test_g07_missing_terms_and_facts_block(grt):
+    assert _codes(_g07(grt)) == [
+        "G07_CALL_REPORT_CATEGORY_MISSING",
+        "G07_CECL_SEGMENT_MISSING",
+        "G07_GL_ACCOUNT_MAP_MISSING",
+        "G07_RISK_WEIGHT_MISSING",
+        "G07_TERMS_MISSING",
+        "G07_YBS_FLAGS_MISSING",
+    ]
+
+
+@pytest.mark.spec("G-07", "103")
+def test_g07_blocks_when_a_snapshot_exists(grt):
+    _ready_to_book(grt)
+    grt.conn.execute(
+        "INSERT INTO origination_snapshot (loan_id, written_at, written_by, content) VALUES (?, 'x', 'u', '{}')",
+        (LOAN,),
+    )
+    assert _codes(_g07(grt)) == ["G07_SNAPSHOT_EXISTS"]

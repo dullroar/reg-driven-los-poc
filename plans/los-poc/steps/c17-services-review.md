@@ -1,6 +1,6 @@
 ---
 id: c17-services-review
-status: pending
+status: done
 depends_on: [c16-services-intake, c05-deadlines-notice-clocks, c08-decision, c10-notices-rest, c12-gates-decision]
 touches:
   - src/los/services/decision.py
@@ -15,9 +15,9 @@ touches:
   - docs/spec/issues/c17-services-review-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require 079 094 061
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:21:43Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the services for the decision notice, credit review and the daily job
@@ -53,7 +53,18 @@ The services after the decision: send the notice of action, handle a request for
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require 079 094 061`. Result: 1342 passed; 3 IDs have their markers. Date: 2026-12-04.
+
+Public functions (all take `rt` first; `by` is the acting user):
+
+- `los.services.decision`: `decide(rt, app, decision, *, by, **record_decision_args) -> decision_id`; `send_notice_of_action(rt, app, decision_id, *, by, method, sent_at=None) -> [communication_id]` (gate G-04 for an adverse decision; a counteroffer also records `counteroffer_notified`); `record_notice_receipt(rt, app, received_on: date, *, by, basis="actual")`; `accept_counteroffer(rt, app, *, by, accepted_at=None)` (records the approved terms, `counteroffer_accepted`, goes to `approved`); `reject_counteroffer`, `accept_commitment`, `commitment_not_accepted`.
+- `los.services.review`: `request_review(rt, app, received_on, *, by) -> ReviewRequest(timely, reason)`; `schedule_committee(rt, app, meeting_date, *, by, applicant_waived_notice=False)`; `record_committee_notice_sent`; `request_independent_evaluation`; `evaluator_list_sent(rt, app, evaluators, *, by)` (exactly 3 names); `evaluator_engaged(rt, app, evaluator, *, by)`; `committee_decision(rt, app, upheld, reasons, *, by, method="us_mail", sent_at=None) -> [communication_id]`. The committee task has kind `committee_review`.
+- `los.services.disclosures`: `recipients_of(rt, app)`; `record_receipt_of_notice(rt, app, notice_id, received_at, *, by, basis)`; `send_loan_estimate`, `record_loan_estimate_receipt`, `send_closing_disclosure`, `record_closing_disclosure_receipt`, `send_appraisal_rights_notice`, `deliver_valuation_copy`, `send_fca_disclosure`, `send_rate_review_notice`, `send_flood_notice`, `record_flood_notice_receipt`, `send_flood_escrow_notice`, `send_territory_notice`, `request_monitoring_information`. Each send function takes `by`, `method` and `sent_at=None`.
+- `los.services.daily`: `run_daily(rt, today=None) -> Summary(today, missed, closed_incomplete, counteroffers_expired, escalations)`; the task kind of an escalation is `deadline_escalation`. The command is `los daily [--db PATH] [--today DATE]`.
+
+Open issues written: `docs/spec/issues/c17-services-review-committee-decision-record.md` (the committee decision is an event, not a `credit_decision`) and `docs/spec/issues/c17-services-review-deadline-events.md` (event names of N-03, N-11, DL-20; the parameter `institution_address` is in no data file).
+
+The module `los.services.decision` uses the private helper `los.workflow.decision._approved_terms` for `accept_counteroffer`, so that an accepted counteroffer and an approval build the same term set.
 
 ## Resume notes
 

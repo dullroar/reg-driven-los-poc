@@ -1,6 +1,6 @@
 ---
 id: a03-institution
-status: pending
+status: done
 depends_on: []
 touches:
   - docs/institution/decisions.md
@@ -14,9 +14,9 @@ touches:
   - docs/spec/issues/a03-institution-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_parameters.py && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T17:40:47Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Record the institution decisions and write the parameter files
@@ -55,6 +55,15 @@ Part III of the specification lists questions that only the institution, its cou
 ## Record
 
 Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+
+Gate: `python3 scripts/dev.py check && python3 scripts/check_parameters.py && python3 scripts/check_context.py`. Result on 2026-12-04: passed (91 tests, 0 parameter problems, all context checks ok).
+
+Notes for later steps:
+- `base.csv` has 27 institution rows and 34 regulatory rows. Rates `hpml_spread_*` are `Rate` with 3 decimals; percent values are `Decimal`.
+- `committee_decision_days` is 30 (specification requirement 079). `rural_home_portfolio_cap_pct` is 15.
+- `institution_name` is quoted in the CSV because it has a comma.
+- `apor.csv` has rows for table dates 2027-02-22 and 2027-03-01. `office_closed.csv` has only the header.
+- Three issue files: `docs/spec/issues/a03-institution-{legal-interpretation,institution-facts,institution-choices}.md`.
 
 ## Resume notes
 

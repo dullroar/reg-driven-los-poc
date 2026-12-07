@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_decision,reasons_reviewed_by,Record,,M,023,7.3 G-04,Reasons reviewed by,The IDs of the users who confirmed the adverse reasons against the file. At least one is not a decider. Gate G-04 reads it.

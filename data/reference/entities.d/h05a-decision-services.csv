@@ -1,0 +1,4 @@
+entity,parents,spec_section,restricted,description
+underwriting_standard_result,application_id,3.11,N,"The result of one underwriting standard for one application, recorded by the underwriter before the decision."
+underwriting_exception,application_id,3.11,N,"An exception to one underwriting standard that is not met, with its compensating factors, recorded before the decision."
+compensating_control_request,application_id,10,N,"A request for a compensating control of a duty pair. Another user must approve it."

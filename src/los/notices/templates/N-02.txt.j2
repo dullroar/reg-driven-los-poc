@@ -1,0 +1,12 @@
+{# version: 1 #}
+NOTICE OF INCOMPLETE APPLICATION
+
+Creditor: {{ creditor_name }}
+
+Your application is not complete. We need this information:
+{% for item in items_needed %}
+- {{ item }}
+{% endfor %}
+
+Please give us this information within {{ cure_days }} days after the date of this notice.
+If we do not receive the information in that time, we will give your application no further consideration.

@@ -1,0 +1,19 @@
+finding	verdict	action
+R1	confirmed	Require exposure for the borrower and each attributed party. test_missing_exposure_cannot_clear_the_lending_limit tests both.
+R2	confirmed	Apply the NFIP limit and insurable value cap to each covered building on a link. test_coverage_sums_the_limits_of_two_buildings_then_caps_at_the_loan_balance verifies the sum and cap. See R18 for data limits.
+R3	confirmed	Require the unit count before denying the rural home path. test_a_rural_home_without_a_unit_count_is_indeterminate verifies the missing fact.
+R4	rejected	AR-10 says ineligible when no class applies but does not define a class application marker. Step b10 explicitly defines an entirely absent processing group or an absent service claim as not applying. Partial processing facts and recorded Unknown service facts still follow DT-1.
+R5	confirmed	Require explicit evidence that the lien is not statutory. test_lien_not_required_exemption_requires_evidence covers a statutory lien and a missing fact.
+R6	confirmed	Read rental dependence as future property income. test_rental_alone_is_dependence_on_future_property_income verifies the risk classification.
+R7	confirmed	Keep missing HVCRE exclusion evidence indeterminate when it can change the result. test_unknown_ltv_with_enough_contributed_capital_is_indeterminate and the dwelling share and capital tests cover these paths.
+R8	confirmed	Do not use balance sheets to select gross cash farm income. test_a_newer_balance_sheet_does_not_replace_an_income_statement verifies the small flag.
+R9	confirmed	Apply relationship dates at AR-14 closing and AR-15 evaluation. test_an_inactive_owner_does_not_count_at_closing and test_an_ended_relationship_does_not_attribute_exposure cover the two clocks.
+R10	confirmed	Exclude detached non-residential structures on residential property from the sum. test_detached_exemption_excludes_only_the_barn_value and test_non_residential_property_does_not_get_a_detached_structure_exemption verify both cases.
+R11	confirmed	Require voting share when ownership does not prove control and a control condition is not ruled out. test_control_condition_without_voting_share_is_indeterminate verifies the missing fact.
+R12	confirmed	Require property income documentation when the primary source depends on future property income. test_future_property_income_requires_documentation verifies the flag.
+R13	confirmed	Read and trace hvcre_dwelling_share_min_pct. test_residential_dwelling_share_parameter_is_used_and_traced verifies the value and trace.
+R14	confirmed	Ignore incidental closing costs when testing for land improvement only. test_land_improvements_with_only_closing_costs_do_not_get_the_residential_exclusion verifies the exclusion does not apply.
+R15	spec-issue	docs/spec/issues/f02-review-rules-fca-financed-location.md. Count a property named by a use of proceeds, not one that only secures the loan. test_a_financed_property_outside_the_territory_cannot_clear_the_rule verifies the working rule.
+R16	spec-issue	docs/spec/issues/f02-review-rules-fca-shared-farm-income.md. Keep the sum of recorded shares until there is a way to prove duplicate income.
+R17	spec-issue	docs/spec/issues/f02-review-rules-fca-similar-entity.md. Do not grant eligibility on a code set value alone.
+R18	spec-issue	docs/spec/issues/f02-review-rules-fca-flood-building-data.md. Keep per-link coverage until the specification defines structure facts and allocation across links.

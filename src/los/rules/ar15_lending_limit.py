@@ -1,0 +1,213 @@
+"""AR-15 Lending limit and attribution (specification Part II, section 5; 12 CFR 614.4350 to 614.4359).
+
+| Condition                                                                     | Outcome       |
+| The total of each borrower, with the new commitment, is at or below the limit | within_limit  |
+| The total of a borrower, with the new commitment, is over the limit           | over_limit    |
+| A needed fact is absent or Unknown                                            | indeterminate |
+
+The limit is `lending_limit_pct` of `lending_limit_base` (12 CFR 614.4353). The total of a borrower A is the
+existing exposure of A, the existing exposure of each related party whose loans are attributed to A (each party
+once), and the new commitment. A related party B is attributed to A when a relationship from A to B is:
+
+- `guarantees`: A is liable for the loans of B (12 CFR 614.4359(a)(1));
+- `owns` with `ownership_pct` at or above `attribution_control_ownership_pct` (control);
+- `owns` or `controls_votes` with `voting_pct` at or above `attribution_control_voting_pct`, and a control
+  condition is met (control);
+- `supplies_receipts_to` with `receipts_share_pct` at or above `attribution_interdependence_pct`
+  (financial interdependence);
+- `commingled_with`, in either direction (financial interdependence).
+
+A stricter internal hold limit (`internal_hold_limit_pct`) sets a warning flag. It does not change the outcome.
+
+Subject: an application. Reads: `role` of each `application_party` row; `existing_exposure` of each borrower
+party and of each related party; the facts of the `party_relationship` rows of each borrower; the loan amount
+of each credit request of the application; the parameters `lending_limit_base`, `lending_limit_pct`,
+`internal_hold_limit_pct` and the three attribution parameters.
+"""
+
+from decimal import ROUND_DOWN, Decimal
+from typing import Any
+
+from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
+from los.rules.relationships import is_effective
+from los.spec import implements
+
+WITHIN_LIMIT = "within_limit"
+OVER_LIMIT = "over_limit"
+OUTCOMES = (WITHIN_LIMIT, OVER_LIMIT, INDETERMINATE)
+
+BORROWER_ROLES = {"applicant", "co_applicant", "borrower", "co_borrower"}
+CITES = ("12 CFR 614.4350", "12 CFR 614.4353", "12 CFR 614.4358", "12 CFR 614.4359")
+ZERO = Decimal("0.00")
+CENT = Decimal("0.01")
+
+
+@rule("AR-15", subject="application", depends_on=(), outcomes=OUTCOMES)
+@implements("AR-15", "044", "045")
+def lending_limit(ctx: RuleContext, application_id: str) -> Result:
+    borrower_ids = _borrower_party_ids(ctx, application_id)
+    if not borrower_ids:
+        return Result(
+            INDETERMINATE,
+            rationale="The application has no borrower, so the rule cannot compute a borrower total.",
+            cites=CITES,
+            missing_facts=(f"application:{application_id}:borrower",),
+        )
+
+    # "Makes a loan" includes a new commitment (12 CFR 614.4350(c)). All borrowers are liable for it.
+    new_commitment = ZERO
+    for credit_request_id in ctx.children("application", application_id, "credit_request"):
+        new_commitment += _loan_amount(ctx, credit_request_id)
+
+    base = ctx.param("lending_limit_base")
+    limit = _share_of(base, ctx.param("lending_limit_pct"))
+
+    totals: dict[str, Decimal] = {}
+    attributed_ids: set[str] = set()
+    for party_id in borrower_ids:
+        total = ctx.fact("party", party_id, "existing_exposure")
+        related_ids = _attributed_party_ids(ctx, party_id)
+        attributed_ids |= related_ids
+        for related_id in sorted(related_ids):
+            total += ctx.fact("party", related_id, "existing_exposure")
+        totals[party_id] = total + new_commitment
+
+    largest_party = max(sorted(totals), key=lambda party: totals[party])
+    borrower_total = totals[largest_party]
+    available = limit - borrower_total
+    # The internal hold limit is a warning for the decision gate. It never changes the legal outcome.
+    hold_limit = _share_of(base, ctx.param("internal_hold_limit_pct"))
+
+    details = {
+        "borrower_total": str(borrower_total),
+        "limit": str(limit),
+        "available": str(available),
+        "attributed_party_ids": sorted(attributed_ids),
+        "by_party": {party: str(totals[party]) for party in sorted(totals)},
+        "over_internal_hold_limit": borrower_total > hold_limit,
+        "new_commitment": str(new_commitment),
+    }
+    if borrower_total > limit:
+        return Result(
+            OVER_LIMIT,
+            details=details,
+            rationale=(
+                f"With the new commitment of {new_commitment}, borrower {largest_party} has a total of "
+                f"{borrower_total}. This is over the lending limit of {limit}."
+            ),
+            cites=CITES,
+        )
+    return Result(
+        WITHIN_LIMIT,
+        details=details,
+        rationale=(
+            f"With the new commitment of {new_commitment}, the largest borrower total is {borrower_total}. "
+            f"This is within the lending limit of {limit}; {available} is available."
+        ),
+        cites=CITES,
+    )
+
+
+def _borrower_party_ids(ctx: RuleContext, application_id: str) -> list[str]:
+    """Return each borrower party once, in the order of the application party rows."""
+    party_ids: list[str] = []
+    for link_id in ctx.children("application", application_id, "application_party"):
+        if ctx.fact("application_party", link_id, "role") in BORROWER_ROLES:
+            party_id = ctx.parent("application_party", link_id, "party")
+            if party_id not in party_ids:
+                party_ids.append(party_id)
+    return party_ids
+
+
+def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
+    """Return the amount of the latest stage that has a fact (architecture section 9)."""
+    note_amount = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
+    if note_amount is not None:
+        return note_amount
+    commitment_amount = ctx.fact("credit_request", credit_request_id, "commitment_amount", default=None)
+    if commitment_amount is not None:
+        return commitment_amount
+    approved_amount = ctx.fact("credit_request", credit_request_id, "approved_amount", default=None)
+    if approved_amount is not None:
+        return approved_amount
+    return ctx.fact("credit_request", credit_request_id, "requested_amount")
+
+
+def _attributed_party_ids(ctx: RuleContext, party_id: str) -> set[str]:
+    """Return the related parties whose loans count against the borrower. A party counts once."""
+    attributed: set[str] = set()
+    for relationship_id in ctx.children("party", party_id, "party_relationship"):
+        if not is_effective(ctx, relationship_id, ctx.as_of):
+            continue
+        from_party = ctx.parent("party_relationship", relationship_id, "from_party")
+        to_party = ctx.parent("party_relationship", relationship_id, "to_party")
+        outgoing = from_party == party_id
+        other = to_party if outgoing else from_party
+        # A party that is already attributed needs no more facts. This also keeps a second link from
+        # counting the same exposure twice.
+        if other == party_id or other in attributed:
+            continue
+        if _attributes(ctx, relationship_id, outgoing):
+            attributed.add(other)
+    return attributed
+
+
+def _attributes(ctx: RuleContext, relationship_id: str, outgoing: bool) -> bool:
+    """Say if one relationship row makes the loans of the other party count against the borrower."""
+    kind = ctx.fact("party_relationship", relationship_id, "relationship_type")
+    if kind == "commingled_with":
+        # Commingled operations bind both parties, so the direction of the row does not matter.
+        return True
+    if not outgoing:
+        return False
+    if kind == "guarantees":
+        # Working assumption: the full exposure of the guaranteed party is attributed, not only the
+        # guaranteed part (issue b15-ar15-lending-limit-liability-extent).
+        return True
+    if kind == "supplies_receipts_to":
+        share = ctx.fact("party_relationship", relationship_id, "receipts_share_pct")
+        return share >= _fraction(ctx.param("attribution_interdependence_pct"))
+    if kind == "owns":
+        # Either share can show control. Read the voting share only when the ownership share does not decide.
+        ownership = ctx.fact("party_relationship", relationship_id, "ownership_pct", default=None)
+        if ownership is not None and ownership >= _fraction(ctx.param("attribution_control_ownership_pct")):
+            return True
+        voting = ctx.fact("party_relationship", relationship_id, "voting_pct", default=None)
+        if voting is not None and _voting_control(ctx, relationship_id, voting):
+            return True
+        if ownership is None:
+            raise MissingFact("party_relationship", relationship_id, "ownership_pct")
+        if (
+            voting is None
+            and ctx.fact("party_relationship", relationship_id, "control_condition_met", default=None) != "N"
+        ):
+            raise MissingFact("party_relationship", relationship_id, "voting_pct")
+        return False
+    if kind == "controls_votes":
+        voting = ctx.fact("party_relationship", relationship_id, "voting_pct")
+        return _voting_control(ctx, relationship_id, voting)
+    return False
+
+
+def _voting_control(ctx: RuleContext, relationship_id: str, voting: Decimal) -> bool:
+    """Apply the second control test: a voting share at the threshold plus a listed control condition."""
+    if voting < _fraction(ctx.param("attribution_control_voting_pct")):
+        return False
+    # An absent or Unknown control condition raises MissingFact, so the result is indeterminate (DT-1).
+    return ctx.fact("party_relationship", relationship_id, "control_condition_met") == "Y"
+
+
+def _share_of(base: Decimal, share: Any) -> Decimal:
+    """Return a share of an amount in whole cents. Round down: a smaller limit is the safer limit."""
+    return (Decimal(base) * _fraction(share)).quantize(CENT, rounding=ROUND_DOWN)
+
+
+def _fraction(value: Any) -> Decimal:
+    """Return a share as a fraction.
+
+    The parameter files give a share in percent (15). The step file and the tests give it as a fraction
+    (0.15). Both forms mean the same share, so the rule accepts both. No share parameter of this rule is
+    1 percent or less, so a value of 1 or less is a fraction.
+    """
+    share = Decimal(value)
+    return share / 100 if share > 1 else share

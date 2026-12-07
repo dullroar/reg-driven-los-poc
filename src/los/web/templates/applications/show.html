@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "applications/macros.html" import action_button %}
+{% block title %}Application {{ app.application_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/applications.css">{% endblock %}
+{% block content %}
+{% set aid = app.application_id %}
+<h1>Application {{ aid }}</h1>
+<p>Status: <span class="status status-{{ app.status }}">{{ app.status }}</span>
+  {% if app.channel %} · Channel: {{ app.channel }}{% endif %}
+  {% if app.received_at %} · Received: {{ app.received_at }}{% endif %}</p>
+
+<section class="acts" aria-label="Acts">
+  {% if can_intent %}
+  <form method="post" action="/applications/{{ aid }}/act/intent" class="inline-form">
+    <label for="method">Intent to proceed: method</label>
+    <select id="method" name="method">{% for code in methods %}<option value="{{ code.code }}">{{ code.label }}</option>{% endfor %}</select>
+    <label for="who">Who</label>
+    <input type="text" id="who" name="who">
+    <button type="submit">Record intent to proceed</button>
+  </form>
+  {% endif %}
+  {% if "incomplete" in buttons | map(attribute=0) | list %}
+  <form method="post" action="/applications/{{ aid }}/act/incomplete" class="inline-form">
+    <label for="missing_items">Missing items (one on each line)</label>
+    <textarea id="missing_items" name="missing_items" rows="2"></textarea>
+    <button type="submit" class="act-incomplete">Mark incomplete</button>
+  </form>
+  {% endif %}
+  {% if can_supply %}{{ action_button(aid, "supplied", "Items supplied") }}{% endif %}
+  {% for act, label in buttons if act != "incomplete" %}{{ action_button(aid, act, label) }}{% endfor %}
+</section>
+
+<section aria-label="Parties">
+  <h2>Parties</h2>
+  <p><a href="/applications/{{ aid }}/parties/new">Add a party</a></p>
+  {% if app.parties %}
+  <table>
+    <thead><tr><th>Name</th><th>Kind</th><th>Role</th><th>Liability</th><th>Signs note</th><th>More</th></tr></thead>
+    <tbody>
+    {% for p in app.parties %}
+    <tr>
+      <td><a href="/e/party/{{ p.party_id }}">{{ p.legal_name }}</a></td>
+      <td>{{ p.party_kind }}</td><td>{{ p.role }}</td><td>{{ p.liability }}</td>
+      <td>{{ "yes" if p.signs_note else "no" }}</td>
+      <td>{% for child, label in party_children %}<a href="/applications/{{ aid }}/add/party/{{ p.party_id }}/{{ child }}">{{ label }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No party yet.</p>{% endif %}
+</section>
+
+<section aria-label="Credit requests">
+  <h2>Credit requests</h2>
+  <p><a href="/applications/{{ aid }}/credit-requests/new">Add a credit request</a></p>
+  {% for cr in app.credit_requests %}
+  <article class="card credit-request">
+    <h3><a href="/e/credit_request/{{ cr.credit_request_id }}">{{ cr.credit_request_id }}</a>: {{ cr.requested_amount }} · {{ cr.credit_form }}</h3>
+    <h4>Purposes</h4>
+    <ul>{% for pu in cr.purposes %}<li>{{ pu.use_of_proceeds }}: {{ pu.amount }} ({{ pu.purpose_class }})</li>{% endfor %}</ul>
+    <h4>Collateral</h4>
+    <ul>
+    {% for col in cr.collateral %}
+      <li><a href="/e/collateral/{{ col.collateral_id }}">{{ col.collateral_type }}</a>, lien position {{ col.lien_position }}
+        · <a href="/applications/{{ aid }}/collateral/{{ col.collateral_id }}/valuations">Valuations</a>
+        {% for child, label in collateral_children %}· <a href="/applications/{{ aid }}/add/collateral/{{ col.collateral_id }}/{{ child }}">{{ label }}</a> {% endfor %}</li>
+    {% else %}<li>None yet.</li>{% endfor %}
+    </ul>
+    <p><a href="/applications/{{ aid }}/credit-requests/{{ cr.credit_request_id }}/collateral/new">Add a collateral</a></p>
+    <h4>Pricing</h4>
+    {% if cr.pricing %}
+    <p>Note rate {{ cr.pricing.note_rate }} · {{ cr.pricing.rate_type }}
+      {% if cr.pricing.apr %}· APR {{ cr.pricing.apr }}{% endif %}
+      {% if cr.pricing.eir %}· EIR {{ cr.pricing.eir }}{% endif %}</p>
+    {% else %}<p>Not priced yet.</p>{% endif %}
+    <p><a href="/applications/{{ aid }}/credit-requests/{{ cr.credit_request_id }}/pricing">{{ "Change the pricing" if cr.pricing else "Price the request" }}</a></p>
+  </article>
+  {% else %}<p>No credit request yet.</p>{% endfor %}
+</section>
+
+<section aria-label="Open tasks">
+  <h2>Open tasks</h2>
+  {% if app.open_tasks %}
+  <ul>{% for t in app.open_tasks %}<li>{{ t.title }}{% if t.spec_id %} <span class="badge">{{ t.spec_id }}</span>{% endif %}{% if t.due_at %} (due {{ t.due_at }}){% endif %}</li>{% endfor %}</ul>
+  {% else %}<p>No open task.</p>{% endif %}
+</section>
+
+{% for item in panels %}{% with panel = item.panel %}{% include item.template %}{% endwith %}{% endfor %}
+{% endblock %}

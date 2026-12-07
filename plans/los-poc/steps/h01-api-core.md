@@ -1,6 +1,6 @@
 ---
 id: h01-api-core
-status: pending
+status: done
 depends_on: [a10-runtime]
 touches:
   - src/los/operations/__init__.py
@@ -19,9 +19,9 @@ touches:
   - docs/spec/issues/h01-api-core-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/operations/test_registry.py tests/api/test_core.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py --require system.health system.about system.operations users.list users.get clock.set
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:59:18Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the operation registry, the HTTP API and the headless commands
@@ -75,7 +75,30 @@ The product can run with no screens. This step writes the frame that makes it so
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). List each operation with the shape of its result, for the screen steps.
+Gate: the `gate` command in the front matter. Result on 2026-12-04: pass (28 step tests; 1145 tests in `check`; `check_api_parity.py` 0 problems).
+
+Decisions for later steps:
+
+- `session` in `call_operation(session, ...)` is the `Runtime`. `open_session` yields it.
+- `los.operations` exports `operation`, `Call`, `Outcome`, `Operation`, `call_operation`, `open_session`, `all_operations`, `to_json`, `parse_body`, `error_outcome`, `NotFound`, `GateBlocked`, `BadRequest`.
+- `BadRequest(message, fields)` is an addition: a handler raises it for a call that is not well formed (400 `bad_request`). `parse_body` raises it too.
+- `GateBlocked(result)` reads `result.blockers`; each blocker has `code`, `text`, `spec_id` (attribute or dict key).
+- `RestrictedError` (from `los.errors`) maps to 403 `restricted`. Any other `LosError` is not mapped: it is a 500.
+- `all_operations()` and `call_operation()` import each module of `los.operations` first. A test that adds an operation must call `all_operations()` before it saves the registry (`REGISTRY`), then remove only its own names.
+- A body value: `Int` and `Year` may be a JSON integer; `Bool` a JSON boolean; `Object` and `List` pass as they are; other types are JSON text. An explicit `null` counts as absent.
+- The clock is in the table `app_setting`, key `demo_now`, as ISO text with a UTC offset. `open_session` reads it with a short extra connection before `open_runtime`.
+- Test fixtures (`tests/api/conftest.py`): `db_path`, `api` (`get(path, user=None, **query)`, `post(path, body=None, user=None)`), `user_with(role)`.
+
+Operations (all below `/api/v1`):
+
+| Operation | Result |
+| --- | --- |
+| `system.health` | `{"status": "ok"}` |
+| `system.about` | `{"institution_name", "now", "clock_is_fixed"}` |
+| `system.operations` | `{"items": [{"name", "method", "path", "roles", "public", "summary", "body"}]}` |
+| `users.list` | `{"items": [{"user_id", "display_name", "roles"}]}` |
+| `users.get` | `{"user_id", "display_name", "roles"}`; 404 when absent |
+| `clock.set` | `{"now", "clock_is_fixed"}`; body `now`, `advance_days`, `clear` (exactly one) |
 
 ## Resume notes
 

@@ -1,0 +1,293 @@
+"""Notice operations: which notices apply, what they say, how they go out and how their receipt is recorded.
+
+Specification Part II sections 7 and 8, N-R1 to N-R3, RR-1. The text of a notice comes from `los.notices`. One small
+table below joins each notice ID to the function that builds its data and the service function that sends it.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, time
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from los.clock import INSTITUTION_ZONE
+from los.deadlines.conditions import PREDICATES, condition_state
+from los.deadlines.engine import deadlines_of, load_rules
+from los.errors import ControlError, FactError
+from los.notices import content
+from los.notices.render import appraisal_notice_data, notice_of_action_data, render
+from los.notices.send import load_notices, territory_recipients
+from los.notices.send import record_receipt as record_communication_receipt
+from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
+from los.rules.determinations import current, effective_outcome
+from los.runtime import Runtime
+from los.services import decision as decision_service
+from los.services import disclosures
+from los.workflow.gates import check
+
+Data = Callable[[Runtime, str], dict[str, Any]]
+Send = Callable[..., list[str]]
+
+
+@dataclass(frozen=True)
+class NoticeKind:
+    """What the operations know about one notice that a person can send."""
+
+    data: Data
+    send: Send
+    stops: tuple[str, ...]  # the events that meet the deadline rows of this notice
+
+
+def _decision_of(rt: Runtime, application_id: str) -> str:
+    row = rt.conn.execute(
+        "SELECT id FROM credit_decision WHERE application_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        (application_id,),
+    ).fetchone()  # read model
+    if row is None:
+        raise BadRequest(f"the application {application_id} has no credit decision for N-01")
+    return str(row["id"])
+
+
+def _n01_data(rt: Runtime, application_id: str) -> dict[str, Any]:
+    return notice_of_action_data(rt, application_id, _decision_of(rt, application_id))
+
+
+def _n01_send(rt: Runtime, application_id: str, *, by: str, method: str) -> list[str]:
+    decision_id = _decision_of(rt, application_id)
+    try:
+        return decision_service.send_notice_of_action(rt, application_id, decision_id, by=by, method=method)
+    except ControlError as error:
+        if "G-04" in error.spec_ids:
+            raise GateBlocked(check(rt, "G-04", application_id, decision_id=decision_id)) from error
+        raise
+
+
+NOTICES: dict[str, NoticeKind] = {
+    "N-01": NoticeKind(_n01_data, _n01_send, ("EV-10", "EV-11")),
+    "N-03": NoticeKind(
+        lambda rt, app: appraisal_notice_data(rt), disclosures.send_appraisal_rights_notice, ("appraisal_notice_sent",)
+    ),
+    "N-04": NoticeKind(content.n04_data, disclosures.send_fca_disclosure, ("notice_sent:N-04",)),
+    "N-05": NoticeKind(content.n05_data, disclosures.send_rate_review_notice, ("notice_sent:N-05",)),
+    "N-06": NoticeKind(content.n06_data, disclosures.send_flood_notice, ("notice_sent:N-06", "notice_received:N-06")),
+    "N-07": NoticeKind(content.n07_data, disclosures.send_flood_escrow_notice, ("notice_sent:N-07",)),
+    "N-08-LE": NoticeKind(content.n08_le_data, disclosures.send_loan_estimate, ("EV-05",)),
+    "N-08-CD": NoticeKind(content.n08_cd_data, disclosures.send_closing_disclosure, ("EV-14",)),
+    "N-10": NoticeKind(content.n10_data, disclosures.request_monitoring_information, ("notice_sent:N-10",)),
+    "N-11": NoticeKind(content.n11_data, disclosures.send_territory_notice, ("notice_sent:N-11",)),
+}
+
+
+def _application(call: Call) -> str:
+    application_id = call.path["application_id"]
+    if call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
+        raise NotFound(f"there is no application {application_id}")  # read model
+    return application_id
+
+
+def _kind(call: Call) -> tuple[str, NoticeKind]:
+    notice_id = call.path["notice_id"]
+    if notice_id not in load_notices(call.rt):
+        raise NotFound(f"there is no notice {notice_id}")
+    kind = NOTICES.get(notice_id)
+    if kind is None:
+        raise BadRequest(f"the notice {notice_id} has no send or preview in this operation")
+    return notice_id, kind
+
+
+@operation(
+    "notices.applicable",
+    "GET",
+    "/applications/{application_id}/notices",
+    summary="List the notices that apply to an application now",
+)
+def applicable_notices(call: Call) -> dict:
+    """Result: `{"items": [{"notice_id", "title", "citation", "deadline_rule_id", "due_at" (a date or null),
+    "status", "sent_count"}]}`. A notice applies when a deadline row that it meets is open (the rows come from the
+    determinations), or a condition that it meets is open. `sent_count` is how many communications of the notice
+    are stored. 404 for an unknown application."""
+    application_id = _application(call)
+    rt = call.rt
+    notices = load_notices(rt)
+    rules = load_rules(rt.reference_dir)
+    open_rows = [row for row in deadlines_of(rt, application_id, "open") if row.cls == "M"]
+    items: list[dict[str, Any]] = []
+    for notice_id, kind in NOTICES.items():
+        sent = rt.conn.execute(  # read model
+            "SELECT COUNT(*) AS n FROM communication WHERE application_id = ? AND template_id = ?",
+            (application_id, notice_id),
+        ).fetchone()["n"]
+        if notice_id == "N-11":
+            territory = current(rt.conn, "AR-12", application_id)
+            if (
+                territory
+                and effective_outcome(rt.conn, "AR-12", application_id) == "notice_required"
+                and not territory.details.get("record_on_file")
+            ):
+                items.append(_item(notice_id, notices, "DL-33", None, "open", sent))
+            continue
+        for rule in rules:
+            if rule.stops_on not in kind.stops:
+                continue
+            base = rule.spec_id.split(" ")[0]
+            if rule.method == "condition" or base in PREDICATES:
+                if condition_state(rt, application_id, base) == "open":
+                    items.append(_item(notice_id, notices, rule.spec_id, None, "open", sent))
+                continue
+            for row in open_rows:
+                if row.deadline_rule_id == rule.spec_id:
+                    due = row.due_at.isoformat() if row.due_at else None
+                    items.append(_item(notice_id, notices, rule.spec_id, due, row.status, sent))
+    return {"items": items}
+
+
+def _item(
+    notice_id: str, notices: dict[str, dict[str, str]], rule_id: str, due: str | None, status: str, sent: int
+) -> dict[str, Any]:
+    row = notices[notice_id]
+    return {
+        "notice_id": notice_id,
+        "title": row["title"],
+        "citation": row["cite"],
+        "deadline_rule_id": rule_id,
+        "due_at": due,
+        "status": status,
+        "sent_count": sent,
+    }
+
+
+@operation(
+    "notices.preview",
+    "GET",
+    "/applications/{application_id}/notices/{notice_id}/preview",
+    summary="Show the text that a notice would have now",
+)
+def preview_notice(call: Call) -> dict:
+    """Result: `{"notice_id", "template_version", "text", "data_snapshot"}`. It stores nothing. 404 for an
+    unknown application or notice. 400 `bad_request` for a notice that this operation does not build. 403
+    `control` or 422 `invalid_fact` when the data of the notice is not on file."""
+    application_id = _application(call)
+    notice_id, kind = _kind(call)
+    rendered = render(notice_id, kind.data(call.rt, application_id))
+    return {
+        "notice_id": notice_id,
+        "template_version": rendered.template_version,
+        "text": rendered.text,
+        "data_snapshot": rendered.data_snapshot,
+    }
+
+
+@operation(
+    "notices.send",
+    "POST",
+    "/applications/{application_id}/notices/{notice_id}/send",
+    summary="Send one notice and store the text as sent",
+    body={"recipient_party_id": "Id", "method": "Code", "valuation_id": "Id?"},
+)
+def send_notice(call: Call) -> dict:
+    """Result: `{"ok": true, "notice_id", "communication_ids"}`: the original first, then the copies (N-R2).
+    Select an identified territory institution for N-11. All identified institutions receive it.
+    Select the designated recipient for other notices. `valuation_id` is allowed for N-03
+    only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
+    consent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does
+    not send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known."""
+    application_id = _application(call)
+    notice_id, kind = _kind(call)
+    body = call.body
+    if notice_id == "N-11":
+        if body["recipient_party_id"] not in territory_recipients(call.rt, application_id):
+            raise BadRequest("Select an FCS institution identified for this territory notice.")
+    else:
+        designated = disclosures.recipients_of(call.rt, application_id)[0]
+        if body["recipient_party_id"] != designated:
+            raise BadRequest(
+                f"the designated recipient of this application is {designated}",
+                {"recipient_party_id": "not the recipient"},
+            )
+    valuation_id = body.get("valuation_id")
+    if valuation_id and notice_id != "N-03":
+        raise BadRequest("valuation_id is for N-03 only", {"valuation_id": "not allowed for this notice"})
+    by = call.user["user_id"]
+    ids = kind.send(call.rt, application_id, by=by, method=body["method"])
+    if valuation_id:
+        disclosures.deliver_valuation_copy(call.rt, application_id, valuation_id, by=by, method=body["method"])
+    return {"ok": True, "notice_id": notice_id, "communication_ids": ids}
+
+
+def _communication(call: Call) -> Any:
+    communication_id = call.path["communication_id"]
+    row = call.rt.conn.execute(  # read model
+        "SELECT * FROM communication WHERE communication_id = ?", (communication_id,)
+    ).fetchone()
+    if row is None:
+        raise NotFound(f"there is no communication {communication_id}")
+    return row
+
+
+@operation(
+    "notices.communication",
+    "GET",
+    "/communications/{communication_id}",
+    summary="Show a stored communication exactly as it was sent",
+)
+def get_communication(call: Call) -> dict:
+    """Result: `{"communication_id", "application_id", "notice_id", "template_version", "recipient_party_id",
+    "is_copy", "method", "sent_at", "received_at", "receipt_basis", "e_consent_id", "content" (the text as sent),
+    "content_sha256", "data_snapshot" (an object), "retention_class", "created_at", "created_by"}`. 404 for an
+    unknown communication."""
+    row = _communication(call)
+    return {
+        "communication_id": row["communication_id"],
+        "application_id": row["application_id"],
+        "notice_id": row["template_id"],
+        "template_version": row["template_version"],
+        "recipient_party_id": row["recipient_party_id"],
+        "is_copy": bool(row["is_copy"]),
+        "method": row["method"],
+        "sent_at": row["sent_at"],
+        "received_at": row["received_at"],
+        "receipt_basis": row["receipt_basis"],
+        "e_consent_id": row["e_consent_id"],
+        "content": row["content"],
+        "content_sha256": row["content_sha256"],
+        "data_snapshot": json.loads(row["data_snapshot"]),
+        "retention_class": row["retention_class"],
+        "created_at": row["created_at"],
+        "created_by": row["created_by"],
+    }
+
+
+@operation(
+    "notices.record_receipt",
+    "POST",
+    "/communications/{communication_id}/receipt",
+    summary="Record that the recipient received a communication",
+    body={"received_on": "Date", "evidence": "Text?", "receipt_note": "Text?"},
+)
+def record_receipt(call: Call) -> dict:
+    """Result: `{"ok": true, "communication_id", "received_at"}`. The time is noon in the institution zone: only
+    the day counts. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
+    `receipt_note` that describes the evidence. The receipt records
+    the event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when
+    the receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an
+    unknown communication. 422 `invalid_fact` for another basis."""
+    row = _communication(call)
+    if row["is_copy"]:
+        raise BadRequest("record the receipt of the original, not of a copy")
+    basis = call.body.get("evidence") or "actual"
+    note = (call.body.get("receipt_note") or "").strip()
+    if row["received_at"] is None and basis == "actual" and not note:
+        raise FactError("Describe the evidence of actual receipt.", field="receipt_note", spec_ids=("CAL-2",))
+    received_at = datetime.combine(call.body["received_on"], time(12, 0), tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    record_communication_receipt(
+        call.rt,
+        row["communication_id"],
+        received_at,
+        basis,
+        note=note,
+        by=call.user["user_id"],
+    )
+    return {"ok": True, "communication_id": row["communication_id"], "received_at": received_at.isoformat()}

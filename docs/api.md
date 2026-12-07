@@ -1,0 +1,223 @@
+# The product with no screens: the API
+
+The product works with no screens. A client that speaks HTTP and JSON can do each thing that a person can do in the browser. This page explains how, and lists each operation.
+
+## What an operation is
+
+An operation is one thing that a client can do. It is a function in `src/los/operations/` with the decorator `@operation`. It has a name (`applications.create`), a method (`GET` for a query, `POST` for a command), a path, the roles that may call it and the fields of its body.
+
+An operation is thin. It reads the call, calls one service or process function, and returns the result. It holds no rule and no threshold.
+
+## Why the screens cannot do more than the API
+
+Three rules make the API and the screens equal. The script `python3 scripts/check_api_parity.py` proves them from the source text:
+
+1. Each thing that a client can do is one operation in `src/los/operations/`.
+2. The API in `src/los/api/` gives one HTTP route to each operation. It holds no logic.
+3. The screens in `src/los/web/` reach the product only through operations. A screen module does not import the database.
+
+A screen that needs new data or a new act gets a new operation first, with a test in `tests/api/` that uses no screen. The parity check fails if a screen goes around this rule.
+
+## Serve the API alone
+
+```bash
+python3 scripts/dev.py los load
+python3 scripts/dev.py los serve-api
+```
+
+The server listens on `http://127.0.0.1:8000`. Use `--db`, `--host` and `--port` to change the defaults. The API is under `/api/v1`.
+
+- `GET /api/v1/operations` lists each operation. No user is needed.
+- `GET /api/v1/openapi.json` is the OpenAPI document. The interactive documentation pages are off, because they load scripts from another host.
+- `python3 scripts/dev.py los serve` serves the screens and the same API on one port.
+
+## Call one operation with no server
+
+```bash
+python3 scripts/dev.py los api list
+python3 scripts/dev.py los api call applications.list --user u-officer
+python3 scripts/dev.py los api call gates.check --user u-officer --path application_id=s01-app-1 --path gate_id=G-05
+```
+
+`los api call` runs the operation in the same process and prints `{"status": ..., "data": ...}`. The exit code is 0 for status 200. Use `--path key=value`, `--query key=value` and `--body JSON` for the inputs, and `--db` for the database file.
+
+## The acting user
+
+An API client names the acting user in the request header `X-LOS-User`. The value is the ID of a demonstration user, for example `u-officer`. `GET /api/v1/users` lists them with their roles.
+
+**This is not authentication.** The header is a claim. Any client can send any value. A real system must replace it. See `docs/extending.md`.
+
+## How values travel
+
+| Kind | Form in JSON | Example |
+| --- | --- | --- |
+| Money, rate, ratio | Text. Never a JSON number with a fraction. | `"1250.50"` |
+| Date | ISO text | `"2027-03-01"` |
+| Timestamp | ISO text with an offset | `"2027-03-01T09:30:00-06:00"` |
+| `Tri` | Text: `Y`, `N` or `Unknown` | `"Unknown"` |
+| `Bool` | JSON `true` or `false` | `true` |
+| `Int` | JSON integer | `12` |
+
+The API refuses a number with a fraction at any depth, with the error `bad_request`. A binary float cannot hold a money value without error. A `Tri` value of `Unknown` is a value. It is never changed to `N`.
+
+## Results and errors
+
+| Case | Status | `error.code` | More fields of `error` |
+| --- | --- | --- | --- |
+| Success | 200 | (no `error`; the body is the result) | |
+| The body is not a JSON object, has an unknown field, lacks a required field, or holds a number with a fraction | 400 | `bad_request` | `fields`: field to message |
+| No user, or a user that does not exist | 401 | `no_user` | |
+| The user lacks the role | 403 | `role` | |
+| A control refuses (authority, separation of duties) | 403 | `control` | `spec_ids` |
+| The restricted store refuses (MI-2). The store writes its access log first. | 403 | `restricted` | |
+| The operation or the thing does not exist | 404 | `not_found` | |
+| The state diagram does not allow the act | 409 | `workflow` | |
+| A gate blocks | 409 | `gate_blocked` | `blockers`: each with `code`, `text`, `spec_id` |
+| A fact is not valid, or a value does not decode to its type | 422 | `invalid_fact` | `fields`: attribute to message |
+
+An error body is `{"error": {"code": ..., "message": ..., ...}}`. A program fault is not caught: it is a 500.
+
+### One real answer: a blocked gate
+
+This call tries to charge a fee on an application for which the rule AR-04 has not run. Gate G-01 blocks it. The call was run on the seed scenario `s01-rural-home`.
+
+```bash
+python3 scripts/dev.py los api call fees.charge --user u-officer --path application_id=s01-app-1 --body '{"credit_request_id": "s01-cr-1", "fee_type": "appraisal", "amount": "500.00"}'
+```
+
+The answer has the status 409:
+
+```json
+{
+  "status": 409,
+  "data": {
+    "error": {
+      "code": "gate_blocked",
+      "message": "a gate blocks this act",
+      "blockers": [
+        {
+          "code": "AR-04_MISSING",
+          "text": "The determination AR-04 of 's01-cr-1' is not on file.",
+          "spec_id": "AR-04"
+        }
+      ]
+    }
+  }
+}
+```
+
+Each blocker names the specification ID behind it. A gate never raises for a business reason. It gives a list of blockers.
+
+## The example client
+
+`examples/headless_client.py` is a small client that uses the standard library only. It reads the system, lists the operations, takes an application, adds a party and reads the deadlines. See `examples/README.md`. The test `tests/api/test_headless_scenario.py` takes one loan from first contact to booking with HTTP calls to the API only.
+
+## The operations
+
+This table is the output of `python3 scripts/check_api_parity.py table`. Do not edit it by hand: run the command again. The check `python3 scripts/check_api_parity.py --docs` fails if the table is stale.
+
+| Operation | Method | Path | Roles | Body | Summary |
+| --- | --- | --- | --- | --- | --- |
+| `applications.add_child` | POST | `/api/v1/entities/{entity}/{entity_id}/children/{child_entity}` | any user | `values`: Object, `source`: Code, `as_of_date`: Date?, `verification_status`: Code?, `supporting_document_id`: Id? | Make a child entity row of a parent row with its first facts |
+| `applications.add_collateral` | POST | `/api/v1/credit-requests/{credit_request_id}/collateral` | loan_officer | `collateral`: Object, `link`: Object, `source`: Code? | Add a collateral to a credit request |
+| `applications.add_credit_request` | POST | `/api/v1/applications/{application_id}/credit-requests` | loan_officer | `facts`: Object, `purposes`: List, `source`: Code? | Add a credit request with its purposes |
+| `applications.add_party` | POST | `/api/v1/applications/{application_id}/parties` | loan_officer | `party_id`: Id?, `party`: Object?, `role`: Code, `liability`: Code, `signs_note`: Bool, `source`: Code? | Put a party on an application |
+| `applications.create` | POST | `/api/v1/applications` | loan_officer | `channel`: Code, `received_at`: Timestamp? | Take a new application |
+| `applications.get` | GET | `/api/v1/applications/{application_id}` | any user |  | Get the overview of one application |
+| `applications.intent_to_proceed` | POST | `/api/v1/applications/{application_id}/intent-to-proceed` | loan_officer | `method`: Code, `who`: Text | Record that the applicant wants to proceed |
+| `applications.items_supplied` | POST | `/api/v1/applications/{application_id}/items-supplied` | loan_officer | `items`: List? | Record that the applicant supplied the missing items |
+| `applications.list` | GET | `/api/v1/applications` | any user |  | List the applications with status and next deadline |
+| `applications.mark_complete` | POST | `/api/v1/applications/{application_id}/complete` | loan_officer |  | Mark an application complete and start underwriting |
+| `applications.mark_incomplete` | POST | `/api/v1/applications/{application_id}/incomplete` | loan_officer | `missing_items`: List | Mark an application incomplete and list the missing items |
+| `applications.price` | POST | `/api/v1/credit-requests/{credit_request_id}/pricing` | loan_officer | `terms`: Object, `change_reason`: Text? | Store the pricing terms of a credit request |
+| `applications.withdraw` | POST | `/api/v1/applications/{application_id}/withdraw` | loan_officer |  | Record that the applicant withdrew |
+| `catalog.code_set` | GET | `/api/v1/catalog/code-sets/{code_set}` | any user |  | List the codes of one code set |
+| `catalog.entities` | GET | `/api/v1/catalog/entities` | any user |  | List the entities of the catalog |
+| `catalog.entity` | GET | `/api/v1/catalog/entities/{entity}` | any user |  | Get the attributes of one entity |
+| `clock.set` | POST | `/api/v1/clock` | administrator | `now`: Timestamp?, `advance_days`: Int?, `clear`: Bool? | Set, move or clear the demonstration clock (give exactly one of the three fields) |
+| `closing.consummate` | POST | `/api/v1/applications/{application_id}/consummate` | closer | `consummation_date`: Date | Consummate the loans of an application |
+| `closing.get` | GET | `/api/v1/applications/{application_id}/closing` | any user |  | The blockers of gate G-05 and the approved terms beside the executed terms |
+| `closing.record_executed_terms` | POST | `/api/v1/credit-requests/{credit_request_id}/executed-terms` | closer | `terms`: Object | Record the terms of the executed documents |
+| `deadlines.list` | GET | `/api/v1/applications/{application_id}/deadlines` | any user |  | List the legal deadlines, the internal warnings and the conditions of an application |
+| `deadlines.record_condition` | POST | `/api/v1/applications/{application_id}/conditions` | loan_officer | `condition`: Code, `note`: Text?, `evidence_document_id`: Id? | Record that a condition before an act is met |
+| `decisions.accept_commitment` | POST | `/api/v1/applications/{application_id}/commitment/accept` | any user |  | The applicant accepted the commitment |
+| `decisions.accept_counteroffer` | POST | `/api/v1/applications/{application_id}/counteroffer/accept` | any user |  | The applicant accepted the counteroffer |
+| `decisions.approve_compensating_control` | POST | `/api/v1/compensating-controls/{control_id}/approve` | any user |  | Approve a request for a compensating control as another user |
+| `decisions.commitment_not_accepted` | POST | `/api/v1/applications/{application_id}/commitment/not-accepted` | any user |  | The applicant did not accept the commitment in time |
+| `decisions.confirm_reasons` | POST | `/api/v1/decisions/{decision_id}/confirm-reasons` | any user |  | Confirm the adverse reasons of a decision against the file |
+| `decisions.get` | GET | `/api/v1/applications/{application_id}/decision` | any user |  | The decision on file with its reasons, its approver and the state of the notice of action |
+| `decisions.record` | POST | `/api/v1/applications/{application_id}/decision` | underwriter, approver | `decision`: Text, `risk_rating`: Int, `reasons`: List?, `counteroffer_terms`: Object?, `counteroffer_expires_at`: Date?, `applicant_requested_lower_amount`: Bool?, `approved_terms`: Object? | Record the credit decision |
+| `decisions.record_compensating_control` | POST | `/api/v1/applications/{application_id}/compensating-controls` | any user | `pair`: Text, `reason`: Text, `first_users`: List, `second_user`: Text | Ask for a compensating control for a duty pair that one user did |
+| `decisions.record_notice_receipt` | POST | `/api/v1/applications/{application_id}/decision/notice-receipt` | any user | `received_on`: Date | Record the day that the applicant received the notice of action |
+| `decisions.reject_counteroffer` | POST | `/api/v1/applications/{application_id}/counteroffer/reject` | any user |  | The applicant refused the counteroffer |
+| `decisions.send_notice` | POST | `/api/v1/decisions/{decision_id}/notice` | any user | `method`: Code | Send the notice of action (N-01) for a decision |
+| `determinations.approve_override` | POST | `/api/v1/overrides/{override_id}/approve` | approver, compliance | `authority`: Text? | Approve an override as a second user |
+| `determinations.get` | GET | `/api/v1/determinations/{determination_id}` | any user |  | Show one determination with the facts and parameters that the rule read |
+| `determinations.list` | GET | `/api/v1/applications/{application_id}/determinations` | any user |  | List the current determination of each rule for an application |
+| `determinations.request_override` | POST | `/api/v1/determinations/{determination_id}/override` | any user | `outcome`: Text, `reason`: Text | Ask to override a determination |
+| `determinations.run` | POST | `/api/v1/applications/{application_id}/determinations/run` | any user |  | Evaluate the rules of an application again |
+| `disbursements.authorize` | POST | `/api/v1/applications/{application_id}/disbursements` | funding_authorizer | `loan_id`: Id, `amount`: Money, `payee`: Text, `payee_verification`: Text?, `purpose_allocation_id`: Id?, `nominal`: Bool? | Authorize a disbursement |
+| `disbursements.change_payee` | POST | `/api/v1/disbursements/{disbursement_id}/payee` | funding_authorizer | `payee`: Text, `payee_verification`: Text, `reason`: Text | Change the payee of a disbursement that is not released |
+| `disbursements.list` | GET | `/api/v1/applications/{application_id}/disbursements` | any user |  | The disbursements of an application with their state and the blockers of gate G-06 |
+| `disbursements.release` | POST | `/api/v1/disbursements/{disbursement_id}/release` | funding_releaser |  | Release a disbursement |
+| `documents.record` | POST | `/api/v1/documents` | loan_officer, compliance | `document_type`: Code, `source`: Text | Record a received document |
+| `documents.request_verification` | POST | `/api/v1/applications/{application_id}/verification-requests` | loan_officer | `credit_request_id`: Id, `document_type`: Code | Request verification documents |
+| `events.list` | GET | `/api/v1/applications/{application_id}/events` | any user |  | List the event log of an application, newest first |
+| `facts.get` | GET | `/api/v1/entities/{entity}/{entity_id}/facts` | any user |  | Get the current facts of one entity row |
+| `facts.history` | GET | `/api/v1/entities/{entity}/{entity_id}/facts/{attribute}/history` | any user |  | Get each version of one fact, oldest first |
+| `facts.record` | POST | `/api/v1/entities/{entity}/{entity_id}/facts` | any user | `values`: Object, `source`: Code, `as_of_date`: Date?, `verification_status`: Code?, `supporting_document_id`: Id?, `change_reason`: Text? | Record facts of one entity row with their source |
+| `fees.charge` | POST | `/api/v1/applications/{application_id}/fees` | loan_officer | `credit_request_id`: Id, `fee_type`: Code, `amount`: Money, `payee_party_id`: Id? | Charge a fee on a credit request |
+| `gates.check` | GET | `/api/v1/applications/{application_id}/gates/{gate_id}` | any user |  | The result of one gate now: passed and the blockers |
+| `hmda.build` | POST | `/api/v1/reports/hmda/{quarter}/build` | compliance |  | Store the register rows of an open quarter |
+| `hmda.document_exclusion` | POST | `/api/v1/reports/hmda/{quarter}/exclusions` | compliance | `credit_request_id`: Id, `reason`: Text | Document why a credit request is not on the register |
+| `hmda.lock` | POST | `/api/v1/reports/hmda/{quarter}/lock` | compliance |  | Lock the register of a quarter (gate G-08) |
+| `hmda.quarter` | GET | `/api/v1/reports/hmda/{quarter}` | compliance |  | Read the register rows of a quarter |
+| `jobs.run_daily` | POST | `/api/v1/jobs/daily` | administrator | `today`: Date? | Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations) |
+| `loans.book` | POST | `/api/v1/loans/{loan_id}/book` | any user | `booked_terms`: Object, `classification`: Object | Book a loan |
+| `loans.snapshot` | GET | `/api/v1/loans/{loan_id}/snapshot` | any user |  | The origination snapshot of a loan, as stored at booking |
+| `monitoring.access_log` | GET | `/api/v1/applications/{application_id}/monitoring/access-log` | compliance |  | Read the access log of the monitoring information of an application |
+| `monitoring.get` | GET | `/api/v1/applications/{application_id}/monitoring` | any user |  | Read the monitoring information of one party (compliance only) |
+| `monitoring.record` | POST | `/api/v1/applications/{application_id}/monitoring` | any user | `party_id`: Id, `values`: Object | Record the monitoring information of one party |
+| `monitoring.should_request` | GET | `/api/v1/applications/{application_id}/monitoring/request` | any user |  | Say whether the lender must ask for monitoring information |
+| `notices.applicable` | GET | `/api/v1/applications/{application_id}/notices` | any user |  | List the notices that apply to an application now |
+| `notices.communication` | GET | `/api/v1/communications/{communication_id}` | any user |  | Show a stored communication exactly as it was sent |
+| `notices.preview` | GET | `/api/v1/applications/{application_id}/notices/{notice_id}/preview` | any user |  | Show the text that a notice would have now |
+| `notices.record_receipt` | POST | `/api/v1/communications/{communication_id}/receipt` | any user | `received_on`: Date, `evidence`: Text?, `receipt_note`: Text? | Record that the recipient received a communication |
+| `notices.send` | POST | `/api/v1/applications/{application_id}/notices/{notice_id}/send` | any user | `recipient_party_id`: Id, `method`: Code, `valuation_id`: Id? | Send one notice and store the text as sent |
+| `parameters.approve` | POST | `/api/v1/parameter-changes/{change_id}/approve` | administrator |  | Approve a proposed change of a parameter (another user than the proposer) |
+| `parameters.delegations` | GET | `/api/v1/delegations` | any user |  | List the table of delegated authority |
+| `parameters.history` | GET | `/api/v1/parameters/{name}` | any user |  | List each version of one parameter |
+| `parameters.list` | GET | `/api/v1/parameters` | any user |  | List each parameter with the value in force today |
+| `parameters.propose` | POST | `/api/v1/parameters/{name}/changes` | administrator | `new_value`: Text, `effective_from`: Date | Propose a new value of a parameter (a second administrator must approve it) |
+| `parties.search` | GET | `/api/v1/parties` | any user |  | Find parties by a part of the legal name |
+| `reports.board` | GET | `/api/v1/reports/board` | any user |  | Report to the board: overrides, exceptions, controls |
+| `reports.lineage` | GET | `/api/v1/lineage/{determination_id}` | any user |  | Trace a determination back to its facts, sources and documents |
+| `reports.overrides` | GET | `/api/v1/reports/overrides-and-exceptions` | any user |  | List each override of a determination and each underwriting exception |
+| `reports.receive_batch` | POST | `/api/v1/interfaces/batches/{batch_id}` | administrator | `records`: List, `amount_field`: Text? | Receive an interface batch and check its count and control total |
+| `reports.retention` | GET | `/api/v1/reports/retention` | any user |  | List the records that can be disposed of |
+| `reports.ybs` | GET | `/api/v1/reports/ybs` | any user |  | Report the young, beginning and small farmer loans |
+| `reviews.committee_decision` | POST | `/api/v1/applications/{application_id}/review/decision` | any user | `upheld`: Bool, `reasons`: List? | Record the committee decision and send the notice of it |
+| `reviews.evaluator_engaged` | POST | `/api/v1/applications/{application_id}/review/evaluation/engaged` | any user | `evaluator`: Text | Record that the applicant engaged an evaluator from the list |
+| `reviews.evaluator_list_sent` | POST | `/api/v1/applications/{application_id}/review/evaluation/list-sent` | any user | `evaluators`: List | Record that the list of three evaluators went to the applicant |
+| `reviews.request` | POST | `/api/v1/applications/{application_id}/review` | any user | `received_on`: Date | Handle the written request for credit review of a denial |
+| `reviews.request_evaluation` | POST | `/api/v1/applications/{application_id}/review/evaluation` | any user |  | Record that the applicant asked for an independent evaluation |
+| `reviews.schedule_committee` | POST | `/api/v1/applications/{application_id}/review/committee` | any user | `meeting_date`: Date, `applicant_waived_notice`: Bool? | Set the date of the credit review committee |
+| `spec.decisions` | GET | `/api/v1/institution/decisions` | any user |  | List the institution decisions with their sources (working assumptions) |
+| `spec.document` | GET | `/api/v1/spec` | any user |  | Read the specification as Markdown with its list of headings |
+| `spec.trace` | GET | `/api/v1/trace` | any user |  | Show the traceability table: each ID with its code and tests |
+| `spec.trace_item` | GET | `/api/v1/trace/{spec_id}` | any user |  | Show one specification ID with its text, code and tests |
+| `system.about` | GET | `/api/v1/about` | no user needed |  | Institution name and the time of the clock |
+| `system.health` | GET | `/api/v1/health` | no user needed |  | Check that the service and its database work |
+| `system.operations` | GET | `/api/v1/operations` | no user needed |  | List each operation of the API |
+| `tasks.close` | POST | `/api/v1/tasks/{task_id}/close` | any user |  | Close a task |
+| `tasks.list` | GET | `/api/v1/applications/{application_id}/tasks` | any user |  | List the tasks of an application |
+| `underwriting.add_exception` | POST | `/api/v1/applications/{application_id}/underwriting/exceptions` | underwriter, approver | `standard`: Text, `compensating_factors`: Text | Record an exception to a standard that is not met |
+| `underwriting.get` | GET | `/api/v1/applications/{application_id}/underwriting` | underwriter, approver |  | The standard results and the exceptions on file |
+| `underwriting.record_standards` | POST | `/api/v1/applications/{application_id}/underwriting/standards` | underwriter, approver | `standards`: List | Record the result of each underwriting standard |
+| `users.get` | GET | `/api/v1/users/{user_id}` | no user needed |  | Get one demonstration user |
+| `users.list` | GET | `/api/v1/users` | no user needed |  | List the demonstration users with their roles |
+| `valuations.complete` | POST | `/api/v1/valuations/{valuation_id}/complete` | any user | `facts`: Object | Store the result of a valuation |
+| `valuations.list` | GET | `/api/v1/collateral/{collateral_id}/valuation-list` | any user |  | List the valuations of one collateral |
+| `valuations.order` | POST | `/api/v1/collateral/{collateral_id}/valuations` | any user | `evaluator_party_id`: Id | Order a valuation of a collateral |
+| `valuations.rely_on` | POST | `/api/v1/valuations/{valuation_id}/rely-on` | any user |  | Mark the valuation that the decision relies on |
+| `why.attribute` | GET | `/api/v1/why/{entity}/{attribute}` | any user |  | Say why a field exists |

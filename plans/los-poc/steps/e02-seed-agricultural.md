@@ -1,7 +1,7 @@
 ---
 id: e02-seed-agricultural
-status: pending
-depends_on: [c20-spec-revision-1]
+status: done
+depends_on: [c20-spec-revision-1, a06a-loader-expected, a06b-test-seed-fixture]
 touches:
   - data/seed/s02-ag-operating-llc/*
   - data/seed/s03-farm-real-estate/*
@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/e02-seed-agricultural-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/seed/test_scenarios_agricultural.py && python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:40:47Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the agricultural and commercial scenarios
@@ -62,8 +62,10 @@ The scenarios of agricultural and commercial credit: the Farm Credit side of the
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate passed on 2026-12-04: scenario tests (18 passed), `python3 scripts/dev.py check` (exit 0) and `python3 scripts/check_context.py` (ok).
+
+Decision: `tests/seed/test_scenarios_agricultural.py` loads `data/seed` itself with `load_seed`, because the shared `seeded_rt` fixture now loads `tests/fixtures/seed/`.
 
 ## Resume notes
 
-(none)
+Reopened by the orchestrator on 2026-12-04 (second time). Your diagnosis was right: tests of earlier steps assumed that `data/seed` holds only the first `s01`. Step `a06b-test-seed-fixture` moved those tests to a fixed copy in `tests/fixtures/seed/`. Now only the tests in `tests/seed/` and one load test read `data/seed`. Your work is on the tag `keep/e02-seed-agricultural`. Restore it: `git checkout keep/e02-seed-agricultural -- data/seed tests/seed docs/spec/issues` (only the paths in `touches`; skip a path that the tag does not have). Then run the gate. If a test outside `touches` still fails because of the seed, write its name here and stop as blocked; do not change it. Do not change `tests/fixtures/seed/`.

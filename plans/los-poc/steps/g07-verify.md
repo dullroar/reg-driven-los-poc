@@ -1,14 +1,14 @@
 ---
 id: g07-verify
-status: pending
-depends_on: [g02-gist-sync-2, g05-reader-docs, g06-ci, c21-gist-sync-1]
+status: done
+depends_on: [g02-gist-sync-2, g05-reader-docs, g06-ci, c21-gist-sync-1, g06a-check-catalog-tables]
 touches:
   - plans/los-poc/records/verify.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/spec_sync.py check && python3 scripts/check_docs.py walkthrough && python3 scripts/check_docs.py reader && python3 scripts/check_ci.py && python3 scripts/check_api_parity.py --docs && test -s plans/los-poc/records/verify.md && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-05T02:26:58Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Verify the whole product and write the verification record
@@ -42,4 +42,4 @@ Write the gate command, the result and the date here when the gate passes. Add e
 
 ## Resume notes
 
-(none)
+Reopened by the orchestrator on 2026-12-04. Your finding was right, but the cause was the checker, not the catalog: `check_catalog.py` read the entity column of the 3.14 table as attribute names, and a backticked word in a note of the PartyRole row as a code. All 42 pairs of 3.14 are in the catalog. Step `g06a-check-catalog-tables` fixed the checker; `check_catalog.py` reports 0 problems. Run every command of the gate again from the start, including `dev.py check` in the foreground (it takes about 3 minutes) and the clean-database run, then write the record. Your earlier notes are on the tag `keep/g07-verify`.

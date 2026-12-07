@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Administration</h1>
+<ul class="panel-links">
+  <li><a href="/admin/parameters">Parameters</a></li>
+  <li><a href="/admin/delegations">Delegations</a></li>
+  <li><a href="/admin/users">Users</a></li>
+</ul>
+<h2>Demonstration clock</h2>
+<p>Now: <strong id="clock-now">{{ about.now }}</strong>
+ ({% if about.clock_is_fixed %}the clock is fixed{% else %}the system clock{% endif %}).</p>
+<form method="post" action="/admin/clock" class="stack">
+  <input type="hidden" name="action" value="set">
+  <label for="date">Set the date</label>
+  <input type="date" id="date" name="date" required>
+  <label for="time">Time</label>
+  <input type="time" id="time" name="time" value="09:00">
+  <button type="submit">Set the clock</button>
+</form>
+<form method="post" action="/admin/clock" class="stack">
+  <input type="hidden" name="action" value="advance">
+  <label for="days">Advance by days</label>
+  <input type="number" id="days" name="days" value="1">
+  <button type="submit">Advance the clock</button>
+</form>
+<form method="post" action="/admin/clock" class="stack">
+  <input type="hidden" name="action" value="clear">
+  <button type="submit">Clear the clock (use the system clock)</button>
+</form>
+<h2>Daily job</h2>
+<form method="post" action="/admin/jobs/daily"><button type="submit">Run the daily job</button></form>
+{% if summary %}
+<dl class="facts" id="daily-summary">
+  <dt>Day</dt><dd>{{ summary.today }}</dd>
+  <dt>Missed deadlines</dt><dd>{{ summary.missed }}</dd>
+  <dt>Closed as incomplete</dt><dd>{{ summary.closed_incomplete | join(", ") or "none" }}</dd>
+  <dt>Counteroffers expired</dt><dd>{{ summary.counteroffers_expired | join(", ") or "none" }}</dd>
+  <dt>Escalations</dt><dd>{{ summary.escalations | join(", ") or "none" }}</dd>
+</dl>
+{% endif %}
+{% endblock %}

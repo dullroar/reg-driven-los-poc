@@ -5,7 +5,15 @@ Edit this index by hand. Add one line each time you add a file.
 
 | File | What it is for |
 | --- | --- |
+| [architecture.md](./architecture.md) | The design as built: the layers, the fact pattern, the catalog, the plug-in by decorator, the operations and the request path of one act. |
+| [extending.md](./extending.md) | For a team that builds a real system: what to replace first, where the seam is, and recipes to add an attribute, a rule, a deadline, a notice, a gate, an operation, a screen or a parameter. |
+| [api.md](./api.md) | The product with no screens: what an operation is, how to call it, how values travel, the errors, and the table of operations. |
+| [demo-script.md](./demo-script.md) | A 20-minute demonstration with the seed scenarios: who signs in, which page, what to click. |
+| [walkthrough/](./walkthrough/README.md) | Seven pages that follow a regulation to code, a test and a screen. |
+| [traceability.md](./traceability.md) | Each specification ID with its code and its tests. Made by `python3 scripts/trace.py matrix`. |
+| [batch-waves.md](./batch-waves.md) | How the batch tool works and what its four waves made and cost in this plan. |
+| [institution/](./institution/decisions.md) | The working answers to the questions that the specification leaves to the institution. |
+| [spec/](./spec/regulation-driven-loan-origination-requirements.md) | The regulation-driven specification of the loan origination system. `gist-sync.json` records its last copy to or from the public gist. The folder `spec/issues/` holds one file for each issue found in the specification. |
 | [prit.md](./prit.md) | The `/prit` skill: commit check, push, PR, merge and cleanup in five scripts. |
 | [ralph-looper.md](./ralph-looper.md) | How agents run a plan with the `ralph-looper` tool. |
 | [routing.md](./routing.md) | Which executor does which kind of work. |
-| [spec/](./spec/regulation-driven-loan-origination-requirements.md) | The regulation-driven specification of the loan origination system. `gist-sync.json` records its last copy to or from the public gist. |

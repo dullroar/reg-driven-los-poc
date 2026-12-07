@@ -1,0 +1,7 @@
+- Guarantor test: the guarantor signs the note, and the test runs with liability "primary" and "secondary". The step file says "a guarantor never counts, even when it signs". So the rule must exclude the role `guarantor`. Checking only `signs_note` and `liability` is not enough. An unconditional guarantee can carry primary liability under 614.4350(d).
+- Owner look-through: the tests give only the owner's `party_kind`, `date_of_birth` and `year_began_farming`. They give no financial statement for the owner, because small uses only the income of the primary obligors. A rule that reads the owner's income gives indeterminate and fails the look-through tests.
+- `material_influence` "Unknown" is not tested. By the architecture it gives indeterminate (no default), but the step file does not say so.
+- The tests "no statement" and "missing date_of_birth" use a party that has no other flag true. This way the result is indeterminate even if the rule can decide from another flag. The tests assert that the missing fact is in `missing_facts`, not that it is the only entry.
+- Every context sets `expected_closing_date`, except the test that proves the fallback to `ctx.as_of`. The rule must read `expected_closing_date` with a default (architecture section 9).
+- Lists in `details` are compared as sorted lists. Booleans are compared with `is`.
+- The test file assumes that `import los.rules` registers the AR-14 module.

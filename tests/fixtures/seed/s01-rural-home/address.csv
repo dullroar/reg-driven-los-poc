@@ -1,0 +1,2 @@
+id,party_id,address_type,line1,city,state,postal_code,county_fips
+s01-addr-1,s01-party-1,residence,100 Example Lane,Exampleton,IA,50000,19000

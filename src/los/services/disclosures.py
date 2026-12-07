@@ -1,0 +1,269 @@
+"""Disclosures: one service function for each disclosure act (specification Part II sections 7.2 and 8).
+
+Each function builds the data of its notice, sends the notice and so records the event that the deadline
+rows wait for. The notice text comes from `los.notices`; this module only joins the pieces. The notices
+N-01 and N-09 are sent by `los.services.decision` and `los.services.review`. N-02 is sent by the caller of
+`mark_incomplete`.
+
+Recipients: the designated recipient of the application gets the original. The other primary applicants get
+copies (N-R2). `recipients_of` gives the list, in that order.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+import los.deadlines.conditions  # noqa: F401 - the imports register the deadline functions and the event types
+import los.deadlines.engine  # noqa: F401
+import los.deadlines.notice_clocks  # noqa: F401
+import los.deadlines.trid  # noqa: F401
+from los import monitoring
+from los.db.connection import transaction
+from los.errors import ControlError, FactError
+from los.notices import content
+from los.notices.render import appraisal_notice_data
+from los.notices.send import recipients_of as recipients_of
+from los.notices.send import record_receipt, send_notice, territory_recipients
+from los.rules.engine import run_rules
+from los.runtime import Runtime
+from los.spec import implements
+from los.workflow.events import Event, record_event
+
+OBSERVED = "staff_observed"
+APPRAISAL_NOTICE_EVENT = "appraisal_notice_sent"
+APPRAISAL_COPY_EVENT = "appraisal_copy_delivered"
+
+
+def _send(
+    rt: Runtime,
+    application_id: str,
+    notice_id: str,
+    data: dict,
+    *,
+    by: str,
+    method: str,
+    sent_at: datetime | None,
+) -> list[str]:
+    return send_notice(
+        rt,
+        application_id,
+        notice_id,
+        recipient_party_ids=recipients_of(rt, application_id),
+        method=method,
+        by=by,
+        data=data,
+        sent_at=sent_at,
+    )
+
+
+def record_receipt_of_notice(
+    rt: Runtime, application_id: str, notice_id: str, received_at: datetime, *, by: str, basis: str = "actual"
+) -> str:
+    """Record the receipt of the original of the latest notice `notice_id` that has no receipt. Return its ID."""
+    row = rt.conn.execute(
+        "SELECT communication_id FROM communication WHERE application_id = ? AND template_id = ? AND is_copy = 0"
+        " AND received_at IS NULL ORDER BY sent_at DESC, rowid DESC LIMIT 1",
+        (application_id, notice_id),
+    ).fetchone()
+    if row is None:
+        raise FactError(f"The application '{application_id}' has no sent notice {notice_id} that waits for a receipt.")
+    record_receipt(rt, row["communication_id"], received_at, basis, by=by)
+    return str(row["communication_id"])
+
+
+# -- Regulation Z: Loan Estimate and Closing Disclosure -----------------------------------------------
+
+
+@implements("N-08", "057")
+def send_loan_estimate(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send the Loan Estimate summary (N-08-LE). The send records EV-05, which DL-01 and DL-02 use."""
+    data = content.n08_le_data(rt, application_id, credit_request_id)
+    return _send(rt, application_id, "N-08-LE", data, by=by, method=method, sent_at=sent_at)
+
+
+def record_loan_estimate_receipt(
+    rt: Runtime, application_id: str, received_at: datetime, *, by: str, basis: str = "actual"
+) -> str:
+    """Record that the consumer received the Loan Estimate. Return the communication ID."""
+    return record_receipt_of_notice(rt, application_id, "N-08-LE", received_at, by=by, basis=basis)
+
+
+@implements("N-08", "069")
+def send_closing_disclosure(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send the Closing Disclosure summary (N-08-CD)."""
+    data = content.n08_cd_data(rt, application_id, credit_request_id)
+    return _send(rt, application_id, "N-08-CD", data, by=by, method=method, sent_at=sent_at)
+
+
+@implements("069")
+def record_closing_disclosure_receipt(
+    rt: Runtime, application_id: str, received_at: datetime, *, by: str, basis: str = "actual"
+) -> str:
+    """Record that the consumer received the Closing Disclosure (EV-14, which DL-05 uses)."""
+    return record_receipt_of_notice(rt, application_id, "N-08-CD", received_at, by=by, basis=basis)
+
+
+# -- appraisals -------------------------------------------------------------------------------------
+
+
+@implements("N-03", "066")
+def send_appraisal_rights_notice(
+    rt: Runtime, application_id: str, *, by: str, method: str, sent_at: datetime | None = None
+) -> list[str]:
+    """Send N-03. DL-13 and DL-15 wait for `appraisal_notice_sent`, so the function records it too."""
+    ids = _send(rt, application_id, "N-03", appraisal_notice_data(rt), by=by, method=method, sent_at=sent_at)
+    record_event(
+        rt, application_id, APPRAISAL_NOTICE_EVENT, by=by, occurred_at=sent_at, payload={"communication_ids": ids}
+    )
+    return ids
+
+
+def deliver_valuation_copy(
+    rt: Runtime, application_id: str, valuation_id: str, *, by: str, method: str, delivered_at: datetime | None = None
+) -> Event:
+    """Record that a copy of a valuation went to the applicant (DL-14, DL-16 and their waiting rows).
+
+    The valuation must be one of the application: its collateral is linked to a credit request of it.
+    """
+    found = rt.conn.execute(
+        "SELECT 1 FROM valuation v JOIN collateral_link l ON l.collateral_id = v.collateral_id"
+        " JOIN credit_request r ON r.id = l.credit_request_id WHERE v.id = ? AND r.application_id = ?",
+        (valuation_id, application_id),
+    ).fetchone()
+    if found is None:
+        raise FactError(f"The valuation '{valuation_id}' is not a valuation of the application '{application_id}'.")
+    if not method:
+        raise FactError("Say how the copy was delivered (method).")
+    return record_event(
+        rt,
+        application_id,
+        APPRAISAL_COPY_EVENT,
+        by=by,
+        occurred_at=delivered_at,
+        payload={"valuation_id": valuation_id, "method": method},
+    )
+
+
+# -- Farm Credit Act and flood ----------------------------------------------------------------------
+
+
+@implements("N-04")
+def send_fca_disclosure(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send the FCA initial disclosure (N-04). The event `notice_sent:N-04` meets DL-24."""
+    data = content.n04_data(rt, application_id, credit_request_id)
+    return _send(rt, application_id, "N-04", data, by=by, method=method, sent_at=sent_at)
+
+
+def send_rate_review_notice(
+    rt: Runtime, application_id: str, *, by: str, method: str, sent_at: datetime | None = None
+) -> list[str]:
+    """Send N-05. It stops with `ControlError` when the institution has no differential rates."""
+    return _send(
+        rt, application_id, "N-05", content.n05_data(rt, application_id), by=by, method=method, sent_at=sent_at
+    )
+
+
+@implements("073")
+def send_flood_notice(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send the notice of special flood hazards (N-06)."""
+    data = content.n06_data(rt, application_id, credit_request_id)
+    return _send(rt, application_id, "N-06", data, by=by, method=method, sent_at=sent_at)
+
+
+def record_flood_notice_receipt(
+    rt: Runtime, application_id: str, received_at: datetime, *, by: str, basis: str = "actual"
+) -> str:
+    """Record that the borrower received N-06. This event (`notice_received:N-06`) meets DL-27."""
+    return record_receipt_of_notice(rt, application_id, "N-06", received_at, by=by, basis=basis)
+
+
+def send_flood_escrow_notice(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send N-07. It stops with `ControlError` when AR-16 does not require a flood escrow."""
+    data = content.n07_data(rt, application_id, credit_request_id)
+    return _send(rt, application_id, "N-07", data, by=by, method=method, sent_at=sent_at)
+
+
+# -- territory and monitoring information -----------------------------------------------------------
+
+
+def send_territory_notice(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send N-11 and record the fact `territory_notice_sent_on`, which AR-12 reads. Then run the rules."""
+    data = content.n11_data(rt, application_id, credit_request_id)
+    with transaction(rt.conn):
+        ids = send_notice(
+            rt,
+            application_id,
+            "N-11",
+            data=data,
+            recipient_party_ids=territory_recipients(rt, application_id),
+            by=by,
+            method=method,
+            sent_at=sent_at,
+        )
+        when = sent_at if sent_at is not None else rt.clock.now()
+        rt.store.set(
+            "application", application_id, "territory_notice_sent_on", when.date(), source=OBSERVED, collected_by=by
+        )
+        run_rules(rt, application_id, by=by)
+    return ids
+
+
+@implements("MI-1")
+def request_monitoring_information(
+    rt: Runtime, application_id: str, *, by: str, method: str, sent_at: datetime | None = None
+) -> list[str]:
+    """Send N-10, only when `should_request` is true. The notice holds no monitoring data (it is restricted)."""
+    decision = monitoring.should_request(rt, application_id)
+    if not decision.requested:
+        raise ControlError(f"No monitoring information is requested: {decision.basis}", spec_ids=("MI-1",))
+    return _send(
+        rt, application_id, "N-10", content.n10_data(rt, application_id), by=by, method=method, sent_at=sent_at
+    )

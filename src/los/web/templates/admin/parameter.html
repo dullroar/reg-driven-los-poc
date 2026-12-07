@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Parameter {{ name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Parameter {{ name }}</h1>
+<p><a href="/admin/parameters">Back to the parameters</a></p>
+<h2>Versions</h2>
+<table>
+  <thead><tr><th>From</th><th>To</th><th>Value</th><th>Unit</th><th>Mark</th><th>Source</th><th>Decision</th><th>Approved by</th></tr></thead>
+  <tbody>
+  {% for v in versions %}
+  <tr><td>{{ v.effective_from }}</td><td>{{ v.effective_to or "" }}</td><td>{{ v.value }}</td><td>{{ v.unit or "" }}</td>
+    <td>{{ v.mark or "" }}</td><td>{{ v.source or "" }}</td><td>{{ v.decision or "" }}</td><td>{{ v.approved_by or "" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2>Changes</h2>
+<table>
+  <thead><tr><th>New value</th><th>From</th><th>Proposed by</th><th>Status</th><th>Approved by</th><th></th></tr></thead>
+  <tbody>
+  {% for c in changes %}
+  <tr><td>{{ c.new_value }}</td><td>{{ c.effective_from }}</td><td>{{ c.proposed_by }}</td><td>{{ c.status }}</td><td>{{ c.approved_by or "" }}</td>
+    <td>{% if c.status == "proposed" %}
+      <form method="post" action="/admin/parameters/{{ name }}/changes/{{ c.change_id }}/approve" class="inline"><button type="submit">Approve</button></form>
+    {% endif %}</td></tr>
+  {% else %}<tr><td colspan="6">No change.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<h2>Propose a change</h2>
+<p>A second administrator must approve it. The same user is refused.</p>
+<form method="post" action="/admin/parameters/{{ name }}/propose" class="stack">
+  <label for="new_value">New value</label>
+  <input type="text" id="new_value" name="new_value" value="{{ posted.new_value or '' }}" required>
+  <label for="effective_from">Effective from</label>
+  <input type="date" id="effective_from" name="effective_from" value="{{ posted.effective_from or '' }}" required>
+  <button type="submit">Propose</button>
+</form>
+{% endblock %}

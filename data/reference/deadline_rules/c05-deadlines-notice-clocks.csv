@@ -1,0 +1,27 @@
+spec_id,title,trigger,stops_on,applies_when,method,days,calendar,obligation_class,cite,part_i
+DL-08,Notify applicant of action taken (regime A),EV-04,EV-11,AR-06=regime_a,days_after,30,CD,M,§ 1002.9(a)(1)(i),061
+DL-08 regime b,Notify applicant of action taken (regime B),EV-04,EV-11,AR-06=regime_b,days_after,30,CD,M,§ 1002.9(a)(1)(i),061
+DL-09,Incomplete application: notify of action or of incompleteness,EV-01,EV-04 EV-11 notice_of_incompleteness_sent notice_sent:N-02,,days_after,30,CD,M,§ 1002.9(c)(1),060
+DL-09a,Period for applicant to supply missing items,notice_of_incompleteness_sent,EV-04,,days_after,incomplete_cure_days,CD,M,§ 1002.9(c)(2),060
+DL-09a,Period for applicant to supply missing items,notice_sent:N-02,EV-04,,days_after,incomplete_cure_days,CD,M,§ 1002.9(c)(2),060
+DL-10,Adverse action notice if counteroffer not accepted or used,counteroffer_notified,counteroffer_accepted EV-11,,days_after,90,CD,M,§ 1002.9(a)(1)(iv),063
+DL-11,Statement of reasons on request,statement_of_reasons_requested,,,function,,,M,§ 1002.9(a)(2)(ii),062
+DL-12,Regime C: notify of action,EV-10,EV-11,AR-06=regime_c,days_after,regime_c_notice_days,CD,M,§ 1002.9(a)(3)(ii),061
+DL-13,Notice of right to receive appraisal copies (application),EV-01,appraisal_notice_sent,AR-07.appraisal_copies_required=true,days_after,3,REG-B,M,§ 1002.14(a)(2),064
+DL-13,Notice of right to receive appraisal copies (first lien found),EV-15,appraisal_notice_sent,AR-07.appraisal_copies_required=true,days_after,3,REG-B,M,§ 1002.14(a)(2),064
+DL-14,Copy of each appraisal and written valuation,EV-08,appraisal_copy_delivered,AR-07.appraisal_copies_required=true,function,,,M,§ 1002.14(a)(1),065
+DL-14 waiting,Consummation not before 3 business days after the appraisal copy,appraisal_copy_delivered,,AR-07.appraisal_copies_required=true,not_before,,REG-B,M,§ 1002.14(a)(1),065
+DL-14a,Waiver of the DL-14 timing,appraisal_copy_waiver,,AR-07.appraisal_copies_required=true,condition,,,M,§ 1002.14(a)(1),065
+DL-14b,Copies when the loan will not close,will_not_consummate,,AR-07.appraisal_copies_required=true,days_after,30,CD,M,§ 1002.14(a)(1),065
+DL-15,HPML appraisal disclosure,EV-03,appraisal_notice_sent,AR-05=hpml,days_after,3,REG-B,M,§ 1026.35(c)(5),066
+DL-16,HPML appraisal copy,EV-08,appraisal_copy_delivered,AR-05=hpml,function,,,M,§ 1026.35(c)(6),067
+DL-16 waiting,Consummation not before 3 business days after the HPML appraisal copy,appraisal_copy_delivered,,AR-05=hpml,not_before,,REG-B,M,§ 1026.35(c)(6),067
+DL-16 not closed,HPML appraisal copy when the loan will not close,will_not_consummate,,AR-05=hpml,days_after,30,CD,M,§ 1026.35(c)(6),067
+DL-18,FCA written notice of decision,EV-10,EV-11,,function,,,M,§ 617.7300,"062, 094"
+DL-19,Applicant written request for review,EV-11,EV-13,,function,,,M,§ 617.7300(c),079
+DL-20,Tell applicant when the committee will meet,committee_meeting_scheduled,committee_notice_sent,,function,,,M,§ 617.7310(a),079
+DL-21,Committee decision,committee_meeting_scheduled,committee_decision_made,,function,,,M,§ 617.7310(e),079
+DL-22,List of three approved independent evaluators,independent_evaluation_requested,evaluator_list_provided,,days_after,30,CD,M,§ 617.7310(d)(1),079
+DL-23,Applicant engages an evaluator,evaluator_list_provided,evaluator_engaged,,days_after,30,CD,M,§ 617.7310(d)(2),079
+DL-31,Record on the loan/application register,EV-10,,AR-08=reportable,function,,,M,§ 1003.4(f),080
+DL-32,Annual register submission,reporting_year_ended,,AR-08=reportable,function,,,M,§ 1003.5(a)(1)(i),081

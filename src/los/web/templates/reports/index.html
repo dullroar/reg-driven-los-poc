@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Compliance{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Compliance</h1>
+<ul class="panel-links">
+  <li><a href="/reports/hmda">HMDA register</a></li>
+  <li><a href="/reports/ybs">Young, beginning and small farmers</a></li>
+  <li><a href="/reports/overrides">Overrides and exceptions</a></li>
+  <li><a href="/reports/board">Report to the board</a></li>
+  <li><a href="/reports/retention">Retention</a></li>
+</ul>
+<h2>Monitoring information</h2>
+<p>The values are restricted. Each view is on the access log.</p>
+<table>
+  <thead><tr><th>Application</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for a in applications %}
+  <tr><td>{{ a.application_id }}</td><td>{{ a.status }}</td>
+    <td><a href="/applications/{{ a.application_id }}/monitoring">Values</a>
+     · <a href="/applications/{{ a.application_id }}/monitoring/record">Record</a>
+     · <a href="/applications/{{ a.application_id }}/monitoring/access-log">Access log</a></td></tr>
+  {% else %}<tr><td colspan="3">No application.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<h2>Lineage</h2>
+<p>A determination page links to its lineage at <code>/lineage/&lt;determination id&gt;</code>.</p>
+{% endblock %}

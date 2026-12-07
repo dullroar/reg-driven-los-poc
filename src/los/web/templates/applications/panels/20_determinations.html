@@ -1,0 +1,43 @@
+{# Panel: what the rules decided. `panel` has `application_id`, `items` and `error`. #}
+{% set aid = panel.application_id %}
+<section aria-label="Determinations" class="determinations">
+  <h2>Determinations</h2>
+  {% if panel.error %}<p class="error" role="alert">{{ panel.error }}</p>{% endif %}
+  <form method="post" action="/applications/{{ aid }}/determinations/run" class="inline">
+    <button type="submit">Run the rules again</button>
+  </form>
+  <p class="panel-links">
+    <a href="/applications/{{ aid }}/events">Events</a>
+    <a href="/applications/{{ aid }}/tasks">Tasks</a>
+    <a href="/applications/{{ aid }}/notices">Notices</a>
+    <a href="/applications/{{ aid }}/fees">Fees</a>
+  </p>
+  {% if panel.items %}
+  <table>
+    <thead><tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Rationale</th><th>Citations</th></tr></thead>
+    <tbody>
+    {% for d in panel["items"] %}
+    <tr>
+      <td><a href="/applications/{{ aid }}/determinations/{{ d.determination_id }}">{{ d.rule_id }}</a></td>
+      <td>{{ d.subject_entity }} {{ d.subject_id }}</td>
+      <td>
+        {% if d.override and d.override.approved %}
+        <span class="override-pair">
+          <span>Rule: <span class="badge badge-ok">{{ d.outcome }}</span></span>
+          <span>Override: <span class="badge badge-block">{{ d.override.outcome }}</span></span>
+        </span>
+        {% elif d.outcome == "indeterminate" %}
+        <span class="badge badge-block">indeterminate: blocker</span>
+        {% else %}
+        <span class="badge badge-ok">{{ d.outcome }}</span>
+        {% endif %}
+        {% if d.override and not d.override.approved %}<br><span class="badge badge-o">override requested</span>{% endif %}
+      </td>
+      <td class="rationale">{{ d.rationale }}</td>
+      <td>{% for c in d.cites %}<span class="badge">{{ c }}</span> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No determination yet. Run the rules.</p>{% endif %}
+</section>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Access log{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Access log of the monitoring information of application {{ application_id }}</h1>
+<p><a href="/applications/{{ application_id }}/monitoring">Back to the monitoring information</a></p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>At</th><th>User</th><th>Roles</th><th>Action</th><th>Party</th><th>Allowed</th><th>Reason</th></tr></thead>
+  <tbody>
+  {% for r in items %}
+  <tr><td>{{ r.at }}</td><td>{{ r.user_id }}</td><td>{{ r.roles }}</td><td>{{ r.action }}</td><td>{{ r.party_id or "" }}</td>
+    <td>{{ "yes" if r.allowed else "no" }}</td><td>{{ r.reason or "" }}</td></tr>
+  {% else %}<tr><td colspan="7">No entry.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

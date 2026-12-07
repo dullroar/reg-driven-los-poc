@@ -1,6 +1,6 @@
 ---
 id: f07-review-api
-status: pending
+status: done
 depends_on: [f00-wave-review]
 touches:
   - plans/los-poc/records/review/api.findings.md
@@ -13,9 +13,9 @@ lane: integration
 gate: python3 scripts/check_review.py api && python3 scripts/dev.py check
 agent: codex
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-05T01:14:17Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Review of api: check each finding, repair what is real
@@ -50,7 +50,13 @@ Area: the operations and the HTTP API: roles, restricted data, and that each act
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Give the count of findings by verdict.
+- 2026-12-04. `python3 scripts/check_review.py api && python3 scripts/dev.py check` passed. The review, lint and format checks passed. All 1,798 tests passed in 132.90 seconds.
+
+- Reviewed 19 batch findings. Confirmed 15, rejected 3 and recorded 1 specification issue. See `plans/los-poc/records/review/api.tsv` for the verdicts and tests.
+- Use `fees.charge` to create a fee. Use the workflow operations to change decisions, loans and disbursements. An actual receipt through `notices.record_receipt` requires a `receipt_note`.
+- A loan officer records a condition with a note or an existing `evidence_document_id`. An approver or compliance user can approve a valid rule outcome requested by a second user. These are interim role assignments. See `docs/spec/issues/f07-review-api-act-roles.md`.
+- The new commands are `documents.record`, `documents.request_verification` (G-02) and `hmda.build`. The query `hmda.quarter` previews the open register. Use the build command to store rows.
+- API parity passed for 103 operations. The separate issue check still reports two errors in the existing e02 seed issue.
 
 ## Resume notes
 

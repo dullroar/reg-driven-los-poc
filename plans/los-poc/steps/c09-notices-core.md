@@ -1,6 +1,6 @@
 ---
 id: c09-notices-core
-status: pending
+status: done
 depends_on: [c02-events]
 touches:
   - src/los/notices/__init__.py
@@ -17,9 +17,9 @@ touches:
   - docs/spec/issues/c09-notices-core-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require N-01 N-02 N-03 N-R1 N-R2 N-R3
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:04:46Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the notice engine and the first three notices
@@ -58,7 +58,17 @@ A notice is a versioned text template and a data snapshot. The rendered text is 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require N-01 N-02 N-03 N-R1 N-R2 N-R3`. Result: 971 tests passed; 6 IDs have markers. Date: 2026-12-04.
+
+Interfaces for later steps:
+
+- `los.notices.render`: `render(notice_id, data) -> Rendered(text, template_version: str, data_snapshot)`; `notice_of_action_data(rt, application_id, decision_id)`, `incomplete_notice_data(rt, items_needed)`, `appraisal_notice_data(rt)`. A template is `templates/<ID>.txt.j2` with the first line `{# version: N #}`. A data key that is absent is an error.
+- `los.notices.send`: `send_notice(rt, application_id, notice_id, *, recipient_party_ids, method, by, data, sent_at=None) -> list[str]`; `record_receipt(rt, communication_id, received_at, basis, *, by)`; `record_e_consent(rt, party_id, consented_at, method, *, by) -> id`; `load_notices(rt)` reads `notices.csv`. The first recipient gets the original (`is_copy = 0`).
+- Receipt of N-01 (for c05 and the services): EV-11 events whose payload has `received_at` (and `receipt_basis`, `communication_id`). The EV-11 event of the send has no `received_at`. `notice_received:N-01` carries the same payload.
+- Event types `notice_sent:<ID>` and `notice_received:<ID>` register at start-up for each row of `notices.csv`; `send_notice` and `record_receipt` also register them, for a runtime with no start-up hooks.
+- Tables: `communication`, `e_consent` (`46_communications.sql`). `notices.csv` rows for N-01 to N-03; c10 adds rows to the same file.
+- N-01 needs the parameter `institution_address`. It does not exist yet: add it in a parameters file (operator or a later step). See the issue `c09-notices-core-creditor-address-and-receipt-event`.
+- `credit_decision.adverse_reasons` is read as a list of `DenialReason` codes, or of records with `code` and `rank`. Other keys are ignored (N-R1).
 
 ## Resume notes
 

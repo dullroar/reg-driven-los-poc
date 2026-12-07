@@ -1,6 +1,6 @@
 ---
 id: f04-review-workflow
-status: pending
+status: done
 depends_on: [f00-wave-review]
 touches:
   - plans/los-poc/records/review/workflow.findings.md
@@ -13,9 +13,9 @@ lane: integration
 gate: python3 scripts/check_review.py workflow && python3 scripts/dev.py check
 agent: codex
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-05T00:23:15Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Review of workflow: check each finding, repair what is real
@@ -50,7 +50,11 @@ Area: events, states, gates, decision, closing. A reviewer of another model fami
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Give the count of findings by verdict.
+- 2026-12-04. The gate `python3 scripts/check_review.py workflow && python3 scripts/dev.py check` passed. The review check reported OK. Lint and format checks passed. All 1,763 tests passed.
+- The batch stopped at its token limit and gave no draft. The local review recorded 15 confirmed findings, no rejected findings, and 2 specification issues. Regression checks for all confirmed findings failed before the repairs and passed after them.
+- Record commitment acceptance before consummation. Gate G-05 requires records of applicable Loan Estimate and Closing Disclosure waits. Gate G-06 checks dated policies and requires different users for authorization and release, even with a compensating control. Gate G-07 rechecks all three term sets.
+- The snapshot adds `fact_versions[entity][entity_id][attribute]` and `determinations[].determination_id`. The committee decision event includes `decided_by` and ranked `reasons`. The API parity check passed.
+- The separate context check still reports shared lanes and overlapping paths among the existing review steps. The issue check still reports two errors in `e02-seed-agricultural-loader-rejects-expected-csv.md`. This step did not change those files, lanes, or paths.
 
 ## Resume notes
 

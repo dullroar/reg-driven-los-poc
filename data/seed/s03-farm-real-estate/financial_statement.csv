@@ -1,0 +1,2 @@
+id,party_id,period_start,period_end,gross_cash_farm_income,_source
+s03-fs-farmer,s03-p-farmer,2026-01-01,2026-12-31,300000.00,system_derived

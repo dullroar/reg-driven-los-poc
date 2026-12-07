@@ -1,7 +1,7 @@
 ---
 id: c20-spec-revision-1
-status: pending
-depends_on: [c13-closing, c14-reports, c15-retention, c17-services-review, a03-institution, b02-ar02-dwelling-flags, b04-ar04-trid-coverage, b05-ar05-hpml, b06-ar06-reg-b-notice-regime, b07-ar07-reg-b-appraisal-and-monitoring, b08-ar08-hmda, b09-ar09-fca-eir-disclosure, b10-ar10-eligibility-class, b11-ar11-scope-of-financing, b12-ar12-territory, b13-ar13-collateral-evaluation-type, b14-ar14-ybs, b15-ar15-lending-limit, b16-ar16-flood, b17-ar17-fcra-adverse-action, b18-ar18-risk-based-pricing, b19-ar19-hvcre]
+status: done
+depends_on: [c13-closing, c14-reports, c15-retention, c17-services-review, a03-institution, b02-ar02-dwelling-flags, b04-ar04-trid-coverage, b05-ar05-hpml, b06-ar06-reg-b-notice-regime, b07-ar07-reg-b-appraisal-and-monitoring, b08-ar08-hmda, b09-ar09-fca-eir-disclosure, b10-ar10-eligibility-class, b11-ar11-scope-of-financing, b12-ar12-territory, b13-ar13-collateral-evaluation-type, b14-ar14-ybs, b15-ar15-lending-limit, b16-ar16-flood, b17-ar17-fcra-adverse-action, b18-ar18-risk-based-pricing, b19-ar19-hvcre, h04-api-compliance, h05-api-decision, h06-api-closing, h07-api-reports, h08-api-admin, h09-headless-scenario, d04-web-compliance-panels, d05-web-decision-closing, d06-web-admin]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
   - docs/spec/issues/**
@@ -9,9 +9,9 @@ touches:
   - docs/spec/README.md
 lane: integration
 gate: python3 scripts/check_issues.py --closed && python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T20:45:32Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Apply the open specification issues to the specification (first revision)
@@ -49,8 +49,12 @@ The build steps found gaps, contradictions and unclear places in the specificati
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/check_issues.py --closed && python3 scripts/dev.py check && python3 scripts/check_context.py`. Result: passed (38 issues closed, 1589 tests passed), 2026-12-04.
+
+Deferred follow-ups for the review steps: add `preprinted_waiver_form` to the code set `document.document_type`; add a value for `institution_address` and a second administrator to the demonstration data; add `data/reference/entities.d/h05a-decision-services.csv` and fix the entity count in `tests/test_catalog.py`; write the service functions for the h05 operations.
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-04. Four attempts blocked here, for a cause outside the worker. The spec work was complete; the gate failed only in `check_context.py`, control `plans.graph.touch-overlap`: this step (`docs/spec/issues/**`) and the API steps `h04` to `h08` (each writes `docs/spec/issues/<step>-*.md`) were ready at the same time. The orchestrator added `h04` to `h09` and `d04` to `d06` to `depends_on` (they also write issue files and would be ready at the same time), so this step now also applies the issues that the API and screen steps write.
+
+The work of the earlier attempts is at the tag `keep/c20-partial` (one commit: specification, `CHANGELOG.md`, `README.md` and 32 closed issue files). Start with `git cherry-pick keep/c20-partial`. Then close the issue files that the steps `h04` to `h09` and `d04` to `d06` added since (`python3 scripts/check_issues.py --closed` lists them), update the specification and `CHANGELOG.md` for them, and run the gate.

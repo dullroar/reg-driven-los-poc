@@ -1,0 +1,2 @@
+id,party_kind,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,owns_agricultural_land,produces_agricultural_products,furnishes_farm_related_services,other_fcs_rural_home_loan,existing_exposure
+s01-party-1,individual,Rowan Meadowbrook,000-00-0001,ssn,1988-04-12,us_citizen,N,N,N,N,0.00

@@ -1,6 +1,6 @@
 ---
 id: e03-acceptance-trid
-status: pending
+status: done
 depends_on: [e00-wave-acceptance]
 touches:
   - tests/acceptance/test_at_01.py
@@ -46,9 +46,9 @@ gate: python3 scripts/dev.py test tests/acceptance/test_at_01.py tests/acceptanc
 agent: script
 fallback: claude
 run: python3 tools/batch_wave.py apply --wave plans/los-poc/waves/acceptance.json --step e03-acceptance-trid && python3 scripts/dev.py fmt
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:55:52Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Acceptance tests of the TRID timing and fee rules
@@ -91,7 +91,12 @@ The acceptance tests of specification section 11 prove the product end to end: l
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Say for each test if the batch draft passed as it was, was repaired, or was replaced, and list each code fault that you repaired.
+Gate: the command in the front matter. Result: pass (13 acceptance tests, trace require ok, 1633 tests in `check`). Date: 2026-12-04.
+
+- The six batch drafts (AT-01 to AT-05, AT-21) passed as they were.
+- Fault 1: the fixture `seeded_rt` of `tests/conftest.py` loads the frozen copy `tests/fixtures/seed/`, which has no pricing terms. Fix: `tests/acceptance/conftest.py` overrides `seeded_rt` and loads the full `data/seed/`. Later acceptance steps can use the same fixture.
+- Fault 2: `data/seed/s01-rural-home/credit_request.csv` had no `first_payment_date` and no `maturity_date`. The N-08 summary sheet needs both. Added: 2027-05-01 and 2057-04-01.
+- No code fault in `src/`.
 
 ## Resume notes
 

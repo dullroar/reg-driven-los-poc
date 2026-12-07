@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Delegations{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>Delegated authority</h1>
+<p><a href="/admin">Back to administration</a></p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Role</th><th>User</th><th>Max exposure</th><th>Weakest risk rating</th><th>Exceptions</th><th>From</th><th>To</th><th>Spec</th></tr></thead>
+  <tbody>
+  {% for d in items %}
+  <tr><td>{{ d.role }}</td><td>{{ d.user_id or "(whole role)" }}</td><td>{{ d.max_exposure }}</td><td>{{ d.weakest_risk_rating }}</td>
+    <td>{{ "yes" if d.can_approve_exceptions else "no" }}</td><td>{{ d.effective_from }}</td><td>{{ d.effective_to or "" }}</td>
+    <td>{% if d.spec_id %}<span class="badge">{{ d.spec_id }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8">No delegation.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

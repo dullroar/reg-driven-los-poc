@@ -73,7 +73,7 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `c15-retention` | Write the record retention rules | c09 | agent |
 | `c16-services-intake` | Write the services that take an application from first contact to underwriting | c01, c03, c04, c07, c09, c11 | agent |
 | `c17-services-review` | Write the services for the decision notice, credit review and the daily job | c16, c05, c08, c10, c12 | agent |
-| `c20-spec-revision-1` | Apply the open specification issues to the specification (first revision) | c13, c14, c15, c17, a03, all rule steps `b02` to `b19` | agent |
+| `c20-spec-revision-1` | Apply the open specification issues to the specification (first revision) | c13, c14, c15, c17, a03, all rule steps `b02` to `b19`, `h04` to `h09`, `d04` to `d06` | agent |
 | `c21-gist-sync-1` | Operator: copy the revised specification to the public gist | c20 | operator |
 | `d01-web-shell` | Write the web application shell: app, sign-in, layout, style sheet | h01 | agent |
 | `d02-web-forms` | Write the forms that the catalog drives, the fact history and the page that says why a field exists | d01, h02 | agent |
@@ -82,8 +82,10 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `d05-web-decision-closing` | Write the screens for the decision, credit review, closing, disbursement and booking | d03, h05, h06 | agent |
 | `d06-web-admin` | Write the compliance and administration screens: restricted data, reports, parameters, clock, specification browser | d02, h07, h08 | agent |
 | `e00-wave-acceptance` | Get batch drafts of the 22 acceptance tests | e01, e02 | script |
-| `e01-seed-consumer` | Write the consumer scenarios: rural home, higher-priced purchase, flood, HMDA | c20 | agent |
-| `e02-seed-agricultural` | Write the agricultural and commercial scenarios | c20 | agent |
+| `a06a-loader-expected` | Make the loader skip `expected.csv` in a scenario folder | a06 | agent |
+| `a06b-test-seed-fixture` | Give the tests of code a fixed copy of the seed, so the seed steps can change `data/seed` | a06a | agent |
+| `e01-seed-consumer` | Write the consumer scenarios: rural home, higher-priced purchase, flood, HMDA | c20, a06a, a06b | agent |
+| `e02-seed-agricultural` | Write the agricultural and commercial scenarios | c20, a06a, a06b | agent |
 | `e03-acceptance-trid` | Acceptance tests of the TRID timing and fee rules | e00 | script, then agent |
 | `e04-acceptance-coverage` | Acceptance tests of coverage, HPML and re-evaluation | e00 | script, then agent |
 | `e05-acceptance-fca` | Acceptance tests of the Farm Credit rules and credit review | e00 | script, then agent |
@@ -99,18 +101,21 @@ The letter of a step ID is its group: `a` foundation, `b` applicability rules, `
 | `f06-review-notices-web` | Review of notices-web: check each finding, repair what is real | f00 | Codex, else Claude |
 | `f07-review-api` | Review of api: check each finding, repair what is real | f00 | Codex, else Claude |
 | `g01-spec-revision-2` | Apply the open specification issues to the specification (second revision) | f01, f02, f03, f04, f05, f06, f07 | agent |
-| `g02-gist-sync-2` | Operator: copy the final specification to the public gist | g01 | operator |
+| `g02-gist-sync-2` | Operator: copy the final specification to the public gist | g01, c21 | operator |
 | `g03-wave-docs` | Get batch drafts of the walkthrough pages | g01 | script |
 | `g04-walkthrough` | Write the walkthrough: from a regulation to working code, in seven pages | g03 | script, then agent |
-| `g05-reader-docs` | Write the reader documents: README, architecture, how to extend, demonstration script, document index | g04, d04, d05, d06, h09 | agent |
+| `g05a-load-discover` | Make `los load` run the plug-in discovery, so the event types and delegations load | a06b | agent |
+| `g05-reader-docs` | Write the reader documents: README, architecture, how to extend, demonstration script, document index | g04, d04, d05, d06, h09, g05a | agent |
 | `g06-ci` | Add the specification checks to continuous integration | e08 | agent |
-| `g07-verify` | Verify the whole product and write the verification record | g02, g05, g06, c21 | agent |
+| `g06a-check-catalog-tables` | Make `check_catalog.py` read the table of 3.14 by column name and ignore notes in the code sets | g01 | agent |
+| `g07-verify` | Verify the whole product and write the verification record | g02, g05, g06, c21, g06a | agent |
 | `g08-audit` | Operator: read the product, run the demonstration, approve | g07 | operator |
 | `h01-api-core` | Write the operation registry, the HTTP API and the headless commands | a10 | agent |
 | `h02-api-facts` | Write the operations for the catalog, the facts and the reason for each field | h01, c16 | agent |
 | `h03-api-applications` | Write the operations for intake: applications, parties, credit requests, collateral, pricing, valuations | h02, c16 | agent |
 | `h04-api-compliance` | Write the operations for determinations, deadlines, events, tasks, notices and fees | h01, c17, c06 | agent |
-| `h05-api-decision` | Write the operations for underwriting, the credit decision, the notice of action and credit review | h01, c17 | agent |
+| `h05a-decision-services` | Write the service functions for underwriting exceptions, the review of reasons and the two acts of a compensating control | c12, c17 | agent |
+| `h05-api-decision` | Write the operations for underwriting, the credit decision, the notice of action and credit review | h01, c17, h05a | agent |
 | `h06-api-closing` | Write the operations for closing, disbursement and booking | h01, c13, c17 | agent |
 | `h07-api-reports` | Write the operations for restricted data and the regulatory reports | h01, c14, c15, c17 | agent |
 | `h08-api-admin` | Write the operations for parameters, the daily job, and the specification, traceability and decision pages | h01, c14, c15, c17 | agent |

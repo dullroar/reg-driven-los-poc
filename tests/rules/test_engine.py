@@ -1,0 +1,174 @@
+"""The rule engine: order, storage, task handling and re-evaluation on a changed fact (F-4)."""
+
+import pytest
+
+from los.errors import FactError
+from los.rules import determinations
+from los.rules.base import RULES, RuleInfo
+from los.rules.engine import install_listener, rule_order, run_rules, subjects
+from los.workflow.events import events_of
+from los.workflow.tasks import tasks_of
+
+pytestmark = pytest.mark.spec("F-4")
+
+APP = "APP1"
+CR = "CR1"
+
+
+def _key(rt, table, row_id, **parents):
+    columns = ["id", "created_at", "created_by", *parents]
+    values = [row_id, rt.clock.now().isoformat(), "u-test", *parents.values()]
+    rt.conn.execute(f"INSERT INTO {table} ({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})", values)
+
+
+def _set(rt, entity, entity_id, attribute, value, reason=None):
+    return rt.store.set(entity, entity_id, attribute, value, source="seed", collected_by="u1", change_reason=reason)
+
+
+@pytest.fixture
+def app_rt(rt):
+    _key(rt, "party", "P1")
+    _key(rt, "application", APP)
+    _key(rt, "application_party", "AP1", application_id=APP, party_id="P1")
+    _key(rt, "credit_request", CR, application_id=APP)
+    _key(rt, "purpose_allocation", "PA1", credit_request_id=CR)
+    _set(rt, "application_party", "AP1", "role", "applicant")
+    _set(rt, "party", "P1", "party_kind", "individual")
+    _set(rt, "purpose_allocation", "PA1", "purpose_class", "agricultural")
+    _set(rt, "purpose_allocation", "PA1", "amount", "100")
+    install_listener(rt)
+    return rt
+
+
+def _outcome(rt, rule_id, subject_id=CR):
+    found = determinations.current(rt.conn, rule_id, subject_id)
+    return found.outcome if found else None
+
+
+def test_the_order_respects_depends_on():
+    order = rule_order()
+    assert sorted(order) == sorted(RULES)
+    for rule_id, info in RULES.items():
+        for dependency in info.depends_on:
+            assert order.index(dependency) < order.index(rule_id)
+
+
+def test_a_cycle_or_an_unknown_dependency_is_a_program_error(monkeypatch):
+    def fake(depends_on):
+        return RuleInfo("X-1", "application", depends_on, "1", lambda ctx, subject: None)
+
+    monkeypatch.setitem(RULES, "X-1", fake(("X-1",)))
+    with pytest.raises(ValueError):
+        rule_order()
+    monkeypatch.setitem(RULES, "X-1", fake(("NOPE",)))
+    with pytest.raises(ValueError):
+        rule_order()
+
+
+def test_subjects_follow_the_application(app_rt):
+    _key(app_rt, "credit_request", "CR0", application_id=APP)
+    _key(app_rt, "application", "APP2")
+    _key(app_rt, "credit_request", "CR9", application_id="APP2")
+    _key(app_rt, "collateral", "COL2")
+    _key(app_rt, "collateral", "COL1")
+    _key(app_rt, "collateral", "COL9")
+    _key(app_rt, "collateral_link", "L1", credit_request_id=CR, collateral_id="COL2")
+    _key(app_rt, "collateral_link", "L2", credit_request_id="CR0", collateral_id="COL1")
+    _key(app_rt, "collateral_link", "L9", credit_request_id="CR9", collateral_id="COL9")
+    assert subjects(app_rt, APP, "application") == [APP]
+    assert subjects(app_rt, APP, "credit_request") == ["CR0", CR]
+    assert subjects(app_rt, APP, "collateral") == ["COL1", "COL2"]
+    assert subjects(app_rt, APP, "collateral_link") == ["L1", "L2"]
+    assert subjects(app_rt, APP, "party") == []
+
+
+def test_an_unknown_application_is_refused(app_rt):
+    with pytest.raises(FactError):
+        run_rules(app_rt, "NOPE")
+
+
+def test_a_second_run_with_no_change_writes_nothing(app_rt):
+    first = run_rules(app_rt, APP)
+    assert first
+    rows = app_rt.conn.execute("SELECT COUNT(*) FROM determination").fetchone()[0]
+    events = len(events_of(app_rt, APP))
+    assert run_rules(app_rt, APP) == []
+    assert app_rt.conn.execute("SELECT COUNT(*) FROM determination").fetchone()[0] == rows
+    assert len(events_of(app_rt, APP)) == events
+
+
+def test_the_first_run_records_one_event_with_the_changes(app_rt):
+    changes = run_rules(app_rt, APP)
+    (event,) = events_of(app_rt, APP, "determinations_changed")
+    assert len(event.payload["changes"]) == len(changes)
+    assert {"rule_id": "AR-01", "subject_id": CR, "old": None, "new": "agricultural"} in event.payload["changes"]
+
+
+def test_at_20_in_small_a_changed_allocation_runs_the_rules_again(app_rt):
+    run_rules(app_rt, APP)
+    assert _outcome(app_rt, "AR-01") == "agricultural"
+    assert _outcome(app_rt, "AR-03") == "exempt_business_or_agricultural_purpose"
+    before = len(events_of(app_rt, APP, "determinations_changed"))
+
+    _set(app_rt, "purpose_allocation", "PA1", "purpose_class", "personal_family_household", reason="corrected")
+
+    assert _outcome(app_rt, "AR-01") == "consumer"
+    assert _outcome(app_rt, "AR-03") == "covered"
+    (ev19,) = events_of(app_rt, APP, "EV-19")
+    assert ev19.payload["fact"] == "purpose_allocation:PA1:purpose_class"
+    assert {d["rule_id"] for d in ev19.payload["determinations"]} >= {"AR-01"}
+    assert len(events_of(app_rt, APP, "determinations_changed")) == before + 1
+    for rule_id in ("AR-01", "AR-03"):
+        rows = app_rt.conn.execute(
+            "SELECT superseded_at FROM determination WHERE rule_id = ? AND subject_id = ? ORDER BY determination_id",
+            (rule_id, CR),
+        ).fetchall()
+        assert len(rows) == 2
+        assert rows[0]["superseded_at"] is not None and rows[1]["superseded_at"] is None
+
+
+def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(app_rt):
+    _set(app_rt, "purpose_allocation", "PA1", "purpose_class", "personal_family_household", reason="split")
+    _key(app_rt, "purpose_allocation", "PA2", credit_request_id=CR)
+    _set(app_rt, "purpose_allocation", "PA2", "purpose_class", "agricultural")
+    _set(app_rt, "purpose_allocation", "PA2", "amount", "100")
+    run_rules(app_rt, APP)
+    assert _outcome(app_rt, "AR-01") == "indeterminate"
+    (task,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-01:{CR}"]
+    assert task.kind == "resolve_determination" and task.ref == f"AR-01:{CR}"
+    assert f"credit_request:{CR}:primary_purpose_analysis" in task.title
+    # A second run opens no second task.
+    run_rules(app_rt, APP)
+    assert len([t for t in tasks_of(app_rt, APP) if t.ref == f"AR-01:{CR}"]) == 1
+
+    _set(
+        app_rt,
+        "credit_request",
+        CR,
+        "primary_purpose_analysis",
+        {"conclusion": "agricultural", "reasons": "r", "analyst_user_id": "u1"},
+    )
+    assert _outcome(app_rt, "AR-01") == "agricultural"
+    assert all(t.ref != f"AR-01:{CR}" for t in tasks_of(app_rt, APP))
+    assert any(t.ref == f"AR-01:{CR}" and t.status == "done" for t in tasks_of(app_rt, APP, None))
+    assert events_of(app_rt, APP, "EV-19") == []
+
+
+def test_a_run_does_not_start_inside_a_run(app_rt, monkeypatch):
+    run_rules(app_rt, APP)
+    calls = []
+    import los.rules.engine as engine
+
+    real = engine.run_rules
+
+    def counting(rt, application_id, **kwargs):
+        calls.append(application_id)
+        # A fact change inside the run would call the listener again: the guard must stop it.
+        rt.store.set(
+            "purpose_allocation", "PA1", "amount", "90", source="seed", collected_by="u1", change_reason="inner"
+        )
+        return real(rt, application_id, **kwargs)
+
+    monkeypatch.setattr(engine, "run_rules", counting)
+    _set(app_rt, "purpose_allocation", "PA1", "amount", "80", reason="outer")
+    assert calls == [APP]

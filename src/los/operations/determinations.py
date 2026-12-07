@@ -1,0 +1,182 @@
+"""Determination operations: what the rules decided, why, and the override of a decision (specification 3.9, F-3).
+
+An operation here reads the call and calls one rule function. It holds no rule.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from los.operations.registry import Call, NotFound, operation
+from los.rules import RULES, determinations
+from los.rules.engine import run_rules, subjects
+
+
+def _application(call: Call) -> str:
+    application_id = call.path["application_id"]
+    if call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
+        raise NotFound(f"there is no application {application_id}")  # read model
+    return application_id
+
+
+def _determination(call: Call) -> determinations.Determination:
+    raw = call.path["determination_id"]
+    row = call.rt.conn.execute(  # read model
+        "SELECT * FROM determination WHERE determination_id = ?", (int(raw) if raw.isdigit() else -1,)
+    ).fetchone()
+    if row is None:
+        raise NotFound(f"there is no determination {raw}")
+    return determinations._from_row(row)
+
+
+def _overrides(call: Call, determination_id: int) -> list[dict[str, Any]]:
+    rows = call.rt.conn.execute(  # read model
+        "SELECT * FROM determination_override WHERE determination_id = ? ORDER BY override_id", (determination_id,)
+    ).fetchall()
+    return [
+        {
+            "override_id": row["override_id"],
+            "outcome": row["outcome"],
+            "reason": row["reason"],
+            "requested_by": row["requested_by"],
+            "approved_by": row["approved_by"],
+            "authority": row["authority"],
+            "approved_at": row["approved_at"],
+            "approved": row["approved_by"] is not None,
+        }
+        for row in rows
+    ]
+
+
+def _summary(call: Call, item: determinations.Determination) -> dict[str, Any]:
+    overrides = _overrides(call, item.determination_id)
+    approved = [row for row in overrides if row["approved"]]
+    return {
+        "determination_id": item.determination_id,
+        "rule_id": item.rule_id,
+        "rule_version": item.rule_version,
+        "subject_entity": item.subject_entity,
+        "subject_id": item.subject_id,
+        "outcome": item.outcome,
+        "effective_outcome": approved[-1]["outcome"] if approved else item.outcome,
+        "rationale": item.rationale,
+        "cites": list(item.cites),
+        "missing_facts": list(item.missing_facts),
+        "evaluated_at": item.evaluated_at,
+        "override": overrides[-1] if overrides else None,
+    }
+
+
+@operation(
+    "determinations.list",
+    "GET",
+    "/applications/{application_id}/determinations",
+    summary="List the current determination of each rule for an application",
+)
+def list_determinations(call: Call) -> dict:
+    """Result: `{"items": [{"determination_id", "rule_id", "rule_version", "subject_entity", "subject_id",
+    "outcome", "effective_outcome", "rationale", "cites", "missing_facts", "evaluated_at", "override"}]}`.
+    `override` is the newest override record (`override_id`, `outcome`, `reason`, `requested_by`, `approved_by`,
+    `authority`, `approved_at`, `approved`) or null. `effective_outcome` is the approved override, else the
+    outcome. Sorted by rule and subject. 404 for an unknown application."""
+    application_id = _application(call)
+    items = []
+    for rule_id in sorted(RULES):
+        for subject_id in subjects(call.rt, application_id, RULES[rule_id].subject):
+            item = determinations.current(call.rt.conn, rule_id, subject_id)
+            if item is not None:
+                items.append(_summary(call, item))
+    return {"items": items}
+
+
+@operation(
+    "determinations.get",
+    "GET",
+    "/determinations/{determination_id}",
+    summary="Show one determination with the facts and parameters that the rule read",
+)
+def get_determination(call: Call) -> dict:
+    """Result: the fields of a list item plus `details`, `facts_read` (`{"entity:id:attribute": value}`),
+    `params_read`, `outcomes_read` (the outcomes of the rules that this rule read), `superseded_at`,
+    `overrides` (each override record) and `earlier_versions` (the older determinations of the same rule and
+    subject, newest first: `determination_id`, `outcome`, `rationale`, `evaluated_at`, `superseded_at`).
+    404 for an unknown determination."""
+    item = _determination(call)
+    older = call.rt.conn.execute(  # read model
+        "SELECT determination_id, rule_version, outcome, rationale, evaluated_at, superseded_at FROM determination"
+        " WHERE rule_id = ? AND subject_id = ? AND determination_id <> ? ORDER BY determination_id DESC",
+        (item.rule_id, item.subject_id, item.determination_id),
+    ).fetchall()
+    return {
+        **_summary(call, item),
+        "details": item.details,
+        "facts_read": item.facts_read,
+        "params_read": item.params_read,
+        "outcomes_read": item.outcomes_read,
+        "superseded_at": item.superseded_at,
+        "overrides": _overrides(call, item.determination_id),
+        "earlier_versions": [dict(row) for row in older],
+    }
+
+
+@operation(
+    "determinations.run",
+    "POST",
+    "/applications/{application_id}/determinations/run",
+    summary="Evaluate the rules of an application again",
+    body={},
+)
+def run_determinations(call: Call) -> dict:
+    """Result: `{"ok": true, "application_id", "changes": [{"rule_id", "subject_id", "old", "new"}]}`. A change
+    is a rule result that differs from the stored one. 404 for an unknown application."""
+    application_id = _application(call)
+    changes = run_rules(call.rt, application_id, by=call.user["user_id"])
+    return {
+        "ok": True,
+        "application_id": application_id,
+        "changes": [
+            {"rule_id": rule_id, "subject_id": subject_id, "old": old, "new": new}
+            for rule_id, subject_id, old, new in changes
+        ],
+    }
+
+
+@operation(
+    "determinations.request_override",
+    "POST",
+    "/determinations/{determination_id}/override",
+    summary="Ask to override a determination",
+    body={"outcome": "Text", "reason": "Text"},
+)
+def request_override(call: Call) -> dict:
+    """Result: `{"ok": true, "override_id", "determination_id", "approved": false}`. Another user must approve it.
+    404 for an unknown determination. 403 `control` for an empty outcome or reason."""
+    item = _determination(call)
+    override_id = determinations.request_override(
+        call.rt.conn, item.determination_id, call.body["outcome"], call.body["reason"], call.user["user_id"]
+    )
+    return {"ok": True, "override_id": override_id, "determination_id": item.determination_id, "approved": False}
+
+
+@operation(
+    "determinations.approve_override",
+    "POST",
+    "/overrides/{override_id}/approve",
+    summary="Approve an override as a second user",
+    roles=("approver", "compliance"),
+    body={"authority": "Text?"},
+)
+def approve_override(call: Call) -> dict:
+    """Result: `{"ok": true, "override_id", "determination_id", "approved": true}`. `authority` names the basis
+    of the approval; the default is the roles of the approver. 403 `control` when the approver is the requester
+    or the override is approved already. 404 for an unknown override."""
+    raw = call.path["override_id"]
+    row = call.rt.conn.execute(  # read model
+        "SELECT determination_id FROM determination_override WHERE override_id = ?",
+        (int(raw) if raw.isdigit() else -1,),
+    ).fetchone()
+    if row is None:
+        raise NotFound(f"there is no override {raw}")
+    authority = call.body.get("authority") or ", ".join(call.user["roles"])
+    determinations.approve_override(call.rt.conn, int(raw), call.user["user_id"], authority, call.rt.clock)
+    return {"ok": True, "override_id": int(raw), "determination_id": row["determination_id"], "approved": True}

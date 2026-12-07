@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}HMDA register{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% block content %}
+<h1>HMDA register</h1>
+<form method="get" action="/reports/hmda" class="stack">
+  <label for="quarter">Quarter, for example 2027Q1</label>
+  <input type="text" id="quarter" name="quarter" required>
+  <button type="submit">Show the register</button>
+</form>
+{% endblock %}

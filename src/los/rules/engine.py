@@ -1,0 +1,254 @@
+"""The rule engine: run the rules in order, store the determinations, run again when a fact changes (F-4).
+
+`run_rules` runs each rule for each subject of one application, in the order of `rule_order`. It stores
+a determination only when the result is different from the current one. A change of a fact calls
+`run_rules` again for each application that relied on the fact. The engine names no rule ID: it works
+with the rules that `RULES` holds.
+"""
+
+from __future__ import annotations
+
+import json
+from graphlib import CycleError, TopologicalSorter
+
+import los.rules  # noqa: F401 - the import registers the rule modules in RULES
+from los.errors import FactError
+from los.facts import Fact
+from los.rules import determinations
+from los.rules.base import INDETERMINATE, RULES, Result, RuleContext, evaluate
+from los.rules.sources import DatabaseSource
+from los.runtime import Runtime, on_startup
+from los.spec import implements
+from los.workflow.events import record_event
+from los.workflow.tasks import close_tasks, open_task
+
+TASK_KIND = "resolve_determination"
+CHANGED_EVENT = "determinations_changed"
+FACT_CHANGED_EVENT = "EV-19"
+
+# An application that a run is working on, for each runtime: a fact that the run itself derives does
+# not start a second run inside the first.
+_RUNNING: set[tuple[int, str]] = set()
+
+# A change of one determination: (rule ID, subject ID, old outcome or None, new outcome).
+Change = tuple[str, str, str | None, str]
+
+
+def rule_order() -> list[str]:
+    """Return the rule IDs in an order where each rule follows the rules it depends on.
+
+    A cycle or an unknown dependency is a program error: it raises `ValueError`.
+    """
+    graph: dict[str, set[str]] = {}
+    for rule_id, info in RULES.items():
+        for dependency in info.depends_on:
+            if dependency not in RULES:
+                raise ValueError(f"The rule {rule_id} depends on {dependency}, which is not registered.")
+        graph[rule_id] = set(info.depends_on)
+    sorter = TopologicalSorter(graph)
+    try:
+        sorter.prepare()
+    except CycleError as error:
+        raise ValueError(f"The rules have a dependency cycle: {error.args[1]}") from error
+    order: list[str] = []
+    while sorter.is_active():
+        ready = sorted(sorter.get_ready())  # ID order inside a level, so the result is stable
+        order.extend(ready)
+        sorter.done(*ready)
+    return order
+
+
+def _ids(rt: Runtime, sql: str, *args: str) -> list[str]:
+    return [row[0] for row in rt.conn.execute(sql, args).fetchall()]
+
+
+def subjects(rt: Runtime, application_id: str, subject_entity: str) -> list[str]:
+    """Return the IDs of the rows of one entity that belong to the application, in ID order.
+
+    The entities are: the application, its credit requests, the collaterals that its credit requests
+    link to, and the collateral links. Any other entity gives an empty list.
+    """
+    requests = "SELECT id FROM credit_request WHERE application_id = ?"
+    if subject_entity == "application":
+        return [application_id] if _ids(rt, "SELECT id FROM application WHERE id = ?", application_id) else []
+    if subject_entity == "credit_request":
+        return _ids(rt, f"{requests} ORDER BY id", application_id)
+    if subject_entity == "collateral_link":
+        return _ids(
+            rt, f"SELECT id FROM collateral_link WHERE credit_request_id IN ({requests}) ORDER BY id", application_id
+        )
+    if subject_entity == "collateral":
+        return _ids(
+            rt,
+            f"SELECT DISTINCT collateral_id FROM collateral_link WHERE credit_request_id IN ({requests})"
+            " ORDER BY collateral_id",
+            application_id,
+        )
+    return []
+
+
+def _dump(value: object) -> str:
+    return json.dumps(value, sort_keys=True, default=str)
+
+
+def _differs(old: determinations.Determination | None, new: Result, ctx: RuleContext, version: str) -> bool:
+    if old is None:
+        return True
+    return (
+        old.outcome != new.outcome
+        or old.rule_version != version
+        or _dump(old.details) != _dump(dict(new.details))
+        or old.missing_facts != tuple(new.missing_facts)
+        or old.facts_read != ctx.facts_read
+        or old.params_read != ctx.params_read
+        or old.outcomes_read != ctx.outcomes_read
+    )
+
+
+def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, result: Result) -> None:
+    ref = f"{rule_id}:{subject_id}"
+    if result.outcome == INDETERMINATE:
+        missing = ", ".join(result.missing_facts) or "unknown"
+        open_task(
+            rt,
+            application_id,
+            TASK_KIND,
+            f"Resolve {rule_id} for {subject_id}: missing {missing}",
+            spec_id="DT-1",
+            ref=ref,
+        )
+    else:
+        close_tasks(rt, application_id, TASK_KIND, ref)
+
+
+def run_rules(rt: Runtime, application_id: str, *, by: str = "system") -> list[Change]:
+    """Run each rule for each subject of the application and store the results that changed.
+
+    Return the changes. When there is a change, record one `determinations_changed` event.
+    """
+    if not _ids(rt, "SELECT id FROM application WHERE id = ?", application_id):
+        raise FactError(f"The application '{application_id}' does not exist.")
+    changes: list[Change] = []
+    as_of = rt.clock.today()
+    for rule_id in rule_order():
+        info = RULES[rule_id]
+        for subject_id in subjects(rt, application_id, info.subject):
+            ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of)
+            result = evaluate(rule_id, ctx, subject_id)
+            old = determinations.current(rt.conn, rule_id, subject_id)
+            if not _differs(old, result, ctx, info.version):
+                continue
+            determinations.store(rt.conn, rule_id, subject_id, result, ctx, rt.clock)
+            changes.append((rule_id, subject_id, old.outcome if old else None, result.outcome))
+            _sync_task(rt, application_id, rule_id, subject_id, result)
+    if changes:
+        record_event(
+            rt,
+            application_id,
+            CHANGED_EVENT,
+            by=by,
+            payload={
+                "changes": [
+                    {"rule_id": rule_id, "subject_id": subject_id, "old": old, "new": new}
+                    for rule_id, subject_id, old, new in changes
+                ]
+            },
+        )
+    return changes
+
+
+# -- F-4: a changed fact starts a new run -------------------------------------------------------------
+
+
+def _fact_key(fact: Fact) -> str:
+    return f"{fact.entity}:{fact.entity_id}:{fact.attribute}"
+
+
+def _applications_of(rt: Runtime, entity: str, entity_id: str) -> set[str]:
+    """Return the applications that a subject row belongs to."""
+    requests = "SELECT application_id FROM credit_request WHERE id = ?"
+    if entity == "application":
+        return {entity_id}
+    if entity == "credit_request":
+        return set(_ids(rt, requests, entity_id))
+    if entity == "collateral_link":
+        return set(
+            _ids(
+                rt,
+                "SELECT application_id FROM credit_request WHERE id IN"
+                " (SELECT credit_request_id FROM collateral_link WHERE id = ?)",
+                entity_id,
+            )
+        )
+    if entity == "collateral":
+        return set(
+            _ids(
+                rt,
+                "SELECT application_id FROM credit_request WHERE id IN"
+                " (SELECT credit_request_id FROM collateral_link WHERE collateral_id = ?)",
+                entity_id,
+            )
+        )
+    return set()
+
+
+def _reliant(rt: Runtime, key: str) -> dict[str, list[determinations.Determination]]:
+    """Return {application: current determinations that name the fact in facts_read or missing_facts}."""
+    needle = json.dumps(key)
+    rows = rt.conn.execute(
+        "SELECT rule_id, subject_id FROM determination WHERE superseded_at IS NULL"
+        " AND (instr(facts_read, ?) > 0 OR instr(missing_facts, ?) > 0) ORDER BY determination_id",
+        (needle, needle),
+    ).fetchall()
+    found: dict[str, list[determinations.Determination]] = {}
+    for row in rows:
+        determination = determinations.current(rt.conn, row["rule_id"], row["subject_id"])
+        if determination is None:
+            continue
+        for application_id in sorted(_applications_of(rt, determination.subject_entity, determination.subject_id)):
+            found.setdefault(application_id, []).append(determination)
+    return found
+
+
+@implements("F-4", "030")
+def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
+    """Run the rules again for each application that relied on the fact. Record EV-19 for a changed value."""
+    key = _fact_key(new)
+    for application_id, relied in _reliant(rt, key).items():
+        guard = (id(rt), application_id)
+        if guard in _RUNNING:
+            continue
+        _RUNNING.add(guard)
+        try:
+            if old is not None:
+                record_event(
+                    rt,
+                    application_id,
+                    FACT_CHANGED_EVENT,
+                    by=new.collected_by,
+                    payload={
+                        "fact": key,
+                        "old_fact_id": old.fact_id,
+                        "new_fact_id": new.fact_id,
+                        "determinations": [
+                            {"rule_id": d.rule_id, "subject_id": d.subject_id, "determination_id": d.determination_id}
+                            for d in relied
+                        ],
+                    },
+                )
+            run_rules(rt, application_id)
+        finally:
+            _RUNNING.discard(guard)
+
+
+@on_startup
+@implements("F-4", "030")
+def install_listener(rt: Runtime) -> None:
+    """Add the engine to the fact store of the runtime, once."""
+    if any(getattr(listener, "__name__", "") == "_engine_listener" for listener in rt.store.listeners):
+        return
+
+    def _engine_listener(old: Fact | None, new: Fact) -> None:
+        on_fact_change(rt, old, new)
+
+    rt.store.listeners.append(_engine_listener)

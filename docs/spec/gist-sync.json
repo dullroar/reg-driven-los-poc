@@ -1,8 +1,8 @@
 {
-  "direction": "pull",
+  "direction": "push",
   "gist_file": "regulation-driven-loan-origination-requirements.md",
   "gist_id": "52eb08c42e9eead4e39e08e4fe37d2dd",
-  "gist_version": "37c431207173ab26c25441c0155491947efb6d62",
-  "spec_sha256": "6ce06dea9202589260068cecbf51a972ca95223a30bbe2d97cea36de09434eee",
+  "gist_version": "17871b5999a7b5bfa9cd3c64cf1afcae26c86f92",
+  "spec_sha256": "da696f78331cb995e42b78b28d65840f5f210c798837e9966d4478ce19d23b6f",
   "synced_on": "2026-12-04"
 }

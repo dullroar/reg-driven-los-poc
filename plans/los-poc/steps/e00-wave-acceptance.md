@@ -1,6 +1,6 @@
 ---
 id: e00-wave-acceptance
-status: pending
+status: done
 depends_on: [e01-seed-consumer, e02-seed-agricultural]
 touches:
   - plans/los-poc/drafts/acceptance/**
@@ -8,9 +8,9 @@ lane: none
 gate: python3 tools/batch_wave.py check --wave plans/los-poc/waves/acceptance.json
 agent: script
 run: python3 scripts/dev.py run -- python tools/batch_wave.py run --wave plans/los-poc/waves/acceptance.json
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: script cli-default
+claimed_at: "2026-12-04T22:48:21Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Get batch drafts of the 22 acceptance tests

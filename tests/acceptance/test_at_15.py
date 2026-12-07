@@ -1,0 +1,135 @@
+"""AT-15: flood insurance for a designated loan (specification Part II section 11).
+
+Given: "Building in an SFHA; community participates; loan $400,000; NFIP maximum for the property type from the
+parameter table"
+
+When: "AR-16 runs"
+
+Then: "Designated loan; coverage at least the lesser of $400,000 and the NFIP maximum; G-05 blocked until the
+policy and N-06 receipt are on file"
+
+The scenario is `data/seed/s06-flood-home`. The seed holds facts and no events, so the test runs the rules for the
+application (the When). The rule run records `determinations_changed`, and the deadline engine then opens the
+condition rows DL-27 (notice of special flood hazards) and DL-28 (flood insurance in force). Gate G-05 reads them.
+"""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+import los.workflow.gates.g05_g07  # noqa: F401  (registers the gates G-05 to G-07)
+from los.db.connection import transaction
+from los.rules import determinations
+from los.rules.engine import run_rules
+from los.services.disclosures import record_flood_notice_receipt, send_flood_notice
+from los.services.facts import create_row, record_facts
+from los.workflow.events import record_event
+from los.workflow.gates import check
+
+pytestmark = pytest.mark.spec("AT-15")
+
+APPLICATION_ID = "s06-app-1"
+CREDIT_REQUEST_ID = "s06-cr-1"
+COLLATERAL_ID = "s06-col-1"
+LINK_ID = "s06-cl-1"
+FLOOD_DETERMINATION_ID = "s06-fd-1"
+LOAN_AMOUNT = Decimal("400000.00")
+LOAN_DATE = date(2027, 3, 1)
+NFIP_PARAMETER = "nfip_limit.2027.residential_1_4_building"
+FLOOD_CONDITIONS = ("DL-27", "DL-28")
+POLICY_EVENT = "flood_insurance_in_force"
+
+
+def _run_ar16(rt) -> None:
+    """Do the When: run the rules of the application, as the services do after a change of facts."""
+    run_rules(rt, APPLICATION_ID, by="u-officer")
+
+
+def _nfip_maximum(rt) -> Decimal:
+    """The NFIP maximum for a 1 to 4 family residential building, from the annual parameter table."""
+    found = rt.params.get(NFIP_PARAMETER, LOAN_DATE)
+    assert found is not None, f"the parameter {NFIP_PARAMETER} is not loaded"
+    return Decimal(found[0])
+
+
+def _lesser(rt) -> Decimal:
+    return min(LOAN_AMOUNT, _nfip_maximum(rt))
+
+
+def _record_policy(rt) -> None:
+    """Put the flood policy on file and record the event that meets DL-28."""
+    with transaction(rt.conn):
+        policy_id = create_row(rt, "insurance_policy", by="u-closer", parents={"collateral_id": COLLATERAL_ID})
+        record_facts(
+            rt,
+            "insurance_policy",
+            policy_id,
+            {
+                "policy_kind": "nfip",
+                "coverage_type": "flood",
+                "building_coverage": _lesser(rt),
+                "effective_date": LOAN_DATE,
+            },
+            by="u-closer",
+            source="document",
+        )
+    record_event(rt, APPLICATION_ID, POLICY_EVENT, by="u-closer", payload={"insurance_policy_id": policy_id})
+
+
+def _record_notice_receipt(rt) -> None:
+    """Send N-06 by mail and record that the borrower received it two days later (meets DL-27)."""
+    send_flood_notice(rt, APPLICATION_ID, by="u-officer", method="us_mail", credit_request_id=CREDIT_REQUEST_ID)
+    rt.clock.advance(days=2)
+    record_flood_notice_receipt(rt, APPLICATION_ID, rt.clock.now(), by="u-officer")
+
+
+def _flood_blockers(rt) -> tuple[bool, set[str]]:
+    """Run G-05. Return whether it passed and the codes of the flood blockers (DL-27, DL-28)."""
+    result = check(rt, "G-05", APPLICATION_ID)
+    return result.passed, {b.code for b in result.blockers if b.spec_id in FLOOD_CONDITIONS}
+
+
+def test_given_facts_are_on_file(seeded_rt) -> None:
+    store = seeded_rt.store
+    assert store.get("credit_request", CREDIT_REQUEST_ID, "requested_amount").value == LOAN_AMOUNT
+    assert store.get("collateral", COLLATERAL_ID, "has_structure").value == "Y"
+    assert store.get("flood_determination", FLOOD_DETERMINATION_ID, "in_sfha").value == "Y"
+    assert store.get("flood_determination", FLOOD_DETERMINATION_ID, "community_participates").value == "Y"
+    assert _nfip_maximum(seeded_rt) > Decimal("0.00")
+
+
+def test_ar16_gives_designated_loan(seeded_rt) -> None:
+    _run_ar16(seeded_rt)
+    assert determinations.effective_outcome(seeded_rt.conn, "AR-16", LINK_ID) == "designated_loan"
+
+
+def test_required_coverage_is_the_lesser_of_loan_and_nfip_maximum(seeded_rt) -> None:
+    _run_ar16(seeded_rt)
+    current = determinations.current(seeded_rt.conn, "AR-16", LINK_ID)
+    assert current is not None
+    required = Decimal(str(current.details["required_coverage"]))
+    assert required == min(LOAN_AMOUNT, _nfip_maximum(seeded_rt))
+    assert required <= LOAN_AMOUNT
+
+
+@pytest.mark.parametrize(
+    ("policy", "receipt", "expected"),
+    [
+        (False, False, {"DL-27_NOT_MET", "DL-28_NOT_MET"}),
+        (True, False, {"DL-27_NOT_MET"}),
+        (False, True, {"DL-28_NOT_MET"}),
+        (True, True, set()),
+    ],
+    ids=["nothing_on_file", "policy_only", "receipt_only", "policy_and_receipt"],
+)
+def test_g05_blocked_until_policy_and_n06_receipt(seeded_rt, policy: bool, receipt: bool, expected: set[str]) -> None:
+    _run_ar16(seeded_rt)
+    if policy:
+        _record_policy(seeded_rt)
+    if receipt:
+        _record_notice_receipt(seeded_rt)
+    passed, codes = _flood_blockers(seeded_rt)
+    assert codes == expected
+    if expected:
+        assert passed is False

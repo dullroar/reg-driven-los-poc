@@ -1,0 +1,18 @@
+{# Shared macros for the decision and closing screens. #}
+{% macro blockers(list, empty="No blocker. The gate passes now.") %}
+{% if list %}
+<ul class="blockers">
+  {% for b in list %}<li><span class="badge badge-block">{{ b.spec_id }}</span> {{ b.text }} <code>{{ b.code }}</code></li>{% endfor %}
+</ul>
+{% else %}<p><span class="badge badge-ok">ok</span> {{ empty }}</p>{% endif %}
+{% endmacro %}
+
+{% macro reason_selects(options, posted) %}
+{% for rank in ranks %}
+<label for="reason_{{ rank }}">Reason {{ rank }}</label>
+<select id="reason_{{ rank }}" name="reason_{{ rank }}">
+  <option value="">(none)</option>
+  {% for code, label in options %}<option value="{{ code }}" {{ "selected" if posted.get("reason_" ~ rank) == code }}>{{ label }}</option>{% endfor %}
+</select>
+{% endfor %}
+{% endmacro %}

@@ -1,0 +1,288 @@
+{
+  "cost_usd": 5.6594,
+  "model": "claude-opus-5-5",
+  "note": "batch msgbatch_01YGvq7Lo3gFybGsSYvrQKDM",
+  "units": {
+    "ar02-impl": {
+      "files": [
+        "src/los/rules/ar02_dwelling_flags.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b02-ar02-dwelling-flags"
+    },
+    "ar02-tests": {
+      "files": [
+        "tests/rules/test_ar02.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b02-ar02-dwelling-flags"
+    },
+    "ar04-impl": {
+      "files": [
+        "src/los/rules/ar04_trid_coverage.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b04-ar04-trid-coverage"
+    },
+    "ar04-tests": {
+      "files": [
+        "tests/rules/test_ar04.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b04-ar04-trid-coverage"
+    },
+    "ar05-impl": {
+      "files": [
+        "src/los/rules/ar05_hpml.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b05-ar05-hpml"
+    },
+    "ar05-tests": {
+      "files": [
+        "tests/rules/test_ar05.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b05-ar05-hpml"
+    },
+    "ar06-impl": {
+      "files": [
+        "src/los/rules/ar06_reg_b_notice_regime.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b06-ar06-reg-b-notice-regime"
+    },
+    "ar06-tests": {
+      "files": [
+        "tests/rules/test_ar06.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b06-ar06-reg-b-notice-regime"
+    },
+    "ar07-impl": {
+      "files": [
+        "src/los/rules/ar07_reg_b_appraisal_and_monitoring.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b07-ar07-reg-b-appraisal-and-monitoring"
+    },
+    "ar07-tests": {
+      "files": [
+        "tests/rules/test_ar07.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b07-ar07-reg-b-appraisal-and-monitoring"
+    },
+    "ar08-impl": {
+      "files": [
+        "src/los/rules/ar08_hmda.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b08-ar08-hmda"
+    },
+    "ar08-tests": {
+      "files": [
+        "tests/rules/test_ar08.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b08-ar08-hmda"
+    },
+    "ar09-impl": {
+      "files": [
+        "src/los/rules/ar09_fca_eir_disclosure.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b09-ar09-fca-eir-disclosure"
+    },
+    "ar09-tests": {
+      "files": [
+        "tests/rules/test_ar09.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b09-ar09-fca-eir-disclosure"
+    },
+    "ar10-impl": {
+      "files": [
+        "data/reference/parameters/b10-ar10-eligibility-class.csv",
+        "src/los/rules/ar10_eligibility_class.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b10-ar10-eligibility-class"
+    },
+    "ar10-tests": {
+      "files": [
+        "tests/rules/test_ar10.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b10-ar10-eligibility-class"
+    },
+    "ar11-impl": {
+      "files": [
+        "src/los/rules/ar11_scope_of_financing.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b11-ar11-scope-of-financing"
+    },
+    "ar11-tests": {
+      "files": [
+        "tests/rules/test_ar11.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b11-ar11-scope-of-financing"
+    },
+    "ar12-impl": {
+      "files": [
+        "src/los/rules/ar12_territory.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b12-ar12-territory"
+    },
+    "ar12-tests": {
+      "files": [
+        "tests/rules/test_ar12.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b12-ar12-territory"
+    },
+    "ar13-impl": {
+      "files": [
+        "src/los/rules/ar13_collateral_evaluation_type.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b13-ar13-collateral-evaluation-type"
+    },
+    "ar13-tests": {
+      "files": [
+        "tests/rules/test_ar13.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b13-ar13-collateral-evaluation-type"
+    },
+    "ar14-impl": {
+      "files": [
+        "src/los/rules/ar14_ybs.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b14-ar14-ybs"
+    },
+    "ar14-tests": {
+      "files": [
+        "tests/rules/test_ar14.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b14-ar14-ybs"
+    },
+    "ar15-impl": {
+      "files": [
+        "src/los/rules/ar15_lending_limit.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b15-ar15-lending-limit"
+    },
+    "ar15-tests": {
+      "files": [
+        "tests/rules/test_ar15.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b15-ar15-lending-limit"
+    },
+    "ar16-impl": {
+      "files": [
+        "src/los/rules/ar16_flood.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b16-ar16-flood"
+    },
+    "ar16-tests": {
+      "files": [
+        "tests/rules/test_ar16.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b16-ar16-flood"
+    },
+    "ar17-impl": {
+      "files": [
+        "src/los/rules/ar17_fcra_adverse_action.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b17-ar17-fcra-adverse-action"
+    },
+    "ar17-tests": {
+      "files": [
+        "tests/rules/test_ar17.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b17-ar17-fcra-adverse-action"
+    },
+    "ar18-impl": {
+      "files": [
+        "src/los/rules/ar18_risk_based_pricing.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b18-ar18-risk-based-pricing"
+    },
+    "ar18-tests": {
+      "files": [
+        "tests/rules/test_ar18.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b18-ar18-risk-based-pricing"
+    },
+    "ar19-impl": {
+      "files": [
+        "src/los/rules/ar19_hvcre.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b19-ar19-hvcre"
+    },
+    "ar19-tests": {
+      "files": [
+        "tests/rules/test_ar19.py"
+      ],
+      "notes": true,
+      "status": "drafted",
+      "step": "b19-ar19-hvcre"
+    }
+  },
+  "usage": {
+    "cache_creation_input_tokens": 104645,
+    "cache_read_input_tokens": 3453285,
+    "input_tokens": 171072,
+    "output_tokens": 420801
+  },
+  "wave": "rules",
+  "written_on": "2026-12-04"
+}

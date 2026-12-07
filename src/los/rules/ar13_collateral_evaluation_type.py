@@ -1,0 +1,218 @@
+"""AR-13 Collateral evaluation type (specification Part II, section 5; 12 CFR 614.4260, 614.4265).
+
+| Condition                                                        | Outcome                          |
+| The collateral is not real estate                                | not_real_estate                  |
+| The transaction value is over the certified threshold            | appraisal_certified              |
+| The value is over the licensed threshold, up to the certified    | appraisal_licensed_or_certified  |
+| The value is at or below the licensed threshold                  | valuation                        |
+| An exemption of 12 CFR 614.4260(c) applies                       | valuation, with the basis        |
+| AR-05 requires an HPML appraisal of this collateral              | at least appraisal_licensed_or_certified |
+
+The stricter requirement wins (AR-05 over AR-13). When the value is over the licensed threshold and the
+primary repayment source depends on the sale or the rental of real estate, the income and debt-servicing
+capacity of the property must be documented (12 CFR 614.4265(c)).
+
+Subject: a collateral link. Reads: `collateral_type` and `attached_to_real_property` of the collateral;
+`taken_in_abundance_of_caution` and `appraisal_exemption_claimed` of the link; `transaction_value` (else the
+loan amount) of the credit request; `rank`, `depends_on_collateral_sale` and `depends_on_real_estate_rental`
+of the rank 1 repayment source; the AR-01 outcome and the AR-05 result of the credit request; the parameters
+`fca_appraisal_certified_threshold`, `fca_appraisal_licensed_threshold`, `fca_business_loan_appraisal_exemption`.
+"""
+
+from decimal import Decimal
+
+from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
+from los.spec import implements
+
+APPRAISAL_CERTIFIED = "appraisal_certified"
+APPRAISAL_LICENSED_OR_CERTIFIED = "appraisal_licensed_or_certified"
+VALUATION = "valuation"
+NOT_REAL_ESTATE = "not_real_estate"
+OUTCOMES = (APPRAISAL_CERTIFIED, APPRAISAL_LICENSED_OR_CERTIFIED, VALUATION, NOT_REAL_ESTATE, INDETERMINATE)
+
+# Collateral types that are always real property. A manufactured home is real property only when it is
+# attached to the land. "other" is not on the list: see the notes of step b13.
+REAL_ESTATE_TYPES = ("farm_real_estate", "dwelling_1_4", "multifamily", "commercial_real_estate", "unimproved_land")
+DWELLING_TYPES = ("dwelling_1_4", "manufactured_home")
+BUSINESS_PURPOSES = ("agricultural", "business_commercial")
+
+BUSINESS_LOAN = "business_loan_not_real_estate_dependent"
+ABUNDANCE_OF_CAUTION = "abundance_of_caution"
+# These claims rest on documents in the file that no fact describes. The rule accepts them as claimed.
+LIEN_NOT_REQUIRED = "lien_not_required_other_reasons"
+CLAIMS_TAKEN_AS_STATED = ("subsequent_transaction", "us_agency_guaranteed")
+
+CITES = ("12 CFR 614.4260(b)", "12 CFR 614.4260(c)", "12 CFR 614.4265(c)", "12 CFR 1026.35(c)(3)")
+
+
+@rule("AR-13", subject="collateral_link", depends_on=("AR-01", "AR-05"), outcomes=OUTCOMES)
+@implements("AR-13", "016", "053")
+def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Result:
+    collateral_id = ctx.parent("collateral_link", collateral_link_id, "collateral")
+    credit_request_id = ctx.parent("collateral_link", collateral_link_id, "credit_request")
+    collateral_type = ctx.fact("collateral", collateral_id, "collateral_type")
+
+    # An HPML can make the requirement stricter for a dwelling. Without the AR-05 result the rule can not
+    # know the strictest requirement, so it does not decide (DT-1).
+    if collateral_type in DWELLING_TYPES and ctx.outcome("AR-05", credit_request_id).outcome == INDETERMINATE:
+        return Result(
+            INDETERMINATE,
+            rationale="The collateral is a dwelling and the HPML rule (AR-05) did not decide.",
+            missing_facts=(f"determination:AR-05:{credit_request_id}",),
+        )
+
+    if not _is_real_estate(ctx, collateral_id, collateral_type):
+        return Result(
+            NOT_REAL_ESTATE,
+            details=_details("", "", False, False, False),
+            rationale=f"The collateral ({collateral_type}) is not real estate, so the appraisal rules do not apply.",
+            cites=("12 CFR 614.4260(b)",),
+        )
+
+    value = _transaction_value(ctx, credit_request_id)
+    licensed = ctx.param("fca_appraisal_licensed_threshold")
+    certified = ctx.param("fca_appraisal_certified_threshold")
+    if value > certified:
+        outcome = APPRAISAL_CERTIFIED
+    elif value > licensed:
+        outcome = APPRAISAL_LICENSED_OR_CERTIFIED
+    else:
+        outcome = VALUATION
+
+    # The income documentation and the business-loan exemption both depend on the primary repayment source.
+    # Only a value over the licensed threshold needs the answer.
+    depends_on_real_estate = income_documentation = False
+    if value > licensed:
+        source_id = _rank_one_source(ctx, credit_request_id)
+        depends_on_real_estate = _depends_on_real_estate(ctx, source_id)
+        income_documentation = depends_on_real_estate or (
+            ctx.fact("repayment_source", source_id, "depends_on_future_income_of_property") == "Y"
+        )
+
+    exemption_basis = ""
+    if outcome != VALUATION:
+        exemption_basis = _exemption_basis(ctx, collateral_link_id, credit_request_id, value, depends_on_real_estate)
+        if exemption_basis:
+            outcome = VALUATION
+
+    hpml = ctx.outcome("AR-05", credit_request_id).details
+    hpml_applies = (
+        hpml.get("appraisal_required") is True and hpml.get("principal_dwelling_collateral_id") == collateral_id
+    )
+    second_appraisal = hpml_applies and hpml.get("second_appraisal_required") is True
+    raised_by_hpml = hpml_applies and outcome == VALUATION
+    if raised_by_hpml:
+        outcome = APPRAISAL_LICENSED_OR_CERTIFIED
+
+    text = _requirement_text(outcome, value, licensed, certified, exemption_basis, raised_by_hpml)
+    extras = []
+    if hpml_applies and not raised_by_hpml:
+        extras.append("an interior visit (HPML rule)")
+    if second_appraisal:
+        extras.append("a second appraisal by a different appraiser (HPML rule)")
+    if income_documentation:
+        extras.append("documentation of the income and debt-servicing capacity of the property")
+    if extras:
+        text += " Also required: " + " and ".join(extras) + "."
+
+    return Result(
+        outcome,
+        details=_details(str(value), exemption_basis, hpml_applies, second_appraisal, income_documentation),
+        rationale=text,
+        cites=CITES,
+    )
+
+
+def _is_real_estate(ctx: RuleContext, collateral_id: str, collateral_type: str) -> bool:
+    if collateral_type in REAL_ESTATE_TYPES:
+        return True
+    if collateral_type == "manufactured_home":
+        return ctx.fact("collateral", collateral_id, "attached_to_real_property") == "Y"
+    return False
+
+
+def _transaction_value(ctx: RuleContext, credit_request_id: str) -> Decimal:
+    """Return the transaction value, else the loan amount (architecture section 9)."""
+    value = ctx.fact("credit_request", credit_request_id, "transaction_value", default=None)
+    if value is None:
+        value = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
+    if value is None:
+        value = ctx.fact("credit_request", credit_request_id, "commitment_amount", default=None)
+    if value is None:
+        value = ctx.fact("credit_request", credit_request_id, "approved_amount", default=None)
+    if value is None:
+        value = ctx.fact("credit_request", credit_request_id, "requested_amount")
+    return value
+
+
+def _depends_on_real_estate(ctx: RuleContext, source_id: str) -> bool:
+    """Say if the rank 1 repayment source depends on the sale or the rental of real estate."""
+    if ctx.fact("repayment_source", source_id, "depends_on_collateral_sale") == "Y":
+        return True
+    return ctx.fact("repayment_source", source_id, "depends_on_real_estate_rental") == "Y"
+
+
+def _rank_one_source(ctx: RuleContext, credit_request_id: str) -> str:
+    for source_id in ctx.children("credit_request", credit_request_id, "repayment_source"):
+        if ctx.fact("repayment_source", source_id, "rank") == 1:
+            return source_id
+    # Without a primary repayment source the rule can not apply 614.4260(c)(2) or 614.4265(c).
+    raise MissingFact("credit_request", credit_request_id, "child:repayment_source:rank_1")
+
+
+def _exemption_basis(
+    ctx: RuleContext, collateral_link_id: str, credit_request_id: str, value: Decimal, depends_on_real_estate: bool
+) -> str:
+    """Return the 12 CFR 614.4260(c) exemption that applies, or an empty text."""
+    purpose = ctx.outcome("AR-01", credit_request_id).outcome
+    # An undecided purpose gives no business-loan exemption: an appraisal is the more restrictive reading.
+    if (
+        purpose in BUSINESS_PURPOSES
+        and value <= ctx.param("fca_business_loan_appraisal_exemption")
+        and not depends_on_real_estate
+    ):
+        return BUSINESS_LOAN
+
+    claim = ctx.fact("collateral_link", collateral_link_id, "appraisal_exemption_claimed", default=None)
+    if claim == ABUNDANCE_OF_CAUTION:
+        taken = ctx.fact("collateral_link", collateral_link_id, "taken_in_abundance_of_caution", default=False)
+        return ABUNDANCE_OF_CAUTION if taken is True else ""
+    if claim == LIEN_NOT_REQUIRED:
+        return claim if ctx.fact("collateral_link", collateral_link_id, "statutorily_required_lien") is False else ""
+    if claim in CLAIMS_TAKEN_AS_STATED:
+        return claim
+    # A claim of the business-loan exemption that fails the test above gives no exemption.
+    return ""
+
+
+def _requirement_text(
+    outcome: str, value: Decimal, licensed: Decimal, certified: Decimal, basis: str, raised_by_hpml: bool
+) -> str:
+    if raised_by_hpml:
+        return (
+            "The loan is a higher-priced mortgage loan secured by this dwelling, so a state licensed or certified "
+            "appraiser must appraise it with an interior visit."
+        )
+    if basis:
+        return (
+            f"The exemption {basis} of 12 CFR 614.4260(c) applies, so a valuation by a qualified evaluator is enough."
+        )
+    if outcome == APPRAISAL_CERTIFIED:
+        return f"The transaction value {value} is over {certified}, so a state certified appraiser must appraise it."
+    if outcome == APPRAISAL_LICENSED_OR_CERTIFIED:
+        return (
+            f"The transaction value {value} is over {licensed} and not over {certified}, so a state licensed or "
+            "certified appraiser must appraise it."
+        )
+    return f"The transaction value {value} is not over {licensed}, so a valuation by a qualified evaluator is enough."
+
+
+def _details(value: str, basis: str, hpml_applies: bool, second: bool, income: bool) -> dict[str, object]:
+    return {
+        "transaction_value": value,
+        "exemption_basis": basis,
+        "hpml_appraisal_applies": hpml_applies,
+        "interior_visit_required": hpml_applies,
+        "second_appraisal_required": second,
+        "income_capacity_documentation_required": income,
+    }

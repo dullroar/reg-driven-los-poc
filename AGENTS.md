@@ -85,6 +85,7 @@ Run `python3 scripts/build_indexes.py` after any change to a memory, a plan or a
 | `src/los/` | The product. The layers and their import rules are in the design of the plan (`architecture.md`). `operations/` is the one way in; `api/` and `web/` are clients of it. |
 | `tests/` | The tests. Each test that proves a specification ID carries `pytest.mark.spec("<ID>")`. |
 | `tools/` | Tools for the operator and the plan driver: `batch_wave.py` sends draft work to a batch API. |
+| `test-cases/` | The system test through the HTTP API: plan, cases, synthetic data, results. Run it again after each fix; see `test-cases/README.md`. |
 
 ### The product works with no screens
 

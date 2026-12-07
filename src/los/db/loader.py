@@ -1,0 +1,221 @@
+"""The loader: build the database content from CSV files. The database file is never tracked.
+
+Reference files (`data/reference/`):
+
+- `load_reference(conn, reference_dir)` copies the code sets (`code_sets.csv` and `code_sets.d/`) into the
+  table `code_set`.
+- Other steps own the tables of their own files. A module registers a loader for a file with
+  `@reference_loader("holidays.csv")`. The function takes `(conn, path)`. `load_reference` calls each
+  registered loader whose file exists in the reference folder. A module must be imported before the call.
+
+Seed files (`data/seed/<scenario>/`):
+
+- `load_seed(conn, catalog, store, seed_dir)` reads the scenario folders in name order.
+- `users.csv` fills `app_user` (columns `user_id,display_name,roles`; `roles` has names with spaces between).
+- Each other file `<entity>.csv` has the column `id`, the parent key columns of the entity and one column
+  for each attribute that the scenario sets. The loader inserts the key row. Then it calls `FactStore.set`
+  for each cell that is not empty, with `source="seed"` and `collected_by="seed"`.
+- The optional columns `_source`, `_as_of_date` and `_verification_status` replace the defaults of the row.
+- The files of a folder load in an order in which parents come first. The catalog gives the order.
+- A row that the catalog refuses stops the load with the file name, the line number and the reason.
+  The whole load is one transaction: a stop leaves no partial data.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import sqlite3
+from collections.abc import Callable
+from pathlib import Path
+
+from los.catalog import Catalog, load_catalog
+from los.db.connection import transaction
+from los.db.schema import parent_table
+from los.db.views import quote_identifier
+from los.errors import FactError, LosError
+from los.facts import SOURCES, FactStore
+from los.types import UNKNOWN, decode
+
+SEED_USER = "seed"
+USERS_FILE = "users.csv"
+EXPECTED_FILE = "expected.csv"
+_USER_COLUMNS = ["user_id", "display_name", "roles"]
+_OPTIONS = ("_source", "_as_of_date", "_verification_status")
+ROLES = (
+    "loan_officer",
+    "underwriter",
+    "approver",
+    "closer",
+    "funding_authorizer",
+    "funding_releaser",
+    "compliance",
+    "administrator",
+)
+
+ReferenceLoader = Callable[[sqlite3.Connection, Path], None]
+_REFERENCE_LOADERS: dict[str, list[ReferenceLoader]] = {}
+
+
+class LoadError(LosError):
+    """A seed or reference file is wrong. The message names the file and the line."""
+
+
+def reference_loader(filename: str) -> Callable[[ReferenceLoader], ReferenceLoader]:
+    """Register a function `(conn, path)` that loads the reference file `filename`."""
+
+    def register(function: ReferenceLoader) -> ReferenceLoader:
+        _REFERENCE_LOADERS.setdefault(filename, []).append(function)
+        return function
+
+    return register
+
+
+def load_reference(conn: sqlite3.Connection, reference_dir: str | Path) -> dict[str, int]:
+    """Load the code sets and call the registered loaders. Return `{"code_values": n, "files": n}`."""
+    root = Path(reference_dir)
+    catalog = load_catalog(root)
+    count = 0
+    files = 0
+    with transaction(conn):
+        for code_set in catalog.code_sets():
+            for value in catalog.codes(code_set):
+                conn.execute(
+                    "INSERT OR REPLACE INTO code_set (code_set, code, label, external_scheme, external_code,"
+                    " sort_order, spec_section) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        value.code_set,
+                        value.code,
+                        value.label,
+                        value.external_scheme,
+                        value.external_code,
+                        value.sort_order,
+                        value.spec_section,
+                    ),
+                )
+                count += 1
+        for filename, functions in _REFERENCE_LOADERS.items():
+            path = root / filename
+            if path.exists():
+                for function in functions:
+                    function(conn, path)
+                files += 1
+    return {"code_values": count, "files": files}
+
+
+def _entity_order(catalog: Catalog) -> list[str]:
+    """Return the entity names with each parent before its children."""
+    names = {e.entity for e in catalog.entities()}
+    order: list[str] = []
+    done: set[str] = set()
+
+    def visit(name: str) -> None:
+        if name in done:
+            return
+        done.add(name)
+        for column in catalog.entity(name).parents:
+            visit(parent_table(column, names))
+        order.append(name)
+
+    for entity in catalog.entities():
+        visit(entity.entity)
+    return order
+
+
+def _rows(path: Path) -> tuple[list[str], list[tuple[int, dict[str, str]]]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = list(reader.fieldnames or [])
+        rows = [(reader.line_num, row) for row in reader]
+    return fields, rows
+
+
+def _load_users(conn: sqlite3.Connection, path: Path) -> int:
+    fields, rows = _rows(path)
+    if fields != _USER_COLUMNS:
+        raise LoadError(f"{path.name}: the columns must be {','.join(_USER_COLUMNS)}")
+    for line, row in rows:
+        roles = row["roles"].split()
+        bad = [r for r in roles if r not in ROLES]
+        if not row["user_id"] or not row["display_name"] or bad:
+            reason = f"unknown role {bad[0]}" if bad else "user_id and display_name are required"
+            raise LoadError(f"{path.name}:{line}: {reason}")
+        conn.execute(
+            "INSERT OR REPLACE INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+            (row["user_id"], row["display_name"], json.dumps(roles)),
+        )
+    return len(rows)
+
+
+def _load_entity_file(
+    conn: sqlite3.Connection, catalog: Catalog, store: FactStore, path: Path, entity: str, created_at: str
+) -> int:
+    definition = catalog.entity(entity)
+    attributes = {a.attribute for a in catalog.attributes(entity)}
+    fields, rows = _rows(path)
+    keys = ["id", *definition.parents]
+    for column in fields:
+        if column not in keys and column not in attributes and column not in _OPTIONS:
+            raise LoadError(f"{path.name}:1: '{column}' is not an attribute of {entity}")
+    for column in keys:
+        if column not in fields:
+            raise LoadError(f"{path.name}:1: the column '{column}' is missing")
+    for line, row in rows:
+        where = f"{path.name}:{line}"
+        if not row["id"]:
+            raise LoadError(f"{where}: the id is empty")
+        source = row.get("_source") or "seed"
+        if source not in SOURCES:
+            raise LoadError(f"{where}: the source '{source}' is not one of: {', '.join(SOURCES)}")
+        names = ["id", *definition.parents, "created_at", "created_by"]
+        values = [row[c] for c in keys] + [created_at, SEED_USER]
+        try:
+            conn.execute(
+                f"INSERT INTO {quote_identifier(entity)} ({', '.join(quote_identifier(n) for n in names)}) "
+                f"VALUES ({', '.join('?' * len(names))})",
+                values,
+            )
+        except sqlite3.Error as error:
+            raise LoadError(f"{where}: {error}") from None
+        for name in fields:
+            if name in keys or name in _OPTIONS or not row[name]:
+                continue
+            attr = catalog.attribute(entity, name)
+            try:
+                value = UNKNOWN if row[name] == UNKNOWN else decode(row[name], attr.type)
+                store.set(
+                    entity,
+                    row["id"],
+                    name,
+                    value,
+                    source=source,
+                    collected_by=SEED_USER,
+                    as_of_date=row.get("_as_of_date") or None,
+                    verification_status=row.get("_verification_status") or "unverified",
+                )
+            except (FactError, ValueError) as error:
+                reason = error.message if isinstance(error, FactError) else str(error)
+                raise LoadError(f"{where}: {reason}") from None
+    return len(rows)
+
+
+def load_seed(conn: sqlite3.Connection, catalog: Catalog, store: FactStore, seed_dir: str | Path) -> dict[str, int]:
+    """Load the scenario folders of `seed_dir` in name order. Return `{"users": n, "rows": n}`."""
+    root = Path(seed_dir)
+    order = _entity_order(catalog)
+    created_at = store.clock.now().isoformat()
+    users = 0
+    count = 0
+    with transaction(conn):
+        for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+            users_file = folder / USERS_FILE
+            if users_file.exists():
+                users += _load_users(conn, users_file)
+            known = {p.stem: p for p in folder.glob("*.csv") if p.name not in (USERS_FILE, EXPECTED_FILE)}
+            for name in known:
+                if name not in order:
+                    raise LoadError(f"{known[name].name}: '{name}' is not an entity of the catalog")
+            for entity in order:
+                if entity in known:
+                    count += _load_entity_file(conn, catalog, store, known[entity], entity, created_at)
+    return {"users": users, "rows": count}

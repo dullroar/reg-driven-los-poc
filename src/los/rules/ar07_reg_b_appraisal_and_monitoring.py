@@ -1,0 +1,144 @@
+"""AR-07 Regulation B appraisal copies and monitoring information (specification Part II, section 5).
+
+| Condition                                                                         | Result                          |
+| A linked collateral has lien position 1 and is a Regulation B dwelling (AR-02)    | appraisal copies are required   |
+| More than half of the proceeds buys or refinances a linked Regulation B dwelling  | monitoring information is       |
+| that is the principal residence of the applicant                                  | required                        |
+| One of the two holds                                                              | applies                         |
+| Neither holds                                                                     | does_not_apply                  |
+
+The purpose of the credit does not matter for appraisal copies (12 CFR 1002.14(a)(1)). Monitoring information
+applies only to credit that is primarily to buy or refinance the principal residence that secures it
+(12 CFR 1002.13(a)(1)). The rule lists AR-01 as a dependency for the engine order only. It does not read AR-01,
+because the monitoring test looks at the use of proceeds and not at the purpose class.
+
+Subject: a credit request. Reads: `lien_position` of each `collateral_link`; the AR-02 result of each linked
+collateral that the rule needs (`details["dwelling_reg_b"]`); `occupancy` of a collateral; `use_of_proceeds`,
+`amount` and `property_improved_or_acquired` of each `purpose_allocation` row.
+"""
+
+from decimal import Decimal
+
+from los.rules.base import INDETERMINATE, Result, RuleContext, rule
+from los.spec import implements
+
+APPLIES = "applies"
+DOES_NOT_APPLY = "does_not_apply"
+OUTCOMES = (APPLIES, DOES_NOT_APPLY, INDETERMINATE)
+
+PURCHASE_OR_REFINANCE = ("purchase_dwelling", "refinance_debt")
+CITES = ("12 CFR 1002.14(a)(1)", "12 CFR 1002.13(a)(1)")
+
+
+class _Undecided(Exception):
+    """An input that is not a single fact (an earlier rule, a list of rows) is not known."""
+
+    def __init__(self, reference: str, reason: str):
+        super().__init__(reference)
+        self.reference = reference
+        self.reason = reason
+
+
+@rule("AR-07", subject="credit_request", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
+@implements("AR-07", "064", "065", "121")
+def reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> Result:
+    dwelling_flags: dict[str, bool] = {}
+    linked: set[str] = set()
+    first_lien_dwellings: set[str] = set()
+    try:
+        for link_id in ctx.children("credit_request", credit_request_id, "collateral_link"):
+            collateral_id = ctx.parent("collateral_link", link_id, "collateral")
+            linked.add(collateral_id)
+            if ctx.fact("collateral_link", link_id, "lien_position") == 1 and _is_reg_b_dwelling(
+                ctx, collateral_id, dwelling_flags
+            ):
+                first_lien_dwellings.add(collateral_id)
+
+        # Monitoring needs a dwelling that secures the credit. With no collateral, no row can qualify.
+        monitoring_required = bool(linked) and _primarily_buys_or_refinances_residence(
+            ctx, credit_request_id, linked, dwelling_flags
+        )
+    except _Undecided as undecided:
+        return Result(INDETERMINATE, rationale=undecided.reason, cites=CITES, missing_facts=(undecided.reference,))
+
+    copies_required = bool(first_lien_dwellings)
+    details = {
+        "appraisal_copies_required": copies_required,
+        "monitoring_information_required": monitoring_required,
+        "first_lien_dwelling_collateral_ids": sorted(first_lien_dwellings),
+    }
+    rationale = _rationale(copies_required, monitoring_required, sorted(first_lien_dwellings))
+    outcome = APPLIES if copies_required or monitoring_required else DOES_NOT_APPLY
+    return Result(outcome, details=details, rationale=rationale, cites=CITES)
+
+
+def _is_reg_b_dwelling(ctx: RuleContext, collateral_id: str, cache: dict[str, bool]) -> bool:
+    """Return the Regulation B dwelling flag of AR-02. An undecided flag stops the rule (DT-1)."""
+    if collateral_id not in cache:
+        flags = ctx.outcome("AR-02", collateral_id)
+        flag = flags.details.get("dwelling_reg_b") if flags.outcome != INDETERMINATE else None
+        if not isinstance(flag, bool):
+            raise _Undecided(
+                f"determination:AR-02:{collateral_id}",
+                f"The dwelling flags (AR-02) of collateral {collateral_id} are not decided.",
+            )
+        cache[collateral_id] = flag
+    return cache[collateral_id]
+
+
+def _primarily_buys_or_refinances_residence(
+    ctx: RuleContext, credit_request_id: str, linked: set[str], cache: dict[str, bool]
+) -> bool:
+    """True when more than half of the allocated amount buys or refinances a secured principal residence."""
+    allocation_ids = ctx.children("credit_request", credit_request_id, "purpose_allocation")
+    if not allocation_ids:
+        # Without a use of proceeds the rule can not exclude a home purchase. This is the restrictive reading.
+        raise _Undecided(
+            f"credit_request:{credit_request_id}:purpose_allocation",
+            "No use of proceeds is recorded, so the rule can not tell if the credit buys or refinances a home.",
+        )
+    total = Decimal(0)
+    qualifying = Decimal(0)
+    for allocation_id in allocation_ids:
+        use_of_proceeds = ctx.fact("purpose_allocation", allocation_id, "use_of_proceeds")
+        amount = ctx.fact("purpose_allocation", allocation_id, "amount")
+        total += amount
+        if use_of_proceeds in PURCHASE_OR_REFINANCE and _is_secured_principal_residence(
+            ctx, allocation_id, linked, cache
+        ):
+            qualifying += amount
+    # "Primarily" means more than half, as in AR-01. Exactly half does not qualify.
+    return total > 0 and qualifying * 2 > total
+
+
+def _is_secured_principal_residence(
+    ctx: RuleContext, allocation_id: str, linked: set[str], cache: dict[str, bool]
+) -> bool:
+    """True when the property of the row secures the credit, is a dwelling and is the principal residence."""
+    property_id = ctx.fact("purpose_allocation", allocation_id, "property_improved_or_acquired")
+    if property_id not in linked:
+        return False  # The property does not secure this credit.
+    if not _is_reg_b_dwelling(ctx, property_id, cache):
+        return False
+    return ctx.fact("collateral", property_id, "occupancy") == "principal_residence"
+
+
+def _rationale(copies_required: bool, monitoring_required: bool, first_lien_ids: list[str]) -> str:
+    if copies_required:
+        copies = (
+            f"A first lien on a dwelling ({', '.join(first_lien_ids)}) secures the credit, "
+            "so the applicant gets the notice of the right to appraisal copies."
+        )
+    else:
+        copies = "No first lien on a dwelling secures the credit, so the appraisal copy rule does not apply."
+    if monitoring_required:
+        monitoring = (
+            "More than half of the proceeds buys or refinances the principal residence that secures the credit, "
+            "so monitoring information is requested."
+        )
+    else:
+        monitoring = (
+            "The credit is not primarily to buy or refinance a principal residence that secures it, "
+            "so monitoring information is not requested."
+        )
+    return f"{copies} {monitoring}"

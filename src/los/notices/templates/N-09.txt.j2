@@ -1,0 +1,16 @@
+{# version: 1 #}
+DECISION OF THE CREDIT REVIEW COMMITTEE
+
+Creditor: {{ creditor_name }}
+
+Date of decision: {{ decided_on }}
+Decision: {{ decision }}
+
+Reasons for the decision:
+{% if reasons %}
+{% for reason in reasons %}
+{{ reason.rank }}. {{ reason.label }}
+{% endfor %}
+{% else %}
+No adverse reason applies to this decision.
+{% endif %}

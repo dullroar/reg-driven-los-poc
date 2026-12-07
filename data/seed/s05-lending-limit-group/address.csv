@@ -1,0 +1,3 @@
+id,party_id,address_type,line1,city,state,postal_code,county_fips
+s05-addr-a,s05-p-a,headquarters,500 Example Plaza,Exampleton,IA,50004,19069
+s05-addr-b,s05-p-b,headquarters,510 Example Plaza,Exampleton,IA,50004,19069

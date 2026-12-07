@@ -1,0 +1,8 @@
+{# The form of a period. Included by the report pages. #}
+<form method="get" class="stack">
+  <label for="period_start">From</label>
+  <input type="date" id="period_start" name="period_start" value="{{ period.period_start }}">
+  <label for="period_end">To</label>
+  <input type="date" id="period_end" name="period_end" value="{{ period.period_end }}">
+  <button type="submit">Show</button>
+</form>

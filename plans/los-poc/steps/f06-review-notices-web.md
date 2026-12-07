@@ -1,6 +1,6 @@
 ---
 id: f06-review-notices-web
-status: pending
+status: done
 depends_on: [f00-wave-review]
 touches:
   - plans/los-poc/records/review/notices-web.findings.md
@@ -13,9 +13,9 @@ lane: integration
 gate: python3 scripts/check_review.py notices-web && python3 scripts/dev.py check
 agent: codex
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-05T00:57:04Z"
+evidence: gate passed 2026-12-05 (driver-verified)
 ---
 
 # Review of notices-web: check each finding, repair what is real
@@ -50,7 +50,12 @@ Area: notices, services and the web screens. A reviewer of another model family 
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes). Give the count of findings by verdict.
+- 2026-12-04. `python3 scripts/check_review.py notices-web && python3 scripts/dev.py check` passed. The review, lint and format checks passed. All 1,788 tests passed in 110.08 seconds.
+- The review batch produced no draft (`max_tokens`). Direct review found seven confirmed defects and one specification issue. No findings were rejected. Each confirmed defect had a failing regression test before its repair.
+- N-11 uses the financed counties from AR-12. Staff must identify each receiving FCS institution with the application party role `territory_notice_institution` and party kind `legal_entity`. See the open issue `f06-review-notices-web-territory-recipient`. A headless check added an institution, previewed N-11, sent it and read back the same text and recipient.
+- N-09 uses the committee decision event. The send and event share a transaction. N-01 and N-09 require written delivery. A presumed receipt for a mailed TRID disclosure must match the CAL-2 date.
+- Applicant TRID elements count only for an applicant or borrower role. A new applicant link also counts relevant facts already on file.
+- API parity passed for all 100 operations. The separate context check reports the existing shared lane and overlapping paths for f06 and f07. The separate catalog and issue checks report the existing section 3.14 parser findings and the malformed e02 issue.
 
 ## Resume notes
 

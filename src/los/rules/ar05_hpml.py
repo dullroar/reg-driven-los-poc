@@ -1,0 +1,290 @@
+"""AR-05 Higher-priced mortgage loan (specification Part II, section 5; requirements 128 to 136).
+
+| Condition                                                                      | Outcome        |
+| AR-03 is not `covered`                                                         | not_applicable |
+| The credit is not closed-end                                                   | not_applicable |
+| No linked collateral is the consumer's principal dwelling (AR-02)              | not_applicable |
+| `rate_spread` is at or above the threshold for the lien position and the size  | hpml           |
+| Otherwise                                                                      | not_hpml       |
+
+Threshold: a subordinate lien uses the subordinate spread. A first lien with a loan amount over the
+conforming limit of the year of `rate_set_date` uses the jumbo spread. Every other first lien uses the
+conforming spread.
+
+For an HPML the rule also decides three things:
+
+- Escrow (131): required for a first lien, unless the first matching exemption applies: cooperative unit,
+  initial construction, bridge loan of 12 months or less, reverse mortgage, PACE, small creditor.
+- Appraisal (135): required unless the first matching exemption applies: qualified mortgage, small loan,
+  manufactured home not attached to real property, initial construction, bridge loan of 12 months or less,
+  reverse mortgage, streamlined refinance.
+- Second appraisal (133, 134): for the purchase of the dwelling, when the seller held it a short time and
+  the price rose by more than the parameter percent.
+
+Subject: a credit request. Reads: the AR-03 outcome of the credit request; the AR-02 result of each linked
+collateral; `credit_form`, the loan amount and the exemption flags of the credit request; `lien_position`
+of the link; the collateral type and the seller facts of the collateral; `rate_spread` and `rate_set_date`
+of the latest `pricing_terms`; `use_of_proceeds` of each `purpose_allocation`; the HPML parameters and the
+annual tables `conforming_limit` and `hpml_appraisal_exemption`.
+"""
+
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+from los.rules.base import INDETERMINATE, UNKNOWN, MissingFact, Result, RuleContext, rule
+from los.spec import implements
+
+HPML = "hpml"
+NOT_HPML = "not_hpml"
+NOT_APPLICABLE = "not_applicable"
+OUTCOMES = (HPML, NOT_HPML, NOT_APPLICABLE, INDETERMINATE)
+
+CITES = (
+    "12 CFR 1026.35(a)(1)",
+    "12 CFR 1026.35(b)(1)-(2)",
+    "12 CFR 1026.35(c)(2)",
+    "12 CFR 1026.35(c)(4)",
+)
+DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
+
+# 12 CFR 1026.35(b)(2)(i)(C) and (c)(2)(vi) state "twelve months or less" in the text of the rule.
+# No parameter carries this value yet, and the step file fixes it. See the notes of the draft.
+BRIDGE_LOAN_MAX_TERM_MONTHS = 12
+
+
+@rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02"), outcomes=OUTCOMES)
+@implements("AR-05", "128", "129", "130", "131", "133", "134", "135")
+def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
+    coverage = ctx.outcome("AR-03", credit_request_id)
+    if coverage.outcome == INDETERMINATE:
+        return Result(
+            INDETERMINATE,
+            details=_details(),
+            rationale="Regulation Z coverage (AR-03) is not decided, so the HPML test cannot run.",
+            missing_facts=(f"determination:AR-03:{credit_request_id}",),
+        )
+    if coverage.outcome != "covered":
+        return _not_applicable("Regulation Z does not cover this credit (AR-03), so the HPML rules do not apply.")
+
+    if ctx.fact("credit_request", credit_request_id, "credit_form") != "closed_end":
+        return _not_applicable("The credit is not closed-end, so the HPML rules do not apply.")
+
+    dwelling = _principal_dwelling(ctx, credit_request_id)
+    if dwelling is None:
+        return _not_applicable("No collateral of this credit is the consumer's principal dwelling.")
+    link_id, collateral_id = dwelling
+
+    pricing_id, rate_set_date = _latest_pricing_terms(ctx, credit_request_id)
+    rate_spread = ctx.fact("pricing_terms", pricing_id, "rate_spread")
+    first_lien = ctx.fact("collateral_link", link_id, "lien_position") <= 1
+    threshold, lien_kind = _threshold(ctx, credit_request_id, first_lien, rate_set_date)
+
+    if rate_spread < threshold:
+        return Result(
+            NOT_HPML,
+            details=_details(
+                rate_spread=str(rate_spread),
+                threshold=str(threshold),
+                principal_dwelling_collateral_id=collateral_id,
+            ),
+            rationale=(
+                f"The rate spread {rate_spread} is below the {lien_kind} threshold {threshold}, "
+                "so the loan is not a higher-priced mortgage loan."
+            ),
+            cites=DEFINITION_CITES,
+        )
+
+    # A subordinate-lien HPML needs no escrow account: 12 CFR 1026.35(b)(1) covers first liens only.
+    escrow_exemption = _escrow_exemption(ctx, credit_request_id, collateral_id) if first_lien else ""
+    escrow_required = first_lien and not escrow_exemption
+
+    appraisal_exemption = _appraisal_exemption(ctx, credit_request_id, collateral_id, rate_set_date)
+    appraisal_required = not appraisal_exemption
+    second_appraisal_required = appraisal_required and _second_appraisal_required(ctx, credit_request_id, collateral_id)
+
+    return Result(
+        HPML,
+        details=_details(
+            rate_spread=str(rate_spread),
+            threshold=str(threshold),
+            escrow_required=escrow_required,
+            escrow_exemption=escrow_exemption,
+            appraisal_required=appraisal_required,
+            appraisal_exemption=appraisal_exemption,
+            second_appraisal_required=second_appraisal_required,
+            principal_dwelling_collateral_id=collateral_id,
+        ),
+        rationale=(
+            f"The rate spread {rate_spread} is at or above the {lien_kind} threshold {threshold}, "
+            "so the loan is a higher-priced mortgage loan. "
+            f"Escrow: {_requirement_text(escrow_required, escrow_exemption)}; "
+            f"appraisal: {_requirement_text(appraisal_required, appraisal_exemption)}; "
+            f"second appraisal: {'required' if second_appraisal_required else 'not required'}."
+        ),
+        cites=CITES,
+    )
+
+
+def _principal_dwelling(ctx: RuleContext, credit_request_id: str) -> tuple[str, str] | None:
+    """Return (link ID, collateral ID) of the first collateral that is the consumer's principal dwelling.
+
+    A collateral whose AR-02 flag is not decided makes the result indeterminate, but only when no other
+    collateral is the principal dwelling. Not applicable would be the less restrictive answer.
+    """
+    unresolved: str | None = None
+    for link_id in ctx.children("credit_request", credit_request_id, "collateral_link"):
+        collateral_id = ctx.parent("collateral_link", link_id, "collateral")
+        flags = ctx.outcome("AR-02", collateral_id)
+        flag = flags.details.get("principal_dwelling_reg_z")
+        if flag is True or flag == "Y":
+            return link_id, collateral_id
+        if flags.outcome == INDETERMINATE or flag is None or flag == UNKNOWN:
+            unresolved = unresolved or collateral_id
+    if unresolved is not None:
+        raise MissingFact("determination", "AR-02", unresolved)
+    return None
+
+
+def _latest_pricing_terms(ctx: RuleContext, credit_request_id: str) -> tuple[str, date]:
+    """Return the pricing terms with the latest rate set date. The APOR of that date applies."""
+    latest: tuple[str, date] | None = None
+    for pricing_id in ctx.children("credit_request", credit_request_id, "pricing_terms"):
+        rate_set_date = ctx.fact("pricing_terms", pricing_id, "rate_set_date")
+        if latest is None or rate_set_date >= latest[1]:
+            latest = (pricing_id, rate_set_date)
+    if latest is None:
+        raise MissingFact("credit_request", credit_request_id, "pricing_terms")
+    return latest
+
+
+def _threshold(ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date) -> tuple[Decimal, str]:
+    """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
+    if not first_lien:
+        return ctx.param("hpml_spread_subordinate"), "subordinate lien"
+    year = rate_set_date.year
+    limit = ctx.param(f"conforming_limit.{year}.baseline_1_unit")  # check_rule_reads: ignore (annual table)
+    if _loan_amount(ctx, credit_request_id) > limit:
+        return ctx.param("hpml_spread_first_lien_jumbo"), "first lien jumbo"
+    return ctx.param("hpml_spread_first_lien_conforming"), "first lien conforming"
+
+
+def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
+    """Return the first amount that has a fact: note, commitment, approved, requested (architecture 9)."""
+    amount = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
+    if amount is None:
+        amount = ctx.fact("credit_request", credit_request_id, "commitment_amount", default=None)
+    if amount is None:
+        amount = ctx.fact("credit_request", credit_request_id, "approved_amount", default=None)
+    if amount is None:
+        amount = ctx.fact("credit_request", credit_request_id, "requested_amount")
+    return amount
+
+
+def _short_bridge_loan(ctx: RuleContext, credit_request_id: str) -> bool:
+    if not ctx.fact("credit_request", credit_request_id, "bridge_loan", default=False):
+        return False
+    return ctx.fact("credit_request", credit_request_id, "term_months") <= BRIDGE_LOAN_MAX_TERM_MONTHS
+
+
+def _escrow_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: str) -> str:
+    """Return the first escrow exemption of 12 CFR 1026.35(b)(2) that applies, or an empty text."""
+    if ctx.fact("collateral", collateral_id, "cooperative_unit", default=False):
+        return "cooperative_unit"
+    if ctx.fact("credit_request", credit_request_id, "initial_construction_of_dwelling", default=False):
+        return "initial_construction"
+    if _short_bridge_loan(ctx, credit_request_id):
+        return "bridge_loan_12_months"
+    if ctx.fact("credit_request", credit_request_id, "reverse_mortgage", default=False):
+        return "reverse_mortgage"
+    if ctx.fact("credit_request", credit_request_id, "pace_financing", default=False):
+        return "pace"
+    # Only an explicit Y gives the exemption. N or Unknown keeps the escrow requirement (OI-02).
+    if ctx.param("hpml_small_creditor_escrow_exempt") == "Y":
+        return "small_creditor"
+    return ""
+
+
+def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: str, rate_set_date: date) -> str:
+    """Return the first appraisal exemption of 12 CFR 1026.35(c)(2) that applies, or an empty text."""
+    if ctx.fact("credit_request", credit_request_id, "qualified_mortgage", default=False):
+        return "qualified_mortgage"
+    year = rate_set_date.year
+    limit = ctx.param(f"hpml_appraisal_exemption.{year}.amount")  # check_rule_reads: ignore (annual table)
+    if _loan_amount(ctx, credit_request_id) <= limit:
+        return "small_loan"
+    if (
+        ctx.fact("collateral", collateral_id, "collateral_type") == "manufactured_home"
+        and ctx.fact("collateral", collateral_id, "attached_to_real_property") == "N"
+    ):
+        return "mobile_home_boat_trailer"
+    if ctx.fact("credit_request", credit_request_id, "initial_construction_of_dwelling", default=False):
+        return "initial_construction"
+    if _short_bridge_loan(ctx, credit_request_id):
+        return "bridge_loan_12_months"
+    if ctx.fact("credit_request", credit_request_id, "reverse_mortgage", default=False):
+        return "reverse_mortgage"
+    if ctx.fact("credit_request", credit_request_id, "streamlined_refinance", default=False):
+        return "streamlined_refinance"
+    return ""
+
+
+def _is_dwelling_purchase(ctx: RuleContext, credit_request_id: str) -> bool:
+    for allocation_id in ctx.children("credit_request", credit_request_id, "purpose_allocation"):
+        if ctx.fact("purpose_allocation", allocation_id, "use_of_proceeds") == "purchase_dwelling":
+            return True
+    return False
+
+
+def _second_appraisal_required(ctx: RuleContext, credit_request_id: str, collateral_id: str) -> bool:
+    """Apply the resale test of 12 CFR 1026.35(c)(4)(i). Absent seller facts on a purchase stop the rule."""
+    if not _is_dwelling_purchase(ctx, credit_request_id):
+        return False
+    acquired_on = ctx.fact("collateral", collateral_id, "seller_acquisition_date")
+    acquisition_price = ctx.fact("collateral", collateral_id, "seller_acquisition_price")
+    contract_on = ctx.fact("collateral", collateral_id, "contract_date")
+    contract_price = ctx.fact("collateral", collateral_id, "contract_price")
+    days_held = (contract_on - acquired_on).days
+    if days_held <= ctx.param("hpml_second_appraisal_days_1"):
+        increase_pct = ctx.param("hpml_second_appraisal_pct_1")
+    elif days_held <= ctx.param("hpml_second_appraisal_days_2"):
+        increase_pct = ctx.param("hpml_second_appraisal_pct_2")
+    else:
+        return False
+    # The parameters are percents. The regulation requires an increase of more than the percent.
+    factor = Decimal(1) + Decimal(increase_pct) / Decimal(100)
+    return contract_price > acquisition_price * factor
+
+
+def _requirement_text(required: bool, exemption: str) -> str:
+    if required:
+        return "required"
+    return f"not required ({exemption})" if exemption else "not required"
+
+
+def _not_applicable(rationale: str) -> Result:
+    return Result(NOT_APPLICABLE, details=_details(), rationale=rationale, cites=DEFINITION_CITES)
+
+
+def _details(
+    *,
+    rate_spread: str = "",
+    threshold: str = "",
+    escrow_required: bool = False,
+    escrow_exemption: str = "",
+    appraisal_required: bool = False,
+    appraisal_exemption: str = "",
+    second_appraisal_required: bool = False,
+    principal_dwelling_collateral_id: str = "",
+) -> dict[str, Any]:
+    """Give every outcome the same keys, because gates, screens and reports read them."""
+    return {
+        "rate_spread": rate_spread,
+        "threshold": threshold,
+        "escrow_required": escrow_required,
+        "escrow_exemption": escrow_exemption,
+        "appraisal_required": appraisal_required,
+        "appraisal_exemption": appraisal_exemption,
+        "second_appraisal_required": second_appraisal_required,
+        "principal_dwelling_collateral_id": principal_dwelling_collateral_id,
+    }

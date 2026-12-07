@@ -1,0 +1,3 @@
+id,party_kind,entity_type,legal_name,tax_id,tax_id_type,date_of_birth,citizenship_status,formation_jurisdiction,closely_held,produces_agricultural_products,owns_agricultural_land,existing_exposure,gross_revenue_prior_fy,farming_posture
+s05-p-a,legal_entity,corporation,Example Grain Holdings Inc,000-00-0501,ein,,,us_state,Y,Y,Y,20000000.00,60000000.00,full_time
+s05-p-b,legal_entity,corporation,Example Feedlot Services Inc,000-00-0502,ein,,,us_state,Y,Y,N,7500000.00,,

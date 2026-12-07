@@ -1,6 +1,6 @@
 ---
 id: c08-decision
-status: pending
+status: done
 depends_on: [c03-states, c07-rule-engine]
 touches:
   - src/los/workflow/decision.py
@@ -13,9 +13,9 @@ touches:
   - docs/spec/issues/c08-decision-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require CD-1 CD-2 IC-1 IC-2 199 200
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:05:47Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the credit decision with delegated authority, exceptions and separation of duties
@@ -57,7 +57,18 @@ The decision record: who decided, under which delegated authority, on which reas
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require CD-1 CD-2 IC-1 IC-2 199 200`. Result: 979 tests passed, trace ok. Date: 2026-12-04.
+
+Interfaces for later steps:
+
+- `los.workflow.decision.record_decision(rt, application_id, decision, *, by, risk_rating, adverse_reasons=(), standards=(), exceptions=(), counteroffer_terms=None, counteroffer_expires_at=None, applicant_requested_lower_amount=False, approved_terms=None) -> decision_id`. The extra keyword `approved_terms` is `{credit_request_id: {field: value}}`. It adds term fields that the facts do not give (`payment_amount`). `counteroffer_terms` has the same shape. An approval writes `credit_request.approved_amount` and a `term_set` row at stage `approved`.
+- `los.workflow.decision.decisions_without_delegation(rt) -> list[str]` (IDs of decisions).
+- Gate G-03: `record_decision` reads `los.workflow.gates.GATES["G-03"]` at call time (a callable `(rt, application_id, **context)` that returns an object with `passed` and `blockers`; each blocker has `text`). If the module or entry does not exist, the gate step is skipped. The gate step (not yet written) must match this, or change `_gate_blockers`.
+- `los.controls`: `DUTY_PAIRS`, `who_entered`, `check_duty_pair`, `record_compensating_control(rt, application_id, pair, *, reason, approved_by, first_users, second_user) -> control_id`, `has_compensating_control`. The pairs `authorize_vs_release` and `change_payee_vs_release` are for the funding step: call `check_duty_pair` there.
+- `los.workflow.terms`: `record_terms`, `current_terms`, `reconcile -> list[Difference(field, value_a, value_b)]`, `STAGES`, `FIELDS`. Rows of `term_set` and `compensating_control` are append-only (triggers).
+- Tables: `delegation` (loaded from `data/reference/delegations.csv`), `compensating_control`, `term_set`.
+- Risk rating is 1 to 14; the code set has 1 to 5 only. See `docs/spec/issues/c08-decision-risk-rating-scale.md`.
+- Limit: nothing in the database blocks a direct write of a `credit_decision` fact. `record_decision` is the one function that does it. The seed loader can still load decision rows.
 
 ## Resume notes
 

@@ -1,0 +1,5 @@
+rule_id,subject_id,outcome
+AR-01,s03-cr-farm,agricultural
+AR-02,s03-col-farm,dwelling
+AR-07,s03-cr-farm,applies
+AR-13,s03-cl-1,valuation

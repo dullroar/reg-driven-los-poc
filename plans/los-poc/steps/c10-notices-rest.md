@@ -1,6 +1,6 @@
 ---
 id: c10-notices-rest
-status: pending
+status: done
 depends_on: [c09-notices-core, c01-calc]
 touches:
   - src/los/notices/content.py
@@ -18,9 +18,9 @@ touches:
   - docs/spec/issues/c10-notices-rest-*.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py require N-04 N-05 N-06 N-07 N-08 N-09 N-10 N-11
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T18:09:57Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Add the notices N-04 to N-11
@@ -59,7 +59,15 @@ The other notices of specification section 8. Each one is a template, a data fun
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: `python3 scripts/dev.py check && python3 scripts/trace.py require N-04 N-05 N-06 N-07 N-08 N-09 N-10 N-11`. Result: 1094 tests passed; 8 IDs have markers. Date: 2026-12-04.
+
+Interfaces for later steps:
+
+- `los.notices.content`: `n04_data`, `n05_data`, `n06_data`, `n07_data`, `n08_le_data`, `n08_cd_data`, `n09_data`, `n10_data`, `n11_data`, each `(rt, application_id, credit_request_id=None) -> dict`. With no credit request named, the application must have exactly one.
+- Notice IDs in `notices.csv`: `N-04`, `N-05`, `N-06`, `N-07`, `N-08-LE`, `N-08-CD`, `N-09`, `N-10`, `N-11`. Send events: `N-08-LE` gives `EV-05`; the others give `notice_sent:<ID>`. Receipt events: `N-08-CD` gives `EV-14`; the others give `notice_received:<ID>` (N-06 included).
+- N-06 and N-07 read the first collateral of the credit request whose flood determination has `in_sfha = Y`. N-07 needs `escrow_required = true`; N-05 needs the parameter `offers_differential_rates` to be true. Else `ControlError`.
+- The N-08 sheets start with the line `Summary for the demonstration. This is not the regulatory form.`
+- Issues: `c10-notices-rest-n08-content-deferred`, `c10-notices-rest-n07-model-clause-compare`, `c10-notices-rest-n04-n06-readings`.
 
 ## Resume notes
 

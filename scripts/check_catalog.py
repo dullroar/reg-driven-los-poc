@@ -10,10 +10,12 @@ The catalog (`entities.csv`, `attributes.csv`, `code_sets.csv` and the folders `
    class that is not M, E, D or O, a `Code` attribute with no code set or with an unknown one, an entity that
    is not in `entities.csv`, a duplicate (entity, attribute);
 2. an entity of the fixed list is not in `entities.csv`, or a fixed attribute of a child entity is missing;
-3. a name that section 3 of the specification gives in backticks in the first column of a table (or in the
-   lists of 3.10 and 3.13) is not an attribute, not a key, and not in `catalog_differences.csv`;
-4. a requirement ID of a **Req** cell of section 3 is in no `spec_id` cell;
-5. a code that section 4 gives for a set, or a code of a set that the design fixes, is not in that set.
+3. a name that section 3 of the specification gives in backticks in the `Attribute` column of a table (or in the
+   lists of 3.10 and 3.13) is not an attribute, not a key, and not in `catalog_differences.csv`; where the table
+   also has an `Entity` column, the same holds for each pair (entity, attribute);
+4. a requirement ID of a `Req` column of section 3 is in no `spec_id` cell;
+5. a code that section 4 gives for a set, or a code of a set that the design fixes, is not in that set. The
+   check ignores a note in parentheses in the cell of a set.
 
 `data/reference/catalog_differences.csv` (columns `spec_name,where_it_went,reason`) holds the names that are
 in the specification and are, on purpose, not attributes. It can hold 30 rows at most, each with a reason.
@@ -120,10 +122,23 @@ def spec_section(text: str, start: str, end: str) -> list[str]:
 
 
 def spec_names(text: str) -> tuple[dict[str, str], set[str]]:
-    """Return ({attribute name: subsection}, {requirement IDs of the Req cells}) from section 3."""
+    """Return ({attribute name: subsection}, {requirement IDs of the Req column}) from section 3."""
+    names, reqs, _ = scan_tables(text)
+    return names, reqs
+
+
+def spec_pairs(text: str) -> list[tuple[str, str, str]]:
+    """Return [(entity, attribute, subsection)] for each row of a table of section 3 that has an Entity column."""
+    return scan_tables(text)[2]
+
+
+def scan_tables(text: str) -> tuple[dict[str, str], set[str], list[tuple[str, str, str]]]:
+    """Read section 3. The columns come from the header row of each table: `Attribute`, `Req` and `Entity`."""
     names: dict[str, str] = {}
     reqs: set[str] = set()
-    section, has_req = "", False
+    pairs: list[tuple[str, str, str]] = []
+    section = ""
+    columns: dict[str, int] = {}
     for line in spec_section(text, "### 3. Data definitions", "### 4. Code sets"):
         if line.startswith("#### "):
             section = line.split()[1]
@@ -135,17 +150,21 @@ def spec_names(text: str) -> tuple[dict[str, str], set[str]]:
             continue
         if line.startswith("|"):
             cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-            if cells[0] == "Attribute":
-                has_req = cells[-1] == "Req"
-            elif not set(cells[0]) <= set("-: "):
-                for name in BACKTICK.findall(cells[0]):
-                    names.setdefault(clean(name), section)
-                if has_req:
-                    reqs |= expand_ids(cells[-1])
+            if "Attribute" in cells:
+                columns = {cell: i for i, cell in enumerate(cells)}
+            elif columns and not set(cells[0]) <= set("-: ") and len(cells) == len(columns):
+                found = [clean(name) for name in BACKTICK.findall(cells[columns["Attribute"]])]
+                for name in found:
+                    names.setdefault(name, section)
+                if "Entity" in columns:
+                    for entity in BACKTICK.findall(cells[columns["Entity"]]):
+                        pairs += [(entity, name, section) for name in found]
+                if "Req" in columns:
+                    reqs |= expand_ids(cells[columns["Req"]])
         elif section.startswith("3.13") and re.match(r"`(LOAN|DISBURSEMENT)`:", line):
             for name in BACKTICK.findall(line.split(":", 1)[1]):
                 names.setdefault(clean(name), section)
-    return names, reqs
+    return names, reqs, pairs
 
 
 def spec_codes(text: str) -> dict[str, list[str]]:
@@ -154,7 +173,8 @@ def spec_codes(text: str) -> dict[str, list[str]]:
     for line in spec_section(text, "### 4. Code sets", "### 5. Applicability rules"):
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")] if line.startswith("|") else []
         if len(cells) == 2 and BACKTICK.fullmatch(cells[0]):
-            codes = [code for code in BACKTICK.findall(cells[1]) if re.fullmatch(r"[a-z0-9_]+", code)]
+            note_free = re.sub(r"\([^)]*\)", "", cells[1])
+            codes = [code for code in BACKTICK.findall(note_free) if re.fullmatch(r"[a-z0-9_]+", code)]
             if codes:
                 found[cells[0].strip("`")] = codes
     return found
@@ -234,9 +254,15 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     for row in entities:
         keys.update(row["parents"].split())
     names, reqs = spec_names(text)
+    pairs = spec_pairs(text)
     for name, section in names.items():
         if name not in attribute_names and name not in keys and name not in differences:
             problems.append(f"specification {section}: `{name}` is not an attribute and not a recorded difference")
+    for entity, name, section in pairs:
+        if (entity, name) not in seen and name not in keys and name not in differences:
+            problems.append(
+                f"specification {section}: `{entity}.{name}` is not an attribute and not a recorded difference"
+            )
     carried: set[str] = set()
     for row in attributes:
         carried |= expand_ids(row["spec_id"])

@@ -1,0 +1,2 @@
+id,from_party_id,to_party_id,relationship_type,voting_pct,control_condition_met
+s05-rel-1,s05-p-a,s05-p-b,owns,0.30,Y

@@ -1,0 +1,2 @@
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency
+s02-cr-operating,s02-app,150000.00,closed_end,operating_line,12,at_maturity

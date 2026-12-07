@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "applications/macros.html" import app_field %}
+{% block title %}Valuations{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/applications.css">{% endblock %}
+{% block content %}
+{% set base = "/applications/" ~ application_id ~ "/collateral/" ~ collateral_id ~ "/valuations" %}
+<h1>Valuations of collateral {{ collateral_id }}</h1>
+<p><a href="/applications/{{ application_id }}">Back to the application</a></p>
+
+<section aria-label="Order a valuation">
+  <h2>Order a valuation</h2>
+  <form method="post" action="{{ base }}/order" class="entity-form">
+    <div class="field">
+      <label for="evaluator_party_id">Evaluator</label>
+      <select id="evaluator_party_id" name="evaluator_party_id">
+        {% for p in parties %}<option value="{{ p.party_id }}">{{ p.legal_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit">Order</button>
+  </form>
+</section>
+
+<section aria-label="Valuations">
+  <h2>Valuations</h2>
+  {% for v in valuations %}
+  <article class="card">
+    <h3>{{ v.valuation_id }}</h3>
+    <p>Evaluator: {{ v.evaluator_party_id }} · Value: {{ v.value or "(not completed)" }} · Completed: {{ v.completed_at or "no" }}
+      {% if v.relied_on %}· <strong>Relied on</strong>{% endif %}</p>
+    <form method="post" action="{{ base }}/{{ v.valuation_id }}/rely-on" class="inline">
+      <button type="submit">Rely on this valuation</button>
+    </form>
+    <details{% if posted.valuation_id == v.valuation_id %} open{% endif %}>
+      <summary>Store the result</summary>
+      <form method="post" action="{{ base }}/{{ v.valuation_id }}/complete" class="entity-form">
+        {% for group in groups %}{% for f in group.fields %}{{ app_field(f, group.prefix ~ f.attribute, group.entity) }}{% endfor %}{% endfor %}
+        <button type="submit">Complete the valuation</button>
+      </form>
+    </details>
+  </article>
+  {% else %}<p>No valuation yet.</p>{% endfor %}
+</section>
+{% endblock %}

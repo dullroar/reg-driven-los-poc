@@ -1,6 +1,6 @@
 ---
 id: d03-web-application
-status: pending
+status: done
 depends_on: [d02-web-forms, h03-api-applications]
 touches:
   - src/los/web/routes/applications.py
@@ -12,9 +12,9 @@ touches:
   - docs/spec/issues/d03-web-application-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_applications.py && python3 scripts/dev.py check && python3 scripts/check_api_parity.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T19:12:43Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the application screens: intake, parties, credit requests, collateral, pricing
@@ -54,7 +54,15 @@ The working screens of a loan officer: take an application, add the parties, the
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate: the `gate` command of this file. Result: pass (10 tests of this step, 1257 tests in `check`, parity: 31 operations, 27 used by screens, 0 problems). Date: 2026-12-04.
+
+Decisions for later steps:
+
+- New operation `valuations.list` (`GET /collateral/{collateral_id}/valuation-list`, in `src/los/operations/extra_d03.py`): `{"items": [{valuation_id, <facts>}]}`. `applications.get` does not list valuations, and the screen needs their IDs.
+- `src/los/web/routes/applications.py` has `NAV` and `router`. Routes: `/applications`, `/applications/new`, `/applications/{id}`, `.../act/{intent|incomplete|supplied|complete|withdraw}`, `.../parties/new` and `.../parties/existing`, `.../credit-requests/new`, `.../credit-requests/{cr}/collateral/new`, `.../credit-requests/{cr}/pricing`, `.../add/{parent}/{parent_id}/{child}`, `.../collateral/{col}/valuations` (with `order`, `{v}/complete`, `{v}/rely-on`).
+- The forms use posted names with a prefix: `v_` main entity, `a_` application party, `l_` collateral link, `p0_` to `p2_` purpose rows. The helper `_group` makes the fields of one entity from `catalog.entity`.
+- Panels: a route module can export `PANELS = {"<file>.html": fn(request, application_id) -> dict}`. The overview includes `applications/panels/<file>` with the result as `panel`.
+- A financial statement saved from the screen redirects to the form of its first income line.
 
 ## Resume notes
 

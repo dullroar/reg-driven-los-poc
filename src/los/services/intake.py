@@ -1,0 +1,217 @@
+"""Intake: take an application from first contact to underwriting.
+
+Specification Part II sections 3.3, 6.1 and 6.2; requirements 001 and 059. Each function takes `rt` and `by`
+(the acting user ID). A function that changes facts ends with `run_rules`. The deadline engine runs from
+the events that these functions record.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+import los.deadlines.conditions  # noqa: F401 - the imports register the deadline handler and the functions
+import los.deadlines.engine  # noqa: F401
+import los.deadlines.notice_clocks  # noqa: F401
+import los.deadlines.trid  # noqa: F401
+from los.db.connection import transaction
+from los.errors import FactError, WorkflowError
+from los.rules.engine import run_rules
+from los.runtime import Runtime
+from los.services.facts import application_of, create_row, record_facts
+from los.spec import implements
+from los.types import money, new_id
+from los.workflow.events import Event, record_event
+from los.workflow.states import allowed_next, status_of, transition
+
+STATED = "applicant_stated"
+OBSERVED = "staff_observed"
+
+
+@dataclass(frozen=True)
+class PartyLink:
+    """The result of `add_party`: the party row and the row of its role on the application."""
+
+    party_id: str
+    link_id: str
+
+
+@implements("001")
+def create_application(rt: Runtime, *, by: str, channel: str, received_at: datetime | None = None) -> str:
+    """Make an application and return its ID. The ID is a `new_id()`, so it holds no applicant data.
+
+    Records EV-01 and moves the application from `inquiry` to `received`.
+    """
+    with transaction(rt.conn):
+        application_id = create_row(rt, "application", by=by, entity_id=new_id())
+        when = received_at or rt.clock.now()
+        record_facts(
+            rt, "application", application_id, {"channel": channel, "received_at": when}, by=by, source=OBSERVED
+        )
+        record_event(rt, application_id, "EV-01", by=by, occurred_at=when, payload={"channel": channel})
+        transition(rt, application_id, "received", by=by, occurred_at=when, reason="Application received.")
+        run_rules(rt, application_id, by=by)
+    return application_id
+
+
+def add_party(
+    rt: Runtime,
+    application_id: str,
+    party: str | Mapping[str, Any],
+    role: str,
+    liability: str,
+    signs_note: bool,
+    *,
+    by: str,
+    source: str = STATED,
+) -> PartyLink:
+    """Put a party on the application. `party` is the ID of a known party, or the facts of a new party."""
+    _require_application(rt, application_id)
+    with transaction(rt.conn):
+        if isinstance(party, str):
+            if rt.conn.execute("SELECT 1 FROM party WHERE id = ?", (party,)).fetchone() is None:
+                raise FactError(f"The party '{party}' does not exist.")
+            party_id = party
+        else:
+            party_id = create_row(rt, "party", by=by)
+        link_id = create_row(
+            rt, "application_party", by=by, parents={"application_id": application_id, "party_id": party_id}
+        )
+        record_facts(
+            rt,
+            "application_party",
+            link_id,
+            {"role": role, "liability": liability, "signs_note": signs_note},
+            by=by,
+            source=source,
+        )
+        # Use the party role to decide whether these facts count as applicant TRID elements.
+        if not isinstance(party, str):
+            record_facts(rt, "party", party_id, party, by=by, source=source)
+        run_rules(rt, application_id, by=by)
+    return PartyLink(party_id, link_id)
+
+
+def add_credit_request(
+    rt: Runtime,
+    application_id: str,
+    facts: Mapping[str, Any],
+    purposes: Sequence[Mapping[str, Any]],
+    *,
+    by: str,
+    source: str = STATED,
+) -> str:
+    """Make a credit request with its purposes and return its ID.
+
+    The purpose amounts must add up to `requested_amount`. If they do not, nothing is written and `FactError` rises.
+    """
+    _require_application(rt, application_id)
+    if "requested_amount" not in facts:
+        raise FactError("credit_request.requested_amount: give the requested amount.")
+    requested = money(facts["requested_amount"])
+    if not purposes:
+        raise FactError("purpose_allocation: give at least one purpose.")
+    total = Decimal(0)
+    for purpose in purposes:
+        if "amount" not in purpose:
+            raise FactError("purpose_allocation.amount: give the amount of each purpose.")
+        total += money(purpose["amount"])
+    if total != requested:
+        raise FactError(
+            f"purpose_allocation.amount: the purposes add up to {total}, not to the requested amount {requested}."
+        )
+    with transaction(rt.conn):
+        request_id = create_row(rt, "credit_request", by=by, parents={"application_id": application_id})
+        record_facts(rt, "credit_request", request_id, facts, by=by, source=source)
+        for purpose in purposes:
+            allocation_id = create_row(rt, "purpose_allocation", by=by, parents={"credit_request_id": request_id})
+            record_facts(rt, "purpose_allocation", allocation_id, purpose, by=by, source=source)
+        run_rules(rt, application_id, by=by)
+    return request_id
+
+
+def add_collateral(
+    rt: Runtime,
+    credit_request_id: str,
+    collateral: Mapping[str, Any],
+    link: Mapping[str, Any],
+    *,
+    by: str,
+    source: str = STATED,
+) -> tuple[str, str]:
+    """Make a collateral and link it to the credit request. Return `(collateral_id, collateral_link_id)`."""
+    applications = application_of(rt, "credit_request", credit_request_id)
+    if not applications:
+        raise FactError(f"The credit request '{credit_request_id}' does not exist.")
+    with transaction(rt.conn):
+        collateral_id = create_row(rt, "collateral", by=by)
+        link_id = create_row(
+            rt,
+            "collateral_link",
+            by=by,
+            parents={"credit_request_id": credit_request_id, "collateral_id": collateral_id},
+        )
+        record_facts(rt, "collateral", collateral_id, collateral, by=by, source=source)
+        record_facts(rt, "collateral_link", link_id, link, by=by, source=source)
+        for application_id in applications:
+            run_rules(rt, application_id, by=by)
+    return collateral_id, link_id
+
+
+def record_intent_to_proceed(rt: Runtime, application_id: str, *, by: str, method: str, who: str) -> Event:
+    """Record EV-06: the applicant said that they want to proceed. `method` and `who` go in the payload."""
+    if not method or not who:
+        raise FactError("Intent to proceed: give the method and the person (who).")
+    _require_application(rt, application_id)
+    return record_event(rt, application_id, "EV-06", by=by, payload={"method": method, "who": who})
+
+
+def mark_incomplete(rt: Runtime, application_id: str, missing_items: Sequence[str], *, by: str) -> Event:
+    """Move a `received` application to `incomplete`. The caller sends the notice N-02."""
+    if not missing_items:
+        raise FactError("List the missing items.")
+    return transition(rt, application_id, "incomplete", by=by, reason="Missing items: " + "; ".join(missing_items))
+
+
+def items_supplied(rt: Runtime, application_id: str, *, by: str, items: Sequence[str] = ()) -> Event:
+    """Move an `incomplete` application back to `received` after the applicant supplied items."""
+    reason = "Items supplied: " + "; ".join(items) if items else "Items supplied."
+    return transition(rt, application_id, "received", by=by, reason=reason)
+
+
+@implements("059")
+def mark_complete(rt: Runtime, application_id: str, *, by: str) -> Event:
+    """Mark the application complete: set `completed_at`, record EV-04, then go to `complete` and `underwriting`.
+
+    Return the EV-04 event. A status other than `received` raises `WorkflowError` and nothing changes.
+    """
+    status = status_of(rt, application_id)
+    if status != "received":
+        raise WorkflowError(f"The application is '{status}'. Only a received application can be marked complete.")
+    with transaction(rt.conn):
+        when = rt.clock.now()
+        record_facts(rt, "application", application_id, {"completed_at": when}, by=by, source=OBSERVED)
+        event = record_event(rt, application_id, "EV-04", by=by, occurred_at=when)
+        transition(rt, application_id, "complete", by=by, occurred_at=when, reason="Application complete.")
+        transition(rt, application_id, "underwriting", by=by, occurred_at=when, reason="Underwriting starts.")
+        run_rules(rt, application_id, by=by)
+    return event
+
+
+def withdraw(rt: Runtime, application_id: str, *, by: str) -> Event:
+    """Record that the applicant withdrew (EV-12) and move the application to `withdrawn`."""
+    status = status_of(rt, application_id)
+    with transaction(rt.conn):
+        if "withdrawn" not in allowed_next(status):
+            raise WorkflowError(f"The application is '{status}' and cannot be withdrawn.")
+        event = record_event(rt, application_id, "EV-12", by=by)
+        transition(rt, application_id, "withdrawn", by=by, occurred_at=event.occurred_at, reason="Applicant withdrew.")
+    return event
+
+
+def _require_application(rt: Runtime, application_id: str) -> None:
+    if rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
+        raise FactError(f"The application '{application_id}' does not exist.")

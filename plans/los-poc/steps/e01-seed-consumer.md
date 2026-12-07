@@ -1,7 +1,7 @@
 ---
 id: e01-seed-consumer
-status: pending
-depends_on: [c20-spec-revision-1]
+status: done
+depends_on: [c20-spec-revision-1, a06a-loader-expected, a06b-test-seed-fixture]
 touches:
   - data/seed/s01-rural-home/*
   - data/seed/s10-hpml-purchase/*
@@ -11,9 +11,9 @@ touches:
   - docs/spec/issues/e01-seed-consumer-*.md
 lane: none
 gate: python3 scripts/dev.py test tests/seed/test_scenarios_consumer.py && python3 scripts/dev.py check && python3 scripts/check_context.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-04T22:42:04Z"
+evidence: gate passed 2026-12-04 (driver-verified)
 ---
 
 # Write the consumer scenarios: rural home, higher-priced purchase, flood, HMDA
@@ -58,8 +58,8 @@ Demonstration data is also test data. Each scenario is a small story that puts a
 
 ## Record
 
-Write the gate command, the result and the date here when the gate passes. Add each decision that a later step needs (names, signatures, file shapes).
+Gate on 2026-12-04: `python3 scripts/dev.py test tests/seed/test_scenarios_consumer.py` (10 passed), `python3 scripts/dev.py check` (1602 passed) and `python3 scripts/check_context.py` (ok). The work was restored from the tag `keep/e01-seed-consumer`. The scenarios are `s01-rural-home`, `s10-hpml-purchase`, `s06-flood-home` and `s09-hmda-home`. An issue file is in `docs/spec/issues/e01-seed-consumer-ar14-consumer-loan.md`.
 
 ## Resume notes
 
-(none)
+Reopened by the orchestrator on 2026-12-04 (second time). Your diagnosis was right: tests of earlier steps assumed that `data/seed` holds only the first `s01`. Step `a06b-test-seed-fixture` moved those tests to a fixed copy in `tests/fixtures/seed/`. Now only the tests in `tests/seed/` and one load test read `data/seed`. Your work is on the tag `keep/e01-seed-consumer`. Restore it: `git checkout keep/e01-seed-consumer -- data/seed tests/seed docs/spec/issues` (only the paths in `touches`; skip a path that the tag does not have). Then run the gate. If a test outside `touches` still fails because of the seed, write its name here and stop as blocked; do not change it. Do not change `tests/fixtures/seed/`.

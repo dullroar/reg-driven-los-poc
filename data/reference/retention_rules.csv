@@ -1,0 +1,14 @@
+spec_id,record_type,period_value,period_unit,runs_from,mark,cite
+082,ecoa_consumer,25,months,notification,V,12 CFR 1002.12(b)(1)
+082,ecoa_business,12,months,notification,V,12 CFR 1002.12(b)(1)
+082,ecoa_business_large,60,days,action_notification,V,12 CFR 1002.12(b)(5)
+082,ecoa_hold,,until_disposition,final_disposition,V,12 CFR 1002.12(b)(4)
+082,trid_evidence,3,years,later_of_consummation_or_due,V,12 CFR 1026.25(c)(1)(i)
+082,closing_disclosure,5,years,consummation,V,12 CFR 1026.25(c)(1)(ii)
+082,reg_z_other,2,years,due_or_required,V,12 CFR 1026.25(a)
+082,hmda_register,3,years,submission,V,12 CFR 1003.5(a)(1)(i)
+082,flood_form,,while_owned,ownership,V,12 CFR 614.4940(b)
+082,flood_notice_receipt,,while_owned,ownership,V,12 CFR 614.4955(d)
+082,credit_review_file,retention_policy_years_after_payoff,years,final_disposition,P,12 CFR 617.7315
+082,appraisal_exemption,retention_policy_years_after_payoff,life_of_loan_plus_years,payoff,P,12 CFR 614.4260(c); 12 CFR 614.4150(i)
+082,origination_snapshot,retention_policy_years_after_payoff,life_of_loan_plus_years,payoff,P,Supports 103 and 197

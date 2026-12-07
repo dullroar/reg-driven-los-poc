@@ -1,0 +1,2 @@
+id,from_party_id,to_party_id,relationship_type,ownership_pct,voting_pct,material_influence
+s02-rel-1,s02-p-owner,s02-p-llc,owns,1.00,1.00,Y

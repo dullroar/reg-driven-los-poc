@@ -1,0 +1,101 @@
+"""The TILA-RESPA deadlines that a day count in a table row cannot say (DL-04, DL-06, DL-07b).
+
+Receipt: an event payload can carry `received_at` (a date or a date-time) and `receipt_basis` (`actual` or
+`presumed`). With no `received_at`, a presumed receipt is 3 BD-P after delivery or mailing (CAL-2); the
+delivery or mailing time is the `occurred_at` of the event.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from los.calendars import BD_G, BD_P, CD, add_days, presumed_receipt
+from los.deadlines.engine import Computed, DeadlineRule, deadline, event_day, event_order, parse_day
+from los.runtime import Runtime
+from los.spec import implements
+from los.workflow.events import Event, events_of, first_event, register_event_type
+
+REVISED_LE_RECEIVED = "revised_le_received"
+CORRECTED_CD_RECEIVED = "corrected_cd_received"
+POST_CONSUMMATION_INFO = "post_consummation_event_info"
+CONSUMMATION = "EV-16"
+CD_SENT = "notice_sent:N-08-CD"
+REVISED_ESTIMATE_DAYS = 3
+REVISED_ESTIMATE_WAIT = 4
+CORRECTED_CD_WAIT = 3
+POST_CONSUMMATION_WINDOW = 30
+POST_CONSUMMATION_DAYS = 30
+
+register_event_type(REVISED_LE_RECEIVED, "Revised Loan Estimate delivered or mailed to the consumer")
+register_event_type(CORRECTED_CD_RECEIVED, "Corrected Closing Disclosure received by the consumer")
+register_event_type(POST_CONSUMMATION_INFO, "Information about a post-consummation event that changes an amount paid")
+register_event_type(CD_SENT, "Closing Disclosure delivered or mailed to the consumer")
+
+
+def receipt_day(rt: Runtime, event: Event, *, presumed_by_default: bool) -> date:
+    """The day the consumer received a disclosure: the actual day, else the presumed day, else the event day."""
+    actual = parse_day(event.payload.get("received_at"))
+    if actual is not None:
+        return actual
+    sent = event_day(event)
+    basis = event.payload.get("receipt_basis")
+    if basis == "presumed" or (basis is None and presumed_by_default):
+        return presumed_receipt(sent, rt.calendars)
+    return sent
+
+
+@deadline("DL-04")
+@implements("DL-04")
+def revised_estimate_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """The revised Loan Estimate is due 3 BD-G after the information of a changed circumstance (EV-07)."""
+    due = add_days(event_day(trigger), REVISED_ESTIMATE_DAYS, BD_G, rt.calendars)
+    sent = first_event(rt, application_id, CD_SENT)
+    return Computed(due, "revised Loan Estimate due", cutoff=event_day(sent) if sent else None)
+
+
+@deadline("DL-04 receipt")
+@implements("DL-04")
+def revised_estimate_receipt(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Consummation is not before the 4th BD-P after the consumer receives the revised estimate.
+
+    No date exists until the event `revised_le_received` is on file.
+    """
+    cd_sent = first_event(rt, application_id, CD_SENT)
+    later = [
+        e
+        for e in events_of(rt, application_id, REVISED_LE_RECEIVED)
+        if event_order(e) > event_order(trigger) and (cd_sent is None or event_day(e) < event_day(cd_sent))
+    ]
+    if not later:
+        return None
+    received = max(receipt_day(rt, event, presumed_by_default=True) for event in later)
+    return Computed(add_days(received, REVISED_ESTIMATE_WAIT, BD_P, rt.calendars), "DL-04 receipt")
+
+
+@deadline("DL-06")
+@implements("DL-06", "070")
+def corrected_disclosure_wait(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+    """A corrected Closing Disclosure gives a new wait of 3 BD-P after its receipt."""
+    received = receipt_day(rt, trigger, presumed_by_default=False)
+    return Computed(add_days(received, CORRECTED_CD_WAIT, BD_P, rt.calendars), "new waiting period")
+
+
+@deadline("DL-07b")
+@implements("DL-07b", "078")
+def post_consummation_correction(
+    rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event
+) -> Computed | None:
+    """30 CD after receipt of information about a settlement event in the 30 CD window."""
+    consummation = first_event(rt, application_id, CONSUMMATION)
+    if consummation is None:
+        return None
+    learned = receipt_day(rt, trigger, presumed_by_default=False)
+    closed = event_day(consummation)
+    settlement = parse_day(trigger.payload.get("settlement_event_on"))
+    if learned < closed or (
+        settlement is not None
+        and not closed <= settlement <= min(learned, add_days(closed, POST_CONSUMMATION_WINDOW, CD, rt.calendars))
+    ):
+        return None
+    # f03-review-deadlines-settlement-event: without the event date, keep the duty open.
+    return Computed(add_days(learned, POST_CONSUMMATION_DAYS, CD, rt.calendars), "corrected disclosure due")

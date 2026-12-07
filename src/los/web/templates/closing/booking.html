@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "decision/macros.html" import blockers %}
+{% block title %}Booking of {{ application_id }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
+{% block content %}
+{% set aid = application_id %}
+<h1>Booking for application {{ aid }}</h1>
+<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: {{ status }} · <a href="/applications/{{ aid }}/disbursements">Disbursement</a></p>
+
+{% for loan in loans if loan.loan_id %}
+<section class="decision-section card" aria-label="Loan {{ loan.loan_id }}">
+  <h2>Loan {{ loan.loan_id }} ({{ loan.credit_request_id }})</h2>
+  <h3>Gate G-07: before the booking</h3>
+  {{ blockers(loan.blockers) }}
+  {% if loan.booked %}
+  <p><span class="badge badge-ok">booked</span> <a href="/applications/{{ aid }}/loans/{{ loan.loan_id }}/snapshot">Origination snapshot (JSON)</a></p>
+  {% endif %}
+  {% if loan.differs %}
+  <p class="error" role="alert">The booked terms differ from the executed terms in: {{ loan.differs | join(", ") }}.</p>
+  {% endif %}
+  {% if not loan.booked and status == "funded" %}
+  <form method="post" action="/applications/{{ aid }}/booking/{{ loan.loan_id }}" class="stack">
+    <table class="terms">
+      <thead><tr><th>Field</th><th>Executed</th><th>Booked</th></tr></thead>
+      <tbody>
+      {% for name, label in term_fields %}
+      <tr>
+        <th scope="row"><label for="{{ loan.loan_id }}_{{ name }}">{{ label }}</label></th>
+        <td>{{ (loan.executed or {}).get(name, "") }}</td>
+        <td class="{{ 'differs' if name in loan.differs }}"><input type="text" id="{{ loan.loan_id }}_{{ name }}" name="term_{{ name }}" value="{{ loan.shown.get(name, '') }}"></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <fieldset>
+      <legend>Classification</legend>
+      <label for="{{ loan.loan_id }}_gl">General ledger account of the loan</label>
+      <input type="text" id="{{ loan.loan_id }}_gl" name="gl_loan">
+      {% for name, label in class_fields %}
+      <label for="{{ loan.loan_id }}_{{ name }}">{{ label }}</label>
+      <input type="text" id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}">
+      {% endfor %}
+    </fieldset>
+    <button type="submit">Book the loan</button>
+  </form>
+  {% endif %}
+</section>
+{% else %}<p>No loan yet. Consummate the loans first.</p>{% endfor %}
+{% endblock %}

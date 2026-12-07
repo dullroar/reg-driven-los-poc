@@ -1,0 +1,13 @@
+spec_id,title,trigger,stops_on,applies_when,method,days,calendar,obligation_class,cite,part_i
+DL-03,Provide written list of settlement providers when shopping is permitted,EV-03,settlement_provider_list_sent,AR-04=covered,function,3,BD-G,M,§ 1026.19(e)(1)(vi)(C),057
+DL-17,HPML escrow account established before consummation,determinations_changed,escrow_account_established,AR-05.escrow_required=true,condition,,,M,§ 1026.35(b)(1),075
+DL-24,EIR disclosure no later than loan closing,determinations_changed,notice_sent:N-04,AR-09=required,condition,,,M,§ 617.7105,071
+DL-25,Notice of right to request interest-rate review no later than loan closing,determinations_changed,notice_sent:N-05,,function,,,M,§ 617.7200,071
+DL-26,Flood hazard determination before making increasing extending or renewing,determinations_changed,flood_determination_completed,,function,,,M,§ 614.4940,072
+DL-27,Notice of special flood hazards to borrower a reasonable time before completion,determinations_changed,notice_received:N-06,,function,,,M,§ 614.4955(c),073
+DL-28,Flood insurance in force before the loan is made,determinations_changed,flood_insurance_in_force,,function,,,M,§ 614.4930(a),074
+DL-29,Flood escrow notice with the DL-27 notice,determinations_changed,notice_sent:N-07,,function,,,M,§ 614.4935(b),164
+DL-30,Risk-based pricing notice before consummation,determinations_changed,risk_based_pricing_notice_sent,AR-18=notice_required,condition,,,M,§ 1022.73(c)(1),076
+DL-30 score,Credit score disclosure before consummation,determinations_changed,risk_based_pricing_notice_sent,AR-18=score_disclosure_exception,condition,,,M,§ 1022.73(c)(1),076
+DL-33,Territory notice or concurrence before the extension of credit,determinations_changed,territory_requirement_met,,function,,,M,§ 614.4070,090
+DL-34,Lending limit check before commitment,EV-01,lending_limit_checked,,condition,,,M,§ 614.4353,045
