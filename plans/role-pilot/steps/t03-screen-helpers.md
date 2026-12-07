@@ -1,6 +1,6 @@
 ---
 id: t03-screen-helpers
-status: pending
+status: done
 depends_on: [c02-operation-roles]
 touches:
   - src/los/web/deps.py
@@ -20,9 +20,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T21:39:55Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Add the shared screen helpers: labels, formats, names, allowed acts, clear errors and the text test
 
