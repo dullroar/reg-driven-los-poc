@@ -2,11 +2,14 @@
 
 import json
 from datetime import date, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from los.cli import main
 from los.clock import INSTITUTION_ZONE
+from los.db.connection import connect
 from los.deadlines.engine import deadlines_of
 from los.services import intake
 from los.services.daily import run_daily
@@ -45,6 +48,23 @@ def test_the_command_refuses_a_bad_date(capsys):
 
     assert daily.run(SimpleNamespace(db=None, today="2027-13-45")) == 1
     assert "not a date" in capsys.readouterr().out
+
+
+def test_the_command_with_no_date_uses_the_demonstration_clock(tmp_path, capsys):
+    db = tmp_path / "daily.sqlite3"
+    seed = Path(__file__).resolve().parents[1] / "fixtures" / "seed"
+    assert main(["load", "--db", str(db), "--seed", str(seed)]) == 0
+    conn = connect(db)
+    try:
+        conn.execute("INSERT INTO app_setting (key, value) VALUES ('demo_now', '2031-05-06T09:00:00-05:00')")
+        conn.commit()
+    finally:
+        conn.close()
+    capsys.readouterr()
+    assert main(["daily", "--db", str(db)]) == 0
+    assert capsys.readouterr().out.startswith("2031-05-06:")
+    assert main(["daily", "--db", str(db), "--today", "2031-06-01"]) == 0
+    assert capsys.readouterr().out.startswith("2031-06-01:")
 
 
 def missed_rules(rt):

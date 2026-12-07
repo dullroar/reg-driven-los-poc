@@ -1,6 +1,6 @@
 ---
 id: b01-demo-clock
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/commands/load.py
@@ -15,9 +15,9 @@ lane: loader
 gate: python3 scripts/dev.py test tests/db tests/test_cli.py tests/services/test_daily.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T18:52:53Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Set the demonstration clock when the seed data loads, and make the daily command read it
 
@@ -52,7 +52,21 @@ Read `plans/role-pilot/reference/findings.md`, rows F-01 and F-18. After `los lo
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. F-01 and F-18 are repaired.
+
+Command (the gate), run from the repository root:
+`python3 scripts/dev.py test tests/db tests/test_cli.py tests/services/test_daily.py && python3 test-cases/run.py && python3 scripts/dev.py check`
+
+Result: pass. 56 step tests passed. 23 of 23 system test cases passed. `check` passed with 1922 tests.
+
+The header rule was checked in two parts, not in a browser. A test proves that the session clock is fixed at 2027-03-03 after a load. The template `base.html` shows "demonstration date" for a fixed clock.
+
+Decisions that later steps need:
+
+- `load_seed` writes the settings files only with `settings=True`. The default is false, because some test fixtures load `data/seed` and then insert `demo_now` themselves. A new caller that needs the demonstration clock must give `settings=True`. `los load` does.
+- `los load` stamps the seed rows (`created_at` and the facts) with the demonstration moment, so that no seed row is later than the demonstration clock. With `--no-clock`, or with no settings file, it uses `default_clock()` as before. With `--no-clock`, the seed dates are still in 2027.
+- When `demo_now` is set, it wins over `LOS_NOW` in `los daily`, as in `jobs.run_daily`. At load, the seed moment also wins over `LOS_NOW`.
+- `docs/demo-script.md` still tells a person to set the clock by hand. This step did not change it (see F-21 and step `g06-reader-documents`).
 
 ## Resume notes
 
