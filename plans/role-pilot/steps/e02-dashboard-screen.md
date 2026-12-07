@@ -56,4 +56,27 @@ The compliance specialist must see at once which applications are out of complia
 
 ## Resume notes
 
-(none)
+2026-12-07. The work of this step is complete and committed. The gate does not pass. The cause is a file outside `touches`.
+
+Failed check: `python3 scripts/dev.py check` gives 2 failed and 2228 passed. `python3 scripts/dev.py test tests/web` gives the same 2 failures. `python3 scripts/check_api_parity.py` gives 0 problems.
+
+- `tests/web/test_screen_helpers.py::test_home_is_first_in_the_navigation`
+- `tests/web/test_screen_helpers.py::test_a_number_in_a_nav_entry_gives_the_order`
+
+The two tests compare the full list of navigation entries for `u-admin` and `u-officer`. This step must add the entry "Compliance dashboard" for each role that may call `regimes.dashboard`. These two users have such a role. Thus the lists of the tests are old.
+
+Necessary decision: the orchestrator adds `tests/web/test_screen_helpers.py` to `touches`. No step in parallel may touch that file. Then make these two changes in the file:
+
+1. In `test_home_is_first_in_the_navigation`, the list is `["Home", "Administration", "Applications", "Compliance dashboard", "Specification"]`.
+2. In `test_a_number_in_a_nav_entry_gives_the_order`, the list is `["Home", "Early", "Applications", "Compliance dashboard", "Specification", "Late"]`.
+
+Then run the gate. No other work remains.
+
+Facts for the next agent and for later steps:
+
+- The page is `/compliance/dashboard`. The query `show=all` shows all applications. With no query, it shows the applications with a problem.
+- The reasons are on the same page. The ID of each part is `reasons-<application_id>-<regime_id>`. Step `e03-compliance-file` can change the link of a cell to its page.
+- A cell shows the shape only. The text of the mark stays in the page for a screen reader (`dashboard.css`).
+- A temporary browser check (not kept) measured the page at a width of 1200 pixels. The table did not scroll, and the header was on one line for the compliance user.
+- The page shows the name of a credit request from `names.resolve`, because the `subject` of a reason holds an amount with no format.
+- The step adds no table and no operation. Thus it has no CSV file in `system_tables.d` or `operation_roles.d`.
