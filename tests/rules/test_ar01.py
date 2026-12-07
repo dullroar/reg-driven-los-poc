@@ -1,25 +1,50 @@
 """AR-01 primary purpose."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
 from los.rules.ar01_primary_purpose import AGRICULTURAL, BUSINESS_COMMERCIAL, CONSUMER, primary_purpose
-from los.rules.base import INDETERMINATE, RuleContext
+from los.rules.base import INDETERMINATE, DictSource, RuleContext
 
 pytestmark = pytest.mark.spec("AR-01")
 
+ANALYSIS_VERSION = 100
+MISSING_ANALYSIS = ("credit_request:CR1:primary_purpose_analysis",)
 
-def context(*rows, analysis=None):
-    """One credit request CR1. Each row is (purpose class, amount)."""
+
+class VersionedSource(DictSource):
+    """A `DictSource` with numbered fact versions, as in the database: a later record has a higher number."""
+
+    def __init__(self, facts, children, versions):
+        super().__init__(facts, children, {}, {}, {})
+        self._versions = versions
+
+    def fact(self, entity, entity_id, attribute):
+        found = super().fact(entity, entity_id, attribute)
+        if found is None:
+            return None
+        default = ANALYSIS_VERSION if attribute == "primary_purpose_analysis" else 1
+        return found[0], str(self._versions.get((entity_id, attribute), default))
+
+
+def context(*rows, analysis=None, versions=None, uses=None):
+    """One credit request CR1. Each row is (purpose class, amount).
+
+    The analysis is newer than each allocation fact, unless `versions` {(row ID, attribute): number} says otherwise.
+    """
     facts = {}
     ids = []
     for number, (purpose_class, amount) in enumerate(rows, start=1):
         ids.append(f"PA{number}")
         facts[("purpose_allocation", f"PA{number}")] = {"purpose_class": purpose_class, "amount": Decimal(amount)}
+        if uses is not None:
+            facts[("purpose_allocation", f"PA{number}")]["use_of_proceeds"] = uses[number - 1]
     if analysis is not None:
         facts[("credit_request", "CR1")] = {"primary_purpose_analysis": analysis}
-    return RuleContext.for_test(facts=facts, children={("credit_request", "CR1", "purpose_allocation"): ids})
+    children = {("credit_request", "CR1", "purpose_allocation"): ids}
+    return RuleContext(VersionedSource(facts, children, versions or {}), date(2027, 3, 1))
 
 
 def analysis(conclusion):
@@ -85,3 +110,54 @@ def test_an_analysis_with_no_reasons_or_analyst_does_not_decide(field):
     record[field] = " "
     ctx = context(("agricultural", "60"), ("personal_family_household", "40"), analysis=record)
     assert primary_purpose(ctx, "CR1").outcome == INDETERMINATE
+
+
+# -- SYS-D04: an analysis that is older than a purpose allocation fact does not decide ------------------
+
+MIXED = (("agricultural", "30000"), ("personal_family_household", "90000"))
+USES = ("machinery_equipment", "family_living")
+
+
+@pytest.mark.spec("AT-20")
+@pytest.mark.parametrize("attribute", ["amount", "purpose_class", "use_of_proceeds"])
+def test_an_analysis_older_than_an_allocation_change_does_not_decide(attribute):
+    changed = {("PA2", attribute): ANALYSIS_VERSION + 1}
+    ctx = context(*MIXED, analysis=analysis("agricultural"), uses=USES, versions=changed)
+    result = primary_purpose(ctx, "CR1")
+    assert result.outcome == INDETERMINATE
+    assert result.missing_facts == MISSING_ANALYSIS
+    assert "older" in result.rationale
+    # The determination keeps the versions that it compared, so F-4 runs the rule again.
+    assert ctx.facts_read[f"purpose_allocation:PA2:{attribute}"] == str(ANALYSIS_VERSION + 1)
+    assert "credit_request:CR1:primary_purpose_analysis" in ctx.facts_read
+
+
+def test_a_new_analysis_after_the_change_decides_again():
+    versions = {("PA2", "amount"): ANALYSIS_VERSION + 1, ("CR1", "primary_purpose_analysis"): ANALYSIS_VERSION + 2}
+    ctx = context(*MIXED, analysis=analysis("personal_family_household"), uses=USES, versions=versions)
+    result = primary_purpose(ctx, "CR1")
+    assert result.outcome == CONSUMER
+    assert result.details["method"] == "documented_analysis"
+
+
+@pytest.mark.parametrize("concluded", ["agricultural", "business_commercial"])
+def test_a_single_purpose_needs_no_new_analysis(concluded):
+    changed = {("PA1", "amount"): ANALYSIS_VERSION + 1}
+    ctx = context(("agricultural", "100"), analysis=analysis(concluded), versions=changed)
+    result = primary_purpose(ctx, "CR1")
+    assert result.outcome == AGRICULTURAL
+    assert result.details["method"] == "majority"
+
+
+def test_a_single_consumer_purpose_decides_after_an_old_analysis():
+    changed = {("PA1", "purpose_class"): ANALYSIS_VERSION + 1}
+    ctx = context(("personal_family_household", "100"), analysis=analysis("agricultural"), versions=changed)
+    assert primary_purpose(ctx, "CR1").outcome == CONSUMER
+
+
+def test_an_old_consumer_analysis_is_not_dropped_for_a_single_exempt_purpose():
+    changed = {("PA1", "amount"): ANALYSIS_VERSION + 1}
+    ctx = context(("agricultural", "100"), analysis=analysis("consumer"), versions=changed)
+    result = primary_purpose(ctx, "CR1")
+    assert result.outcome == INDETERMINATE
+    assert result.missing_facts == MISSING_ANALYSIS
