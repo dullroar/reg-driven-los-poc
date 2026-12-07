@@ -1,6 +1,6 @@
 ---
 id: t02-ste-check
-status: pending
+status: done
 depends_on: [t01-terms]
 touches:
   - scripts/check_ste.py
@@ -10,9 +10,9 @@ lane: scripts
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/check_ste.py docs/glossary.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T19:18:05Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Write the check of Simplified Technical English for text for people
 
