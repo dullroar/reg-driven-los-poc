@@ -59,7 +59,13 @@ The owner wants six job roles to test the product. Three have no system role tod
 
 ## Record
 
-2026-12-07. The work of the step is complete. The gate does not pass yet (see "Resume notes").
+2026-12-07. The work of the step is complete and the gate passes.
+
+Command (the `gate` of this file): `python3 scripts/dev.py test tests/db tests/operations tests/api && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check`
+
+Result: 289 tests of the three folders pass; 76 issue files with 0 problems; `check_api_parity` with 0 problems; 23 of 23 system test cases pass; `dev.py check` passes with 2025 tests.
+
+The descriptions of the new table and column are in `data/reference/system_tables.d/c01-roles.csv`.
 
 Decisions that later steps need:
 
@@ -72,6 +78,8 @@ Decisions that later steps need:
 - `docs/data-dictionary.md`, `docs/api.md` and `docs/openapi.json` are not changed.
 
 ## Resume notes
+
+Closed on 2026-12-07: the orchestrator decision at the end of this section is done, and the gate passes. The text below is the history of attempt 1.
 
 Blocked on one file that is not in `touches`: `data/reference/system_tables.csv`.
 
