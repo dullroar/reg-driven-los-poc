@@ -7,6 +7,7 @@ touches:
   - src/los/web/routes/decision.py
   - tests/web/test_decision.py
   - tests/web/test_text_decision.py
+  - data/reference/system_tables.d/d05-decision-screen-scored.csv
 lane: none
 gate: python3 scripts/dev.py test tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

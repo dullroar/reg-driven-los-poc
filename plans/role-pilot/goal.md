@@ -29,6 +29,7 @@ Use this prompt for each loop iteration. It has no chat history, so keep it comp
 >
 > The tools of this plan are repository scripts that you run with `python3`: `python3 scripts/dev.py test`, `python3 scripts/dev.py fmt`, `python3 scripts/dev.py lint`, `python3 scripts/dev.py check`, `python3 scripts/dev.py los`, `python3 scripts/dev.py run -- <command>`. Do not call `uv`, `pip` or `pytest` directly. Do not change `pyproject.toml` or `uv.lock`.
 > Do not change `docs/api.md`, `docs/openapi.json`, `docs/data-dictionary.md`, `docs/traceability.md` or `docs/README.md` unless your step names the file in `touches`. Step `v02-sync-and-walk` makes them current at the end.
+> If your step adds a table or a column to `src/los/db/schema/`, describe each one in your own file `data/reference/system_tables.d/<step-id>.csv` (header `table,column,description`; an empty `column` describes the table). Do not change `data/reference/system_tables.csv`.
 > Do not change the expected results in `test-cases/`. Only the steps that name `test-cases/` in `touches` change it.
 > Text for a person (a screen, a label, an error, a job aid) follows `plans/role-pilot/reference/screen-standard.md`. Write code comments and documents in Simplified Technical English.
 > Run `python3 scripts/dev.py fmt`, then the `gate` command from the repository root. If the gate fails, find the cause and fix it. Do not weaken, skip or delete the gate or a test that the specification supports.

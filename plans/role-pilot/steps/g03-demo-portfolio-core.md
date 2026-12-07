@@ -7,6 +7,7 @@ touches:
   - src/los/commands/demo_data.py
   - data/demo
   - tests/demo
+  - data/reference/system_tables.d/g03-demo-portfolio-core.csv
 lane: none
 gate: python3 scripts/dev.py test tests/demo tests/test_cli.py && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

@@ -7,6 +7,7 @@ touches:
   - docs/job-aids/walks/credit-analyst.json
   - docs/job-aids/images/credit-analyst
   - plans/role-pilot/records/walk-findings-credit-analyst.md
+  - data/reference/system_tables.d/j03-aid-credit-analyst.csv
 lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk credit-analyst && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Credit Analyst.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Credit Analyst.md" && test -s plans/role-pilot/records/walk-findings-credit-analyst.md && python3 scripts/check_context.py
 agent: claude

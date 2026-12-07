@@ -7,6 +7,7 @@ touches:
   - src/los/reports/worklists.py
   - tests/api/test_worklists.py
   - tests/reports/test_worklists.py
+  - data/reference/system_tables.d/c05-work-lists.csv
 lane: none
 gate: python3 scripts/dev.py test tests/api tests/reports && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
