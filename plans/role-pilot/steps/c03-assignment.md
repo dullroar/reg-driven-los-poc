@@ -54,10 +54,12 @@ Read `plans/role-pilot/reference/findings.md`, row F-22. An application has no a
 
 ## Record
 
-State on 2026-12-07. The work is complete, but the gate does not pass. See "Resume notes".
+State on 2026-12-07. The work is complete and the gate passes (attempt 2).
 
-- `python3 scripts/dev.py check`: lint passes. 2062 tests pass, 1 test fails (`test_the_roles_are_those_of_the_matrix`).
-- These checks pass: `check_catalog.py`, `check_parameters.py`, `check_issues.py`, `check_api_parity.py`, `trace.py coverage --strict`, `trace.py reqs --strict`, `check_context.py`.
+- `python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py`: 406 tests pass.
+- `python3 scripts/dev.py check`: lint passes, 2102 tests pass.
+- These checks pass: `check_catalog.py`, `check_parameters.py`, `check_issues.py`, `check_api_parity.py`, `trace.py coverage --strict`, `trace.py reqs --strict`.
+- The roles of `applications.assign` are in `tests/api/operation_roles.d/c03-assignment.csv`.
 
 Decisions that later steps need:
 
@@ -71,7 +73,9 @@ Decisions that later steps need:
 
 ## Resume notes
 
-**Blocked: one file that the step must change is not in `touches`.**
+No work remains. Attempt 2 did the orchestrator decision below, and the gate passes. The text of attempt 1 stays as history.
+
+**Blocked (attempt 1, now resolved): one file that the step must change is not in `touches`.**
 
 - Failed check: `tests/api/test_operation_roles.py::test_the_roles_are_those_of_the_matrix`.
 - Cause: the test holds the exact list of `POST` operations and their roles (`POST_ROLES`). The step adds the operation `applications.assign`. Thus each correct form of this step fails the test until the list has the new operation.
