@@ -93,3 +93,7 @@ app_user,party_id,"The party that the user works for. Empty for most users."
 ```
 
 `python3 scripts/gen_data_dictionary.py` accepts these rows on a temporary copy of the input files. `docs/data-dictionary.md` is then not current until step `v02-sync-and-walk` makes it again, or add it to `touches` too.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Attempt 2 was stopped by the orchestrator before it did work. Do not add `data/reference/system_tables.csv` to this step. The generator now also reads `data/reference/system_tables.d/*.csv`, so that steps in parallel do not change one shared file. This step has its own file in `touches`: create `data/reference/system_tables.d/c01-roles.csv` with the header `table,column,description` and the seven rows that attempt 1 wrote above. Leave `docs/data-dictionary.md` to step `v02-sync-and-walk`. Then run the gate.
