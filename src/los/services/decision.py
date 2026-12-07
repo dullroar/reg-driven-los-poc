@@ -43,13 +43,13 @@ def decide(rt: Runtime, application_id: str, decision: str, *, by: str, **detail
     """Record the credit decision and return its ID. `details` are the arguments of `record_decision`.
 
     The standard results on file (`underwriting.record_standards`) are used when the call gives no `standards`.
-    The exceptions on file for a standard that is not met are added to the exceptions of the call. The user `by`
-    approves them (CD-1).
+    For an offer of credit, the exceptions on file for a standard that is not met are added to the exceptions of
+    the call. The user `by` approves them (CD-1). A denial approves no exception on file (specification 7.3).
     """
     on_file = underwriting.get(rt, application_id)
     standards = [dict(s) for s in details.get("standards") or on_file["standards"]]
     details["standards"] = standards
-    not_met = {s["standard"] for s in standards if s.get("met") is False}
+    not_met = {s["standard"] for s in standards if s.get("met") is False and decision != "deny"}
     filed = [{**e, "approved_by": by} for e in on_file["exceptions"] if e["standard"] in not_met]
     details["exceptions"] = [*filed, *(details.get("exceptions") or ())]
     return workflow_decision.record_decision(rt, application_id, decision, by=by, **details)

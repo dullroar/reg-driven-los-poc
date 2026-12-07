@@ -209,6 +209,89 @@ def test_decider_without_exception_authority_is_refused(drt):
         _approve(drt, by="u-appr2", standards=UNMET, exceptions=EXCEPTION)
 
 
+OFFER_TERMS = {REQUEST: {"amount": "300000.00", "payment_amount": "1900.00"}}
+OFFERS = [
+    ("approve", {"approved_terms": APPROVED}),
+    (
+        "approve_reduced",
+        {
+            "adverse_reasons": ["collateral_value"],
+            "counteroffer_terms": OFFER_TERMS,
+            "counteroffer_expires_at": date(2027, 4, 1),
+        },
+    ),
+    ("approve_reduced", {"counteroffer_terms": OFFER_TERMS, "applicant_requested_lower_amount": True}),
+    (
+        "counteroffer",
+        {
+            "adverse_reasons": ["collateral_value"],
+            "counteroffer_terms": OFFER_TERMS,
+            "counteroffer_expires_at": date(2027, 4, 1),
+        },
+    ),
+]
+
+
+def _deny(rt, by="u-appr1", rating=5, **kwargs):
+    kwargs.setdefault("adverse_reasons", ["repayment_capacity"])
+    return record_decision(rt, APP, "deny", by=by, risk_rating=rating, **kwargs)
+
+
+@pytest.mark.parametrize(("decision", "details"), OFFERS)
+def test_each_offer_of_credit_with_an_unmet_standard_and_no_exception_is_refused(drt, decision, details):
+    with pytest.raises(ControlError) as refused:
+        record_decision(drt, APP, decision, by="u-appr1", risk_rating=5, standards=UNMET, **details)
+    assert "CD-1" in refused.value.spec_ids
+    assert status_of(drt, APP) == "underwriting"
+    assert drt.conn.execute("SELECT count(*) FROM credit_decision").fetchone()[0] == 0
+
+
+@pytest.mark.spec("G-03", "CD-1")
+def test_a_denial_with_an_unmet_standard_needs_no_exception(drt):
+    drt.conn.execute("UPDATE delegation SET can_approve_exceptions = 0")
+    decision_id = _deny(drt, standards=UNMET)
+    assert status_of(drt, APP) == "denied"
+    assert drt.store.get("credit_decision", decision_id, "underwriting_standard_results").value == UNMET
+    assert drt.store.get("credit_decision", decision_id, "exceptions") is None
+
+
+@pytest.mark.spec("G-03", "022")
+def test_a_denial_with_an_unmet_standard_still_needs_a_reason(drt):
+    with pytest.raises(ControlError) as refused:
+        _deny(drt, standards=UNMET, adverse_reasons=[])
+    assert "022" in refused.value.spec_ids
+    assert status_of(drt, APP) == "underwriting"
+
+
+@pytest.mark.spec("G-03", "IC-1")
+def test_a_denial_with_an_unmet_standard_still_needs_authority(drt):
+    with pytest.raises(ControlError) as refused:
+        _deny(drt, by="u-officer", standards=UNMET)  # the officer limit is 250,000
+    assert "IC-1" in refused.value.spec_ids
+    assert status_of(drt, APP) == "underwriting"
+
+
+@pytest.mark.spec("G-03", "IC-2")
+def test_a_denial_with_an_unmet_standard_still_needs_separate_duties(drt):
+    _income_by(drt, "u-appr1")
+    with pytest.raises(ControlError) as refused:
+        _deny(drt, standards=UNMET)
+    assert "IC-2" in refused.value.spec_ids
+    assert status_of(drt, APP) == "underwriting"
+
+
+def test_a_denial_does_not_record_an_exception_of_an_approver_with_no_authority(drt):
+    by_officer = [{"standard": "dscr", "compensating_factors": "Equity", "approved_by": "u-officer"}]
+    with pytest.raises(ControlError):
+        _deny(drt, standards=UNMET, exceptions=by_officer)
+    assert status_of(drt, APP) == "underwriting"
+
+
+def test_a_denial_still_checks_the_form_of_the_standard_results(drt):
+    with pytest.raises(FactError):
+        _deny(drt, standards=[{"standard": "dscr", "met": "no"}])
+
+
 # -- IC-2: separation of duties -------------------------------------------------------------------
 
 

@@ -176,14 +176,25 @@ def _gate_blockers(rt: Runtime, application_id: str, decision: str) -> list[str]
 
 @implements("CD-1")
 def _check_standards(
-    rt: Runtime, standards: list[dict[str, Any]], exceptions: list[dict[str, Any]], exposure: Decimal, rating: int
+    rt: Runtime,
+    standards: list[dict[str, Any]],
+    exceptions: list[dict[str, Any]],
+    exposure: Decimal,
+    rating: int,
+    *,
+    offers_credit: bool,
 ) -> None:
-    """Each standard that is not met needs an exception with compensating factors and an approver (CD-1)."""
+    """An offer of credit needs an exception for each standard that is not met (CD-1).
+
+    An exception needs compensating factors and an approver. A denial needs no exception (specification 7.3,
+    "G-03 for a denial"). For each decision, the form of the results is checked, and the approver of each
+    exception that the call gives must have the authority.
+    """
     for item in standards:
         if "standard" not in item or not isinstance(item.get("met"), bool):
             raise FactError("A standard result needs 'standard' and 'met' (true or false).")
     for item in standards:
-        if item["met"]:
+        if item["met"] or not offers_credit:
             continue
         name = item["standard"]
         matching = [e for e in exceptions if e.get("standard") == name]
@@ -314,7 +325,7 @@ def record_decision(
 ) -> str:
     """Record a credit decision. Return the `decision_id`. Every check runs before the first write.
 
-    Order: the gate G-03 (when registered), CD-1, IC-2, IC-1, the reasons, then the writes: the
+    Order: the gate G-03 (when registered), CD-1 (offers of credit only), IC-2, IC-1, the reasons, then the writes: the
     `credit_decision` facts, the approved terms, the event EV-10 and the transition.
     `approved_terms` adds term fields that the facts do not give (for example `payment_amount`).
     """
@@ -346,7 +357,7 @@ def record_decision(
     exposure = _exposure(rt, application_id, amounts)
 
     # (2) CD-1, (3) IC-2, (4) IC-1
-    _check_standards(rt, standard_list, exception_list, exposure, risk_rating)
+    _check_standards(rt, standard_list, exception_list, exposure, risk_rating, offers_credit=state != "denied")
     _check_separation(rt, application_id, by)
     basis = _authority(rt, by, exposure, risk_rating, bool(exception_list))
 
