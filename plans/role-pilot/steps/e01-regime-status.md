@@ -1,6 +1,6 @@
 ---
 id: e01-regime-status
-status: pending
+status: done
 depends_on: [c02-operation-roles]
 touches:
   - data/reference/regimes.csv
@@ -15,9 +15,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/reports tests/api && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T21:05:20Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Compute the compliance mark of each regime of an application
 
@@ -60,7 +60,17 @@ The owner wants a compliance dashboard: one row for each loan, and for each regi
 
 ## Record
 
-(none yet)
+2026-12-07. The gate command passed: 316 tests of `tests/reports` and `tests/api`, 0 issue problems, 0 parity problems, and `dev.py check` with 2078 tests.
+
+Decisions that later steps need:
+
+- `regimes.status` and `regimes.dashboard` name no `roles`. This follows the role matrix for a read: each staff role and the examiner can call them, and the registry refuses a user who is only an appraiser. `tests/api/test_operation_roles.py` holds the list of reads that name roles.
+- Both answers give the regimes in the order of `regimes.csv`, with `label`, `short_label`, `regulator` and `citation`. A screen needs no other source for the column heads.
+- A reason has `mark`, `rule` (an `AR` or `DL` ID), `subject_entity`, `subject_id`, `subject` (text for a person), `text` and `citation`. A green or grey mark has reasons too.
+- A dashboard row has `application_number` and `assigned_officer`. They read the facts `application_number` (step c04) and `assigned_officer_user_id` (step c03). They are null until those facts exist. `assigned_to` filters on the officer.
+- `counts` counts the applications before the filter `only=problems`.
+- Demonstration data (steps g03, g04): a booked loan can be red for a real reason, for example a missed DL-03. For `fca_borrower_rights`, AR-09 `not_required` gives "does not apply".
+- The readings and their limits are in `docs/spec/issues/e01-regime-status.md`. The step added no table and no column.
 
 ## Resume notes
 

@@ -1,0 +1,14 @@
+regime_id,label,short_label,regulator,citation,rules,deadlines,sort_order
+reg_z_trid,Truth in Lending and TRID (Regulation Z),Reg Z,to verify,"12 CFR 1026.3; 12 CFR 1026.19",AR-03 AR-04,DL-01 DL-02 DL-03 DL-04 DL-05 DL-06 DL-07a DL-07b,1
+hpml,Higher-priced mortgage loan,HPML,to verify,12 CFR 1026.35,AR-05,DL-15 DL-16 DL-17,2
+ecoa,Equal credit opportunity (Regulation B),Reg B,Farm Credit Administration,"12 CFR 1002.9; 12 CFR 1002.13; 12 CFR 1002.14",AR-06 AR-07,DL-08 DL-09 DL-09a DL-10 DL-11 DL-12 DL-13 DL-14 DL-14a DL-14b,3
+hmda,Home mortgage disclosure (Regulation C),HMDA,to verify,"12 CFR 1003.3; 12 CFR 1003.4; 12 CFR 1003.5",AR-08,DL-31 DL-32,4
+fcra,Fair credit reporting,FCRA,to verify,"15 U.S.C. 1681m; 12 CFR 1022.72 to 1022.74",AR-17 AR-18,DL-30,5
+flood,Flood insurance,Flood,Farm Credit Administration,12 CFR 614.4925 to 614.4955,AR-16,DL-26 DL-27 DL-28 DL-29,6
+fca_borrower_rights,FCA disclosure and borrower rights,Borrower rights,Farm Credit Administration,12 CFR part 617,AR-09,DL-18 DL-19 DL-20 DL-21 DL-22 DL-23 DL-24 DL-25,7
+fca_eligibility,Eligibility and scope of financing,Eligibility,Farm Credit Administration,12 CFR part 613,AR-10 AR-11,,8
+territory,Chartered territory,Territory,Farm Credit Administration,12 CFR 614.4070,AR-12,DL-33,9
+collateral_evaluation,Collateral evaluation,Collateral,Farm Credit Administration,12 CFR 614.4260; 12 CFR 614.4265,AR-13,,10
+lending_limit,Lending limit,Limit,Farm Credit Administration,12 CFR 614.4350 to 614.4359,AR-15,DL-34,11
+ybs,"Young, beginning and small farmers",YBS,Farm Credit Administration,12 CFR 614.4165,AR-14,,12
+hvcre,High volatility commercial real estate,HVCRE,Farm Credit Administration,12 CFR part 628,AR-19,,13
