@@ -1,6 +1,6 @@
 ---
 id: e01-regime-status
-status: pending
+status: done
 depends_on: [c02-operation-roles]
 touches:
   - data/reference/regimes.csv
@@ -15,9 +15,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/reports tests/api && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T21:05:20Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Compute the compliance mark of each regime of an application
 
