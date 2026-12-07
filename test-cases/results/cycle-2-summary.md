@@ -1,6 +1,6 @@
 # System test cycle 2: summary
 
-Date: 2026-12-07. Branch under test: the branch of step `v01-system-retest` of plan [systest-fix-1](../../plans/systest-fix-1/plan.md), from commit `8c146bc` (after steps s01 to s10).
+Date: 2026-12-07. Branch under test: the branch of step `v01-system-retest` of plan [systest-fix-1](../../plans/archive/systest-fix-1/plan.md), from commit `8c146bc` (after steps s01 to s10).
 Run record: [cycle-2-run.md](./cycle-2-run.md). Plan and cases: [../README.md](../README.md). Cycle 1: [2026-12-07-summary.md](./2026-12-07-summary.md).
 
 ## Result
