@@ -1,6 +1,6 @@
 ---
 id: s10-docs-and-questions
-status: pending
+status: done
 depends_on: [s06-party-relationship-operation]
 touches:
   - docs/demo-script.md
@@ -17,7 +17,7 @@ agent: claude
 fallback: codex
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-07: Full gate passed. Issues: 72 files, 0 problems. API parity: 104 operations, 104 with API tests, 0 problems. Reader and context checks passed."
 ---
 # Correct the two documents and record the four questions for the owner
 
@@ -53,9 +53,21 @@ Questions for the owner (from `test-cases/results/2026-12-07-summary.md`, sectio
 
 ## Record
 
-(none yet)
+2026-12-07: Complete. Reviewed the existing document fixes and the four deferred issue files. Commit `4207d6c` contains the traceability table update that cleared the earlier blocker.
+
+Ran the full gate:
+
+```text
+python3 scripts/check_issues.py --closed && python3 scripts/check_api_parity.py --docs && python3 scripts/check_docs.py reader && python3 scripts/check_context.py
+```
+
+Result: exit 0. The issue check found 72 files and 0 problems. API parity found 104 operations, all with API tests, and 0 problems. The reader check found 0 problems. All context checks passed.
+
+The documents now use `us_mail`, explain both AR-13 readings for the seed loan, and state when `facts.record` needs `change_reason`. The four questions remain deferred for the owner. No product code or specification text changed. Observation O3 has a seed-data conflict; its issue file records the evidence. Step `v01-system-retest` must run the system cases again.
 
 ## Resume notes
+
+2026-12-07: No work remains for this step. The Record above replaces the earlier blocked status. The notes below preserve the earlier attempts.
 
 2026-12-07 (operator): the plan now allows `docs/traceability.md` in `touches` (plan commit fec67ad). The operator merged `plan/systest-fix-1` into this branch and replaced the table with the output of `python3 scripts/trace.py matrix`. The full gate passes. Run the gate once more, then write the Record and set the status.
 
