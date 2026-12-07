@@ -2,7 +2,7 @@
 id: e01-seed-consumer-ar14-consumer-loan
 spec_ids: ["AR-14", "096"]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,4 +22,6 @@ State that AR-14 does not apply (outcome `not_applicable`) when AR-01 is `consum
 
 ## Resolution
 
-Deferred (revision 2). The specification now states the target in the AR-14 section: `not_applicable` when AR-01 is `consumer`. It also states that the proof of concept gives `indeterminate`, which is the more restrictive reading. The follow-up for code is in `g01-spec-revision-2-code-followups.md`: add the outcome to the rule and remove the AR-14 lines from the `expected.csv` files of the consumer scenarios.
+Revision 2 stated the target in the AR-14 section: `not_applicable` when AR-01 is `consumer`.
+
+Applied in code by step `b05-ar14-consumer` of plan `role-pilot`. AR-14 gives `not_applicable` when AR-01 is `consumer`, and `indeterminate` when AR-01 is `indeterminate`. The `expected.csv` files of the four consumer scenarios record `not_applicable`. The AR-14 section of the specification still says that the proof of concept does not build this. A specification revision step must remove that text. The effect on booking is in `b05-ar14-consumer.md`.

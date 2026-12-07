@@ -469,7 +469,9 @@ def booking_gate(rt: Runtime, application_id: str, *, loan_id: str, **context: A
     for attribute, code, label in BOOKED_FACTS:
         if not _present(fact_value(rt, "loan", loan_id, attribute)):
             blockers.append(Blocker(code, f"The {label} of the loan '{loan_id}' is not set.", "G-07"))
-    missing = [name for name in YBS_FLAGS if fact_value(rt, "loan", loan_id, name) is None]
+    # AR-14 `not_applicable` (a consumer loan) has no flags. An absent or `indeterminate` result still needs them.
+    ybs_applies = determinations.effective_outcome(rt.conn, "AR-14", found[0]) != "not_applicable"
+    missing = [name for name in YBS_FLAGS if ybs_applies and fact_value(rt, "loan", loan_id, name) is None]
     if missing:
         blockers.append(Blocker("G07_YBS_FLAGS_MISSING", f"The YBS flags are not set: {', '.join(missing)}.", "G-07"))
     if rt.conn.execute("SELECT 1 FROM origination_snapshot WHERE loan_id = ?", (loan_id,)).fetchone() is not None:

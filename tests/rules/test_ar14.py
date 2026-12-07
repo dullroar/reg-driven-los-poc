@@ -74,8 +74,11 @@ def statements(income):
     return list(income)
 
 
-def context(*parties, owners=(), on=DATE, as_of=None, closing=True):
-    """Build the context. `on` is the transaction date; `closing=False` leaves out `expected_closing_date`."""
+def context(*parties, owners=(), on=DATE, as_of=None, closing=True, purpose="agricultural"):
+    """Build the context. `on` is the transaction date; `closing=False` leaves out `expected_closing_date`.
+
+    `purpose` is the AR-01 outcome of the credit request.
+    """
     facts = {("credit_request", "CR1"): {"expected_closing_date": on} if closing else {}}
     links = []
     children = {("application", "APP1", "application_party"): links}
@@ -108,11 +111,39 @@ def context(*parties, owners=(), on=DATE, as_of=None, closing=True):
         parents[("party_relationship", relationship_id, "to_party")] = item["entity"]
         for side in (item["id"], item["entity"]):
             children.setdefault(("party", side, "party_relationship"), []).append(relationship_id)
-    return RuleContext.for_test(as_of=as_of or on, facts=facts, children=children, parents=parents, params=PARAMS)
+    return RuleContext.for_test(
+        as_of=as_of or on,
+        facts=facts,
+        children=children,
+        parents=parents,
+        params=PARAMS,
+        outcomes={("AR-01", "CR1"): purpose},
+    )
 
 
 def run(ctx):
     return evaluate("AR-14", ctx, "CR1")
+
+
+def test_a_consumer_loan_is_not_applicable_and_asks_for_no_farming_fact():
+    ctx = context(person("P1", born=None, began=None, income=None), purpose="consumer")
+    result = run(ctx)
+    assert result.outcome == "not_applicable"
+    assert "AR-01" in result.rationale
+    assert result.missing_facts == ()
+    assert result.details == {}
+    assert ctx.facts_read == {}
+    assert ctx.outcomes_read == {"AR-01:CR1": "consumer"}
+
+
+def test_an_undecided_primary_purpose_is_indeterminate():
+    result = run(context(person("P1"), purpose="indeterminate"))
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("determination:AR-01:CR1",)
+
+
+def test_a_business_loan_is_tested_as_before():
+    assert run(context(person("P1"), purpose="business_commercial")).outcome == "not_ybs"
 
 
 def test_a_newer_balance_sheet_does_not_replace_an_income_statement():
