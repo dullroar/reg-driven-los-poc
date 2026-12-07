@@ -1,6 +1,6 @@
 ---
 id: s05-denial-without-exception
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/workflow/decision.py
@@ -12,9 +12,9 @@ lane: decision
 gate: python3 scripts/dev.py test tests/workflow/test_decision.py tests/services/test_decision.py tests/api/test_decisions.py tests/acceptance && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:33:30Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Let a denial for an unmet standard go through without an exception
 
