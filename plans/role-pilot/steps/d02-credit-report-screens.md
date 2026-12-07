@@ -9,6 +9,7 @@ touches:
   - tests/web/test_credit_reports.py
   - tests/web/test_text_applications.py
   - data/reference/system_tables.d/d02-credit-report-screens.csv
+  - tests/api/operation_roles.d/d02-credit-report-screens.csv
 lane: app-screens
 gate: python3 scripts/dev.py test tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

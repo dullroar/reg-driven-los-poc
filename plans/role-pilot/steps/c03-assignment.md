@@ -13,6 +13,7 @@ touches:
   - docs/spec/deferred.csv
   - docs/spec/issues/c03-assignment.md
   - data/reference/system_tables.d/c03-assignment.csv
+  - tests/api/operation_roles.d/c03-assignment.csv
 lane: none
 gate: python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
 agent: claude

@@ -12,6 +12,7 @@ touches:
   - tests/web/test_reports.py
   - tests/web/test_text_reports_admin.py
   - data/reference/system_tables.d/e04-reports-page.csv
+  - tests/api/operation_roles.d/e04-reports-page.csv
 lane: none
 gate: python3 scripts/dev.py test tests/api tests/web && python3 scripts/check_ste.py docs/regulatory-reporting.md && python3 scripts/check_terms.py docs/regulatory-reporting.md && python3 scripts/check_api_parity.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude

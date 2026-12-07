@@ -16,6 +16,7 @@ touches:
   - tests/web/test_forms.py
   - tests/web/test_applications.py
   - data/reference/system_tables.d/t09-entry-forms.csv
+  - tests/api/operation_roles.d/t09-entry-forms.csv
 lane: app-screens
 gate: python3 scripts/dev.py test tests/web tests/api tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude

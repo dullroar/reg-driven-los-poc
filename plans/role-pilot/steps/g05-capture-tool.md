@@ -9,6 +9,7 @@ touches:
   - docs/job-aids/images/sample/01-start.png
   - tests/tools/test_capture_screens.py
   - data/reference/system_tables.d/g05-capture-tool.csv
+  - tests/api/operation_roles.d/g05-capture-tool.csv
 lane: none
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample && python3 scripts/dev.py run -- python tools/capture_screens.py --check && test -s docs/job-aids/images/sample/01-start.png && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
