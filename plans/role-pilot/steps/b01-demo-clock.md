@@ -1,6 +1,6 @@
 ---
 id: b01-demo-clock
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/commands/load.py
@@ -15,9 +15,9 @@ lane: loader
 gate: python3 scripts/dev.py test tests/db tests/test_cli.py tests/services/test_daily.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T18:52:53Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Set the demonstration clock when the seed data loads, and make the daily command read it
 
