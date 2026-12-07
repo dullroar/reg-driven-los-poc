@@ -1,6 +1,6 @@
 ---
 id: d01-bureau
-status: pending
+status: done
 depends_on: [c02-operation-roles]
 touches:
   - src/los/services/credit_bureau.py
@@ -16,9 +16,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/services tests/api && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T21:19:10Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Add the simulated credit bureau and the operation that gets a credit report
 
