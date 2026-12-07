@@ -1,7 +1,7 @@
 ---
 id: v02-sync-and-walk
 status: pending
-depends_on: [v01-system-test, g06-reader-documents]
+depends_on: [v01-system-test, g06-reader-documents, s02-gist-sync-3]
 touches:
   - docs/api.md
   - docs/openapi.json
