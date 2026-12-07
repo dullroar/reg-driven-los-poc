@@ -11,8 +11,8 @@ from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import notice_of_action_data, render
 from los.rules import determinations
 from los.rules.engine import run_rules
+from los.services import credit_bureau, review, underwriting
 from los.services import decision as service
-from los.services import review, underwriting
 from los.workflow.events import events_of
 from los.workflow.states import status_of
 
@@ -328,6 +328,141 @@ def test_a_decision_refuses_a_report_that_is_not_of_a_party_before_any_write(drt
         deny_with(drt, report_ids)
     assert drt.conn.execute("SELECT COUNT(*) FROM credit_decision").fetchone()[0] == 0
     assert drt.store.get("credit_report", "R1", "used_in_decision").value == "Unknown"
+
+
+def scored_file(rt, *tax_ids, amount="200000.00"):
+    """Make P1 and P2 individual borrowers with a report of the fictional bureau. Return the report IDs."""
+    fact(rt, "credit_request", REQUEST, "requested_amount", Decimal(amount))
+    reports = []
+    for party, tax_id in zip(("P1", "P2"), tax_ids, strict=True):
+        link = f"AP{party[1:]}"
+        fact(rt, "application_party", link, "role", "applicant" if party == "P1" else "co_applicant")
+        fact(rt, "party", party, "party_kind", "individual")
+        fact(rt, "party", party, "tax_id", tax_id)
+        pulled = credit_bureau.pull_report(
+            rt, party, application_id=APP, permissible_purpose="credit_transaction", by="u-officer"
+        )
+        reports.append(pulled.credit_report_id)
+    determine(rt, "AR-10", APP, "farmer_rancher_aquatic")
+    determine(rt, "AR-11", APP, "full_time")
+    determine(rt, "AR-12", APP, "in_territory", record_on_file=True)
+    determine(rt, "AR-15", APP, "within_limit")
+    return reports
+
+
+def scored(rt, decision, **details):
+    if decision == "approve":
+        details.setdefault("approved_terms", {REQUEST: {"payment_amount": "1200.00"}})
+    return service.decide(rt, APP, decision, by=APPROVER, risk_rating=5, decision_basis="scored", **details)
+
+
+def stored(rt, decision_id, attribute):
+    found = rt.store.get("credit_decision", decision_id, attribute)
+    return None if found is None else found.value
+
+
+@pytest.mark.spec("173", "023")
+def test_a_scored_denial_takes_the_reasons_and_the_reports_of_the_scorecard(drt):
+    reports = scored_file(drt, "000-00-0780", "000-00-0640")
+    decision_id = scored(drt, "deny")
+    assert stored(drt, decision_id, "decision_basis") == "scored"
+    assert [item["code"] for item in stored(drt, decision_id, "adverse_reasons")] == [
+        "recent_delinquency",
+        "high_revolving_use",
+        "many_balances",
+        "recent_inquiries",
+    ]
+    assert [item["credit_report_id"] for item in stored(drt, decision_id, "credit_reports_used")] == reports
+    for report_id in reports:
+        assert drt.store.get("credit_report", report_id, "used_in_decision").value is True
+    data = notice_of_action_data(drt, APP, decision_id)
+    assert "A payment was late in the last twelve months" in render("N-01", data).text
+
+
+def test_a_scored_approval_follows_an_approve_recommendation(drt):
+    reports = scored_file(drt, "000-00-0780", "000-00-0720")
+    decision_id = scored(drt, "approve")
+    assert status_of(drt, APP) == "approved"
+    assert stored(drt, decision_id, "decision_basis") == "scored"
+    assert [item["credit_report_id"] for item in stored(drt, decision_id, "credit_reports_used")] == reports
+
+
+@pytest.mark.parametrize(
+    ("tax_ids", "decision", "amount"),
+    [
+        (("000-00-0780", "000-00-0640"), "approve", "200000.00"),  # the recommendation is decline
+        (("000-00-0780", "000-00-0720"), "deny", "200000.00"),  # the recommendation is approve
+        (("000-00-0780", "000-00-0700"), "approve", "200000.00"),  # refer
+        (("000-00-0780", "000-00-0700"), "deny", "200000.00"),  # refer
+        (("000-00-0780", "000-00-0720"), "approve", "300000.00"),  # not scored
+        (("000-00-0780", "000-00-0640"), "counteroffer", "200000.00"),
+    ],
+)
+def test_a_scored_decision_that_differs_from_the_recommendation_is_refused(drt, tax_ids, decision, amount):
+    scored_file(drt, *tax_ids, amount=amount)
+    with pytest.raises(FactError) as refused:
+        scored(drt, decision)
+    assert refused.value.message
+    assert drt.conn.execute("SELECT COUNT(*) FROM credit_decision").fetchone()[0] == 0
+
+
+@pytest.mark.spec("023")
+def test_a_scored_denial_refuses_a_reason_that_the_score_does_not_give(drt):
+    scored_file(drt, "000-00-0780", "000-00-0640")
+    with pytest.raises(FactError, match="repayment_capacity"):
+        scored(drt, "deny", adverse_reasons=["repayment_capacity"])
+    decision_id = scored(drt, "deny", adverse_reasons=["many_balances"])
+    assert [item["code"] for item in stored(drt, decision_id, "adverse_reasons")] == ["many_balances"]
+
+
+@pytest.mark.spec("IC-1", "199")
+def test_a_scored_approval_over_the_delegated_authority_is_refused(drt):
+    scored_file(drt, "000-00-0780", "000-00-0720")
+    drt.conn.execute("UPDATE delegation SET max_exposure = '100000.00'")
+    with pytest.raises(ControlError) as refused:
+        scored(drt, "approve")
+    assert "IC-1" in refused.value.spec_ids
+    assert drt.conn.execute("SELECT COUNT(*) FROM credit_decision").fetchone()[0] == 0
+
+
+@pytest.mark.spec("042")
+def test_a_decision_with_no_basis_is_judgmental_and_keeps_the_narrative_on_file(drt):
+    service.record_narrative(drt, APP, "The cash flow supports the loan.", by=REVIEWER)
+    decision_id = deny(drt)
+    assert stored(drt, decision_id, "decision_basis") == "judgmental"
+    assert stored(drt, decision_id, "credit_narrative") == "The cash flow supports the loan."
+
+
+@pytest.mark.spec("042")
+def test_the_narrative_of_the_call_comes_before_the_narrative_on_file(drt):
+    service.record_narrative(drt, APP, "First text.", by=REVIEWER)
+    service.record_narrative(drt, APP, "Second text.", by=REVIEWER)
+    assert service.narrative(drt, APP) == "Second text."
+    decision_id = service.decide(
+        drt,
+        APP,
+        "deny",
+        by=APPROVER,
+        risk_rating=5,
+        adverse_reasons=["credit_history"],
+        credit_narrative="Text of the call.",
+    )
+    assert stored(drt, decision_id, "credit_narrative") == "Text of the call."
+    with pytest.raises(WorkflowError):
+        service.record_narrative(drt, APP, "Too late.", by=REVIEWER)
+
+
+@pytest.mark.spec("042")
+def test_a_narrative_is_not_a_condition_of_a_decision(drt):
+    decision_id = deny(drt)
+    assert stored(drt, decision_id, "credit_narrative") is None
+
+
+def test_an_unknown_basis_and_an_empty_narrative_are_refused(drt):
+    with pytest.raises(FactError):
+        service.decide(drt, APP, "deny", by=APPROVER, risk_rating=5, decision_basis="automatic")
+    with pytest.raises(FactError):
+        service.record_narrative(drt, APP, "  ", by=REVIEWER)
 
 
 @pytest.mark.spec("173", "AR-17")

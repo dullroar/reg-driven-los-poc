@@ -63,6 +63,21 @@ def test_decision_and_pricing_record_the_report_that_they_used(catalog):
         assert attribute.label and attribute.help
 
 
+@pytest.mark.spec("042")
+def test_decision_has_a_basis_and_a_narrative(catalog):
+    expected = {
+        ("credit_decision", "decision_basis"): ("Code", "M"),
+        ("credit_decision", "credit_narrative"): ("Text", "M"),
+        # The draft before the decision. Class D keeps `facts.record` from writing it.
+        ("application", "credit_narrative"): ("Text", "D"),
+    }
+    for (entity, name), (type_name, obligation_class) in expected.items():
+        attribute = catalog.attribute(entity, name)
+        assert (attribute.type, attribute.obligation_class) == (type_name, obligation_class)
+        assert "042" in attribute.spec_ids and attribute.label and attribute.help
+    assert [v.code for v in catalog.codes("credit_decision.decision_basis")] == ["scored", "judgmental"]
+
+
 @pytest.mark.spec("DL-R3")
 def test_preprinted_waiver_is_a_catalog_code(catalog):
     assert catalog.has_code("document.document_type", "preprinted_waiver_form")

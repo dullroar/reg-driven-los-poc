@@ -1,0 +1,4 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_decision,decision_basis,Code,credit_decision.decision_basis,M,042,3.11,Decision basis,"Scored means that the decision is equal to the recommendation of the scorecard. Judgmental means that a person analyzed the credit."
+credit_decision,credit_narrative,Text,,M,042,3.11,Credit narrative,The text of the analyst that supports the decision.
+application,credit_narrative,Text,,D,042,3.11,Credit narrative before the decision,The text of the analyst before the decision. Only the credit narrative operation writes it. The decision keeps a copy.
