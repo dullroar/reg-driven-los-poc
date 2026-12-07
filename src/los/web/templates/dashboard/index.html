@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Compliance dashboard{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/dashboard.css">{% endblock %}
+{% block content %}
+<h1>Compliance dashboard</h1>
+<ul class="legend" aria-label="Compliance marks">
+  {% for mark in legend %}<li>{{ compliance_mark(mark) }}</li>{% endfor %}
+</ul>
+<nav class="switch" aria-label="Applications to show">
+  <a href="{{ page }}?show=problems"{% if not every %} aria-current="page"{% endif %}>Applications with a problem</a>
+  <a href="{{ page }}?show=all"{% if every %} aria-current="page"{% endif %}>All applications</a>
+</nav>
+{% if items %}
+<div class="dashboard-frame">
+<table class="dashboard">
+  <thead>
+    <tr>
+      <th scope="col">Application</th>
+      <th scope="col">Principal applicant</th>
+      <th scope="col">Status</th>
+      <th scope="col">Loan Officer</th>
+      {% for regime in regimes %}
+      <th scope="col" class="regime" title="{{ regime.label }}">{{ regime.short_label }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for item in items %}
+    <tr data-application="{{ item.application_id }}">
+      <th scope="row"><a href="/applications/{{ item.application_id }}">{{ item.application_number | or_not_recorded }}</a></th>
+      <td>{{ item.principal_applicant | or_not_recorded }}</td>
+      <td>{{ item.status | label("AppStatus") }}</td>
+      <td>{{ item.assigned_officer.display_name if item.assigned_officer else "Not recorded" }}</td>
+      {% for regime in regimes %}
+      {% set mark = item.marks[regime.regime_id] %}
+      <td class="regime">
+        {%- if mark in problem_marks -%}
+        <a href="#reasons-{{ item.application_id }}-{{ regime.regime_id }}" title="{{ regime.label }}: show the reasons">{{ compliance_mark(mark) }}</a>
+        {%- else -%}
+        {{ compliance_mark(mark) }}
+        {%- endif -%}
+      </td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif every %}
+<p>There are no applications.</p>
+{% else %}
+<p>No application has a problem.</p>
+{% endif %}
+{% if details %}
+<h2>Reasons</h2>
+{% for item in details %}
+<section class="reasons">
+  <h3><a href="/applications/{{ item.application_id }}">{{ item.application_number | or_not_recorded }}</a>
+    {{ item.principal_applicant | or_not_recorded }}</h3>
+  {% for regime in item.regimes %}
+  <div id="reasons-{{ item.application_id }}-{{ regime.regime_id }}" class="reason-group">
+    <h4>{{ compliance_mark(regime.mark) }}: {{ regime.label }}</h4>
+    <ul>
+      {% for reason in regime.reasons %}
+      {#- The heading names the application. A credit request gets its name, which formats the amount. #}
+      <li>{% if reason.subject_entity == "credit_request" %}{{ ("credit_request:" ~ reason.subject_id) | name }}:
+        {% elif reason.subject_entity != "application" %}{{ reason.subject[:1] | upper }}{{ reason.subject[1:] }}:
+        {% endif %}{{ reason.text }}
+        <span class="rule">Rule: {{ reason.rule | spec_ref }}.</span>
+        <span class="citation">Citation: {{ reason.citation }}.</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}
