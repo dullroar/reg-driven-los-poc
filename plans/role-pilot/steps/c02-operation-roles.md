@@ -1,6 +1,6 @@
 ---
 id: c02-operation-roles
-status: pending
+status: done
 depends_on: [c01-roles]
 touches:
   - src/los/operations
@@ -15,9 +15,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/operations tests/web && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T20:46:49Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give each operation that changes data its roles
 
