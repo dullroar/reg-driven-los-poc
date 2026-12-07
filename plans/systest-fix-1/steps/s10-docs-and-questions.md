@@ -1,6 +1,6 @@
 ---
 id: s10-docs-and-questions
-status: pending
+status: blocked
 depends_on: [s06-party-relationship-operation]
 touches:
   - docs/demo-script.md
