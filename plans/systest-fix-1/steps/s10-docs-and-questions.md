@@ -55,4 +55,22 @@ Questions for the owner (from `test-cases/results/2026-12-07-summary.md`, sectio
 
 ## Resume notes
 
-(none)
+2026-12-07: blocked on one check of the gate. The work of this step is complete and committed.
+
+Done:
+
+- The three documents are corrected.
+- The four issue files `docs/spec/issues/systest-o1-*.md` to `systest-o4-*.md` are written, with the status `deferred`.
+
+Gate results:
+
+- `python3 scripts/check_issues.py --closed`: pass (72 files, 0 problems).
+- `python3 scripts/check_api_parity.py --docs`: pass.
+- `python3 scripts/check_docs.py reader`: **fail**. `docs/traceability.md: 15 line(s) differ from python3 scripts/trace.py matrix`.
+- `python3 scripts/check_context.py`: pass.
+
+Cause: `docs/traceability.md` is stale. It was last changed before the fix steps of this plan. For example, row 006 of the matrix now names `src/los/services/relationships.py` and its tests (step `s06`), but the document does not. This step changes no code, test or reference CSV. The file `docs/traceability.md` is not in `touches`, so this step did not change it.
+
+Necessary decision (operator): generate the table of `docs/traceability.md` again from `python3 scripts/trace.py matrix`, in a change outside this step, or add `docs/traceability.md` to `touches` of this step. Then run the gate again.
+
+Note for the owner: observation O3 does not agree in full with the seed data. `s09-app-1` has the facts `action_taken` = `denied` and `action_taken_date` = 2027-02-10. The issue file `systest-o3-hmda-lock-pending-application.md` records this.

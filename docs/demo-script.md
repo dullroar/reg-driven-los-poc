@@ -77,7 +77,7 @@ This is the main idea of the project: a sentence of a regulation, a requirement,
 
 **Open** `s07-app`, then the page Decision. **Point at** the decision `deny` with no ranked reasons.
 
-**Click** "Send the notice of action" (N-01), with the method mail. **Point at** the blockers of gate G-04: the decision has no ranked reasons, no reviewer confirmed the reasons against the file, and the determination AR-17 is not on file. The product does not send an adverse action notice that lacks its reasons.
+**Click** "Send the notice of action" (N-01), with the method `us_mail`. The methods are `in_person`, `us_mail`, `courier`, `electronic` and `oral`. **Point at** the blockers of gate G-04: the decision has no ranked reasons, no reviewer confirmed the reasons against the file, and the determination AR-17 is not on file. The product does not send an adverse action notice that lacks its reasons.
 
 ## Stop 8: restricted data (2 minutes)
 
