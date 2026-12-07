@@ -404,11 +404,15 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
             owner,
             {"year_began_farming": o["year_began_farming"], "existing_exposure": "0.00", "alert_status": "none"},
         )
-        # No operation can add a party_relationship row (two parents). See defect SYS-D01 in the results.
         rel = c.api.post(
-            f"/entities/party/{owner}/children/party_relationship",
+            f"/parties/{owner}/relationships",
             {
-                "values": {"to_party_id": entity, "relationship_type": "owns", "ownership_pct": o["ownership_pct"]},
+                "to_party_id": entity,
+                "values": {
+                    "relationship_type": "owns",
+                    "ownership_pct": o["ownership_pct"],
+                    "material_influence": "Y",
+                },
                 "source": "document",
             },
             OFFICER,
