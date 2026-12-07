@@ -9,6 +9,7 @@ touches:
   - tests/web/test_decision.py
   - tests/web/test_text_decision.py
   - data/reference/system_tables.d/t05-screens-decision.csv
+  - tests/api/operation_roles.d/t05-screens-decision.csv
 lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/decision && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

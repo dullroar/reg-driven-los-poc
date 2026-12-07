@@ -12,6 +12,7 @@ touches:
   - test-cases/results/cycle-3-run.md
   - test-cases/results/cycle-3-summary.md
   - data/reference/system_tables.d/v01-system-test.csv
+  - tests/api/operation_roles.d/v01-system-test.csv
 lane: none
 gate: python3 test-cases/run.py && test -s test-cases/results/cycle-3-run.md && test -s test-cases/results/cycle-3-summary.md && grep -q "RC-07" test-cases/results/cycle-3-run.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude

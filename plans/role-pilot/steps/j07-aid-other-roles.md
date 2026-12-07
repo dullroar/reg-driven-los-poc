@@ -8,6 +8,7 @@ touches:
   - docs/job-aids/images/other-roles
   - plans/role-pilot/records/walk-findings-other-roles.md
   - data/reference/system_tables.d/j07-aid-other-roles.csv
+  - tests/api/operation_roles.d/j07-aid-other-roles.csv
 lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk other-roles && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Other Roles.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Other Roles.md" && test -s plans/role-pilot/records/walk-findings-other-roles.md && python3 scripts/check_context.py
 agent: claude
