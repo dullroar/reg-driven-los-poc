@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
+from los.deadlines.conditions import condition_state
 from los.workflow import closing  # noqa: F401  (registers G-05 to G-07)
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, check
@@ -153,6 +154,20 @@ def test_g05_a_condition_that_is_open_blocks(grt):
     record_event(grt, APP, "notice_sent:N-04", by="setup")
     record_event(grt, APP, "notice_sent:N-05", by="setup")
     assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "DL-24")
+def test_g05_a_condition_that_is_open_blocks_when_its_row_is_old(grt):
+    # The determination changed and no event ran the deadline rows again. The row still says `not_applicable`.
+    record_event(grt, APP, "determinations_changed", by="setup")
+    grt.conn.execute(
+        "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, status, class,"
+        " created_at) SELECT ?, 'DL-24', MAX(event_id), ?, 'not_applicable', 'M', 'x' FROM event",
+        (APP, APP),
+    )
+    _determine(grt, "AR-09", REQUEST, "required")
+    assert condition_state(grt, APP, "DL-24") == "open"
+    assert "DL-24_NOT_MET" in _codes(_g05(grt))
 
 
 @pytest.mark.spec("G-05")

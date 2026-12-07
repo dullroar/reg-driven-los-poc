@@ -9,6 +9,12 @@ status: deferred
 Deferred (revision 2). Section 7.2 states the reading: no completion is inferred, and a clock with no stop evidence stays open. It also states that each clock needs a completion event and an act. Who defines the events: the operator, with the institution, in a later revision. The code follow-up is in `g01-spec-revision-2-code-followups.md`.
 
 
+Update (plan `role-pilot`, step `b03-deadlines-final-status`):
+
+- DL-14b: the row ends when the copy of each completed valuation went out (`appraisal_copy_delivered`).
+- DL-16: the copy row already ends with the delivery of the copy of that valuation. The row "DL-16 not closed" now ends in the same way as DL-14b.
+- DL-07a, DL-07b, DL-11, DL-31 and DL-32: no change. The product records no event that proves the act. See `b03-deadlines-final-status.md`.
+
 ## What the specification says
 
 These deadlines name outcomes such as a refund and corrected disclosure, a statement of reasons, copies of appraisals when a loan will not close, and the recording or submission of a register.

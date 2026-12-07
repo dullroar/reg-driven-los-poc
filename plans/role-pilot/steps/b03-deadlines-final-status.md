@@ -60,8 +60,36 @@ The compliance marks of step `e01-regime-status` read these rows. An `open` row 
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. The step is not done. See "Resume notes".
+
+**Cause of the `missed` DL-03.** The test flow is wrong, and the rule is right. `test-cases/` never records `settlement_provider_list_sent` for HP-01, although no record rules out shopping (specification 7.2, reading of DL-03). Gate G-05 does not read DL-03, and the list of G-05 in section 7.3 does not hold it.
+
+For step `v01-system-test`: HP-01 must record the condition `settlement_provider_list_sent` not later than 2027-03-04.
+
+**Repaired.**
+
+- Consummation ends each "not before" row: `met` on or after the date, `missed` before it.
+- At consummation an `open` DL-30, DL-14a or overdue DL-03 row gets a final status.
+- DL-14b and "DL-16 not closed" end when the copy of each completed valuation went out.
+- G-05 blocks when the state of a condition of its list is `open`, also when an old row says that it passes.
+
+**Result on HP-01.** The booked loan has these class M rows that are not final or are `missed`: DL-03 `missed`, DL-07a `open` (due after closing), DL-31 `open` (due after the quarter). No other row is `open`.
+
+**HP-02.** DL-12 and DL-18 stay `open` on its booked loan. The flow sends no notice of action. The duty remains, so this is correct. Step `e01-regime-status` will see these rows.
+
+**For later steps.**
+
+- `b04-conditions-applicability`: the list of conditions still shows DL-03, DL-30, DL-33 and DL-34, and G-05 does not read them. Thus the list and the gate do not agree for these four.
+- `d06-score-notices`: add DL-30 and "DL-30 score" to G-05, as planned.
+
+**Checks.** `python3 test-cases/run.py`: 23 of 23 cases pass. `python3 scripts/check_issues.py`: pass. `python3 scripts/dev.py check`: lint passes, 1938 tests pass, 1 fails (see below). The gate command therefore does not pass yet.
 
 ## Resume notes
 
-(none)
+**Failed check.** `tests/deadlines/test_engine.py`, test `test_mark_missed_marks_open_deadlines_only`, line 173. It asserts that DL-02 is `open` after consummation on 2027-03-20. This step demands `met`. The file is not in `touches`.
+
+**Necessary decision (orchestrator).**
+
+1. Add `tests/deadlines/test_engine.py` to `touches`. Then change line 173 to expect `met`. The rest of that test stays: `mark_missed` still counts only DL-07a. Then run the gate.
+2. Decide if G-05 must also block on DL-33 and DL-34. If yes, add `"DL-33"` and `"DL-34"` to `CONDITION_RULES` in `src/los/workflow/gates/g05_g07.py`, and add these files to `touches`: `tests/workflow/test_closing.py`, `tests/api/test_closing.py`, `tests/web/test_closing.py`. Their fixtures need an AR-12 determination and the event `lending_limit_checked`. A trial showed 43 failed tests without this. The system test passed with the two rules in the gate.
+3. The step text says that each `open` condition that applies blocks the closing. This cannot hold for DL-03 while `test-cases/` stays as it is: HP-01 would stop at a blocker that the flow cannot clear. Decide if the list of conditions must drop DL-03 (`src/los/operations/deadlines.py` and `tests/api/test_deadlines_events.py`).
