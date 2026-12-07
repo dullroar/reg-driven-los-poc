@@ -49,7 +49,18 @@ Read `plans/role-pilot/reference/findings.md`, row F-03. On a booked loan of the
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passed:
+`python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check`.
+Result: 411 tests of the first part passed; 73 issue files with 0 problems; 23 of 23 system cases passed; `check` passed with 1918 tests.
+
+Decisions that later steps need:
+
+- A rule with the trigger `determinations_changed` has one row for each rule, subject and class. The engine updates it in place. No row is only history, so no reader of the table `deadline` changed. `src/los/operations/deadlines.py` needed no change.
+- The row keeps the `trigger_event_id` of the event that first made it.
+- `met`, `waived` and `missed` rows do not become `open` again. DL-30 keeps its own check of a `met` row.
+- Rules with an act as the trigger still have one row for each event.
+- The open cases are in `docs/spec/issues/b02-deadline-rows-once.md`. One of them: DL-30 has one row for each application, but section 7.2 asks for one for each credit request.
+- The comment in `src/los/db/schema/42_deadlines.sql` still says "one row for each trigger event". The file was not in `touches`. Step `g02-data-dictionary` or a later step can correct it.
 
 ## Resume notes
 
