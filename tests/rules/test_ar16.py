@@ -12,6 +12,7 @@ from decimal import Decimal
 import pytest
 
 import los.rules  # noqa: F401
+from los.rules.ar16_flood import latest_determination_id
 from los.rules.base import Result, RuleContext, evaluate
 
 pytestmark = pytest.mark.spec("AR-16")
@@ -197,6 +198,21 @@ def test_the_latest_determination_decides(rows, expected_id):
     result = run(context(determinations=rows))
     assert result.outcome == "not_in_sfha"
     assert result.details["flood_determination_id"] == expected_id
+
+
+@pytest.mark.parametrize(
+    ("dated", "expected"),
+    [
+        ([], None),
+        ([("FD1", None)], "FD1"),
+        ([("FD1", date(2027, 2, 1)), ("FD2", date(2027, 1, 1))], "FD1"),
+        ([("FD1", date(2027, 1, 1)), ("FD2", date(2027, 1, 1))], "FD2"),
+        ([("FD1", date(2027, 1, 1)), ("FD2", "Unknown")], "FD1"),
+        ([("FD1", None), ("FD2", None)], "FD2"),
+    ],
+)
+def test_the_form_that_holds_the_results(dated, expected):
+    assert latest_determination_id(dated) == expected
 
 
 # (4) Not in an SFHA.

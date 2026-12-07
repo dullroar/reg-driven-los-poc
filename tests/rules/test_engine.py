@@ -1,5 +1,7 @@
 """The rule engine: order, storage, task handling and re-evaluation on a changed fact (F-4)."""
 
+from datetime import date
+
 import pytest
 
 from los.errors import FactError
@@ -152,6 +154,37 @@ def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(
     assert all(t.ref != f"AR-01:{CR}" for t in tasks_of(app_rt, APP))
     assert any(t.ref == f"AR-01:{CR}" and t.status == "done" for t in tasks_of(app_rt, APP, None))
     assert events_of(app_rt, APP, "EV-19") == []
+
+
+def _flood_link(rt, link_id, request_id):
+    _key(rt, "collateral_link", link_id, credit_request_id=request_id, collateral_id="COL1")
+    _set(rt, "collateral_link", link_id, "lien_position", 1)
+    _set(rt, "credit_request", request_id, "requested_amount", "400000.00")
+    _set(rt, "credit_request", request_id, "term_months", 240)
+
+
+def _escrow(rt, form):
+    found = rt.store.get("flood_determination", form, "escrow_required")
+    return None if found is None else found.value
+
+
+@pytest.mark.spec("AR-16", "DT-1")
+def test_an_indeterminate_flood_result_records_unknown_on_each_decided_form(app_rt):
+    _key(app_rt, "collateral", "COL1")
+    _set(app_rt, "collateral", "COL1", "has_structure", "Y")
+    _flood_link(app_rt, "L1", CR)
+    _key(app_rt, "flood_determination", "FD1", collateral_id="COL1")
+    _set(app_rt, "flood_determination", "FD1", "determination_date", date(2027, 1, 5))
+    _set(app_rt, "flood_determination", "FD1", "in_sfha", "N")
+    run_rules(app_rt, APP)
+    assert _escrow(app_rt, "FD1") is False
+
+    # A second form with no date: the rule can not say which form is the latest.
+    _key(app_rt, "flood_determination", "FD2", collateral_id="COL1")
+    run_rules(app_rt, APP)
+    assert _outcome(app_rt, "AR-16", "L1") == "indeterminate"
+    assert _escrow(app_rt, "FD1") == "Unknown"
+    assert _escrow(app_rt, "FD2") is None  # FD1 is the latest dated form
 
 
 def test_a_run_does_not_start_inside_a_run(app_rt, monkeypatch):

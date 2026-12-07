@@ -50,7 +50,16 @@ Case EC-13 takes a 400,000 home loan in flood zone AE. AR-16 gives `designated_l
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passed: `python3 scripts/dev.py test tests/rules tests/notices tests/acceptance/test_at_15.py && python3 scripts/check_issues.py && python3 scripts/dev.py check`. Results: 700 tests, 66 issue files with 0 problems, then lint and 1818 tests.
+
+Decisions that later steps need:
+
+- `engine.run_rules` writes `flood_determination.escrow_required` after it stores a new AR-16 determination (`_FACT_WRITERS`). All the links of a collateral count: one designated loan with escrow gives `true`, else one `indeterminate` gives `Unknown`, else `false`.
+- `ar16_flood.latest_determination_id` finds the latest flood determination. The engine and N-07 use it. N-06 did not change.
+- N-07 names each property of the credit request that needs the escrow.
+- A database that already holds an AR-16 determination gets the value only when that determination changes.
+- `escrow_exception_basis` is still not written. See `docs/spec/issues/systest-s01-flood-escrow.md`.
+- Case EC-13 did not run through the HTTP API in this step. `tests/acceptance/test_at_15.py` proves that N-07 goes out and that DL-29 is met. Step `v01-system-retest` runs the case.
 
 ## Resume notes
 
