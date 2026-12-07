@@ -1,6 +1,6 @@
 ---
 id: c06-home-work-lists
-status: pending
+status: done
 depends_on: [c05-work-lists, t03-screen-helpers]
 touches:
   - src/los/web/routes/home.py
@@ -14,9 +14,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T23:37:47Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Show the work lists of the user on the home page
 
