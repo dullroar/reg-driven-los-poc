@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from los.clock import INSTITUTION_ZONE
-from los.errors import ControlError, FactError
+from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import appraisal_notice_data
 from los.notices.send import record_e_consent, record_receipt, send_notice
 from los.workflow.events import events_of
@@ -120,6 +120,39 @@ def test_decision_notices_require_written_delivery(app_rt, notice_id):
     with pytest.raises(ControlError, match="written"):
         send_notice(app_rt, APP, notice_id, recipient_party_ids=["P1"], method="oral", by="u1", data=data)
     assert app_rt.conn.execute("SELECT count(*) FROM communication").fetchone()[0] == 0
+
+
+def determine(rt, rule_id, outcome):
+    """Store one determination of a credit request of the application."""
+    now = rt.clock.now().isoformat()
+    rt.conn.execute(
+        "INSERT OR IGNORE INTO credit_request (id, application_id, created_at, created_by) VALUES ('CR1', ?, ?, 'u1')",
+        (APP, now),
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES (?, '1', 'credit_request', 'CR1', ?, '{}', ?)",
+        (rule_id, outcome, now),
+    )
+
+
+@pytest.mark.spec("N-04", "N-08", "AT-06")
+@pytest.mark.parametrize(
+    ("notice_id", "rule_id", "outcome"),
+    [("N-08-LE", "AR-04", "not_covered"), ("N-08-CD", "AR-04", "not_covered"), ("N-04", "AR-09", "not_required")],
+)
+def test_a_notice_that_does_not_apply_is_refused(app_rt, notice_id, rule_id, outcome):
+    determine(app_rt, rule_id, outcome)
+    with pytest.raises(WorkflowError, match=rule_id):
+        send_notice(app_rt, APP, notice_id, recipient_party_ids=["P1"], method="us_mail", by="u1", data={})
+    assert app_rt.conn.execute("SELECT count(*) FROM communication").fetchone()[0] == 0
+
+
+@pytest.mark.spec("N-03")
+def test_a_notice_with_no_such_condition_is_not_affected(app_rt):
+    determine(app_rt, "AR-04", "not_covered")
+    determine(app_rt, "AR-09", "not_required")
+    assert len(send(app_rt)) == 1
 
 
 @pytest.mark.spec("N-R3")
