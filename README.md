@@ -53,6 +53,7 @@ python3 scripts/dev.py test tests/rules   # the tests of one folder
 python3 scripts/check_context.py   # the repository controls
 python3 scripts/trace.py coverage  # which specification IDs have code and tests
 python3 scripts/spec_sync.py check # the specification is equal to its last copy to or from the gist
+python3 test-cases/run.py          # the system test: whole loan files through the API (see test-cases/README.md)
 ```
 
 ## Map of the repository
@@ -65,6 +66,7 @@ python3 scripts/spec_sync.py check # the specification is equal to its last copy
 | `data/reference/` | The catalog, the parameters, the calendars and the rule tables, as CSV. |
 | `data/seed/` | The demonstration scenarios, as CSV. |
 | `examples/` | A client that uses the API only. |
+| [test-cases/](./test-cases/README.md) | The system test: the test plan, the test cases, synthetic loan files and the result of each test run. |
 | `scripts/` | Scripts for agents and CI. |
 | `tools/` | Tools for the operator and the plan driver. |
 | [AGENTS.md](./AGENTS.md) | Rules for agents. `CLAUDE.md` points to it. |

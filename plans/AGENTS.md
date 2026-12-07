@@ -23,5 +23,7 @@ Read the list. Open only the plans whose "Read me when" line matches your task.
   Read me when: you want to see the format of a plan. (Template only. Copy this folder to start a plan.)
 * [los-poc/plan.md](./los-poc/plan.md)
   Read me when: you start, continue or review the plan that builds the regulation-driven loan origination proof of concept (los-poc).
+* [systest-fix-1/plan.md](./systest-fix-1/plan.md)
+  Read me when: you start, continue or review the plan that repairs the findings of system test cycle 1 (systest-fix-1).
 
 <!-- END GENERATED INDEX -->

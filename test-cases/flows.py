@@ -1,0 +1,476 @@
+"""Steps that many test cases share: take an application from a persona, run the rules, clear the gates.
+
+Run me when: I change how the system test builds an application or clears a gate.
+"""
+
+from __future__ import annotations
+
+import json
+
+from harness import ADMIN, APPR1, CLOSER, FAUTH, FREL, OFFICER, Case
+
+
+def set_clock(c: Case, when: str):
+    """Set the demonstration clock. `when` is a date or a timestamp."""
+    stamp = when if "T" in when else f"{when}T09:00:00-06:00"
+    c.ok(c.api.post("/clock", {"now": stamp}, ADMIN), f"set the clock to {stamp}")
+
+
+def today(c: Case) -> str:
+    return c.ok(c.api.get("/about"), "read the clock")["now"][:10]
+
+
+def record(c: Case, entity, entity_id, values, source="applicant_stated", user=OFFICER, reason=None):
+    body = {"values": values, "source": source}
+    if reason:
+        body["change_reason"] = reason
+    return c.ok(
+        c.api.post(f"/entities/{entity}/{entity_id}/facts", body, user),
+        f"record facts on {entity} {entity_id}",
+    )
+
+
+def child(c: Case, entity, entity_id, kind, values, source="applicant_stated", user=OFFICER) -> str:
+    body = c.ok(
+        c.api.post(f"/entities/{entity}/{entity_id}/children/{kind}", {"values": values, "source": source}, user),
+        f"add {kind} to {entity} {entity_id}",
+    )
+    return body["entity_id"]
+
+
+def add_party(c: Case, app, party, role, liability="primary", signs_note=True) -> str:
+    body = {"party": party, "role": role, "liability": liability, "signs_note": signs_note}
+    return c.ok(c.api.post(f"/applications/{app}/parties", body, OFFICER), f"add {role} {party['legal_name']}")[
+        "party_id"
+    ]
+
+
+def determinations(c: Case, app) -> dict:
+    c.ok(c.api.post(f"/applications/{app}/determinations/run", {}, OFFICER), "run the rules")
+    items = c.ok(c.api.get(f"/applications/{app}/determinations", OFFICER), "list the determinations")["items"]
+    return {d["rule_id"]: d for d in items}
+
+
+def outcomes(c: Case, app) -> dict:
+    return {rule: d["outcome"] for rule, d in determinations(c, app).items()}
+
+
+def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
+    """Take a consumer rural home application to the point where the six TRID elements are on file."""
+    ids: dict = {}
+    created = c.ok(c.api.post("/applications", {"channel": channel}, OFFICER), "take the application")
+    app = ids["app"] = created["application_id"]
+    c.expect(created["status"] == "received", "a new application has the status received", created)
+    ids["parties"] = []
+    for b in p["borrowers"]:
+        party = add_party(c, app, b["party"], b["role"])
+        ids["parties"].append(party)
+        child(c, "party", party, "address", b["address"])
+        record(
+            c,
+            "party",
+            party,
+            {
+                "owns_agricultural_land": "N",
+                "produces_agricultural_products": "N",
+                "other_fcs_rural_home_loan": "N",
+                "existing_exposure": "0.00",
+                "identity_verification": '{"method": "drivers_license", "result": "verified"}',
+                "alert_status": "none",
+            },
+        )
+        statement = child(
+            c,
+            "party",
+            party,
+            "financial_statement",
+            {"statement_type": "tax_return", "period_start": "2026-01-01", "period_end": "2026-12-31", "basis": "cash"},
+        )
+        record(
+            c,
+            "financial_statement",
+            statement,
+            {"income_relied_on": str(sum(__import__("decimal").Decimal(x) for _, x in b["income"]))},
+            source="document",
+        )
+        for category, amount in b["income"]:
+            child(
+                c,
+                "financial_statement",
+                statement,
+                "income_line",
+                {
+                    "source_category": category,
+                    "amount": amount,
+                    "agricultural": "false",
+                    "recurring": "true",
+                    "ownership_share_pct": "1.0",
+                },
+            )
+    primary = ids["primary"] = ids["parties"][0]
+    record(c, "application", app, {"notice_recipient_party_id": primary})
+    request = ids["request"] = c.ok(
+        c.api.post(f"/applications/{app}/credit-requests", {"facts": p["request"], "purposes": p["purposes"]}, OFFICER),
+        "add the credit request",
+    )["credit_request_id"]
+    collateral = ids["collateral"] = c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/collateral",
+            {"collateral": p["collateral"], "link": {"lien_position": "1"}},
+            OFFICER,
+        ),
+        "add the collateral",
+    )["collateral_id"]
+    overview = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application")
+    ids["purpose"] = overview["credit_requests"][0]["purposes"][0]["purpose_allocation_id"]
+    ids["link"] = overview["credit_requests"][0]["collateral"][0]["collateral_link_id"]
+    record(c, "collateral", collateral, {"population_of_place": p["population_of_place"], "moderately_priced": "Y"})
+    record(c, "collateral", collateral, {"address": json.dumps(p["property_address"])})
+    if p.get("census_tract"):
+        record(c, "collateral", collateral, {"census_tract": p["census_tract"]}, source="third_party")
+    record(c, "purpose_allocation", ids["purpose"], {"property_improved_or_acquired": collateral})
+    record(
+        c,
+        "credit_request",
+        request,
+        {
+            "first_payment_date": p["terms"]["first_payment_date"],
+            "maturity_date": p["terms"]["maturity_date"],
+            "amortization_months": p["request"]["term_months"],
+            "expected_closing_date": p.get("expected_closing_date", "2027-03-26"),
+        },
+    )
+    child(
+        c,
+        "credit_request",
+        request,
+        "repayment_source",
+        {
+            "rank": "1",
+            "description": p.get("repayment", "Wage income"),
+            "depends_on_collateral_sale": "N",
+            "depends_on_real_estate_rental": "N",
+            "depends_on_future_income_of_property": "N",
+        },
+    )
+    child(
+        c,
+        "collateral",
+        collateral,
+        "structure",
+        {
+            "structure_kind": "building",
+            "residential_use": "Y",
+            "detached_from_primary_residence": "N",
+            "insurable_value": p["insurable_value"],
+        },
+    )
+    flood = p.get("flood", {"flood_zone": "x", "in_sfha": "N", "community_participates": "Y"})
+    child(
+        c,
+        "collateral",
+        collateral,
+        "flood_determination",
+        {
+            "determination_date": today(c),
+            "vendor": "CoreLogic Flood Services",
+            "life_of_loan_tracking": "true",
+            **flood,
+        },
+        source="third_party",
+    )
+    rate_set = today(c)
+    ids["pricing"] = c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/pricing",
+            {
+                "terms": {
+                    "note_rate": p["note_rate"],
+                    "rate_type": "fixed",
+                    "accrual_basis": "actual_365",
+                    "rate_set_date": rate_set,
+                }
+            },
+            OFFICER,
+        ),
+        "price the credit request",
+    )
+    # The appraisal gives the estimated value: the sixth TRID element.
+    evaluator = ids["evaluator"] = add_party(
+        c,
+        app,
+        {"party_kind": "legal_entity", "legal_name": p["appraiser"]},
+        "evaluator",
+        liability="none",
+        signs_note=False,
+    )
+    valuation = ids["valuation"] = c.ok(
+        c.api.post(f"/collateral/{collateral}/valuations", {"evaluator_party_id": evaluator}, OFFICER),
+        "order the appraisal",
+    )["valuation_id"]
+    c.ok(
+        c.api.post(
+            f"/valuations/{valuation}/complete",
+            {
+                "facts": {
+                    "valuation_kind": "appraisal",
+                    "value": p["appraisal"]["value"],
+                    "value_basis": "as_is",
+                    "effective_date": rate_set,
+                    "report_date": rate_set,
+                    "credential": p["appraisal"]["credential"],
+                }
+            },
+            OFFICER,
+        ),
+        "complete the appraisal",
+    )
+    return ids
+
+
+def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
+    """Satisfy each blocker of gate G-05 with the act that the blocker names. Return the codes, in order."""
+    seen: list[str] = []
+    for _ in range(12):
+        closing = c.ok(c.api.get(f"/applications/{app}/closing", OFFICER), "read the closing gate G-05")
+        if closing["passed"]:
+            return seen
+        for blocker in closing["blockers"]:
+            code = blocker["code"]
+            seen.append(code)
+            if code == "G05_INDETERMINATE_DETERMINATION":
+                found = determinations(c, app)
+                rule = blocker.get("spec_id")
+                if rule not in found:
+                    raise AssertionError(f"G-05 names an indeterminate rule {rule} that is not listed")
+                override = c.ok(
+                    c.api.post(
+                        f"/determinations/{found[rule]['determination_id']}/override",
+                        {
+                            "outcome": ids.get("override", {}).get(rule, "not_ybs"),
+                            "reason": "Reviewed the file by hand.",
+                        },
+                        OFFICER,
+                    ),
+                    f"ask to override {rule}",
+                )
+                c.ok(
+                    c.api.post(f"/overrides/{override['override_id']}/approve", {}, APPR1),
+                    f"approve the override of {rule}",
+                )
+            elif code == "G05_JOINT_INTENT_EVIDENCE_MISSING":
+                record(
+                    c,
+                    "application",
+                    app,
+                    {
+                        "joint_intent_evidence": json.dumps(
+                            {"method": "signed_joint_application_form", "date": today(c)}
+                        )
+                    },
+                    source="document",
+                )
+            elif code == "G05_SIGNING_AUTHORITY_MISSING":
+                parties = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application")["parties"]
+                for row in parties:
+                    if row["party_id"] in blocker["text"]:
+                        record(
+                            c,
+                            "application_party",
+                            row["application_party_id"],
+                            {
+                                "signing_authority_evidence": json.dumps(
+                                    {"document": "operating agreement and member resolution", "date": today(c)}
+                                )
+                            },
+                            source="document",
+                        )
+            elif code == "DL-25_NOT_MET":
+                c.ok(c.api.post(f"/applications/{app}/notices/N-05/send", notice_body, OFFICER), "send N-05")
+            elif code == "DL-26_NOT_MET":
+                c.ok(
+                    c.api.post(
+                        f"/applications/{app}/conditions",
+                        {"condition": "flood_determination_completed", "note": "Reviewed the flood determination."},
+                        OFFICER,
+                    ),
+                    "record the flood review",
+                )
+            elif code == "G05_BEFORE_EARLIEST_CONSUMMATION_DATE":
+                earliest = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read deadlines")[
+                    "earliest_consummation"
+                ]["date"]
+                set_clock(c, earliest)
+            else:
+                raise AssertionError(f"no act for the G-05 blocker {code}: {blocker['text']}")
+    raise AssertionError(f"gate G-05 did not pass: {seen}")
+
+
+def fund_and_book(c: Case, app, ids, p) -> str:
+    """Consummate, authorize and release the disbursement, and book the loan. Return the loan ID."""
+    day = today(c)
+    consummated = c.ok(c.api.post(f"/applications/{app}/consummate", {"consummation_date": day}, CLOSER), "consummate")
+    c.expect(consummated["status"] == "consummated", "the status is consummated", consummated)
+    loan = consummated["loan_ids"][0]
+    authorized = c.ok(
+        c.api.post(
+            f"/applications/{app}/disbursements",
+            {
+                "loan_id": loan,
+                "amount": p["terms"]["amount"],
+                "payee": p["settlement_agent"],
+                "payee_verification": "call-back to known number",
+            },
+            FAUTH,
+        ),
+        "authorize the disbursement",
+    )
+    for _ in range(5):
+        listed = c.ok(c.api.get(f"/applications/{app}/disbursements", FREL), "list disbursements")["items"]
+        if not listed[0]["blockers"]:
+            break
+        for blocker in listed[0]["blockers"]:
+            if blocker["code"] == "G06_LIEN_POSITION_NOT_CONFIRMED":
+                record(c, "collateral_link", ids["link"], {"lien_position_confirmed": "true"}, source="staff_observed")
+            elif blocker["code"] == "G06_HAZARD_INSURANCE_MISSING":
+                child(
+                    c,
+                    "collateral",
+                    ids["collateral"],
+                    "insurance_policy",
+                    {
+                        "coverage_type": "hazard",
+                        **p["hazard"],
+                        "effective_date": day,
+                        "expiry_date": f"{int(day[:4]) + 1}{day[4:]}",
+                        "mortgagee_clause": "Demonstration Farm Credit, ACA, its successors and assigns",
+                    },
+                    source="document",
+                )
+            else:
+                raise AssertionError(f"no act for the G-06 blocker {blocker['code']}: {blocker['text']}")
+    released = c.ok(
+        c.api.post(f"/disbursements/{authorized['disbursement_id']}/release", {}, FREL), "release the funds"
+    )
+    c.expect(released["status"] == "funded", "the status is funded", released)
+    booked = c.ok(
+        c.api.post(f"/loans/{loan}/book", {"booked_terms": p["terms"], "classification": p["classification"]}, OFFICER),
+        "book the loan",
+    )
+    c.expect(booked["status"] == "booked", "the status is booked", booked)
+    return loan
+
+
+def build_business(c: Case, p: dict, channel="in_person") -> dict:
+    """Take an agricultural or business application with an entity applicant and its owners."""
+    ids: dict = {}
+    app = ids["app"] = c.ok(c.api.post("/applications", {"channel": channel}, OFFICER), "take the application")[
+        "application_id"
+    ]
+    e = p["entity"]
+    entity = ids["primary"] = add_party(c, app, e["party"], "applicant")
+    child(c, "party", entity, "address", e["address"])
+    record(c, "party", entity, e["facts"])
+    statement = child(
+        c,
+        "party",
+        entity,
+        "financial_statement",
+        {"statement_type": "tax_return", "period_start": "2026-01-01", "period_end": "2026-12-31", "basis": "cash"},
+    )
+    for category, amount in e.get("income", [("crop_sales", e["gcfi"])]):
+        child(
+            c,
+            "financial_statement",
+            statement,
+            "income_line",
+            {
+                "source_category": category,
+                "amount": amount,
+                "agricultural": "true",
+                "recurring": "true",
+                "ownership_share_pct": "1.0",
+            },
+            source="document",
+        )
+    record(c, "application", app, {"notice_recipient_party_id": entity, "speculation_attestation": "Y"})
+    ids["owners"] = []
+    for o in p.get("owners", []):
+        owner = add_party(c, app, o["party"], "guarantor", liability="secondary", signs_note=True)
+        ids["owners"].append(owner)
+        record(
+            c,
+            "party",
+            owner,
+            {"year_began_farming": o["year_began_farming"], "existing_exposure": "0.00", "alert_status": "none"},
+        )
+        # No operation can add a party_relationship row (two parents). See defect SYS-D01 in the results.
+        rel = c.api.post(
+            f"/entities/party/{owner}/children/party_relationship",
+            {
+                "values": {"to_party_id": entity, "relationship_type": "owns", "ownership_pct": o["ownership_pct"]},
+                "source": "document",
+            },
+            OFFICER,
+        )
+        c.expect(
+            rel.status == 200, "the officer can record that the owner owns the entity (party_relationship)", rel.body
+        )
+    request = ids["request"] = c.ok(
+        c.api.post(f"/applications/{app}/credit-requests", {"facts": p["request"], "purposes": p["purposes"]}, OFFICER),
+        "add the credit request",
+    )["credit_request_id"]
+    child(
+        c,
+        "credit_request",
+        request,
+        "repayment_source",
+        {
+            "rank": "1",
+            "description": p["repayment"],
+            "depends_on_collateral_sale": "N",
+            "depends_on_real_estate_rental": p.get("rental_dependent", "N"),
+            "depends_on_future_income_of_property": "N",
+        },
+    )
+    if p.get("transaction_value"):
+        record(c, "credit_request", request, {"transaction_value": p["transaction_value"]}, source="document")
+    if p.get("collateral"):
+        ids["collateral"] = c.ok(
+            c.api.post(
+                f"/credit-requests/{request}/collateral",
+                {"collateral": p["collateral"], "link": {"lien_position": "1"}},
+                OFFICER,
+            ),
+            "add the collateral",
+        )["collateral_id"]
+    overview = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application")
+    ids["overview"] = overview
+    links = overview["credit_requests"][0].get("collateral") or []
+    ids["link"] = links[0]["collateral_link_id"] if links else None
+    record(
+        c,
+        "credit_request",
+        request,
+        {
+            "first_payment_date": p["terms"]["first_payment_date"],
+            "maturity_date": p["terms"]["maturity_date"],
+            "expected_closing_date": p.get("expected_closing_date", "2027-03-15"),
+        },
+    )
+    ids["pricing"] = c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/pricing",
+            {
+                "terms": {
+                    "note_rate": p["note_rate"],
+                    "rate_type": "fixed",
+                    "accrual_basis": "actual_365",
+                    "rate_set_date": today(c),
+                }
+            },
+            OFFICER,
+        ),
+        "price the credit request",
+    )
+    return ids
