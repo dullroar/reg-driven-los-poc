@@ -1,7 +1,7 @@
 ---
 id: t06-screens-closing
 status: pending
-depends_on: [t03-screen-helpers]
+depends_on: [t03-screen-helpers, d06-score-notices]
 touches:
   - src/los/web/templates/closing
   - src/los/web/routes/closing.py
