@@ -1,6 +1,6 @@
 ---
 id: b02-deadline-rows-once
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/deadlines/engine.py
@@ -12,9 +12,9 @@ lane: deadlines
 gate: python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T18:53:24Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Keep one current row for each deadline of each subject
 
