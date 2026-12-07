@@ -12,6 +12,7 @@ touches:
   - tests/api/test_compliance_file.py
   - tests/web/test_compliance_file.py
   - tests/web/test_text_compliance_file.py
+  - data/reference/system_tables.d/e03-compliance-file.csv
 lane: none
 gate: python3 scripts/dev.py test tests/reports tests/api tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

@@ -11,6 +11,7 @@ touches:
   - docs/what-this-proves.md
   - docs/spec/issues/c20-spec-revision-1-institution-address-parameter.md
   - docs/spec/issues/c20-spec-revision-1-preprinted-waiver-code.md
+  - data/reference/system_tables.d/g06-reader-documents.csv
 lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_ste.py docs/what-this-proves.md && python3 scripts/check_terms.py docs/what-this-proves.md && python3 scripts/check_issues.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude

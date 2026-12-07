@@ -16,6 +16,7 @@ touches:
   - tests/web/test_admin.py
   - tests/web/test_spec_pages.py
   - tests/web/test_text_reports_admin.py
+  - data/reference/system_tables.d/t08-screens-reports-admin.csv
 lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/reports src/los/web/templates/admin src/los/web/templates/facts && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude

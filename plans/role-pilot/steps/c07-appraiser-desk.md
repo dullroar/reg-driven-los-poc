@@ -17,6 +17,7 @@ touches:
   - tests/web/test_text_appraiser.py
   - tests/web/test_applications.py
   - docs/spec/issues/c07-appraiser-desk.md
+  - data/reference/system_tables.d/c07-appraiser-desk.csv
 lane: app-screens
 gate: python3 scripts/dev.py test tests/api tests/services tests/web && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude

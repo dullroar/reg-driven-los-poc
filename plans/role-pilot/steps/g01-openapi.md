@@ -16,6 +16,7 @@ touches:
   - tests/web/test_api_docs.py
   - memory/api-documents-stay-current.md
   - memory/AGENTS.md
+  - data/reference/system_tables.d/g01-openapi.csv
 lane: scripts
 gate: python3 scripts/dev.py test tests/api tests/tools tests/web && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && test -s memory/api-documents-stay-current.md && python3 scripts/check_api_parity.py --docs && python3 scripts/check_docs.py reader && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude

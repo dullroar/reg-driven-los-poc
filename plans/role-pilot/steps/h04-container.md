@@ -9,6 +9,7 @@ touches:
   - .github/workflows/image.yml
   - docs/run-with-docker.md
   - tests/tools/test_container_files.py
+  - data/reference/system_tables.d/h04-container.csv
 lane: none
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/check_ste.py docs/run-with-docker.md && python3 scripts/check_terms.py docs/run-with-docker.md && python3 scripts/check_ci.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Make the data dictionary of all tables from the catalog files and the SQL files.
 
-Run me when: I changed a catalog file (entities, attributes, code sets), a file in `src/los/db/schema/` or
-`data/reference/system_tables.csv`.
+Run me when: I changed a catalog file (entities, attributes, code sets), a file in `src/los/db/schema/`, or
+a file with descriptions of system tables (`system_tables.csv` or `system_tables.d/`).
 
 Usage:
   python3 scripts/gen_data_dictionary.py            write `docs/data-dictionary.md`
@@ -13,8 +13,11 @@ What the script reads:
   - `data/reference/entities.csv`, `attributes.csv`, `code_sets.csv` and the folders `entities.d/`,
     `attributes.d/` and `code_sets.d/`;
   - each `CREATE TABLE` of `src/los/db/schema/*.sql`, with its unique indexes and its triggers;
-  - `data/reference/system_tables.csv` (columns `table,column,description`; an empty `column` describes the
-    table). Each table and each column of the SQL files needs one row.
+  - `data/reference/system_tables.csv` and then each file of `data/reference/system_tables.d/`, in the order of
+    the file names. Each file has the columns `table,column,description`. An empty `column` describes the
+    table. Each table and each column of the SQL files needs one row, in one file only. The folder can be
+    absent. A step that adds a table or a column adds its rows in its own file `system_tables.d/<step-id>.csv`.
+    A later step can fold these files into `system_tables.csv`.
 
 The key table of each entity comes from the rule of `src/los/db/schema.py`, and the view from the rule of
 `src/los/db/views.py`. If one of these rules changes, change this script too.
@@ -206,17 +209,25 @@ def descriptions(root: Path, tables: dict[str, Table]) -> dict[tuple[str, str], 
     """Return {(table, column): description}. Fail for a missing, double, empty or unknown row."""
     found: dict[tuple[str, str], str] = {}
     problems: list[str] = []
-    for row in read_csv(root / DESCRIPTIONS, DESCRIPTION_COLUMNS):
-        key = (row["table"], row["column"] or "")
-        if key in found:
-            problems.append(f"two rows for {label(key)}")
-        found[key] = (row["description"] or "").strip()
+    source: dict[tuple[str, str], str] = {}
+    reference = root / REFERENCE
+    for path in [root / DESCRIPTIONS, *sorted((reference / f"{DESCRIPTIONS.stem}.d").glob("*.csv"))]:
+        name = path.relative_to(reference).as_posix()
+        for row in read_csv(path, DESCRIPTION_COLUMNS):
+            key = (row["table"], row["column"] or "")
+            if key in found:
+                problems.append(f"{name}: two rows for {label(key)}, also in {source[key]}")
+            else:
+                source[key] = name
+            found[key] = (row["description"] or "").strip()
     wanted = [(t.name, "") for t in tables.values()]
     wanted += [(t.name, c.name) for t in tables.values() for c in t.columns]
-    problems += [f"no description for {label(key)}" for key in wanted if not found.get(key)]
-    problems += [f"a row for {label(key)}, which the SQL files do not have" for key in set(found) - set(wanted)]
+    problems += [f"{DESCRIPTIONS.name}: no description for {label(key)}" for key in wanted if not found.get(key)]
+    problems += [
+        f"{source[key]}: a row for {label(key)}, which the SQL files do not have" for key in set(found) - set(wanted)
+    ]
     if problems:
-        raise InputError("\n".join(f"{DESCRIPTIONS.name}: {problem}" for problem in sorted(problems)))
+        raise InputError("\n".join(sorted(problems)))
     return found
 
 
