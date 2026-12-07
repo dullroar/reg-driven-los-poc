@@ -105,3 +105,7 @@ Blocked on one part of the gate: `python3 scripts/check_docs.py reader`. It repo
 This step did not change these two files, and the matrix names no file of this step. The step may not change them: `docs/README.md` is under "Do not change", and the two files are not in `touches`. `plan.md` says that generated documents wait for step `v02-sync-and-walk`.
 
 Decision necessary (orchestrator): make the two documents current on the plan branch, or add them to `touches` of a step that may change them. Then run the gate again. No other work remains in this step.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Attempt 2 was stopped by the orchestrator before it did work. The orchestrator made `docs/README.md` and `docs/traceability.md` current on the plan branch (an interim sync), and this worktree has that merge. `python3 scripts/check_docs.py reader` passed on the plan head. Run the gate again. If the matrix still differs because of a file of this step, write it here and stop: do not change the two documents.
