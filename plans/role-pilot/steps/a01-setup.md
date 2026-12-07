@@ -1,6 +1,6 @@
 ---
 id: a01-setup
-status: pending
+status: done
 depends_on: []
 touches:
   - pyproject.toml
@@ -12,9 +12,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py run -- python -c "import playwright" && test -s src/los/web/static/vendor/swagger-ui/swagger-ui-bundle.js && test -s src/los/web/static/vendor/swagger-ui/swagger-ui.css && test -s plans/role-pilot/reference/hmda-lar-fields.md && grep -q "^done-on:.20" plans/role-pilot/records/setup.md
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-07T19:10:42Z"
+evidence: gate passed 2026-12-07 (operator step, driver-verified)
 ---
 # Operator: add the browser tool, the Swagger files and the HMDA field list
 
