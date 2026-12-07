@@ -67,7 +67,27 @@ The owner asked how the product handles scored loans. It does not: each decision
 
 ## Record
 
-(none yet)
+2026-12-07. Done. Each command of the gate passed, run one at a time, after `python3 scripts/dev.py fmt`:
+
+- `python3 scripts/dev.py test tests/services tests/api tests/workflow tests/acceptance`: 807 passed.
+- `check_catalog.py`, `check_parameters.py`, `check_issues.py`, `check_api_parity.py`: 0 problems.
+- `trace.py coverage --strict`: 129 of 129 done. `trace.py reqs --strict`: 194 done, 31 deferred.
+- `python3 test-cases/run.py`: 23 of 23 cases passed.
+- `python3 scripts/dev.py check`: lint passed, 2327 tests passed.
+
+What later steps need:
+
+- `underwriting.scorecard` is `GET /credit-requests/{credit_request_id}/scorecard`. `recommendation` is `approve`, `refer`, `decline` or `not_scored`. `amount` is the total of all credit requests of the application.
+- `underwriting.record_narrative` is `POST /applications/{application_id}/underwriting/narrative`, body `credit_narrative`. It gives 409 after the decision. `underwriting.get` gives `credit_narrative`.
+- `decisions.record` takes `decision_basis` and `credit_narrative`. `decisions.get` gives both. A decision with no `credit_narrative` in the call keeps the narrative on file.
+- A `scored` decision that the scorecard does not support gives 422 `invalid_fact`. The message says why.
+- `DenialReason` has nine new codes, one for each key factor of the bureau. The decision screen lists them with the other codes (for `d05-decision-screen-scored`).
+- Only a score with the model name and version of the bureau parameters counts. A report that a user typed with another model gives `not_scored`.
+- The demonstration data (`g03`, `g04`): a borrower needs `party_kind` `individual`, a tax ID and a pulled report. The last three digits of the tax ID choose the score.
+- Decision D-4 says "the amount of a credit request". This step uses the total of the application (the more restrictive reading).
+- Readings that the specification does not give: `docs/spec/issues/d04-scorecard.md`.
+- No table or column is new, so there is no `system_tables.d` file.
+- `v02-sync-and-walk`: the new operations, fields, attributes and codes are not yet in the generated documents.
 
 ## Resume notes
 

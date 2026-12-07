@@ -358,6 +358,8 @@ def record_decision(
     applicant_requested_lower_amount: bool = False,
     approved_terms: Mapping[str, Mapping[str, Any]] | None = None,
     credit_report_ids: Iterable[str] = (),
+    decision_basis: str = "judgmental",
+    credit_narrative: str | None = None,
 ) -> str:
     """Record a credit decision. Return the `decision_id`. Every check runs before the first write.
 
@@ -366,6 +368,8 @@ def record_decision(
     `approved_terms` adds term fields that the facts do not give (for example `payment_amount`).
     `credit_report_ids` are the credit reports that the decision used. The decision stores them with their scores,
     each one gets `used_in_decision`, and the rules run again. An empty list names no report.
+    `decision_basis` and `credit_narrative` are stored. The check of a `scored` decision is in the service
+    `los.services.decision.decide`. A narrative is not a condition of the decision.
     """
     if rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
         raise WorkflowError(f"The application '{application_id}' does not exist.")
@@ -427,6 +431,9 @@ def record_decision(
     put("decided_at", now)
     put("decided_by", [by])
     put("authority_basis", basis["delegation_id"])
+    put("decision_basis", decision_basis)
+    if credit_narrative:
+        put("credit_narrative", credit_narrative)
     if str(risk_rating) in {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}:
         put("risk_rating", str(risk_rating))
     if standard_list:
