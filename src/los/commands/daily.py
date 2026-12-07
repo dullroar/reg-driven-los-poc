@@ -8,13 +8,13 @@ from datetime import date
 def register(subparsers) -> None:
     parser = subparsers.add_parser("daily", help="run the daily job: missed deadlines, expired periods, escalations")
     parser.add_argument("--db", default=None, help="path of the database file (default: LOS_DB, else var/los.sqlite3)")
-    parser.add_argument("--today", default=None, help="the day to run for, as YYYY-MM-DD (default: today)")
+    parser.add_argument("--today", default=None, help="the day to run for, as YYYY-MM-DD (default: today of the clock)")
     parser.set_defaults(handler=run)
 
 
 def run(args) -> int:
     from los.errors import LosError
-    from los.runtime import close_runtime, open_runtime
+    from los.operations.registry import open_session
     from los.services.daily import run_daily
 
     try:
@@ -22,14 +22,13 @@ def run(args) -> int:
     except ValueError:
         print(f"--today: '{args.today}' is not a date. Use YYYY-MM-DD.")
         return 1
-    rt = open_runtime(args.db)
+    # The session reads the demonstration clock, as the operation `jobs.run_daily` does.
     try:
-        summary = run_daily(rt, today)
+        with open_session(args.db) as rt:
+            summary = run_daily(rt, today)
     except LosError as error:
         print(f"daily failed: {error}")
         return 1
-    finally:
-        close_runtime(rt)
     print(
         f"{summary.today.isoformat()}: {summary.missed} deadlines missed, "
         f"{len(summary.closed_incomplete)} incomplete applications closed, "

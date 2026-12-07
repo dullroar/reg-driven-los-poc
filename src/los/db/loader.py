@@ -17,6 +17,9 @@ Seed files (`data/seed/<scenario>/`):
   for each cell that is not empty, with `source="seed"` and `collected_by="seed"`.
 - The optional columns `_source`, `_as_of_date` and `_verification_status` replace the defaults of the row.
 - The files of a folder load in an order in which parents come first. The catalog gives the order.
+- `settings.csv` has the columns `key,value`. `load_seed` writes each row into `app_setting` only when the
+  caller gives `settings=True`. With `set_clock=False`, it does not write the key `demo_now`, which is the
+  demonstration clock. `seed_clock(seed_dir)` returns the moment of that key.
 - A row that the catalog refuses stops the load with the file name, the line number and the reason.
   The whole load is one transaction: a stop leaves no partial data.
 """
@@ -27,6 +30,7 @@ import csv
 import json
 import sqlite3
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from los.catalog import Catalog, load_catalog
@@ -40,7 +44,11 @@ from los.types import UNKNOWN, decode
 SEED_USER = "seed"
 USERS_FILE = "users.csv"
 EXPECTED_FILE = "expected.csv"
+SETTINGS_FILE = "settings.csv"
+# The same key as `los.operations.registry.DEMO_NOW_KEY`. This layer does not import the operations.
+DEMO_NOW_KEY = "demo_now"
 _USER_COLUMNS = ["user_id", "display_name", "roles"]
+_SETTING_COLUMNS = ["key", "value"]
 _OPTIONS = ("_source", "_as_of_date", "_verification_status")
 ROLES = (
     "loan_officer",
@@ -147,6 +155,44 @@ def _load_users(conn: sqlite3.Connection, path: Path) -> int:
     return len(rows)
 
 
+def _settings(path: Path) -> list[tuple[str, str]]:
+    """Read and check a settings file. The value of `demo_now` is a timestamp with a UTC offset."""
+    fields, rows = _rows(path)
+    if fields != _SETTING_COLUMNS:
+        raise LoadError(f"{path.name}: the columns must be {','.join(_SETTING_COLUMNS)}")
+    for line, row in rows:
+        if not row["key"] or not row["value"]:
+            raise LoadError(f"{path.name}:{line}: key and value are required")
+        if row["key"] == DEMO_NOW_KEY:
+            try:
+                offset = datetime.fromisoformat(row["value"]).utcoffset()
+            except ValueError:
+                offset = None
+            if offset is None:
+                raise LoadError(f"{path.name}:{line}: {DEMO_NOW_KEY} must be a timestamp with a UTC offset")
+    return [(row["key"], row["value"]) for _, row in rows]
+
+
+def seed_clock(seed_dir: str | Path) -> datetime | None:
+    """Return the demonstration moment of the seed folder, or `None` when no settings file gives it."""
+    moment = None
+    for path in sorted(Path(seed_dir).glob(f"*/{SETTINGS_FILE}")):
+        for key, value in _settings(path):
+            if key == DEMO_NOW_KEY:
+                moment = datetime.fromisoformat(value)
+    return moment
+
+
+def _load_settings(conn: sqlite3.Connection, path: Path, set_clock: bool) -> None:
+    for key, value in _settings(path):
+        if key == DEMO_NOW_KEY and not set_clock:
+            continue
+        conn.execute(
+            "INSERT INTO app_setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
+
 def _load_entity_file(
     conn: sqlite3.Connection, catalog: Catalog, store: FactStore, path: Path, entity: str, created_at: str
 ) -> int:
@@ -199,8 +245,19 @@ def _load_entity_file(
     return len(rows)
 
 
-def load_seed(conn: sqlite3.Connection, catalog: Catalog, store: FactStore, seed_dir: str | Path) -> dict[str, int]:
-    """Load the scenario folders of `seed_dir` in name order. Return `{"users": n, "rows": n}`."""
+def load_seed(
+    conn: sqlite3.Connection,
+    catalog: Catalog,
+    store: FactStore,
+    seed_dir: str | Path,
+    *,
+    settings: bool = False,
+    set_clock: bool = True,
+) -> dict[str, int]:
+    """Load the scenario folders of `seed_dir` in name order. Return `{"users": n, "rows": n}`.
+
+    The settings files change `app_setting` only when `settings` is true (see the module text).
+    """
     root = Path(seed_dir)
     order = _entity_order(catalog)
     created_at = store.clock.now().isoformat()
@@ -211,7 +268,11 @@ def load_seed(conn: sqlite3.Connection, catalog: Catalog, store: FactStore, seed
             users_file = folder / USERS_FILE
             if users_file.exists():
                 users += _load_users(conn, users_file)
-            known = {p.stem: p for p in folder.glob("*.csv") if p.name not in (USERS_FILE, EXPECTED_FILE)}
+            settings_file = folder / SETTINGS_FILE
+            if settings and settings_file.exists():
+                _load_settings(conn, settings_file, set_clock)
+            other = (USERS_FILE, EXPECTED_FILE, SETTINGS_FILE)
+            known = {p.stem: p for p in folder.glob("*.csv") if p.name not in other}
             for name in known:
                 if name not in order:
                     raise LoadError(f"{known[name].name}: '{name}' is not an entity of the catalog")
