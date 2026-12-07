@@ -96,3 +96,7 @@ Readings that the step text does not give:
 - The product records no recommendation. The standard results on file are the recommendation for the section of the approver. Step `d04-scorecard` adds a recommendation of the scorecard, which this section does not read.
 - The states of closing are `closing_prep`, `consummated` and `funded`.
 - For the funding authorizer, a loan with no disbursement waits, and a disbursement with a payee that is not verified waits. A later draw on a loan that has a disbursement does not show.
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+`src/los/operations/registry.py` is now in `touches`. Make the one change that attempt 1 named (`worklists.mine` in `APPRAISER_READS`), then run the gate. Step `c07-appraiser-desk` now runs after this step and adds its own name to the same list.
