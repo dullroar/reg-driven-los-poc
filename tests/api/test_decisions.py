@@ -187,6 +187,53 @@ def test_a_denial_is_recorded_and_read_back(api, db_path):
     assert body["monitoring_information"] == "held apart from the credit file"
 
 
+def pulled_report(api, tax_id):
+    """Add a person to the application and get a report of the fictional bureau. Return the report and score IDs."""
+    body = {
+        "party": {"party_kind": "individual", "legal_name": "Casey Testfield", "tax_id": tax_id},
+        "role": "co_applicant",
+        "liability": "primary",
+        "signs_note": True,
+    }
+    added = api.post(f"/applications/{APP}/parties", body, OFFICER)
+    assert added.status_code == 200, added.text
+    pull = {"permissible_purpose": "credit_transaction", "application_id": APP}
+    pulled = api.post(f"/parties/{added.json()['party_id']}/credit-reports/pull", pull, OFFICER)
+    assert pulled.status_code == 200, pulled.text
+    return pulled.json()["credit_report_id"], pulled.json()["credit_score_id"]
+
+
+@pytest.mark.operation("decisions.record", "decisions.get")
+@pytest.mark.spec("173", "AR-17")
+def test_a_decision_records_the_credit_reports_that_it_used(api, db_path):
+    pulled_report(api, "000-00-0720")
+    report_id, score_id = pulled_report(api, "000-00-0655")
+    set_status(db_path, "underwriting")
+    body = {"decision": "deny", "risk_rating": 7, "reasons": ["credit_history"]}
+    unknown = api.post(f"/applications/{APP}/decision", {**body, "credit_report_ids": ["nothing"]}, UW1)
+    assert (unknown.status_code, unknown.json()["error"]["code"]) == (422, "invalid_fact")
+    decided = api.post(f"/applications/{APP}/decision", {**body, "credit_report_ids": [report_id]}, UW1)
+    assert decided.status_code == 200, decided.text
+    found = api.get(f"/applications/{APP}/decision", UW1).json()
+    assert found["credit_reports_used"] == [{"credit_report_id": report_id, "credit_score_ids": [score_id]}]
+
+
+@pytest.mark.operation("applications.price")
+@pytest.mark.spec("174")
+def test_the_pricing_operation_carries_the_report_that_it_used(api, db_path):
+    report_id, score_id = pulled_report(api, "000-00-0720")
+    terms = {"note_rate": "5.250", "used_credit_report_id": report_id}
+    priced = api.post(f"/credit-requests/{REQUEST}/pricing", {"terms": terms, "change_reason": "test"}, OFFICER)
+    assert priced.status_code == 200, priced.text
+    rt = runtime(db_path)
+    try:
+        facts = rt.store.current("pricing_terms", priced.json()["pricing_terms_id"])
+        assert facts["used_credit_report_id"].value == report_id
+        assert facts["used_credit_score_id"].value == score_id
+    finally:
+        close_runtime(rt)
+
+
 @pytest.mark.operation("decisions.record")
 def test_a_decision_with_no_authority_is_refused_and_writes_nothing(api, db_path):
     set_status(db_path, "underwriting")

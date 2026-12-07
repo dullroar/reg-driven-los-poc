@@ -154,6 +154,57 @@ def test_n01_with_a_consumer_report_has_the_ar17_content(app_rt):
     assert "- High balances" in text and "- Short credit history" in text
 
 
+def add_second_score(rt):
+    """A second report R2 with the score 701. AR-17 lists both reports."""
+    now = rt.clock.now().isoformat()
+    rt.conn.execute(
+        "INSERT INTO credit_report (id, party_id, created_at, created_by) VALUES ('R2', 'P1', ?, 'u1')", (now,)
+    )
+    rt.conn.execute(
+        "INSERT INTO credit_score (id, credit_report_id, created_at, created_by) VALUES ('S2', 'R2', ?, 'u1')", (now,)
+    )
+    for name, value in (("cra_name", "Other Bureau"), ("cra_address", "2 Bureau Way"), ("cra_phone", "800-555-0101")):
+        put(rt, "credit_report", "R2", name, value)
+    for name, value in (
+        ("score", 701),
+        ("model_name", "Other Model"),
+        ("range_low", 300),
+        ("range_high", 850),
+        ("score_date", date(2027, 2, 16)),
+        ("key_factors", ["Recent inquiries"]),
+    ):
+        put(rt, "credit_score", "S2", name, value)
+    set_ar17(rt, "content_required", {"credit_report_ids": ["R1", "R2"], "score_disclosure_ids": ["S1", "S2"]})
+
+
+@pytest.mark.spec("N-01", "173")
+def test_n01_prints_only_the_scores_that_the_decision_used(app_rt):
+    add_report(app_rt)
+    add_second_score(app_rt)
+    put(
+        app_rt,
+        "credit_decision",
+        DECISION,
+        "credit_reports_used",
+        [{"credit_report_id": "R2", "credit_score_ids": ["S2"]}],
+    )
+    text = text_of(app_rt)
+    assert "Credit score: 701" in text and "Other Bureau" in text
+    assert "Credit score: 640" not in text and "Sample Credit Bureau" not in text
+
+
+@pytest.mark.spec("N-01")
+def test_n01_waits_when_ar17_reads_the_reports_of_another_decision(app_rt):
+    add_report(app_rt)
+    set_ar17(
+        app_rt,
+        "content_required",
+        {"credit_report_ids": ["R1"], "score_disclosure_ids": ["S1"], "decision_ids": ["DEC-LATER"]},
+    )
+    with pytest.raises(ControlError, match="another decision"):
+        notice_of_action_data(app_rt, APP, DECISION)
+
+
 @pytest.mark.spec("N-01")
 def test_n01_waits_for_a_missing_ar17_determination(app_rt):
     app_rt.conn.execute("UPDATE determination SET superseded_at = ?", (app_rt.clock.now().isoformat(),))

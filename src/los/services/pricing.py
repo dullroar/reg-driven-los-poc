@@ -134,8 +134,11 @@ def price(
     """Store the pricing terms of a credit request, record EV-09 and derive the pricing values.
 
     EV-09 is recorded when `rate_set_date` is set or changed. Return the ID of the `pricing_terms` row.
+    `used_credit_report_id` in `terms` is the credit report that the pricing used, and `used_credit_score_id` is
+    its score. The report gets `used_in_pricing`.
     """
     applications = _applications(rt, credit_request_id)
+    terms = _with_report_use(rt, applications, credit_request_id, terms)
     with transaction(rt.conn):
         terms_id = _terms_id(rt, credit_request_id) or create_row(
             rt, "pricing_terms", by=by, parents={"credit_request_id": credit_request_id}
@@ -150,6 +153,8 @@ def price(
             source=OBSERVED,
             change_reason=change_reason or "Pricing changed.",
         )
+        if "used_credit_report_id" in terms:
+            _mark_used_in_pricing(rt, terms["used_credit_report_id"], terms_id, by)
         after = rt.store.get("pricing_terms", terms_id, "rate_set_date")
         if after is not None and (before is None or before.value != after.value):
             for application_id in applications:
@@ -158,6 +163,65 @@ def price(
             run_rules(rt, application_id, by=by)
         derive_pricing(rt, credit_request_id, by=by)
     return terms_id
+
+
+@implements("174", "AR-18")
+def _with_report_use(
+    rt: Runtime, applications: list[str], credit_request_id: str, terms: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Check the credit report and the score that the terms name, before any write. Return the terms to store.
+
+    The report must be a report of a party of the application. The score must be a score of that report. A
+    report with one score needs no score in the call. A report with more scores needs one.
+    """
+    result = dict(terms)
+    report_id = result.get("used_credit_report_id")
+    score_id = result.get("used_credit_score_id")
+    if report_id is None and score_id is None:
+        return result
+    if report_id is None:
+        terms_id = _terms_id(rt, credit_request_id)
+        on_file = rt.store.get("pricing_terms", terms_id, "used_credit_report_id") if terms_id else None
+        if on_file is None:
+            raise _refused("used_credit_score_id", "Give the credit report of the credit score too.")
+        report_id = on_file.value
+    marks = ", ".join("?" for _ in applications)
+    found = rt.conn.execute(
+        "SELECT 1 FROM credit_report WHERE id = ? AND party_id IN "
+        f"(SELECT party_id FROM application_party WHERE application_id IN ({marks}))",
+        (report_id, *applications),
+    ).fetchone()
+    if found is None:
+        raise _refused("used_credit_report_id", "The credit report is not a report of a party of the application.")
+    rows = rt.conn.execute("SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,))
+    scores = [row[0] for row in rows.fetchall()]
+    if score_id is None:
+        if len(scores) > 1:
+            raise _refused("used_credit_score_id", "The credit report has more than one score. Name the score used.")
+        if scores:
+            result["used_credit_score_id"] = scores[0]
+    elif score_id not in scores:
+        raise _refused("used_credit_score_id", "The credit score is not a score of the credit report.")
+    return result
+
+
+def _refused(attribute: str, message: str) -> FactError:
+    return FactError(message, field=f"pricing_terms.{attribute}", spec_ids=("174",))
+
+
+def _mark_used_in_pricing(rt: Runtime, report_id: str, terms_id: str, by: str) -> None:
+    current = rt.store.get("credit_report", report_id, "used_in_pricing")
+    if current is not None and current.value is True:
+        return
+    record_facts(
+        rt,
+        "credit_report",
+        report_id,
+        {"used_in_pricing": True},
+        by=by,
+        source=OBSERVED,
+        change_reason=f"used in the pricing terms {terms_id}",
+    )
 
 
 def _outcome(rt: Runtime, rule_id: str, credit_request_id: str) -> str | None:

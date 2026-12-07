@@ -50,6 +50,19 @@ def test_application_number_is_a_derived_attribute(catalog):
     assert attribute.label and attribute.help
 
 
+@pytest.mark.spec("173", "174")
+def test_decision_and_pricing_record_the_report_that_they_used(catalog):
+    expected = {
+        ("credit_decision", "credit_reports_used"): ("Record", ("173",)),
+        ("pricing_terms", "used_credit_report_id"): ("Id", ("174",)),
+        ("pricing_terms", "used_credit_score_id"): ("Id", ("174",)),
+    }
+    for (entity, name), (type_name, spec_ids) in expected.items():
+        attribute = catalog.attribute(entity, name)
+        assert (attribute.type, attribute.spec_ids) == (type_name, spec_ids)
+        assert attribute.label and attribute.help
+
+
 @pytest.mark.spec("DL-R3")
 def test_preprinted_waiver_is_a_catalog_code(catalog):
     assert catalog.has_code("document.document_type", "preprinted_waiver_form")

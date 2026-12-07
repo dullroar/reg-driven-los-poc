@@ -8,6 +8,9 @@ import pytest
 
 from los.deadlines.engine import deadlines_of
 from los.errors import ControlError, FactError, WorkflowError
+from los.notices.render import notice_of_action_data, render
+from los.rules import determinations
+from los.rules.engine import run_rules
 from los.services import decision as service
 from los.services import review, underwriting
 from los.workflow.events import events_of
@@ -271,3 +274,70 @@ def test_a_commitment_that_is_not_accepted_ends_the_application(drt):
     assert drt.store.get("application", APP, "action_taken").value == "approved_not_accepted"
     with pytest.raises(WorkflowError):
         service.accept_commitment(drt, APP, by=APPROVER)
+
+
+def report(rt, report_id, score_id, party, score):
+    row(rt, "credit_report", report_id, party_id=party)
+    row(rt, "credit_score", score_id, credit_report_id=report_id)
+    for name, value in (
+        ("cra_name", f"Bureau {report_id}"),
+        ("cra_address", "1 Bureau Way"),
+        ("cra_phone", "800-555-0100"),
+    ):
+        fact(rt, "credit_report", report_id, name, value, source="third_party")
+    fact(rt, "credit_report", report_id, "used_in_decision", "Unknown", source="third_party")
+    for name, value in (
+        ("score", score),
+        ("model_name", "Sample Model"),
+        ("range_low", 300),
+        ("range_high", 850),
+        ("score_date", date(2027, 3, 1)),
+        ("key_factors", ["High balances"]),
+    ):
+        fact(rt, "credit_score", score_id, name, value, source="third_party")
+
+
+def deny_with(rt, report_ids):
+    return service.decide(
+        rt, APP, "deny", by=APPROVER, risk_rating=5, adverse_reasons=["credit_history"], credit_report_ids=report_ids
+    )
+
+
+@pytest.mark.spec("173", "AR-17", "N-01")
+def test_a_decision_with_one_of_two_reports_gives_n01_with_one_score(drt):
+    report(drt, "R1", "S1", "P1", 640)
+    report(drt, "R2", "S2", "P2", 701)
+    decision_id = deny_with(drt, ["R2"])
+    used = drt.store.get("credit_decision", decision_id, "credit_reports_used").value
+    assert used == [{"credit_report_id": "R2", "credit_score_ids": ["S2"]}]
+    assert drt.store.get("credit_report", "R2", "used_in_decision").value is True
+    assert drt.store.get("credit_report", "R1", "used_in_decision").value == "Unknown"
+    data = notice_of_action_data(drt, APP, decision_id)
+    assert [s["score"] for r in data["consumer_report"]["reports"] for s in r["scores"]] == [701]
+    text = render("N-01", data).text
+    assert "Credit score: 701" in text and "Credit score: 640" not in text
+
+
+@pytest.mark.spec("173", "AR-17")
+@pytest.mark.parametrize("report_ids", [["nothing"], ["R1", "R1"], ["R9"], [7]])
+def test_a_decision_refuses_a_report_that_is_not_of_a_party_before_any_write(drt, report_ids):
+    report(drt, "R1", "S1", "P1", 640)
+    row(drt, "party", "P9")
+    report(drt, "R9", "S9", "P9", 700)
+    with pytest.raises(FactError):
+        deny_with(drt, report_ids)
+    assert drt.conn.execute("SELECT COUNT(*) FROM credit_decision").fetchone()[0] == 0
+    assert drt.store.get("credit_report", "R1", "used_in_decision").value == "Unknown"
+
+
+@pytest.mark.spec("173", "AR-17")
+def test_a_decision_that_names_no_report_leaves_ar17_open(drt):
+    report(drt, "R1", "S1", "P1", 640)
+    run_rules(drt, APP, by=APPROVER)
+    determine(drt, "AR-10", APP, "farmer_rancher_aquatic")
+    determine(drt, "AR-11", APP, "full_time")
+    determine(drt, "AR-12", APP, "in_territory", record_on_file=True)
+    determine(drt, "AR-15", APP, "within_limit")
+    decision_id = deny_with(drt, [])
+    assert drt.store.get("credit_decision", decision_id, "credit_reports_used") is None
+    assert determinations.current(drt.conn, "AR-17", APP).outcome == "indeterminate"

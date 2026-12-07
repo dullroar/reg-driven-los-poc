@@ -42,6 +42,8 @@ COUNTEROFFER_ACCEPTED = "counteroffer_accepted"
 def decide(rt: Runtime, application_id: str, decision: str, *, by: str, **details: Any) -> str:
     """Record the credit decision and return its ID. `details` are the arguments of `record_decision`.
 
+    `credit_report_ids` in `details` are the credit reports that the decision used.
+
     The standard results on file (`underwriting.record_standards`) are used when the call gives no `standards`.
     For an offer of credit, the exceptions on file for a standard that is not met are added to the exceptions of
     the call. The user `by` approves them (CD-1). A denial approves no exception on file (specification 7.3).

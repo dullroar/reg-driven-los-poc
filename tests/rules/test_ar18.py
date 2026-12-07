@@ -20,6 +20,7 @@ def context(
     collaterals=(HOME,),
     terms=(("PT1", RATE_SET, "Y"),),
     others=(),
+    named=None,
 ):
     """One application APP1 with one credit request CR1 and one applicant P1.
 
@@ -27,6 +28,7 @@ def context(
     collaterals: one fact dict for each linked collateral. Empty means an unsecured loan.
     terms:       (pricing terms ID, rate_set_date, materially_less_favorable_terms or None).
     others:      more parties, each (role, {credit report ID: used_in_pricing}).
+    named:       {pricing terms ID: the credit report ID that the pricing used}.
     """
     if reports is None:
         reports = {"CRPT1": True}
@@ -59,6 +61,8 @@ def context(
         row = {"rate_set_date": rate_set_date}
         if less_favorable is not None:
             row["materially_less_favorable_terms"] = less_favorable
+        if terms_id in (named or {}):
+            row["used_credit_report_id"] = named[terms_id]
         facts[("pricing_terms", terms_id)] = row
     children[("credit_request", "CR1", "pricing_terms")] = terms_ids
 
@@ -185,3 +189,32 @@ def test_a_missing_collateral_type_is_indeterminate_and_names_the_fact():
     result = evaluate("AR-18", context(collaterals=(collateral,)), "CR1")
     assert result.outcome == "indeterminate"
     assert "collateral:C1:collateral_type" in result.missing_facts
+
+
+TWO_USED = {"CRPT1": True, "CRPT2": True}
+
+
+@pytest.mark.spec("174")
+def test_the_report_that_the_pricing_names_is_the_only_one_read():
+    ctx = context(reports=TWO_USED, collaterals=(VEHICLE,), named={"PT1": "CRPT2"})
+    result = evaluate("AR-18", ctx, "CR1")
+    assert result.outcome == "notice_required"
+    assert result.details["credit_report_ids"] == ["CRPT2"]
+    assert "pricing_terms:PT1:used_credit_report_id" in ctx.facts_read
+
+
+def test_a_named_report_needs_no_use_flag():
+    ctx = context(reports={"CRPT1": "Unknown"}, collaterals=(VEHICLE,), named={"PT1": "CRPT1"})
+    assert evaluate("AR-18", ctx, "CR1").outcome == "notice_required"
+
+
+def test_only_the_report_of_the_current_terms_counts():
+    terms = (("PT1", date(2027, 3, 1), "Y"), ("PT2", date(2027, 3, 10), "Y"))
+    ctx = context(reports=TWO_USED, collaterals=(VEHICLE,), terms=terms, named={"PT1": "CRPT1"})
+    assert evaluate("AR-18", ctx, "CR1").details["credit_report_ids"] == ["CRPT1", "CRPT2"]
+
+
+def test_a_named_report_of_a_guarantor_does_not_hide_the_borrower_flags():
+    others = (("guarantor", {"CRPT2": True}),)
+    ctx = context(collaterals=(VEHICLE,), others=others, named={"PT1": "CRPT2"})
+    assert evaluate("AR-18", ctx, "CR1").details["credit_report_ids"] == ["CRPT1"]
