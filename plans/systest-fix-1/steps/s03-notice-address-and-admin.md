@@ -1,6 +1,6 @@
 ---
 id: s03-notice-address-and-admin
-status: pending
+status: done
 depends_on: []
 touches:
   - data/reference/parameters/systest-s03-notice-address.csv
@@ -12,9 +12,9 @@ lane: data
 gate: python3 scripts/dev.py test tests/api/test_headless_scenario.py tests/test_params.py && python3 scripts/check_issues.py --closed && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:25:43Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give the reference data the institution address and the seed a second administrator
 
