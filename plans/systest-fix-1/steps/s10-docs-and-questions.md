@@ -6,6 +6,7 @@ touches:
   - docs/demo-script.md
   - data/seed/s03-farm-real-estate/README.md
   - docs/api.md
+  - docs/traceability.md
   - docs/spec/issues/systest-o1-hpml-status-hidden.md
   - docs/spec/issues/systest-o2-joint-intent-timing.md
   - docs/spec/issues/systest-o3-hmda-lock-pending-application.md
@@ -37,6 +38,7 @@ Questions for the owner (from `test-cases/results/2026-12-07-summary.md`, sectio
 
 ## Change
 
+- `docs/traceability.md` is generated. The earlier steps of this plan added code and tests that name specification IDs, so it is stale and `check_docs.py reader` fails. Run `python3 scripts/trace.py matrix`: it prints the table. Replace the table in `docs/traceability.md` with that output and keep the text above the table. Do not edit table rows by hand.
 - Correct the three documents. Write in Simplified Technical English. Do not change the operations table of `docs/api.md` by hand.
 - Write one issue file for each question, in the form of `plans/los-poc/architecture.md` section 15: kind `unclear` (O1, O3, O4) or `gap` (O2), status `deferred`. In "What this step did" write that the code is not changed. In `## Resolution` write that the owner must decide, and name the system test case that shows it (O1 EC-02, O2 HP-01, O3 HP-05, O4 HP-01).
 

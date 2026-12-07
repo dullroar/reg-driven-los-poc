@@ -8,9 +8,12 @@ import pytest
 
 from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError, FactError
+from los.notices import content
 from los.notices.render import notice_of_action_data, render
 from los.notices.send import record_receipt, send_notice
+from los.services import intake
 from los.workflow.events import events_of
+from los.workflow.states import transition
 
 APP = "APP1"
 DECISION = "DEC1"
@@ -163,6 +166,23 @@ def test_n01_needs_the_creditor_address(app_rt):
     app_rt.conn.execute("DELETE FROM parameter WHERE parameter = 'institution_address'")
     with pytest.raises(ControlError, match="institution_address"):
         notice_of_action_data(app_rt, APP, DECISION)
+
+
+@pytest.mark.spec("N-02")
+def test_n02_data_comes_from_the_latest_incomplete_mark(app_rt):
+    transition(app_rt, APP, "received", by="u1")
+    intake.mark_incomplete(app_rt, APP, ["Old item"], by="u1")
+    intake.items_supplied(app_rt, APP, by="u1")
+    intake.mark_incomplete(app_rt, APP, ["Tax return", "Balance sheet"], by="u1")
+    data = content.n02_data(app_rt, APP)
+    assert data["items_needed"] == ["Tax return", "Balance sheet"]
+    assert data["respond_by"] == date(2027, 3, 31)
+
+
+@pytest.mark.spec("N-02")
+def test_n02_data_is_refused_when_the_application_is_not_incomplete(app_rt):
+    with pytest.raises(ControlError, match="not incomplete"):
+        content.n02_data(app_rt, APP)
 
 
 @pytest.mark.spec("N-01")

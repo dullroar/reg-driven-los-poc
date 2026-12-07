@@ -1,8 +1,11 @@
 """The facts service: one transaction, field errors, TRID elements (requirement 056)."""
 
+from datetime import date
+
 import pytest
 
 from los.errors import FactError
+from los.operations.registry import call_operation
 from los.services import intake
 from los.services.facts import application_of, create_row, fact_history, record_facts
 from los.workflow.events import events_of
@@ -111,3 +114,75 @@ def test_create_row_checks_parent_keys(rt):
         create_row(rt, "credit_request", by=USER, parents={})
     with pytest.raises(FactError):
         create_row(rt, "nothing", by=USER)
+
+
+def _fact_count(rt):
+    return rt.conn.execute("SELECT COUNT(*) FROM fact").fetchone()[0]
+
+
+@pytest.mark.spec("056")
+@pytest.mark.parametrize("born", [date(2027, 3, 2), date(2031, 1, 1)])
+def test_future_date_of_birth_is_refused_and_writes_nothing(rt, born):
+    app = intake.create_application(rt, by=USER, channel="online")
+    party = intake.add_party(rt, app, {}, "applicant", "primary", True, by=USER).party_id
+    before = _fact_count(rt)
+    with pytest.raises(FactError, match="party.date_of_birth") as refused:
+        record_facts(
+            rt,
+            "party",
+            party,
+            {"legal_name": "Example Person", "date_of_birth": born},
+            by=USER,
+            source="applicant_stated",
+        )
+    assert refused.value.field == "party.date_of_birth"
+    assert _fact_count(rt) == before
+    assert events_of(rt, app, "EV-02") == []
+
+
+@pytest.mark.spec("056")
+@pytest.mark.parametrize("born", [date(2027, 3, 1), date(1988, 4, 12), "Unknown"])
+def test_date_of_birth_up_to_today_is_accepted(rt, born):
+    app = intake.create_application(rt, by=USER, channel="online")
+    party = intake.add_party(rt, app, {}, "applicant", "primary", True, by=USER).party_id
+    record_facts(rt, "party", party, {"date_of_birth": born}, by=USER, source="applicant_stated")
+    assert rt.store.get("party", party, "date_of_birth") is not None
+
+
+@pytest.mark.spec("056")
+def test_operations_refuse_a_future_date_of_birth(seeded_rt):
+    """Case EC-09 of the system test: both operations that write a party refuse the date."""
+    rt = seeded_rt
+    app = intake.create_application(rt, by=USER, channel="online")
+    party = intake.add_party(rt, app, {}, "applicant", "primary", True, by=USER).party_id
+    counts = (
+        "SELECT (SELECT COUNT(*) FROM fact), (SELECT COUNT(*) FROM party), (SELECT COUNT(*) FROM application_party)"
+    )
+    before = tuple(rt.conn.execute(counts).fetchone())
+    born = {"date_of_birth": "2031-01-01"}
+    outcomes = [
+        call_operation(
+            rt,
+            "u-officer",
+            "facts.record",
+            path={"entity": "party", "entity_id": party},
+            body={"values": born, "source": "applicant_stated"},
+        ),
+        call_operation(
+            rt,
+            "u-officer",
+            "applications.add_party",
+            path={"application_id": app},
+            body={
+                "party": {"legal_name": "Example Person", **born},
+                "role": "co_applicant",
+                "liability": "primary",
+                "signs_note": True,
+            },
+        ),
+    ]
+    for outcome in outcomes:
+        assert outcome.status == 422
+        assert outcome.data["error"]["code"] == "invalid_fact"
+        assert "party.date_of_birth" in outcome.data["error"]["fields"]
+    assert tuple(rt.conn.execute(counts).fetchone()) == before
