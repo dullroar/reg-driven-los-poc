@@ -56,9 +56,27 @@ Read `plans/role-pilot/reference/findings.md`, row F-12. An application that a u
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. State: the gate passes.
+
+Results of the gate commands:
+
+- `python3 scripts/dev.py test tests/api tests/services tests/test_catalog.py`: 457 passed.
+- `python3 scripts/dev.py check`: lint passed, 2230 tests passed.
+- `python3 test-cases/run.py`: 23 of 23 cases passed.
+- `check_catalog.py`, `check_parameters.py`, `check_issues.py` and `check_api_parity.py`: 0 problems.
+- `python3 scripts/check_context.py`: passed.
+
+Decisions that later steps need:
+
+- The attribute is `application.application_number`. `applications.create` sets it. A user cannot record it.
+- `load_seed` numbers the applications of the seed, in its transaction. A read writes no data.
+- `@after_seed` in `src/los/db/loader.py` registers a function `(conn, store)` for the load of the seed. The module must be imported before the load. `los load` and `all_operations()` import it. A test that calls `load_seed` and needs the numbers must import `los.services.intake` or run discovery.
+- A database that was loaded before this step gets no numbers at start. Load it again (`los load --reset`).
+- No new table and no new operation.
 
 ## Resume notes
+
+The notes below are history. Nothing remains to do.
 
 Date: 2026-12-07. State: blocked. The change is written and committed. The gate fails on 3 tests in files that are not in `touches`.
 

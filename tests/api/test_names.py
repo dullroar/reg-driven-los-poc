@@ -23,13 +23,14 @@ def test_each_kind_of_reference_gives_a_text_for_a_person(api):
 
 
 def test_an_application_shows_its_principal_applicant(api):
-    assert resolve(api, "application:s01-app-1")["application:s01-app-1"]["text"] == "Rowan Meadowbrook"
+    assert resolve(api, "application:s01-app-1")["application:s01-app-1"]["text"] == "A-2027-0001 Rowan Meadowbrook"
 
 
 def test_an_application_with_no_party_has_a_text(api):
     application_id = api.post("/applications", {"channel": "in_person"}, "u-officer").json()["application_id"]
     ref = f"application:{application_id}"
-    assert resolve(api, ref)[ref]["text"] == "Application with no applicant"
+    number = api.get(f"/applications/{application_id}", "u-officer").json()["application_number"]
+    assert resolve(api, ref)[ref]["text"] == number
 
 
 def test_a_requirement_has_a_name_and_a_citation(api):

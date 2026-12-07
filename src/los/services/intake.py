@@ -8,6 +8,7 @@ the events that these functions record.
 from __future__ import annotations
 
 import json
+import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,9 +22,11 @@ import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
+from los.db.loader import after_seed
 from los.errors import FactError, WorkflowError
+from los.facts import FactStore
 from los.rules.engine import run_rules
-from los.runtime import Runtime, on_startup
+from los.runtime import Runtime
 from los.services.facts import application_of, create_row, record_facts
 from los.spec import implements
 from los.types import money, new_id
@@ -63,7 +66,7 @@ def create_application(rt: Runtime, *, by: str, channel: str, received_at: datet
     with transaction(rt.conn):
         # The insert comes first: it locks the database, so no other writer can take the same number.
         application_id = create_row(rt, "application", by=by, entity_id=new_id())
-        _give_number(rt, application_id, rt.clock.today().year, by=by)
+        _give_number(rt.conn, rt.store, application_id, rt.clock.today().year, by=by)
         when = received_at or rt.clock.now()
         record_facts(
             rt, "application", application_id, {"channel": channel, "received_at": when}, by=by, source=OBSERVED
@@ -78,38 +81,33 @@ def create_application(rt: Runtime, *, by: str, channel: str, received_at: datet
     return application_id
 
 
-@on_startup
+@after_seed
 @implements("001")
-def number_applications(rt: Runtime) -> None:
-    """Give a number to each application that has none, for example an application of the seed.
+def number_applications(conn: sqlite3.Connection, store: FactStore) -> None:
+    """Give a number to each application that has none: an application of the seed. The load of the seed calls it.
 
     The order is the order of the application IDs, so the same seed always gives the same numbers. The year is
-    the year of the receipt of the application, or of its row when no receipt time is on file.
+    the year of the receipt of the application, or of its row when no receipt time is on file. The caller holds
+    the transaction.
     """
-    tables = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('application', 'fact')"
-    if rt.conn.execute(tables).fetchone()[0] != 2 or rt.conn.execute(_UNNUMBERED).fetchone() is None:
-        return
     zone = ZoneInfo(INSTITUTION_ZONE)
-    with transaction(rt.conn):
-        # A write that changes nothing locks the database before the read of the numbers on file.
-        rt.conn.execute("UPDATE application SET id = id WHERE 0")
-        for row in rt.conn.execute(_UNNUMBERED).fetchall():
-            received = rt.store.get("application", row["id"], "received_at")
-            moment = received.value if received else None
-            if not isinstance(moment, datetime):
-                moment = datetime.fromisoformat(row["created_at"])
-            _give_number(rt, row["id"], moment.astimezone(zone).year, by=SYSTEM_USER)
+    for row in conn.execute(_UNNUMBERED).fetchall():
+        received = store.get("application", row["id"], "received_at")
+        moment = received.value if received else None
+        if not isinstance(moment, datetime):
+            moment = datetime.fromisoformat(row["created_at"])
+        _give_number(conn, store, row["id"], moment.astimezone(zone).year, by=SYSTEM_USER)
 
 
-def _give_number(rt: Runtime, application_id: str, year: int, *, by: str) -> None:
+def _give_number(conn: sqlite3.Connection, store: FactStore, application_id: str, year: int, *, by: str) -> None:
     """Set the number `A-<year>-<four digits>`: one more than the highest number of that year on file."""
     prefix = f"A-{year}-"
-    highest = rt.conn.execute(
+    highest = conn.execute(
         "SELECT max(CAST(substr(value, ?) AS INTEGER)) FROM fact"
         " WHERE entity = 'application' AND attribute = ? AND value LIKE ?",
         (len(prefix) + 1, NUMBER, f"{prefix}%"),
     ).fetchone()[0]
-    rt.store.set(
+    store.set(
         "application",
         application_id,
         NUMBER,

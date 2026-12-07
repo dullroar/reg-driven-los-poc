@@ -7,9 +7,15 @@ from fastapi.testclient import TestClient
 
 import los.services.intake  # noqa: F401 - registers the loader of the event types before the fixture loads the data
 from los.api.app import create_api_app
+from los.catalog import load_catalog
+from los.clock import FixedClock
 from los.db.connection import connect
+from los.db.loader import load_reference, load_seed
+from los.db.schema import init_db
+from los.facts import FactStore
+from los.params import load_parameters
 
-from .conftest import REFERENCE_DIR, Api
+from .conftest import NOW, REFERENCE_DIR, SEED_DIR, Api
 
 OFFICER = "u-officer"
 UNDERWRITER = "u-uw1"
@@ -48,21 +54,40 @@ def test_each_seed_application_gets_a_number_in_the_order_of_the_ids(api):
     assert in_id_order == sorted(in_id_order)
     assert len(set(in_id_order)) == len(in_id_order)
     assert {number_of(api, application_id) for application_id in found} == set(found.values())
-    # A second start does not number an application again.
-    again = Api(TestClient(create_api_app(api.db, REFERENCE_DIR)), api.db)
-    assert numbers(again) == found
+
+
+def facts_on_file(db) -> list[tuple]:
+    conn = connect(db)
+    try:
+        return [tuple(row) for row in conn.execute("SELECT * FROM fact")]
+    finally:
+        conn.close()
 
 
 @pytest.mark.spec("001")
 @pytest.mark.operation("applications.list")
-def test_the_same_seed_gives_the_same_numbers(api, db_path, tmp_path):
-    copy = tmp_path / "copy.sqlite3"
-    source, target = connect(db_path), connect(copy)
+def test_the_load_gives_the_numbers_and_a_read_writes_nothing(api):
+    before = facts_on_file(api.db)  # before the first request
+    response = api.get("/applications", "u-exam")  # the examiner can only read
+    assert response.status_code == 200, response.text
+    assert all(FORM.fullmatch(item["application_number"]) for item in response.json()["items"])
+    assert facts_on_file(api.db) == before
+
+
+@pytest.mark.spec("001")
+@pytest.mark.operation("applications.list")
+def test_the_same_seed_gives_the_same_numbers(api, tmp_path):
+    copy = tmp_path / "second.sqlite3"
+    catalog = load_catalog(REFERENCE_DIR)
+    conn = connect(copy)
     try:
-        source.backup(target)  # the same load, before the first start
+        init_db(conn, catalog)
+        load_reference(conn, REFERENCE_DIR)
+        load_parameters(conn, REFERENCE_DIR)
+        load_seed(conn, catalog, FactStore(conn, catalog, FixedClock(NOW)), SEED_DIR)
+        conn.execute("INSERT INTO app_setting (key, value) VALUES ('demo_now', ?)", (NOW.isoformat(),))
     finally:
-        source.close()
-        target.close()
+        conn.close()
     other = Api(TestClient(create_api_app(copy, REFERENCE_DIR)), copy)
     assert numbers(api) == numbers(other)
 
@@ -81,7 +106,6 @@ def test_a_new_application_gets_the_next_number_of_the_year_of_the_clock(api):
 @pytest.mark.spec("001")
 @pytest.mark.operation("applications.create", "applications.list")
 def test_the_count_starts_again_in_each_year(api):
-    numbers(api)  # the first start numbers the seed
     conn = connect(api.db)
     try:
         conn.execute("UPDATE app_setting SET value = '2028-01-03T09:00:00-06:00' WHERE key = 'demo_now'")

@@ -62,8 +62,8 @@ def test_an_application_with_no_number_gets_one_once(rt):
             "INSERT INTO application (id, created_at, created_by) VALUES (?, ?, 'seed')",
             (app, rt.clock.now().isoformat()),
         )
-    intake.number_applications(rt)
-    intake.number_applications(rt)
+    intake.number_applications(rt.conn, rt.store)
+    intake.number_applications(rt.conn, rt.store)
     found = [rt.store.history("application", app, "application_number") for app in ("app-a", "app-b")]
     assert [[fact.value for fact in versions] for versions in found] == [[f"A-{year}-0001"], [f"A-{year}-0002"]]
 
