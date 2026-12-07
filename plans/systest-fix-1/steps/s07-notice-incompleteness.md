@@ -48,7 +48,22 @@ Case EC-16 marks an application incomplete with two missing items. `notices.send
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passed: 170 tests of the step paths, 68 issue files with 0 problems, and `python3 scripts/dev.py check` with 1896 tests.
+
+Done:
+
+- `notices.preview` and `notices.send` build and send N-02. `notices.applicable` lists N-02 while the application is `incomplete` and DL-09 is open.
+- N-02 is refused (403 `control`) when the application is not `incomplete`, and for oral delivery.
+- The daily job counts only a cure period that started after the latest change to `incomplete`. Before this change, an old notice could close an application that became incomplete again.
+- No issue file. The parameter `incomplete_cure_days` (30, OI-03d) exists.
+
+Decisions and limits that later steps need:
+
+- The printed text says "within 30 days after the date of this notice". It does not print a calendar date or the date of the notice. The template `N-02.txt.j2` is outside `touches`. The date is in `data_snapshot` as `respond_by`. The owner must decide if the text must print it.
+- The send records `notice_sent:N-02` and also `notice_of_incompleteness_sent`, because retention counts from the second event. Each event has a DL-09a row, so one send gives two DL-09a rows with the same date. The daily job can open two escalation tasks on that date.
+- The missing items come from the reason text of the change to `incomplete`. An item that contains `; ` prints as two lines.
+- DL-09a stops on EV-04 only. After `items_supplied`, its rows stay open and the daily job later marks them `missed`. This step did not change that rule.
+- The system test (`test-cases/`) did not run in this step. Step `v01-system-retest` runs it.
 
 ## Resume notes
 

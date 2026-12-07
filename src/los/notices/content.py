@@ -1,29 +1,61 @@
-"""The data that the notices N-04 to N-11 print.
+"""The data that the notices N-02 and N-04 to N-11 print.
 
 Specification Part II section 8. Each function reads facts, determinations and parameters, and returns the
 dictionary that `render` needs. A value that the notice prints and that is not on file is an error
-(`FactError`); no notice goes out with a blank. The first three notices are in `render.py`.
+(`FactError`); no notice goes out with a blank. N-01 and N-03 are in `render.py`.
 
 Every function has the form `<id>_data(rt, application_id, credit_request_id=None) -> dict`. When no credit
-request is named, the application must have exactly one.
+request is named, the application must have exactly one. N-02 is about the whole application: `n02_data`
+takes the send time and no credit request.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.calendars import add_days
+from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError, FactError
-from los.notices.render import _fact, _param, _ranked_reasons
+from los.notices.render import _fact, _param, _ranked_reasons, incomplete_notice_data
 from los.notices.send import recipients_of
 from los.rules.ar16_flood import latest_determination_id
 from los.rules.determinations import current
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, last_event
+from los.workflow.states import status_of
 
 SUMMARY_LINE = "Summary for the demonstration. This is not the regulatory form."
 _NOT_RECORDED = "not yet recorded"
+# The reason that `intake.mark_incomplete` writes on the state change: this prefix, then the items.
+_MISSING_PREFIX = "Missing items: "
+
+
+# -- N-02 --------------------------------------------------------------------------------------------
+
+
+@implements("N-02", "DL-09a")
+def n02_data(rt: Runtime, application_id: str, sent_at: datetime | None = None) -> dict[str, Any]:
+    """Build the data of N-02 for an `incomplete` application.
+
+    The items come from the latest change to `incomplete`. `respond_by` is the last day of the cure period, counted
+    from the day of the send (the same count as DL-09a). Raise `ControlError` when the application is not
+    `incomplete`.
+    """
+    if status_of(rt, application_id) != "incomplete":
+        raise ControlError(
+            f"The application '{application_id}' is not incomplete. N-02 does not apply.", spec_ids=("N-02",)
+        )
+    marked = last_event(rt, application_id, "state_changed")
+    reason = str(marked.payload.get("reason", "")) if marked is not None else ""
+    items = reason.removeprefix(_MISSING_PREFIX).split("; ") if reason.startswith(_MISSING_PREFIX) else []
+    data = incomplete_notice_data(rt, items)
+    sent_day = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    data["respond_by"] = add_days(sent_day, int(data["cure_days"]), "CD", rt.calendars)
+    return data
 
 
 # -- readers -----------------------------------------------------------------------------------------

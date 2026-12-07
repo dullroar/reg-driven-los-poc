@@ -27,6 +27,7 @@ from los.runtime import Runtime
 from los.services import decision as decision_service
 from los.services import disclosures
 from los.workflow.gates import check
+from los.workflow.states import status_of
 
 Data = Callable[[Runtime, str], dict[str, Any]]
 Send = Callable[..., list[str]]
@@ -67,6 +68,7 @@ def _n01_send(rt: Runtime, application_id: str, *, by: str, method: str) -> list
 
 NOTICES: dict[str, NoticeKind] = {
     "N-01": NoticeKind(_n01_data, _n01_send, ("EV-10", "EV-11")),
+    "N-02": NoticeKind(content.n02_data, disclosures.send_incompleteness_notice, ("notice_sent:N-02",)),
     "N-03": NoticeKind(
         lambda rt, app: appraisal_notice_data(rt), disclosures.send_appraisal_rights_notice, ("appraisal_notice_sent",)
     ),
@@ -120,6 +122,14 @@ def applicable_notices(call: Call) -> dict:
             "SELECT COUNT(*) AS n FROM communication WHERE application_id = ? AND template_id = ?",
             (application_id, notice_id),
         ).fetchone()["n"]
+        if notice_id == "N-02":
+            # DL-09 stops on several events, so the loop below does not find it.
+            if status_of(rt, application_id) == "incomplete":
+                for row in open_rows:
+                    if row.deadline_rule_id == "DL-09":
+                        due = row.due_at.isoformat() if row.due_at else None
+                        items.append(_item(notice_id, notices, "DL-09", due, row.status, sent))
+            continue
         if notice_id == "N-11":
             territory = current(rt.conn, "AR-12", application_id)
             if (
