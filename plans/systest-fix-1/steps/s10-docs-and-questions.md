@@ -1,6 +1,6 @@
 ---
 id: s10-docs-and-questions
-status: pending
+status: done
 depends_on: [s06-party-relationship-operation]
 touches:
   - docs/demo-script.md
@@ -15,9 +15,9 @@ lane: docs
 gate: python3 scripts/check_issues.py --closed && python3 scripts/check_api_parity.py --docs && python3 scripts/check_docs.py reader && python3 scripts/check_context.py
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:55:46Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Correct the two documents and record the four questions for the owner
 
@@ -53,8 +53,42 @@ Questions for the owner (from `test-cases/results/2026-12-07-summary.md`, sectio
 
 ## Record
 
-(none yet)
+2026-12-07: Complete. Reviewed the existing document fixes and the four deferred issue files. Commit `4207d6c` contains the traceability table update that cleared the earlier blocker.
+
+Ran the full gate:
+
+```text
+python3 scripts/check_issues.py --closed && python3 scripts/check_api_parity.py --docs && python3 scripts/check_docs.py reader && python3 scripts/check_context.py
+```
+
+Result: exit 0. The issue check found 72 files and 0 problems. API parity found 104 operations, all with API tests, and 0 problems. The reader check found 0 problems. All context checks passed.
+
+The documents now use `us_mail`, explain both AR-13 readings for the seed loan, and state when `facts.record` needs `change_reason`. The four questions remain deferred for the owner. No product code or specification text changed. Observation O3 has a seed-data conflict; its issue file records the evidence. Step `v01-system-retest` must run the system cases again.
 
 ## Resume notes
 
-(none)
+2026-12-07: No work remains for this step. The Record above replaces the earlier blocked status. The notes below preserve the earlier attempts.
+
+2026-12-07 (operator): the plan now allows `docs/traceability.md` in `touches` (plan commit fec67ad). The operator merged `plan/systest-fix-1` into this branch and replaced the table with the output of `python3 scripts/trace.py matrix`. The full gate passes. Run the gate once more, then write the Record and set the status.
+
+2026-12-07 (retry): Reviewed commit `aa2328c` on this step's branch. The worktree was clean. The three document corrections and the four deferred issues are present. Ran the exact gate again. The issue check and API parity check passed. The reader check failed with the same 15-line difference in `docs/traceability.md`. Ran `python3 scripts/check_context.py` separately; it passed. The blocker remains. No gate, scope, product code or document outside this step's scope was changed. The operator must update the traceability table outside this step before the gate can pass.
+
+2026-12-07: blocked on one check of the gate. The work of this step is complete and committed.
+
+Done:
+
+- The three documents are corrected.
+- The four issue files `docs/spec/issues/systest-o1-*.md` to `systest-o4-*.md` are written, with the status `deferred`.
+
+Gate results:
+
+- `python3 scripts/check_issues.py --closed`: pass (72 files, 0 problems).
+- `python3 scripts/check_api_parity.py --docs`: pass.
+- `python3 scripts/check_docs.py reader`: **fail**. `docs/traceability.md: 15 line(s) differ from python3 scripts/trace.py matrix`.
+- `python3 scripts/check_context.py`: pass.
+
+Cause: `docs/traceability.md` is stale. It was last changed before the fix steps of this plan. For example, row 006 of the matrix now names `src/los/services/relationships.py` and its tests (step `s06`), but the document does not. This step changes no code, test or reference CSV. The file `docs/traceability.md` is not in `touches`, so this step did not change it.
+
+Necessary decision (operator): generate the table of `docs/traceability.md` again from `python3 scripts/trace.py matrix`, in a change outside this step, or add `docs/traceability.md` to `touches` of this step. Then run the gate again.
+
+Note for the owner: observation O3 does not agree in full with the seed data. `s09-app-1` has the facts `action_taken` = `denied` and `action_taken_date` = 2027-02-10. The issue file `systest-o3-hmda-lock-pending-application.md` records this.
