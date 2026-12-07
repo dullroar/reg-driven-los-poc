@@ -5,7 +5,7 @@ Run me when: a review triage step gate names `scripts/check_review.py`.
 
 Usage: python3 scripts/check_review.py AREA
 
-It reads `plans/los-poc/records/review/AREA.findings.md` and `plans/los-poc/records/review/AREA.tsv`.
+It reads `plans/archive/los-poc/records/review/AREA.findings.md` and `plans/archive/los-poc/records/review/AREA.tsv`.
 A finding is a heading `### R<number> <title>` in the findings file. The record is a tab-separated file with
 the header `finding<TAB>verdict<TAB>action`. The check passes when:
 
@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FOLDER = ROOT / "plans" / "los-poc" / "records" / "review"
+FOLDER = ROOT / "plans" / "archive" / "los-poc" / "records" / "review"
 VERDICTS = {"confirmed", "rejected", "spec-issue"}
 
 

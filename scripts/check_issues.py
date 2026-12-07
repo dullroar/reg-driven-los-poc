@@ -4,7 +4,7 @@
 Run me when: I wrote or closed a specification issue, or a gate names `scripts/check_issues.py`.
 
 A step that finds a gap, an error or an unclear text in the specification writes one issue file (the form is in
-`plans/los-poc/architecture.md`, section 15). A specification revision step later closes each issue.
+`plans/archive/los-poc/architecture.md`, section 15). A specification revision step later closes each issue.
 
 Usage:
   python3 scripts/check_issues.py            every issue file has valid front matter and the four sections
