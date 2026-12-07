@@ -4,11 +4,15 @@ import pytest
 
 import los.deadlines.notice_clocks  # noqa: F401
 import los.workflow.events  # noqa: F401 - registers the event type loader before the fixture loads the data
+from los.deadlines.engine import deadlines_of
 from los.operations import open_session
 from los.workflow.events import record_event
+from los.workflow.states import status_of, transition
 
 OFFICER = "u-officer"
 UNDERWRITER = "u-uw1"
+ADMIN = "u-admin"
+APPROVER = "u-appr1"
 APP = "/applications/s01-app-1"
 PARTY = "s01-party-1"
 SEND = f"{APP}/notices/N-03/send"
@@ -143,6 +147,162 @@ def test_receipt_refusals(api):
     bad_basis = api.post(path, {"received_on": "2027-03-02", "evidence": "guess"}, OFFICER)
     assert bad_basis.status_code == 422
     assert api.post(path, {}, OFFICER).status_code == 400
+
+
+def make_incomplete(api, items: list[str]) -> None:
+    """Receive the application (when it is new), record EV-01 and mark it incomplete."""
+    with open_session(api.db) as rt:
+        if status_of(rt, "s01-app-1") == "inquiry":
+            transition(rt, "s01-app-1", "received", by=OFFICER)
+        record_event(rt, "s01-app-1", "EV-01", by=OFFICER)
+    marked = api.post(f"{APP}/incomplete", {"missing_items": items}, OFFICER)
+    assert marked.status_code == 200, marked.text
+
+
+def rows_of(api, rule_id: str) -> list:
+    with open_session(api.db) as rt:
+        return [d for d in deadlines_of(rt, "s01-app-1") if d.deadline_rule_id == rule_id and d.cls == "M"]
+
+
+def daily(api, today: str) -> list[str]:
+    response = api.post("/jobs/daily", {"today": today}, ADMIN)
+    assert response.status_code == 200, response.text
+    return response.json()["closed_incomplete"]
+
+
+@pytest.mark.spec("N-02")
+@pytest.mark.operation("notices.preview")
+def test_n02_preview_lists_the_missing_items_and_the_date(api):
+    make_incomplete(api, ["2026 Schedule F", "Current balance sheet"])
+    preview = api.get(f"{APP}/notices/N-02/preview", OFFICER)
+    assert preview.status_code == 200, preview.text
+    text = preview.json()["text"]
+    assert "- 2026 Schedule F" in text
+    assert "- Current balance sheet" in text
+    assert "within 30 days after the date of this notice" in text
+    assert "no further consideration" in text
+    assert preview.json()["data_snapshot"]["respond_by"] == "2027-03-31"
+
+
+@pytest.mark.spec("N-02", "DL-09", "DL-09a")
+@pytest.mark.operation("notices.applicable", "notices.send", "jobs.run_daily")
+def test_n02_send_meets_dl09_and_the_daily_job_closes_after_the_cure_period(api):
+    make_incomplete(api, ["2026 Schedule F"])
+    listed = api.get(f"{APP}/notices", OFFICER).json()["items"]
+    assert [item["deadline_rule_id"] for item in listed if item["notice_id"] == "N-02"] == ["DL-09"]
+    sent = send(api, "N-02")
+    assert sent.status_code == 200, sent.text
+    assert [row.status for row in rows_of(api, "DL-09")] == ["met"]
+    assert {row.due_at.isoformat() for row in rows_of(api, "DL-09a")} == {"2027-03-31"}
+    after = api.get(f"{APP}/notices", OFFICER).json()["items"]
+    assert [item for item in after if item["notice_id"] == "N-02"] == []
+    assert daily(api, "2027-03-31") == []
+    assert daily(api, "2027-04-01") == ["s01-app-1"]
+    assert api.get(APP, OFFICER).json()["status"] == "closed_incomplete"
+
+
+@pytest.mark.spec("N-02")
+@pytest.mark.operation("notices.preview", "notices.send")
+def test_n02_is_refused_when_the_application_is_not_incomplete(api):
+    prepare(api)
+    preview = api.get(f"{APP}/notices/N-02/preview", OFFICER)
+    assert preview.status_code == 403, preview.text
+    refused = send(api, "N-02")
+    assert refused.status_code == 403, refused.text
+    assert "N-02" in refused.json()["error"]["spec_ids"]
+
+
+@pytest.mark.spec("N-02")
+@pytest.mark.operation("notices.send")
+def test_n02_must_be_written(api):
+    make_incomplete(api, ["2026 Schedule F"])
+    refused = send(api, "N-02", method="oral")
+    assert refused.status_code == 403, refused.text
+    assert rows_of(api, "DL-09a") == []
+
+
+@pytest.mark.spec("DL-09a")
+@pytest.mark.operation("applications.items_supplied", "jobs.run_daily")
+def test_items_supplied_before_the_date_stops_the_closing(api):
+    make_incomplete(api, ["2026 Schedule F"])
+    assert send(api, "N-02").status_code == 200
+    assert api.post(f"{APP}/items-supplied", {}, OFFICER).status_code == 200
+    assert daily(api, "2027-04-20") == []
+    assert api.get(APP, OFFICER).json()["status"] == "received"
+
+
+def override(api, rule_id: str, outcome: str) -> None:
+    """Override the determination of one rule, with the approval of a second user."""
+    items = api.get(f"{APP}/determinations", OFFICER).json()["items"]
+    (found,) = [item for item in items if item["rule_id"] == rule_id]
+    path = f"/determinations/{found['determination_id']}/override"
+    asked = api.post(path, {"outcome": outcome, "reason": "test"}, OFFICER)
+    assert asked.status_code == 200, asked.text
+    approved = api.post(f"/overrides/{asked.json()['override_id']}/approve", {}, APPROVER)
+    assert approved.status_code == 200, approved.text
+
+
+def stored(api, notice: str) -> int:
+    with open_session(api.db) as rt:
+        return rt.conn.execute("SELECT COUNT(*) FROM communication WHERE template_id = ?", (notice,)).fetchone()[0]
+
+
+@pytest.mark.spec("N-08", "AT-06", "AR-04")
+@pytest.mark.operation("notices.applicable", "notices.send")
+@pytest.mark.parametrize("notice", ["N-08-LE", "N-08-CD"])
+def test_trid_disclosure_is_refused_when_ar04_is_not_covered(api, notice):
+    prepare(api)
+    override(api, "AR-04", "not_covered")
+    refused = send(api, notice)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"]["code"] == "workflow"
+    assert "AR-04" in refused.json()["error"]["message"]
+    assert stored(api, notice) == 0
+    listed = api.get(f"{APP}/notices", OFFICER).json()["items"]
+    assert [item for item in listed if item["notice_id"] == notice] == []
+    # A notice that does not depend on the TRID coverage still goes out.
+    assert send(api, "N-03").status_code == 200
+
+
+def price(api) -> None:
+    """Record the facts that the Loan Estimate and the Closing Disclosure print."""
+    facts = api.post(
+        "/entities/credit_request/s01-cr-1/facts",
+        {"values": {"first_payment_date": "2027-05-01", "maturity_date": "2057-04-01"}, "source": "applicant_stated"},
+        OFFICER,
+    )
+    assert facts.status_code == 200, facts.text
+    terms = {"note_rate": "6.500", "rate_type": "fixed", "accrual_basis": "actual_365", "rate_set_date": "2027-03-01"}
+    priced = api.post("/credit-requests/s01-cr-1/pricing", {"terms": terms}, OFFICER)
+    assert priced.status_code == 200, priced.text
+
+
+@pytest.mark.spec("N-08", "AR-04")
+@pytest.mark.operation("notices.send")
+@pytest.mark.parametrize("notice", ["N-08-LE", "N-08-CD"])
+@pytest.mark.parametrize("outcome", ["covered", "indeterminate"])
+def test_trid_disclosure_goes_out_when_ar04_does_not_rule_it_out(api, notice, outcome):
+    price(api)
+    prepare(api)
+    if outcome == "indeterminate":
+        override(api, "AR-04", outcome)
+    items = api.get(f"{APP}/determinations", OFFICER).json()["items"]
+    (found,) = [item for item in items if item["rule_id"] == "AR-04"]
+    assert (found["override"] or found)["outcome"] == outcome
+    sent = send(api, notice)
+    assert sent.status_code == 200, sent.text
+
+
+@pytest.mark.spec("N-04", "AT-06", "AR-09")
+@pytest.mark.operation("notices.send")
+def test_fca_disclosure_is_refused_when_ar09_is_not_required(api):
+    prepare(api)
+    override(api, "AR-09", "not_required")
+    refused = send(api, "N-04")
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"]["code"] == "workflow"
+    assert "AR-09" in refused.json()["error"]["message"]
+    assert stored(api, "N-04") == 0
 
 
 @pytest.mark.operation("fees.charge")

@@ -1,13 +1,18 @@
 """Tests of the parameters: effective dates, versions, annual tables and dual approval (IC-7)."""
 
+import json
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
+from los.db.loader import load_seed
 from los.errors import ControlError
 from los.params import Params, load_parameters
 from tests.conftest import REFERENCE_DIR
+
+REPOSITORY_SEED_DIR = Path(__file__).resolve().parents[1] / "data" / "seed"
 
 pytestmark = pytest.mark.spec("IC-7")
 
@@ -24,6 +29,20 @@ def test_value_in_effect_on_a_date(params):
     assert isinstance(version, int)
     assert params.get("prompt_decision_notice_days", date(2025, 12, 31)) is None
     assert params.get("no_such_parameter", date(2027, 3, 1)) is None
+
+
+@pytest.mark.spec("N-01")
+def test_the_reference_data_has_the_institution_address(params):
+    value, _ = params.get("institution_address", date(2027, 3, 1))
+    assert value == "1204 S Duff Ave, Ames, IA 50010"
+
+
+def test_the_repository_seed_has_two_administrators(rt):
+    """One administrator can not approve a change of a parameter alone."""
+    load_seed(rt.conn, rt.catalog, rt.store, REPOSITORY_SEED_DIR)
+    rows = rt.conn.execute("SELECT user_id, roles FROM app_user ORDER BY user_id").fetchall()
+    administrators = [row["user_id"] for row in rows if "administrator" in json.loads(row["roles"])]
+    assert administrators == ["u-admin", "u-admin2"]
 
 
 def test_load_twice_adds_nothing(conn):

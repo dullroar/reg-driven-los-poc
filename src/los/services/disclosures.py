@@ -2,8 +2,7 @@
 
 Each function builds the data of its notice, sends the notice and so records the event that the deadline
 rows wait for. The notice text comes from `los.notices`; this module only joins the pieces. The notices
-N-01 and N-09 are sent by `los.services.decision` and `los.services.review`. N-02 is sent by the caller of
-`mark_incomplete`.
+N-01 and N-09 are sent by `los.services.decision` and `los.services.review`.
 
 Recipients: the designated recipient of the application gets the original. The other primary applicants get
 copies (N-R2). `recipients_of` gives the list, in that order.
@@ -32,6 +31,7 @@ from los.workflow.events import Event, record_event
 OBSERVED = "staff_observed"
 APPRAISAL_NOTICE_EVENT = "appraisal_notice_sent"
 APPRAISAL_COPY_EVENT = "appraisal_copy_delivered"
+INCOMPLETENESS_EVENT = "notice_of_incompleteness_sent"
 
 
 def _send(
@@ -69,6 +69,28 @@ def record_receipt_of_notice(
         raise FactError(f"The application '{application_id}' has no sent notice {notice_id} that waits for a receipt.")
     record_receipt(rt, row["communication_id"], received_at, basis, by=by)
     return str(row["communication_id"])
+
+
+# -- Regulation B: notice of incompleteness -----------------------------------------------------------
+
+
+@implements("N-02", "DL-09")
+def send_incompleteness_notice(
+    rt: Runtime, application_id: str, *, by: str, method: str, sent_at: datetime | None = None
+) -> list[str]:
+    """Send N-02. The send meets DL-09 and starts the cure period (DL-09a).
+
+    Retention counts from `notice_of_incompleteness_sent`, so the function records it too. The notice is written:
+    an oral delivery stops with `ControlError`, and so does an application that is not `incomplete`.
+    """
+    if method == "oral":
+        raise ControlError("N-02 requires written delivery.", spec_ids=("N-02",))
+    data = content.n02_data(rt, application_id, sent_at)
+    ids = _send(rt, application_id, "N-02", data, by=by, method=method, sent_at=sent_at)
+    record_event(
+        rt, application_id, INCOMPLETENESS_EVENT, by=by, occurred_at=sent_at, payload={"communication_ids": ids}
+    )
+    return ids
 
 
 # -- Regulation Z: Loan Estimate and Closing Disclosure -----------------------------------------------

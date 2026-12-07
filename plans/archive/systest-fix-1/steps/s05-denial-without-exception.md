@@ -1,6 +1,6 @@
 ---
 id: s05-denial-without-exception
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/workflow/decision.py
@@ -12,9 +12,9 @@ lane: decision
 gate: python3 scripts/dev.py test tests/workflow/test_decision.py tests/services/test_decision.py tests/api/test_decisions.py tests/acceptance && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:33:30Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Let a denial for an unmet standard go through without an exception
 
@@ -44,7 +44,23 @@ Cases HP-04 and EC-06: an underwriter records a standard that is not met (debt s
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. SYS-D05 is repaired.
+
+- Gate: `python3 scripts/dev.py test tests/workflow/test_decision.py tests/services/test_decision.py tests/api/test_decisions.py tests/acceptance && python3 scripts/dev.py check`. Result: pass (155 tests, then lint and 1844 tests). The two parts ran as two commands, after `python3 scripts/dev.py fmt`.
+- Before the repair, 7 of the new tests failed.
+
+Decisions:
+
+- CD-1 asks for an exception only when the decision offers credit: the new state is not `denied`. A reduced approval that the applicant asked for is an offer.
+- `decide` (service) does not add the exceptions on file to a denial. So the decider does not approve an exception when they deny, and needs no exception authority. The standard results are still recorded on the denial.
+- For each decision, the form of the standard results is checked. An exception that a direct caller of `record_decision` gives with a denial still needs an approver with authority.
+- IC-1, IC-2 and the adverse reasons still apply to a denial. The exposure for IC-1 did not change.
+- The old API test `test_a_standard_that_is_not_met_needs_an_exception` expected CD-1 for a denial. Specification 7.3 ("G-03 for a denial") does not support that. The test now uses a counteroffer.
+
+For the owner:
+
+- The CD-1 text in specification 3.11 says "A decision cannot be recorded with an unmet standard and no exception record". Section 7.3 limits CD-1 to an offer of credit. This step follows 7.3 and this step file. It wrote no issue file, because `docs/spec/issues/` is not in `touches`. The 3.11 text can say "an offer of credit" in a later revision.
+- The text of the operation `decisions.record` (`src/los/operations/decisions.py`, not in `touches`) says that 403 `control` occurs when "a standard has no exception (CD-1)". It does not say that this applies only to an offer.
 
 ## Resume notes
 

@@ -23,7 +23,7 @@ from los.rules import determinations
 from los.rules.engine import install_listener, run_rules
 from los.runtime import Runtime
 from los.services.daily import run_daily
-from los.services.facts import record_facts
+from los.services.facts import create_row, record_facts
 from los.workflow.events import TRID_ELEMENTS, Event, events_of, first_event, record_trid_element
 from los.workflow.tasks import tasks_of
 
@@ -109,6 +109,78 @@ def test_change_runs_ar03_trid_hpml_and_eir_again_and_raises_tasks(seeded_rt: Ru
     raised = [task for task in tasks_of(seeded_rt, APPLICATION) if task.task_id not in tasks_before]
     assert raised
     assert all(task.created_at == CHANGE_AFTER_DUE for task in raised)
+
+
+def _record_analysis(rt: Runtime, conclusion: str, reasons: str) -> None:
+    record_facts(
+        rt,
+        "credit_request",
+        CREDIT_REQUEST,
+        {"primary_purpose_analysis": {"conclusion": conclusion, "reasons": reasons, "analyst_user_id": OFFICER}},
+        by=OFFICER,
+        source="staff_observed",
+        change_reason="The loan officer records the primary purpose analysis.",
+    )
+
+
+def _set_amount(rt: Runtime, allocation_id: str, amount: str) -> None:
+    record_facts(
+        rt,
+        "purpose_allocation",
+        allocation_id,
+        {"amount": amount},
+        by=OFFICER,
+        source="applicant_stated",
+        change_reason="The applicant changed the use of the funds.",
+    )
+
+
+def _outcomes(rt: Runtime) -> tuple[str | None, str | None]:
+    return tuple(determinations.effective_outcome(rt.conn, rule_id, CREDIT_REQUEST) for rule_id in ("AR-01", "AR-03"))
+
+
+def test_an_analysis_on_file_does_not_hide_a_single_consumer_purpose(seeded_rt: Runtime) -> None:
+    _given(seeded_rt)
+    _record_analysis(seeded_rt, "agricultural", "The proceeds buy a farm.")
+
+    _make_consumer_primary(seeded_rt, CHANGE_AFTER_DUE)
+
+    assert _outcomes(seeded_rt) == ("consumer", "covered")
+
+
+def test_an_analysis_on_file_goes_stale_when_the_mixed_allocation_changes(seeded_rt: Runtime) -> None:
+    """The sequence of system test case EC-15 (finding SYS-D04)."""
+    _given(seeded_rt)
+    family = create_row(seeded_rt, "purpose_allocation", by=OFFICER, parents={"credit_request_id": CREDIT_REQUEST})
+    record_facts(
+        seeded_rt,
+        "purpose_allocation",
+        family,
+        {"use_of_proceeds": "family_living", "purpose_class": "personal_family_household", "amount": "50000.00"},
+        by=OFFICER,
+        source="applicant_stated",
+    )
+    _set_amount(seeded_rt, ALLOCATION, "70000.00")
+    run_rules(seeded_rt, APPLICATION, by=OFFICER)
+    assert _outcomes(seeded_rt)[0] == "indeterminate"
+    _record_analysis(seeded_rt, "agricultural", "Most of the proceeds are for the farm.")
+    assert _outcomes(seeded_rt) == ("agricultural", EXEMPT)
+    tasks_before = {task.task_id for task in tasks_of(seeded_rt, APPLICATION)}
+
+    _set_amount(seeded_rt, ALLOCATION, "30000.00")
+    _set_amount(seeded_rt, family, "90000.00")
+
+    determination = determinations.current(seeded_rt.conn, "AR-01", CREDIT_REQUEST)
+    assert determination is not None
+    assert determination.outcome == "indeterminate"
+    assert determination.missing_facts == (f"credit_request:{CREDIT_REQUEST}:primary_purpose_analysis",)
+    assert _outcomes(seeded_rt)[1] != EXEMPT
+    raised = [task for task in tasks_of(seeded_rt, APPLICATION) if task.task_id not in tasks_before]
+    assert [task for task in raised if task.ref == f"AR-01:{CREDIT_REQUEST}"]
+
+    _record_analysis(seeded_rt, "personal_family_household", "Most of the proceeds now pay family living costs.")
+
+    assert _outcomes(seeded_rt) == ("consumer", "covered")
 
 
 def test_dl01_from_original_ev03_is_missed(seeded_rt: Runtime) -> None:

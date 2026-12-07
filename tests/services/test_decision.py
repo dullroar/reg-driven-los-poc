@@ -9,7 +9,7 @@ import pytest
 from los.deadlines.engine import deadlines_of
 from los.errors import ControlError, FactError, WorkflowError
 from los.services import decision as service
-from los.services import review
+from los.services import review, underwriting
 from los.workflow.events import events_of
 from los.workflow.states import status_of
 
@@ -114,6 +114,45 @@ def test_decide_records_the_decision_and_moves_the_state(drt):
     decision_id = deny(drt)
     assert status_of(drt, APP) == "denied"
     assert drt.store.get("credit_decision", decision_id, "decision").value == "deny"
+
+
+def file_unmet_standard(rt, *, with_exception):
+    underwriting.record_standards(rt, APP, [{"standard": "dscr", "met": False}], by=REVIEWER)
+    if with_exception:
+        add_exception(rt)
+
+
+def add_exception(rt):
+    underwriting.add_exception(rt, APP, standard="dscr", compensating_factors="Large cash reserve.", by=REVIEWER)
+
+
+@pytest.mark.spec("G-03", "CD-1")
+def test_a_denial_does_not_need_an_exception_for_a_standard_on_file(drt):
+    file_unmet_standard(drt, with_exception=False)
+    decision_id = deny(drt)
+    assert status_of(drt, APP) == "denied"
+    results = drt.store.get("credit_decision", decision_id, "underwriting_standard_results").value
+    assert [(item["standard"], item["met"]) for item in results] == [("dscr", False)]
+
+
+@pytest.mark.spec("G-03", "CD-1")
+def test_a_denial_does_not_approve_an_exception_on_file(drt):
+    file_unmet_standard(drt, with_exception=True)
+    drt.conn.execute("UPDATE delegation SET can_approve_exceptions = 0")
+    decision_id = deny(drt)
+    assert drt.store.get("credit_decision", decision_id, "exceptions") is None
+
+
+@pytest.mark.spec("CD-1")
+def test_an_offer_needs_an_exception_for_a_standard_on_file(drt):
+    file_unmet_standard(drt, with_exception=False)
+    with pytest.raises(ControlError) as refused:
+        counteroffer(drt)
+    assert "CD-1" in refused.value.spec_ids
+    add_exception(drt)
+    decision_id = counteroffer(drt)
+    exceptions = drt.store.get("credit_decision", decision_id, "exceptions").value
+    assert [(item["standard"], item["approved_by"]) for item in exceptions] == [("dscr", APPROVER)]
 
 
 def test_an_adverse_notice_is_blocked_by_gate_g04_until_the_reasons_are_reviewed(drt):

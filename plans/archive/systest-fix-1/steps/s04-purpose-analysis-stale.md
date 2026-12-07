@@ -1,6 +1,6 @@
 ---
 id: s04-purpose-analysis-stale
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/rules/ar01_primary_purpose.py
@@ -11,9 +11,9 @@ lane: rules
 gate: python3 scripts/dev.py test tests/rules/test_ar01.py tests/acceptance/test_at_20.py && python3 scripts/check_issues.py && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:24:38Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Stop a purpose analysis from deciding AR-01 after the purpose allocations change
 
@@ -45,7 +45,19 @@ Case EC-15: a loan has 70,000 for machinery (agricultural) and 50,000 for family
 
 ## Record
 
-(none yet)
+2026-12-07. Gate: `python3 scripts/dev.py test tests/rules/test_ar01.py tests/acceptance/test_at_20.py && python3 scripts/check_issues.py && python3 scripts/dev.py check`. Result: pass (24 tests of the step; 66 issue files with 0 problems; 1814 tests in all). The new tests failed before the fix.
+
+Decisions:
+
+- An analysis decides AR-01 only when its fact version is newer than each `amount`, `purpose_class` and `use_of_proceeds` fact of the allocation rows. The rule compares fact version numbers, not clock times, so two records at the same time keep their order. The reader is in `ar01_primary_purpose.py`.
+- One purpose class with all the proceeds still needs no analysis. Exception: an old `consumer` analysis and an exempt class give `indeterminate`.
+- The analyst must change the text to record the same conclusion again, because an equal value makes no new fact version.
+- Issue `systest-s04-purpose-analysis-stale` (kind `gap`, status `deferred`) has these readings.
+
+Open points for the owner:
+
+- The AR-01 rule version stays `"1"`, although the logic changed. `tests/rules/test_determinations.py` expects `"1"`, and that file is not in `touches`. To raise the version, change that test at the same time.
+- A new allocation row does not start a run of the rules by itself (this was so before this step). The old analysis is found stale at the next run.
 
 ## Resume notes
 

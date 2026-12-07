@@ -24,7 +24,6 @@ Run each command from the root of the repository.
 python3 test-cases/run.py                                   # all cases on a new database
 python3 test-cases/run.py --only EC-13 EC-15                # some cases
 python3 test-cases/run.py --report test-cases/results/<date>-run.md
-python3 test-cases/run.py --no-env-fix                      # the product exactly as the seed loads it
 python3 test-cases/run.py --url http://127.0.0.1:8000       # a server that runs already (no new database)
 ```
 
@@ -58,20 +57,11 @@ Out of scope:
 
 ## Approach
 
-- **Black box.** The test calls the HTTP API only. It never reads the database and never imports the product. The one exception is the test environment fix ENV-1 below.
+- **Black box.** The test calls the HTTP API only. It never reads the database and never imports the product. The runner uses the database exactly as `los load` makes it.
 - **Oracle.** The expected result of each check comes from the specification (`docs/spec/`), its acceptance tests (AT-01 to AT-22) and the institution decisions (`docs/institution/decisions.md`). It does not come from what the code does.
 - **The clock.** Each case sets the demonstration clock (`clock.set`) to a known date. 2027-03-01 is a Monday.
 - **A check does not stop the case.** A failed check is recorded, and the case goes on. A failed step that the next steps need stops the case.
 - **Workarounds are visible.** When a case must go around a finding to test the steps after it, the case records the failed check first, then the workaround, with the finding ID in the text.
-
-## Test environment fix ENV-1
-
-A database loaded from the seed has two gaps that stop the denial path (finding SYS-D03):
-
-1. The reference data has no parameter `institution_address`. Notice N-01 needs it. The API can not add a new parameter.
-2. The seed has one administrator. A parameter change needs a second one (IC-7).
-
-So the runner writes two rows into the new database before it starts the server: the parameter `institution_address` and a second administrator `u-test-admin2`. This is the fix that `docs/spec/issues/h09-headless-scenario-notice-of-action-address.md` asks for. Case EC-11 still reports the gap. `--no-env-fix` runs without the fix.
 
 ## Test data
 
@@ -118,7 +108,7 @@ Do not add real personal data. The repository check `security.personal-data` sca
 | ID | Title | Spec | Expected result |
 | --- | --- | --- | --- |
 | HP-01 | Consumer rural home purchase, two applicants, to a booked loan | AR-01 to AR-19, DL-01, G-03, G-05, G-06, AT-01 | AR-01 consumer, AR-03 covered, AR-05 not HPML, AR-10 rural home. DL-01 due Thu 2027-03-04. Each gate clears with the act that its blocker names, including joint intent. The loan is booked. The snapshot holds the booked rate. The event log holds EV-01 to EV-18 in order. |
-| HP-02 | Agricultural operating loan to a family LLC with owner guarantors, to a booked loan | AT-06, AR-03, AR-09, DL-24, 006, 044 | Reg Z exempt, EIR required, no DL-01, no Loan Estimate can go out. G-05 needs N-04 and the signing authority of the LLC. The officer can record that each owner owns the LLC. The loan is booked. |
+| HP-02 | Agricultural operating loan to a family LLC with owner guarantors, to a booked loan | AT-06, AR-03, AR-09, DL-24, 006, 044 | Reg Z exempt, EIR required, no DL-01, no Loan Estimate can go out. G-05 needs N-04 and the signing authority of the LLC. The officer can record that each owner owns the LLC (`POST /parties/{party_id}/relationships`), and AR-14 then reads the owners. The loan is booked. |
 | HP-03 | Farm real estate purchase with the farmhouse | AT-07, AR-02, AR-07, DL-13 | AR-02 dwelling, AR-07 applies, N-03 due Thu 2027-03-04, monitoring information not requested. |
 | HP-04 | Denied loan: notice controls and a timely credit review | AT-16, AT-17, G-04, CD-1, section 7.3 | A denial for an unmet standard needs no exception. N-01 waits for a second user to confirm the reasons; the denier can not confirm them. A request on day 30 is timely. A meeting too soon is refused. Meeting notice due 2027-05-17, decision due 2027-07-01. |
 | HP-05 | HMDA register for 2027Q1 | AT-19, G-08 | A loan officer can not read the register. The register holds the HP-01 loan and not the agricultural loan. The HP-01 row is valid. A locked quarter can not be built again. |

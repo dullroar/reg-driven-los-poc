@@ -1,6 +1,6 @@
 ---
 id: s06-party-relationship-operation
-status: pending
+status: done
 depends_on: []
 touches:
   - src/los/operations/relationships.py
@@ -12,9 +12,9 @@ lane: api
 gate: python3 scripts/dev.py test tests/api/test_relationships.py tests/services/test_relationships.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:33:56Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Add an operation that records a relationship between two parties
 
@@ -47,7 +47,19 @@ evidence: ""
 
 ## Record
 
-(none yet)
+2026-12-07. SYS-D06 is repaired.
+
+Gate: `python3 scripts/dev.py test tests/api/test_relationships.py tests/services/test_relationships.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py check`. Result: passed (27 step tests; parity 0 problems; 1857 tests in the full check).
+
+Decisions that later steps need:
+
+- The operation is `parties.add_relationship`, `POST /api/v1/parties/{party_id}/relationships`, role `loan_officer`. The result is `{"ok": true, "relationship_id"}`.
+- The party of the path is `from_party_id` (for `owns`, the owner). `to_party_id` is in the body.
+- `values` must give `relationship_type`. The default `source` is `applicant_stated`.
+- An unknown party at either end gives 404. The same party at both ends gives 422.
+- The service runs the rules for each application of the two parties.
+- A later change of a fact uses `facts.record` with entity `party_relationship`.
+- A ratio is a fraction: send `"0.30"` for 30 percent. The API gives it back with four decimals (`"0.3000"`).
 
 ## Resume notes
 

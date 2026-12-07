@@ -2,8 +2,8 @@
 
 `run_rules` runs each rule for each subject of one application, in the order of `rule_order`. It stores
 a determination only when the result is different from the current one. A change of a fact calls
-`run_rules` again for each application that relied on the fact. The engine names no rule ID: it works
-with the rules that `RULES` holds.
+`run_rules` again for each application that relied on the fact. The engine runs the rules that `RULES`
+holds. A rule is pure, so the engine writes the derived facts that a result sets (`_FACT_WRITERS`).
 """
 
 from __future__ import annotations
@@ -15,10 +15,12 @@ import los.rules  # noqa: F401 - the import registers the rule modules in RULES
 from los.errors import FactError
 from los.facts import Fact
 from los.rules import determinations
+from los.rules.ar16_flood import DESIGNATED_LOAN, latest_determination_id
 from los.rules.base import INDETERMINATE, RULES, Result, RuleContext, evaluate
 from los.rules.sources import DatabaseSource
 from los.runtime import Runtime, on_startup
 from los.spec import implements
+from los.types import UNKNOWN
 from los.workflow.events import record_event
 from los.workflow.tasks import close_tasks, open_task
 
@@ -121,6 +123,56 @@ def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, 
         close_tasks(rt, application_id, TASK_KIND, ref)
 
 
+@implements("AR-16", "164")
+def _record_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
+    """Write `escrow_required` on the latest flood determination of the collateral of the link.
+
+    All the links of the collateral count. One designated loan that needs escrow gives `true`. Else one
+    `indeterminate` result gives `Unknown`, never `false`. Else the value is `false`.
+    """
+    links = _ids(
+        rt,
+        "SELECT id FROM collateral_link WHERE collateral_id ="
+        " (SELECT collateral_id FROM collateral_link WHERE id = ?) ORDER BY id",
+        collateral_link_id,
+    )
+    results = [found for link in links if (found := determinations.current(rt.conn, "AR-16", link))]
+    value: bool | str = False
+    if any(r.outcome == DESIGNATED_LOAN and r.details.get("escrow_required") is True for r in results):
+        value = True
+    elif any(r.outcome == INDETERMINATE for r in results):
+        value = UNKNOWN
+    forms = _ids(
+        rt,
+        "SELECT id FROM flood_determination WHERE collateral_id ="
+        " (SELECT collateral_id FROM collateral_link WHERE id = ?) ORDER BY id",
+        collateral_link_id,
+    )
+    on_file = {form: rt.store.get("flood_determination", form, "escrow_required") for form in forms}
+    dates = [(form, rt.store.get("flood_determination", form, "determination_date")) for form in forms]
+    latest = latest_determination_id([(form, fact.value if fact else None) for form, fact in dates])
+    for form, old in on_file.items():
+        # When the answer is open, no older form may keep a decided value.
+        if form != latest and not (value == UNKNOWN and old is not None):
+            continue
+        if old is not None and old.value == value:
+            continue
+        rt.store.set(
+            "flood_determination",
+            form,
+            "escrow_required",
+            value,
+            source="system_derived",
+            verification_status="derived",
+            collected_by=by,
+            change_reason="The AR-16 result changed.",
+        )
+
+
+# Rule ID -> the function that writes the derived facts of a new determination: (runtime, subject ID, user).
+_FACT_WRITERS = {"AR-16": _record_flood_escrow}
+
+
 def run_rules(rt: Runtime, application_id: str, *, by: str = "system") -> list[Change]:
     """Run each rule for each subject of the application and store the results that changed.
 
@@ -141,6 +193,11 @@ def run_rules(rt: Runtime, application_id: str, *, by: str = "system") -> list[C
             determinations.store(rt.conn, rule_id, subject_id, result, ctx, rt.clock)
             changes.append((rule_id, subject_id, old.outcome if old else None, result.outcome))
             _sync_task(rt, application_id, rule_id, subject_id, result)
+    # After all the rules, so that a writer sees the new result of each subject. Before the event, so that
+    # a listener of the event reads the new facts.
+    for rule_id, subject_id, _old, _new in changes:
+        if rule_id in _FACT_WRITERS:
+            _FACT_WRITERS[rule_id](rt, subject_id, by)
     if changes:
         record_event(
             rt,

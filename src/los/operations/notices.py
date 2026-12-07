@@ -16,10 +16,10 @@ from zoneinfo import ZoneInfo
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.conditions import PREDICATES, condition_state
 from los.deadlines.engine import deadlines_of, load_rules
-from los.errors import ControlError, FactError
+from los.errors import ControlError, FactError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
-from los.notices.send import load_notices, territory_recipients
+from los.notices.send import check_applies, load_notices, territory_recipients
 from los.notices.send import record_receipt as record_communication_receipt
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.rules.determinations import current, effective_outcome
@@ -27,6 +27,7 @@ from los.runtime import Runtime
 from los.services import decision as decision_service
 from los.services import disclosures
 from los.workflow.gates import check
+from los.workflow.states import status_of
 
 Data = Callable[[Runtime, str], dict[str, Any]]
 Send = Callable[..., list[str]]
@@ -67,6 +68,7 @@ def _n01_send(rt: Runtime, application_id: str, *, by: str, method: str) -> list
 
 NOTICES: dict[str, NoticeKind] = {
     "N-01": NoticeKind(_n01_data, _n01_send, ("EV-10", "EV-11")),
+    "N-02": NoticeKind(content.n02_data, disclosures.send_incompleteness_notice, ("notice_sent:N-02",)),
     "N-03": NoticeKind(
         lambda rt, app: appraisal_notice_data(rt), disclosures.send_appraisal_rights_notice, ("appraisal_notice_sent",)
     ),
@@ -116,10 +118,22 @@ def applicable_notices(call: Call) -> dict:
     open_rows = [row for row in deadlines_of(rt, application_id, "open") if row.cls == "M"]
     items: list[dict[str, Any]] = []
     for notice_id, kind in NOTICES.items():
+        try:
+            check_applies(rt, application_id, notice_id)
+        except WorkflowError:
+            continue  # a deadline row can stay open until the engine runs again
         sent = rt.conn.execute(  # read model
             "SELECT COUNT(*) AS n FROM communication WHERE application_id = ? AND template_id = ?",
             (application_id, notice_id),
         ).fetchone()["n"]
+        if notice_id == "N-02":
+            # DL-09 stops on several events, so the loop below does not find it.
+            if status_of(rt, application_id) == "incomplete":
+                for row in open_rows:
+                    if row.deadline_rule_id == "DL-09":
+                        due = row.due_at.isoformat() if row.due_at else None
+                        items.append(_item(notice_id, notices, "DL-09", due, row.status, sent))
+            continue
         if notice_id == "N-11":
             territory = current(rt.conn, "AR-12", application_id)
             if (
@@ -193,7 +207,9 @@ def send_notice(call: Call) -> dict:
     Select the designated recipient for other notices. `valuation_id` is allowed for N-03
     only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
     consent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does
-    not send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known."""
+    not send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.
+    409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.
+    A missing or `indeterminate` determination does not stop the send."""
     application_id = _application(call)
     notice_id, kind = _kind(call)
     body = call.body
@@ -210,6 +226,8 @@ def send_notice(call: Call) -> dict:
     valuation_id = body.get("valuation_id")
     if valuation_id and notice_id != "N-03":
         raise BadRequest("valuation_id is for N-03 only", {"valuation_id": "not allowed for this notice"})
+    # Before the data of the notice is built: a loan that is exempt often has no data for the notice.
+    check_applies(call.rt, application_id, notice_id)
     by = call.user["user_id"]
     ids = kind.send(call.rt, application_id, by=by, method=body["method"])
     if valuation_id:

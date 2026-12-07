@@ -275,6 +275,31 @@ def test_n07_goes_out_only_when_escrow_is_required(app_rt):
         content.n07_data(app_rt, APP)
 
 
+@pytest.mark.spec("N-07", "AR-16")
+def test_n07_reads_the_latest_flood_determination(app_rt):
+    put(app_rt, "flood_determination", "FD1", "determination_date", date(2027, 1, 5))
+    key(app_rt, "flood_determination", "FD2", collateral_id="COL1")
+    put(app_rt, "flood_determination", "FD2", "determination_date", date(2027, 2, 5))
+    with pytest.raises(FactError):  # the new form has no result yet
+        content.n07_data(app_rt, APP)
+    put(app_rt, "flood_determination", "FD2", "escrow_required", False)
+    with pytest.raises(ControlError):
+        content.n07_data(app_rt, APP)
+    put(app_rt, "flood_determination", "FD2", "escrow_required", True)
+    assert "100 Example Road" in content.n07_data(app_rt, APP)["property"]
+
+
+@pytest.mark.spec("N-07")
+def test_n07_names_each_property_that_needs_the_escrow(app_rt):
+    key(app_rt, "collateral", "COL2")
+    put(app_rt, "collateral", "COL2", "address", {"line": "200 Example Road"})
+    key(app_rt, "collateral_link", "CL2", credit_request_id=CR, collateral_id="COL2")
+    key(app_rt, "flood_determination", "FD2", collateral_id="COL2")
+    put(app_rt, "flood_determination", "FD2", "escrow_required", True)
+    found = content.n07_data(app_rt, APP)["property"]
+    assert "100 Example Road" in found and "200 Example Road" in found
+
+
 # -- N-08 --------------------------------------------------------------------------------------------
 
 

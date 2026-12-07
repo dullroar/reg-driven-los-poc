@@ -20,9 +20,10 @@ import pytest
 
 import los.workflow.gates.g05_g07  # noqa: F401  (registers the gates G-05 to G-07)
 from los.db.connection import transaction
+from los.deadlines.conditions import condition_state
 from los.rules import determinations
-from los.rules.engine import run_rules
-from los.services.disclosures import record_flood_notice_receipt, send_flood_notice
+from los.rules.engine import install_listener, run_rules
+from los.services.disclosures import record_flood_notice_receipt, send_flood_escrow_notice, send_flood_notice
 from los.services.facts import create_row, record_facts
 from los.workflow.events import record_event
 from los.workflow.gates import check
@@ -57,8 +58,8 @@ def _lesser(rt) -> Decimal:
     return min(LOAN_AMOUNT, _nfip_maximum(rt))
 
 
-def _record_policy(rt) -> None:
-    """Put the flood policy on file and record the event that meets DL-28."""
+def _record_policy(rt, coverage: Decimal | None = None) -> None:
+    """Put the flood policy on file and record the event that meets DL-28. The default amount is the required one."""
     with transaction(rt.conn):
         policy_id = create_row(rt, "insurance_policy", by="u-closer", parents={"collateral_id": COLLATERAL_ID})
         record_facts(
@@ -68,8 +69,9 @@ def _record_policy(rt) -> None:
             {
                 "policy_kind": "nfip",
                 "coverage_type": "flood",
-                "building_coverage": _lesser(rt),
+                "building_coverage": _lesser(rt) if coverage is None else coverage,
                 "effective_date": LOAN_DATE,
+                "expiry_date": date(2028, 3, 1),
             },
             by="u-closer",
             source="document",
@@ -88,6 +90,70 @@ def _flood_blockers(rt) -> tuple[bool, set[str]]:
     """Run G-05. Return whether it passed and the codes of the flood blockers (DL-27, DL-28)."""
     result = check(rt, "G-05", APPLICATION_ID)
     return result.passed, {b.code for b in result.blockers if b.spec_id in FLOOD_CONDITIONS}
+
+
+def _escrow_fact(rt):
+    found = rt.store.get("flood_determination", FLOOD_DETERMINATION_ID, "escrow_required")
+    return None if found is None else found.value
+
+
+def _dl29(rt) -> str:
+    return condition_state(rt, APPLICATION_ID, "DL-29")
+
+
+@pytest.mark.spec("AR-16", "164")
+def test_the_rule_run_records_the_escrow_result_once(seeded_rt) -> None:
+    _run_ar16(seeded_rt)
+    _run_ar16(seeded_rt)
+    history = seeded_rt.store.history("flood_determination", FLOOD_DETERMINATION_ID, "escrow_required")
+    assert [(f.value, f.source, f.verification_status) for f in history] == [(True, "system_derived", "derived")]
+
+
+@pytest.mark.spec("N-07", "DL-29")
+def test_n07_goes_out_and_meets_dl29(seeded_rt) -> None:
+    _run_ar16(seeded_rt)
+    assert _dl29(seeded_rt) != "met"
+    # The seed has no address and the notice prints the property from the state and county.
+    send_flood_escrow_notice(
+        seeded_rt, APPLICATION_ID, by="u-officer", method="us_mail", credit_request_id=CREDIT_REQUEST_ID
+    )
+    assert _dl29(seeded_rt) == "met"
+    assert "DL-29_NOT_MET" not in {b.code for b in check(seeded_rt, "G-05", APPLICATION_ID).blockers}
+
+
+@pytest.mark.spec("AR-16", "164")
+def test_an_escrow_exception_records_false(seeded_rt) -> None:
+    _run_ar16(seeded_rt)
+    install_listener(seeded_rt)
+    seeded_rt.store.set(
+        "purpose_allocation",
+        "s06-pa-1",
+        "purpose_class",
+        "agricultural",
+        source="document",
+        collected_by="u-officer",
+        change_reason="corrected",
+    )
+    _run_ar16(seeded_rt)
+    assert determinations.effective_outcome(seeded_rt.conn, "AR-16", LINK_ID) == "designated_loan"
+    assert _escrow_fact(seeded_rt) is False
+
+
+@pytest.mark.parametrize(("in_sfha", "expected"), [("N", False), ("Unknown", "Unknown")])
+@pytest.mark.spec("AR-16", "DT-1")
+def test_the_fact_follows_a_changed_result(seeded_rt, in_sfha: str, expected) -> None:
+    _run_ar16(seeded_rt)
+    seeded_rt.store.set(
+        "flood_determination",
+        FLOOD_DETERMINATION_ID,
+        "in_sfha",
+        in_sfha,
+        source="document",
+        collected_by="u-officer",
+        change_reason="new map",
+    )
+    _run_ar16(seeded_rt)
+    assert _escrow_fact(seeded_rt) == expected
 
 
 def test_given_facts_are_on_file(seeded_rt) -> None:
@@ -133,3 +199,17 @@ def test_g05_blocked_until_policy_and_n06_receipt(seeded_rt, policy: bool, recei
     assert codes == expected
     if expected:
         assert passed is False
+
+
+@pytest.mark.parametrize(
+    ("coverage", "short"),
+    [(Decimal("150000.00"), True), (None, False)],
+    ids=["under_insured", "required_amount"],
+)
+@pytest.mark.spec("AT-15", "AR-16", "G-05")
+def test_g05_compares_the_policy_amount_with_the_required_coverage(seeded_rt, coverage, short: bool) -> None:
+    _run_ar16(seeded_rt)
+    _record_policy(seeded_rt, coverage)
+    assert condition_state(seeded_rt, APPLICATION_ID, "DL-28") == "met"
+    codes = {b.code for b in check(seeded_rt, "G-05", APPLICATION_ID).blockers}
+    assert ("G05_FLOOD_COVERAGE_SHORT" in codes) is short

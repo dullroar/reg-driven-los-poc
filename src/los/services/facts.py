@@ -24,6 +24,7 @@ from los.workflow.events import TRID_ELEMENT_EVENT, events_of, record_trid_eleme
 DEFAULT_VERIFICATION = "stated"
 WORKFLOW_ACTION_FACTS = frozenset({"action_taken", "action_taken_date"})
 APPLICANT_ROLES = {"applicant", "co_applicant", "borrower", "co_borrower"}
+PAST_DATES = frozenset({("party", "date_of_birth")})  # (entity, attribute) with a date that is not after today
 
 # (entity, attribute) -> TRID element (Regulation Z 1026.2(a)(3)(ii)). An income figure comes from several attributes.
 TRID_SOURCES: dict[tuple[str, str], str] = {
@@ -150,6 +151,7 @@ def record_facts(
                 )
             except FactError as error:
                 raise FactError(error.message, field=f"{entity}.{attribute}", spec_ids=error.spec_ids) from error
+            _check_not_in_future(rt, fact)
             facts.append(fact)
         if entity == "income_line" and {"agricultural", "amount", "ownership_share_pct"}.intersection(values):
             _derive_farm_income(rt, entity_id, by)
@@ -162,6 +164,15 @@ def record_facts(
         if entity == "application_party" and values.get("role") in APPLICANT_ROLES:
             _record_known_applicant_elements(rt, entity_id, by)
     return facts
+
+
+def _check_not_in_future(rt: Runtime, fact: Fact) -> None:
+    """Refuse a date of birth after the date of the clock. The transaction of the caller removes the fact."""
+    if (fact.entity, fact.attribute) not in PAST_DATES or not isinstance(fact.value, date):
+        return
+    if fact.value > rt.clock.today():
+        field = f"{fact.entity}.{fact.attribute}"
+        raise FactError(f"{field}: the date cannot be in the future.", field=field)
 
 
 @implements("AR-14")

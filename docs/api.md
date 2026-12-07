@@ -77,6 +77,12 @@ The API refuses a number with a fraction at any depth, with the error `bad_reque
 
 An error body is `{"error": {"code": ..., "message": ..., ...}}`. A program fault is not caught: it is a 500.
 
+### A change of a fact needs a reason
+
+`facts.record` keeps the history of each fact. To change a fact that has a value, give `change_reason` in the body. Without it, the operation refuses the call with the status 422 and the code `invalid_fact`. Then it stores no value of that call.
+
+A first value needs no reason. A value that is equal to the current value changes nothing and needs no reason.
+
 ### One real answer: a blocked gate
 
 This call tries to charge a fee on an application for which the rule AR-04 has not run. Gate G-01 blocks it. The call was run on the seed scenario `s01-rural-home`.
@@ -189,6 +195,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `parameters.history` | GET | `/api/v1/parameters/{name}` | any user |  | List each version of one parameter |
 | `parameters.list` | GET | `/api/v1/parameters` | any user |  | List each parameter with the value in force today |
 | `parameters.propose` | POST | `/api/v1/parameters/{name}/changes` | administrator | `new_value`: Text, `effective_from`: Date | Propose a new value of a parameter (a second administrator must approve it) |
+| `parties.add_relationship` | POST | `/api/v1/parties/{party_id}/relationships` | loan_officer | `to_party_id`: Id, `values`: Object, `source`: Code? | Record a relationship from one party to another party |
 | `parties.search` | GET | `/api/v1/parties` | any user |  | Find parties by a part of the legal name |
 | `reports.board` | GET | `/api/v1/reports/board` | any user |  | Report to the board: overrides, exceptions, controls |
 | `reports.lineage` | GET | `/api/v1/lineage/{determination_id}` | any user |  | Trace a determination back to its facts, sources and documents |

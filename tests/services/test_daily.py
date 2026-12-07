@@ -108,6 +108,17 @@ def test_an_application_that_supplied_its_items_is_not_closed(rt):
     assert status_of(rt, app) == "received"
 
 
+@pytest.mark.spec("DL-09a")
+def test_an_old_cure_period_does_not_close_a_new_incompleteness(rt):
+    app = application(rt)
+    intake.mark_incomplete(rt, app, ["Tax return"], by=USER)
+    record_event(rt, app, "notice_of_incompleteness_sent", by=USER)
+    intake.items_supplied(rt, app, by=USER)
+    intake.mark_incomplete(rt, app, ["Balance sheet"], by=USER)  # no notice for this time yet
+    assert run_daily(rt, date(2027, 6, 1)).closed_incomplete == []
+    assert status_of(rt, app) == "incomplete"
+
+
 @pytest.mark.spec("DL-10")
 def test_a_counteroffer_expires_after_its_date_and_the_application_is_denied(rt):
     app = application(rt)

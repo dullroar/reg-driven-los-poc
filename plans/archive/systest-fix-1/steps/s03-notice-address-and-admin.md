@@ -1,6 +1,6 @@
 ---
 id: s03-notice-address-and-admin
-status: pending
+status: done
 depends_on: []
 touches:
   - data/reference/parameters/systest-s03-notice-address.csv
@@ -12,9 +12,9 @@ lane: data
 gate: python3 scripts/dev.py test tests/api/test_headless_scenario.py tests/test_params.py && python3 scripts/check_issues.py --closed && python3 scripts/dev.py check
 agent: claude
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T16:25:43Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give the reference data the institution address and the seed a second administrator
 
@@ -49,7 +49,26 @@ On a database loaded from the repository, no notice of action (N-01) can be sent
 
 ## Record
 
-(none yet)
+Date: 2026-12-07.
+
+Command: the `gate` command of this step. Result: pass. `python3 scripts/dev.py check` ran 1806 tests, all passed.
+
+Test first: before the data change, 3 new or changed tests failed (N-01 answered 403, no `institution_address`, one administrator).
+
+**Difference from the step text (the operator must check it):** the parameter row is effective from `2025-01-01`, not `2026-01-01`.
+
+- The parameter table is unique on the name and `effective_from`.
+- Older tests insert their own `institution_address` row with the date `2026-01-01`. Examples: `tests/services/test_decision.py`, `tests/notices/test_n01_n03.py`, `tests/api/test_decisions.py`.
+- With `2026-01-01`, the full check gave 13 failed tests and 36 errors. Those tests are not in `touches`.
+- With `2025-01-01`, the value is in effect on all dates of the demonstration. A test row of `2026-01-01` still takes precedence.
+- To use `2026-01-01`, a step must first remove those inserts from the tests.
+
+Decisions that later steps need:
+
+- The second administrator is `u-admin2`. `tests/fixtures/seed/` did not change. Some tests insert their own `u-admin2` into that fixture.
+- `tests/api/test_headless_scenario.py` now replaces the `db_path` fixture. It loads `data/seed/`.
+- For `v01-system-retest`: ENV-1 in `test-cases/run.py` is not necessary now. It was not run or changed in this step.
+- G-04 does not check `institution_address` (issue `c20-spec-revision-1-institution-address-parameter`). This step did not change that.
 
 ## Resume notes
 

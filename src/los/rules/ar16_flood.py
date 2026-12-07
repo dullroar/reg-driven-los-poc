@@ -28,6 +28,7 @@ determination; the loan amount, `term_months` and `home_equity_line` of the cred
 limit of the year of `ctx.as_of`.
 """
 
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -84,6 +85,20 @@ def _latest_determination(ctx: RuleContext, collateral_id: str) -> str | None:
         if latest_date is None or day >= latest_date:
             latest_id, latest_date = determination_id, day
     return latest_id
+
+
+def latest_determination_id(dated: list[tuple[str, Any]]) -> str | None:
+    """Return the ID with the latest date from `(ID, determination date)` pairs in ID order, or None.
+
+    The engine and the notices use this to find the form that holds the results of the rule. It never stops for a
+    date that is not known: such a form counts as the earliest. On a tie, the later pair wins.
+    """
+    if not dated:
+        return None
+    ranked = [
+        (isinstance(day, date), day if isinstance(day, date) else date.min, i) for i, (_, day) in enumerate(dated)
+    ]
+    return dated[max(ranked)[2]][0]
 
 
 def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:

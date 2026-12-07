@@ -32,41 +32,12 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-TEST_ADMIN = "u-test-admin2"
-
-
-def apply_env_fix(db: Path):
-    """Test environment fix ENV-1. These are the only writes that the system test makes outside the API.
-
-    1. The reference data has no parameter `institution_address`, and the API can not add a new parameter. Notice
-       N-01 reads it, so no notice of action can be sent (issue h09; finding SYS-D03 in the results).
-    2. The seed has one administrator, so no parameter change can be approved (IC-7). Add a second one.
-
-    Case EC-11 still reports both gaps. Run with --no-env-fix to see the product as the seed loads it.
-    """
-    import sqlite3
-
-    with sqlite3.connect(db) as conn:
-        conn.execute(
-            "INSERT OR IGNORE INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
-            (TEST_ADMIN, "Test Administrator Two", '["administrator"]'),
-        )
-        conn.execute(
-            "INSERT OR IGNORE INTO parameter (parameter, scope, value, type, effective_from, mark, source, approved_by,"
-            " approved_at) VALUES ('institution_address', 'institution', ?, 'Text', '2026-01-01', 'P',"
-            " 'system test ENV-1', 'u-admin', '2026-12-01T00:00:00-06:00')",
-            ("1204 S Duff Ave, Ames, IA 50010",),
-        )
-
-
-def start_server(db: Path, env_fix: bool = True) -> tuple[subprocess.Popen, str]:
+def start_server(db: Path) -> tuple[subprocess.Popen, str]:
     if db.exists():
         db.unlink()
     dev = [sys.executable, str(ROOT / "scripts" / "dev.py"), "los"]
     subprocess.run([*dev, "init-db", "--db", str(db)], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     subprocess.run([*dev, "load", "--db", str(db)], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-    if env_fix:
-        apply_env_fix(db)
     port = free_port()
     log = open(db.with_suffix(".server.log"), "w")  # noqa: SIM115 - the server keeps it open
     proc = subprocess.Popen([*dev, "serve-api", "--db", str(db), "--port", str(port)], cwd=ROOT, stdout=log, stderr=log)
@@ -126,12 +97,11 @@ def main() -> int:
     parser.add_argument("--db", default=str(ROOT / "var" / "system-test.sqlite3"))
     parser.add_argument("--only", nargs="*", default=[])
     parser.add_argument("--report", help="write the result record as Markdown to this file")
-    parser.add_argument("--no-env-fix", action="store_true", help="do not add the second administrator (ENV-1)")
     args = parser.parse_args()
     proc = None
     url = args.url
     if not url:
-        proc, url = start_server(Path(args.db), env_fix=not args.no_env_fix)
+        proc, url = start_server(Path(args.db))
     try:
         api = Api(url)
         api.wait_ready()
