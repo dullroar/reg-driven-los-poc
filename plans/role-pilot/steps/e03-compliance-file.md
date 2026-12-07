@@ -1,6 +1,6 @@
 ---
 id: e03-compliance-file
-status: pending
+status: done
 depends_on: [e01-regime-status, t03-screen-helpers]
 touches:
   - src/los/reports/compliance_file.py
@@ -18,9 +18,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/reports tests/api tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T22:06:35Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Show the compliance file of one application: each regime with its proof
 
@@ -61,7 +61,28 @@ Most regimes have no report that the lender sends to a regulator. The regulator 
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. Gate: `python3 scripts/dev.py test tests/reports tests/api tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`. Result: passed (538 tests, 0 parity problems, lint clean, 2228 tests in all).
+
+What later steps need:
+
+- Page: `/applications/{application_id}/compliance-file`. Operation: `compliance_file.get` (`GET /applications/{application_id}/compliance-file`).
+- No screen links to the page yet. Step `k01-walk-findings` or the owner adds a link on the dashboard reasons and on the application page.
+- The operation names no `roles`, as `regimes.status` does. Each staff role and the examiner can call it. The registry refuses a user who is only an appraiser. Thus `tests/api/operation_roles.d/` has no file for this step. The step added no table and no column.
+- `tests/reports/test_compliance_file.py` has two builders that other tests can use: `book_a_home_loan(path)` and `deny_a_loan(path)`.
+
+Decisions:
+
+- The specification does not say which regime a sent notice belongs to. `NOTICE_REGIMES` in `src/los/reports/compliance_file.py` gives the reading. A notice can show under more than one regime. A notice with no regime shows under "Other sent notices".
+- A decision with no `decision_basis` shows as "Decision by a person". The report reads `decision_basis` and `credit_narrative`, so step `d04-scorecard` needs no change here. No test covers a scored decision or a narrative.
+- A denial does not copy the exceptions to the decision. The page shows the exceptions of the underwriting record.
+- The page changes some words of rule texts (`_plain` in the route): codes, IDs, amounts and the verb "request". The operation gives the stored texts.
+- The print styles have a test of the style sheet only. Nobody printed the page or opened it in a browser.
+
+Open points for step `k01-walk-findings`:
+
+- `names.resolve` gives a long name with a review mark in square brackets for AR-14.
+- Some outcomes show as words of their code, for example "Regime a".
+- The head shows "Not recorded" for the application number until step `c04-application-number` is done.
 
 ## Resume notes
 
