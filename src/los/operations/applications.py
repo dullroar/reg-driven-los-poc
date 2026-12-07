@@ -125,15 +125,18 @@ def _provenance(body: Mapping[str, Any]) -> dict[str, Any]:
 
 @operation("applications.list", "GET", "/applications", summary="List the applications with status and next deadline")
 def list_applications(call: Call) -> dict:
-    """Result: `{"items": [{"application_id", "status", "channel", "received_at", "principal_applicant" (legal name
-    or null), "requested_amount" (text, the sum of the credit requests, or null), "next_deadline": {"due_at",
+    """Result: `{"items": [{"application_id", "application_number", "status", "channel", "received_at",
+    "principal_applicant" (legal name or null), "requested_amount" (text, the sum of the credit requests, or
+    null), "next_deadline": {"due_at",
     "deadline_rule_id"} or null, "open_tasks" (count), "assigned_officer_user_id", "assigned_officer_name",
     "assigned_csr_user_id", "assigned_csr_name" (each null when no user is set)}]}`, sorted by `application_id`.
     Query, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)
     keeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the
-    applications with no final status; `false` keeps all. 400 for another value of `open`."""
+    applications with no final status; `false` keeps all. 400 for another value of `open`. `number` keeps the
+    application with that whole application number, with no case."""
     rt = call.rt
     wanted = call.query.get("status")
+    number = call.query.get("number", "").strip().upper()
     assigned_to = call.query.get("assigned_to")
     if assigned_to == "me":
         assigned_to = call.user["user_id"]
@@ -149,6 +152,8 @@ def list_applications(call: Call) -> dict:
         if (wanted and status != wanted) or (open_text == "true" and is_terminal(status)):
             continue
         facts = current_values(call, "application", application_id)
+        if number and facts.get(intake.NUMBER) != number:
+            continue
         officer, csr = (facts.get(name) for name in intake.ASSIGNMENT_ROLES)
         if assigned_to and assigned_to not in (officer, csr):
             continue
@@ -178,6 +183,7 @@ def list_applications(call: Call) -> dict:
         items.append(
             {
                 "application_id": application_id,
+                "application_number": facts.get(intake.NUMBER),
                 "status": status,
                 "channel": facts.get("channel"),
                 "received_at": facts.get("received_at"),
@@ -198,7 +204,8 @@ def list_applications(call: Call) -> dict:
 
 @operation("applications.get", "GET", "/applications/{application_id}", summary="Get the overview of one application")
 def get_application(call: Call) -> dict:
-    """Result: `{"application_id", "status", "channel", "received_at", "allowed_transitions": [status],
+    """Result: `{"application_id", "application_number", "status", "channel", "received_at",
+    "allowed_transitions": [status],
     "parties": [{"application_party_id", "party_id", "legal_name", "party_kind", "role", "liability",
     "signs_note"}], "credit_requests": [{"credit_request_id", <the facts of the request>, "purposes":
     [{"purpose_allocation_id", "use_of_proceeds", "amount", "purpose_class"}], "collateral": [{"collateral_id",
@@ -270,6 +277,7 @@ def get_application(call: Call) -> dict:
     ]
     return {
         "application_id": application_id,
+        "application_number": facts.get(intake.NUMBER),
         "status": status,
         "channel": facts.get("channel"),
         "received_at": facts.get("received_at"),

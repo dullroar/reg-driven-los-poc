@@ -43,6 +43,13 @@ def test_application_has_the_two_assigned_users(catalog):
         assert attribute.label and attribute.help
 
 
+@pytest.mark.spec("001")
+def test_application_number_is_a_derived_attribute(catalog):
+    attribute = catalog.attribute("application", "application_number")
+    assert (attribute.type, attribute.obligation_class, attribute.spec_ids) == ("Text", "D", ("001",))
+    assert attribute.label and attribute.help
+
+
 @pytest.mark.spec("DL-R3")
 def test_preprinted_waiver_is_a_catalog_code(catalog):
     assert catalog.has_code("document.document_type", "preprinted_waiver_form")

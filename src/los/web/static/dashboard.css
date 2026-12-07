@@ -1,0 +1,18 @@
+/* The compliance dashboard. The page uses the full width: the table has 13 regimes. */
+main:has(.dashboard) { max-width: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 1.25rem; list-style: none; margin: 0 0 .75rem; padding: 0; }
+.switch { display: flex; gap: .5rem; margin-bottom: .75rem; }
+.switch a { border: 1px solid var(--line); border-radius: 4px; padding: .25rem .75rem; text-decoration: none; }
+.switch a[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.dashboard-frame { overflow-x: auto; }
+table.dashboard { font-size: .82rem; }
+.dashboard th, .dashboard td { padding: .3rem .25rem; vertical-align: middle; }
+.dashboard thead th { vertical-align: bottom; }
+.dashboard th.regime, .dashboard td.regime { text-align: center; }
+.dashboard th.regime { font-size: .72rem; }
+.dashboard tbody th { border-bottom-width: 1px; font-weight: normal; white-space: nowrap; }
+/* A cell shows the shape only. Its text stays in the page, and a screen reader reads it. */
+.dashboard td .mark { font-size: 0; gap: 0; }
+.reason-group { scroll-margin-top: 1rem; }
+.reason-group:target { border-left: 4px solid var(--accent); padding-left: .75rem; }
+.reasons .rule, .reasons .citation { display: inline-block; margin-left: .35rem; }
