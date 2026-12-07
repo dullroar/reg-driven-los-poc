@@ -8,6 +8,7 @@ touches:
   - src/los/web/static/vendor/swagger-ui
   - plans/role-pilot/reference/hmda-lar-fields.md
   - plans/role-pilot/records/setup.md
+  - .secret-guard-allow
 lane: none
 gate: python3 scripts/dev.py run -- python -c "import playwright" && test -s src/los/web/static/vendor/swagger-ui/swagger-ui-bundle.js && test -s src/los/web/static/vendor/swagger-ui/swagger-ui.css && test -s plans/role-pilot/reference/hmda-lar-fields.md && grep -q "^done-on:.20" plans/role-pilot/records/setup.md
 agent: operator

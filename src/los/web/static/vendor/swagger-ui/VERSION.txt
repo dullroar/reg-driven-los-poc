@@ -1,0 +1,6 @@
+swagger-ui-dist 5.36.0 (license Apache-2.0)
+Source: https://registry.npmjs.org/swagger-ui-dist/-/swagger-ui-dist-5.36.0.tgz
+Project: https://github.com/swagger-api/swagger-ui
+Integrity (sha512, from the npm registry, checked at download): Lt6/Kb0gXmLdiabLhvso4VdJP9V7qJWB0zh0gzeXUV3+CMOTzMmvpJRSXN7EAjfwixwmoi9ezDbLHiexC7lA9A==
+Files copied from the package without change: swagger-ui-bundle.js, swagger-ui-bundle.js.LICENSE.txt, swagger-ui.css, LICENSE, NOTICE.
+Note for the page that loads it: set `validatorUrl: null`, else Swagger UI sends the description to validator.swagger.io.
