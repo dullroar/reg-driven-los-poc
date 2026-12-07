@@ -73,17 +73,19 @@ Read `plans/role-pilot/reference/findings.md`, row F-24. The OpenAPI document li
 
 ## Record
 
-2026-12-07. The work of the step is complete. The gate does not pass: see "Resume notes".
+2026-12-07. The work of the step is complete. The gate passes.
 
 | Part of the gate | Result |
 | --- | --- |
-| `dev.py test tests/api tests/tools tests/web` | pass |
+| `dev.py test tests/api tests/tools tests/web` | pass (811 tests) |
 | `gen_api_docs.py --check` | pass |
 | `test -s memory/api-documents-stay-current.md` | pass |
 | `check_api_parity.py --docs` | pass (0 problems) |
-| `check_docs.py reader` | **fail** (3 problems that this step did not make) |
+| `check_docs.py reader` | pass (0 problems) |
 | `check_context.py` | pass |
-| `dev.py check` | pass (2401 tests) |
+| `dev.py check` | pass (2429 tests) |
+
+After the merge of the plan branch, `applications.list` reads a new query value, `number`. A test of this step found it. This step added it to `QUERY` and made `docs/openapi.json` again.
 
 Decisions for later steps:
 
@@ -95,6 +97,8 @@ Decisions for later steps:
 - No person or tool opened the Swagger page in a browser. The tests read the HTML and load each file that it names.
 
 ## Resume notes
+
+None now. The orchestrator decision below removed the block, and the gate passes. The text that follows is the history.
 
 Blocked on one part of the gate: `python3 scripts/check_docs.py reader`. It reports:
 

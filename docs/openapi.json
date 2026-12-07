@@ -111,7 +111,7 @@
     },
     "/api/v1/applications": {
       "get": {
-        "description": "List the applications with status and next deadline.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"application_id\", \"status\", \"channel\", \"received_at\", \"principal_applicant\" (legal name\nor null), \"requested_amount\" (text, the sum of the credit requests, or null), \"next_deadline\": {\"due_at\",\n\"deadline_rule_id\"} or null, \"open_tasks\" (count), \"assigned_officer_user_id\", \"assigned_officer_name\",\n\"assigned_csr_user_id\", \"assigned_csr_name\" (each null when no user is set)}]}`, sorted by `application_id`.\nQuery, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)\nkeeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the\napplications with no final status; `false` keeps all. 400 for another value of `open`.",
+        "description": "List the applications with status and next deadline.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"application_id\", \"application_number\", \"status\", \"channel\", \"received_at\",\n\"principal_applicant\" (legal name or null), \"requested_amount\" (text, the sum of the credit requests, or\nnull), \"next_deadline\": {\"due_at\",\n\"deadline_rule_id\"} or null, \"open_tasks\" (count), \"assigned_officer_user_id\", \"assigned_officer_name\",\n\"assigned_csr_user_id\", \"assigned_csr_name\" (each null when no user is set)}]}`, sorted by `application_id`.\nQuery, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)\nkeeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the\napplications with no final status; `false` keeps all. 400 for another value of `open`. `number` keeps the\napplication with that whole application number, with no case.",
         "operationId": "applications.list",
         "parameters": [
           {
@@ -136,6 +136,15 @@
             "description": "`true` keeps the applications with no final status. `false` keeps all.",
             "in": "query",
             "name": "open",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A whole application number, with no case. Keep the application with this number.",
+            "in": "query",
+            "name": "number",
             "required": false,
             "schema": {
               "type": "string"
@@ -323,7 +332,7 @@
     },
     "/api/v1/applications/{application_id}": {
       "get": {
-        "description": "Get the overview of one application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"status\", \"channel\", \"received_at\", \"allowed_transitions\": [status],\n\"parties\": [{\"application_party_id\", \"party_id\", \"legal_name\", \"party_kind\", \"role\", \"liability\",\n\"signs_note\"}], \"credit_requests\": [{\"credit_request_id\", <the facts of the request>, \"purposes\":\n[{\"purpose_allocation_id\", \"use_of_proceeds\", \"amount\", \"purpose_class\"}], \"collateral\": [{\"collateral_id\",\n\"collateral_link_id\", \"lien_position\", <the facts of the collateral>}], \"pricing\": {\"pricing_terms_id\",\n<the facts of the pricing terms>} or null}], \"open_tasks\": [{\"task_id\", \"kind\", \"title\", \"spec_id\", \"ref\",\n\"due_at\", \"created_at\"}]}`. Money is text. 404 for an unknown application. `allowed_transitions` is sorted\nand comes from the state diagram.",
+        "description": "Get the overview of one application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"application_number\", \"status\", \"channel\", \"received_at\",\n\"allowed_transitions\": [status],\n\"parties\": [{\"application_party_id\", \"party_id\", \"legal_name\", \"party_kind\", \"role\", \"liability\",\n\"signs_note\"}], \"credit_requests\": [{\"credit_request_id\", <the facts of the request>, \"purposes\":\n[{\"purpose_allocation_id\", \"use_of_proceeds\", \"amount\", \"purpose_class\"}], \"collateral\": [{\"collateral_id\",\n\"collateral_link_id\", \"lien_position\", <the facts of the collateral>}], \"pricing\": {\"pricing_terms_id\",\n<the facts of the pricing terms>} or null}], \"open_tasks\": [{\"task_id\", \"kind\", \"title\", \"spec_id\", \"ref\",\n\"due_at\", \"created_at\"}]}`. Money is text. 404 for an unknown application. `allowed_transitions` is sorted\nand comes from the state diagram.",
         "operationId": "applications.get",
         "parameters": [
           {

@@ -101,6 +101,7 @@ QUERY: dict[str, list[tuple[str, bool, str]]] = {
         ("status", False, "Keep the applications with this status."),
         ("assigned_to", False, "A user ID, or `me`. Keep the applications of this user."),
         ("open", False, "`true` keeps the applications with no final status. `false` keeps all."),
+        ("number", False, "A whole application number, with no case. Keep the application with this number."),
     ],
     "closing.get": [("consummation_date", False, "The day of consummation (ISO date). The default is today.")],
     "gates.check": [
