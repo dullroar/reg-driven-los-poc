@@ -62,7 +62,30 @@ This step makes the shared tools. Steps `t04` to `t08` use them on the screens o
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. Gate: `python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`. Result: passed (451 web and API tests, 0 parity problems, lint clean, 2173 tests in all).
+
+Header check: a temporary browser test (not kept) measured the header at a width of 1200 pixels. It was one line with four and with five entries. With five entries, the end of the institution name and of the user text was cut.
+
+What steps `t04` to `t08` use:
+
+- Filters: `x | label("<code set>")`, `role_label`, `user_name`, `name` (for example `("party:" ~ id) | name`), `money`, `rate`, `date`, `datetime`, `yes_no`, `or_not_recorded`, `class_label`, `spec_ref`. They work also in an imported macro.
+- Globals: `can("<operation>")` and `compliance_mark("<mark>")`. `can` does not read the status of the application. An unknown operation name is an error.
+- `names.resolve` (`GET /names?refs=kind:id,...`). Kinds: `application`, `collateral`, `credit_request`, `loan`, `party`, `user`, `valuation`, `spec`.
+- Text test: `screen_problems(html)` in `tests/web/screen_text.py`. Put `data-raw` on an element that shows the specification, the operations or the trace.
+- A `NAV` entry can be `(label, path, roles, text, number)`. The default number is 100. "Home" is always first.
+- A page that gives `groups`, or `fields` and `entity`, to `render` gets plain field messages. `error.field_messages` holds the messages that no field shows.
+
+Decisions:
+
+- The logic of `names.resolve` is in functions of `src/los/operations/names.py`, because `src/los/services/` is not in `touches`.
+- The citation of a blocker comes from the deadline rules, the notices or the regimes. A gate such as G-01 has no citation in these files. Then the blocker shows only the text and the name of the rule.
+- The words for the obligation classes in `forms.py` are now those of the screen standard.
+- The decision, closing and disbursement templates still show blocker codes. Steps `t05` and `t06` change them. This step changed only the shared error block.
+
+Open point for step `c07-appraiser-desk`:
+
+- The registry still refuses `names.resolve` to a user with only the role appraiser (403). To open it, add `"names.resolve"` to `APPRAISER_READS` in `src/los/operations/registry.py`. That file is not in `touches` of this step or of `c07`. The orchestrator must add it to `touches` of `c07`.
+- The operation already limits the appraiser: users, requirements, and a collateral or a valuation of an order to the party of the appraiser. A test in `tests/api/test_names.py` proves it.
 
 ## Resume notes
 

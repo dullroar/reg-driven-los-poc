@@ -19,7 +19,8 @@
   <div class="who">
     {% if about.now %}<span class="date">{% if about.clock_is_fixed %}demonstration date{% else %}date{% endif %}: {{ about.now[:10] }}</span>{% endif %}
     {% if user %}
-      <span class="user">{{ user.display_name }} ({{ user.roles | join(", ") }})</span>
+      {% set who = user.display_name ~ " (" ~ user.role_labels | join(", ") ~ ")" %}
+      <span class="user" title="{{ who }}">{{ who }}</span>
       <form method="post" action="/sign-out" class="inline"><button type="submit">Sign out</button></form>
     {% endif %}
   </div>
@@ -29,8 +30,20 @@
   {% if error %}
   <div class="error" role="alert">
     <p>{{ error.message }}</p>
-    {% if error.fields %}<ul>{% for name, text in error.fields.items() %}<li><strong>{{ name }}</strong>: {{ text }}</li>{% endfor %}</ul>{% endif %}
-    {% if error.blockers %}<ul class="blockers">{% for b in error.blockers %}<li><span class="badge badge-block">{{ b.spec_id }}</span> {{ b.text }}</li>{% endfor %}</ul>{% endif %}
+    {% if error.field_messages %}<ul>{% for text in error.field_messages %}<li>{{ text }}</li>{% endfor %}</ul>{% endif %}
+    {% if error.blockers %}
+    <ul class="blockers">
+      {% for b in error.blockers %}
+      <li>{{ b.text }}
+        {% if b.spec_id %}
+        {% set link %}<a class="badge badge-block" href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>{% endset %}
+        <span class="rule">Rule: {% if b.rule_name %}{{ b.rule_name }} ({{ link }}){% else %}{{ link }}{% endif %}.</span>
+        {% endif %}
+        {% if b.citation %}<span class="citation">Citation: {{ b.citation }}.</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
   </div>
   {% endif %}
   {% block content %}{% endblock %}
