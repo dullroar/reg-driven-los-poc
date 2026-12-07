@@ -1,6 +1,6 @@
 ---
 id: v01-system-retest
-status: pending
+status: done
 depends_on: [s01-flood-escrow, s02-flood-coverage, s03-notice-address-and-admin, s04-purpose-analysis-stale, s05-denial-without-exception, s06-party-relationship-operation, s07-notice-incompleteness, s08-notice-applicability, s09-birth-date-future, s10-docs-and-questions]
 touches:
   - test-cases/run.py
@@ -14,9 +14,9 @@ lane: none
 gate: python3 test-cases/run.py && test -s test-cases/results/cycle-2-run.md && test -s test-cases/results/cycle-2-summary.md && python3 scripts/check_docs.py reader && python3 scripts/dev.py check
 agent: claude
 fallback: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T17:04:46Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Remove ENV-1 and the workarounds, run the system test, write the cycle 2 record
 
