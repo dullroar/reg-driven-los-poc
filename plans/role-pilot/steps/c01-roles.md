@@ -1,6 +1,6 @@
 ---
 id: c01-roles
-status: pending
+status: done
 depends_on: [b01-demo-clock, b02-deadline-rows-once, b03-deadlines-final-status, b04-conditions-applicability, b05-ar14-consumer, t01-terms, t02-ste-check, g02-data-dictionary]
 touches:
   - data/reference/roles.csv
@@ -20,9 +20,9 @@ lane: loader
 gate: python3 scripts/dev.py test tests/db tests/operations tests/api && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T20:17:36Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Add the roles customer service representative, appraiser and examiner, with labels and a read-only rule
 
