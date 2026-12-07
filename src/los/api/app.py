@@ -6,8 +6,10 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from los.api.openapi import PREFIX, SWAGGER_FILES, SWAGGER_PAGE, USER_HEADER, build_document
 from los.operations import (
     BadRequest,
     Operation,
@@ -17,15 +19,6 @@ from los.operations import (
     open_session,
     parse_body,
 )
-
-PREFIX = "/api/v1"
-USER_HEADER = "X-LOS-User"
-
-
-def _description(op: Operation) -> str:
-    roles = "no user needed" if op.public else ", ".join(op.roles) or "any user"
-    body = ", ".join(f"{key}: {kind}" for key, kind in op.body.items()) or "none"
-    return f"{op.summary}. Roles: {roles}. Body fields: {body}."
 
 
 def _endpoint(op: Operation, db_path, reference_dir) -> Callable[[Request], Awaitable[JSONResponse]]:
@@ -62,15 +55,25 @@ def api_router(db_path: str | Path | None = None, reference_dir: str | Path | No
             _endpoint(op, db_path, reference_dir),
             methods=[op.method],
             operation_id=op.name,
-            summary=op.summary,
-            description=_description(op),
             name=op.name,
         )
+
+    def openapi_document() -> JSONResponse:
+        return JSONResponse(build_document(reference_dir))
+
+    router.add_api_route("/openapi.json", openapi_document, methods=["GET"], include_in_schema=False)
     return router
 
 
 def create_api_app(db_path: str | Path | None = None, reference_dir: str | Path | None = None) -> FastAPI:
-    """Make the headless application: the router and nothing else."""
-    app = FastAPI(title="LOS API", docs_url=None, redoc_url=None, openapi_url=f"{PREFIX}/openapi.json")
+    """Make the headless application: the router, the Swagger page and its files, and nothing else."""
+    app = FastAPI(title="LOS API", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(api_router(db_path, reference_dir))
+    app.openapi = lambda: build_document(reference_dir)
+    app.mount("/static/vendor/swagger-ui", StaticFiles(directory=str(SWAGGER_FILES)), name="swagger-ui")
+
+    @app.get("/api/docs")
+    def api_docs_page() -> HTMLResponse:
+        return HTMLResponse(SWAGGER_PAGE.read_text(encoding="utf-8"))
+
     return app

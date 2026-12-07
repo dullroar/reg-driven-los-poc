@@ -73,8 +73,35 @@ Read `plans/role-pilot/reference/findings.md`, row F-24. The OpenAPI document li
 
 ## Record
 
-(none yet)
+2026-12-07. The work of the step is complete. The gate does not pass: see "Resume notes".
+
+| Part of the gate | Result |
+| --- | --- |
+| `dev.py test tests/api tests/tools tests/web` | pass |
+| `gen_api_docs.py --check` | pass |
+| `test -s memory/api-documents-stay-current.md` | pass |
+| `check_api_parity.py --docs` | pass (0 problems) |
+| `check_docs.py reader` | **fail** (3 problems that this step did not make) |
+| `check_context.py` | pass |
+| `dev.py check` | pass (2401 tests) |
+
+Decisions for later steps:
+
+- `src/los/api/openapi.py` makes the document. It holds the tables `QUERY`, `EXAMPLES` and `PATH_PARAMETERS`. The memory `api-documents-stay-current` says when to add a row.
+- The errors of an operation come from its form (method, roles, path, body) and from the errors that its docstring names. They are not proved by a call of each error.
+- Each operation also has a 500 answer with no body schema. Some public operations have no other error.
+- The Swagger page is one static file, `src/los/web/templates/api_docs/page.html`. Both servers give it. The API layer reads the file and does not import `los.web`.
+- `scripts/AGENTS.md` is not in `touches`. `scripts/build_indexes.py` changed it because of the new script, as `plan.md` ("Parallelism") says.
+- No person or tool opened the Swagger page in a browser. The tests read the HTML and load each file that it names.
 
 ## Resume notes
 
-(none)
+Blocked on one part of the gate: `python3 scripts/check_docs.py reader`. It reports:
+
+1. `docs/README.md`: no line for `data-dictionary.md` (the file is from step `g02-data-dictionary`).
+2. `docs/README.md`: no line for `glossary.md` (the file is from step `t01-terms`).
+3. `docs/traceability.md`: 30 lines differ from `python3 scripts/trace.py matrix`.
+
+This step did not change these two files, and the matrix names no file of this step. The step may not change them: `docs/README.md` is under "Do not change", and the two files are not in `touches`. `plan.md` says that generated documents wait for step `v02-sync-and-walk`.
+
+Decision necessary (orchestrator): make the two documents current on the plan branch, or add them to `touches` of a step that may change them. Then run the gate again. No other work remains in this step.
