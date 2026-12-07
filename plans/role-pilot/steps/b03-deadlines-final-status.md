@@ -1,6 +1,6 @@
 ---
 id: b03-deadlines-final-status
-status: pending
+status: done
 depends_on: [b02-deadline-rows-once]
 touches:
   - src/los/deadlines/engine.py
@@ -25,9 +25,9 @@ lane: deadlines
 gate: python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: "2026-12-07: gate passes. Deadline, workflow and acceptance tests pass; 74 issue files, 0 problems; 23 of 23 system cases (708 API calls); full check 1983 passed."
+claimed_by: claude sonnet
+claimed_at: "2026-12-07T19:35:52Z"
+evidence: gate passed 2026-12-07 (driver-verified)
 ---
 # Give each legal deadline of a closed loan a final status, and explain the missed DL-03
 
