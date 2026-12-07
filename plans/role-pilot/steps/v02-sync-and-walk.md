@@ -15,7 +15,7 @@ touches:
 lane: none
 gate: python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_api_parity.py --docs && python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/check_ci.py && python3 scripts/spec_sync.py check && python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && test -s plans/role-pilot/records/final-checks.md && python3 test-cases/run.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""

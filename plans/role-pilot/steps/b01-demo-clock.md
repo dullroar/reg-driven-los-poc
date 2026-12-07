@@ -14,7 +14,7 @@ touches:
 lane: loader
 gate: python3 scripts/dev.py test tests/db tests/test_cli.py tests/services/test_daily.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: claude sonnet
 claimed_at: "2026-12-07T18:52:53Z"
 evidence: gate passed 2026-12-07 (driver-verified)

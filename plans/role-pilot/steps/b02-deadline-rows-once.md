@@ -11,7 +11,7 @@ touches:
 lane: deadlines
 gate: python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: claude sonnet
 claimed_at: "2026-12-07T18:53:24Z"
 evidence: gate passed 2026-12-07 (driver-verified)

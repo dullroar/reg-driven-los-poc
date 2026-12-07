@@ -9,7 +9,7 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/demo && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""

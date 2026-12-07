@@ -18,12 +18,13 @@ touches:
   - tests/web/test_closing.py
   - src/los/operations/deadlines.py
   - tests/api/test_deadlines_events.py
+  - tests/controls/conftest.py
   - docs/spec/issues/b03-deadlines-final-status.md
   - docs/spec/issues/f03-review-deadlines-completion-evidence.md
 lane: deadlines
 gate: python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
-fallback: codex
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: "2026-12-07 attempt 2: 425 focused tests pass; 74 issue files pass; 23 system cases pass. Full gate fails: 1949 passed, 1 failed, 4 errors. Control fixtures need DL-34 evidence outside touches."
