@@ -4,9 +4,11 @@ Blocker codes (the part before `{n}` is fixed; a determination or a condition ad
 
 - G-05: `G05_INDETERMINATE_DETERMINATION`, `G05_BEFORE_EARLIEST_CONSUMMATION_DATE`, `DL-13_NOT_MET` to
   `DL-29_NOT_MET` (the condition deadlines of `CONDITION_RULES`), `G05_AT_RISK_DISCLOSURE_MISSING`,
-  `G05_JOINT_INTENT_EVIDENCE_MISSING`, `G05_SIGNING_AUTHORITY_MISSING`, `G05_TERMS_MISSING`, `G05_TERMS_DIFFER`.
+  `G05_JOINT_INTENT_EVIDENCE_MISSING`, `G05_SIGNING_AUTHORITY_MISSING`, `G05_TERMS_MISSING`, `G05_TERMS_DIFFER`,
+  `G05_FLOOD_COVERAGE_SHORT`.
 - G-06: `G06_DISBURSEMENT_UNKNOWN`, `G06_STATUS`, `G06_LIEN_POSITION_NOT_CONFIRMED`,
-  `G06_FLOOD_POLICY_NOT_IN_FORCE`, `G06_HAZARD_INSURANCE_MISSING`, `G06_CONTRIBUTED_CAPITAL_NOT_VERIFIED`,
+  `G06_FLOOD_POLICY_NOT_IN_FORCE`, `G06_FLOOD_COVERAGE_SHORT`, `G06_HAZARD_INSURANCE_MISSING`,
+  `G06_CONTRIBUTED_CAPITAL_NOT_VERIFIED`,
   `G06_PAYEE_NOT_VERIFIED`, `G06_NOT_AUTHORIZED`, `G06_AUTHORIZER_IS_RELEASER`, `G06_PAYEE_CHANGER_IS_RELEASER`,
   and the determination codes for AR-16 and AR-19.
 - G-07: `G07_LOAN_UNKNOWN`, `G07_TERMS_MISSING`, `G07_TERMS_DIFFER`, `G07_GL_ACCOUNT_MAP_MISSING`,
@@ -17,6 +19,7 @@ Blocker codes (the part before `{n}` is fixed; a determination or a condition ad
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
@@ -96,6 +99,57 @@ def _day(value: Any, default: date) -> date:
     if value is None:
         return default
     return value if isinstance(value, date) else date.fromisoformat(str(value))
+
+
+# -- insurance (G-05 and G-06) --------------------------------------------------------------------
+
+
+def _policies_of(rt: Runtime, collateral_id: str) -> list[str]:
+    rows = rt.conn.execute("SELECT id FROM insurance_policy WHERE collateral_id = ? ORDER BY id", (collateral_id,))
+    return [row["id"] for row in rows.fetchall()]
+
+
+def _active_policy(rt: Runtime, policy_id: str, coverage_type: str, day: date) -> bool:
+    """True when the policy is of the type and is in force on `day`. A policy with no type is a flood policy."""
+    if (fact_value(rt, "insurance_policy", policy_id, "coverage_type") or "flood") != coverage_type:
+        return False
+    start = fact_value(rt, "insurance_policy", policy_id, "effective_date")
+    end = fact_value(rt, "insurance_policy", policy_id, "expiry_date")
+    return start is not None and end is not None and start <= day <= end
+
+
+@implements("AR-16")
+def _flood_coverage_blockers(rt: Runtime, links: list[dict[str, str]], day: date, gate_id: str) -> list[Blocker]:
+    """One blocker for each designated loan link whose flood policies in force on `day` are short.
+
+    The building coverage of the flood policies on the collateral must be at least the `required_coverage` of the
+    current AR-16 determination of the link. A designated loan with no required amount blocks (DT-1).
+    See the issue file `systest-s02-flood-coverage`.
+    """
+    code = f"{gate_id.replace('-', '')}_FLOOD_COVERAGE_SHORT"
+    blockers: list[Blocker] = []
+    for link in links:
+        if determinations.effective_outcome(rt.conn, "AR-16", link["id"]) != DESIGNATED:
+            continue
+        collateral_id = link["collateral_id"]
+        amounts = (
+            fact_value(rt, "insurance_policy", policy_id, "building_coverage")
+            for policy_id in _policies_of(rt, collateral_id)
+            if _active_policy(rt, policy_id, "flood", day)
+        )
+        present = sum((amount for amount in amounts if amount is not None), Decimal("0.00"))
+        required = determinations.current(rt.conn, "AR-16", link["id"]).details.get("required_coverage")
+        if required and present >= Decimal(str(required)):
+            continue
+        blockers.append(
+            Blocker(
+                code,
+                f"The flood insurance of the collateral '{collateral_id}' is short on {day.isoformat()}. "
+                f"Required building coverage: {required or 'not decided'}. In force: {present:.2f}.",
+                "AR-16",
+            )
+        )
+    return blockers
 
 
 # -- G-05 -----------------------------------------------------------------------------------------
@@ -253,6 +307,8 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
+    links = [link for credit_request_id in ids for link in links_of(rt, credit_request_id)]
+    blockers.extend(_flood_coverage_blockers(rt, links, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
     blockers.extend(_party_blockers(rt, application_id))
     blockers.extend(_terms_blockers(rt, ids, "approved", "executed", "G05_TERMS_DIFFER", "G-05"))
@@ -266,15 +322,13 @@ def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, 
     blockers: list[Blocker] = []
     for link in links:
         collateral_id = link["collateral_id"]
-        policies = [
-            row[0]
-            for row in rt.conn.execute("SELECT id FROM insurance_policy WHERE collateral_id = ?", (collateral_id,))
-        ]
+        policies = _policies_of(rt, collateral_id)
+        today = rt.clock.today()
         found = determination_blockers(rt, link["id"], ["AR-16"])
         blockers.extend(found)
         if not found and determinations.effective_outcome(rt.conn, "AR-16", link["id"]) == DESIGNATED:
             unmet = condition_blocker(rt, application_id, FLOOD_CONDITION)
-            if unmet is not None or not any(_active_policy(rt, policy_id, "flood") for policy_id in policies):
+            if unmet is not None or not any(_active_policy(rt, policy_id, "flood", today) for policy_id in policies):
                 blockers.append(
                     Blocker(
                         "G06_FLOOD_POLICY_NOT_IN_FORCE",
@@ -287,7 +341,7 @@ def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, 
         )
         if not has_structure:
             continue
-        if not any(_active_policy(rt, policy_id, "hazard") for policy_id in policies):
+        if not any(_active_policy(rt, policy_id, "hazard", today) for policy_id in policies):
             blockers.append(
                 Blocker(
                     "G06_HAZARD_INSURANCE_MISSING",
@@ -296,14 +350,6 @@ def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, 
                 )
             )
     return blockers
-
-
-def _active_policy(rt: Runtime, policy_id: str, coverage_type: str) -> bool:
-    if (fact_value(rt, "insurance_policy", policy_id, "coverage_type") or "flood") != coverage_type:
-        return False
-    start = fact_value(rt, "insurance_policy", policy_id, "effective_date")
-    end = fact_value(rt, "insurance_policy", policy_id, "expiry_date")
-    return start is not None and end is not None and start <= rt.clock.today() <= end
 
 
 def _capital_blockers(rt: Runtime, disbursement_id: str, credit_request_id: str) -> list[Blocker]:
@@ -384,6 +430,7 @@ def disbursement_gate(rt: Runtime, application_id: str, *, disbursement_id: str,
                 )
             )
     blockers.extend(_insurance_blockers(rt, application_id, links))
+    blockers.extend(_flood_coverage_blockers(rt, links, rt.clock.today(), "G-06"))
     blockers.extend(_capital_blockers(rt, disbursement_id, credit_request_id))
     payee = fact_value(rt, "disbursement", disbursement_id, "payee")
     if not _present(payee) or not _present(fact_value(rt, "disbursement", disbursement_id, "payee_verification")):

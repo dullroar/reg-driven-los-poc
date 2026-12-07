@@ -58,8 +58,8 @@ def _lesser(rt) -> Decimal:
     return min(LOAN_AMOUNT, _nfip_maximum(rt))
 
 
-def _record_policy(rt) -> None:
-    """Put the flood policy on file and record the event that meets DL-28."""
+def _record_policy(rt, coverage: Decimal | None = None) -> None:
+    """Put the flood policy on file and record the event that meets DL-28. The default amount is the required one."""
     with transaction(rt.conn):
         policy_id = create_row(rt, "insurance_policy", by="u-closer", parents={"collateral_id": COLLATERAL_ID})
         record_facts(
@@ -69,8 +69,9 @@ def _record_policy(rt) -> None:
             {
                 "policy_kind": "nfip",
                 "coverage_type": "flood",
-                "building_coverage": _lesser(rt),
+                "building_coverage": _lesser(rt) if coverage is None else coverage,
                 "effective_date": LOAN_DATE,
+                "expiry_date": date(2028, 3, 1),
             },
             by="u-closer",
             source="document",
@@ -198,3 +199,17 @@ def test_g05_blocked_until_policy_and_n06_receipt(seeded_rt, policy: bool, recei
     assert codes == expected
     if expected:
         assert passed is False
+
+
+@pytest.mark.parametrize(
+    ("coverage", "short"),
+    [(Decimal("150000.00"), True), (None, False)],
+    ids=["under_insured", "required_amount"],
+)
+@pytest.mark.spec("AT-15", "AR-16", "G-05")
+def test_g05_compares_the_policy_amount_with_the_required_coverage(seeded_rt, coverage, short: bool) -> None:
+    _run_ar16(seeded_rt)
+    _record_policy(seeded_rt, coverage)
+    assert condition_state(seeded_rt, APPLICATION_ID, "DL-28") == "met"
+    codes = {b.code for b in check(seeded_rt, "G-05", APPLICATION_ID).blockers}
+    assert ("G05_FLOOD_COVERAGE_SHORT" in codes) is short

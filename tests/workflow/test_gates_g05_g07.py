@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -245,17 +246,98 @@ def test_g06_a_structure_needs_a_hazard_policy(consummated):
 
 @pytest.mark.spec("G-06", "AR-16")
 def test_g06_a_designated_loan_needs_the_flood_policy_in_force(consummated):
-    _determine(consummated, "AR-16", LINK, "designated_loan", notice_required=False, escrow_required=False)
+    _designate(consummated)
     record_event(consummated, APP, "determinations_changed", by="setup")
     assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
     for event_type in ("flood_determination_completed", "flood_insurance_in_force", "notice_sent:N-05"):
         record_event(consummated, APP, event_type, by="setup")
-    _row(consummated, "insurance_policy", "FLOOD", collateral_id=COLLATERAL)
-    _fact(consummated, "insurance_policy", "FLOOD", "effective_date", date(2027, 1, 1))
-    _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 2, 28))
+    _flood_policy(consummated, "FLOOD", "250000.00", expiry=date(2027, 2, 28))
     assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
     _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 3, 1))
     assert _g06(consummated).passed
+
+
+# -- flood coverage at G-05 and G-06 ---------------------------------------------------------------
+
+
+def _designate(rt, **details):
+    values = {"notice_required": False, "escrow_required": False, "required_coverage": "250000.00", **details}
+    _determine(rt, "AR-16", LINK, "designated_loan", **values)
+
+
+def _flood_policy(rt, policy_id, coverage, *, effective=date(2027, 1, 1), expiry=date(2028, 1, 1)):
+    _row(rt, "insurance_policy", policy_id, collateral_id=COLLATERAL)
+    if coverage is not None:
+        _fact(rt, "insurance_policy", policy_id, "building_coverage", Decimal(coverage))
+    _fact(rt, "insurance_policy", policy_id, "effective_date", effective)
+    _fact(rt, "insurance_policy", policy_id, "expiry_date", expiry)
+
+
+def _short(result):
+    return [b for b in result.blockers if b.code.endswith("_FLOOD_COVERAGE_SHORT")]
+
+
+@pytest.fixture(params=["G-05", "G-06"])
+def flood_gate(request, consummated):
+    """A designated loan with 250,000 required coverage, and the check of one of the two gates."""
+    _designate(consummated)
+    run = _g05 if request.param == "G-05" else _g06
+    return consummated, lambda: _short(run(consummated)), f"{request.param.replace('-', '')}_FLOOD_COVERAGE_SHORT"
+
+
+@pytest.mark.spec("G-05", "G-06", "AR-16")
+def test_a_short_flood_policy_blocks_and_names_both_amounts(flood_gate):
+    rt, short, code = flood_gate
+    _flood_policy(rt, "F1", "150000.00")
+    (found,) = short()
+    assert (found.code, found.spec_id) == (code, "AR-16")
+    assert "250000.00" in found.text
+    assert "150000.00" in found.text
+
+
+@pytest.mark.spec("G-05", "G-06", "AR-16")
+def test_a_full_flood_policy_does_not_block(flood_gate):
+    rt, short, _ = flood_gate
+    _flood_policy(rt, "F1", "250000.00")
+    assert short() == []
+
+
+@pytest.mark.spec("G-05", "G-06", "AR-16")
+def test_the_flood_policies_in_force_add_up(flood_gate):
+    rt, short, _ = flood_gate
+    _flood_policy(rt, "F1", "150000.00")
+    _flood_policy(rt, "F2", "100000.00")
+    assert short() == []
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [{"expiry": date(2027, 2, 28)}, {"effective": date(2027, 3, 2)}],
+    ids=["expired", "not_yet_effective"],
+)
+@pytest.mark.spec("G-05", "G-06", "AR-16")
+def test_a_flood_policy_that_is_not_in_force_does_not_count(flood_gate, dates):
+    rt, short, _ = flood_gate
+    _flood_policy(rt, "F1", "250000.00", **dates)
+    (found,) = short()
+    assert "0.00" in found.text
+
+
+@pytest.mark.spec("G-05", "G-06", "AR-16")
+def test_a_hazard_policy_and_a_policy_with_no_amount_do_not_count(flood_gate):
+    rt, short, _ = flood_gate
+    _flood_policy(rt, "H1", "250000.00")
+    _fact(rt, "insurance_policy", "H1", "coverage_type", "hazard")
+    _flood_policy(rt, "F1", None)
+    assert len(short()) == 1
+
+
+@pytest.mark.spec("G-05", "G-06", "AR-16", "DT-1")
+def test_a_designated_loan_with_no_required_amount_blocks(flood_gate):
+    rt, short, _ = flood_gate
+    _designate(rt, required_coverage="")
+    _flood_policy(rt, "F1", "250000.00")
+    assert len(short()) == 1
 
 
 @pytest.mark.spec("G-06", "AR-19")

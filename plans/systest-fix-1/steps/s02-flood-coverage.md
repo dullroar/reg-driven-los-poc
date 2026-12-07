@@ -50,7 +50,17 @@ In case EC-13 the required coverage is 250,000 (AR-16: the lesser of the loan am
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passed: `python3 scripts/dev.py test tests/deadlines tests/workflow tests/acceptance/test_at_15.py && python3 scripts/check_issues.py && python3 scripts/dev.py check`. Results: 342 tests, 68 issue files with 0 problems, then lint and 1846 tests.
+
+Decisions that later steps need:
+
+- The new blockers are `G05_FLOOD_COVERAGE_SHORT` and `G06_FLOOD_COVERAGE_SHORT` (spec ID `AR-16`). The text names the required and the present amount.
+- G-05 uses the consummation date. G-06 uses the date of the release.
+- A flood policy counts only with an effective date and an expiry date. A policy with no expiry date does not count. `tests/acceptance/test_at_15.py` now records an expiry date.
+- A designated loan with no `required_coverage` blocks.
+- The event of DL-28 did not change. `conditions.py` and `closing.py` did not change.
+- The open points (two links on one collateral, a policy entered two times, private policy acceptance, outstanding principal) are in `docs/spec/issues/systest-s02-flood-coverage.md`.
+- Case EC-13 did not run through the HTTP API in this step. Step `v01-system-retest` runs the case.
 
 ## Resume notes
 

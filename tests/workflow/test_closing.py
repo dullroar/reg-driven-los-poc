@@ -161,7 +161,15 @@ def test_consummation_needs_an_approved_application(crt):
 @pytest.mark.spec("G-05", "AR-16")
 def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt):
     accept_commitment(crt, APP, by="u-closer")
-    _determine(crt, "AR-16", LINK, "designated_loan", notice_required=True, escrow_required=False)
+    _determine(
+        crt,
+        "AR-16",
+        LINK,
+        "designated_loan",
+        notice_required=True,
+        escrow_required=False,
+        required_coverage="250000.00",
+    )
     record_event(crt, APP, "determinations_changed", by="setup")
     with pytest.raises(ControlError) as blocked:
         consummate(crt, APP, by="u-closer", consummation_date=DAY)
@@ -174,6 +182,15 @@ def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt
         "notice_sent:N-05",
     ):
         record_event(crt, APP, event_type, by="setup")
+    _row(crt, "insurance_policy", "FLOOD", collateral_id=COLLATERAL)
+    _fact(crt, "insurance_policy", "FLOOD", "building_coverage", Decimal("150000.00"))
+    _fact(crt, "insurance_policy", "FLOOD", "effective_date", DAY)
+    _fact(crt, "insurance_policy", "FLOOD", "expiry_date", date(2028, 3, 1))
+    # The event meets DL-28. The policy is short, so G-05 and the consummation still stop (SYS-D02).
+    with pytest.raises(ControlError, match="G05_FLOOD_COVERAGE_SHORT"):
+        consummate(crt, APP, by="u-closer", consummation_date=DAY)
+    assert events_of(crt, APP, "EV-16") == []
+    _fact(crt, "insurance_policy", "FLOOD", "building_coverage", Decimal("250000.00"))
     assert consummate(crt, APP, by="u-closer", consummation_date=DAY)
 
 
