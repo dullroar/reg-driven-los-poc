@@ -62,27 +62,14 @@ The owner wants a start screen for each role that says "these are your open loan
 
 ## Record
 
-(none yet)
+Gate, 2026-12-07:
+`python3 scripts/dev.py test tests/api tests/reports && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`
 
-## Resume notes
+Result: passed. The tests of `tests/api` and `tests/reports`: 399 pass. `check_api_parity`: 0 problems. `check`: lint passes, 2284 tests pass.
 
-**Blocked (attempt 1, 2026-12-07): one file that the step must change is not in `touches`.**
+`worklists.mine` is in `APPRAISER_READS` in `src/los/operations/registry.py`. Step `c07-appraiser-desk` adds its own name to the same list.
 
-- Failed check: `tests/api/test_worklists.py::test_the_appraiser_sees_the_order_and_no_credit_data`.
-- Cause: `src/los/operations/registry.py` refuses each `GET` of a user who is only an appraiser, but for the groups in `APPRAISER_GROUPS` and the names in `APPRAISER_READS`. The answer is 403 `worklists.mine is not part of the work of an appraiser.` The step says that each role calls the operation.
-- Necessary decision (orchestrator): add `src/los/operations/registry.py` to `touches`.
-- Then change one line in that file, and run the gate:
-  `APPRAISER_READS = frozenset({"monitoring.get", "worklists.mine"})`
-- No other work remains. Keep the commit of this branch: do not do the work again.
-- Step `c07-appraiser-desk` adds `valuations.mine`. It needs the same list, and `registry.py` is not in its `touches`.
-
-State of the checks:
-
-- `python3 scripts/dev.py check`: lint passes, 2283 tests pass, 1 test fails (the test above).
-- `python3 scripts/check_api_parity.py`: 0 problems.
-- With the name added to the list in memory, for one local run only, the 28 tests of the two new test files pass.
-
-Decisions that later steps need (move them to "Record" when the gate passes):
+Decisions that later steps need:
 
 - `worklists.mine` (`GET /worklists/mine`) gives `{"sections": [{"section_id", "title", "description", "columns", "rows"}]}`. The section IDs are `officer`, `representative`, `analyst`, `approver`, `appraiser`, `closer`, `authorizer`, `releaser`, `compliance`.
 - The operation names no roles. The step adds no table and no column. Thus the step has no file in `operation_roles.d` or `system_tables.d`.
@@ -97,6 +84,6 @@ Readings that the step text does not give:
 - The states of closing are `closing_prep`, `consummated` and `funded`.
 - For the funding authorizer, a loan with no disbursement waits, and a disbursement with a payee that is not verified waits. A later draw on a loan that has a disbursement does not show.
 
-### Orchestrator decision, 2026-12-07 (after attempt 1)
+## Resume notes
 
-`src/los/operations/registry.py` is now in `touches`. Make the one change that attempt 1 named (`worklists.mine` in `APPRAISER_READS`), then run the gate. Step `c07-appraiser-desk` now runs after this step and adds its own name to the same list.
+None. Attempt 1 stopped because `registry.py` was not in `touches`. The orchestrator added it, and attempt 2 completed the step.
