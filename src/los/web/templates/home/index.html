@@ -1,10 +1,70 @@
 {% extends "base.html" %}
+{#- A role that cannot read the applications gets no link to the list, also not in the header. #}
+{% if not can("applications.list") %}{% set nav = nav | rejectattr("path", "equalto", "/applications") | list %}{% endif %}
 {% block title %}Home{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/home.css">{% endblock %}
+
+{% macro deadline(item) -%}
+{#- A rule ID such as "DL-16 not closed" has the specification ID as its first word. #}
+{%- set spec_id = item.deadline_rule_id.split()[0] -%}
+{{ item.title }} (<a href="/trace/{{ spec_id }}">{{ spec_id }}</a>), due {{ item.due_at | datetime }}
+{%- endmacro %}
+
+{% macro cell(key, row) -%}
+{%- if key == "application_number" -%}
+  {%- if can("applications.get") -%}
+  <a href="/applications/{{ row.application_id }}">{{ row.application_number | or_not_recorded }}</a>
+  {%- else -%}
+  {{ row.application_number | or_not_recorded }}
+  {%- endif -%}
+{%- elif key == "status" -%}
+  {{ row.status | label("AppStatus") }}
+{%- elif key == "worst_mark" -%}
+  {{ compliance_mark(row.worst_mark) }}
+{%- elif key == "next_deadline" -%}
+  {%- if row.next_deadline %}{{ deadline(row.next_deadline) }}{% else %}Not recorded{% endif -%}
+{%- elif key == "notices_due" -%}
+  {%- if row.notices_due -%}
+  <ul>{% for item in row.notices_due %}<li>{{ deadline(item) }}</li>{% endfor %}</ul>
+  {%- else %}None{# an empty list is known: no notice is due #}{% endif -%}
+{%- elif key == "regimes" -%}
+  <ul>{% for item in row.regimes %}<li>{{ item.label }}: {{ compliance_mark(item.mark) }}</li>{% endfor %}</ul>
+{%- elif key == "missing_items" -%}
+  {{ row.missing_items | yes_no }}
+{%- elif key in ("requested_amount", "amount") -%}
+  {{ row[key] | money }}
+{%- else -%}
+  {{ row[key] | or_not_recorded }}
+{%- endif -%}
+{%- endmacro %}
+
 {% block content %}
 <h1>Welcome, {{ user.display_name }}</h1>
-<p>Roles: {{ user.roles | join(", ") }}</p>
-<h2>Pages</h2>
+<p>Your role: {{ user.role_labels | join(", ") }}. <a href="/help">Read the job aid for your role</a></p>
+
+{% for section in sections %}
+<section class="work" data-section="{{ section.section_id }}">
+  <h2>{{ section.title }}</h2>
+  <p>{{ section.description }}</p>
+  {% if section.rows %}
+  <div class="work-frame">
+  <table>
+    <thead><tr>{% for column in section.columns %}<th scope="col">{{ column.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in section.rows %}
+      <tr data-application="{{ row.application_id }}">{% for column in section.columns %}<td>{{ cell(column.key, row) }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">{{ empty.get(section.section_id, "This list has no row.") }}</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<h2>Other pages</h2>
 <ul class="pages">
-  {% for e in entries %}<li><a href="{{ e.path }}">{{ e.label }}</a>{% if e.text %} - {{ e.text }}{% endif %}</li>{% endfor %}
+  {% for e in nav if e.path != "/" %}<li><a href="{{ e.path }}">{{ e.label }}</a>{% if e.text %} - {{ e.text }}{% endif %}</li>{% endfor %}
 </ul>
 {% endblock %}
