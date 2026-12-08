@@ -1,6 +1,6 @@
 ---
 id: e05-hmda-lar-file
-status: pending
+status: done
 depends_on: [e04-reports-page, a01-setup]
 touches:
   - data/reference/hmda_fig_codes.csv
@@ -22,9 +22,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/reports tests/api tests/web && python3 scripts/check_ste.py docs/regulatory-reporting.md && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T13:46:09Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Give the HMDA register as a file in the layout of the filing guide, with a list of its gaps
 
