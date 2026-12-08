@@ -60,17 +60,14 @@ Do this task when the amount is inside the scorecard limit and each borrower has
 ![The decision screen with the scorecard](images/credit-analyst/04-scorecard.png)
 
 5. Enter `3` in **Risk rating of the scored decision**.
-6. Click **Decide as the scorecard recommends**.
+6. Enter `871.05` in the first **Payment amount**.
+7. Click **Decide as the scorecard recommends**.
 
-Result: the screen shows "A gate does not permit this act".
-No valuation of the dwelling is on record for the decision, so the decision is not recorded.
+Result: the screen shows "The scored decision was recorded."
 
-![The check before the decision stops the scored decision](images/credit-analyst/05-scored-stopped.png)
+![A recorded scored decision](images/credit-analyst/05-scored-decided.png)
 
 The recommendation is not a decision. A person with delegated authority decides.
-For this application, ask the Loan Officer to order a valuation.
-
-Known problem: the demonstration has no scored credit request that you can decide.
 
 ## Analyse a credit request that is not scored
 
@@ -106,8 +103,18 @@ Result: the screen shows "The credit narrative was saved." and your text.
 
 You can change the credit narrative until the decision. The decision keeps a copy of the text.
 
-Known problem: no screen lets you record the measured values of the underwriting standards.
-Thus you cannot add an exception to a standard on a screen.
+Last, record each underwriting standard.
+
+14. Enter `ltv` in **Name of the standard**.
+15. Enter `80` in **Measured value**.
+16. Enter `85` in **Threshold of the standard**.
+17. Select **Yes** in **Is the standard met?**
+18. Click **Record the standard**.
+
+Result: the screen shows "The standard was recorded."
+For a standard that is not met, the screen also lets you add an exception.
+
+![A recorded underwriting standard](images/credit-analyst/09-standard-recorded.png)
 
 ## Record a decision
 
@@ -128,7 +135,7 @@ Do this task when your analysis is complete and the check before the decision pa
 Result: the screen shows "The decision was recorded." and the part "Recorded decision".
 That part shows who decided, the authority and the risk rating.
 
-![A recorded approval](images/credit-analyst/09-approved.png)
+![A recorded approval](images/credit-analyst/10-approved.png)
 
 Now see what the check before the decision stops.
 
@@ -139,7 +146,7 @@ Now see what the check before the decision stops.
 
 Result: the part says that the farm real estate has no valuation that the decision relies on.
 
-![The check before the decision names what is missing](images/credit-analyst/10-check-stops.png)
+![The check before the decision names what is missing](images/credit-analyst/11-check-stops.png)
 
 Last, see the rule of two duties.
 
@@ -153,9 +160,9 @@ Last, see the rule of two duties.
 Result: the screen says that you did both duties of "order valuation vs decide".
 The decision is not recorded.
 
-![The rule of two duties stops the decision](images/credit-analyst/11-two-duties.png)
+![The rule of two duties stops the decision](images/credit-analyst/12-two-duties.png)
 
-Known problem: the product treats your choice of a valuation as an order for the valuation.
+The product counts your choice of a valuation as part of the order. Then another person must decide.
 
 ## Deny a credit request with specific reasons
 
@@ -165,14 +172,14 @@ Do this task when the credit request does not meet the standards of the institut
 2. Click **A-2027-0025**.
 3. Click **Open the decision screen**.
 4. Select **Deny** in **Decision**.
-5. Enter `5` in **Risk rating**.
+5. Enter `7` in **Risk rating**.
 6. Click **Record the decision**. The screen says that a denial needs one or more reasons.
 7. Select **Repayment capacity** in **Reason 1**.
 8. Click **Record the decision**.
 
 Result: the status is "Denied". The check before the notice of action asks for a second person.
 
-![A recorded denial and the check before the notice of action](images/credit-analyst/12-denied.png)
+![A recorded denial and the check before the notice of action](images/credit-analyst/13-denied.png)
 
 A person who did not make the decision must confirm the reasons. In the demonstration, do these steps.
 
@@ -195,11 +202,11 @@ Now read the content of the notice of action.
 Result: the preview shows the action, the principal reasons and the equal credit opportunity text.
 It also shows the right to a review. The preview stores nothing and sends nothing.
 
-![The preview of the notice of action](images/credit-analyst/13-notice.png)
+![The preview of the notice of action](images/credit-analyst/14-notice.png)
 
 A Loan Officer, a Customer Service Representative or a Compliance Specialist sends the notice.
 
-Known problem: the screen shows "Not recorded" for a saved risk rating of grade 6, 7 or 8.
+
 
 ## See the limit of your authority
 
@@ -218,7 +225,7 @@ A higher grade number is a weaker credit. The total exposure includes the other 
 Result: the screen says that you have no delegated authority for this exposure and risk rating.
 The decision is not recorded.
 
-![A decision over the limit of your authority](images/credit-analyst/14-authority.png)
+![A decision over the limit of your authority](images/credit-analyst/15-authority.png)
 
 7. Ask an Approver to record the decision. Give the Approver the application number.
 

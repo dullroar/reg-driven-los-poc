@@ -58,7 +58,7 @@ Result: the order page shows the property, the address and the order.
 The order asks for the value of this property.
 The form **Record the value** is below the order.
 
-Known problem: some facts of the property show an empty place, and this order has no address.
+A fact that nobody recorded shows "Not recorded".
 
 ![The order page](images/appraiser/04-order.png)
 
@@ -110,7 +110,7 @@ Now confirm and record. Make each confirmation only if it is true.
 Result: the page shows "The value was recorded."
 The part **Value and facts** shows what you recorded. The page has no form now.
 
-Known problem: the part **Value and facts** does not show the issuer or the expiry date of your credential.
+It also shows the issuer and the expiry date of your credential.
 
 ![The order page after the product recorded the value](images/appraiser/07-recorded.png)
 
