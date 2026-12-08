@@ -55,10 +55,10 @@ def log_rows(client) -> int:
 def test_a_loan_officer_gets_403_on_the_monitoring_page_and_the_log_has_the_attempt(recorded):
     refused = recorded.get(f"{APP}/monitoring?party_id={PARTY}")
     assert refused.status_code == 403
-    assert "female" not in refused.text and "married" not in refused.text
+    assert "Female" not in refused.text and "Married" not in refused.text
     sign_in(recorded, COMPLIANCE)
     log = recorded.get(f"{APP}/monitoring/access-log").text
-    assert OFFICER in log and ">no<" in log
+    assert "Olivia" in log and ">No<" in log
 
 
 def test_a_compliance_user_sees_the_values_and_the_log_grows_by_one(recorded):
@@ -66,7 +66,7 @@ def test_a_compliance_user_sees_the_values_and_the_log_grows_by_one(recorded):
     before = log_rows(recorded)
     page = recorded.get(f"{APP}/monitoring?party_id={PARTY}")
     assert page.status_code == 200
-    assert "female" in page.text and "married" in page.text
+    assert "Female" in page.text and "Married" in page.text
     assert log_rows(recorded) == before + 1
 
 

@@ -7,7 +7,7 @@
 <div class="table-wrap">
 <table>
   <thead><tr><th>Name</th><th>Method</th><th>Path</th><th>Roles</th><th>Summary</th></tr></thead>
-  <tbody>
+  <tbody data-raw>
   {% for o in items %}
   <tr><td>{{ o.name }}</td><td>{{ o.method }}</td><td><code>/api/v1{{ o.path }}</code></td>
     <td>{{ o.roles | join(", ") if o.roles else ("none needed" if o.public else "any user") }}</td><td>{{ o.summary }}</td></tr>

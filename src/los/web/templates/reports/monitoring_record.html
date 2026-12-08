@@ -2,25 +2,29 @@
 {% block title %}Record monitoring information{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
-<h1>Record monitoring information for application {{ application_id }}</h1>
+<h1>Record monitoring information for application {{ application_name }}</h1>
 <p><a href="/applications/{{ application_id }}">Back to the application</a></p>
-<p>Must the lender ask? <strong>{{ "Yes" if asked.requested else "No" }}</strong>. Basis: {{ asked.basis }}</p>
-{% if asked.requested %}
+<p>Must the lender ask? <strong>{{ asked.requested | yes_no }}</strong>. Basis: {{ basis }}</p>
+{% if not asked.requested %}
+<p>No rule asks for this information now. The form is closed.</p>
+{% elif is_final %}
+<p>The application has a final status. The form is closed.</p>
+{% elif not can("monitoring.record") %}
+<p>Only a Loan Officer, a Customer Service Representative or a Compliance Specialist can record these values.</p>
+{% else %}
 <form method="post" action="/applications/{{ application_id }}/monitoring/record" class="stack">
   <label for="party_id">Party</label>
   <select id="party_id" name="party_id">
-    {% for p in parties %}<option value="{{ p.party_id }}"{% if posted.party_id == p.party_id %} selected{% endif %}>{{ p.legal_name or p.party_id }}</option>{% endfor %}
+    {% for p in parties %}<option value="{{ p.party_id }}"{% if posted.party_id == p.party_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
   </select>
-  {% for f in fields %}
+  {% for f in monitoring_fields %}
   <label for="v_{{ f.attribute }}">{{ f.label }}</label>
   <select id="v_{{ f.attribute }}" name="v_{{ f.attribute }}">
-    <option value="">(not set)</option>
+    <option value="">Not recorded</option>
     {% for c in f.codes %}<option value="{{ c.code }}"{% if posted['v_' ~ f.attribute] == c.code %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
   </select>
   {% endfor %}
   <button type="submit">Record</button>
 </form>
-{% else %}
-<p>No rule asks for this information now. The form is closed.</p>
 {% endif %}
 {% endblock %}

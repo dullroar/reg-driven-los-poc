@@ -3,5 +3,5 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
 <p><a href="/trace">Traceability table</a> · <a href="/decisions">Institution decisions</a> · <a href="/operations">Operations</a></p>
-<div class="spec-text">{{ html | safe }}</div>
+<div class="spec-text" data-raw>{{ html | safe }}</div>
 {% endblock %}

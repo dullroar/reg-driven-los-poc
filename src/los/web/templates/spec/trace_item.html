@@ -5,20 +5,22 @@
 {% for e in entries %}
 <h3><code>{{ e.file }}</code></h3>
 {% for m in e.markers %}<p>Line {{ m.line }}</p><pre class="code">{{ m.text }}</pre>{% endfor %}
-{% else %}<p>None.</p>{% endfor %}
+{% else %}<p>No entry.</p>{% endfor %}
 {% endmacro %}
 {% block content %}
-<h1>{{ d.spec_id }}: {{ d.title }}</h1>
-<p><a href="/trace">Back to the traceability table</a> · <a href="/spec">Specification</a> · Kind: {{ d.kind }} · State: {{ d.state }}</p>
+<h1 data-raw>{{ d.spec_id }}: {{ d.title }}</h1>
+<p><a href="/trace">Back to the traceability table</a> · <a href="/spec">Specification</a> · <span data-raw>Kind: {{ d.kind }} · Status: {{ d.state }}</span></p>
 <h2>Rule text</h2>
-<div class="spec-text">{{ text_html | safe }}</div>
+<div class="spec-text" data-raw>{{ text_html | safe }}</div>
 <h2>Code</h2>
-{{ files(d.code) }}
+<div data-raw>{{ files(d.code) }}</div>
 <h2>Data rows</h2>
+<div data-raw>
 {% for r in d.data %}
 <h3><code>{{ r.file }}</code></h3>
 <dl class="facts">{% for key, value in r.row.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
-{% else %}<p>None.</p>{% endfor %}
+{% else %}<p>No entry.</p>{% endfor %}
+</div>
 <h2>Tests</h2>
-{{ files(d.tests) }}
+<div data-raw>{{ files(d.tests) }}</div>
 {% endblock %}
