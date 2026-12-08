@@ -1,0 +1,23 @@
+# What `Dockerfile.demo` does not need. A small context gives a small image.
+.git
+.github
+.agents
+.claude
+.venv
+var
+tests
+plans
+test-cases
+tools
+memory
+scripts
+launch
+examples
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.key
+**/.env
