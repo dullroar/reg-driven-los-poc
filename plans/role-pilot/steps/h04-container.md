@@ -1,6 +1,6 @@
 ---
 id: h04-container
-status: pending
+status: done
 depends_on: [h03-demo-command]
 touches:
   - Dockerfile.demo
@@ -15,9 +15,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/check_ste.py docs/run-with-docker.md && python3 scripts/check_terms.py docs/run-with-docker.md && python3 scripts/check_ci.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T09:59:26Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Add the container image of the demonstration and the launchers for a tester
 
