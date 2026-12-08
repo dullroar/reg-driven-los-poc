@@ -36,6 +36,12 @@ jobs:
         run: python3 scripts/trace.py reqs --strict
       - name: Each operation has one API route
         run: python3 scripts/check_api_parity.py
+      - name: The API documents are current
+        run: python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check
+      - name: The data dictionary is current
+        run: python3 scripts/gen_data_dictionary.py --check
+      - name: The job aids and their images agree (no browser)
+        run: python3 scripts/dev.py run -- python tools/capture_screens.py --check
       - name: Smoke run - create the database
         run: python3 scripts/dev.py los init-db --db var/ci.sqlite3
       - name: Smoke run - load the demonstration data

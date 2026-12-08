@@ -62,7 +62,9 @@ Many steps added operations, attributes and tables. The rule of this plan was th
 
 ## Record
 
-(none yet)
+- 2026-12-08: each command of the gate passed. `plans/role-pilot/records/final-checks.md` has each result and the counts.
+- The test workflow has three new steps: the API documents, the data dictionary and the job aids with no browser. `tests/tools/test_check_docs.py` proves that these three commands are in the workflow.
+- For later steps: `python3 scripts/dev.py check` took 16 minutes on this day. Give the gate enough time.
 
 ## Resume notes
 

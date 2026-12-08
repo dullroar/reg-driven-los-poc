@@ -19,14 +19,14 @@ Run each command from the root of the repository. The numbers are those of 2026-
 | Applicability rules, deadlines, notices in the specification | 19, 38, 11 | `python3 scripts/trace.py ids` |
 | Notice templates | 14 | `grep -c '^N-' data/reference/notices.csv` |
 | Operations of the API | 123 | `python3 scripts/dev.py los api list` |
-| Automated tests | 3105 pass | `python3 scripts/dev.py check` |
-| System test cases that pass | 23 of 23, with 704 API calls | `python3 test-cases/run.py` |
-| Applications that the system test makes | 23: of all 33, 2 are booked and 3 denied | A, below |
+| Automated tests | 3111 pass | `python3 scripts/dev.py check` |
+| System test cases that pass | 30 of 30, with 1120 API calls | `python3 test-cases/run.py` |
+| Applications that the system test makes | 32: of all 42, 3 are booked and 4 denied | A, below |
 | Applications of the demonstration | 28 | B, below |
 | Job aids that a browser walk can run again | 7 | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 
 ```bash
-# A: after the system test, list its applications (10 of the 33 are demonstration scenarios)
+# A: after the system test, list its applications (10 of the 42 are demonstration scenarios)
 python3 scripts/dev.py los api call applications.list --user u-officer --db var/system-test.sqlite3
 # B: make the demonstration, then list its applications
 python3 scripts/dev.py los demo --prepare-only
