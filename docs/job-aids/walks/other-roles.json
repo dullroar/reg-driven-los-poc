@@ -1,0 +1,151 @@
+[
+  {
+    "title": "Approve a credit request and an override",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Avery Ashford" },
+      { "shot": "start", "caption": "The start page" },
+      { "start_as": "Avery Ashford" },
+      { "expect": "Welcome, Avery Ashford" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0021" },
+      { "click": "Open the decision screen" },
+      { "expect": "The check passes now." },
+      { "select": "Decision", "value": "Approve" },
+      { "fill": "Risk rating", "value": "11" },
+      { "fill": "Payment amount", "value": "364650.00" },
+      { "click": "Record the decision" },
+      { "expect": "delegated authority" },
+      { "shot": "decision-stopped", "caption": "A decision over the limit of the Approver" },
+      { "select": "Decision", "value": "Approve" },
+      { "fill": "Risk rating", "value": "9" },
+      { "fill": "Payment amount", "value": "364650.00" },
+      { "click": "Record the decision" },
+      { "expect": "The decision was recorded." },
+      { "expect": "Delegated authority of the role Approver" },
+      { "shot": "decision", "caption": "The decision screen of the Approver" },
+      { "click": "Compliance dashboard", "number": 1 },
+      { "click": "A-2027-0025", "number": 1 },
+      { "click": "AR-11" },
+      { "expect": "Olivia Oakridge" },
+      { "fill": "Authority", "value": "Credit policy of the institution" },
+      { "click": "Approve the override" },
+      { "expect": "The override was approved." },
+      { "expect": "Outcome after the override" },
+      { "shot": "override", "caption": "An approved override" }
+    ]
+  },
+  {
+    "title": "Record the answer of the applicant",
+    "actions": [
+      { "start_as": "Olivia Oakridge" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0013" },
+      { "expect": "Only a Credit Analyst or an Approver can open the decision screen." },
+      { "shot": "commitment", "caption": "The application page of the Loan Officer" }
+    ]
+  },
+  {
+    "title": "Close a loan and book it",
+    "actions": [
+      { "start_as": "Corin Cedar" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0017" },
+      { "click": "Closing" },
+      { "expect": "Gate before consummation" },
+      { "expect": "The executed terms of Rural home loan, 176,000.00 USD are not recorded." },
+      { "shot": "closing-check", "caption": "The closing page with the check before closing" },
+      { "click": "Record the executed terms" },
+      { "expect": "The executed terms were recorded." },
+      { "expect": "The executed terms equal the approved terms." },
+      { "shot": "executed-terms", "caption": "The recorded executed terms" },
+      { "click": "Consummate the loans" },
+      { "expect": "The gate does not permit this act now." },
+      { "shot": "consummation-stopped", "caption": "A gate stops the consummation" },
+      { "click": "Booking", "number": 1 },
+      { "expect": "No loan yet. A Closer must consummate the loans first." },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0014" },
+      { "click": "Booking" },
+      { "expect": "Origination snapshot" },
+      { "shot": "booking", "caption": "The booking page of a booked loan" }
+    ]
+  },
+  {
+    "title": "Authorize a disbursement",
+    "actions": [
+      { "start_as": "Fiona Fairbanks" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0017" },
+      { "click": "Disbursement" },
+      { "expect": "A disbursement needs the status Consummated or Funded." },
+      { "expect": "No disbursement can be authorized in this status." },
+      { "shot": "authorize-stopped", "caption": "No disbursement before consummation" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0014" },
+      { "click": "Disbursement" },
+      { "expect": "Authorized by" },
+      { "expect": "Fiona Fairbanks" },
+      { "shot": "disbursement-authorizer", "caption": "The disbursements page of the Funding Authorizer" }
+    ]
+  },
+  {
+    "title": "Release a disbursement",
+    "actions": [
+      { "start_as": "Felix Fenwick" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0014" },
+      { "click": "Disbursement" },
+      { "expect": "One user cannot authorize and release the same disbursement." },
+      { "expect": "Released by" },
+      { "expect": "Felix Fenwick" },
+      { "expect": "Only a Funding Authorizer can authorize a disbursement." },
+      { "shot": "disbursement-releaser", "caption": "The disbursements page of the Funding Releaser" }
+    ]
+  },
+  {
+    "title": "Move the demonstration clock and run the daily job",
+    "actions": [
+      { "start_as": "Adrian Aldridge" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0026" },
+      { "expect": "Internal warnings (not legal deadlines)" },
+      { "expect_not": "Missed" },
+      { "shot": "deadline-before", "caption": "The deadlines before the daily job" },
+      { "click": "Administration", "number": 1 },
+      { "expect": "Now: 2027-03-03 09:00" },
+      { "shot": "administration", "caption": "The administration page" },
+      { "fill": "Advance by days", "value": "1" },
+      { "click": "Advance the clock" },
+      { "expect": "The clock changed." },
+      { "click": "Run the daily job" },
+      { "expect": "Missed deadlines" },
+      { "shot": "daily-job", "caption": "The summary of the daily job" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0026" },
+      { "expect": "Missed" },
+      { "shot": "deadline-after", "caption": "The deadlines after the daily job" }
+    ]
+  },
+  {
+    "title": "Change a parameter with a second Administrator",
+    "actions": [
+      { "click": "Administration", "number": 1 },
+      { "click": "Parameters" },
+      { "click": "Flood notice lead days" },
+      { "fill": "New value", "value": "12" },
+      { "fill": "Effective from", "value": "2027-04-01" },
+      { "click": "Propose" },
+      { "expect": "The change was proposed. A second administrator must approve it." },
+      { "expect": "Another Administrator must approve." },
+      { "shot": "parameter-proposed", "caption": "A proposed change that waits for a second user" },
+      { "start_as": "Ainsley Ashgrove" },
+      { "click": "Administration", "number": 1 },
+      { "click": "Parameters" },
+      { "click": "Flood notice lead days" },
+      { "click": "Approve" },
+      { "expect": "The change was approved." },
+      { "shot": "parameter-approved", "caption": "An approved change" }
+    ]
+  }
+]
