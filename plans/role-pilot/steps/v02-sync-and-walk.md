@@ -12,6 +12,7 @@ touches:
   - .github/workflows/test.yml
   - tests/tools/test_check_docs.py
   - plans/role-pilot/records/final-checks.md
+  - docs/what-this-proves.md
   - data/reference/system_tables.d/v02-sync-and-walk.csv
   - tests/api/operation_roles.d/v02-sync-and-walk.csv
 lane: none
@@ -40,6 +41,7 @@ Many steps added operations, attributes and tables. The rule of this plan was th
 - Replace the table in `docs/traceability.md` with the output of `python3 scripts/trace.py matrix`. Keep the text above it.
 - Add two steps to `.github/workflows/test.yml`, after the step for the API routes: the check of the API documents (`gen_api_docs.py --check`, through `python3 scripts/dev.py run`) and the check of the data dictionary. Add the check of the job aids with no browser (`tools/capture_screens.py --check`). Do not remove or weaken a step. `python3 scripts/check_ci.py` must pass.
 - Run each walk: `python3 scripts/dev.py run -- python tools/capture_screens.py --all`. Each image is new, from the product as it is now.
+- Make the numbers in `docs/what-this-proves.md` (tests, system test cases and the like) equal to the counts of this run. Change no other text of that file.
 - Run the gate. Write `plans/role-pilot/records/final-checks.md`: each command of the gate with its result and the date, the count of tests, of system test cases, of operations, of walks and of images.
 - If a check fails because a part of the product is wrong, do not repair the product here. Write the failed check under "Resume notes". The orchestrator opens a repair step.
 
