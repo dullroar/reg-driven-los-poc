@@ -109,3 +109,17 @@ def test_the_card_names_the_evaluator_and_marks_the_relied_value(client, user_wi
 
     sign_in(client, OFFICER)
     assert "Record the value" not in client.get(BASE).text  # only the appraiser records an appraisal
+
+
+def test_an_order_shows_not_recorded_for_a_missing_fact_and_the_whole_credential(client):
+    add_evaluator(client)
+    valuation_id = order(client)
+    sign_in(client, APPRAISER)
+    page = client.get(f"/appraiser/{valuation_id}").text
+    assert "<dt>Acres</dt><dd>Not recorded</dd>" in page
+    client.post(
+        f"/appraiser/{valuation_id}", data={**FORM, "credential_state": "IA", "credential_expiry": "2028-12-31"}
+    )
+    done = client.get(f"/appraiser/{valuation_id}").text
+    assert "<dt>Credential issuer</dt><dd>IA</dd>" in done
+    assert "Credential expiry date" in done

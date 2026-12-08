@@ -212,6 +212,13 @@ def list_applications(call: Call) -> dict:
     return {"items": items}
 
 
+def _party_order(party: dict) -> tuple[int, str, str]:
+    """A fixed order: the applicants first, an evaluator last, then the name. The IDs are random."""
+    role = party.get("role")
+    rank = 0 if role in ("borrower", "applicant") else 2 if role == "evaluator" else 1
+    return (rank, str(party.get("legal_name") or "").casefold(), party["application_party_id"])
+
+
 @operation("applications.get", "GET", "/applications/{application_id}", summary="Get the overview of one application")
 def get_application(call: Call) -> dict:
     """Result: `{"application_id", "application_number", "status", "channel", "received_at",
@@ -241,6 +248,7 @@ def get_application(call: Call) -> dict:
                 **current_values(call, "application_party", link["id"]),
             }
         )
+    parties.sort(key=_party_order)
     requests = []
     for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
         request_id = row[0]

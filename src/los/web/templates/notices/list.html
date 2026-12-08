@@ -21,7 +21,7 @@
       <form method="post" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/send" class="inline-form">
         {% if n.notice_id == "N-11" %}<p>All identified territory institutions receive this notice.</p>{% endif %}
         <select name="recipient_party_id" aria-label="Recipient">
-          {% for p in parties if (p.role == "territory_notice_institution") == (n.notice_id == "N-11") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}
+          {% for p in parties if p.role != "evaluator" and (p.role == "territory_notice_institution") == (n.notice_id == "N-11") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}
         </select>
         <select name="method" aria-label="Method">
           {% for code, text in methods if code != "oral" or n.notice_id not in ("N-01", "N-09") %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
@@ -32,6 +32,17 @@
     </td>
   </tr>
   {% else %}<tr><td colspan="7">No notice applies now.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<h2>Sent notices</h2>
+<table>
+  <thead><tr><th>Notice</th><th>Recipient</th><th>Method</th><th>Sent</th><th>Received</th><th>Copy of the text</th></tr></thead>
+  <tbody>
+  {% for s in sent %}
+  <tr><td>{{ notice(s.notice_id, s.title) }}{% if s.is_copy %} (copy){% endif %}</td><td>{{ s.recipient_name | or_not_recorded }}</td>
+    <td>{{ method_names.get(s.method, "Not recorded") }}</td><td>{{ s.sent_at | datetime }}</td><td>{{ s.received_at | datetime }}</td>
+    <td><a href="/communications/{{ s.communication_id }}">Open</a></td></tr>
+  {% else %}<tr><td colspan="6">No notice is sent.</td></tr>{% endfor %}
   </tbody>
 </table>
 {% endblock %}

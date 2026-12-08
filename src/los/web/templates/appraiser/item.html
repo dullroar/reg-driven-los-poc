@@ -9,11 +9,11 @@
   <dl>
     <dt>Property</dt><dd>{{ item.collateral }}</dd>
     <dt>Property address</dt><dd>{{ item.property_address | or_not_recorded }}</dd>
-    <dt>Legal description</dt><dd>{{ item.collateral_facts.legal_description | or_not_recorded }}</dd>
-    <dt>Acres</dt><dd>{{ item.collateral_facts.acres | or_not_recorded }}</dd>
-    <dt>Dwelling units</dt><dd>{{ item.collateral_facts.residential_units | or_not_recorded }}</dd>
+    <dt>Legal description</dt><dd>{{ item.collateral_facts.get("legal_description") | or_not_recorded }}</dd>
+    <dt>Acres</dt><dd>{{ item.collateral_facts.get("acres") | or_not_recorded }}</dd>
+    <dt>Dwelling units</dt><dd>{{ item.collateral_facts.get("residential_units") | or_not_recorded }}</dd>
     <dt>Construction method</dt>
-    <dd>{{ item.collateral_facts.construction_method | label("collateral.construction_method") }}</dd>
+    <dd>{{ item.collateral_facts.get("construction_method") | label("collateral.construction_method") }}</dd>
     <dt>Ordered</dt><dd>{{ item.ordered_at | datetime }}</dd>
     <dt>Ordered by</dt><dd>{{ item.ordered_by | or_not_recorded }}</dd>
   </dl>
@@ -34,6 +34,8 @@
     <dd>{% for code in r.approaches_used or [] %}{{ approach_labels.get(code, "Another approach") }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</dd>
     <dt>Reason for excluded approaches</dt><dd>{{ r.approaches_excluded_reason | or_not_recorded }}</dd>
     <dt>Credential</dt><dd>{{ r.credential | label("valuation.credential") }}</dd>
+    <dt>Credential issuer</dt><dd>{{ r.get("credential_state") | or_not_recorded }}</dd>
+    <dt>Credential expiry date</dt><dd>{{ r.get("credential_expiry") | date }}</dd>
     <dt>Interior inspection</dt><dd>{{ r.interior_inspection | yes_no }}</dd>
     <dt>Evaluator confirmed independence</dt><dd>{{ r.independence_attestation | yes_no }}</dd>
     <dt>No target value was given</dt><dd>{{ r.no_target_value_certification | yes_no }}</dd>

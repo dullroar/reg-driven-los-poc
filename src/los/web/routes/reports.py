@@ -26,7 +26,14 @@ from los.web.routes.facts import (
 )
 
 router = APIRouter()
-NAV = [("Compliance", "/reports", ["compliance"], "Monitoring information, the HMDA register, reports and lineage.")]
+NAV = [
+    (
+        "Compliance",
+        "/reports",
+        ["compliance", "examiner"],
+        "Monitoring information, the HMDA register, reports and lineage.",
+    )
+]
 
 RESTRICTED_ENTITY = "monitoring_information"
 # The words of `regulatory_reports.csv` for a regime with no report, and the words of the screen. The glossary

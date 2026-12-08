@@ -10,6 +10,8 @@
 <p>Status: <span class="status status-{{ app.status }}">{{ app.status | label("AppStatus") }}</span>
   · Channel: {{ app.channel | label("application.channel") }}
   · Received: {{ app.received_at | datetime }}</p>
+<p class="panel-links"><a href="/applications/{{ aid }}/compliance-file">Compliance file</a>
+  · <a href="/e/application/{{ aid }}">Record of the application</a></p>
 
 {% if not open %}
 <p class="help">This application has a final status. No act can change it.</p>

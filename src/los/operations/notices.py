@@ -114,7 +114,9 @@ def _kind(call: Call) -> tuple[str, NoticeKind]:
 )
 def applicable_notices(call: Call) -> dict:
     """Result: `{"items": [{"notice_id", "title", "citation", "deadline_rule_id", "due_at" (a date or null),
-    "status", "sent_count"}]}`. A notice applies when a deadline row that it meets is open (the rows come from the
+    "status", "sent_count"}], "sent": [{"communication_id", "notice_id", "title", "recipient_party_id",
+    "recipient_name", "is_copy", "method", "sent_at", "received_at"}]}`. `sent` holds each stored communication of
+    the application, the oldest first. A notice applies when a deadline row that it meets is open (the rows come from the
     determinations), or a condition that it meets is open. `sent_count` is how many communications of the notice
     are stored. 404 for an unknown application."""
     application_id = _application(call)
@@ -164,7 +166,32 @@ def applicable_notices(call: Call) -> dict:
                 if row.deadline_rule_id == rule.spec_id:
                     due = row.due_at.isoformat() if row.due_at else None
                     items.append(_item(notice_id, notices, rule.spec_id, due, row.status, sent))
-    return {"items": items}
+    return {"items": items, "sent": _sent(call, application_id, notices)}
+
+
+def _sent(call: Call, application_id: str, notices: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    rows = call.rt.conn.execute(  # read model
+        "SELECT communication_id, template_id, recipient_party_id, is_copy, method, sent_at, received_at"
+        " FROM communication WHERE application_id = ? ORDER BY sent_at, communication_id",
+        (application_id,),
+    ).fetchall()
+    found = []
+    for row in rows:
+        name = call.rt.store.current("party", row["recipient_party_id"]).get("legal_name")
+        found.append(
+            {
+                "communication_id": row["communication_id"],
+                "notice_id": row["template_id"],
+                "title": notices.get(row["template_id"], {}).get("title", "Notice"),
+                "recipient_party_id": row["recipient_party_id"],
+                "recipient_name": name.value if name else None,
+                "is_copy": bool(row["is_copy"]),
+                "method": row["method"],
+                "sent_at": row["sent_at"],
+                "received_at": row["received_at"],
+            }
+        )
+    return found
 
 
 def _item(

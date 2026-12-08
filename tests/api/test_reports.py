@@ -289,3 +289,22 @@ def test_receive_batch_refusals(api):
     assert api.post(f"/interfaces/batches/{batch_id}", {"records": RECORDS}, OFFICER).json()["error"]["code"] == "role"
     assert api.post("/interfaces/batches/999", {"records": RECORDS}, ADMIN).status_code == 404
     assert api.post(f"/interfaces/batches/{batch_id}", {}, ADMIN).status_code == 400
+
+
+@pytest.mark.operation("reports.retention")
+@pytest.mark.parametrize(
+    "notice_id,stored",
+    [("N-05", "fca_disclosure"), ("N-03", "ecoa_notice"), ("N-06", "flood_notice"), ("N-08-LE", "reg_z_disclosure")],
+)
+def test_retention_report_reads_each_class_of_a_sent_notice(api, notice_id, stored):
+    """Walk finding: the report failed for the retention class names of the notices."""
+    sql(
+        api,
+        "INSERT INTO communication (communication_id, application_id, template_id, template_version,"
+        " recipient_party_id, is_copy, method, sent_at, content, content_sha256, data_snapshot, retention_class,"
+        " created_at, created_by) VALUES ('k01-c', 's01-app-1', ?, '1', 's01-party-1', 0, 'us_mail', ?, 'x', hex(zeroblob(32)),"
+        " '{}', ?, ?, 'u-officer')",
+        (notice_id, NOW, stored, NOW),
+    )
+    response = api.get("/reports/retention", OFFICER)
+    assert response.status_code == 200, response.text

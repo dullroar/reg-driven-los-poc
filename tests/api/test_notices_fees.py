@@ -370,3 +370,14 @@ def test_a_receipt_of_today_is_not_in_the_future(api):
     done = api.post(f"/communications/{communication_id}/receipt", body, OFFICER)
     assert done.status_code == 200, done.text
     assert done.json()["received_at"].startswith("2027-03-03T09:00")
+
+
+@pytest.mark.operation("notices.applicable", "notices.send")
+def test_a_sent_notice_stays_in_the_list_of_sent_notices(api):
+    prepare(api)
+    communication_id = send(api).json()["communication_ids"][0]
+    sent = api.get(f"{APP}/notices", OFFICER).json()["sent"]
+    found = next(item for item in sent if item["communication_id"] == communication_id)
+    assert found["notice_id"] == "N-03"
+    assert found["recipient_name"]
+    assert found["sent_at"]

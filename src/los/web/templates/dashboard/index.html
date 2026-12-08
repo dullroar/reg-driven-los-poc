@@ -57,6 +57,7 @@
 <section class="reasons">
   <h3><a href="/applications/{{ item.application_id }}">{{ item.application_number | or_not_recorded }}</a>
     {{ item.principal_applicant | or_not_recorded }}</h3>
+  <p><a href="/applications/{{ item.application_id }}/compliance-file">Compliance file of {{ item.application_number | or_not_recorded }}</a></p>
   {% for regime in item.regimes %}
   <div id="reasons-{{ item.application_id }}-{{ regime.regime_id }}" class="reason-group">
     <h4>{{ compliance_mark(regime.mark) }}: {{ regime.label }}</h4>

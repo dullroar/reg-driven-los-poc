@@ -90,6 +90,8 @@ class _Reader:
         self.regimes = regimes.load_regimes(rt.reference_dir)
         self._marks: dict[str, list[regimes.RegimeStatus]] = {}
         self.applications = [row["id"] for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall()]
+        # The IDs are random. The number gives a fixed order.
+        self.applications.sort(key=lambda item: str(self.facts("application", item).get("application_number") or item))
         self.status = {application_id: status_of(rt, application_id) for application_id in self.applications}
 
     def facts(self, entity: str, entity_id: str) -> dict[str, Any]:
