@@ -50,3 +50,5 @@ Add a section that defines the regimes and the four marks, as above. Name the re
 Applied in revision 3, as a working answer of the institution (P-16). New section 7.5. The regulator of `reg_z_trid`, `hpml`, `hmda` and `fcra` stays "to verify".
 
 Owner to decide: does `fca_borrower_rights` apply to each application? Options: (a) keep AR-09 as its one rule; (b) the regime applies when AR-09 requires the disclosure or a deadline of the regime has a row; (c) the regime always applies. Section 7.5 marks this open.
+
+Owner decision of 2026-12-08: option (c), with the rows of part 617. The institution is an ACA, so `fca_borrower_rights` applies to each application. Each of DL-18 to DL-25 applies by its own trigger under part 617 in force, and AR-09 controls DL-24 alone. Section 7.5 says so. Code follow-up: item 19 of `s01-spec-revision-3-code-followups`.

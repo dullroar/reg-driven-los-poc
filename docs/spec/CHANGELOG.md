@@ -36,8 +36,10 @@ The owner decided the ten deferred issues on 2026-12-08. The decisions are in th
 - 7.2, 7.3 and 8: the credit score disclosure of § 1022.74(d) has its own timing (§ 1022.74(d)(3) **[V]**) for DL-30, also before the approval is communicated. The risk-based pricing notice keeps the rule of DL-30. This replaces the open question. (d06-score-notices)
 - 7.2: after a denial or a withdrawal, DL-25 is `not_applicable` (no closing; § 617.7200 **[V]**), and DL-30 is `not_applicable` after an adverse action notice under section 615(a) of the FCRA (§ 1022.74(b) **[V]**). This does not remove a duty: DL-25 is due no later than loan closing, and no loan closes; § 1022.74(b) requires no risk-based pricing notice once the adverse action notice is given. The duties that stay due are named (copies of valuations, the notice of action, the clocks of the review, the register duties). Due notices show on a work list (owner decision 2026-12-07). (k01-walk-findings-denied-closing-duties)
 - 9: the FCA disclosures are kept with no disposal date until the institution sets a class and a period; the tag changes from **[P: open]** to the owner decision. (k01-walk-findings-fca-retention)
+- 7.2: after a denial or a withdrawal, DL-24 is also `not_applicable` (owner decision 2026-12-08; the duty is due no later than loan closing, § 617.7105). (k01-walk-findings-denied-closing-duties)
+- 7.5: `fca_borrower_rights` applies to each application of the institution, an ACA; each of DL-18 to DL-25 applies by its own trigger under part 617 (owner decision 2026-12-08). (e01-regime-status)
 
-No duty was removed. Follow-ups for code are in `issues/s01-spec-revision-3-code-followups.md` (items 10 to 17 are new). Revision 3 also notes that some follow-ups of revision 2 are now built: AR-14 for consumer loans, DL-30 at the closing gate, and the record of report use.
+No duty was removed. Follow-ups for code are in `issues/s01-spec-revision-3-code-followups.md` (items 10 to 19 are new). Revision 3 also notes that some follow-ups of revision 2 are now built: AR-14 for consumer loans, DL-30 at the closing gate, and the record of report use.
 
 ## Revision 2 (2026-12-04)
 

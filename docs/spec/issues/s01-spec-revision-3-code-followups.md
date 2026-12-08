@@ -40,9 +40,11 @@ Items 10 to 17 come from the owner decisions of 2026-12-08. Each one is a target
 15. Rows after a denial or a withdrawal: set DL-25 to `not_applicable`, and DL-30 to `not_applicable` once the adverse action notice under section 615(a) of the FCRA is sent (§ 1022.74(b)). Keep the other rows that 7.2 names as due. A due notice stays on the work list; a `not_applicable` row leaves it. Also stop the open task for AR-18 in that case. A reversed denial reopens the rows (k01-walk-findings-denied-closing-duties).
 16. Citations: link each citation that the product shows (marks, rationales, the trace page) to an official public source, for example the eCFR for a CFR section. The product shows plain text now (k01-walk-findings-regulation-text).
 17. DL-30 and the credit score disclosure: count a score disclosure that goes out at the time of the section 609(g) disclosure and at or before consummation, also before the approval is communicated. Keep the rule of 7.2 for the risk-based pricing notice (d06-score-notices).
+18. Deadlines after a denial or a withdrawal: set DL-24 to `not_applicable` with DL-25 (section 7.2, owner decision 2026-12-08).
+19. Compliance marks: the regime `fca_borrower_rights` applies to each application. Its mark is never `not_applicable` only because AR-09 says `not_required`; it reads the rows of DL-18 to DL-25 that apply (section 7.5, owner decision 2026-12-08).
 
 No code follow-up is needed for two decisions: the choice of the relied-on valuation already falls under IC-2 (k01-walk-findings-valuation-order-duty), and a record with no retention class already has no disposal date (k01-walk-findings-fca-retention).
 
 ## Resolution
 
-Deferred. These items are for the operator to plan as code steps. No code changes in revision 3. Items 10 to 17 were added on 2026-12-08, after the owner decided the ten deferred issues.
+Deferred. These items are for the operator to plan as code steps. No code changes in revision 3. Items 10 to 17 were added on 2026-12-08, after the owner decided the ten deferred issues. Items 18 and 19 were added later the same day.
