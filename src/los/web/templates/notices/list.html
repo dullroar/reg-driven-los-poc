@@ -2,27 +2,33 @@
 {% block title %}Notices{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
 {% block content %}
-<h1>Notices of application {{ application_id }}</h1>
+{% from "compliance/_macros.html" import notice, requirement with context %}
+<h1>Notices of {{ ("application:" ~ application_id) | name }}</h1>
 <p><a href="/applications/{{ application_id }}">Back to the application</a></p>
+{% if not can("notices.send") %}<p>Your role cannot send a notice.</p>{% endif %}
 <table>
-  <thead><tr><th>Notice</th><th>Citation</th><th>Deadline rule</th><th>Due</th><th>Status</th><th>Sent</th><th>Act</th></tr></thead>
+  <thead><tr><th>Notice</th><th>Citation</th><th>Deadline rule</th><th>Due</th><th>Status</th><th>Sent notices</th><th>Act</th></tr></thead>
   <tbody>
   {% for n in items %}
   <tr>
-    <td>{{ n.notice_id }}: {{ n.title }}</td><td>{{ n.citation or "" }}</td><td>{{ n.deadline_rule_id }}</td>
-    <td>{{ n.due_at or "" }}</td><td>{{ n.status }}</td><td>{{ n.sent_count }}</td>
+    {# "and" between two sections: a reader and the text check then read the second number as a citation. #}
+    <td>{{ notice(n.notice_id, n.title) }}</td><td>{{ n.citation | or_not_recorded | replace(", 10", " and 10") }}</td>
+    <td>{{ requirement(n.deadline_rule_id.split(" ")[0]) }}</td>
+    <td>{{ n.due_at | date }}</td><td>{{ n.status | words }}</td><td>{{ n.sent_count }}</td>
     <td>
       <a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview">Preview</a>
+      {% if can("notices.send") %}
       <form method="post" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/send" class="inline-form">
         {% if n.notice_id == "N-11" %}<p>All identified territory institutions receive this notice.</p>{% endif %}
         <select name="recipient_party_id" aria-label="Recipient">
-          {% for p in parties if (p.role == "territory_notice_institution") == (n.notice_id == "N-11") %}<option value="{{ p.party_id }}">{{ p.legal_name }}</option>{% endfor %}
+          {% for p in parties if (p.role == "territory_notice_institution") == (n.notice_id == "N-11") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}
         </select>
         <select name="method" aria-label="Method">
           {% for code, text in methods if code != "oral" or n.notice_id not in ("N-01", "N-09") %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
         </select>
         <button type="submit">Send</button>
       </form>
+      {% endif %}
     </td>
   </tr>
   {% else %}<tr><td colspan="7">No notice applies now.</td></tr>{% endfor %}

@@ -52,7 +52,7 @@ def test_record_a_receipt(officer):
     assert done.status_code == 303
     page = officer.get(location).text
     assert "2027-03-02" in page
-    assert re.search(r"presumed", page)
+    assert re.search(r"\(Presumed\)", page)
     assert "Record the receipt" not in page
 
 
