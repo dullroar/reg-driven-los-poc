@@ -1,6 +1,6 @@
 ---
 id: h03-demo-command
-status: pending
+status: done
 depends_on: [g04-demo-portfolio-compliance, h01-start-page]
 touches:
   - src/los/commands/demo.py
@@ -11,9 +11,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/test_demo_command.py tests/test_cli.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T06:52:16Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Add one command that makes the demonstration database and serves the product
 
