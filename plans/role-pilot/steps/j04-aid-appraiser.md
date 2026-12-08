@@ -70,7 +70,12 @@ Sign in as Vera Valmont (`u-appraiser`).
 
 ## Record
 
-(none yet)
+2026-12-08. The gate command of this step passes: the walk `appraiser` passes and stores 9 images; `check_ste.py` and `check_terms.py` give 0 problems; `check_context.py` passes.
+
+- The findings file has four findings (F1 to F4). No finding stops a task. Step `k01-walk-findings` repairs them and removes the "Known problem:" lines.
+- The title of task 4 is "Record the value and your credential", because the check of terms refuses the word "result" in a title.
+- The walk cannot open an address that answers 403. Thus no image shows the refusal of an application address. A one-time check with a test client gave 403 and the text "Your role does not allow this page." for `/applications`.
+- The step added no table and no operation. Thus the two `.d` files in `touches` do not exist.
 
 ## Resume notes
 
