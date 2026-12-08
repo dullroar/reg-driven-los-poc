@@ -1,6 +1,6 @@
 ---
 id: g03-demo-portfolio-core
-status: pending
+status: done
 depends_on: [c06-home-work-lists, c07-appraiser-desk, d05-decision-screen-scored, d06-score-notices, e01-regime-status]
 touches:
   - src/los/demo
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/demo tests/test_cli.py && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T04:27:06Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Add the demonstration portfolio: one application in each stage of the work
 
