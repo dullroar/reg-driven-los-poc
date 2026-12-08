@@ -1,6 +1,6 @@
 ---
 id: j03-aid-credit-analyst
-status: pending
+status: done
 depends_on: [g05-capture-tool, g04-demo-portfolio-compliance, t01-terms, d05-decision-screen-scored, t04-screens-applications]
 touches:
   - docs/job-aids/Job Aid-Credit Analyst.md
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk credit-analyst && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Credit Analyst.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Credit Analyst.md" && test -s plans/role-pilot/records/walk-findings-credit-analyst.md && python3 scripts/check_context.py
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T10:13:29Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the job aid of the Credit Analyst, with its walk and its images
 
@@ -70,7 +70,16 @@ Sign in as Ulysses Underhill (`u-uw1`).
 
 ## Record
 
-(none yet)
+Date of the work: 2026-12-08.
+
+Command: the `gate` command of this step. Result: pass. The walk `credit-analyst` passed and stored 14 images. `check_ste.py` and `check_terms.py` found 0 problems. `check_context.py` passed. `capture_screens.py --check` found 0 problems.
+
+Decisions that later steps need:
+
+- The findings are in `plans/role-pilot/records/walk-findings-credit-analyst.md`. Step `k01-walk-findings` must read them.
+- The job aid has four lines "Known problem:": no screen for the measured values of the standards; the choice of a valuation counts as its order; no scored credit request can be decided; grades 6 to 8 show "Not recorded".
+- The walk expects the refusals that these defects cause (tasks "Read a scored credit request" and "Record a decision"). A repair must change the walk and the job aid.
+- The step added no table and no operation. Thus it made no file in `system_tables.d` or `operation_roles.d`.
 
 ## Resume notes
 
