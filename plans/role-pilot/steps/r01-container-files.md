@@ -57,7 +57,12 @@ You cannot run `docker`. The orchestrator builds the image and runs the walks ag
 
 ## Record
 
-The step is not done. See "Resume notes".
+2026-12-08: the gate passes. Exit code 0.
+
+- Command: the `gate` command of this step.
+- Result of the last command, `python3 scripts/dev.py check`: lint passes and 3139 tests pass.
+- The orchestrator decision is applied: `test_image_copies_no_other_folder` now permits `tests/`. No other part of that file changed.
+- No worker built the image. The orchestrator must build it and run the walks against it.
 
 Decisions of this step:
 
@@ -67,24 +72,6 @@ Decisions of this step:
 
 ## Resume notes
 
-Orchestrator decision (2026-12-08): the gate now runs the two tests with `python3 scripts/dev.py test`. `tests/tools/test_container_files.py` is in `touches`: in `test_image_copies_no_other_folder`, add `tests/` to the folders that the image may copy, because the product reads it at run time (this step). Change nothing else of that file; it must still refuse each other folder.
+None. The two new tests failed before the change and pass after it. The orchestrator decision of 2026-12-08 removed the block of the first attempt.
 
-Blocked on one file outside `touches` (2026-12-08). The code of this step is complete and committed.
-
-**The conflict.** This step puts `tests/` in the image. The older test `test_image_copies_no_other_folder` in `tests/tools/test_container_files.py` permits only `data/`, `docs/` and `src/`. The step did not change that test and did not write the `COPY` line in a form that hides the folder from it.
-
-**Results.**
-
-- `python3 scripts/dev.py check`: lint passes. 3138 tests pass, 1 fails: `tests/tools/test_container_files.py::test_image_copies_no_other_folder` (`tests/` is the extra item). The run takes 16 minutes.
-- `python3 scripts/dev.py run -- python tools/capture_screens.py --check`: 0 problems.
-- `python3 scripts/check_context.py` and `python3 scripts/check_api_parity.py --docs`: pass.
-- The first command of the gate, `python3 -m pytest ...`, did not run in the shell of the worker: `No module named pytest`. The `python3` of that shell is the virtual environment of a different project. The two new tests were run with `python3 scripts/dev.py test`. They failed before the change. They pass after it.
-
-**Necessary decisions (orchestrator or owner).**
-
-1. Add `tests/tools/test_container_files.py` to `touches`. In `test_image_copies_no_other_folder`, expect `["data/", "docs/", "src/", "tests/"]`. No other change to that file is necessary.
-2. Make sure that `python3 -m pytest` works where the driver runs the gate. If it does not, change the first command of the gate to `python3 scripts/dev.py test tests/test_container_context.py tests/web/test_healthz.py`.
-
-If the driver starts this step again from the plan head, take the commit of this branch first.
-
-**After this step.** Build the image and run the walks against it. No worker built the image.
+**After this step.** Build the image and run the walks against it.
