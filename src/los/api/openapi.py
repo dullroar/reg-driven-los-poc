@@ -241,7 +241,15 @@ EXAMPLES: dict[str, dict[str, Any]] = {
         "standards": [{"standard": "ltv", "measured": "80", "threshold": "90", "met": True}]
     },
     "valuations.complete": {
-        "facts": {"valuation_kind": "appraisal", "value": "310000.00", "effective_date": "2027-03-01"}
+        "facts": {
+            "valuation_kind": "appraisal",
+            "value": "310000.00",
+            "value_basis": "as_is",
+            "effective_date": "2027-03-01",
+            "credential": "state_certified",
+            "independence_attestation": "true",
+            "no_target_value_certification": "true",
+        }
     },
     "valuations.order": {"evaluator_party_id": "inst-party-appraiser"},
 }

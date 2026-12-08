@@ -345,6 +345,8 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
                     "effective_date": day_one,
                     "report_date": day_one,
                     "credential": "state_certified",
+                    "independence_attestation": "true",
+                    "no_target_value_certification": "true",
                 }
             },
             user_with("appraiser"),

@@ -12,6 +12,33 @@ USER = "u1"
 PURPOSE = {"use_of_proceeds": "purchase_dwelling", "purpose_class": "personal_family_household", "amount": "50000.00"}
 
 
+CONFIRMED = {
+    "credential": "state_licensed",
+    "independence_attestation": True,
+    "no_target_value_certification": True,
+}
+
+
+@pytest.mark.spec("053")
+@pytest.mark.parametrize("role", ["applicant", "borrower", "guarantor", "seller", "collateral_owner"])
+def test_a_party_of_the_application_is_not_the_evaluator(rt, role):
+    app, collateral_id = collateral(rt)
+    person = {"party_kind": "individual", "legal_name": "Pat Example"}
+    link = intake.add_party(rt, app, person, role, "none", False, by=USER)
+    with pytest.raises(FactError, match="614.4255"):
+        valuation.order_valuation(rt, collateral_id, by=USER, evaluator_party_id=link.party_id)
+
+
+@pytest.mark.spec("053")
+def test_the_result_of_an_appraisal_needs_the_confirmations(rt):
+    _, collateral_id = collateral(rt)
+    valuation_id = valuation.order_valuation(rt, collateral_id, by=USER, evaluator_party_id="p1")
+    with pytest.raises(FactError, match=r"614\.4250\(a\)\(7\)"):
+        valuation.complete_valuation(rt, valuation_id, {"valuation_kind": "appraisal"}, by=USER)
+    assert rt.store.get("valuation", valuation_id, "completed_at") is None
+    valuation.complete_valuation(rt, valuation_id, {"valuation_kind": "avm", "value": "80000.00"}, by=USER)
+
+
 def collateral(rt):
     app = intake.create_application(rt, by=USER, channel="in_person")
     request = intake.add_credit_request(rt, app, {"requested_amount": "50000.00"}, [PURPOSE], by="u1")
@@ -42,7 +69,7 @@ def test_complete_valuation_sets_time_and_records_ev08(rt):
     valuation.complete_valuation(
         rt,
         valuation_id,
-        {"valuation_kind": "appraisal", "value": "80000.00", "effective_date": date(2027, 2, 20)},
+        {"valuation_kind": "appraisal", "value": "80000.00", "effective_date": date(2027, 2, 20), **CONFIRMED},
         by=USER,
     )
     completed = rt.store.get("valuation", valuation_id, "completed_at")

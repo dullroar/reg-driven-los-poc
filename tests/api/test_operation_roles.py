@@ -259,9 +259,15 @@ def complete(api, valuation_id: str, facts: dict, user: str):
 @pytest.mark.operation("valuations.complete")
 @pytest.mark.parametrize("kind", ["appraisal", "valuation"])
 def test_only_the_appraiser_of_the_order_completes_an_appraisal(api, kind):
-    facts = {"valuation_kind": kind, "value": "275000.00"}
+    facts = {
+        "valuation_kind": kind,
+        "value": "275000.00",
+        "credential": "state_certified",
+        "independence_attestation": "true",
+        "no_target_value_certification": "true",
+    }
     own = order(api, "inst-party-appraiser")
-    other = order(api, "s01-party-1")
+    other = order(api, "another-evaluator")
     for valuation_id, user in ((own, "u-officer"), (own, "u-csr"), (other, "u-appraiser")):
         refused = complete(api, valuation_id, facts, user)
         assert (refused.status_code, refused.json()["error"]["code"]) == (403, "control"), user
@@ -285,7 +291,7 @@ def test_data_entry_roles_complete_the_other_kinds(api, kind):
 
 @pytest.mark.operation("valuations.complete")
 def test_a_valuation_with_no_kind_is_not_open_to_data_entry(api):
-    refused = complete(api, order(api, "s01-party-1"), {"value": "275000.00"}, "u-officer")
+    refused = complete(api, order(api, "another-evaluator"), {"value": "275000.00"}, "u-officer")
     assert refused.status_code == 403
 
 

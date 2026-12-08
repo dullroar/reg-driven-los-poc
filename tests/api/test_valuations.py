@@ -9,7 +9,7 @@ OFFICER = "u-officer"
 COLLATERAL = "/collateral/s01-col-1/valuations"
 
 
-def order(api, evaluator: str = "s01-party-1") -> str:
+def order(api, evaluator: str = "inst-party-appraiser") -> str:
     response = api.post(COLLATERAL, {"evaluator_party_id": evaluator}, OFFICER)
     assert response.status_code == 200, response.text
     return response.json()["valuation_id"]
@@ -17,13 +17,17 @@ def order(api, evaluator: str = "s01-party-1") -> str:
 
 @pytest.mark.operation("valuations.order", "valuations.complete", "valuations.rely_on")
 def test_order_complete_and_rely_on(api):
-    first = order(api, "inst-party-appraiser")
+    first = order(api)
     second = order(api)
-    done = api.post(
-        f"/valuations/{first}/complete",
-        {"facts": {"value": "275000.00", "valuation_kind": "appraisal", "report_date": "2027-03-01"}},
-        "u-appraiser",
-    )
+    facts = {
+        "value": "275000.00",
+        "valuation_kind": "appraisal",
+        "report_date": "2027-03-01",
+        "credential": "state_certified",
+        "independence_attestation": "true",
+        "no_target_value_certification": "true",
+    }
+    done = api.post(f"/valuations/{first}/complete", {"facts": facts}, "u-appraiser")
     assert done.status_code == 200, done.text
     facts = api.get(f"/entities/valuation/{first}/facts", OFFICER).json()["facts"]
     assert facts["value"]["value"] == "275000.00"
