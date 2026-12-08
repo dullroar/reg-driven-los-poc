@@ -302,7 +302,8 @@ def test_retention_report_reads_each_class_of_a_sent_notice(api, notice_id, stor
         api,
         "INSERT INTO communication (communication_id, application_id, template_id, template_version,"
         " recipient_party_id, is_copy, method, sent_at, content, content_sha256, data_snapshot, retention_class,"
-        " created_at, created_by) VALUES ('k01-c', 's01-app-1', ?, '1', 's01-party-1', 0, 'us_mail', ?, 'x', hex(zeroblob(32)),"
+        " created_at, created_by) VALUES ('k01-c', 's01-app-1', ?, '1', 's01-party-1', 0, 'us_mail', ?, 'x',"
+        " hex(zeroblob(32)),"
         " '{}', ?, ?, 'u-officer')",
         (notice_id, NOW, stored, NOW),
     )

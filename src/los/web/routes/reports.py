@@ -183,6 +183,7 @@ def _parties(request: Request, overview: dict) -> list[dict]:
     found = {
         party["party_id"]: party.get("legal_name") or record_name(request, party["party_id"], "party")
         for party in overview["parties"]
+        if party.get("role") != "evaluator"  # an evaluator is not an applicant
     }
     return [{"party_id": party_id, "name": name} for party_id, name in found.items()]
 

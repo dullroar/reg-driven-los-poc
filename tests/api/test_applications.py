@@ -343,3 +343,14 @@ def test_price_refusals(api):
     assert derived.status_code == 422
     assert derived.json()["error"]["code"] == "invalid_fact"
     assert api.post("/credit-requests/s01-cr-1/pricing", {"terms": {}}, UNDERWRITER).status_code == 403
+
+
+@pytest.mark.operation("applications.get", "applications.mark_incomplete")
+def test_the_overview_lists_the_missing_items(api):
+    created = api.post("/applications", {"channel": "telephone"}, "u-officer")
+    assert created.status_code == 200, created.text
+    path = f"/applications/{created.json()['application_id']}"
+    assert api.get(path, "u-officer").json()["missing_items"] == []
+    marked = api.post(f"{path}/incomplete", {"missing_items": ["tax return", "survey"]}, "u-officer")
+    assert marked.status_code == 200, marked.text
+    assert api.get(path, "u-officer").json()["missing_items"] == ["tax return", "survey"]

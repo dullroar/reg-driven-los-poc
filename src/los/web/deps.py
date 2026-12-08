@@ -265,6 +265,7 @@ def spec_ref(_context, spec_id: str | None) -> str | Markup:
     """The name of a specification ID, then the ID as a link to its trace page."""
     if _absent(spec_id):
         return NOT_RECORDED
+    spec_id = spec_id.split(" ")[0]  # "DL-08 regime b" is a row of the requirement DL-08
     link = Markup('<a href="/trace/{0}">{0}</a>').format(spec_id)
     outcome = _resolved(f"spec:{spec_id}")
     if outcome["found"]:

@@ -116,8 +116,9 @@ def applicable_notices(call: Call) -> dict:
     """Result: `{"items": [{"notice_id", "title", "citation", "deadline_rule_id", "due_at" (a date or null),
     "status", "sent_count"}], "sent": [{"communication_id", "notice_id", "title", "recipient_party_id",
     "recipient_name", "is_copy", "method", "sent_at", "received_at"}]}`. `sent` holds each stored communication of
-    the application, the oldest first. A notice applies when a deadline row that it meets is open (the rows come from the
-    determinations), or a condition that it meets is open. `sent_count` is how many communications of the notice
+    the application, the oldest first.
+    A notice applies when a deadline row that it meets is open (the rows come from the determinations),
+    or a condition that it meets is open. `sent_count` is how many communications of the notice
     are stored. 404 for an unknown application."""
     application_id = _application(call)
     rt = call.rt
@@ -336,7 +337,8 @@ def get_communication(call: Call) -> dict:
 )
 def record_receipt(call: Call) -> dict:
     """Result: `{"ok": true, "communication_id", "received_at"}`. The time is noon in the institution zone: only
-    the day counts. For a receipt on the current day, the time is not later than the clock. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
+    the day counts. For a receipt on the current day, the time is not later than the clock.
+    `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
     `receipt_note` that describes the evidence. The receipt records
     the event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when
     the receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an

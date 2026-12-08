@@ -53,8 +53,18 @@ def _target(call: Call, *, reading: bool = False) -> tuple[str, str]:
     return entity, entity_id
 
 
+MASK = "*****"
+
+
+def _masked(value: Any) -> str:
+    """The last four characters of a tax ID. The catalog says that each display masks it."""
+    text = str(value)
+    return MASK + text[-4:] if len(text) > 4 else MASK
+
+
 def _shape(fact: Fact) -> dict[str, Any]:
-    shaped: dict[str, Any] = {"attribute": fact.attribute, "value": fact.value, "fact_id": fact.fact_id}
+    value = _masked(fact.value) if fact.attribute == "tax_id" and fact.value else fact.value
+    shaped: dict[str, Any] = {"attribute": fact.attribute, "value": value, "fact_id": fact.fact_id}
     shaped.update({key: getattr(fact, key) for key in _PROVENANCE})
     return shaped
 
@@ -89,7 +99,7 @@ def get_facts(call: Call) -> dict:
 def record_facts(call: Call) -> dict:
     """Result: `{"ok": true, "facts": {attribute: <fact as in facts.get>}}` for the values that were sent.
 
-    `values` maps an attribute to text. An empty text means no change. 422 `invalid_fact` (nothing written) for a
+    `values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID. 422 `invalid_fact` (nothing written) for a
     value that does not decode, an unknown attribute, a derived attribute (class D) or a changed value with no
     `change_reason`. 404 for an unknown or restricted entity.
     """
@@ -103,7 +113,8 @@ def record_facts(call: Call) -> dict:
         raise FactError("The valuation operations set the result and the evaluator.", spec_ids=("IC-2",))
     if entity == "fee" and {"fee_type", "imposed_at"}.intersection(body["values"]):
         raise FactError("The fee operation sets the fee type and imposition time.", spec_ids=("G-01",))
-    decoded = decode_values(call, entity, body["values"], text_only=True)
+    values = {k: v for k, v in body["values"].items() if not (k == "tax_id" and str(v).startswith(MASK))}
+    decoded = decode_values(call, entity, values, text_only=True)
     options = {key: body[key] for key in ("as_of_date", "verification_status", "supporting_document_id") if key in body}
     with transaction(call.rt.conn):
         facts = fact_service.record_facts(

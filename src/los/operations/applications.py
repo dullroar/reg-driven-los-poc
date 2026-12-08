@@ -21,6 +21,7 @@ from los.services import intake
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
 from los.types import decode, new_id
+from los.workflow.events import events_of
 from los.workflow.states import allowed_next, is_terminal, status_of
 from los.workflow.tasks import tasks_of
 
@@ -212,6 +213,18 @@ def list_applications(call: Call) -> dict:
     return {"items": items}
 
 
+def _missing_items(rt, application_id: str) -> list[str]:
+    """The items that `intake.mark_incomplete` put in the reason of the status."""
+    reasons = [
+        event.payload.get("reason", "")
+        for event in events_of(rt, application_id, "state_changed")
+        if event.payload.get("to") == "incomplete"
+    ]
+    reason = reasons[-1] if reasons else ""
+    prefix = "Missing items: "
+    return reason.removeprefix(prefix).split("; ") if reason.startswith(prefix) else []
+
+
 def _party_order(party: dict) -> tuple[int, str, str]:
     """A fixed order: the applicants first, an evaluator last, then the name. The IDs are random."""
     role = party.get("role")
@@ -223,6 +236,7 @@ def _party_order(party: dict) -> tuple[int, str, str]:
 def get_application(call: Call) -> dict:
     """Result: `{"application_id", "application_number", "status", "channel", "received_at",
     "allowed_transitions": [status], "is_final": bool (true when the status is final),
+    "missing_items": [text] (the items of an `incomplete` application, else empty),
     "parties": [{"application_party_id", "party_id", "legal_name", "party_kind", "role", "liability",
     "signs_note"}], "credit_requests": [{"credit_request_id", <the facts of the request>, "purposes":
     [{"purpose_allocation_id", "use_of_proceeds", "amount", "purpose_class"}], "collateral": [{"collateral_id",
@@ -301,6 +315,7 @@ def get_application(call: Call) -> dict:
         "received_at": facts.get("received_at"),
         "allowed_transitions": sorted(allowed_next(status)),
         "is_final": is_terminal(status),
+        "missing_items": _missing_items(rt, application_id) if status == "incomplete" else [],
         "parties": parties,
         "credit_requests": requests,
         "open_tasks": open_tasks,

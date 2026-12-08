@@ -13,6 +13,13 @@
 <p class="panel-links"><a href="/applications/{{ aid }}/compliance-file">Compliance file</a>
   · <a href="/e/application/{{ aid }}">Record of the application</a></p>
 
+{% if app.missing_items %}
+<section aria-label="Missing items">
+  <h2>Missing items</h2>
+  <ul>{% for item in app.missing_items %}<li>{{ item }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
 {% if not open %}
 <p class="help">This application has a final status. No act can change it.</p>
 {% elif not can("applications.add_party") %}
