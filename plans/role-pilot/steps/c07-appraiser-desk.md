@@ -71,6 +71,13 @@ Orchestrator, 2026-12-07: `src/los/operations/registry.py` refuses each `GET` of
 
 Worker, 2026-12-07: **blocked on `touches`**. The code of the step is complete and its own tests pass. The gate fails. The two new refusals of the step are correct, but files outside `touches` do the acts that the service must now refuse. This step did not change them.
 
+Last checks, 2026-12-07:
+
+- `python3 scripts/dev.py test tests/api tests/services tests/web`: 944 passed, 34 failed. Each failure is in a group below.
+- `python3 test-cases/run.py`: 13 of 23 cases passed. The failures that show an error stop at `complete the appraisal` in `test-cases/flows.py`. HP-05 finds no loan, because HP-01 stops.
+- `python3 scripts/check_issues.py`, `python3 scripts/check_api_parity.py`, `python3 scripts/check_context.py`: passed.
+- `python3 scripts/dev.py check` (all tests): not run to the end, because the tests above fail.
+
 Decision necessary (orchestrator): add these files to `touches`. `test-cases/flows.py` changes the input of a system test case only, not an expected result.
 
 | File | Change |
