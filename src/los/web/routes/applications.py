@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from los.web import routes as route_package
 from los.web.deps import TEMPLATES, UserDep, error_context, operate, redirect, render
-from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields
+from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields, opens, split_fields
 
 router = APIRouter()
 
@@ -41,6 +41,7 @@ NAV = [
 ]
 
 PURPOSE_ROWS = 3
+LINK_FIELDS = ["role", "liability", "signs_note"]
 # The kinds of valuation that a loan officer or a customer service representative records.
 DATA_ENTRY_KINDS = ("applicant_estimate", "purchase_price", "avm")
 # The buttons of the overview: the act, the label and the transition (in `allowed_transitions`) that allows it.
@@ -185,8 +186,10 @@ def _group(
     only: list[str] | None = None,
     posted: dict[str, str] | None = None,
 ) -> dict:
-    """One group of fields of a form: the editable fields of one entity, posted names with a prefix."""
-    fields = [f for f in fields_for(_description(request, entity), {}, only) if f.editable]
+    """One group of fields of a form: the editable fields of one entity, posted names with a prefix. A field
+    that the product sets (`system`) is not on a form."""
+    described = fields_for(_description(request, entity), {}, only)
+    fields = [f for f in described if f.editable and f.group != "system"]
     for item in fields:
         text = (posted or {}).get(prefix + item.attribute, "")
         if text:
@@ -240,6 +243,12 @@ def _form_page(
         error = error_context(outcome)
         status = outcome.status
         _place_errors(groups, error)
+    for group in groups:
+        group["first"], group["later"] = split_fields(group["fields"])
+        for item in group["fields"]:
+            if item.kind == "tri":  # `app_field` shows no class beside a yes or no field: put it in the label
+                item.label = f"{item.label} ({item.class_name})"
+    later = [item for group in groups for item in group["later"]]
     return render(
         request,
         "applications/form.html",
@@ -249,6 +258,8 @@ def _form_page(
         action=action,
         back=back,
         groups=groups,
+        has_more=bool(later),
+        more_open=opens(later),
         posted={"source": "applicant_stated", **(posted or {})},
         sources=SOURCE_CHOICES,
         with_source=with_source,
@@ -381,7 +392,8 @@ async def party_new_page(request: Request, application_id: str, _user: UserDep, 
 
 def _party_page(request: Request, application_id: str, *, q: str = "", posted=None, outcome=None):
     groups = [
-        _group(request, "application_party", "a_", "Role on the application", posted=posted),
+        # Only the fields that `applications.add_party` stores. The page of the facts records the others.
+        _group(request, "application_party", "a_", "Role on the application", only=LINK_FIELDS, posted=posted),
         _group(request, "party", "v_", "A new party", posted=posted),
     ]
     found = []
