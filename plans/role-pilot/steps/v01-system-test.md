@@ -74,9 +74,26 @@ Write the error under "Resume notes", set the status `blocked`, and write "opera
 
 ## Record
 
-(none yet)
+2026-12-08. The parts of the gate passed:
+
+| Command | Result |
+| --- | --- |
+| `python3 test-cases/run.py --report test-cases/results/cycle-3-run.md` | 30 of 30 cases passed, 1120 API calls |
+| `python3 scripts/check_context.py` | passed |
+| `python3 scripts/dev.py check` | lint passed, 3108 tests passed |
+
+The files `cycle-3-run.md` and `cycle-3-summary.md` are not empty, and the run record holds RC-07.
+
+Decisions that later steps need:
+
+- SYS-D11 is fixed. The function `_fictional` moved from `notices/content.py` to `notices/render.py`. N-01, N-12 and N-13 use it. The stored `cra_name` does not change.
+- SYS-D12 is fixed. `credit_reports.list` does not read the source of `used_in_decision` and `used_in_pricing`.
+- One assertion in `tests/notices/test_n01_n03.py` now expects "(fictional)" after the bureau name (P-14).
+- The full test run took almost 16 minutes. A time limit for the gate must be longer than that.
 
 ## Resume notes
+
+Nothing remains. The notes below are the history of the step.
 
 Orchestrator decision (2026-12-08): repair SYS-D11 and SYS-D12 in this step. Both checks follow decision D-3 and institution decision P-14, so the product is wrong and the checks stay. The product files and their tests are now in `touches`. For each finding, first write a unit test that fails because of it, then make the smallest repair: N-01 prints the bureau name with "(fictional)" as N-12 and N-13 do (do not store the word in `cra_name`); the credit report list gives `source` `third_party` after the pricing sets a use flag. Change no other behavior and no case or expected result. Then do "What remains after the repair" below.
 

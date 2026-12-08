@@ -21,7 +21,7 @@ from los.calendars import add_days
 from los.clock import INSTITUTION_ZONE
 from los.deadlines import conditions as _conditions  # noqa: F401  (registers the event that N-12 and N-13 record)
 from los.errors import ControlError, FactError
-from los.notices.render import FREE_REPORT_DAYS, _fact, _param, _ranked_reasons, incomplete_notice_data
+from los.notices.render import FREE_REPORT_DAYS, _fact, _fictional, _param, _ranked_reasons, incomplete_notice_data
 from los.notices.send import recipients_of
 from los.rules.ar16_flood import latest_determination_id
 from los.rules.determinations import current, effective_outcome
@@ -373,11 +373,6 @@ def n08_cd_data(rt: Runtime, application_id: str, credit_request_id: str | None 
 
 
 # -- N-12, N-13 --------------------------------------------------------------------------------------
-
-
-def _fictional(name: Any) -> str:
-    text = str(name)
-    return text if "(fictional)" in text else f"{text} (fictional)"
 
 
 @implements("AR-18")

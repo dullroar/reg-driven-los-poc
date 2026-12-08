@@ -12,6 +12,8 @@ from los.operations.applications import current_values
 from los.operations.registry import Call, NotFound, operation
 from los.services import credit_bureau
 
+_USE_FLAGS = ("used_in_decision", "used_in_pricing")
+
 
 def _exists(call: Call, entity: str, entity_id: str) -> str:
     if call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone() is None:  # read model
@@ -96,7 +98,8 @@ def list_reports(call: Call) -> dict:
                     "key_factors": _factors(score.get("key_factors"), codes),
                 }
             )
-        sources = sorted({fact.source for fact in facts.values()})
+        # The product sets the use flags later. They do not say where the report came from (P-14).
+        sources = sorted({fact.source for name, fact in facts.items() if name not in _USE_FLAGS})
         items.append(
             {
                 "credit_report_id": row[0],

@@ -7,14 +7,14 @@ Run record: [cycle-3-run.md](./cycle-3-run.md). Plan and cases: [../README.md](.
 
 | Item | Value |
 | --- | --- |
-| Entry check (`python3 scripts/dev.py check`) | 3105 tests passed |
+| Entry check (`python3 scripts/dev.py check`) | 3105 tests passed before the first run; 3108 tests passed after the two repairs |
 | Cases | 30 (5 happy paths, 18 edge cases, 7 role cases) |
-| Cases passed | 28 |
-| Cases failed | 2 (RC-04, RC-05), one check each |
+| Cases passed | 30 |
+| Cases failed | 0 |
 | API calls | 1120 in one run |
 | Environment fix | None. The database is the one that `los load` makes. |
 
-The cycle is complete: each case ran, and each failed check has a finding. The cycle does not pass, because two findings are open.
+The cycle passes. The first run had 28 cases passed: RC-04 and RC-05 failed with one check each (SYS-D12 and SYS-D11). Both findings are repaired, and all cases ran again. No check and no expected result changed.
 
 ## New cases
 
@@ -23,8 +23,8 @@ The cycle is complete: each case ran, and each failed check has a finding. The c
 | RC-01 | The representative enters an application. Only the loan officer prices and completes it. | pass |
 | RC-02 | The appraiser and the appraisal order. | pass |
 | RC-03 | The examiner reads and changes nothing. | pass |
-| RC-04 | A scored approval, to a booked loan. | fail (SYS-D12) |
-| RC-05 | A scored denial and its notice of action. | fail (SYS-D11) |
+| RC-04 | A scored approval, to a booked loan. | pass (after the repair of SYS-D12) |
+| RC-05 | A scored denial and its notice of action. | pass (after the repair of SYS-D11) |
 | RC-06 | The compliance marks. | pass |
 | RC-07 | The work lists and the application number. | pass |
 
@@ -39,12 +39,12 @@ No expected result of an earlier case changed.
 
 ## Findings
 
-| ID | Severity | State | Case | What the run shows |
+| ID | Severity | State | Case | What the first run showed, and the repair |
 | --- | --- | --- | --- | --- |
-| SYS-D11 | medium | open | RC-05 | The notice of action (N-01) prints the name of the fictional credit bureau without "(fictional)". Institution decision P-14 says that each notice that prints the name adds it. The score, the range, the key factors, the address and the telephone number are in the notice. The probable cause is in `src/los/notices/render.py`: the data of the AR-17 part takes `cra_name` as stored. N-12 and N-13 add the word in `src/los/notices/content.py`. |
-| SYS-D12 | low | open | RC-04 | `GET /parties/{party_id}/credit-reports` gives `source` as `third_party` right after the pull. After the pricing names the report, it gives `source` as null. Institution decision P-14 says that the report has the source `third_party`. The probable cause is in `src/los/operations/credit_reports.py`: it gives a source only when all facts of the report have the same source, and the use flag has another one. |
+| SYS-D11 | medium | fixed | RC-05 | The notice of action (N-01) printed the name of the fictional credit bureau without "(fictional)". Institution decision P-14 says that each notice that prints the name adds it. Repair: N-01 adds the word with the same function as N-12 and N-13. The stored name does not change. Test: `tests/notices/test_n01_n03.py`. |
+| SYS-D12 | low | fixed | RC-04 | After the pricing named a report, the list of credit reports gave `source` as null. Institution decision P-14 says that the report has the source `third_party`. Repair: the list does not read the source of the two use flags. Test: `tests/api/test_credit_reports.py`. |
 
-To test again after a repair: `python3 test-cases/run.py --only RC-04 RC-05`, then all cases.
+One assertion of an earlier unit test of N-01 expected the bureau name without "(fictional)". It now expects the name with the word, as P-14 says.
 
 ## Limits that remain
 

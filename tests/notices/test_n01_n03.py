@@ -143,7 +143,7 @@ def test_n01_decision_of_another_application_is_refused(app_rt):
 def test_n01_with_a_consumer_report_has_the_ar17_content(app_rt):
     add_report(app_rt)
     text = text_of(app_rt)
-    assert "Sample Credit Bureau, 1 Bureau Way, Sampletown, telephone 800-555-0100" in text  # agency
+    assert "Sample Credit Bureau (fictional), 1 Bureau Way, Sampletown, telephone 800-555-0100" in text  # agency
     assert "The agency did not make this decision" in text
     assert "free copy of your report" in text and "within 60 days" in text
     assert "right to dispute" in text
@@ -152,6 +152,17 @@ def test_n01_with_a_consumer_report_has_the_ar17_content(app_rt):
     assert "Date of the score: 2027-02-15" in text
     assert "Source of the score: Sample Credit Bureau" in text
     assert "- High balances" in text and "- Short credit history" in text
+
+
+@pytest.mark.spec("N-01")
+def test_n01_marks_the_credit_bureau_as_fictional_one_time(app_rt):
+    """Finding SYS-D11 (decision D-3, P-14). The stored name does not change."""
+    add_report(app_rt)
+    assert "Source of the score: Sample Credit Bureau (fictional)" in text_of(app_rt)
+    assert app_rt.store.get("credit_report", "R1", "cra_name").value == "Sample Credit Bureau"
+    put(app_rt, "credit_report", "R1", "cra_name", "Sample Credit Bureau (fictional)")
+    text = text_of(app_rt)
+    assert "Sample Credit Bureau (fictional)" in text and "(fictional) (fictional)" not in text
 
 
 def add_second_score(rt):
