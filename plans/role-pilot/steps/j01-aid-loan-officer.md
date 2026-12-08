@@ -72,7 +72,15 @@ Sign in as Olivia Oakridge (`u-officer`).
 
 ## Record
 
-(none yet)
+2026-12-08. The gate passed: the walk `loan-officer` (20 images), `check_ste.py`, `check_terms.py`, the findings file and `check_context.py`. `python3 scripts/dev.py fmt` changed no file. `capture_screens.py --check` gave 0 problems.
+
+Decisions for later steps:
+
+- The job aid is `docs/job-aids/Job Aid-Loan Officer.md`. The findings are F1 to F6 in `plans/role-pilot/records/walk-findings-loan-officer.md`.
+- The walk takes a new application (A-2027-0028) for tasks 3, 4 and 6. It uses A-2027-0026 for tasks 5 and 7, and A-2027-0017 for tasks 8 and 9.
+- Task 5 ends before the fee (F1). Task 3 leaves **Address** empty (F2). Task 8 only reads (F3).
+- When `k01-walk-findings` repairs F2, task 5 can use the new application. Add the missing acts to the walk when the repairs are made.
+- The step added no table and no operation.
 
 ## Resume notes
 
