@@ -115,7 +115,8 @@ def test_the_hmda_page_lists_the_quarters_and_gives_a_draft_file_with_its_gaps(c
     reportable_final_action(client, db_path)
     sign_in(client, COMPLIANCE)
     page = client.get("/reports/hmda").text
-    assert 'name="quarter"' not in page
+    # A quarter of another year has no link, so the page also takes a typed quarter.
+    assert 'name="quarter"' in page
     for number in range(1, 5):
         assert f'href="/reports/hmda/2027Q{number}"' in page
     assert 'href="/reports/hmda/file/2027?draft=true">Download the register data file</a>' in page
