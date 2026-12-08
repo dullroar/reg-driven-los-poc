@@ -74,19 +74,75 @@ def test_the_parties_have_a_fixed_order_and_an_evaluator_is_no_recipient(client,
     assert "inst-party-appraiser" not in choices
 
 
+def test_a_cut_title_of_a_requirement_shows_no_part_of_a_mark(client, db_path):
+    refs = "spec:AR-14,spec:EV-01"
+    items = run(db_path, "u-comp", "names.resolve", query={"refs": refs})["items"]
+    texts = [item["text"] for item in items]
+    assert not [text for text in texts if "[" in text or "(oral" in text], texts
+
+
+def test_a_reason_of_a_regime_has_no_code_in_quotation_marks(client, db_path):
+    run(db_path, "u-officer", "determinations.run", path={"application_id": "s01-app-1"})
+    sign_in(client, "u-comp")
+    page = client.get(f"{APP}/compliance-file").text
+    assert "The regime applies." in page
+    assert "gives &#39;" not in page and "gives '" not in page
+
+
+def test_a_notice_to_a_wrong_party_gives_one_sentence(client, db_path):
+    app = new_application(db_path)
+    add_party(db_path, app, "applicant", name="Amy Example")
+    other = add_party(db_path, app, "applicant", name="Zed Example")["party_id"]
+    with open_session(db_path) as session:
+        outcome = call_operation(
+            session,
+            "u-officer",
+            "notices.send",
+            path={"application_id": app, "notice_id": "N-08-LE"},
+            body={"recipient_party_id": other, "method": "in_person"},
+        )
+    assert outcome.data["error"]["message"].startswith("The notice recipient of this application is ")
+
+
 def test_an_ordered_valuation_has_no_empty_place(client, db_path):
     app = new_application(db_path)
-    run(db_path, "u-officer", "applications.add_party", path={"application_id": app}, body={
-        "party_id": "inst-party-appraiser", "role": "evaluator", "liability": "none", "signs_note": False})
-    request = run(db_path, "u-officer", "applications.add_credit_request", path={"application_id": app}, body={
-        "facts": {"requested_amount": "100000.00", "credit_form": "closed_end", "product_id": "rural_home"},
-        "purposes": [{"use_of_proceeds": "purchase_dwelling", "amount": "100000.00",
-                      "purpose_class": "personal_family_household"}]})["credit_request_id"]
-    collateral = run(db_path, "u-officer", "applications.add_collateral", path={"credit_request_id": request}, body={
-        "collateral": {"collateral_type": "dwelling_1_4", "state": "IA"}, "link": {"lien_position": "1"}}
+    run(
+        db_path,
+        "u-officer",
+        "applications.add_party",
+        path={"application_id": app},
+        body={"party_id": "inst-party-appraiser", "role": "evaluator", "liability": "none", "signs_note": False},
+    )
+    request = run(
+        db_path,
+        "u-officer",
+        "applications.add_credit_request",
+        path={"application_id": app},
+        body={
+            "facts": {"requested_amount": "100000.00", "credit_form": "closed_end", "product_id": "rural_home"},
+            "purposes": [
+                {
+                    "use_of_proceeds": "purchase_dwelling",
+                    "amount": "100000.00",
+                    "purpose_class": "personal_family_household",
+                }
+            ],
+        },
+    )["credit_request_id"]
+    collateral = run(
+        db_path,
+        "u-officer",
+        "applications.add_collateral",
+        path={"credit_request_id": request},
+        body={"collateral": {"collateral_type": "dwelling_1_4", "state": "IA"}, "link": {"lien_position": "1"}},
     )["collateral_id"]
-    run(db_path, "u-officer", "valuations.order", path={"collateral_id": collateral},
-        body={"evaluator_party_id": "inst-party-appraiser"})
+    run(
+        db_path,
+        "u-officer",
+        "valuations.order",
+        path={"collateral_id": collateral},
+        body={"evaluator_party_id": "inst-party-appraiser"},
+    )
     sign_in(client, "u-officer")
     page = client.get(f"/applications/{app}/collateral/{collateral}/valuations").text
     text = " ".join(page.split())

@@ -10,6 +10,7 @@ The module reads the current determinations, the deadline rows and the gates. It
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -117,7 +118,9 @@ def load_outcomes(reference_dir: str | Path) -> dict[tuple[str, str], str]:
 
 
 def _words(code: str) -> str:
-    return code.replace("_", " ")
+    """The words of an outcome code, with the capital letters of the names in it."""
+    text = code.replace("_", " ").replace("hpml", "HPML")
+    return re.sub(r"\bregime ([a-c])\b", lambda found: f"regime {found[1].upper()}", text)
 
 
 @dataclass(frozen=True)
@@ -294,10 +297,11 @@ class _Application:
                     text = f"{rule_id} cannot decide. A fact is missing."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                     continue
+                result = f"The result of {rule_id} is: {_words(outcome)}."
                 if value == APPLIES_NOT:
-                    mark, text = NOT_APPLICABLE, f"{rule_id} gives '{_words(outcome)}'. The regime does not apply."
+                    mark, text = NOT_APPLICABLE, f"{result} The regime does not apply."
                 else:
-                    mark, text = IN_COMPLIANCE, f"{rule_id} gives '{_words(outcome)}'. The regime applies."
+                    mark, text = IN_COMPLIANCE, f"{result} The regime applies."
                     applies = True
                 decided.append(self.reason(mark, rule_id, entity, subject_id, text, citation))
         return problems, decided, applies

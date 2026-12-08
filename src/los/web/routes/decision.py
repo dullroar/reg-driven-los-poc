@@ -469,7 +469,7 @@ async def confirm_reasons(request: Request, application_id: str, _user: RoleDep)
     outcome = operate(
         request, "decisions.confirm_reasons", path={"decision_id": posted.get("decision_id", "")}, body={}
     )
-    return _done(request, application_id, outcome, "The reasons were confirmed against the file.", posted)
+    return _done(request, application_id, outcome, "The reasons were confirmed against the application.", posted)
 
 
 @router.post("/applications/{application_id}/decision/send-notice")

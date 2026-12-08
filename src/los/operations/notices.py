@@ -269,8 +269,8 @@ def send_notice(call: Call) -> dict:
         designated = disclosures.recipients_of(call.rt, application_id)[0]
         if body["recipient_party_id"] != designated:
             raise BadRequest(
-                f"the designated recipient of this application is {designated}",
-                {"recipient_party_id": "not the recipient"},
+                f"The notice recipient of this application is {designated}.",
+                {"recipient_party_id": "Select the notice recipient of the application."},
             )
     valuation_id = body.get("valuation_id")
     if valuation_id and notice_id != "N-03":

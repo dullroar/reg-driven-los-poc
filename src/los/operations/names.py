@@ -113,6 +113,8 @@ def _spec_titles() -> dict[str, str]:
 def _short_title(title: str) -> str:
     """The first sentence of a title, with no list of requirement numbers and no review mark."""
     text = re.sub(r"\s*\[[^\]]*\]|\s*\(\d{3}[^)]*\)", "", title)
+    # The index cuts a long title. Remove a mark or a part in parentheses that has no end.
+    text = re.sub(r"\s*(\[[^\]]*|\([^)]*)$", "", text)
     return re.split(r":\s|\.\s", text)[0].strip(" .:")
 
 

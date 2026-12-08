@@ -17,15 +17,15 @@ State: **repaired** = the product or the data is repaired and the walk passes.
 | A receipt of today is later than the clock, so the fee gate stays closed | LO F1 | high | repaired |
 | The record of a party shows the full tax ID | CSR 7 | high | repaired |
 | No link to the compliance file | CS 1, EX F1 | high | repaired |
-| No link to the lineage page | CS 1, EX F2 | medium | repaired, no test |
+| No link to the lineage page | CS 1, EX F2 | medium | repaired |
 | The Examiner has no link to the reports | EX F3 | medium | repaired |
-| The Compliance Specialist has no link to the parameters | CS 10 | low | repaired, no test |
+| The Compliance Specialist has no link to the parameters | CS 10 | low | repaired |
 | No link to the record of the application (notice recipient) | CSR 2 | medium | repaired |
-| Loan Officer and representative cannot reach the answer of the applicant | OR F-1 | high | repaired, no test |
+| Loan Officer and representative cannot reach the answer of the applicant | OR F-1 | high | repaired |
 | The Examiner cannot read the decision | EX F6, F10 | medium | repaired by the link to the compliance file |
 | No list of sent notices | CSR 4, EX F4 | high | repaired |
-| The recipient list offers the appraisal company | LO F6, CSR 5, CS 6 | medium | repaired, no test |
-| The order of parties and of work list rows changes | CSR 10, CS 6 | low | repaired, no test |
+| The recipient list offers the appraisal company | LO F6, CSR 5, CS 6 | medium | repaired |
+| The order of parties and of work list rows changes | CSR 10, CS 6 | low | repaired |
 | The application page does not show the missing items | CSR 3 | medium | repaired |
 | The collateral address refuses a normal address | LO F2 | high | repaired |
 | No screen records a condition before closing | LO F3, OR F-2 | high | repaired |
@@ -33,7 +33,7 @@ State: **repaired** = the product or the data is repaired and the walk passes.
 | No screen records the underwriting standards | CA 1 | high | repaired |
 | Empty places on the appraiser order page | AP F1 | medium | repaired |
 | The completed order does not show all of the credential | AP F3 | medium | repaired |
-| Empty places for an ordered valuation | LO F6 | low | repaired, no test |
+| Empty places for an ordered valuation | LO F6 | low | repaired |
 | A risk rating of grade 6 or more shows "Not recorded" | CA 4, OR F-3 | high | repaired |
 | The retention report cannot be made | CS 2 | high | repaired; issue `k01-walk-findings-fca-retention` |
 | The dashboard shows no counts | CS 7 | low | repaired |
@@ -52,8 +52,29 @@ State: **repaired** = the product or the data is repaired and the walk passes.
 | No screen shows the text of the regulation | EX F7 | medium | issue `k01-walk-findings-regulation-text` |
 | The demonstration cannot go from approval to booking or to funding | OR F-2 | high | repaired (the walk completes `A-2027-0015`; no change of data) |
 | No link to the record of the lien and no form for an insurance policy, so the release gate stays closed | OR F-2 | high | repaired |
-| The override reports do not name the application | CS 11 | low | open |
-| A denied application shows open closing notices | EX F5 | medium | open (check the rule) |
-| A legal deadline is "Met" after its date (DL-14) | EX F8 | medium | open (check the rule) |
-| A task can name a fact that is not the missing one | CSR 8 | low | open |
-| Error and screen texts break the standard (codes, quotation marks, cut names, working marks) | LO F6, CSR 6, CSR 9, CA 5, CS 9, EX F9, OR F-4, F-6, AP F4 | low | open |
+| The override reports do not name the application | CS 11 | low | repaired |
+| A denied application shows open closing notices | EX F5 | medium | issue `k01-walk-findings-denied-closing-duties` |
+| A legal deadline is "Met" after its date (DL-14) | EX F8 | medium | issue `k01-walk-findings-late-copy-status` |
+| A task can name a fact that is not the missing one | CSR 8 | low | repaired |
+| Cut names of a requirement and of an event show a part of a mark | CSR 9, CS 9, OR F-6 | low | repaired |
+| A reason of a regime shows a code in quotation marks | CS 9, EX F9 | low | repaired |
+| The error for a wrong recipient is not a sentence | CSR 6 | low | repaired |
+| The message about the confirmations does not use the words of the box | AP F4 | low | repaired |
+| "File" for an application in the message about the reasons | CA 5 | low | repaired, no test |
+| Quotation marks and a code in the errors of a fee and of a decision | LO F6, OR F-4 | low | repaired, no test |
+| Other texts that break the standard (see "Open text findings") | CSR 9, CA 5, CS 9, EX F9, OR F-4, F-6 | low | open |
+
+## Open text findings
+
+None of these stops a task. The detail is in `walk-findings-<role>.md`.
+
+- A record with no name shows as "(a record)": a valuation, a credit report (CA 5, EX F9).
+- A reason shows the internal form of a missing fact, for example "party:<name>:owns agricultural land" (CSR 9, CA 5).
+- A task title names a rule by its ID only (CSR 9).
+- Parameter names such as "Reg b" and "Hpml", and "reference-load" as the user who approved (CS 9).
+- The trace page shows a raw table row. The lineage heading shows a number (CS 9).
+- The name of DL-05 holds "3rd BD-P". Two pages use different words for the interest-rate review (OR F-6).
+- The words "to verify" as a regulator. The reports page explains them (CS 9, EX F9).
+- The error of delegated authority has no label of the field (OR F-4).
+- Other rows in the tables of LO F6, CSR 9, CA 5, CS 9 and EX F9 that this list does not name. Read each table
+  again before you close this item.

@@ -56,7 +56,11 @@ PARTY_CHILDREN = [
     ("financial_statement", "Financial statement"),
     ("credit_report", "Credit report"),
 ]
-COLLATERAL_CHILDREN = [("structure", "Structure"), ("prior_lien", "Prior lien"), ("insurance_policy", "Insurance policy")]
+COLLATERAL_CHILDREN = [
+    ("structure", "Structure"),
+    ("prior_lien", "Prior lien"),
+    ("insurance_policy", "Insurance policy"),
+]
 
 
 # The outcomes of the rules that need more than "underscore to space".

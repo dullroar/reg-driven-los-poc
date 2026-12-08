@@ -208,7 +208,7 @@ def _check_standards(
         approver = item.get("approved_by")
         if approver and _find_delegation(rt, approver, exposure, rating, exceptions=True) is None:
             raise ControlError(
-                f"The user '{approver}' has no delegated authority to approve an exception at this exposure.",
+                f"The user {approver} has no delegated authority to approve an exception at this exposure.",
                 spec_ids=("CD-1", "IC-1"),
             )
 
@@ -274,7 +274,7 @@ def _authority(rt: Runtime, decider: str, exposure: Decimal, rating: int, has_ex
     row = _find_delegation(rt, decider, exposure, rating, exceptions=has_exceptions)
     if row is None:
         raise ControlError(
-            f"The user '{decider}' has no delegated authority for the exposure {exposure}, "
+            f"The user {decider} has no delegated authority for the exposure {exposure:,.2f} USD, "
             f"the risk rating {rating} and {'with' if has_exceptions else 'no'} exceptions.",
             spec_ids=("IC-1", "199"),
         )
@@ -337,7 +337,7 @@ def _approved_terms(
         terms = {**_term_defaults(rt, credit_request_id), **overrides.get(credit_request_id, {})}
         missing = [f for f in FIELDS if terms.get(f) in (None, "")]
         if missing:
-            raise FactError(f"The approved terms of '{credit_request_id}' miss: {', '.join(missing)}.")
+            raise FactError(f"The approved terms of {credit_request_id} miss: {', '.join(missing)}.")
         result[credit_request_id] = terms
     return result
 

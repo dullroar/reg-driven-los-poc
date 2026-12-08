@@ -109,7 +109,8 @@ def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_ty
         blockers.append(
             Blocker(
                 "G01_NO_LOAN_ESTIMATE_RECEIPT",
-                f"A '{fee_type}' fee is not allowed before the consumer receives the Loan Estimate (EV-05).",
+                f"No fee of the type {fee_type.replace('_', ' ')} is allowed before the consumer receives "
+                "the Loan Estimate (EV-05).",
                 "G-01",
             )
         )
