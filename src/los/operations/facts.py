@@ -99,7 +99,8 @@ def get_facts(call: Call) -> dict:
 def record_facts(call: Call) -> dict:
     """Result: `{"ok": true, "facts": {attribute: <fact as in facts.get>}}` for the values that were sent.
 
-    `values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID. 422 `invalid_fact` (nothing written) for a
+    `values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID.
+    422 `invalid_fact` (nothing written) for a
     value that does not decode, an unknown attribute, a derived attribute (class D) or a changed value with no
     `change_reason`. 404 for an unknown or restricted entity.
     """
