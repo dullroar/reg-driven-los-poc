@@ -1,6 +1,6 @@
 ---
 id: j03-aid-credit-analyst
-status: pending
+status: done
 depends_on: [g05-capture-tool, g04-demo-portfolio-compliance, t01-terms, d05-decision-screen-scored, t04-screens-applications]
 touches:
   - docs/job-aids/Job Aid-Credit Analyst.md
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk credit-analyst && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Credit Analyst.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Credit Analyst.md" && test -s plans/role-pilot/records/walk-findings-credit-analyst.md && python3 scripts/check_context.py
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T10:13:29Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the job aid of the Credit Analyst, with its walk and its images
 
