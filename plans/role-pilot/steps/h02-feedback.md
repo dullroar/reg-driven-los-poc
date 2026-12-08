@@ -112,3 +112,7 @@ If the driver starts the step again from the plan head, keep the commit of this 
 - In the CSV, a cell that starts as a spreadsheet formula gets an apostrophe in front.
 - `tests/db/test_schema.py` did not need a change.
 - `docs/api.md`, `docs/openapi.json` and `docs/data-dictionary.md` were not made again (step `v02-sync-and-walk`).
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+`tests/api/test_roles.py` is now in `touches`. Make the two changes that attempt 1 wrote above: decision D-1 gives the examiner one exception, `feedback.record`, and no other. Keep each test exact (a list equal to `["feedback.record"]`), so that a second exception fails. Then run the gate.
