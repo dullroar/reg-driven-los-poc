@@ -358,3 +358,15 @@ def test_fee_refusals(api):
     assert bad_type.status_code == 409
     assert bad_type.json()["error"]["code"] == "gate_blocked"
     assert api.post("/applications/none/fees", body, OFFICER).status_code == 404
+
+
+@pytest.mark.operation("notices.record_receipt")
+def test_a_receipt_of_today_is_not_in_the_future(api):
+    """Walk finding: a receipt at noon was later than the clock, and the fee gate stayed closed."""
+    assert api.post("/clock", {"now": "2027-03-03T09:00:00-06:00"}, ADMIN).status_code == 200
+    prepare(api)
+    communication_id = send(api).json()["communication_ids"][0]
+    body = {"received_on": "2027-03-03", "receipt_note": "Signed in person."}
+    done = api.post(f"/communications/{communication_id}/receipt", body, OFFICER)
+    assert done.status_code == 200, done.text
+    assert done.json()["received_at"].startswith("2027-03-03T09:00")

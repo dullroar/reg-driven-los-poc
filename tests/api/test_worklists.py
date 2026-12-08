@@ -2,6 +2,10 @@
 
 import pytest
 
+from los.operations import open_session
+from los.workflow.events import record_event
+from los.workflow.states import transition
+
 OFFICER = "u-officer"
 APPRAISER = "u-appraiser"
 PATH = "/worklists/mine"
@@ -99,3 +103,22 @@ def test_the_appraiser_sees_the_order_and_no_credit_data(api):
 @pytest.mark.operation("worklists.mine")
 def test_the_operation_needs_a_user(api):
     assert api.get(PATH).status_code == 401
+
+
+@pytest.mark.operation("worklists.mine")
+def test_a_notice_that_is_due_stays_on_the_list_of_a_denied_application(api):
+    application_id = new_application(api)
+    api.post(f"/applications/{application_id}/assignment", {"assigned_csr_user_id": "u-csr"}, OFFICER)
+    assert api.post(f"/applications/{application_id}/complete", {}, OFFICER).status_code == 200
+    with open_session(api.db) as rt:
+        transition(rt, application_id, "denied", by=OFFICER)
+    found = sections(api, "u-csr")["representative"]
+    row = found["rows"][ids(found).index(application_id)]
+    assert row["status"] == "denied"
+    due = {item["deadline_rule_id"] for item in row["notices_due"]}
+    assert {"DL-08", "DL-08 regime b"} & due
+    with open_session(api.db) as rt:
+        record_event(rt, application_id, "EV-11", by=OFFICER)
+    after = sections(api, "u-csr")["representative"]
+    left = [item for r in after["rows"] if r["application_id"] == application_id for item in r["notices_due"]]
+    assert not {"DL-08", "DL-08 regime b"} & {item["deadline_rule_id"] for item in left}

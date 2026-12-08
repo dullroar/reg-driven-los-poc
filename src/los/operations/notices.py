@@ -309,7 +309,7 @@ def get_communication(call: Call) -> dict:
 )
 def record_receipt(call: Call) -> dict:
     """Result: `{"ok": true, "communication_id", "received_at"}`. The time is noon in the institution zone: only
-    the day counts. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
+    the day counts. For a receipt on the current day, the time is not later than the clock. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
     `receipt_note` that describes the evidence. The receipt records
     the event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when
     the receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an
@@ -322,6 +322,8 @@ def record_receipt(call: Call) -> dict:
     if row["received_at"] is None and basis == "actual" and not note:
         raise FactError("Describe the evidence of actual receipt.", field="receipt_note", spec_ids=("CAL-2",))
     received_at = datetime.combine(call.body["received_on"], time(12, 0), tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    if call.body["received_on"] == call.rt.clock.today():
+        received_at = min(received_at, call.rt.clock.now().astimezone(ZoneInfo(INSTITUTION_ZONE)))
     record_communication_receipt(
         call.rt,
         row["communication_id"],
