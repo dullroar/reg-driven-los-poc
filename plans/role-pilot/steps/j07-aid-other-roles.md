@@ -70,7 +70,10 @@ Sign in as the user that each task names.
 
 ## Record
 
-(none yet)
+- 2026-12-08: the gate command passed. The walk made 18 images. `check_ste.py`, `check_terms.py`, `check_context.py` and `capture_screens.py --check` found no problem.
+- Findings F-1 to F-6 are in `plans/role-pilot/records/walk-findings-other-roles.md`. F-1 and F-2 stop the tasks for the answer of the applicant, the consummation, the booking, the authorization and the release before the act.
+- Step `k01-walk-findings` also adds the links to the job aids of the Loan Officer and the Customer Service Representative (note N-1).
+- No new table and no new operation, so the two CSV files in `touches` are not necessary.
 
 ## Resume notes
 
