@@ -2,42 +2,37 @@
 {% set aid = panel.application_id %}
 <section aria-label="Determinations" class="determinations">
   <h2>Determinations</h2>
-  {% if panel.error %}<p class="error" role="alert">{{ panel.error }}</p>{% endif %}
+  {% if panel.error %}<p class="error" role="alert">{{ panel.error | plain(known) }}</p>{% endif %}
+  {% if not app.is_final and can("determinations.run") %}
   <form method="post" action="/applications/{{ aid }}/determinations/run" class="inline">
     <button type="submit">Run the rules again</button>
   </form>
+  {% endif %}
   <p class="panel-links">
     <a href="/applications/{{ aid }}/events">Events</a>
     <a href="/applications/{{ aid }}/tasks">Tasks</a>
     <a href="/applications/{{ aid }}/notices">Notices</a>
     <a href="/applications/{{ aid }}/fees">Fees</a>
   </p>
-  {% if panel.items %}
+  {% if panel["items"] %}
   <table>
-    <thead><tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Rationale</th><th>Citations</th></tr></thead>
+    <thead><tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Why</th><th>Citation</th></tr></thead>
     <tbody>
     {% for d in panel["items"] %}
     <tr>
-      <td><a href="/applications/{{ aid }}/determinations/{{ d.determination_id }}">{{ d.rule_id }}</a></td>
-      <td>{{ d.subject_entity }} {{ d.subject_id }}</td>
+      <td>{{ ("spec:" ~ d.rule_id) | name | plain }} (<a href="/applications/{{ aid }}/determinations/{{ d.determination_id }}">{{ d.rule_id }}</a>)</td>
+      <td>{{ known.get(d.subject_id) or d.subject_entity | words }}</td>
       <td>
-        {% if d.override and d.override.approved %}
-        <span class="override-pair">
-          <span>Rule: <span class="badge badge-ok">{{ d.outcome }}</span></span>
-          <span>Override: <span class="badge badge-block">{{ d.override.outcome }}</span></span>
-        </span>
-        {% elif d.outcome == "indeterminate" %}
-        <span class="badge badge-block">indeterminate: blocker</span>
-        {% else %}
-        <span class="badge badge-ok">{{ d.outcome }}</span>
-        {% endif %}
-        {% if d.override and not d.override.approved %}<br><span class="badge badge-o">override requested</span>{% endif %}
+        <span class="badge {{ 'badge-block' if d.effective_outcome == 'indeterminate' else 'badge-ok' }}">{{ d.effective_outcome | words }}</span>
+        {% if d.effective_outcome == "indeterminate" %}<br>A gate does not pass with this outcome.{% endif %}
+        {% if d.override and d.override.approved %}<br>Override approved.{% if d.effective_outcome != d.outcome %} The rule gave: {{ d.outcome | words }}.{% endif %}{% endif %}
+        {% if d.override and not d.override.approved %}<br><span class="badge badge-o">Override: waits for approval</span>{% endif %}
       </td>
-      <td class="rationale">{{ d.rationale }}</td>
-      <td>{% for c in d.cites %}<span class="badge">{{ c }}</span> {% endfor %}</td>
+      <td class="rationale">{{ d.rationale | plain(known) | or_not_recorded }}</td>
+      <td>{{ d.cites | join("; ") if d.cites else "Not recorded" }}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
-  {% else %}<p>No determination yet. Run the rules.</p>{% endif %}
+  {% else %}<p>No determination yet.</p>{% endif %}
 </section>

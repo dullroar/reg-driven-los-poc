@@ -5,4 +5,6 @@
 .card { border: 1px solid #999; border-radius: 0.4em; padding: 0.5em 1em; margin: 0.75em 0; }
 fieldset.group { margin: 1em 0; }
 .found-parties .choice { display: block; }
+.list-filter { margin: 1em 0; }
+.panel-links .inactive { color: #555; margin-right: 1em; }
 a.button { display: inline-block; padding: 0.25em 0.75em; border: 1px solid currentColor; border-radius: 0.25em; text-decoration: none; }

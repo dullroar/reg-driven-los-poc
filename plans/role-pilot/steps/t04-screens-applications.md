@@ -61,7 +61,23 @@ Read `plans/role-pilot/reference/findings.md`, rows F-07, F-11, F-12 and F-19. T
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. Gate: `python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/applications && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`. Result: passed (0 term problems, 0 parity problems, lint clean).
+
+What later steps need:
+
+- `applications.list` has the new query `q`: a part of the application number or of the principal applicant name. `next_deadline` has `title`. `applications.get` has `is_final`.
+- The list page has the form fields `status`, `mine` and `q`.
+- The filters `plain` (stored text and catalog text in screen words) and `words` (a code with no code set) are in `src/los/web/routes/applications.py`. They work in each template.
+- A valuation card has the HTML ID `valuation-<id>`. The heading does not show the ID.
+- An application in a final status shows no act. The "Applications" entry is not in the navigation of the Appraiser.
+- The text test of the area is `tests/web/test_text_applications.py`.
+
+Open points (the files are not in `touches`):
+
+- `src/los/api/openapi.py` does not list `q` for `applications.list`. Add it before step `v02-sync-and-walk` makes `docs/openapi.json`.
+- `tests/web/test_closing.py` expects the closing path on the overview of a Loan Officer. That role cannot open the closing screen. The panel shows text that is not active, and holds the path in `data-page`, which is not a link. A later step can change the test and remove `data-page`.
+- `data/reference/terms.csv` has no exception for "state" as one of the United States. The `plain` filter changes the catalog wording, for example the label "State" shows as "One of the United States". Add the exception and remove these replacements. The other replacements in the filter need a correction of the source text (catalog, rules, deadline titles).
+- `names.resolve` gives some long specification titles that are cut or hold a review mark, for example for AR-14 and EV-01.
 
 ## Resume notes
 

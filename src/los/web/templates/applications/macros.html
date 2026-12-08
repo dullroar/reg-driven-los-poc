@@ -4,27 +4,27 @@
 <div class="field class-{{ f.obligation_class }}{% if f.error %} has-error{% endif %}" id="f-{{ name }}">
   {% if f.kind == "tri" %}
   <fieldset class="tri">
-    <legend>{{ f.label }}</legend>
+    <legend>{{ f.label | plain }}</legend>
     {% for code, text in f.options %}
-    <label class="choice"><input type="radio" name="{{ name }}" value="{{ code }}"{% if f.value == code %} checked{% endif %}> {{ text }}</label>
+    <label class="choice"><input type="radio" name="{{ name }}" value="{{ code }}"{% if f.value == code %} checked{% endif %}> {{ "Not known" if code == "Unknown" else text | plain }}</label>
     {% endfor %}
   </fieldset>
   {% else %}
-  <label for="{{ name }}">{{ f.label }}</label>
-  <span class="badge badge-class badge-{{ f.obligation_class }}" title="{{ f.class_name }}">{{ f.obligation_class }}</span>
+  <label for="{{ name }}">{{ f.label | plain }}</label>
+  <span class="badge badge-class badge-{{ f.obligation_class }}" >{{ f.class_name }}</span>
   {% if f.kind == "number" %}
     <input type="number" id="{{ name }}" name="{{ name }}" step="{{ f.step }}" value="{{ f.value }}">
   {% elif f.kind == "date" %}
     <input type="date" id="{{ name }}" name="{{ name }}" value="{{ f.value }}">
   {% elif f.kind == "bool" %}
     <select id="{{ name }}" name="{{ name }}">
-      <option value="">(not set)</option>
-      {% for code, text in f.options %}<option value="{{ code }}"{% if f.value == code %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      <option value="">Not recorded</option>
+      {% for code, text in f.options %}<option value="{{ code }}"{% if f.value == code %} selected{% endif %}>{{ text | plain }}</option>{% endfor %}
     </select>
   {% elif f.kind == "select" %}
     <select id="{{ name }}" name="{{ name }}">
-      <option value="">(not set)</option>
-      {% for code, text in f.options %}<option value="{{ code }}"{% if f.value == code %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      <option value="">Not recorded</option>
+      {% for code, text in f.options %}<option value="{{ code }}"{% if f.value == code %} selected{% endif %}>{{ text | plain }}</option>{% endfor %}
     </select>
   {% elif f.kind == "json" %}
     <textarea id="{{ name }}" name="{{ name }}" rows="3" spellcheck="false">{{ f.value }}</textarea>
@@ -33,9 +33,9 @@
   {% endif %}
   {% endif %}
   {% if f.error %}<p class="field-error" role="alert">{{ f.error }}</p>{% endif %}
-  {% if f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+  {% if f.help %}<p class="help">{{ f.help | plain }}</p>{% endif %}
   <p class="links">
-    {% for spec_id in f.spec_ids %}<a class="spec-link" href="/why/{{ entity }}/{{ f.attribute }}#{{ spec_id }}">{{ spec_id }}</a> {% endfor %}
+    {% for spec_id in f.spec_ids %}{{ ("spec:" ~ spec_id) | name | plain }} (<a class="spec-link" href="/why/{{ entity }}/{{ f.attribute }}#{{ spec_id }}">{{ spec_id }}</a>){{ "; " if not loop.last }}{% endfor %}
   </p>
 </div>
 {% endif %}

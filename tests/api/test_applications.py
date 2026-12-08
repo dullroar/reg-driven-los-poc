@@ -200,6 +200,23 @@ def test_seeded_scenario_overview(api):
     assert api.get("/applications", UNDERWRITER, status="denied").json() == {"items": []}
 
 
+@pytest.mark.operation("applications.list")
+def test_list_finds_by_applicant_name_and_by_number(api):
+    number = api.get("/applications/s01-app-1", OFFICER).json()["application_number"]
+    searches = ["meadow", "MEADOWBROOK"] + ([number[-4:].lower()] if number else [])
+    for text in searches:
+        found = api.get("/applications", OFFICER, q=text).json()["items"]
+        assert [item["application_id"] for item in found] == ["s01-app-1"], text
+    assert api.get("/applications", OFFICER, q="no such name").json() == {"items": []}
+
+
+@pytest.mark.operation("applications.get")
+def test_get_says_when_the_status_is_final(api):
+    assert api.get("/applications/s01-app-1", OFFICER).json()["is_final"] is False
+    assert api.post("/applications/s01-app-1/withdraw", {}, OFFICER).status_code == 200
+    assert api.get("/applications/s01-app-1", OFFICER).json()["is_final"] is True
+
+
 @pytest.mark.operation("applications.get")
 def test_get_unknown_application_is_404(api):
     response = api.get("/applications/nothing", OFFICER)
