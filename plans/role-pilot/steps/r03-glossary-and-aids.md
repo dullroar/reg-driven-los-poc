@@ -68,4 +68,19 @@ Write `plans/role-pilot/records/glossary-and-aids.md`: the terms added, and each
 
 ## Resume notes
 
-(none)
+State: partial. The record is `plans/role-pilot/records/glossary-and-aids.md`.
+
+Done:
+
+- Job aid repairs 1 to 6, with their walks. The seven job aid walks and the sample walk passed.
+- Draft glossary rows in the record.
+
+Not done:
+
+- The glossary. It is made from `data/reference/terms.csv`, and a test requires that the two are equal. That CSV is not in `touches`.
+- Job aid point 7, which needs the glossary.
+- The check of some draft meanings, and the search of the screens for more abbreviations.
+
+Decision that the orchestrator must make: add `data/reference/terms.csv` to `touches`. Keep the commit of this branch; the next agent continues from it.
+
+Warning: the gate does not examine which terms the glossary holds. A gate that passes does not show that this step is done.

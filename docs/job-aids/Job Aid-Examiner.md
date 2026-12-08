@@ -74,7 +74,8 @@ Do this task to see the proof for a loan that the lender made.
 ![The application page of the booked loan](images/examiner/05-booked.png)
 
 7. Click **Events**.
-8. Read each line that starts with "Notice sent" or "Notice of action delivered".
+8. Read each line that starts with "Notice sent", "Notice received" or "Notice of action delivered".
+   The line of the Loan Estimate starts with "Notice received".
 9. Read the date, the time and the user of each notice.
 
 Result: you see the determinations, the legal deadlines and the notices that went out.
@@ -91,6 +92,7 @@ It also holds a copy of each sent notice.
 ![The compliance file of the booked loan](images/examiner/07-compliance-file.png)
 
 The page **Notices** of an application also has the part "Sent notices".
+That page has a link **Preview**. It only shows the text of a notice. It sends nothing and changes nothing.
 
 ## Follow one determination back to its facts and its requirement
 
@@ -118,8 +120,10 @@ Do this task to prove that an outcome is correct.
 11. Read **Rule text**. This is the requirement of the specification.
 
 Result: the trace page shows the requirement AR-05, the code and the tests.
-Use the citation of step 3 to find the text of the regulation.
 The product does not show the text of the regulation.
+To read it, search for the citation of step 3 on the official site `https://www.ecfr.gov`.
+In "12 CFR 1026.35(a)(1)", 12 is the title, 1026 is the part and 35 is the section.
+A citation with "U.S.C." is in the United States Code, not in the Code of Federal Regulations.
 
 ![The trace page of the requirement](images/examiner/11-trace.png)
 
@@ -240,6 +244,7 @@ These sentences show no citation.
 | Set the pricing. | "Only a Loan Officer can set the pricing." | Same cause. | Tell the Loan Officer. |
 | Open the decision screen. | "Only a Credit Analyst or an Approver can open the decision screen." | The decision belongs to the lender. | Read the compliance file. |
 | Request an override. | "Your role cannot request an override." | An override changes an outcome. | Tell a Compliance Specialist. |
+| Read the page of a determination of an application with a final status. | "The application has a final status. You cannot request an override." | A booked or denied application is a closed record. | Read the records as they are. |
 | Send a notice. | "Your role cannot send a notice." | The lender sends notices. | Write the missing notice in your report. |
 | Close a task. | "Your role cannot close a task." | A task is work of the staff. | Tell the staff of the lender. |
 | Charge a fee. | "Only a Loan Officer can charge a fee." | Same cause as an intake act. | Tell the Loan Officer. |

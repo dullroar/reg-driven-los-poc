@@ -13,7 +13,9 @@ The data is fictional. Nothing here is legal advice.
 1. Start the product as [Run the demonstration with Docker](../run-with-docker.md) tells you.
 2. Wait until your browser shows the start page.
 
-Each task names its user. To change the user, open the start page and click **Start as** with the name.
+Each task names its user. To change the user, click **Sign out** at the top of the page. <!-- check_terms: ignore the name of a button -->
+The start page opens. Then click **Start as** with the name of the user.
+Do this each time a step says **Start as**.
 
 | Role | User |
 | --- | --- |
@@ -195,7 +197,7 @@ The Loan Officer, Oscar Orchard, records the two missing items.
 9. Click **Lien record**.
 10. Click **Edit the facts**.
 11. Click **More fields**.
-12. Select **Lien position confirmed**.
+12. Select the check box **Lien position confirmed**.
 13. Select **Observed by staff** in **Source**.
 14. Click **Save**.
 15. Click **Applications**.
@@ -279,28 +281,39 @@ The legal deadline with the same name has the date 2027-03-05 and stays "Open".
 
 ![The deadlines after the daily job](images/other-roles/18-deadline-after.png)
 
+Last, set the clock back to the demonstration date.
+
+13. Click **Administration**.
+14. Enter 2027-03-03 in **Set the date**.
+15. Click **Set the clock**.
+
+Result: the part "Demonstration clock" shows 2027-03-03.
+A status "Missed" does not change back. To get the first data again, reset the demonstration.
+
 ## Change a parameter with a second Administrator
 
 Do this task when a regulation or a decision of the institution changes a value.
 Two Administrators do it: Adrian Aldridge proposes, and Ainsley Ashgrove approves.
 
-1. Click **Administration**.
-2. Click **Parameters**.
-3. Click **Flood notice lead days**.
-4. Enter `12` in **New value**.
-5. Enter 2027-04-01 in **Effective from**.
-6. Click **Propose**.
+1. Click **Start as Adrian Aldridge** on the start page.
+2. Click **Administration**.
+3. Click **Parameters**.
+4. Click **Flood notice lead days**.
+5. Enter `12` in **New value**.
+6. Enter 2027-04-01 in **Effective from**.
+7. Enter "Decision of the board of 2027-03-01" in **Source (a citation or a decision of the institution)**.
+8. Click **Propose**.
 
 Result: the page shows "The change was proposed. A second administrator must approve it."
 The row of the change says "Another Administrator must approve."
 
 ![A proposed change that waits for a second user](images/other-roles/19-parameter-proposed.png)
 
-7. Click **Start as Ainsley Ashgrove** on the start page.
-8. Click **Administration**.
-9. Click **Parameters**.
-10. Click **Flood notice lead days**.
-11. Click **Approve**.
+9. Click **Start as Ainsley Ashgrove** on the start page.
+10. Click **Administration**.
+11. Click **Parameters**.
+12. Click **Flood notice lead days**.
+13. Click **Approve**.
 
 Result: the page shows "The change was approved." The new value applies from 2027-04-01.
 

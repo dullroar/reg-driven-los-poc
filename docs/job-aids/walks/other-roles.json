@@ -185,12 +185,17 @@
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0026" },
       { "expect": "Missed" },
-      { "shot": "deadline-after", "caption": "The deadlines after the daily job" }
+      { "shot": "deadline-after", "caption": "The deadlines after the daily job" },
+      { "click": "Administration", "number": 1 },
+      { "fill": "Set the date", "value": "2027-03-03" },
+      { "click": "Set the clock" },
+      { "expect": "Now: 2027-03-03" }
     ]
   },
   {
     "title": "Change a parameter with a second Administrator",
     "actions": [
+      { "start_as": "Adrian Aldridge" },
       { "click": "Administration", "number": 1 },
       { "click": "Parameters" },
       { "click": "Flood notice lead days" },

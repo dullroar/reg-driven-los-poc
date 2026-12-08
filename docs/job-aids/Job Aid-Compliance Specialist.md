@@ -276,26 +276,30 @@ In the demonstration, you can also act as the two Administrators.
 
 3. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
 4. Click **Start as Adrian Aldridge**.
-5. Open the page of the parameter again, as in steps 1 and 2.
-6. Enter `12` in **New value**.
-7. Enter 2027-04-01 in **Effective from**.
-8. Click **Propose**.
+5. Click **Administration**. The Administrator has no link **Compliance**.
+6. Click **Parameters**.
+7. Click **Flood notice lead days**.
+8. Enter `12` in **New value**.
+9. Enter 2027-04-01 in **Effective from**.
+10. Enter the source of the change in **Source (a citation or a decision of the institution)**.
+    For practice, enter "Decision of the board of 2027-03-01".
+11. Click **Propose**.
 
 Result: the screen says that a second administrator must approve the change.
 
 ![A proposed change that waits for a second user](images/compliance-specialist/25-parameter-proposed.png)
 
-9. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
-10. Click **Start as Ainsley Ashgrove**.
-11. Open the page of the parameter again.
-12. Click **Approve**.
+12. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
+13. Click **Start as Ainsley Ashgrove**.
+14. Click **Administration**, then **Parameters**, then **Flood notice lead days**.
+15. Click **Approve**.
 
 Result: the screen shows "The change was approved."
 
 ![An approved change](images/compliance-specialist/26-parameter-approved.png)
 
-13. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
-14. Click **Start as Colette Compton**.
+16. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
+17. Click **Start as Colette Compton**.
 
 ## What the product stops, and why
 
