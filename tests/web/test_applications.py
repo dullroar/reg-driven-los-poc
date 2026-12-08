@@ -188,13 +188,13 @@ def test_add_existing_party_by_search(officer):
 def test_valuation_order_and_rely_on(officer, user_with):
     base = "/applications/s01-app-1/collateral/s01-col-1/valuations"
     assert "No valuation yet." in officer.get(base).text
-    _post_ok(officer, f"{base}/order", {"evaluator_party_id": "s01-party-1"})
+    _post_ok(officer, f"{base}/order", {"evaluator_party_id": "inst-party-appraiser"})
     page = officer.get(base).text
     valuation_id = page.split('id="valuation-', 1)[1].split('"', 1)[0]
     assert "/rely-on" not in page  # a loan officer does not choose the value that the decision relies on
     sign_in(officer, user_with("underwriter"))  # the user who analyses the credit chooses the value
     _post_ok(officer, f"{base}/{valuation_id}/rely-on", {})
-    assert "The decision relies on this valuation" in officer.get(base).text
+    assert "the decision relies on this valuation" in officer.get(base).text
 
 
 def test_unknown_application_is_404_and_needs_sign_in(officer, client):

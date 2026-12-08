@@ -34,7 +34,7 @@ PASS_THROUGH = ("Object", "List")
 # operation of the appraiser desk adds its name to `APPRAISER_READS`.
 APPRAISER = "appraiser"
 APPRAISER_GROUPS = ("users.", "system.", "catalog.")
-APPRAISER_READS = frozenset({"monitoring.get", "worklists.mine"})
+APPRAISER_READS = frozenset({"monitoring.get", "worklists.mine", "valuations.mine", "valuations.desk_item"})
 
 
 class NotFound(Exception):

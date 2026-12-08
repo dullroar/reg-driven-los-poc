@@ -1,0 +1,3 @@
+method,operation,roles
+GET,valuations.mine,appraiser
+GET,valuations.desk_item,appraiser

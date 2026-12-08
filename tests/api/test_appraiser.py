@@ -1,0 +1,123 @@
+"""The appraiser desk and the independence of the evaluator, over HTTP, with no screen (F-09, requirement 053)."""
+
+import json
+
+import pytest
+
+import los.services.valuation  # noqa: F401 - registers the loaders before the fixture loads the data
+
+OFFICER = "u-officer"
+APPRAISER = "u-appraiser"
+APPRAISER_PARTY = "inst-party-appraiser"
+APPLICANT_PARTY = "s01-party-1"
+COLLATERAL = "/collateral/s01-col-1/valuations"
+ADDRESS = {"line1": "7 Sample Road", "city": "Exampleton", "state": "IA", "postal_code": "50000"}
+RESULT = {
+    "valuation_kind": "appraisal",
+    "value": "275000.00",
+    "value_basis": "as_is",
+    "effective_date": "2027-02-26",
+    "report_date": "2027-03-01",
+    "approaches_used": '["sales_comparison"]',
+    "credential": "state_certified",
+    "interior_inspection": "Y",
+    "independence_attestation": "true",
+    "no_target_value_certification": "true",
+}
+
+
+def order(api, evaluator: str = APPRAISER_PARTY) -> str:
+    response = api.post(COLLATERAL, {"evaluator_party_id": evaluator}, OFFICER)
+    assert response.status_code == 200, response.text
+    return response.json()["valuation_id"]
+
+
+@pytest.mark.spec("053")
+@pytest.mark.operation("valuations.mine", "valuations.desk_item", "valuations.complete")
+def test_the_appraiser_completes_an_appraisal_and_cannot_read_the_credit_request(api):
+    address = {"values": {"address": json.dumps(ADDRESS)}, "source": "staff_observed"}
+    assert api.post("/entities/collateral/s01-col-1/facts", address, OFFICER).status_code == 200
+    valuation_id = order(api)
+    listed = api.get("/valuations/mine", APPRAISER)
+    assert listed.status_code == 200, listed.text
+    (row,) = listed.json()["items"]
+    assert (row["valuation_id"], row["complete"], row["value"]) == (valuation_id, False, None)
+
+    shown = api.get(f"/valuations/{valuation_id}/desk", APPRAISER)
+    assert shown.status_code == 200, shown.text
+    found = shown.json()
+    assert found["collateral"] == "Dwelling for 1 to 4 families"
+    assert "7 Sample Road" in found["property_address"]
+    assert found["ordered_by"] == "Olivia Oakridge"
+    assert set(found) == {*row, "collateral_facts", "result"}
+    for text in (listed.text, shown.text):
+        assert "250000" not in text and "amount" not in text
+
+    done = api.post(f"/valuations/{valuation_id}/complete", {"facts": RESULT}, APPRAISER)
+    assert done.status_code == 200, done.text
+    after = api.get(f"/valuations/{valuation_id}/desk", APPRAISER).json()
+    assert (after["complete"], after["value"], after["result"]["credential"]) == (True, "275000.00", "state_certified")
+
+    for path in (
+        "/applications/s01-app-1",
+        "/entities/credit_request/s01-cr-1/facts",
+        "/collateral/s01-col-1/valuation-list",
+    ):
+        refused = api.get(path, APPRAISER)
+        assert (refused.status_code, refused.json()["error"]["code"]) == (403, "role"), path
+
+
+@pytest.mark.operation("valuations.mine", "valuations.desk_item")
+def test_the_desk_holds_only_the_orders_of_the_party_of_the_user(api):
+    other = order(api, "party-of-another-firm")
+    assert api.get("/valuations/mine", APPRAISER).json()["items"] == []
+    assert api.get(f"/valuations/{other}/desk", APPRAISER).status_code == 404
+    assert api.get("/valuations/mine", OFFICER).status_code == 403
+
+
+@pytest.mark.spec("053")
+@pytest.mark.operation("valuations.order")
+def test_an_applicant_of_the_same_application_is_refused_as_the_evaluator(api):
+    refused = api.post(COLLATERAL, {"evaluator_party_id": APPLICANT_PARTY}, OFFICER)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (422, "invalid_fact"), refused.text
+    assert "12 CFR 614.4255" in refused.json()["error"]["message"]
+    assert api.get("/collateral/s01-col-1/valuation-list", OFFICER).json()["items"] == []
+
+
+@pytest.mark.spec("053")
+@pytest.mark.operation("valuations.complete")
+@pytest.mark.parametrize("kind", ["appraisal", "valuation"])
+@pytest.mark.parametrize(
+    "change,citation",
+    [
+        ({"independence_attestation": None}, "12 CFR 614.4255"),
+        ({"independence_attestation": "false"}, "12 CFR 614.4255"),
+        ({"no_target_value_certification": None}, "12 CFR 614.4250(a)(7)"),
+        ({"no_target_value_certification": "false"}, "12 CFR 614.4250(a)(7)"),
+        ({"credential": None}, "12 CFR 614.4260(b)"),
+        ({"credential": "none"}, "12 CFR 614.4260(b)"),
+    ],
+)
+def test_completion_needs_the_credential_and_the_two_confirmations(api, kind, change, citation):
+    valuation_id = order(api)
+    facts = {key: value for key, value in {**RESULT, "valuation_kind": kind, **change}.items() if value is not None}
+    refused = api.post(f"/valuations/{valuation_id}/complete", {"facts": facts}, APPRAISER)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (422, "invalid_fact"), refused.text
+    assert citation in refused.json()["error"]["message"]
+    assert api.get("/valuations/mine", APPRAISER).json()["items"][0]["complete"] is False
+
+
+@pytest.mark.operation("valuations.evaluators", "applications.add_party")
+def test_the_evaluator_list_holds_only_independent_parties_with_the_role(api):
+    path = "/collateral/s01-col-1/evaluators"
+    assert api.get(path, OFFICER).json()["items"] == []
+    link = {"party_id": APPRAISER_PARTY, "role": "evaluator", "liability": "none", "signs_note": False}
+    assert api.post("/applications/s01-app-1/parties", link, OFFICER).status_code == 200
+    items = api.get(path, OFFICER).json()["items"]
+    assert items == [{"party_id": APPRAISER_PARTY, "legal_name": "Prairie Benchmark Appraisal LLC"}]
+    # A second role on the application takes the party out of the list, and an order is refused.
+    seller = {**link, "role": "seller"}
+    assert api.post("/applications/s01-app-1/parties", seller, OFFICER).status_code == 200
+    assert api.get(path, OFFICER).json()["items"] == []
+    assert api.post(COLLATERAL, {"evaluator_party_id": APPRAISER_PARTY}, OFFICER).status_code == 422
+    assert api.get("/collateral/nothing/evaluators", OFFICER).status_code == 404

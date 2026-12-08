@@ -1,6 +1,6 @@
 """Valuation: order a valuation, complete it, and mark the one that the decision relies on.
 
-Specification Part II section 3.5 (`VALUATION`), requirements 016, 037 and 054. Completion records EV-08, which
+Specification Part II section 3.5 (`VALUATION`), requirements 016, 037, 053 and 054. Completion records EV-08, which
 starts the ECOA copy clock.
 """
 
@@ -19,6 +19,12 @@ from los.workflow.events import record_event
 
 OBSERVED = "staff_observed"
 THIRD_PARTY = "third_party"
+EVALUATOR = "evaluator"
+# The kinds that are not the work of an evaluator. Each other kind, and no kind, is.
+DATA_ENTRY_KINDS = frozenset({"applicant_estimate", "purchase_price", "avm"})
+INDEPENDENCE_CITATION = "12 CFR 614.4255"
+NO_TARGET_CITATION = "12 CFR 614.4250(a)(7)"
+CREDENTIAL_CITATION = "12 CFR 614.4260(b)"
 
 
 def _applications(rt: Runtime, collateral_id: str) -> list[str]:
@@ -35,10 +41,65 @@ def _collateral_of(rt: Runtime, valuation_id: str) -> str:
     return row[0]
 
 
-@implements("016")
+@implements("053")
+def has_other_role(rt: Runtime, collateral_id: str, party_id: str) -> bool:
+    """True when the party has a part in the credit or the property. Such a party is not independent.
+
+    That is each role but `evaluator` on an application that holds the collateral, and an owner of the collateral.
+    """
+    owners = rt.store.get("collateral", collateral_id, "owner_party_ids")
+    if owners is not None and party_id in (owners.value or []):
+        return True
+    for application_id in application_of(rt, "collateral", collateral_id):
+        links = rt.conn.execute(
+            "SELECT id FROM application_party WHERE application_id = ? AND party_id = ?", (application_id, party_id)
+        ).fetchall()
+        for link in links:
+            role = rt.store.get("application_party", link[0], "role")
+            if role is None or role.value != EVALUATOR:
+                return True
+    return False
+
+
+def _check_independent(rt: Runtime, collateral_id: str, party_id: str) -> None:
+    if has_other_role(rt, collateral_id, party_id):
+        raise FactError(
+            "This party has a part in the application or owns the property. Select an independent evaluator"
+            f" ({INDEPENDENCE_CITATION}).",
+            spec_ids=("053",),
+        )
+
+
+@implements("053")
+def _check_confirmations(facts: Mapping[str, Any]) -> None:
+    """Refuse the result of an evaluator with no credential or with a confirmation that is not true.
+
+    The values must be part of this completion. A value that another act stored before does not count.
+    """
+    missing = []
+    if facts.get("independence_attestation") is not True:
+        missing.append(f"Confirm that the evaluator is independent ({INDEPENDENCE_CITATION}).")
+    if facts.get("no_target_value_certification") is not True:
+        missing.append(f"Certify that no target value was given ({NO_TARGET_CITATION}).")
+    if facts.get("credential") in (None, "", "none"):
+        missing.append(f"Select the credential of the evaluator ({CREDENTIAL_CITATION}).")
+    if missing:
+        raise FactError(" ".join(missing), spec_ids=("053",))
+
+
+def _value(facts: Mapping[str, Any], attribute: str) -> Any:
+    fact = facts.get(attribute)
+    return None if fact is None else fact.value
+
+
+@implements("016", "053")
 def order_valuation(rt: Runtime, collateral_id: str, *, by: str, evaluator_party_id: str) -> str:
-    """Make a `valuation` for a collateral. The ordering user is the `collected_by` of its first fact."""
+    """Make a `valuation` for a collateral. The ordering user is the `collected_by` of its first fact.
+
+    The evaluator must have no other part in the application (see `has_other_role`).
+    """
     applications = _applications(rt, collateral_id)
+    _check_independent(rt, collateral_id, evaluator_party_id)
     with transaction(rt.conn):
         valuation_id = create_row(rt, "valuation", by=by, parents={"collateral_id": collateral_id})
         record_facts(rt, "valuation", valuation_id, {"evaluator_party_id": evaluator_party_id}, by=by, source=OBSERVED)
@@ -47,14 +108,23 @@ def order_valuation(rt: Runtime, collateral_id: str, *, by: str, evaluator_party
     return valuation_id
 
 
-@implements("016", "054")
+@implements("016", "053", "054")
 def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any], *, by: str) -> None:
     """Store the result of a valuation, set `completed_at` and record EV-08 for each application.
 
-    `completed_at` is the clock time unless `facts` has it.
+    `completed_at` is the clock time unless `facts` has it. A valuation of the kind `appraisal` or `valuation`, or
+    with no kind, needs an independent evaluator, the credential and the two confirmations in `facts`.
     """
-    applications = _applications(rt, _collateral_of(rt, valuation_id))
+    collateral_id = _collateral_of(rt, valuation_id)
+    applications = _applications(rt, collateral_id)
     values = dict(facts)
+    stored = rt.store.current("valuation", valuation_id)
+    kinds = {kind for kind in (_value(stored, "valuation_kind"), values.get("valuation_kind")) if kind}
+    if not kinds or not kinds <= DATA_ENTRY_KINDS:
+        evaluator = values.get("evaluator_party_id") or _value(stored, "evaluator_party_id")
+        if evaluator:
+            _check_independent(rt, collateral_id, evaluator)
+        _check_confirmations(values)
     values.setdefault("completed_at", rt.clock.now())
     with transaction(rt.conn):
         record_facts(rt, "valuation", valuation_id, values, by=by, source=THIRD_PARTY)

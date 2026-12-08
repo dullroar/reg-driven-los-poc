@@ -10,15 +10,20 @@
 {% if not is_final and can("valuations.order") %}
 <section aria-label="Order a valuation">
   <h2>Order a valuation</h2>
+  {% if evaluators %}
   <form method="post" action="{{ base }}/order" class="entity-form">
     <div class="field">
       <label for="evaluator_party_id">Evaluator</label>
       <select id="evaluator_party_id" name="evaluator_party_id">
-        {% for p in parties %}<option value="{{ p.party_id }}">{{ p.legal_name }}</option>{% endfor %}
+        {% for p in evaluators %}<option value="{{ p.party_id }}">{{ p.legal_name }}</option>{% endfor %}
       </select>
     </div>
     <button type="submit">Order</button>
   </form>
+  {% else %}
+  <p>No evaluator is available. First add the evaluator to the application as a party with the role Evaluator.</p>
+  {% if can("applications.add_party") %}<p><a href="/applications/{{ application_id }}/parties/new">Add a party</a></p>{% endif %}
+  {% endif %}
 </section>
 {% endif %}
 
@@ -29,22 +34,26 @@
     <h3>Valuation {{ loop.index }}</h3>
     <p>Evaluator: {{ ("party:" ~ v.evaluator_party_id) | name if v.evaluator_party_id else "Not recorded" }}
       · Kind: {{ v.valuation_kind | label("valuation.valuation_kind") }}
-      · Value: {{ v.value | money }}
+      {% if v.completed_at %}· Value: {{ v.value | money }}{% endif %}
       · Completed: {{ v.completed_at | datetime }}
-      {% if v.relied_on_for_decision %}· <strong>The decision relies on this valuation</strong>{% endif %}</p>
+      {% if v.relied_on_for_decision %}· <strong>Relied on</strong>: the decision relies on this valuation{% endif %}</p>
     {% if not is_final and can("valuations.rely_on") %}
     <form method="post" action="{{ base }}/{{ v.valuation_id }}/rely-on" class="inline">
       <button type="submit">Rely on this valuation</button>
     </form>
     {% endif %}
     {% if not is_final and can("valuations.complete") %}
+    {% if not v.valuation_kind or v.valuation_kind in data_entry_kinds %}
     <details{% if posted.valuation_id == v.valuation_id %} open{% endif %}>
-      <summary>Store the value and the facts</summary>
+      <summary>Record the value</summary>
       <form method="post" action="{{ base }}/{{ v.valuation_id }}/complete" class="entity-form">
         {% for group in groups %}{% for f in group.fields %}{{ app_field(f, group.prefix ~ f.attribute, group.entity) }}{% endfor %}{% endfor %}
-        <button type="submit">Complete the valuation</button>
+        <button type="submit">Record the value</button>
       </form>
     </details>
+    {% else %}
+    <p>Only the appraiser who is the evaluator can change this value.</p>
+    {% endif %}
     {% endif %}
   </article>
   {% else %}<p>No valuation yet.</p>{% endfor %}

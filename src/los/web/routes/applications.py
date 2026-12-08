@@ -41,6 +41,8 @@ NAV = [
 ]
 
 PURPOSE_ROWS = 3
+# The kinds of valuation that a loan officer or a customer service representative records.
+DATA_ENTRY_KINDS = ("applicant_estimate", "purchase_price", "avm")
 # The buttons of the overview: the act, the label and the transition (in `allowed_transitions`) that allows it.
 TRANSITION_ACTS = [
     ("incomplete", "Mark incomplete", "incomplete"),
@@ -613,8 +615,14 @@ def _valuation_page(request: Request, application_id: str, collateral_id: str, *
     listed = operate(request, "valuations.list", path={"collateral_id": collateral_id})
     if not listed.ok:
         raise _fail(listed)
-    parties = operate(request, "parties.search")
+    evaluators = operate(request, "valuations.evaluators", path={"collateral_id": collateral_id})
     groups = [_group(request, "valuation", "v_", "Result of the valuation", posted=posted)]
+    # The order sets the evaluator, and "Rely on this valuation" and the notices set the other two.
+    not_a_result = ("evaluator_party_id", "relied_on_for_decision", "copies_delivered")
+    groups[0]["fields"] = [item for item in groups[0]["fields"] if item.attribute not in not_a_result]
+    for item in groups[0]["fields"]:  # an appraiser records the other kinds on the appraiser desk
+        if item.attribute == "valuation_kind":
+            item.options = [pair for pair in item.options if pair[0] in DATA_ENTRY_KINDS]
     error = None
     status = 200
     if outcome is not None:
@@ -631,7 +639,8 @@ def _valuation_page(request: Request, application_id: str, collateral_id: str, *
         collateral_id=collateral_id,
         is_final=overview["is_final"],
         valuations=listed.data["items"],
-        parties=parties.data["items"] if parties.ok else [],
+        evaluators=evaluators.data["items"] if evaluators.ok else [],
+        data_entry_kinds=DATA_ENTRY_KINDS,
         groups=groups,
         posted=posted or {},
     )
