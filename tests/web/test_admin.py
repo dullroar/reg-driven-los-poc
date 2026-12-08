@@ -97,7 +97,7 @@ def test_the_clock_needs_one_field(admin):
 def test_run_the_daily_job_shows_the_summary(admin):
     response = admin.post("/admin/jobs/daily")
     assert response.status_code == 200
-    assert "daily-summary" in response.text and "Missed deadlines" in response.text
+    assert "daily-summary" in response.text and "Missed legal deadlines" in response.text
 
 
 def test_delegations_and_users_pages(admin):

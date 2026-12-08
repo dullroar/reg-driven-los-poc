@@ -46,4 +46,17 @@
     </tbody>
   </table>
   {% else %}<p>No condition.</p>{% endif %}
+  {% if not app.is_final and can("deadlines.record_condition") %}
+  <h3>Record that a condition is met</h3>
+  <form method="post" action="/applications/{{ panel.application_id }}/conditions" class="stack">
+    <label for="condition">Condition that is met</label>
+    <select id="condition" name="condition" required>
+      <option value="">Select a condition</option>
+      {% for c in panel.condition_events %}<option value="{{ c.condition }}">{{ c.label | plain }}</option>{% endfor %}
+    </select>
+    <label for="condition_note">Evidence of the condition</label>
+    <textarea id="condition_note" name="note" rows="2" required></textarea>
+    <button type="submit">Record the condition</button>
+  </form>
+  {% endif %}
 </section>

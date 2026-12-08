@@ -33,9 +33,9 @@
   <article class="card" id="valuation-{{ v.valuation_id }}">
     <h3>Valuation {{ loop.index }}</h3>
     <p>Evaluator: {{ ("party:" ~ v.evaluator_party_id) | name if v.evaluator_party_id else "Not recorded" }}
-      · Kind: {{ v.valuation_kind | label("valuation.valuation_kind") }}
-      {% if v.completed_at %}· Value: {{ v.value | money }}{% endif %}
-      · Completed: {{ v.completed_at | datetime }}
+      · Kind: {{ v.get("valuation_kind") | label("valuation.valuation_kind") }}
+      {% if v.get("completed_at") %}· Value: {{ v.value | money }}{% endif %}
+      · Completed: {{ v.get("completed_at") | datetime }}
       {% if v.relied_on_for_decision %}· <strong>Relied on</strong>: the decision relies on this valuation{% endif %}</p>
     {% if not is_final and can("valuations.rely_on") %}
     <form method="post" action="{{ base }}/{{ v.valuation_id }}/rely-on" class="inline">

@@ -4,7 +4,10 @@
 {% block content %}
 <h1>Compliance dashboard</h1>
 <ul class="legend" aria-label="Compliance marks">
-  {% for mark in legend %}<li>{{ compliance_mark(mark) }}</li>{% endfor %}
+  {% for mark in legend %}
+  {%- set count = namespace(n=0) %}{% for item in items %}{% if mark in item.marks.values() %}{% set count.n = count.n + 1 %}{% endif %}{% endfor %}
+  <li data-mark="{{ mark }}">{{ compliance_mark(mark) }} Applications in this list: {{ count.n }}</li>
+  {% endfor %}
 </ul>
 <nav class="switch" aria-label="Applications to show">
   <a href="{{ page }}?show=problems"{% if not every %} aria-current="page"{% endif %}>Applications with a problem</a>
@@ -57,6 +60,7 @@
 <section class="reasons">
   <h3><a href="/applications/{{ item.application_id }}">{{ item.application_number | or_not_recorded }}</a>
     {{ item.principal_applicant | or_not_recorded }}</h3>
+  <p><a href="/applications/{{ item.application_id }}/compliance-file">Compliance file of {{ item.application_number | or_not_recorded }}</a></p>
   {% for regime in item.regimes %}
   <div id="reasons-{{ item.application_id }}-{{ regime.regime_id }}" class="reason-group">
     <h4>{{ compliance_mark(regime.mark) }}: {{ regime.label }}</h4>

@@ -10,6 +10,15 @@
 <p>Status: <span class="status status-{{ app.status }}">{{ app.status | label("AppStatus") }}</span>
   · Channel: {{ app.channel | label("application.channel") }}
   · Received: {{ app.received_at | datetime }}</p>
+<p class="panel-links"><a href="/applications/{{ aid }}/compliance-file">Compliance file</a>
+  · <a href="/e/application/{{ aid }}">Record of the application</a></p>
+
+{% if app.missing_items %}
+<section aria-label="Missing items">
+  <h2>Missing items</h2>
+  <ul>{% for item in app.missing_items %}<li>{{ item }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
 
 {% if not open %}
 <p class="help">This application has a final status. No act can change it.</p>
@@ -64,6 +73,16 @@
     </tbody>
   </table>
   {% else %}<p>No party yet.</p>{% endif %}
+  {% if open and app.parties and can("applications.add_party") %}
+  <form method="post" action="/applications/{{ aid }}/notice-recipient" class="inline-form">
+    <label for="notice_recipient">Notice recipient of the application</label>
+    <select id="notice_recipient" name="party_id" required>
+      <option value="">Select a party</option>
+      {% for p in app.parties if p.role != "evaluator" %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}
+    </select>
+    <button type="submit">Record the notice recipient</button>
+  </form>
+  {% endif %}
 </section>
 
 <section aria-label="Credit requests">
@@ -80,6 +99,7 @@
     {% for col in cr.collateral %}
       <li><a href="/e/collateral/{{ col.collateral_id }}">{{ ("collateral:" ~ col.collateral_id) | name | plain }}</a>
         · <a href="/applications/{{ aid }}/collateral/{{ col.collateral_id }}/valuations">Valuations</a>
+        · <a href="/e/collateral_link/{{ col.collateral_link_id }}">Lien record</a>
         {% if more %}{% for child, text in collateral_children %}· <a href="/applications/{{ aid }}/add/collateral/{{ col.collateral_id }}/{{ child }}">Add: {{ text }}</a> {% endfor %}{% endif %}</li>
     {% else %}<li>No collateral yet.</li>{% endfor %}
     </ul>
@@ -103,6 +123,36 @@
   <ul>{% for t in app.open_tasks %}<li>{{ t.title | plain(known) }}{% if t.spec_id %} Rule: {{ ("spec:" ~ t.spec_id.split(" ")[0]) | name | plain }} (<a href="/trace/{{ t.spec_id.split(' ')[0] }}">{{ t.spec_id }}</a>).{% endif %}{% if t.due_at %} Date: {{ t.due_at | datetime }}.{% endif %}</li>{% endfor %}</ul>
   {% else %}<p>No open task.</p>{% endif %}
 </section>
+
+{% if open and can("documents.record") %}
+<section aria-label="Documents">
+  <h2>Documents and verification</h2>
+  <form method="post" action="/applications/{{ aid }}/documents" class="stack">
+    <label for="document_type">Type of the supporting document</label>
+    <select id="document_type" name="document_type" required>
+      <option value="">Select a type</option>
+      {% for code in document_types %}<option value="{{ code.code }}">{{ code.label | replace(" or evaluation", "") }}</option>{% endfor %}
+    </select>
+    <label for="document_source">Who gave the document</label>
+    <input type="text" id="document_source" name="source" required>
+    <button type="submit">Record the document</button>
+  </form>
+  {% if can("documents.request_verification") and app.credit_requests %}
+  <form method="post" action="/applications/{{ aid }}/verification-requests" class="stack">
+    <label for="verification_request">Credit request to verify</label>
+    <select id="verification_request" name="credit_request_id">
+      {% for cr in app.credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name | plain }}</option>{% endfor %}
+    </select>
+    <label for="verification_type">Document to ask for</label>
+    <select id="verification_type" name="document_type" required>
+      <option value="">Select a type</option>
+      {% for code in document_types %}<option value="{{ code.code }}">{{ code.label | replace(" or evaluation", "") }}</option>{% endfor %}
+    </select>
+    <button type="submit">Ask for the verification</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 
 {% for item in panels %}{% with panel = item.panel %}{% include item.template %}{% endwith %}{% endfor %}
 {% endblock %}

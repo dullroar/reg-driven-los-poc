@@ -117,9 +117,12 @@ Now add the credit request.
 Result: the screen shows "The credit request was added." The application has a number, A-2027-0028.
 The page shows the two parties, the credit request, the open tasks and the legal deadlines.
 
-![The new application](images/customer-service-rep/07-application.png)
+45. Select **Marisol T. Penrose** in **Notice recipient of the application**.
+46. Click **Record the notice recipient**.
 
-Known problem: the application page has no link to record the notice recipient of the application.
+Result: the screen shows "The notice recipient was recorded."
+
+![The new application](images/customer-service-rep/07-application.png)
 
 ## Get a credit report and read the score
 
@@ -144,11 +147,19 @@ Do this task when the applicant sends a document, or when a fact needs proof.
 1. Click **Applications**.
 2. Click **A-2027-0028**.
 
-Result: the application page has no button for a supporting document or for a verification.
+3. Select **Tax return** in **Type of the supporting document**.
+4. Enter `Marisol T. Penrose` in **Who gave the document**.
+5. Click **Record the document**.
 
-Known problem: no screen records a supporting document or asks for a verification.
+Result: the screen shows "The document was recorded."
 
-Until the repair, keep the document and tell the Loan Officer that it arrived.
+6. Select **Financial statement** in **Document to ask for**.
+
+![The documents and verification forms](images/customer-service-rep/09-documents.png)
+
+7. Click **Ask for the verification**.
+
+Result: the screen shows "The request for verification was recorded."
 
 ## Mark an application incomplete and send the notice of incompleteness
 
@@ -162,13 +173,13 @@ Do this task when you cannot continue because the applicant did not give some it
 
 Result: the screen shows "The application is now Incomplete."
 
-![The application with the status Incomplete](images/customer-service-rep/09-incomplete.png)
+![The application with the status Incomplete](images/customer-service-rep/10-incomplete.png)
 
 6. Click **Notices**.
 7. Click **Preview** in the row "Notice of incompleteness (N-02)".
 8. Read the list of items and the time to answer.
 
-![The preview of the notice of incompleteness](images/customer-service-rep/10-incompleteness-preview.png)
+![The preview of the notice of incompleteness](images/customer-service-rep/11-incompleteness-preview.png)
 
 9. Click **Back to the notices**.
 10. Select **Tobias R. Kettleman** in the recipient list of the same row.
@@ -179,7 +190,7 @@ Result: the screen shows the sent notice, with its time, its method and its text
 It also shows "Respond by" with the last date for the answer.
 Call the applicant and tell them which items you need.
 
-![The sent notice of incompleteness](images/customer-service-rep/11-incompleteness-sent.png)
+![The sent notice of incompleteness](images/customer-service-rep/12-incompleteness-sent.png)
 
 ## Record that the missing items arrived
 
@@ -187,16 +198,15 @@ Do this task when the applicant gave each missing item.
 
 1. Click **Applications**.
 2. Click **A-2027-0027**.
-3. Check that you have each item of the notice of incompleteness.
+3. Read the part "Missing items". Check that you have each item.
+
+![The missing items on the application page](images/customer-service-rep/13-missing-items.png)
+
 4. Click **Items supplied**.
 
 Result: the screen shows "The application is now Received."
 
-![The application after the items arrived](images/customer-service-rep/12-items-supplied.png)
-
-Known problem: the application page does not show the list of missing items.
-
-Until the repair, write the list in your notes before you send the notice.
+![The application after the items arrived](images/customer-service-rep/14-items-supplied.png)
 
 ## Preview and send a notice, and record its receipt
 
@@ -207,40 +217,34 @@ Do this task when a notice is due. Here, the Loan Estimate (DL-01) is due on 202
 3. Click **Notices**.
 4. Read the columns "Citation" and "Due".
 
-![The notices page](images/customer-service-rep/13-notices.png)
+![The notices page](images/customer-service-rep/15-notices.png)
 
 5. Click **Preview** in the row "Loan Estimate (summary sheet) (N-08-LE)".
 6. Read the text. The preview stores nothing and sends nothing.
 
-![The preview of the Loan Estimate](images/customer-service-rep/14-loan-estimate-preview.png)
+![The preview of the Loan Estimate](images/customer-service-rep/16-loan-estimate-preview.png)
 
 7. Click **Back to the notices**.
-
-Now see what the product does when you select the wrong party.
-
-8. Select **Prairie Benchmark Appraisal LLC** in the recipient list of the same row.
-9. Click **Send** in the same row.
-
-Result: the screen shows "the designated recipient of this application is Tobias N. Harkness".
-The notice is not sent.
-
-![The product stops a notice to the wrong party](images/customer-service-rep/15-wrong-recipient.png)
-
-10. Select **Tobias N. Harkness** in the recipient list of the same row.
-11. Select **In person** in the method list of the same row.
-12. Click **Send** in the same row.
-13. Enter `2027-03-03` in **Received on**.
-14. Enter `The applicant signed for the copy at the office.` in **Evidence of actual receipt**.
-15. Select **Actual** in **Basis**.
-16. Click **Record the receipt**.
+8. Select **Tobias N. Harkness** in the recipient list of the same row.
+9. Select **In person** in the method list of the same row.
+10. Click **Send** in the same row.
+11. Enter `2027-03-03` in **Received on**.
+12. Enter `The applicant signed for the copy at the office.` in **Evidence of actual receipt**.
+13. Select **Actual** in **Basis**.
+14. Click **Record the receipt**.
 
 Result: the screen shows "The receipt was recorded." and the time in "Received at".
 
-![The sent notice with its receipt](images/customer-service-rep/16-receipt.png)
+![The sent notice with its receipt](images/customer-service-rep/17-receipt.png)
 
-Known problem: the recipient list can show the appraisal company first, so check the name before you send.
+To open a sent notice again, do these steps.
 
-Known problem: no link opens a sent notice again, so record a known receipt before you leave the page.
+15. Click **Applications**.
+16. Click **A-2027-0026**.
+17. Click **Notices**.
+18. Read the part "Sent notices". Click **Open** to read a notice or to record its receipt.
+
+![The list of the sent notices](images/customer-service-rep/18-sent-notices.png)
 
 ## See what you cannot do: price a credit request
 
@@ -253,14 +257,14 @@ Do this task one time, to learn who sets the pricing.
 Result: the part shows "Not priced yet." and "Only a Loan Officer can set the pricing."
 The page has no button to mark the application complete.
 
-![The application page does not let you set the pricing](images/customer-service-rep/17-no-pricing.png)
+![The application page does not let you set the pricing](images/customer-service-rep/19-no-pricing.png)
 
 ## What the product stops, and why
 
 | What you see | Why | What to do next |
 | --- | --- | --- |
 | "Only a Loan Officer can set the pricing." The screen shows no citation. | The Loan Officer owns the application and its terms. | Give the application number to the Loan Officer. |
-| "the designated recipient of this application is" and a name. The screen shows no citation. | A notice must go to the notice recipient of the application. The notices page shows the citation of each notice. | Select that name in the recipient list. Then send the notice again. |
+| "The notice recipient of this application is" and a name. The screen shows no citation. | A notice must go to the notice recipient of the application. The notices page shows the citation of each notice. | Select that name in the recipient list. Then send the notice again. |
 | "List the missing items." The screen shows no citation. | The notice of incompleteness (12 CFR 1002.9(c)(2)) must name the items. | Enter one item on each line. Then click **Mark incomplete**. |
 | "Correct the marked field." and the sum of the purposes. The screen shows no citation. | The amounts of the purposes must be equal to the requested amount. | Correct the amounts. Then click **Add the credit request**. |
 | The outcome "Not determined" and "A gate does not pass with this outcome." The rule is DT-1. | A fact is missing. The product then takes the most restrictive path. | Read the column "Why". Get the fact from the applicant and record it. |

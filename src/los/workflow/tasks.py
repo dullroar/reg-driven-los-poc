@@ -69,7 +69,11 @@ def open_task(
     ref: str = "",
     due_at: datetime | None = None,
 ) -> int:
-    """Open a task and return its id. An open task with the same `kind` and `ref` is returned, not doubled."""
+    """Open a task and return its id.
+
+    An open task with the same `kind` and `ref` is returned, not doubled. It gets the new `title`, so that the title
+    says what is missing now.
+    """
     if not kind:
         raise FactError("A task needs a kind.")
     with transaction(rt.conn):
@@ -78,6 +82,7 @@ def open_task(
             (application_id, kind, ref),
         ).fetchone()
         if row is not None:
+            rt.conn.execute("UPDATE task SET title = ? WHERE task_id = ?", (title, row["task_id"]))
             return int(row["task_id"])
         if rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
             raise FactError(f"The application '{application_id}' does not exist.")

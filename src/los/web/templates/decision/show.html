@@ -33,6 +33,19 @@
     </tbody>
   </table>
   {% else %}<p>No standard is recorded.</p>{% endif %}
+  {% if status == "underwriting" and can("underwriting.record_standards") %}
+  <form method="post" action="/applications/{{ application_id }}/underwriting/standards" class="stack">
+    <label for="std_standard">Name of the standard</label>
+    <input type="text" id="std_standard" name="standard" required>
+    <label for="std_measured">Measured value</label>
+    <input type="text" id="std_measured" name="measured" required>
+    <label for="std_threshold">Threshold of the standard</label>
+    <input type="text" id="std_threshold" name="threshold" required>
+    <label for="std_met">Is the standard met?</label>
+    <select id="std_met" name="met" required><option value="">Select</option><option value="yes">Yes</option><option value="no">No</option></select>
+    <button type="submit">Record the standard</button>
+  </form>
+  {% endif %}
   <h3>Exceptions to a standard</h3>
   <p class="help">Rule: Exceptions to an underwriting standard (<a href="/trace/CD-1">CD-1</a>).</p>
   {% if underwriting.exceptions %}

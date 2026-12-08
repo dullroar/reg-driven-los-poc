@@ -53,7 +53,7 @@
     "title": "Confirm your independence",
     "actions": [
       { "click": "Record the value" },
-      { "expect": "Confirm that the evaluator is independent (12 CFR 614.4255)." },
+      { "expect": "Confirm that you had no part in the credit decision and have no interest in the property (12 CFR 614.4255)." },
       { "expect": "Certify that no target value was given (12 CFR 614.4250(a)(7))." },
       { "shot": "confirmations-missing", "caption": "The product stops the result with no confirmation" },
       { "check": "I had no part in the credit decision. I have no interest in the property." },

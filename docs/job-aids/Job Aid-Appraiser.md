@@ -58,7 +58,7 @@ Result: the order page shows the property, the address and the order.
 The order asks for the value of this property.
 The form **Record the value** is below the order.
 
-Known problem: some facts of the property show an empty place, and this order has no address.
+A fact that nobody recorded shows "Not recorded".
 
 ![The order page](images/appraiser/04-order.png)
 
@@ -95,7 +95,7 @@ First, see what the product does when a confirmation is missing.
 
 Result: the product does not record the value. The message says:
 
-> Confirm that the evaluator is independent (12 CFR 614.4255). Certify that no target value was given (12 CFR 614.4250(a)(7)).
+> Confirm that you had no part in the credit decision and have no interest in the property (12 CFR 614.4255). Certify that no target value was given (12 CFR 614.4250(a)(7)).
 
 The evaluator is you. The form keeps your data.
 
@@ -110,7 +110,7 @@ Now confirm and record. Make each confirmation only if it is true.
 Result: the page shows "The value was recorded."
 The part **Value and facts** shows what you recorded. The page has no form now.
 
-Known problem: the part **Value and facts** does not show the issuer or the expiry date of your credential.
+It also shows the issuer and the expiry date of your credential.
 
 ![The order page after the product recorded the value](images/appraiser/07-recorded.png)
 
@@ -144,7 +144,7 @@ You cannot open the credit request.
 
 | What you do | What you see | Why | What to do next |
 | --- | --- | --- | --- |
-| You record a value and the first box under **Confirmations** is empty. | "Confirm that the evaluator is independent (12 CFR 614.4255)." | The person who values a property must be independent of the credit. | Select the box if the statement is true. If it is not true, do not value the property. Tell the person who ordered the valuation. |
+| You record a value and the first box under **Confirmations** is empty. | "Confirm that you had no part in the credit decision and have no interest in the property (12 CFR 614.4255)." | The person who values a property must be independent of the credit. | Select the box if the statement is true. If it is not true, do not value the property. Tell the person who ordered the valuation. |
 | You record a value and the second box is empty. | "Certify that no target value was given (12 CFR 614.4250(a)(7))." | Nobody may tell you which value the lender wants. | Select the box if nobody gave you a target value. If a person gave you one, tell a Compliance Specialist. |
 | You record a value and a necessary field is empty. | Your browser marks the field and does not send the form. | The product needs the kind, the value, the basis, the two dates and the credential. | Complete the field. Then click **Record the value** again. |
 | You open the address of an application. | "Your role does not allow this page." The page names the roles that can open it. | The credit data could change your value. The certification of 12 CFR 614.4250(a)(7) depends on this limit. | Click **Go to the home page**. |

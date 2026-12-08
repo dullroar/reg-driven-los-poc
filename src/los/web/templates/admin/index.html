@@ -43,7 +43,8 @@
 {% if summary %}
 <dl class="facts" id="daily-summary">
   <dt>Day</dt><dd>{{ summary.today | date }}</dd>
-  <dt>Missed deadlines</dt><dd>{{ summary.missed }}</dd>
+  <dt>Missed legal deadlines</dt><dd>{{ summary.missed_legal }}</dd>
+  <dt>Missed internal warnings</dt><dd>{{ summary.missed_warnings }}</dd>
   <dt>Closed as incomplete</dt><dd>{{ summary.closed_incomplete | join(", ") or "No application" }}</dd>
   <dt>Counteroffers expired</dt><dd>{{ summary.counteroffers_expired | join(", ") or "No application" }}</dd>
   <dt>New escalation tasks</dt><dd>{{ summary.escalations }}</dd>

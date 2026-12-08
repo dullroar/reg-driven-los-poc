@@ -6,6 +6,7 @@ and the store logs a refused attempt before the page answers 403.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
@@ -26,7 +27,14 @@ from los.web.routes.facts import (
 )
 
 router = APIRouter()
-NAV = [("Compliance", "/reports", ["compliance"], "Monitoring information, the HMDA register, reports and lineage.")]
+NAV = [
+    (
+        "Compliance",
+        "/reports",
+        ["compliance", "examiner"],
+        "Monitoring information, the HMDA register, reports and lineage.",
+    )
+]
 
 RESTRICTED_ENTITY = "monitoring_information"
 # The words of `regulatory_reports.csv` for a regime with no report, and the words of the screen. The glossary
@@ -176,6 +184,7 @@ def _parties(request: Request, overview: dict) -> list[dict]:
     found = {
         party["party_id"]: party.get("legal_name") or record_name(request, party["party_id"], "party")
         for party in overview["parties"]
+        if party.get("role") != "evaluator"  # an evaluator is not an applicant
     }
     return [{"party_id": party_id, "name": name} for party_id, name in found.items()]
 
@@ -186,10 +195,18 @@ def _monitoring_values(request: Request, values: dict) -> list[tuple[str, str]]:
     return [
         (
             say(attributes[name]["label"]) if name in attributes else words(name),
-            shown(value, attributes.get(name, {}), known),
+            _category_words(name, value) or shown(value, attributes.get(name, {}), known),
         )
         for name, value in values.items()
     ]
+
+
+def _category_words(name: str, value: Any) -> str:
+    """The names of the categories of ethnicity or race, or nothing for another value."""
+    if name not in CATEGORIES or not isinstance(value, dict):
+        return ""
+    labels = CATEGORIES[name][1]
+    return ", ".join(labels.get(code, words(code)) for code in value.get("categories", []))
 
 
 def _monitoring_page(request: Request, application_id: str, party_id: str, *, error=None, status_code: int = 200):
@@ -261,6 +278,31 @@ async def access_log_page(request: Request, application_id: str, _user: UserDep)
     )
 
 
+# The aggregate categories of Regulation B. The product keeps ethnicity and race as lists of categories.
+CATEGORIES = {
+    "ethnicity": (
+        "Ethnicity",
+        {"hispanic_or_latino": "Hispanic or Latino", "not_hispanic_or_latino": "Not Hispanic or Latino"},
+    ),
+    "race": (
+        "Race",
+        {
+            "american_indian_or_alaska_native": "American Indian or Alaska Native",
+            "asian": "Asian",
+            "black_or_african_american": "Black or African American",
+            "native_hawaiian_or_other_pacific_islander": "Native Hawaiian or Other Pacific Islander",
+            "white": "White",
+        },
+    ),
+}
+
+
+def _category_values(posted: dict) -> dict[str, str]:
+    """The selected categories of each list, in the form that the operation takes."""
+    chosen = {name: [code for code in codes if posted.get(f"{name}_{code}")] for name, (_, codes) in CATEGORIES.items()}
+    return {name: json.dumps({"categories": found}) for name, found in chosen.items() if found}
+
+
 def _record_page(request: Request, application_id: str, *, posted=None, error=None, status_code: int = 200):
     asked = _data(operate(request, "monitoring.should_request", path={"application_id": application_id}))
     overview = _overview(request, application_id)
@@ -283,6 +325,7 @@ def _record_page(request: Request, application_id: str, *, posted=None, error=No
         parties=_parties(request, overview),
         # Not `fields`: `render` reads that name as the fields of an entity form.
         monitoring_fields=fields,
+        categories=CATEGORIES,
         posted=posted or {},
     )
 
@@ -296,6 +339,7 @@ async def monitoring_record_page(request: Request, application_id: str, _user: U
 async def monitoring_record(request: Request, application_id: str, _user: UserDep):
     posted = _posted(await request.form())
     values = {key[2:]: text for key, text in posted.items() if key.startswith("v_") and text}
+    values |= _category_values(posted)
     body = {"party_id": posted.get("party_id", ""), "values": values}
     outcome = operate(request, "monitoring.record", path={"application_id": application_id}, body=body)
     if outcome.ok:
@@ -587,6 +631,10 @@ def _items_page(request: Request, outcome, template: str, period: dict[str, str]
                 "subject": record_name(
                     request, row["subject"], "application", "credit_request", "collateral", "party", "loan"
                 ),
+                "applications": [
+                    {"id": aid, "name": record_name(request, aid, "application")}
+                    for aid in records(request)["applications"].get(row["subject"], [])
+                ],
                 "details": [
                     _detail(request, key, value, roles)
                     for key, value in row["details"].items()

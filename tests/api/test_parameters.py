@@ -100,6 +100,7 @@ def test_run_daily_returns_a_summary_and_a_loan_officer_is_refused(api, user_wit
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["today"] == "2027-03-02"
+    assert body["missed_legal"] + body["missed_warnings"] == body["missed"]
     assert {"missed", "closed_incomplete", "counteroffers_expired", "escalations"} <= set(body)
     refused = api.post("/jobs/daily", {}, user_with("loan_officer"))
     assert refused.status_code == 403

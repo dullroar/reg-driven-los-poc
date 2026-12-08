@@ -5,7 +5,8 @@
 {% from "compliance/_macros.html" import requirement with context %}
 {% set base = "/applications/" ~ application_id %}
 <h1>Determination: {{ ("spec:" ~ d.rule_id) | name | plain }} (<a href="/trace/{{ d.rule_id }}">{{ d.rule_id }}</a>)</h1>
-<p><a href="{{ base }}">Back to the application</a> · <a href="{{ base }}/determinations">All determinations</a></p>
+<p><a href="{{ base }}">Back to the application</a> · <a href="{{ base }}/determinations">All determinations</a>
+  · <a href="/lineage/{{ d.determination_id }}">Lineage</a></p>
 <dl class="facts">
   <dt>Application</dt><dd>{{ ("application:" ~ application_id) | name }}</dd>
   <dt>Subject</dt><dd>{{ known.get(d.subject_id) or d.subject_entity | words }}</dd>

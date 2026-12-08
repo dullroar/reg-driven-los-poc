@@ -1,6 +1,6 @@
 ---
 id: k01-walk-findings
-status: pending
+status: done
 depends_on: [j01-aid-loan-officer, j02-aid-customer-service-rep, j03-aid-credit-analyst, j04-aid-appraiser, j05-aid-compliance-specialist, j06-aid-examiner, j07-aid-other-roles, h02-feedback, h04-container, e05-hmda-lar-file]
 touches:
   - src/los
@@ -16,9 +16,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py docs/job-aids && python3 scripts/check_terms.py docs/job-aids && ! grep -rl "Known problem:" docs/job-aids --include=*.md && python3 scripts/check_api_parity.py && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T16:40:56Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Repair the defects that the job aid walks found, and complete the job aids
 
@@ -58,4 +58,31 @@ Each job aid step did the work of one role in a browser. Where the product was w
 
 ## Resume notes
 
-(none)
+Date: 2026-12-08. No job aid holds a line "Known problem:". Each walk passes.
+The step is not complete: some low text findings stay open.
+The state of each finding is in `plans/role-pilot/records/walk-findings.md`.
+
+### What remains
+
+1. The text findings under "Open text findings" in the list. For each one: write a test that fails, then repair.
+2. Three repairs of text have no test of their own. The list marks them "no test".
+
+### Decisions to check
+
+- No demonstration data changed for the closing tasks. The walk `other-roles` records what `A-2027-0015` misses
+  on the screens, then closes, funds and books it.
+- The application page has two new links: "Lien record" and "Add: Insurance policy".
+- An open task now gets a new title when the missing fact changes (`src/los/workflow/tasks.py`).
+- Some error messages of the API changed their text.
+- Issue `k01-walk-findings-denied-closing-duties` has an effect on the owner decision of 2026-12-07: an open
+  duty "before closing" of a denied application can stay on a work list.
+- Issue `k01-walk-findings-late-copy-status`: the step did not build the more restrictive reading. It changes
+  compliance marks, so the owner must decide.
+- Two page tests changed their expected text, because a repair changed the page: `tests/web/test_admin.py`
+  (two counts of missed deadlines) and `tests/web/test_reports.py` (the page now takes a typed quarter).
+- The monitoring form gives the aggregate categories of ethnicity and race only. The category codes are the
+  ones that the demonstration data already used. The institution has not approved a code list.
+- The results of `why.attribute`, `applications.get`, `notices.applicable`, `deadlines.list` and the daily job
+  have new keys. The docstring of `why.attribute` does not name its new key `rule_citations`.
+- `gen_api_docs.py --check` says that `docs/api.md` and `docs/openapi.json` are stale. The table misses
+  operations of earlier steps. These files are not in `touches`, so this step did not change them.

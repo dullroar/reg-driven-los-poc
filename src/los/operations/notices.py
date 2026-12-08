@@ -114,8 +114,11 @@ def _kind(call: Call) -> tuple[str, NoticeKind]:
 )
 def applicable_notices(call: Call) -> dict:
     """Result: `{"items": [{"notice_id", "title", "citation", "deadline_rule_id", "due_at" (a date or null),
-    "status", "sent_count"}]}`. A notice applies when a deadline row that it meets is open (the rows come from the
-    determinations), or a condition that it meets is open. `sent_count` is how many communications of the notice
+    "status", "sent_count"}], "sent": [{"communication_id", "notice_id", "title", "recipient_party_id",
+    "recipient_name", "is_copy", "method", "sent_at", "received_at"}]}`. `sent` holds each stored communication of
+    the application, the oldest first.
+    A notice applies when a deadline row that it meets is open (the rows come from the determinations),
+    or a condition that it meets is open. `sent_count` is how many communications of the notice
     are stored. 404 for an unknown application."""
     application_id = _application(call)
     rt = call.rt
@@ -164,7 +167,32 @@ def applicable_notices(call: Call) -> dict:
                 if row.deadline_rule_id == rule.spec_id:
                     due = row.due_at.isoformat() if row.due_at else None
                     items.append(_item(notice_id, notices, rule.spec_id, due, row.status, sent))
-    return {"items": items}
+    return {"items": items, "sent": _sent(call, application_id, notices)}
+
+
+def _sent(call: Call, application_id: str, notices: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    rows = call.rt.conn.execute(  # read model
+        "SELECT communication_id, template_id, recipient_party_id, is_copy, method, sent_at, received_at"
+        " FROM communication WHERE application_id = ? ORDER BY sent_at, communication_id",
+        (application_id,),
+    ).fetchall()
+    found = []
+    for row in rows:
+        name = call.rt.store.current("party", row["recipient_party_id"]).get("legal_name")
+        found.append(
+            {
+                "communication_id": row["communication_id"],
+                "notice_id": row["template_id"],
+                "title": notices.get(row["template_id"], {}).get("title", "Notice"),
+                "recipient_party_id": row["recipient_party_id"],
+                "recipient_name": name.value if name else None,
+                "is_copy": bool(row["is_copy"]),
+                "method": row["method"],
+                "sent_at": row["sent_at"],
+                "received_at": row["received_at"],
+            }
+        )
+    return found
 
 
 def _item(
@@ -241,8 +269,8 @@ def send_notice(call: Call) -> dict:
         designated = disclosures.recipients_of(call.rt, application_id)[0]
         if body["recipient_party_id"] != designated:
             raise BadRequest(
-                f"the designated recipient of this application is {designated}",
-                {"recipient_party_id": "not the recipient"},
+                f"The notice recipient of this application is {designated}.",
+                {"recipient_party_id": "Select the notice recipient of the application."},
             )
     valuation_id = body.get("valuation_id")
     if valuation_id and notice_id != "N-03":
@@ -309,7 +337,8 @@ def get_communication(call: Call) -> dict:
 )
 def record_receipt(call: Call) -> dict:
     """Result: `{"ok": true, "communication_id", "received_at"}`. The time is noon in the institution zone: only
-    the day counts. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
+    the day counts. For a receipt on the current day, the time is not later than the clock.
+    `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
     `receipt_note` that describes the evidence. The receipt records
     the event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when
     the receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an
@@ -322,6 +351,8 @@ def record_receipt(call: Call) -> dict:
     if row["received_at"] is None and basis == "actual" and not note:
         raise FactError("Describe the evidence of actual receipt.", field="receipt_note", spec_ids=("CAL-2",))
     received_at = datetime.combine(call.body["received_on"], time(12, 0), tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    if call.body["received_on"] == call.rt.clock.today():
+        received_at = min(received_at, call.rt.clock.now().astimezone(ZoneInfo(INSTITUTION_ZONE)))
     record_communication_receipt(
         call.rt,
         row["communication_id"],

@@ -153,3 +153,33 @@ def test_record_needs_a_source(api):
     response = api.post(PARTY, {"values": {"legal_name": "X"}}, "u-officer")
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "bad_request"
+
+
+@pytest.mark.operation("facts.get", "facts.record", "facts.history")
+def test_a_tax_id_is_masked_in_each_read(api):
+    """Walk finding: the record of a party showed all nine digits."""
+    path = "/entities/party/s01-party-1/facts"
+    body = {"values": {"tax_id": "900123456"}, "source": "applicant_stated", "change_reason": "Test."}
+    written = api.post(path, body, "u-officer")
+    assert written.status_code == 200, written.text
+    assert written.json()["facts"]["tax_id"]["value"] == "*****3456"
+    assert api.get(path, "u-officer").json()["facts"]["tax_id"]["value"] == "*****3456"
+    assert "900123456" not in api.get(f"{path}/tax_id/history", "u-officer").text
+    again = api.post(path, {**body, "values": {"tax_id": "*****3456"}}, "u-officer")
+    assert again.status_code == 200, again.text
+    assert again.json()["facts"] == {}
+
+
+@pytest.mark.operation("facts.record")
+def test_an_address_is_accepted_as_a_person_writes_it(api):
+    """Walk finding: the field Address refused a normal address."""
+    path = "/entities/collateral/s01-col-1/facts"
+    body = {"source": "applicant_stated", "change_reason": "Test."}
+    done = api.post(path, {**body, "values": {"address": "412 Larkspur Lane, Woodward, IA 50276"}}, "u-officer")
+    assert done.status_code == 200, done.text
+    stored = done.json()["facts"]["address"]["value"]
+    assert stored["city"] == "Woodward"
+    assert stored["postal_code"] == "50276"
+    bad = api.post(path, {**body, "values": {"address": "somewhere"}}, "u-officer")
+    assert bad.status_code == 422
+    assert "12 Main St" in bad.text

@@ -80,6 +80,9 @@
       { "expect": "The credit request was added." },
       { "expect": "Application A-2027-0028 Marisol T. Penrose" },
       { "expect": "Devin A. Penrose" },
+      { "select": "Notice recipient of the application", "value": "Marisol T. Penrose" },
+      { "click": "Record the notice recipient" },
+      { "expect": "The notice recipient was recorded." },
       { "shot": "application", "caption": "The new application" }
     ]
   },
@@ -100,7 +103,14 @@
     "actions": [
       { "open": { "application": "A-2027-0028" } },
       { "expect": "Application A-2027-0028 Marisol T. Penrose" },
-      { "expect_not": "Record a document" }
+      { "select": "Type of the supporting document", "value": "Tax return" },
+      { "fill": "Who gave the document", "value": "Marisol T. Penrose" },
+      { "click": "Record the document" },
+      { "expect": "The document was recorded." },
+      { "select": "Document to ask for", "value": "Financial statement" },
+      { "shot": "documents", "caption": "The documents and verification forms" },
+      { "click": "Ask for the verification" },
+      { "expect": "The request for verification was recorded." }
     ]
   },
   {
@@ -129,6 +139,8 @@
     "actions": [
       { "open": { "application": "A-2027-0027" } },
       { "expect": "Status: Incomplete" },
+      { "expect": "Purchase agreement for the home" },
+      { "shot": "missing-items", "caption": "The missing items on the application page" },
       { "click": "Items supplied" },
       { "expect": "The application is now Received." },
       { "shot": "items-supplied", "caption": "The application after the items arrived" }
@@ -145,10 +157,6 @@
       { "expect": "This preview stores nothing." },
       { "shot": "loan-estimate-preview", "caption": "The preview of the Loan Estimate" },
       { "click": "Back to the notices" },
-      { "select": "Recipient", "value": "Prairie Benchmark Appraisal LLC", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
-      { "click": "Send", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
-      { "expect": "the designated recipient of this application is Tobias N. Harkness" },
-      { "shot": "wrong-recipient", "caption": "The product stops a notice to the wrong party" },
       { "select": "Recipient", "value": "Tobias N. Harkness", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
       { "select": "Method", "value": "In person", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
       { "click": "Send", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
@@ -158,7 +166,11 @@
       { "select": "Basis", "value": "Actual" },
       { "click": "Record the receipt" },
       { "expect": "The receipt was recorded." },
-      { "shot": "receipt", "caption": "The sent notice with its receipt" }
+      { "shot": "receipt", "caption": "The sent notice with its receipt" },
+      { "open": { "application": "A-2027-0026" } },
+      { "click": "Notices" },
+      { "expect": "Sent notices" },
+      { "shot": "sent-notices", "caption": "The list of the sent notices" }
     ]
   },
   {

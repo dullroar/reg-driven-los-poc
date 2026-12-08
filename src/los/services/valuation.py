@@ -78,7 +78,10 @@ def _check_confirmations(facts: Mapping[str, Any]) -> None:
     """
     missing = []
     if facts.get("independence_attestation") is not True:
-        missing.append(f"Confirm that the evaluator is independent ({INDEPENDENCE_CITATION}).")
+        missing.append(
+            "Confirm that you had no part in the credit decision and have no interest in the property "
+            f"({INDEPENDENCE_CITATION})."
+        )
     if facts.get("no_target_value_certification") is not True:
         missing.append(f"Certify that no target value was given ({NO_TARGET_CITATION}).")
     if facts.get("credential") in (None, "", "none"):

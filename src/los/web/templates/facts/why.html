@@ -11,4 +11,10 @@
   {% for r in requirements %}<li id="{{ r.id }}">{% if r.number %}<a href="/trace/{{ r.id }}">Requirement {{ r.id }}</a>{% else %}{{ r.id | spec_ref }}{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}
+{% if rule_citations %}
+<h2>Rules that read this fact, with their citations</h2>
+<ul class="rule-citations">
+  {% for r in rule_citations %}<li>{{ r.rule_id | spec_ref }}. Citations: {{ r.citations | join("; ") or "none recorded" }}</li>{% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

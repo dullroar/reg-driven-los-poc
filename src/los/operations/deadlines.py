@@ -10,7 +10,7 @@ from typing import Any
 import los.deadlines.conditions  # noqa: F401 - registers the condition functions
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
-from los.deadlines.conditions import PREDICATES, condition_status
+from los.deadlines.conditions import PLAIN_EVENTS, PREDICATES, WAIVER_EVENT, condition_status
 from los.deadlines.engine import Deadline, DeadlineRule, deadlines_of, earliest_consummation_date, load_rules
 from los.operations.registry import Call, NotFound, operation
 
@@ -60,7 +60,8 @@ def _condition_rows(rules: list[DeadlineRule]) -> dict[str, DeadlineRule]:
 )
 def list_deadlines(call: Call) -> dict:
     """Result: `{"legal": [row], "internal_warnings": [row], "earliest_consummation": {"date", "rows": [row]},
-    "conditions": [{"deadline_rule_id", "title", "citation", "state", "reason"}]}`. A row has `deadline_id`,
+    "conditions": [{"deadline_rule_id", "title", "citation", "state", "reason"}], "condition_events":
+    [{"condition", "label"}] (the values that `deadlines.record_condition` accepts)}`. A row has `deadline_id`,
     `deadline_rule_id`, `title`, `due_at` (a date or null), `status`, `class`, `method`, `trigger_event_id`,
     `trigger_event`, `satisfied_by_event_id`, `subject_id`, `calendar`, `citation` and `note`. `legal` has only
     class M rows and `internal_warnings` has only class O rows (DL-R1). `earliest_consummation.date` is null
@@ -100,4 +101,7 @@ def list_deadlines(call: Call) -> dict:
         "internal_warnings": [row for row in rows if row["class"] == WARNING],
         "earliest_consummation": {"date": earliest.isoformat() if earliest else None, "rows": giving},
         "conditions": conditions,
+        "condition_events": [
+            {"condition": name, "label": text} for name, text in PLAIN_EVENTS.items() if name != WAIVER_EVENT
+        ],
     }

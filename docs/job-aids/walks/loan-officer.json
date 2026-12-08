@@ -124,7 +124,13 @@
       { "fill": "Who", "value": "Tobias N. Harkness" },
       { "click": "Record intent to proceed" },
       { "expect": "The application is now Received." },
-      { "shot": "intent", "caption": "The application page after the intent to proceed" }
+      { "shot": "intent", "caption": "The application page after the intent to proceed" },
+      { "click": "Fees" },
+      { "select": "Fee type", "value": "Appraisal fee" },
+      { "fill": "Amount (USD)", "value": "500" },
+      { "click": "Charge the fee" },
+      { "expect_not": "A gate stops this act." },
+      { "shot": "fee-charged", "caption": "The fees page after the fee" }
     ]
   },
   {
@@ -156,7 +162,11 @@
       { "open": { "application": "A-2027-0017" } },
       { "expect": "Closing preparation" },
       { "expect": "Conditions before closing" },
-      { "shot": "conditions", "caption": "The conditions before closing" }
+      { "shot": "conditions", "caption": "The conditions before closing" },
+      { "select": "Condition that is met", "value": "The lending limit check is done" },
+      { "fill": "Evidence of the condition", "value": "The limit check is in the credit record." },
+      { "click": "Record the condition" },
+      { "expect": "The condition was recorded." }
     ]
   },
   {
@@ -167,6 +177,7 @@
       { "click": "151" },
       { "expect": "Why is \"Has a structure\" a field?" },
       { "expect": "AR-16" },
+      { "expect": "Rules that read this fact, with their citations" },
       { "shot": "why", "caption": "The page that says why a field exists" },
       { "open": { "application": "A-2027-0017" } },
       { "click": "AR-16" },

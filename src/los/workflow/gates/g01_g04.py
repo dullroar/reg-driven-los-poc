@@ -32,6 +32,7 @@ from los.workflow.gates import Blocker, GateResult, determination_blockers, gate
 from los.workflow.states import status_of
 
 LOAN_ESTIMATE_EVENT = "EV-05"
+LOAN_ESTIMATE_RECEIVED = "notice_received:N-08-LE"
 INTENT_TO_PROCEED_EVENT = "EV-06"
 CREDIT_REPORT_FEE = "credit_report"
 COVERED = "covered"
@@ -62,7 +63,9 @@ def _loan_estimate_receipt(rt: Runtime, application_id: str) -> datetime | None:
     now = rt.clock.now()
     zone = ZoneInfo(INSTITUTION_ZONE)
     receipts = []
-    for event in events_of(rt, application_id, LOAN_ESTIMATE_EVENT):
+    # The send records EV-05. A recorded receipt of the sent notice has its own event.
+    found = events_of(rt, application_id, LOAN_ESTIMATE_EVENT) + events_of(rt, application_id, LOAN_ESTIMATE_RECEIVED)
+    for event in found:
         if event.occurred_at > now:
             continue
         actual = str(event.payload.get("received_at") or "")
@@ -106,7 +109,8 @@ def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_ty
         blockers.append(
             Blocker(
                 "G01_NO_LOAN_ESTIMATE_RECEIPT",
-                f"A '{fee_type}' fee is not allowed before the consumer receives the Loan Estimate (EV-05).",
+                f"A fee of the type {fee_type.replace('_', ' ')} is not allowed before the consumer receives "
+                "the Loan Estimate (EV-05).",
                 "G-01",
             )
         )
@@ -118,7 +122,8 @@ def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_ty
         blockers.append(
             Blocker(
                 "G01_NO_INTENT_TO_PROCEED",
-                f"A '{fee_type}' fee needs intent to proceed (EV-06) after the consumer receives the Loan Estimate.",
+                f"A fee of the type {fee_type.replace('_', ' ')} needs intent to proceed (EV-06) after the consumer "
+                "receives the Loan Estimate.",
                 "G-01",
             )
         )

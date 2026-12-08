@@ -63,6 +63,7 @@ ACTS = (
     "underwriting.get",
     "underwriting.scorecard",
     "underwriting.record_narrative",
+    "underwriting.record_standards",
     "underwriting.add_exception",
     "decisions.record",
     "decisions.approve_compensating_control",
@@ -402,6 +403,16 @@ async def record_narrative(request: Request, application_id: str, _user: RoleDep
     return _done(request, application_id, outcome, "The credit narrative was saved.", posted)
 
 
+@router.post("/applications/{application_id}/underwriting/standards")
+async def record_standard(request: Request, application_id: str, _user: RoleDep):
+    posted = _posted(await request.form())
+    item = {name: posted.get(name, "") for name in ("standard", "measured", "threshold")}
+    item["met"] = {"yes": True, "no": False}.get(posted.get("met", ""))
+    body = {"standards": [item]}
+    outcome = operate(request, "underwriting.record_standards", path={"application_id": application_id}, body=body)
+    return _done(request, application_id, outcome, "The standard was recorded.", posted)
+
+
 @router.post("/applications/{application_id}/underwriting/exceptions")
 async def add_exception(request: Request, application_id: str, _user: RoleDep):
     posted = _posted(await request.form())
@@ -458,7 +469,7 @@ async def confirm_reasons(request: Request, application_id: str, _user: RoleDep)
     outcome = operate(
         request, "decisions.confirm_reasons", path={"decision_id": posted.get("decision_id", "")}, body={}
     )
-    return _done(request, application_id, outcome, "The reasons were confirmed against the file.", posted)
+    return _done(request, application_id, outcome, "The reasons were confirmed against the application.", posted)
 
 
 @router.post("/applications/{application_id}/decision/send-notice")

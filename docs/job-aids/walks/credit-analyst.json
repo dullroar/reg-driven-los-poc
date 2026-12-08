@@ -32,10 +32,10 @@
       { "expect": "The lowest score, 760, is 720 or more." },
       { "shot": "scorecard", "caption": "The decision screen with the scorecard" },
       { "fill": "Risk rating of the scored decision", "value": "3" },
+      { "fill": "Payment amount", "value": "871.05", "number": 1 },
       { "click": "Decide as the scorecard recommends" },
-      { "expect": "A gate does not permit this act" },
-      { "expect": "has no valuation that the decision relies on" },
-      { "shot": "scored-stopped", "caption": "The check before the decision stops the scored decision" }
+      { "expect": "The scored decision was recorded." },
+      { "shot": "scored-decided", "caption": "A recorded scored decision" }
     ]
   },
   {
@@ -57,7 +57,14 @@
       { "fill": "Text of the credit narrative", "value": "Wage income is stable and covers the payment. The appraised value supports the amount." },
       { "click": "Save the credit narrative" },
       { "expect": "The credit narrative was saved." },
-      { "shot": "narrative", "caption": "The credit narrative" }
+      { "shot": "narrative", "caption": "The credit narrative" },
+      { "fill": "Name of the standard", "value": "ltv" },
+      { "fill": "Measured value", "value": "80" },
+      { "fill": "Threshold of the standard", "value": "85" },
+      { "select": "Is the standard met?", "value": "Yes" },
+      { "click": "Record the standard" },
+      { "expect": "The standard was recorded." },
+      { "shot": "standard-recorded", "caption": "A recorded underwriting standard" }
     ]
   },
   {
@@ -96,7 +103,7 @@
       { "open": { "application": "A-2027-0025" } },
       { "click": "Open the decision screen" },
       { "select": "Decision", "value": "Deny" },
-      { "fill": "Risk rating", "value": "5" },
+      { "fill": "Risk rating", "value": "7" },
       { "click": "Record the decision" },
       { "expect": "A denial or a counteroffer needs one or more reasons." },
       { "select": "Reason 1", "value": "Repayment capacity" },

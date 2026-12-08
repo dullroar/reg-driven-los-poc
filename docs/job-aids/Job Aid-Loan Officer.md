@@ -136,7 +136,7 @@ Result: the page shows "The collateral was added."
 The application page shows the party, the credit request and "Dwelling for 1 to 4 families, first lien".
 The part **Open tasks** lists the facts that the rules still need.
 
-Known problem: the field **Address** refuses a normal address and says "Address: enter a valid value."
+You can leave **Address** empty. If you enter it, write it on one line: street, city, state and postal code. <!-- check_terms: ignore the state of an address -->
 
 ![The application page](images/loan-officer/07-application.png)
 
@@ -194,7 +194,7 @@ Now give the Loan Estimate.
 1. Click **Back to the application**.
 2. Click **Notices**.
 3. Find the row **Loan Estimate (summary sheet)**.
-4. Select **Tobias N. Harkness** as the recipient. The list also offers the appraisal company.
+4. Select **Tobias N. Harkness** as the recipient.
 5. Select **In person** as the method.
 
 ![The notices page](images/loan-officer/12-notices.png)
@@ -222,11 +222,18 @@ Then record the intent to proceed.
 4. Click **Record intent to proceed**.
 
 Result: the page shows "The application is now Received."
-After the receipt and the intent, the rules permit a fee. You charge it on the page **Fees**.
-
-Known problem: the demonstration refuses the fee today, because it dates the receipt later than its own clock.
-
 ![The application page after the intent to proceed](images/loan-officer/14-intent.png)
+
+After the receipt and the intent, the rules permit a fee. Charge it.
+
+5. Click **Fees**.
+6. Select **Appraisal fee** in **Fee type**.
+7. Enter `500` in **Amount (USD)**.
+8. Click **Charge the fee**.
+
+Result: the product charges the fee.
+
+![The fees page after the fee](images/loan-officer/15-fee-charged.png)
 
 ## Order a valuation
 
@@ -242,9 +249,9 @@ Result: the page shows "The valuation was ordered." and **Valuation 1**.
 The Appraiser sees the order and records the value.
 Do not tell the Appraiser which value you want.
 
-Known problem: the new valuation shows empty places for **Kind** and **Completed**.
+**Kind** and **Completed** show "Not recorded" until the Appraiser records the value.
 
-![The valuation page after the order](images/loan-officer/15-valuation.png)
+![The valuation page after the order](images/loan-officer/16-valuation.png)
 
 ## Mark the application complete
 
@@ -259,9 +266,9 @@ Use the application A-2027-0026.
 
 Result: the page shows "The application is now Underwriting."
 
-Known problem: the product also marks an application complete when it has no party and no credit request.
+The product does not check that the application holds a party or a credit request. Step 3 is your check.
 
-![The application page in underwriting](images/loan-officer/16-complete.png)
+![The application page in underwriting](images/loan-officer/17-complete.png)
 
 ## Read the conditions before closing
 
@@ -275,9 +282,15 @@ Use the application A-2027-0017, which is in closing preparation.
 
 Result: the table shows each condition, its status, the reason and the citation.
 
-Known problem: no screen lets you record that a condition is met. Ask the person who supports the product.
+![The conditions before closing](images/loan-officer/18-conditions.png)
 
-![The conditions before closing](images/loan-officer/17-conditions.png)
+When you have the proof that a condition is met, record it.
+
+5. Select the condition in **Condition that is met**. Here, select **The lending limit check is done**.
+6. Enter `The limit check is in the credit record.` in **Evidence of the condition**.
+7. Click **Record the condition**.
+
+Result: the page shows "The condition was recorded."
 
 ## Find why a field is on a form
 
@@ -290,7 +303,9 @@ The example is the field **Has a structure**.
 
 Result: the page says why the field exists. It names the rules that read it: AR-02 and AR-16.
 
-![The page that says why a field exists](images/loan-officer/18-why.png)
+![The page that says why a field exists](images/loan-officer/19-why.png)
+
+The part "Rules that read this fact, with their citations" gives a link to each rule and its citations.
 
 Now go to the regulation.
 
@@ -299,15 +314,13 @@ Now go to the regulation.
 
 Result: the page shows the flood determination, its reason and its citations, for example "12 CFR 614.4930".
 
-![The flood determination with its citations](images/loan-officer/19-flood-determination.png)
+![The flood determination with its citations](images/loan-officer/20-flood-determination.png)
 
 3. Click **AR-16** at the top of the page.
 
 Result: the page shows the text of the requirement in the specification.
 
-Known problem: the page that says why a field exists has no link to a rule and no citation.
-
-![The requirement of the specification](images/loan-officer/20-requirement.png)
+![The requirement of the specification](images/loan-officer/21-requirement.png)
 
 ## What the product stops, and why
 
@@ -315,7 +328,7 @@ Known problem: the page that says why a field exists has no link to a rule and n
 | --- | --- | --- | --- |
 | You charge a fee before the consumer receives the Loan Estimate. | "A gate stops this act." The reason names the Loan Estimate (EV-05) and the rule G-01. | The rules for the Loan Estimate permit only a credit report fee before then (12 CFR 1026.19(e)(1)(i)). | Send the Loan Estimate and record the receipt. |
 | You charge a fee before the intent to proceed. | The reason names the intent to proceed (EV-06) and the rule G-01. | The consumer must first say that they want to continue (12 CFR 1026.19(e)(1)(i)). | Record the intent to proceed after the receipt. |
-| You enter a normal address for a collateral. | "Correct the marked field." and "Address: enter a valid value." | This is a defect of the product, not a rule. | Leave the field empty and keep the address in your notes. |
+| You enter an address in another form for a collateral. | "Correct the marked field." | The product needs the parts of the address. | Write street, city, state and postal code, with commas. | <!-- check_terms: ignore the state of an address -->
 
 The fees page shows no citation. The citation above is from the determination TRID (AR-04) of the application.
 

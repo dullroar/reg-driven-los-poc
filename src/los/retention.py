@@ -370,13 +370,31 @@ def _application_of_document(rt: Runtime, document_id: str) -> str | None:
     return None if row is None else row["application_id"]
 
 
+def _communication_classes(rt: Runtime, application_id: str, notice_id: str, stored: str) -> tuple[str, ...]:
+    """The retention rules of a sent notice. `notices.csv` names a group, and the rules have other names.
+
+    No rule holds a disclosure of the Farm Credit Administration (`fca_disclosure`). The product then keeps the
+    record: it gets no class and thus no disposal date.
+    """
+    names = [name for name in stored.split(",") if name]
+    if "fca_disclosure" in names:
+        return ()
+    others = {
+        NOTICE_ECOA: _ecoa_class(rt, application_id, {}),
+        "reg_z_disclosure": "closing_disclosure" if notice_id == "N-08-CD" else "trid_evidence",
+        "flood_notice": "flood_notice_receipt",
+    }
+    return tuple(others.get(name, name) for name in names)
+
+
 def record_of(rt: Runtime, record_id: str, *, application_id: str | None = None) -> Record:
     """Load a document or a communication as a `Record`."""
     comm = rt.conn.execute(
-        "SELECT application_id, retention_class FROM communication WHERE communication_id = ?", (record_id,)
+        "SELECT application_id, template_id, retention_class FROM communication WHERE communication_id = ?",
+        (record_id,),
     ).fetchone()
     if comm is not None:
-        classes = tuple(c for c in comm["retention_class"].split(",") if c)
+        classes = _communication_classes(rt, comm["application_id"], comm["template_id"], comm["retention_class"])
         return Record(record_id, "communication", comm["application_id"], classes)
     if rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (record_id,)).fetchone() is None:
         raise FactError(f"The record '{record_id}' is not a document or a communication.")

@@ -41,12 +41,14 @@
       { "start_as": "Olivia Oakridge" },
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0013" },
-      { "expect": "Only a Credit Analyst or an Approver can open the decision screen." },
-      { "shot": "commitment", "caption": "The application page of the Loan Officer" }
+      { "click": "Open the decision screen" },
+      { "shot": "commitment", "caption": "The decision screen of the Loan Officer" },
+      { "click": "The applicant accepted the commitment" },
+      { "expect": "Closing preparation" }
     ]
   },
   {
-    "title": "Close a loan and book it",
+    "title": "Close a loan",
     "actions": [
       { "start_as": "Corin Cedar" },
       { "click": "Applications", "number": 1 },
@@ -64,11 +66,19 @@
       { "shot": "consummation-stopped", "caption": "A gate stops the consummation" },
       { "click": "Booking", "number": 1 },
       { "expect": "No loan yet. A Closer must consummate the loans first." },
+      { "start_as": "Oscar Orchard" },
       { "click": "Applications", "number": 1 },
-      { "click": "A-2027-0014" },
-      { "click": "Booking" },
-      { "expect": "Origination snapshot" },
-      { "shot": "booking", "caption": "The booking page of a booked loan" }
+      { "click": "A-2027-0015" },
+      { "select": "Condition that is met", "value": "The flood hazard determination on the standard form is complete" },
+      { "fill": "Evidence of the condition", "value": "The property is not in a special flood hazard area." },
+      { "click": "Record the condition" },
+      { "start_as": "Corin Cedar" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0015" },
+      { "click": "Closing" },
+      { "click": "Consummate the loans" },
+      { "expect": "The loans were consummated." },
+      { "shot": "consummated", "caption": "The closing page after the consummation" }
     ]
   },
   {
@@ -82,11 +92,15 @@
       { "expect": "No disbursement can be authorized in this status." },
       { "shot": "authorize-stopped", "caption": "No disbursement before consummation" },
       { "click": "Applications", "number": 1 },
-      { "click": "A-2027-0014" },
+      { "click": "A-2027-0015" },
       { "click": "Disbursement" },
+      { "fill": "Amount", "value": "204000.00" },
+      { "fill": "Payee", "value": "Three Rivers Title Co. (fictional)" },
+      { "fill": "Payee verification", "value": "Call back to a known number" },
+      { "click": "Authorize" },
       { "expect": "Authorized by" },
       { "expect": "Fiona Fairbanks" },
-      { "shot": "disbursement-authorizer", "caption": "The disbursements page of the Funding Authorizer" }
+      { "shot": "disbursement-authorizer", "caption": "An authorized disbursement" }
     ]
   },
   {
@@ -94,13 +108,59 @@
     "actions": [
       { "start_as": "Felix Fenwick" },
       { "click": "Applications", "number": 1 },
-      { "click": "A-2027-0014" },
+      { "click": "A-2027-0015" },
       { "click": "Disbursement" },
       { "expect": "One user cannot authorize and release the same disbursement." },
+      { "expect": "is not confirmed." },
+      { "expect": "no hazard insurance in force" },
+      { "shot": "release-stopped", "caption": "The gate before the release with two open points" },
+      { "start_as": "Oscar Orchard" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0015" },
+      { "click": "Lien record" },
+      { "click": "Edit the facts" },
+      { "click": "More fields" },
+      { "check": "Lien position confirmed" },
+      { "select": "Source", "value": "Observed by staff" },
+      { "click": "Save" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0015" },
+      { "click": "Add: Insurance policy" },
+      { "fill": "Coverage type", "value": "hazard" },
+      { "fill": "Carrier", "value": "Tallgrass Mutual Insurance (fictional)" },
+      { "fill": "Policy number", "value": "HO-5510924" },
+      { "fill": "Building coverage", "value": "238000.00" },
+      { "fill": "Effective date", "value": "2027-03-03" },
+      { "fill": "Expiry date", "value": "2028-03-03" },
+      { "fill": "Mortgagee clause", "value": "Demonstration Farm Credit, ACA, its successors and assigns" },
+      { "click": "Save" },
+      { "expect": "The record was saved." },
+      { "start_as": "Felix Fenwick" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0015" },
+      { "click": "Disbursement" },
+      { "click": "Release" },
       { "expect": "Released by" },
       { "expect": "Felix Fenwick" },
       { "expect": "Only a Funding Authorizer can authorize a disbursement." },
-      { "shot": "disbursement-releaser", "caption": "The disbursements page of the Funding Releaser" }
+      { "shot": "disbursement-releaser", "caption": "A released disbursement" }
+    ]
+  },
+  {
+    "title": "Book a loan",
+    "actions": [
+      { "start_as": "Corin Cedar" },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2027-0015" },
+      { "click": "Booking" },
+      { "fill": "General ledger account of the loan", "value": "1100" },
+      { "fill": "Call Report category", "value": "RC-C 1.c.(2)(a)" },
+      { "fill": "CECL segment", "value": "residential_real_estate" },
+      { "fill": "Risk weight", "value": "50" },
+      { "click": "Book the loan" },
+      { "expect": "The loan was booked." },
+      { "expect": "Origination snapshot" },
+      { "shot": "booking", "caption": "The booking page of a booked loan" }
     ]
   },
   {
@@ -119,7 +179,8 @@
       { "click": "Advance the clock" },
       { "expect": "The clock changed." },
       { "click": "Run the daily job" },
-      { "expect": "Missed deadlines" },
+      { "expect": "Missed legal deadlines" },
+      { "expect": "Missed internal warnings" },
       { "shot": "daily-job", "caption": "The summary of the daily job" },
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0026" },

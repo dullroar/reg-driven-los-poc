@@ -1,6 +1,8 @@
 """The underwriting, decision and notice operations over HTTP, with no screen."""
 
+import csv
 import json
+from pathlib import Path
 
 import pytest
 
@@ -545,3 +547,13 @@ def test_no_result_holds_a_value_of_the_restricted_store(api, db_path):
         assert "held apart from the credit file" in text
         assert "female" not in text
         assert "married" not in text
+
+
+def test_each_risk_grade_of_the_delegations_has_a_label():
+    """Walk finding: a saved grade of 6 or more showed "Not recorded"."""
+    reference = Path(__file__).resolve().parents[2] / "data" / "reference"
+    with (reference / "code_sets.csv").open() as handle:
+        grades = {r[1] for r in csv.reader(handle) if r[0] == "credit_decision.risk_rating"}
+    with (reference / "delegations.csv").open() as handle:
+        used = {r["weakest_risk_rating"] for r in csv.DictReader(handle) if r["weakest_risk_rating"]}
+    assert used <= grades

@@ -8,6 +8,7 @@ function. It holds no rule and no threshold. A read model (a SELECT that joins t
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -21,6 +22,7 @@ from los.services import intake
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
 from los.types import decode, new_id
+from los.workflow.events import events_of
 from los.workflow.states import allowed_next, is_terminal, status_of
 from los.workflow.tasks import tasks_of
 
@@ -41,6 +43,19 @@ _PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_sp
 
 
 # ------------------------------------------------------------------------------------------------ helpers
+
+
+_ADDRESS = re.compile(
+    r"^(?P<line1>[^,]+?)\s*,\s*(?P<city>[^,]+?)\s*,\s*(?P<state>[A-Z]{2})\s+(?P<postal_code>\d{5}(-\d{4})?)$"
+)
+
+
+def _one_line_address(text: str) -> dict[str, str]:
+    """An address as a person writes it: street, city, then the state and the postal code."""
+    found = _ADDRESS.match(text.strip())
+    if not found:
+        raise FactError("Enter the address as street, city, state and postal code: 12 Main St, Ames, IA 50010.")
+    return found.groupdict()
 
 
 def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_only: bool = False) -> dict[str, Any]:
@@ -73,7 +88,10 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
         try:
             if text == "Unknown" and attr.type not in ("Tri", "Text"):
                 raise FactError(f"{attr.type} does not accept Unknown.")
-            decoded[attribute] = decode(text, attr.type)
+            if attribute == "address" and attr.type == "Record" and not text.lstrip().startswith("{"):
+                decoded[attribute] = _one_line_address(text)
+            else:
+                decoded[attribute] = decode(text, attr.type)
         except FactError as error:
             raise FactError(f"{where}: {error.message}", field=where) from None
     return decoded
@@ -212,10 +230,30 @@ def list_applications(call: Call) -> dict:
     return {"items": items}
 
 
+def _missing_items(rt, application_id: str) -> list[str]:
+    """The items that `intake.mark_incomplete` put in the reason of the status."""
+    reasons = [
+        event.payload.get("reason", "")
+        for event in events_of(rt, application_id, "state_changed")
+        if event.payload.get("to") == "incomplete"
+    ]
+    reason = reasons[-1] if reasons else ""
+    prefix = "Missing items: "
+    return reason.removeprefix(prefix).split("; ") if reason.startswith(prefix) else []
+
+
+def _party_order(party: dict) -> tuple[int, str, str]:
+    """A fixed order: the applicants first, an evaluator last, then the name. The IDs are random."""
+    role = party.get("role")
+    rank = 0 if role in ("borrower", "applicant") else 2 if role == "evaluator" else 1
+    return (rank, str(party.get("legal_name") or "").casefold(), party["application_party_id"])
+
+
 @operation("applications.get", "GET", "/applications/{application_id}", summary="Get the overview of one application")
 def get_application(call: Call) -> dict:
     """Result: `{"application_id", "application_number", "status", "channel", "received_at",
     "allowed_transitions": [status], "is_final": bool (true when the status is final),
+    "missing_items": [text] (the items of an `incomplete` application, else empty),
     "parties": [{"application_party_id", "party_id", "legal_name", "party_kind", "role", "liability",
     "signs_note"}], "credit_requests": [{"credit_request_id", <the facts of the request>, "purposes":
     [{"purpose_allocation_id", "use_of_proceeds", "amount", "purpose_class"}], "collateral": [{"collateral_id",
@@ -241,6 +279,7 @@ def get_application(call: Call) -> dict:
                 **current_values(call, "application_party", link["id"]),
             }
         )
+    parties.sort(key=_party_order)
     requests = []
     for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
         request_id = row[0]
@@ -293,6 +332,7 @@ def get_application(call: Call) -> dict:
         "received_at": facts.get("received_at"),
         "allowed_transitions": sorted(allowed_next(status)),
         "is_final": is_terminal(status),
+        "missing_items": _missing_items(rt, application_id) if status == "incomplete" else [],
         "parties": parties,
         "credit_requests": requests,
         "open_tasks": open_tasks,

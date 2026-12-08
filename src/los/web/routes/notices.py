@@ -99,6 +99,8 @@ def _list_page(request: Request, application_id: str, *, error=None, status_code
         items=data["items"],
         parties=overview["parties"],
         methods=METHODS,
+        method_names=dict(METHODS),
+        sent=[{**item, "title": DISCLOSURES.get(item["notice_id"], item["title"])} for item in data["sent"]],
     )
 
 

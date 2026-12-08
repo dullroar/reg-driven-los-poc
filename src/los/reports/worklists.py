@@ -6,6 +6,7 @@ current facts, deadline rows, tasks and compliance marks. It writes nothing.
 Readings of this module:
 
 - An open application has no final status. A `denied` application is final.
+  A notice that is still due on a final application stays on the list of the representative.
 - A notice is due when an open legal deadline of the application ends with a notice or a copy (`NOTICE_STOPS`).
 - The product records no recommendation. The standard results of the credit analyst are the recommendation.
 - A loan with no disbursement waits for the funding authorizer. So does a disbursement with a payee that is not
@@ -89,6 +90,8 @@ class _Reader:
         self.regimes = regimes.load_regimes(rt.reference_dir)
         self._marks: dict[str, list[regimes.RegimeStatus]] = {}
         self.applications = [row["id"] for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall()]
+        # The IDs are random. The number gives a fixed order.
+        self.applications.sort(key=lambda item: str(self.facts("application", item).get("application_number") or item))
         self.status = {application_id: status_of(rt, application_id) for application_id in self.applications}
 
     def facts(self, entity: str, entity_id: str) -> dict[str, Any]:
@@ -173,12 +176,12 @@ class _Reader:
         found = min(dated, key=lambda item: (item.due_at, item.deadline_id), default=None)
         return self.deadline(found) if found else None
 
-    def assigned(self, attribute: str) -> list[str]:
-        """The open applications where the acting user has this assignment."""
+    def assigned(self, attribute: str, final_too: bool = False) -> list[str]:
+        """The applications where the acting user has this assignment: the open ones, or all of them."""
         return [
             application_id
             for application_id in self.applications
-            if not is_terminal(self.status[application_id])
+            if (final_too or not is_terminal(self.status[application_id]))
             and self.facts("application", application_id).get(attribute) == self.user["user_id"]
         ]
 
@@ -199,9 +202,11 @@ def _officer(read: _Reader) -> list[Row]:
 
 def _representative(read: _Reader) -> list[Row]:
     rows = []
-    for application_id in read.assigned("assigned_csr_user_id"):
+    # A legal deadline does not end with the decision (owner decision, 2026-12-07).
+    for application_id in read.assigned("assigned_csr_user_id", final_too=True):
+        final = is_terminal(read.status[application_id])
         missing = read.status[application_id] == "incomplete"
-        tasks = len(tasks_of(read.rt, application_id))
+        tasks = 0 if final else len(tasks_of(read.rt, application_id))
         notices = [
             read.deadline(item)
             for item in read.open_legal_deadlines(application_id)

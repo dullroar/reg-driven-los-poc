@@ -55,8 +55,7 @@ Do this task each day to find the applications that need work.
 5. Click **Applications with a problem** to show only the applications that need work.
 
 Result: the page shows the table and, below it, the part "Reasons".
-
-Known problem: the dashboard shows no count of the applications for each mark.
+Above the table, each mark shows the number of applications in the list.
 
 ## Read why an application is out of compliance
 
@@ -86,8 +85,6 @@ Here, the gross revenue of the prior fiscal year is missing.
 
 A missed legal deadline stays missed. A late notice does not change the mark.
 
-Known problem: one reason for A-2027-0010 shows "Rule: Not found".
-
 ## Open the compliance file of one application and print it
 
 Do this task when an examiner or a manager needs the proof for one application.
@@ -97,17 +94,20 @@ Do this task when an examiner or a manager needs the proof for one application.
 
 ![The application page](images/compliance-specialist/06-application.png)
 
-3. Click in the address bar of your browser.
-4. Add `/compliance-file` at the end of the address. Then press the Enter key.
-5. Read each regime: its mark, reasons, determinations, overrides, legal deadlines and sent notices.
-6. Click **Lineage** in a row to read the source of each fact. Then go back in your browser.
+3. Click **Compliance file**.
+4. Read each regime: its mark, reasons, determinations, overrides, legal deadlines and sent notices.
+
+![The compliance file](images/compliance-specialist/07-compliance-file.png)
+
+5. Click **Lineage** in a row to read the source of each fact.
+
+![The lineage of one determination](images/compliance-specialist/08-lineage.png)
+
+6. Go back in your browser.
 7. Use the print command of your browser.
 
 Result: the printed pages show the compliance file of the application.
 The compliance file never shows the values of the monitoring information.
-
-Known problem: no screen has a link to the compliance file, so you must change the address.
-For this reason, this task has no image of the compliance file or of the lineage.
 
 ## Approve an override that another user asked for
 
@@ -123,7 +123,7 @@ Do this task when the dashboard says that an override waits for approval.
 
 Result: the screen shows "The override was approved." and "Outcome after the override".
 
-![An approved override](images/compliance-specialist/07-override-approved.png)
+![An approved override](images/compliance-specialist/09-override-approved.png)
 
 You cannot approve an override that you asked for. To see this, do these steps.
 
@@ -136,9 +136,9 @@ You cannot approve an override that you asked for. To see this, do these steps.
 
 Result: the screen shows "Another user must approve your override."
 
-![You cannot approve your own override](images/compliance-specialist/08-own-override.png)
+![You cannot approve your own override](images/compliance-specialist/10-own-override.png)
 
-Known problem: you cannot refuse an override. If you do not agree, do not approve it.
+The product has no act to refuse an override. If you do not agree, do not approve it.
 
 ## Record the monitoring information and read its access log
 
@@ -149,9 +149,9 @@ Do this task when a rule asks the lender to collect the monitoring information.
 3. Click **Record** in that row.
 4. Read "Must the lender ask?" and its basis. It must show "Yes".
 5. Select **Dominic A. Ferreira-Lund** in **Party**. Examine this field each time.
-6. Select the answers of the applicant, here **Female** and **Married**.
+6. Select the answers of the applicant, here **Female**, **Married**, **Not Hispanic or Latino** and **White**.
 
-![The form of the monitoring information](images/compliance-specialist/09-monitoring-record.png)
+![The form of the monitoring information](images/compliance-specialist/11-monitoring-record.png)
 
 7. Click **Record**.
 
@@ -163,16 +163,16 @@ Result: the screen shows "The monitoring information was recorded."
 
 Result: the page shows the values of the party. The product records this view.
 
-![The monitoring information of one party](images/compliance-specialist/10-monitoring-values.png)
+![The monitoring information of one party](images/compliance-specialist/12-monitoring-values.png)
 
 11. Click **Access log**.
 
 Result: the log shows each record and each view, with the time, the user and the party.
 
-![The access log](images/compliance-specialist/11-access-log.png)
+![The access log](images/compliance-specialist/13-access-log.png)
 
-Known problem: the form can first show the appraisal company in "Party".
-Known problem: the form has no field for ethnicity or race, and it accepts a record with no answer.
+The form gives the aggregate categories. It does not give the detailed categories of Regulation C.
+The product refuses a record with no answer.
 
 ## Keep the HMDA register
 
@@ -180,47 +180,49 @@ Do this task each quarter, within 30 calendar days after the end of the quarter 
 
 1. Click **Compliance**.
 2. Click **HMDA register**.
-3. Enter `2027Q1` in **Quarter, for example 2027Q1**.
-4. Click **Show the register**.
-5. Click **Store register rows**.
+3. Click **2027Q1**.
+4. Click **Store register rows**.
 
 Result: the screen shows "The register rows were stored." and one row for each final action.
 Read the part "Validation problems". Click **Show** in a row to read its other fields.
 
-![The HMDA register of a quarter](images/compliance-specialist/12-hmda-register.png)
+![The HMDA register of a quarter](images/compliance-specialist/14-hmda-register.png)
 
 Next, document an exclusion. Do this only when a credit request must not be on the register.
 The entry here is for practice.
 
-6. Select **Rural home loan, 139,000.00 USD** in **Credit request**.
-7. Enter the reason in **Reason**.
-8. Click **Document the exclusion**.
+5. Select **Rural home loan, 139,000.00 USD** in **Credit request**.
+6. Enter the reason in **Reason**.
+7. Click **Document the exclusion**.
 
 Result: the screen shows "The exclusion is documented." The row is not on the register.
 
-![The register after an exclusion](images/compliance-specialist/13-hmda-exclusion.png)
+![The register after an exclusion](images/compliance-specialist/15-hmda-exclusion.png)
 
 Next, try to lock the quarter.
 
-9. Click **Lock the register**.
+8. Click **Lock the register**.
 
-Result: the screen shows "A gate stops this act." and names the determination that is not on record.
+Result: the screen shows "A gate stops this act." It names the application to correct.
 
-![A gate stops the lock](images/compliance-specialist/14-hmda-lock-stopped.png)
+![A gate stops the lock](images/compliance-specialist/16-hmda-lock-stopped.png)
+
+Now read the quarters and the register data file.
+
+9. Click **Choose another quarter, or download the register data file**.
+10. Click **Download the register data file** if you need a copy. A register with gaps cannot be filed.
+
+![The quarters and the register data file](images/compliance-specialist/17-hmda-download.png)
 
 Now lock a quarter that has no open problem.
 
-10. Click **Choose another quarter**.
-11. Enter `2026Q4` in **Quarter, for example 2027Q1**.
+11. Enter `2026Q4` in **Another quarter, for example 2026Q4**.
 12. Click **Show the register**.
 13. Click **Lock the register**.
 
 Result: the screen shows "The register is locked." You cannot change a locked quarter.
 
-![A locked quarter](images/compliance-specialist/15-hmda-locked.png)
-
-Known problem: the screen has no command that gives you the register as a download.
-Known problem: the message of the gate does not name the application, so you cannot lock 2027Q1.
+![A locked quarter](images/compliance-specialist/18-hmda-locked.png)
 
 ## Read the other reports
 
@@ -229,27 +231,32 @@ Do this task before a board meeting, an examination or the end of a reporting pe
 1. Click **Compliance**.
 2. Read the table "Reports of each regime": the receiver, the report and the date.
 
-![The reports page](images/compliance-specialist/16-reports.png)
+![The reports page](images/compliance-specialist/19-reports.png)
 
 3. Click **Young, beginning and small farmers**.
 4. Read the count and the amount for each flag. To change the period, use **From**, **To** and **Show**.
 
-![The report on young, beginning and small farmers](images/compliance-specialist/17-ybs.png)
+![The report on young, beginning and small farmers](images/compliance-specialist/20-ybs.png)
 
 5. Click **Compliance**.
 6. Click **Overrides and exceptions**.
 7. Read each override. "Approved by: Not recorded" means that the override waits.
 
-![The report of overrides and exceptions](images/compliance-specialist/18-overrides.png)
+![The report of overrides and exceptions](images/compliance-specialist/21-overrides.png)
 
 8. Click **Compliance**.
 9. Click **Report to the board**.
 
 Result: the report shows the overrides, the underwriting exceptions and the compensating controls.
 
-![The report to the board](images/compliance-specialist/19-board.png)
+![The report to the board](images/compliance-specialist/22-board.png)
 
-Known problem: the retention report cannot be made in the demonstration.
+10. Click **Compliance**.
+11. Click **Retention**.
+
+Result: the report lists the records that are past their disposal date. It deletes nothing.
+
+![The retention report](images/compliance-specialist/23-retention.png)
 
 ## See how a change of a regulation enters the product
 
@@ -258,12 +265,12 @@ Do this task when a regulation changes a number, for example a limit or a count 
 An Administrator proposes the new value. A second Administrator approves it.
 You read the value and you give the Administrator the source of the change.
 
-1. Add `/admin/parameters` after the host name in the address bar. Then press the Enter key.
+1. Click **Compliance**. Then click **Read the parameters and their sources**.
 2. Click **Flood notice lead days**.
 
 Result: the page shows each version, its source and "Only an Administrator can propose a change."
 
-![A parameter as the Compliance Specialist sees it](images/compliance-specialist/20-parameter.png)
+![A parameter as the Compliance Specialist sees it](images/compliance-specialist/24-parameter.png)
 
 In the demonstration, you can also act as the two Administrators.
 
@@ -276,7 +283,7 @@ In the demonstration, you can also act as the two Administrators.
 
 Result: the screen says that a second administrator must approve the change.
 
-![A proposed change that waits for a second user](images/compliance-specialist/21-parameter-proposed.png)
+![A proposed change that waits for a second user](images/compliance-specialist/25-parameter-proposed.png)
 
 9. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
 10. Click **Start as Ainsley Ashgrove**.
@@ -285,12 +292,10 @@ Result: the screen says that a second administrator must approve the change.
 
 Result: the screen shows "The change was approved."
 
-![An approved change](images/compliance-specialist/22-parameter-approved.png)
+![An approved change](images/compliance-specialist/26-parameter-approved.png)
 
 13. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
 14. Click **Start as Colette Compton**.
-
-Known problem: your screens have no link to the parameters.
 
 ## What the product stops, and why
 

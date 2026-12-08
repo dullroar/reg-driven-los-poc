@@ -84,10 +84,13 @@ For example, "Deliver or mail Loan Estimate (DL-01)" has the status "Met".
 
 The compliance file puts these records on one page, in one part for each regime.
 It also holds a copy of each sent notice.
-To open it, click **Back to the application**.
-Then add `/compliance-file` to the end of the address, and press Enter.
 
-Known problem: no screen has a link to the compliance file, and the page **Notices** shows no sent notice here.
+10. Click **Back to the application**.
+11. Click **Compliance file**.
+
+![The compliance file of the booked loan](images/examiner/07-compliance-file.png)
+
+The page **Notices** of an application also has the part "Sent notices".
 
 ## Follow one determination back to its facts and its requirement
 
@@ -99,17 +102,17 @@ Do this task to prove that an outcome is correct.
 4. Read **Facts that the rule read** and **Parameter versions**.
 5. Read **Outcomes of other rules that this rule read**.
 
-![The determination of the rule for higher-priced mortgage loans](images/examiner/07-determination.png)
+![The determination of the rule for higher-priced mortgage loans](images/examiner/08-determination.png)
 
 6. Click **History** in the line "Rate spread".
 7. Read the source of the fact, the time and the user.
 
-![The history of one fact](images/examiner/08-fact-history.png)
+![The history of one fact](images/examiner/09-fact-history.png)
 
-8. Open the address `http://localhost:8000/lineage/698`.
+8. Go back to the determination. Click **Lineage**.
 9. Read the facts with their sources, and the parameters, on one page.
 
-![The lineage page](images/examiner/09-lineage.png)
+![The lineage page](images/examiner/10-lineage.png)
 
 10. Click **AR-05** in the first heading.
 11. Read **Rule text**. This is the requirement of the specification.
@@ -118,12 +121,7 @@ Result: the trace page shows the requirement AR-05, the code and the tests.
 Use the citation of step 3 to find the text of the regulation.
 The product does not show the text of the regulation.
 
-![The trace page of the requirement](images/examiner/10-trace.png)
-
-The number 698 in step 8 is correct for a new demonstration only.
-On the compliance file, the link **Lineage** opens this page.
-
-Known problem: only the compliance file has a link to the lineage page, and no screen shows the regulation text.
+![The trace page of the requirement](images/examiner/11-trace.png)
 
 ## Read the denied application
 
@@ -135,7 +133,7 @@ Do this task to check an application that the lender denied.
 4. Click **A-2027-0018**.
 5. Read the status "Denied" and the legal deadline for the notice of action (DL-08).
 
-![The application page of the denied application](images/examiner/11-denied.png)
+![The application page of the denied application](images/examiner/12-denied.png)
 
 6. Click **Events**.
 7. Read the time of "Credit decision made".
@@ -144,26 +142,30 @@ Do this task to check an application that the lender denied.
 Result: the decision is on 2027-02-25 at 14:00.
 The notice of action went out on 2027-02-25 at 16:00.
 
-![The events of the denied application](images/examiner/12-denied-events.png)
+![The events of the denied application](images/examiner/13-denied-events.png)
 
 To read the reasons and the copy of the notice of action, open the compliance file.
+
+9. Click **Back to the application**.
+10. Click **Compliance file**.
+
 The part **Credit decision** shows each reason and the user who confirmed the reasons.
 The notice is in the part for Regulation B, under **Sent notices**.
 
-Known problem: only the compliance file shows the reasons of the denial and the copy of the notice.
+![The compliance file of the denied application](images/examiner/14-denied-file.png)
 
 ## Read the controls
 
 Do this task to check who decided, and who asked to change an outcome.
 
-1. Open the address `http://localhost:8000/reports`.
+1. Click **Compliance** at the top of the page.
 2. Click **Overrides and exceptions**.
 3. Read each line: the rule, the two outcomes, the reason and the users.
 
 Result: the list shows three overrides and no underwriting exception.
 "Approved by: Not recorded" shows that no second user approved the override.
 
-![The overrides and underwriting exceptions](images/examiner/13-overrides.png)
+![The overrides and underwriting exceptions](images/examiner/15-overrides.png)
 
 Now check the separation of duties on the booked loan.
 
@@ -176,33 +178,29 @@ Now check the separation of duties on the booked loan.
 
 Result: Avery Ashford decided, Vera Valmont valued the property and Felix Fenwick released the money.
 
-![The users of the acts of the booked loan](images/examiner/14-booked-users.png)
+![The users of the acts of the booked loan](images/examiner/16-booked-users.png)
 
-The compliance file shows more.
+The compliance file shows more. To open it, go to the application and click **Compliance file**.
 The part **Credit decision** shows the delegated authority, the exceptions and the compensating controls.
 The part **People** shows who ordered the valuation and who authorized the funds.
-
-Known problem: no screen has a link to the reports, and only the compliance file shows the delegated authority.
 
 ## Read the access log of the monitoring information
 
 Do this task to see who used the monitoring information.
 
-1. Open the address `http://localhost:8000/reports`.
+1. Click **Compliance** at the top of the page.
 2. Find **A-2027-0014** in the table **Monitoring information**.
 3. Click **Access log** in that line.
 4. Read each line: the time, the user, the role, the action and "Allowed".
 
-![The access log of the monitoring information](images/examiner/15-access-log.png)
+![The access log of the monitoring information](images/examiner/17-access-log.png)
 
 5. Click **Back to the monitoring information**.
 
 Result: the page shows the names of the parties and no value.
 It says "Only a Compliance Specialist can read the values."
 
-![The monitoring information with no values](images/examiner/16-no-values.png)
-
-Known problem: no screen has a link to the reports.
+![The monitoring information with no values](images/examiner/18-no-values.png)
 
 ## See that your role changes nothing
 
@@ -215,12 +213,12 @@ Do this task one time, to learn the limits of your role.
 5. Read the sentences that start with "Only".
 6. Find the legal deadlines with the status "Missed".
 
-![An open application with no act](images/examiner/17-no-acts.png)
+![An open application with no act](images/examiner/19-no-acts.png)
 
 7. Click **AR-03** in the line "Regulation Z coverage".
 8. Read the part **Request an override**.
 
-![A determination with no act to request an override](images/examiner/18-no-override.png)
+![A determination with no act to request an override](images/examiner/20-no-override.png)
 
 9. Click **Back to the application**.
 10. Click **Notices**, read the first sentence, then click **Back to the application**.
