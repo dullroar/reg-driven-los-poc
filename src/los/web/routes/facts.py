@@ -13,7 +13,16 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from los.web.deps import UserDep, error_context, operate, redirect, render
-from los.web.forms import SOURCE_CHOICES, VERIFICATION_CHOICES, fields_for, form_values, message_fields, with_errors
+from los.web.forms import (
+    SOURCE_CHOICES,
+    VERIFICATION_CHOICES,
+    fields_for,
+    form_values,
+    message_fields,
+    opens,
+    split_fields,
+    with_errors,
+)
 from los.web.markdown import to_html
 from los.web.routes.applications import _known_names, plain, words
 from los.web.routes.compliance import _value
@@ -255,6 +264,7 @@ def _edit_page(request, entity, entity_id, description, facts, posted, *, outcom
         fields = with_errors(fields, messages, posted.get("values", {}))
         # Field messages show at their field; keep only the rest in the general block.
         error["fields"] = {}
+    first, later = split_fields(fields)
     return render(
         request,
         "forms/edit.html",
@@ -263,6 +273,9 @@ def _edit_page(request, entity, entity_id, description, facts, posted, *, outcom
         entity=entity,
         entity_id=entity_id,
         fields=fields,
+        first=first,
+        later=later,
+        more_open=opens(later),
         posted=posted,
         sources=SOURCE_CHOICES,
         verifications=VERIFICATION_CHOICES,

@@ -49,7 +49,8 @@ def _codes(rt: Runtime, code_set: str) -> list[dict]:
 @operation("catalog.entity", "GET", "/catalog/entities/{entity}", summary="Get the attributes of one entity")
 def get_entity(call: Call) -> dict:
     """Result: `{"entity", "restricted", "parents", "attributes": [{"attribute", "label", "help", "type",
-    "obligation_class", "code_set": text or null, "codes": [{"code", "label"}], "spec_ids": [text]}]}`."""
+    "obligation_class", "code_set": text or null, "codes": [{"code", "label"}], "spec_ids": [text],
+    "group": "first", "later" or "system"}]}`. The group says when an entry form asks for the attribute."""
     item = _entity(call.rt, call.path["entity"])
     attributes = []
     for attr in call.rt.catalog.attributes(item.entity):
@@ -63,6 +64,7 @@ def get_entity(call: Call) -> dict:
                 "code_set": attr.code_set or None,
                 "codes": _codes(call.rt, attr.code_set) if attr.code_set else [],
                 "spec_ids": list(attr.spec_ids),
+                "group": attr.group,
             }
         )
     return {

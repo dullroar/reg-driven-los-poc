@@ -182,6 +182,53 @@ def test_extra_folders_are_read(tmp_path):
     assert catalog.attribute("party", "extra").obligation_class == "O"
 
 
+GROUPS = "entity,attribute,group\n"
+
+
+def test_attribute_with_no_group_row_is_later(tmp_path):
+    make(tmp_path, "party,name,Text,,M,,3.1,Name,Help\nparty,other,Text,,M,,3.1,Other,Help\n")
+    assert load_catalog(tmp_path).attribute("party", "name").group == "later"
+    (tmp_path / "form_groups.csv").write_text(GROUPS + "party,name,first\n", encoding="utf-8")
+    catalog = load_catalog(tmp_path)
+    assert catalog.attribute("party", "name").group == "first"
+    assert catalog.attribute("party", "other").group == "later"
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ("party,ghost,first\n", "unknown attribute"),
+        ("party,name,soon\n", "the group must be first, later or system"),
+        ("party,name,first\nparty,name,later\n", "defined two times"),
+    ],
+)
+def test_bad_group_row_fails(tmp_path, rows, message):
+    make(tmp_path, "party,name,Text,,M,,3.1,Name,Help\n")
+    (tmp_path / "form_groups.csv").write_text(GROUPS + rows, encoding="utf-8")
+    with pytest.raises(CatalogError, match=message):
+        load_catalog(tmp_path)
+
+
+def test_real_form_groups(catalog):
+    for entity, name in (("party", "party_id"), ("credit_request", "credit_request_id")):
+        assert catalog.attribute(entity, name).group == "system"
+    assert catalog.attribute("collateral", "collateral_id").group == "system"
+    for name in ("approved_amount", "commitment_amount", "note_amount"):
+        assert catalog.attribute("credit_request", name).group == "later"
+    first = {
+        ("party", "party_kind"),
+        ("party", "citizenship_status"),
+        ("party", "owns_agricultural_land"),
+        ("application_party", "role"),
+        ("credit_request", "requested_amount"),
+        ("purpose_allocation", "amount"),
+        ("collateral", "collateral_type"),
+        ("collateral_link", "lien_position"),
+    }
+    for entity, name in first:
+        assert catalog.attribute(entity, name).group == "first", f"{entity}.{name}"
+
+
 def test_duplicate_across_folder_fails(tmp_path):
     make(tmp_path, "party,name,Text,,M,,3.1,Name,Help\n")
     (tmp_path / "attributes.d").mkdir()

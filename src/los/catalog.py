@@ -6,7 +6,10 @@ It has three parts: the entities, the attributes of each entity and the code set
 Files (in the reference directory, `data/reference/`):
 
 - `entities.csv`, `attributes.csv`, `code_sets.csv`;
-- every file of `attributes.d/` and `code_sets.d/` (a later step adds its own file there; a folder can be absent).
+- every file of `attributes.d/` and `code_sets.d/` (a later step adds its own file there; a folder can be absent);
+- `form_groups.csv` (can be absent): when an entry form asks for an attribute. The group is `first` (asked when
+  the row is made), `later` (asked at a later stage) or `system` (the product sets it; a form never asks for it).
+  An attribute with no row is `later`.
 
 Each attribute row carries its specification IDs in the `spec_id` column.
 """
@@ -15,13 +18,14 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 TYPES = frozenset(
     "Id Code Money Rate Ratio Int Year Decimal Date Timestamp Tri Bool Text Record".split(),
 )
 CLASSES = frozenset("MEDO")
+GROUPS = ("first", "later", "system")
 
 _ENTITY_COLUMNS = ["entity", "parents", "spec_section", "restricted", "description"]
 _ATTRIBUTE_COLUMNS = [
@@ -36,6 +40,7 @@ _ATTRIBUTE_COLUMNS = [
     "help",
 ]
 _CODE_COLUMNS = ["code_set", "code", "label", "external_scheme", "external_code", "sort_order", "spec_section"]
+_GROUP_COLUMNS = ["entity", "attribute", "group"]
 
 
 class CatalogError(ValueError):
@@ -62,6 +67,7 @@ class Attribute:
     spec_section: str
     label: str
     help: str
+    group: str = "later"
 
 
 @dataclass(frozen=True)
@@ -143,6 +149,24 @@ class Catalog:
         return code in self._codes.get(code_set, {})
 
 
+def _form_groups(reference: Path, known: set[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    path = reference / "form_groups.csv"
+    groups: dict[tuple[str, str], str] = {}
+    if not path.is_file():
+        return groups
+    for place, row in _rows(path, _GROUP_COLUMNS):
+        key = (row["entity"], row["attribute"])
+        where = f"{place}: {row['entity']}.{row['attribute']}"
+        if key not in known:
+            raise CatalogError(f"{where}: unknown attribute")
+        if key in groups:
+            raise CatalogError(f"{where}: defined two times")
+        if row["group"] not in GROUPS:
+            raise CatalogError(f"{where}: the group must be first, later or system (got {row['group']!r})")
+        groups[key] = row["group"]
+    return groups
+
+
 def load_catalog(reference_dir: Path | str) -> Catalog:
     """Read the catalog files of `reference_dir`. Raise `CatalogError` for a bad row."""
     reference = Path(reference_dir)
@@ -220,4 +244,6 @@ def load_catalog(reference_dir: Path | str) -> Catalog:
                     help=row["help"],
                 )
             )
+    groups = _form_groups(reference, seen)
+    attributes = [replace(a, group=groups.get((a.entity, a.attribute), a.group)) for a in attributes]
     return Catalog(entities, attributes, code_values)

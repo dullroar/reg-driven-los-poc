@@ -1,6 +1,6 @@
 ---
 id: t09-entry-forms
-status: pending
+status: done
 depends_on: [d02-credit-report-screens, t08-screens-reports-admin, d04-scorecard]
 touches:
   - data/reference/form_groups.csv
@@ -21,9 +21,9 @@ lane: app-screens
 gate: python3 scripts/dev.py test tests/web tests/api tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T12:25:53Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Show on an entry form the fields that the user needs now, and put the other fields in a second part
 
@@ -62,7 +62,29 @@ This step is useful and not necessary (decision D-8).
 
 ## Record
 
-(none yet)
+Date: 2026-12-08.
+
+Results of the gate:
+
+- `python3 scripts/dev.py check`: lint passes; 3042 tests pass. This run includes `tests/web`, `tests/api` and `tests/test_catalog.py`.
+- `python3 scripts/dev.py test tests/web tests/test_catalog.py tests/api/test_catalog.py`: passes.
+- `python3 scripts/check_catalog.py`, `check_parameters.py`, `check_api_parity.py`: 0 problems.
+- `python3 test-cases/run.py`: 23 of 23 cases pass.
+- The part `dev.py test tests/web tests/api tests/test_catalog.py` did not run alone to its end. It exceeded the time limit of one command. The full check covers the same tests.
+
+Decisions that later steps need:
+
+- `data/reference/form_groups.csv` gives the group of each attribute. `catalog.entity` gives it as `group`.
+- "Add a party" and "Add a credit request" each show 15 fields before "More fields". The count includes "Source of the values". Do not add a `first` field to `party`, `application_party`, `credit_request` or `purpose_allocation` without removing one.
+- The part is a closed `<details>` with the summary "More fields". It opens when one of its fields has a value or an error. A job aid walk must open it before it fills a `later` field.
+- The three purpose rows show their `first` fields before "More fields".
+- A form of an entity with no `first` attribute (for example an address) shows each field, as before.
+- The edit page of the facts uses the same groups. It shows the obligation class in words.
+- `system` is only for the ID that the product makes: `party_id`, `credit_request_id`, `collateral_id`. The operations already make these IDs, so no operation changed.
+- `signing_authority_evidence` and `property_improved_or_acquired` are IDs that a person selects. They stay `later`, so that a person can record them on the edit page.
+- "Add a party" no longer shows `signing_authority_evidence` and `required_by_creditor`. `applications.add_party` did not store them, so a typed value was lost. Record them on the edit page of the party on the application.
+- `templates/applications/macros.html` is not in `touches`. It shows no obligation class beside a yes or no field. The route puts the class in the label of such a field.
+- The docstring of `catalog.entity` changed. Step `v02-sync-and-walk` must make `docs/openapi.json` and `docs/api.md` current.
 
 ## Resume notes
 

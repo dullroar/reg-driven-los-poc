@@ -5,5 +5,5 @@
 {% block content %}
 <h1>Edit {{ entity }} <code>{{ entity_id }}</code></h1>
 <p>Each field is here because a row of the specification puts it here. Leave a field empty to keep its value.</p>
-{{ entity_form(fields, entity, entity_id, posted, sources, verifications) }}
+{{ entity_form(first, later, more_open, entity, entity_id, posted, sources, verifications) }}
 {% endblock %}

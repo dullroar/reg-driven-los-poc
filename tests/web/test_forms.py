@@ -2,7 +2,7 @@
 
 import pytest
 
-from los.web.forms import fields_for, form_values, input_kind
+from los.web.forms import fields_for, form_values, input_kind, split_fields
 from tests.web.conftest import sign_in
 
 PARTY = "/e/party/s01-party-1"
@@ -115,6 +115,39 @@ def test_why_page_shows_requirement_row(officer):
     page = officer.get("/why/party/date_of_birth")
     assert page.status_code == 200
     assert "Requirements" in page.text
+
+
+def test_split_fields_by_group():
+    description = _description([("a", "Text", "M"), ("b", "Text", "M"), ("c", "Id", "E")])
+    for item, group in zip(description["attributes"], ("first", "later", "system"), strict=True):
+        item["group"] = group
+    first, later = split_fields(fields_for(description, {}))
+    assert ([f.attribute for f in first], [f.attribute for f in later]) == (["a"], ["b"])
+
+
+def test_split_fields_shows_all_when_no_field_is_first():
+    first, later = split_fields(fields_for(_description([("a", "Text", "M"), ("b", "Text", "M")]), {}))
+    assert ([f.attribute for f in first], later) == (["a", "b"], [])
+
+
+def test_edit_page_groups_the_fields_and_shows_the_class_in_words(officer):
+    page = officer.get(f"{REQUEST}/edit").text
+    before, _, more = page.partition('<details class="more-fields"')
+    assert 'name="v_requested_amount"' in before
+    assert 'name="v_note_amount"' in more
+    assert 'name="v_credit_request_id"' not in page
+    assert ">Legal requirement</span>" in page
+
+
+def test_edit_page_opens_more_fields_that_have_a_value(officer):
+    saved = officer.post(
+        f"{REQUEST}/edit",
+        data={"v_prepayment_terms": "no penalty", "source": "document", "change_reason": "test"},
+    )
+    assert saved.status_code == 303
+    page = officer.get(f"{REQUEST}/edit").text
+    assert '<details class="more-fields" open>' in page
+    assert 'value="no penalty"' in page
 
 
 def test_restricted_entity_gives_404(officer, user_with, client):

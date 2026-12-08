@@ -2,7 +2,7 @@
 {% macro field_row(f, entity, entity_id) %}
 <div class="field class-{{ f.obligation_class }}{% if f.error %} has-error{% endif %}" id="f-{{ f.attribute }}">
   <label for="v_{{ f.attribute }}">{{ f.label }}</label>
-  <span class="badge badge-class badge-{{ f.obligation_class }}" title="{{ f.class_name }}">{{ f.obligation_class }}</span>
+  <span class="badge badge-class badge-{{ f.obligation_class }}">{{ f.class_name }}</span>
   {% if not f.editable %}
     <output id="v_{{ f.attribute }}" class="derived-value">{{ f.value or "(not set)" }}</output>
     <span class="read-only">Derived by a rule. Read only.</span>
@@ -72,9 +72,15 @@
 </fieldset>
 {% endmacro %}
 
-{% macro entity_form(fields, entity, entity_id, posted, sources, verifications) %}
+{% macro entity_form(first, later, more_open, entity, entity_id, posted, sources, verifications) %}
 <form method="post" action="/e/{{ entity }}/{{ entity_id }}/edit" class="entity-form">
-  {% for f in fields %}{{ field_row(f, entity, entity_id) }}{% endfor %}
+  {% for f in first %}{{ field_row(f, entity, entity_id) }}{% endfor %}
+  {% if later %}
+  <details class="more-fields"{% if more_open %} open{% endif %}>
+    <summary>More fields</summary>
+    {% for f in later %}{{ field_row(f, entity, entity_id) }}{% endfor %}
+  </details>
+  {% endif %}
   {{ provenance_inputs(posted, sources, verifications) }}
   <button type="submit">Save</button>
   <a href="/e/{{ entity }}/{{ entity_id }}">Cancel</a>

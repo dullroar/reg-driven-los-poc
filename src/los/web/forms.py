@@ -58,6 +58,22 @@ class Field:
     step: str | None = None
     provenance: dict[str, Any] | None = None
     error: str | None = None
+    group: str = "later"  # first, later or system
+
+
+def split_fields(fields: list[Field]) -> tuple[list[Field], list[Field]]:
+    """The fields that a form shows at once, and the fields of the part "More fields". A `system` field is in
+    neither. A form with no `first` field shows each field at once: the catalog does not group that entity."""
+    shown = [item for item in fields if item.group != "system"]
+    first = [item for item in shown if item.group == "first"]
+    if not first:
+        return shown, []
+    return first, [item for item in shown if item.group != "first"]
+
+
+def opens(fields: list[Field]) -> bool:
+    """The part "More fields" is open when one of its fields has a value or an error."""
+    return any(item.value != "" or item.error for item in fields)
 
 
 def input_kind(type_name: str) -> str:
@@ -103,6 +119,7 @@ def fields_for(
                 options=options,
                 step=_STEPS.get(type_name),
                 provenance=fact,
+                group=attr.get("group", "later"),
             )
         )
     return fields
