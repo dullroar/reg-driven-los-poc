@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import JSONResponse
 
+from los.operations.spec import installation_problem
 from los.web.deps import COOKIE, SessionDep, UserDep, error_context, operate, redirect, render, sign
 
 router = APIRouter()
@@ -95,5 +96,9 @@ async def landing(request: Request, _user: UserDep):
 
 @router.get("/healthz")
 async def healthz(request: Request, _session: SessionDep):
+    """200 only when the database opens and the specification files load. A container with no files is not healthy."""
+    problem = installation_problem()
+    if problem:
+        return JSONResponse({"status": "error", "message": problem}, status_code=503)
     outcome = operate(request, "system.health")
     return JSONResponse(outcome.data, status_code=outcome.status)

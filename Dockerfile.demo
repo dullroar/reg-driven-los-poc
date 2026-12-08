@@ -24,6 +24,10 @@ RUN uv sync --locked --no-default-groups --no-install-project --no-cache
 COPY src/ src/
 COPY data/ data/
 COPY docs/ docs/
+# The specification pages and the rule titles use `scripts/trace.py`. It reads the markers in `src/`, `data/` and
+# `tests/`. The tests are text here: the image has no test dependency and runs no test.
+COPY scripts/trace.py scripts/trace.py
+COPY tests/ tests/
 RUN uv sync --locked --no-default-groups --no-cache
 
 # The user of the product is not root. A new named volume gets the owner of `/data`.

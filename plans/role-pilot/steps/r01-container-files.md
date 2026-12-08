@@ -56,8 +56,32 @@ You cannot run `docker`. The orchestrator builds the image and runs the walks ag
 
 ## Record
 
-(none yet)
+The step is not done. See "Resume notes".
+
+Decisions of this step:
+
+- `.dockerignore` keeps the line `tests` and adds `!tests/**/*.py`. The image gets only the Python text of the tests. It gets one script, `scripts/trace.py`.
+- `/healthz` calls the function `installation_problem` of `los.operations.spec`. It is not a new operation, because a new operation needs files outside `touches` (an API test, `docs/api.md`, `docs/openapi.json`). `/api/v1/health` does not make this check.
+- `names.resolve` raises `SpecificationFilesMissing` when a file is absent. A page that shows a rule title then fails with a server error. The trace operations still give 404.
 
 ## Resume notes
 
-(none)
+Blocked on one file outside `touches` (2026-12-08). The code of this step is complete and committed.
+
+**The conflict.** This step puts `tests/` in the image. The older test `test_image_copies_no_other_folder` in `tests/tools/test_container_files.py` permits only `data/`, `docs/` and `src/`. The step did not change that test and did not write the `COPY` line in a form that hides the folder from it.
+
+**Results.**
+
+- `python3 scripts/dev.py check`: lint passes. 3138 tests pass, 1 fails: `tests/tools/test_container_files.py::test_image_copies_no_other_folder` (`tests/` is the extra item). The run takes 16 minutes.
+- `python3 scripts/dev.py run -- python tools/capture_screens.py --check`: 0 problems.
+- `python3 scripts/check_context.py` and `python3 scripts/check_api_parity.py --docs`: pass.
+- The first command of the gate, `python3 -m pytest ...`, did not run in the shell of the worker: `No module named pytest`. The `python3` of that shell is the virtual environment of a different project. The two new tests were run with `python3 scripts/dev.py test`. They failed before the change. They pass after it.
+
+**Necessary decisions (orchestrator or owner).**
+
+1. Add `tests/tools/test_container_files.py` to `touches`. In `test_image_copies_no_other_folder`, expect `["data/", "docs/", "src/", "tests/"]`. No other change to that file is necessary.
+2. Make sure that `python3 -m pytest` works where the driver runs the gate. If it does not, change the first command of the gate to `python3 scripts/dev.py test tests/test_container_context.py tests/web/test_healthz.py`.
+
+If the driver starts this step again from the plan head, take the commit of this branch first.
+
+**After this step.** Build the image and run the walks against it. No worker built the image.
