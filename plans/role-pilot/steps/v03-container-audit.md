@@ -1,7 +1,7 @@
 ---
 id: v03-container-audit
 status: pending
-depends_on: [v02-sync-and-walk]
+depends_on: [v02-sync-and-walk, r01-container-files]
 touches:
   - plans/role-pilot/records/container-audit.md
 lane: none
@@ -38,4 +38,4 @@ A loop agent cannot run `docker`. The gate of a step proves what the step was to
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-08: first pass. Clean clone of `plan/role-pilot` at 9cf8297. Image `los-demo:audit` built: 412 MB. Launcher started it with no other command; port `127.0.0.1:8000` only; user `los` (uid 10001); health `healthy`. Walks against the container: sample, appraiser, compliance-specialist and other-roles passed; loan-officer, customer-service-rep, credit-analyst and examiner failed, because the image has no `scripts/trace.py` and no `tests/` (rule titles "Not found", trace page 404). Repair step `r01-container-files` added; then build again and repeat from step 2.
