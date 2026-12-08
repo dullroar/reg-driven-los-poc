@@ -24,9 +24,9 @@ Thus a walk that fails shows that the job aid is not true. Do not make an image 
 
 The walk `sample` proves the tool. No job aid names its images.
 
-## The form of a walk file
+## The form of a walk
 
-A walk file is a list of tasks. A task has a `title` and a list of `actions`. Use one task for each task of the job aid.
+A walk is a JSON list of tasks. A task has a `title` and a list of `actions`. Use one task for each task of the job aid.
 
 ```json
 [
@@ -105,10 +105,10 @@ python3 scripts/dev.py run -- python tools/capture_screens.py --check
 
 The check fails in these conditions:
 
-- A walk file is not valid.
+- A walk is not valid.
 - A job aid names an image that no walk makes.
 - A walk makes an image that no job aid names. The walk `sample` is free of this rule.
-- An image file of a walk does not exist.
+- An image of a walk does not exist.
 - A job aid has no walk.
 
 The tool needs the browser Chromium of the package `playwright`. To install the browser one time, run this command:
@@ -132,6 +132,6 @@ Do these steps:
 
 1. Open the image of the failure.
 2. Compare the page with the action that failed.
-3. If the walk or the job aid is wrong, correct the two files.
-4. If the product is wrong, write the finding in the record of your task. Do not hide the defect in the walk.
+3. If the walk or the job aid is wrong, correct the two of them.
+4. If the product is wrong, write the defect in the record of your task. Do not hide the defect in the walk.
 5. Run the walk again.

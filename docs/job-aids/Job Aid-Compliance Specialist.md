@@ -209,7 +209,7 @@ Result: the screen shows "A gate stops this act." It names the application to co
 Now read the quarters and the register data file.
 
 9. Click **Choose another quarter, or download the register data file**.
-10. Click **Download the register data file** if you need the file. A file with gaps cannot be filed.
+10. Click **Download the register data file** if you need a copy. A register with gaps cannot be filed.
 
 ![The quarters and the register data file](images/compliance-specialist/17-hmda-download.png)
 

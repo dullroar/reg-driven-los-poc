@@ -136,7 +136,7 @@ Result: the page shows "The collateral was added."
 The application page shows the party, the credit request and "Dwelling for 1 to 4 families, first lien".
 The part **Open tasks** lists the facts that the rules still need.
 
-You can leave **Address** empty. If you enter it, write it on one line: street, city, state and postal code.
+You can leave **Address** empty. If you enter it, write it on one line: street, city, state and postal code. <!-- check_terms: ignore the state of an address -->
 
 ![The application page](images/loan-officer/07-application.png)
 
@@ -328,7 +328,7 @@ The page that says why a field exists has no link to a rule and no citation. Use
 | --- | --- | --- | --- |
 | You charge a fee before the consumer receives the Loan Estimate. | "A gate stops this act." The reason names the Loan Estimate (EV-05) and the rule G-01. | The rules for the Loan Estimate permit only a credit report fee before then (12 CFR 1026.19(e)(1)(i)). | Send the Loan Estimate and record the receipt. |
 | You charge a fee before the intent to proceed. | The reason names the intent to proceed (EV-06) and the rule G-01. | The consumer must first say that they want to continue (12 CFR 1026.19(e)(1)(i)). | Record the intent to proceed after the receipt. |
-| You enter an address in another form for a collateral. | "Correct the marked field." | The product needs the parts of the address. | Write street, city, state and postal code, with commas. |
+| You enter an address in another form for a collateral. | "Correct the marked field." | The product needs the parts of the address. | Write street, city, state and postal code, with commas. | <!-- check_terms: ignore the state of an address -->
 
 The fees page shows no citation. The citation above is from the determination TRID (AR-04) of the application.
 
