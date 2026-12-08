@@ -2,31 +2,32 @@
 {% block title %}Lineage{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% macro lineage_block(item) %}
-<h2>Determination {{ item.determination.determination_id }}: {{ item.determination.rule_id }}</h2>
-<p>Outcome: <strong>{{ item.determination.outcome }}</strong>. Evaluated at {{ item.determination.evaluated_at }}.
- {{ item.determination.rationale }}</p>
+<h2>{{ item.rule_id | spec_ref }}: {{ item.subject }}</h2>
+<p>Outcome: <strong>{{ item.outcome }}</strong>. Evaluated at {{ item.evaluated_at | datetime }}. {{ item.rationale }}</p>
 <h3>Facts that the rule read</h3>
+<div class="table-wrap">
 <table>
-  <thead><tr><th>Fact</th><th>Value</th><th>Source</th><th>Collected by</th><th>Collected at</th><th>Verification</th><th>Document</th></tr></thead>
+  <thead><tr><th>Record</th><th>Fact</th><th>Value</th><th>Source</th><th>Collected by</th><th>Collected at</th><th>Verification</th><th>Document</th></tr></thead>
   <tbody>
   {% for f in item.facts %}
-  <tr><td>{{ f.key }}</td><td>{{ f.value }}</td><td>{{ f.source }}</td><td>{{ f.collected_by }}</td><td>{{ f.collected_at }}</td>
-    <td>{{ f.verification_status }}</td><td>{{ f.supporting_document_id or "" }}</td></tr>
-  {% else %}<tr><td colspan="7">No fact.</td></tr>{% endfor %}
+  <tr><td>{{ f.record }}</td><td><a href="{{ f.history }}">{{ f.label }}</a></td><td>{{ f.value }}</td><td>{{ f.source }}</td>
+    <td>{{ f.collected_by }}</td><td>{{ f.collected_at | datetime }}</td><td>{{ f.verification }}</td><td>{{ f.document }}</td></tr>
+  {% else %}<tr><td colspan="8">No fact.</td></tr>{% endfor %}
   </tbody>
 </table>
+</div>
 <h3>Parameters that the rule read</h3>
 <table>
   <thead><tr><th>Parameter</th><th>Version</th><th>Value</th><th>In force from</th><th>Approved by</th></tr></thead>
   <tbody>
   {% for p in item.parameters %}
-  <tr><td>{{ p.name }}</td><td>{{ p.version }}</td><td>{{ p.value }}</td><td>{{ p.effective_from }}</td><td>{{ p.approved_by }}</td></tr>
+  <tr><td>{{ p.label }}</td><td>{{ p.version }}</td><td>{{ p.value }}</td><td>{{ p.effective_from | date }}</td><td>{{ p.approved_by }}</td></tr>
   {% else %}<tr><td colspan="5">No parameter.</td></tr>{% endfor %}
   </tbody>
 </table>
 {% for e in item.earlier %}{{ lineage_block(e) }}{% endfor %}
 {% endmacro %}
 {% block content %}
-<h1>Lineage of determination {{ d.determination.determination_id }}</h1>
+<h1>Lineage of determination {{ determination_id }}</h1>
 {{ lineage_block(d) }}
 {% endblock %}

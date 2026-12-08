@@ -1,17 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Delegations{% endblock %}
+{% block title %}Delegated authority{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
 <h1>Delegated authority</h1>
 <p><a href="/admin">Back to administration</a></p>
 <div class="table-wrap">
 <table>
-  <thead><tr><th>Role</th><th>User</th><th>Max exposure</th><th>Weakest risk rating</th><th>Exceptions</th><th>From</th><th>To</th><th>Spec</th></tr></thead>
+  <thead><tr><th>Role</th><th>User</th><th>Largest amount</th><th>Weakest risk rating</th><th>Can approve exceptions</th><th>From</th><th>To</th><th>Requirement</th></tr></thead>
   <tbody>
   {% for d in items %}
-  <tr><td>{{ d.role }}</td><td>{{ d.user_id or "(whole role)" }}</td><td>{{ d.max_exposure }}</td><td>{{ d.weakest_risk_rating }}</td>
-    <td>{{ "yes" if d.can_approve_exceptions else "no" }}</td><td>{{ d.effective_from }}</td><td>{{ d.effective_to or "" }}</td>
-    <td>{% if d.spec_id %}<span class="badge">{{ d.spec_id }}</span>{% endif %}</td></tr>
+  <tr><td>{{ d.role | role_label }}</td><td>{% if d.user_id %}{{ d.user_id | user_name }}{% else %}Each user of the role{% endif %}</td>
+    <td>{{ d.max_exposure | money }}</td><td>{{ d.weakest_risk_rating | or_not_recorded }}</td>
+    <td>{{ d.can_approve_exceptions | yes_no }}</td><td>{{ d.effective_from | date }}</td>
+    <td>{% if d.effective_to %}{{ d.effective_to | date }}{% else %}No end date{% endif %}</td>
+    <td>{% if not d.spec_id %}No requirement{% elif d.spec_id.isdigit() %}<a href="/trace/{{ d.spec_id }}">Requirement {{ d.spec_id }}</a>{% else %}{{ d.spec_id | spec_ref }}{% endif %}</td></tr>
   {% else %}<tr><td colspan="8">No delegation.</td></tr>{% endfor %}
   </tbody>
 </table>

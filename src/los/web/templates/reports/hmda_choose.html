@@ -3,9 +3,14 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
 <h1>HMDA register</h1>
+{% if can("hmda.quarter") %}
+{% if not can("hmda.build") %}<p>You can read a locked quarter. Only a Compliance Specialist can read an open quarter.</p>{% endif %}
 <form method="get" action="/reports/hmda" class="stack">
   <label for="quarter">Quarter, for example 2027Q1</label>
   <input type="text" id="quarter" name="quarter" required>
   <button type="submit">Show the register</button>
 </form>
+{% else %}
+<p>Only a Compliance Specialist or an Examiner can read the HMDA register.</p>
+{% endif %}
 {% endblock %}

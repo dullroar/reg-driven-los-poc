@@ -1,32 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Parameter {{ name }}{% endblock %}
+{% block title %}Parameter: {{ label }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
-<h1>Parameter {{ name }}</h1>
+<h1>Parameter: {{ label }}</h1>
 <p><a href="/admin/parameters">Back to the parameters</a></p>
 <h2>Versions</h2>
+<div class="table-wrap">
 <table>
   <thead><tr><th>From</th><th>To</th><th>Value</th><th>Unit</th><th>Mark</th><th>Source</th><th>Decision</th><th>Approved by</th></tr></thead>
   <tbody>
   {% for v in versions %}
-  <tr><td>{{ v.effective_from }}</td><td>{{ v.effective_to or "" }}</td><td>{{ v.value }}</td><td>{{ v.unit or "" }}</td>
-    <td>{{ v.mark or "" }}</td><td>{{ v.source or "" }}</td><td>{{ v.decision or "" }}</td><td>{{ v.approved_by or "" }}</td></tr>
+  <tr><td>{{ v.effective_from | date }}</td><td>{% if v.effective_to %}{{ v.effective_to | date }}{% else %}No end date{% endif %}</td>
+    <td>{{ v.shown }}</td><td>{{ v.unit_words }}</td><td>{{ v.mark_words }}</td><td>{{ v.source_words }}</td>
+    <td>{{ v.decision or "No decision" }}</td><td>{{ v.approver }}</td></tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 <h2>Changes</h2>
 <table>
-  <thead><tr><th>New value</th><th>From</th><th>Proposed by</th><th>Status</th><th>Approved by</th><th></th></tr></thead>
+  <thead><tr><th>New value</th><th>From</th><th>Proposed by</th><th>Status</th><th>Approved by</th><th>Act</th></tr></thead>
   <tbody>
   {% for c in changes %}
-  <tr><td>{{ c.new_value }}</td><td>{{ c.effective_from }}</td><td>{{ c.proposed_by }}</td><td>{{ c.status }}</td><td>{{ c.approved_by or "" }}</td>
-    <td>{% if c.status == "proposed" %}
-      <form method="post" action="/admin/parameters/{{ name }}/changes/{{ c.change_id }}/approve" class="inline"><button type="submit">Approve</button></form>
+  <tr><td>{{ c.shown }}</td><td>{{ c.effective_from | date }}</td><td>{{ c.proposer }}</td><td>{{ c.status_words }}</td><td>{{ c.approver }}</td>
+    <td>{% if c.status != "proposed" %}No act
+    {% elif not can("parameters.approve") %}Only an Administrator can approve.
+    {% elif c.proposed_by == user.user_id %}Another Administrator must approve.
+    {% else %}<form method="post" action="/admin/parameters/{{ name }}/changes/{{ c.change_id }}/approve" class="inline"><button type="submit">Approve</button></form>
     {% endif %}</td></tr>
   {% else %}<tr><td colspan="6">No change.</td></tr>{% endfor %}
   </tbody>
 </table>
 <h2>Propose a change</h2>
+{% if can("parameters.propose") %}
 <p>A second administrator must approve it. The same user is refused.</p>
 <form method="post" action="/admin/parameters/{{ name }}/propose" class="stack">
   <label for="new_value">New value</label>
@@ -35,4 +41,7 @@
   <input type="date" id="effective_from" name="effective_from" value="{{ posted.effective_from or '' }}" required>
   <button type="submit">Propose</button>
 </form>
+{% else %}
+<p>Only an Administrator can propose a change.</p>
+{% endif %}
 {% endblock %}

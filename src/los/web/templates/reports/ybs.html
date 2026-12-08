@@ -5,14 +5,14 @@
 <h1>Young, beginning and small farmer loans</h1>
 {% include "reports/period.html" %}
 {% if d %}
-<p>Loans: {{ d.loans }}. Amount: {{ d.amount }}.</p>
+<p>Loans: {{ d.loans }}. Amount: {{ d.amount | money }}.</p>
 <table>
   <thead><tr><th>Flag</th><th>Count</th><th>Amount</th></tr></thead>
   <tbody>
-  {% for name, row in flags %}<tr><td>{{ name }}</td><td>{{ row.count }}</td><td>{{ row.amount }}</td></tr>{% endfor %}
+  {% for name, row in flags %}<tr><td>{{ name }}</td><td>{{ row.count }}</td><td>{{ row.amount | money }}</td></tr>{% endfor %}
   </tbody>
 </table>
 <h2>Loans with no flags or no amount</h2>
-<ul>{% for loan in d.unflagged %}<li>{{ loan }}</li>{% else %}<li>None.</li>{% endfor %}</ul>
+<ul>{% for loan in unflagged %}<li>{{ loan }}</li>{% else %}<li>No loan.</li>{% endfor %}</ul>
 {% endif %}
 {% endblock %}

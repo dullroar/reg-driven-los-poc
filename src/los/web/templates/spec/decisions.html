@@ -2,9 +2,9 @@
 {% block title %}Institution decisions{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
-<p class="notice">{{ notice }}</p>
+<p class="notice" data-raw>{{ notice }}</p>
 <h1>Institution decisions</h1>
-<div class="table-wrap">
+<div class="table-wrap" data-raw>
 <table>
   <thead><tr><th>ID</th><th>Question</th><th>Decision</th><th>Value</th><th>Basis</th><th>Confidence</th><th>Sources</th></tr></thead>
   <tbody>

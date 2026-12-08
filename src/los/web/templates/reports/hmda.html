@@ -3,31 +3,49 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
 <h1>HMDA register {{ quarter }}</h1>
-<p><a href="/reports/hmda">Choose another quarter</a> · State: <strong>{{ "locked" if d.locked else "open" }}</strong></p>
+<p><a href="/reports/hmda">Choose another quarter</a>{% if readable %} · Status: <strong>{{ "Locked" if locked else "Open" }}</strong>{% endif %}</p>
+{% if readable %}
 <h2>Rows</h2>
 <div class="table-wrap">
-<table>
-  <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+<table class="register">
+  <thead><tr>{% for head in heads %}<th>{{ head }}</th>{% endfor %}<th>Other fields</th></tr></thead>
   <tbody>
-  {% for row in d.rows %}<tr>{% for c in columns %}<td>{{ row.get(c, "") }}</td>{% endfor %}</tr>
-  {% else %}<tr><td>No row.</td></tr>{% endfor %}
+  {% for row in rows %}
+  <tr>
+    {% for value in row.main %}<td>{% if loop.first and row.application_id %}<a href="/applications/{{ row.application_id }}">{{ value }}</a>{% else %}{{ value }}{% endif %}</td>{% endfor %}
+    <td><details><summary>Show</summary>
+      <dl class="facts">{% for label, value in row.others %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    </details></td>
+  </tr>
+  {% else %}<tr><td colspan="{{ heads | length + 1 }}">No row.</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>
 <h2>Validation problems</h2>
 <ul>
-  {% for p in d.problems %}<li>{{ p.credit_request_id }}: {{ p.problems | join("; ") }}</li>{% else %}<li>No problem.</li>{% endfor %}
+  {% for p in problems %}<li>{{ p.name }}: {{ p.problems | join(" ") }}</li>{% else %}<li>No problem.</li>{% endfor %}
 </ul>
-{% if not d.locked %}
+{% endif %}
+{% if readable and locked %}
+<p>The quarter is locked. No change is possible.</p>
+{% elif readable and not can("hmda.lock") %}
+<p>Only a Compliance Specialist can change the register.</p>
+{% elif readable %}
 <form method="post" action="/reports/hmda/{{ quarter }}/build"><button type="submit">Store register rows</button></form>
 <h2>Document an exclusion</h2>
+{% if choices %}
 <form method="post" action="/reports/hmda/{{ quarter }}/exclusions" class="stack">
   <label for="credit_request_id">Credit request</label>
-  <input type="text" id="credit_request_id" name="credit_request_id" required>
+  <select id="credit_request_id" name="credit_request_id" required>
+    {% for id, name in choices %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+  </select>
   <label for="reason">Reason</label>
   <textarea id="reason" name="reason" rows="3"></textarea>
   <button type="submit">Document the exclusion</button>
 </form>
+{% else %}
+<p>The quarter has no credit request to exclude.</p>
+{% endif %}
 <h2>Lock the register</h2>
 <form method="post" action="/reports/hmda/{{ quarter }}/lock"><button type="submit">Lock the register</button></form>
 {% endif %}

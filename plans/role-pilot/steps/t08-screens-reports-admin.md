@@ -1,6 +1,6 @@
 ---
 id: t08-screens-reports-admin
-status: pending
+status: done
 depends_on: [t03-screen-helpers]
 touches:
   - src/los/web/templates/reports
@@ -22,9 +22,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/reports src/los/web/templates/admin src/los/web/templates/facts && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T08:11:25Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Apply the screen standard to the report, administration, fact and specification screens
 
@@ -68,7 +68,26 @@ Read `plans/role-pilot/reference/findings.md`, rows F-07, F-11, F-12 and F-19. T
 
 ## Record
 
-(none yet)
+Date: 2026-12-08. The gate passed (exit code 0). The web and API part ran 1021 tests. The gate is slow: allow more than 40 minutes.
+
+Decisions:
+
+- The functions that put a stored value into words are in `routes/facts.py`. The report and administration routes use them.
+- The proposer of a parameter change sees no button to approve it. The page says that another Administrator must approve.
+- The fact page shows no link to edit when the application is final, or for a loan, a credit decision or a disbursement.
+- A money cell of the fact page holds the stored text in `data-value`. A test of `tests/web/test_forms.py` reads it.
+- The exclusion form of the HMDA register is now a list of the credit requests of the quarter. The `id` and the `name` did not change.
+- The appraiser has no navigation entry "Specification", because that page answered Error 403.
+- The expected date of the demonstration is a constant in `routes/admin.py`. A test compares it with the seed data.
+- Some older assertions in `tests/web/test_admin.py` and `tests/web/test_reports.py` now expect labels and names.
+
+Open points (not in `touches` of this step):
+
+- Defect: `reports.retention` answers Error 422 after a notice is sent. The retention class of a sent notice (`reg_z_disclosure`, `ecoa_notice`) is not in `data/reference/retention_rules.csv`. The screen now says that it cannot make the report. The operation needs a repair.
+- No operation gives the application of a valuation, a document or a fee. The fact page of such a row can show the link to edit when the application is final.
+- `parameters` have no label in the data. The screen makes the label from the name.
+- The label "Underwriting standard results" of the catalog holds a word that the glossary does not permit. The fact screens replace it.
+- The edit page (`templates/forms`) is not part of this step.
 
 ## Resume notes
 

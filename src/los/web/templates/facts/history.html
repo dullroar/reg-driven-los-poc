@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}History of {{ attribute }}{% endblock %}
+{% block title %}History of {{ label }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/forms.css">{% endblock %}
 {% block content %}
 <h1>History of {{ label }}</h1>
-<p><a href="/e/{{ entity }}/{{ entity_id }}">Back to {{ entity }} <code>{{ entity_id }}</code></a>
- · <a href="/why/{{ entity }}/{{ attribute }}">Why is this field here?</a></p>
+<p><a href="/e/{{ kind }}/{{ entity_id }}">Back to {{ title }}</a>
+ · <a href="/why/{{ kind }}/{{ attribute }}">Why is this field here?</a></p>
 <table class="history">
   <thead><tr><th>Version</th><th>Value</th><th>Source</th><th>As of</th><th>Collected at</th><th>By</th><th>Reason for the change</th><th>Replaced at</th></tr></thead>
   <tbody>
@@ -13,11 +13,11 @@
       <td>{{ loop.index }}{% if not item.superseded_at %} (current){% endif %}</td>
       <td>{{ item.value }}</td>
       <td>{{ item.source }}</td>
-      <td>{{ item.as_of_date or "" }}</td>
-      <td>{{ item.collected_at }}</td>
-      <td>{{ item.changed_by or item.collected_by }}</td>
-      <td>{{ item.change_reason or "" }}</td>
-      <td>{{ item.superseded_at or "" }}</td>
+      <td>{{ item.as_of | date }}</td>
+      <td>{{ item.collected_at | datetime }}</td>
+      <td>{{ item.by }}</td>
+      <td>{{ item.reason | or_not_recorded }}</td>
+      <td>{% if item.superseded_at %}{{ item.superseded_at | datetime }}{% else %}Not replaced{% endif %}</td>
     </tr>
   {% else %}
     <tr><td colspan="8">No value has been recorded.</td></tr>
