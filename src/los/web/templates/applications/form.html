@@ -19,7 +19,7 @@
     <fieldset class="found-parties">
       <legend>Known parties</legend>
       {% for item in found %}
-      <label class="choice"><input type="radio" name="party_id" value="{{ item.party_id }}"{% if posted.party_id == item.party_id %} checked{% endif %}> {{ item.legal_name }} ({{ item.party_kind }})</label>
+      <label class="choice"><input type="radio" name="party_id" value="{{ item.party_id }}"{% if posted.party_id == item.party_id %} checked{% endif %}> {{ item.legal_name }} ({{ item.party_kind | label("party.party_kind") }})</label>
       {% endfor %}
     </fieldset>
     {% elif q %}

@@ -127,24 +127,28 @@ def _provenance(body: Mapping[str, Any]) -> dict[str, Any]:
 def list_applications(call: Call) -> dict:
     """Result: `{"items": [{"application_id", "application_number", "status", "channel", "received_at",
     "principal_applicant" (legal name or null), "requested_amount" (text, the sum of the credit requests, or
-    null), "next_deadline": {"due_at",
-    "deadline_rule_id"} or null, "open_tasks" (count), "assigned_officer_user_id", "assigned_officer_name",
+    null), "next_deadline": {"due_at", "deadline_rule_id", "title" (the name of the deadline)} or null,
+    "open_tasks" (count), "assigned_officer_user_id", "assigned_officer_name",
     "assigned_csr_user_id", "assigned_csr_name" (each null when no user is set)}]}`, sorted by `application_id`.
     Query, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)
     keeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the
     applications with no final status; `false` keeps all. 400 for another value of `open`. `number` keeps the
-    application with that whole application number, with no case."""
+    application with that whole application number, with no case. `q` keeps the applications whose application
+    number or principal applicant name holds that text, with no case."""
     rt = call.rt
     wanted = call.query.get("status")
     number = call.query.get("number", "").strip().upper()
     assigned_to = call.query.get("assigned_to")
     if assigned_to == "me":
         assigned_to = call.user["user_id"]
+    needle = call.query.get("q", "").strip().casefold()
     open_text = call.query.get("open", "")
     if open_text not in ("", "true", "false"):
         raise BadRequest("open must be true or false", {"open": "send true or false"})
     names = dict(rt.conn.execute("SELECT user_id, display_name FROM app_user").fetchall())  # read model
-    waiting = {rule.spec_id for rule in load_rules(rt.reference_dir) if rule.method == "not_before"}
+    rules = load_rules(rt.reference_dir)
+    waiting = {rule.spec_id for rule in rules if rule.method == "not_before"}
+    titles = {rule.spec_id: rule.title for rule in rules}
     items = []
     for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():  # read model
         application_id = row[0]
@@ -166,6 +170,8 @@ def list_applications(call: Call) -> dict:
                     party_id = link["party_id"]
                     break
         principal = current_values(call, "party", party_id).get("legal_name") if party_id else None
+        if needle and not any(needle in str(text).casefold() for text in (facts.get(intake.NUMBER), principal) if text):
+            continue
         amounts = [
             current_values(call, "credit_request", r[0]).get("requested_amount")
             for r in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,))
@@ -189,7 +195,11 @@ def list_applications(call: Call) -> dict:
                 "received_at": facts.get("received_at"),
                 "principal_applicant": principal,
                 "requested_amount": sum(amounts) if amounts else None,
-                "next_deadline": {"due_at": deadline.due_at, "deadline_rule_id": deadline.deadline_rule_id}
+                "next_deadline": {
+                    "due_at": deadline.due_at,
+                    "deadline_rule_id": deadline.deadline_rule_id,
+                    "title": titles.get(deadline.deadline_rule_id, ""),
+                }
                 if deadline
                 else None,
                 "open_tasks": len(tasks_of(rt, application_id)),
@@ -205,7 +215,7 @@ def list_applications(call: Call) -> dict:
 @operation("applications.get", "GET", "/applications/{application_id}", summary="Get the overview of one application")
 def get_application(call: Call) -> dict:
     """Result: `{"application_id", "application_number", "status", "channel", "received_at",
-    "allowed_transitions": [status],
+    "allowed_transitions": [status], "is_final": bool (true when the status is final),
     "parties": [{"application_party_id", "party_id", "legal_name", "party_kind", "role", "liability",
     "signs_note"}], "credit_requests": [{"credit_request_id", <the facts of the request>, "purposes":
     [{"purpose_allocation_id", "use_of_proceeds", "amount", "purpose_class"}], "collateral": [{"collateral_id",
@@ -282,6 +292,7 @@ def get_application(call: Call) -> dict:
         "channel": facts.get("channel"),
         "received_at": facts.get("received_at"),
         "allowed_transitions": sorted(allowed_next(status)),
+        "is_final": is_terminal(status),
         "parties": parties,
         "credit_requests": requests,
         "open_tasks": open_tasks,

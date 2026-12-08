@@ -88,15 +88,15 @@ def test_path_from_an_empty_application_to_underwriting(officer):
 
     _post_ok(officer, f"{base}/credit-requests/new", REQUEST)
     page = officer.get(base).text
-    assert "180000.00" in page
-    assert "170000.00" in page
+    assert "180,000.00 USD" in page
+    assert "170,000.00 USD" in page
     request_id = page.split("/e/credit_request/", 1)[1].split('"', 1)[0]
 
     _post_ok(officer, f"{base}/credit-requests/{request_id}/collateral/new", COLLATERAL)
-    assert "lien position 1" in officer.get(base).text
+    assert "first lien" in officer.get(base).text
     _post_ok(officer, f"{base}/add/party/{party_id}/address", ADDRESS)
     _post_ok(officer, f"{base}/credit-requests/{request_id}/pricing", PRICING)
-    assert "Note rate 6.500" in officer.get(base).text
+    assert "Note rate: 6.500 %" in officer.get(base).text
     _post_ok(officer, f"{base}/act/intent", {"method": "in_person", "who": "Casey Fieldstone"})
 
     assert "Mark complete" in officer.get(base).text
@@ -106,7 +106,7 @@ def test_path_from_an_empty_application_to_underwriting(officer):
     assert "act-complete" not in page  # the diagram allows no completion now
 
     listed = officer.get("/applications").text
-    assert application_id in listed
+    assert f'href="{base}"' in listed
     assert "Casey Fieldstone" in listed
 
 
@@ -132,7 +132,7 @@ def test_overview_of_seeded_application(officer):
     page = officer.get("/applications/s01-app-1")
     assert page.status_code == 200
     assert "Rowan Meadowbrook" in page.text
-    assert "250000.00" in page.text
+    assert "250,000.00 USD" in page.text
     assert "s01-cr-1" in page.text
     assert "s01-col-1" in page.text
 
@@ -190,10 +190,11 @@ def test_valuation_order_and_rely_on(officer, user_with):
     assert "No valuation yet." in officer.get(base).text
     _post_ok(officer, f"{base}/order", {"evaluator_party_id": "s01-party-1"})
     page = officer.get(base).text
-    valuation_id = page.split("<h3>", 1)[1].split("</h3>", 1)[0]
+    valuation_id = page.split('id="valuation-', 1)[1].split('"', 1)[0]
+    assert "/rely-on" not in page  # a loan officer does not choose the value that the decision relies on
     sign_in(officer, user_with("underwriter"))  # the user who analyses the credit chooses the value
     _post_ok(officer, f"{base}/{valuation_id}/rely-on", {})
-    assert valuation_id in officer.get(base).text
+    assert "The decision relies on this valuation" in officer.get(base).text
 
 
 def test_unknown_application_is_404_and_needs_sign_in(officer, client):

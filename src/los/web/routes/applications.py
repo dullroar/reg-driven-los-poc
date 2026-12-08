@@ -8,17 +8,37 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+import re
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
 from los.web import routes as route_package
-from los.web.deps import UserDep, error_context, operate, redirect, render
+from los.web.deps import TEMPLATES, UserDep, error_context, operate, redirect, render
 from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields
 
 router = APIRouter()
 
-NAV = [("Applications", "/applications", ())]
+# Each role but the appraiser: the registry does not let the appraiser read the applications.
+NAV = [
+    (
+        "Applications",
+        "/applications",
+        (
+            "loan_officer",
+            "customer_service_rep",
+            "underwriter",
+            "compliance",
+            "examiner",
+            "approver",
+            "closer",
+            "funding_authorizer",
+            "funding_releaser",
+            "administrator",
+        ),
+    )
+]
 
 PURPOSE_ROWS = 3
 # The buttons of the overview: the act, the label and the transition (in `allowed_transitions`) that allows it.
@@ -36,6 +56,80 @@ PARTY_CHILDREN = [
 COLLATERAL_CHILDREN = [("structure", "Structure"), ("prior_lien", "Prior lien")]
 
 
+# The outcomes of the rules that need more than "underscore to space".
+OUTCOME_WORDS = {
+    "hpml": "HPML",
+    "not_hpml": "Not HPML",
+    "ybs": "YBS",
+    "not_ybs": "Not YBS",
+    "hvcre": "HVCRE",
+    "not_hvcre": "Not HVCRE",
+    "in_sfha_no_nfip": "In a special flood hazard area, with no NFIP",
+    "not_in_sfha": "Not in a special flood hazard area",
+    "indeterminate": "Not determined",
+    "regime_a": "Regime A",
+    "regime_b": "Regime B",
+    "regime_c": "Regime C",
+}
+_ID = re.compile(r"\b[0-9a-fA-F]{32}\b")
+_DOTTED = re.compile(r"\b([a-z]+(?:_[a-z0-9]+)*)\.([a-z]+(?:_[a-z0-9]+)+)\b")
+_CODE = re.compile(r"\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b")
+_TIME = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}):\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?")
+_AMOUNT = re.compile(r"(?<![\d.,-])(?<!CFR )(?<!\u00a7 )\d{4,}\.\d{2}(?![\d(])")
+# Words of stored text and of the catalog that the glossary does not permit, with the words that the screen shows.
+# The order is important: a long phrase comes before a short one. `state` here is one of the United States.
+_TERMS = tuple(
+    (re.compile(pattern), text)
+    for pattern, text in (
+        (r"^None$", "Nothing"),
+        (r"\bdwelling 1 4\b", "dwelling for 1 to 4 families"),
+        (r"^State$", "One of the United States"),
+        (r"^US state$", "In the United States"),
+        (r"^Credential state$", "Credential: which of the United States"),
+        (r"The state that issued", "Which of the United States issued"),
+        (r"abbreviation of the state of the property", "abbreviation, for the property"),
+        (r"abbreviation of the state\.", "abbreviation, for the United States."),
+        (r"2 digits of the state and 3 of the county", "2 digits, then 3 digits, for state and county"),
+        (r"Property state, county and census tract", "Property: state and county, and census tract"),
+        (r"\bon file\b", "on record"),
+        (r"\bin the file\b", "in the application"),
+        (r"\bthe file documentation\b", "the documentation in the application"),
+        (r"\bthe result of\b", "the outcome of"),
+        (r"\bresult, date\b", "outcome, date"),
+        (r"\bRequest the demographic\b", "Ask for the demographic"),
+        (r"\bright to request\b", "right to ask for"),
+        (r"\bunderwriter's\b", "Credit Analyst's"),
+        (r"\bother evaluation\b", "of another kind"),
+        (r"\bevaluation date\b", "date of the check"),
+    )
+)
+
+
+def plain(text: Any, known: dict[str, str] | None = None) -> str:
+    """Stored text (a rationale, a task title) in the words of the screen: names for IDs, words for codes."""
+    out = str(text or "")
+    for key in sorted(known or {}, key=len, reverse=True):
+        out = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", lambda _m, k=key: known[k], out)
+    out = _ID.sub("(a record)", out)
+    out = _DOTTED.sub(r"\1 \2", out)
+    out = _CODE.sub(lambda m: m.group(0).replace("_", " "), out)
+    out = _TIME.sub(r"\1 \2", out)
+    out = _AMOUNT.sub(lambda m: f"{Decimal(m.group(0)):,.2f}", out)
+    for pattern, word in _TERMS:
+        out = pattern.sub(word, out)
+    return out
+
+
+def words(code: Any) -> str:
+    """A code that has no code set (an outcome, a status of a deadline) as words."""
+    if code is None or code == "":
+        return "Not recorded"
+    return OUTCOME_WORDS.get(str(code)) or str(code).replace("_", " ").capitalize()
+
+
+TEMPLATES.env.filters.update(plain=plain, words=words)
+
+
 # ------------------------------------------------------------------------------------------------ helpers
 
 
@@ -49,6 +143,27 @@ def _overview(request: Request, application_id: str) -> dict:
     if not outcome.ok:
         raise _fail(outcome)
     return outcome.data
+
+
+def _known_names(request: Request, data: dict) -> dict[str, str]:
+    """The name of each record of the application, by its ID. The panels use it for subjects and stored text."""
+    refs: dict[str, str] = {data["application_id"]: f"application:{data['application_id']}"}
+    for party in data["parties"]:
+        refs[party["party_id"]] = refs[party["application_party_id"]] = f"party:{party['party_id']}"
+    for item in data["credit_requests"]:
+        refs[item["credit_request_id"]] = f"credit_request:{item['credit_request_id']}"
+        for link in item["collateral"]:
+            reference = f"collateral:{link['collateral_id']}"
+            refs[link["collateral_id"]] = refs[link["collateral_link_id"]] = reference
+    outcome = operate(request, "names.resolve", query={"refs": ",".join(dict.fromkeys(refs.values()))})
+    names = {item["ref"]: item["text"] for item in outcome.data["items"]} if outcome.ok else {}
+    return {key: names[ref] for key, ref in refs.items() if ref in names}
+
+
+def _status_label(request: Request, status: str) -> str:
+    outcome = operate(request, "catalog.code_set", path={"code_set": "AppStatus"})
+    labels = {item["code"]: item["label"] for item in outcome.data["items"]} if outcome.ok else {}
+    return labels.get(status) or words(status)
 
 
 def _description(request: Request, entity: str) -> dict:
@@ -152,12 +267,21 @@ def _panels() -> dict[str, Any]:
 
 
 @router.get("/applications")
-async def list_page(request: Request, _user: UserDep, status: str = ""):
-    query = {"status": status} if status else None
-    outcome = operate(request, "applications.list", query=query)
+async def list_page(request: Request, _user: UserDep, status: str = "", mine: str = "", q: str = ""):
+    query = {"status": status, "assigned_to": "me" if mine else "", "q": q.strip()}
+    outcome = operate(request, "applications.list", query={key: text for key, text in query.items() if text})
     if not outcome.ok:
         raise _fail(outcome)
-    return render(request, "applications/list.html", items=outcome.data["items"], status=status)
+    statuses = operate(request, "catalog.code_set", path={"code_set": "AppStatus"})
+    return render(
+        request,
+        "applications/list.html",
+        items=outcome.data["items"],
+        statuses=statuses.data["items"] if statuses.ok else [],
+        status=status,
+        mine=bool(mine),
+        q=q.strip(),
+    )
 
 
 @router.get("/applications/new")
@@ -197,6 +321,7 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         status_code=status_code,
         error=error,
         app=data,
+        known=_known_names(request, data),
         buttons=buttons,
         can_intent=data["status"] in ("inquiry", "received"),
         can_supply=data["status"] == "incomplete" and "received" in allowed,
@@ -235,8 +360,11 @@ async def act(request: Request, application_id: str, act: str, _user: UserDep):
     else:
         raise HTTPException(status_code=404, detail="There is no such act.")
     if outcome.ok:
-        return redirect(f"/applications/{application_id}", flash=f"The application is now {outcome.data['status']}.")
-    return _overview_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
+        label = _status_label(request, outcome.data["status"])
+        return redirect(f"/applications/{application_id}", flash=f"The application is now {label}.")
+    error = error_context(outcome)
+    error["message"] = plain(error["message"])
+    return _overview_page(request, application_id, error=error, status_code=outcome.status)
 
 
 # ------------------------------------------------------------------------------------------------ parties
@@ -466,7 +594,11 @@ async def pricing(request: Request, application_id: str, request_id: str, _user:
     outcome = operate(request, "applications.price", path={"credit_request_id": request_id}, body=body)
     if outcome.ok:
         data = outcome.data
-        shown = ", ".join(f"{label} {data[key]}" for key, label in (("apr", "APR"), ("eir", "EIR")) if data.get(key))
+        shown = ", ".join(
+            f"{label} {Decimal(str(data[key])):.3f} %"
+            for key, label in (("apr", "APR"), ("eir", "EIR"))
+            if data.get(key)
+        )
         return redirect(
             f"/applications/{application_id}", flash="The pricing was stored." + (f" {shown}." if shown else "")
         )
@@ -477,7 +609,7 @@ async def pricing(request: Request, application_id: str, request_id: str, _user:
 
 
 def _valuation_page(request: Request, application_id: str, collateral_id: str, *, posted=None, outcome=None):
-    _overview(request, application_id)
+    overview = _overview(request, application_id)
     listed = operate(request, "valuations.list", path={"collateral_id": collateral_id})
     if not listed.ok:
         raise _fail(listed)
@@ -497,6 +629,7 @@ def _valuation_page(request: Request, application_id: str, collateral_id: str, *
         error=error,
         application_id=application_id,
         collateral_id=collateral_id,
+        is_final=overview["is_final"],
         valuations=listed.data["items"],
         parties=parties.data["items"] if parties.ok else [],
         groups=groups,

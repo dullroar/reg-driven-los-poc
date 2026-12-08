@@ -1,42 +1,47 @@
-{# Panel: the legal deadlines (class M), the internal warnings (class O) and the conditions. #}
-{% macro rows(list) %}
+{# Panel: the legal deadlines, the internal warnings and the conditions before closing. #}
+{% set calendars = {"BD-G": "General business days", "BD-P": "Specific business days", "CD": "Calendar days", "REG-B": "Days as Regulation B counts them"} %}
+{% set condition_words = {"not_applicable": "Does not apply", "not_determined": "Not determined yet", "open": "Open", "met": "Met", "waived": "Waived"} %}
+{% macro rows(list, calendars) %}
 <table>
-  <thead><tr><th>Rule</th><th>Due</th><th>Status</th><th>Trigger event</th><th>Calendar</th><th>Citation</th></tr></thead>
+  <thead><tr><th>Rule</th><th>Date</th><th>Status</th><th>Trigger event</th><th>Calendar</th><th>Citation</th></tr></thead>
   <tbody>
   {% for r in list %}
   <tr>
-    <td>{{ r.title or r.deadline_rule_id }} <span class="badge">{{ r.deadline_rule_id }}</span></td>
-    <td>{{ r.due_at or "" }}</td>
-    <td>{{ r.status }}</td>
-    <td>{{ r.trigger_event or "" }}</td>
-    <td>{{ r.calendar or "" }}</td>
-    <td>{{ r.citation or "" }}</td>
+    <td>{{ r.title | plain }} <a href="/trace/{{ r.deadline_rule_id.split(' ')[0] }}"><span class="badge">{{ r.deadline_rule_id }}</span></a></td>
+    <td>{{ r.due_at | date }}</td>
+    <td>{{ r.status | words }}</td>
+    <td>{% if not r.trigger_event %}No event{% elif r.trigger_event.startswith("EV-") %}{{ ("spec:" ~ r.trigger_event) | name | plain }} (<a href="/trace/{{ r.trigger_event }}">{{ r.trigger_event }}</a>){% else %}{{ r.trigger_event.split(":")[0] | words }}{% endif %}</td>
+    <td>{{ calendars.get(r.calendar, "Not recorded") }}</td>
+    <td>{{ r.citation | or_not_recorded }}</td>
   </tr>
-  {% else %}<tr><td colspan="6">None.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="6">No row.</td></tr>{% endfor %}
   </tbody>
 </table>
 {% endmacro %}
 <section aria-label="Deadlines" class="deadlines">
   <h2>Deadlines</h2>
-  {% if panel.error %}<p class="error" role="alert">{{ panel.error }}</p>{% endif %}
-  <h3>Legal deadlines <span class="badge badge-m">M</span></h3>
-  {{ rows(panel.legal) }}
+  {% if panel.error %}<p class="error" role="alert">{{ panel.error | plain(known) }}</p>{% endif %}
+  <h3>Legal deadlines</h3>
+  <p class="help">A regulation sets these dates.</p>
+  {{ rows(panel.legal, calendars) }}
   <h3>Internal warnings (not legal deadlines)</h3>
-  <p class="help">Class <span class="badge badge-o">O</span> rows. They help the staff. They are not a legal deadline.</p>
-  {{ rows(panel.internal_warnings) }}
+  <p class="help">The institution sets these dates to warn the staff.</p>
+  {{ rows(panel.internal_warnings, calendars) }}
   <h3>Earliest consummation date</h3>
   {% if panel.earliest_consummation.date %}
-  <p><strong>{{ panel.earliest_consummation.date }}</strong>. Rows that produce it:</p>
-  <ul>{% for r in panel.earliest_consummation.rows %}<li>{{ r.title or r.deadline_rule_id }} ({{ r.deadline_rule_id }}): {{ r.due_at or "" }}</li>{% endfor %}</ul>
+  <p><strong>{{ panel.earliest_consummation.date | date }}</strong>. Rows that give this date:</p>
+  <ul>{% for r in panel.earliest_consummation.rows %}<li>{{ r.title | plain }} (<a href="/trace/{{ r.deadline_rule_id.split(' ')[0] }}">{{ r.deadline_rule_id }}</a>): {{ r.due_at | date }}</li>{% endfor %}</ul>
   {% else %}<p>No waiting period applies now.</p>{% endif %}
   <h3>Conditions before closing</h3>
   {% if panel.conditions %}
   <table>
-    <thead><tr><th>Condition</th><th>Citation</th><th>State</th></tr></thead>
+    <thead><tr><th>Condition</th><th>Status</th><th>Why</th><th>Citation</th></tr></thead>
     <tbody>
     {% for c in panel.conditions %}
-    <tr><td>{{ c.title or c.deadline_rule_id }}</td><td>{{ c.citation or "" }}</td>
-      <td><span class="badge {{ 'badge-ok' if c.state == 'met' else ('badge-block' if c.state == 'open' else '') }}">{{ c.state }}</span></td></tr>
+    <tr><td>{{ c.title | plain }} (<a href="/trace/{{ c.deadline_rule_id.split(' ')[0] }}">{{ c.deadline_rule_id }}</a>)</td>
+      <td><span class="badge {{ 'badge-ok' if c.state == 'met' else ('badge-block' if c.state == 'open' else '') }}">{{ condition_words.get(c.state) or c.state | words }}</span></td>
+      <td>{{ c.reason | plain(known) | or_not_recorded }}</td>
+      <td>{{ c.citation | or_not_recorded }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
