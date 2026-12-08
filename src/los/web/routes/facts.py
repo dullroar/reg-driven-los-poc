@@ -219,6 +219,8 @@ async def show(request: Request, entity: str, entity_id: str, _user: UserDep):
                 "obligation_class": item.obligation_class,
                 "requirements": [requirement(spec_id) for spec_id in item.spec_ids],
                 "value": shown(item.value if fact else None, attributes[item.attribute], known),
+                # The stored text of an amount, for a program that reads the page. A person reads `value`.
+                "stored": item.value if fact and item.type == "Money" else "",
                 "source": SOURCE_WORDS.get(fact["source"], words(fact["source"])) if fact else "",
                 "as_of": fact.get("as_of_date") if fact else "",
                 "verification": _verification(fact.get("verification_status")) if fact else "",

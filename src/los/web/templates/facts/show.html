@@ -16,7 +16,7 @@
       <th scope="row">{{ f.label }}</th>
       <td><span class="badge badge-class badge-{{ f.obligation_class }}">{{ f.obligation_class | class_label }}</span></td>
       <td>{% for r in f.requirements %}{% if r.number %}<a href="/trace/{{ r.id }}">Requirement {{ r.id }}</a>{% else %}{{ r.id | spec_ref }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}No requirement{% endfor %}</td>
-      <td>{{ f.value }}</td>
+      <td{% if f.stored %} data-value="{{ f.stored }}"{% endif %}>{{ f.value }}</td>
       <td>{{ f.source | or_not_recorded }}</td>
       <td>{{ f.as_of | date }}</td>
       <td>{{ f.verification | or_not_recorded }}</td>
