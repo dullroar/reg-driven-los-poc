@@ -1,6 +1,6 @@
 ---
 id: j06-aid-examiner
-status: pending
+status: done
 depends_on: [g05-capture-tool, g04-demo-portfolio-compliance, t01-terms, e04-reports-page, t08-screens-reports-admin]
 touches:
   - docs/job-aids/Job Aid-Examiner.md
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk examiner && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Examiner.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Examiner.md" && test -s plans/role-pilot/records/walk-findings-examiner.md && python3 scripts/check_context.py
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T11:08:25Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the job aid of the Examiner, with its walk and its images
 
