@@ -86,3 +86,5 @@ Write the error under "Resume notes", set the status `blocked`, and write "opera
 **What remains after the repair.** Run `python3 test-cases/run.py --report test-cases/results/cycle-3-run.md`. Set the two findings in `test-cases/results/cycle-3-summary.md` to `fixed`, and bring the counts up to date. Run the gate. Write the "Record".
 
 No file was necessary in `data/reference/system_tables.d/` or `tests/api/operation_roles.d/`.
+
+**Second check (2026-12-08, a later attempt).** `python3 test-cases/run.py` on commit `e71bb0d`: the same result, 28 of 30 cases pass, with the same two failed checks. No repair arrived since the first attempt. A new attempt of this step can not pass until the product changes.
