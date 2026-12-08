@@ -72,7 +72,15 @@ Sign in as Colette Compton (`u-comp`).
 
 ## Record
 
-(none yet)
+2026-12-08. The gate command of this step passed. The walk passed and stored 22 images.
+`python3 scripts/dev.py run -- python tools/capture_screens.py --check` gave 0 problems.
+
+Decisions and facts for later steps:
+
+- The findings are in `plans/role-pilot/records/walk-findings-compliance-specialist.md` (11 items).
+- The compliance file and the lineage have no image, because no screen has a link to them (finding 1).
+- Only an Administrator may propose a parameter. Task 9 uses Adrian Aldridge and Ainsley Ashgrove for the two acts.
+- The walk selects the party on the monitoring form, because the order of the parties changes (finding 6).
 
 ## Resume notes
 
