@@ -8,7 +8,7 @@ from los.db.connection import connect
 from tests.api.test_decisions import APP, PARTY, REQUEST, determine, prepare, set_fact, set_status
 from tests.web.conftest import sign_in
 
-UW1, UW2, APPR1, COMP = "u-uw1", "u-uw2", "u-appr1", "u-comp"
+UW1, UW2, COMP, OFFICER = "u-uw1", "u-uw2", "u-comp", "u-officer"
 PAGE = f"/applications/{APP}/decision"
 DENY = {"decision": "deny", "risk_rating": "7", "reason_1": "repayment_capacity"}
 
@@ -21,29 +21,18 @@ def count_decisions(db_path) -> int:
         conn.close()
 
 
-def add_compliance_role(db_path, user_id: str) -> None:
-    """Give a user a second role. The decision screen admits only the credit analyst and the approver, and the
-    notice of action and the request for review need another role (step `t05-screens-decision`)."""
-    conn = connect(db_path)
-    try:
-        conn.execute(
-            "UPDATE app_user SET roles = ? WHERE user_id = ?", (json.dumps(["underwriter", "compliance"]), user_id)
-        )
-    finally:
-        conn.close()
-
-
 @pytest.mark.spec("G-03")
 def test_an_underwriter_sees_the_blockers_of_gate_g03(client):
     sign_in(client, UW1)
     page = client.get(PAGE)
     assert page.status_code == 200
-    assert "G-03" in page.text and "G03_STATUS" in page.text
-    assert "Monitoring information is held apart from the credit file." in page.text
+    assert "Check before the decision" in page.text and "/trace/G-03" in page.text
+    assert "G03_STATUS" not in page.text
+    assert "Monitoring information is held apart from the credit decision." in page.text
 
 
-def test_a_loan_officer_may_not_open_the_decision_page(client):
-    sign_in(client, "u-officer")
+def test_a_closer_may_not_open_the_decision_page(client):
+    sign_in(client, "u-closer")
     assert client.get(PAGE).status_code == 403
 
 
@@ -66,16 +55,17 @@ def test_a_denial_is_recorded_and_the_notice_goes_out(client, db_path):
     sign_in(client, UW1)
     recorded = client.post(PAGE, data=DENY)
     assert recorded.status_code == 303
+    assert "Repayment capacity" in client.get(PAGE).text
+    sign_in(client, UW2)  # the decider gets no form for the confirmation
     page = client.get(PAGE)
-    assert "Repayment capacity" in page.text
     decision_id = page.text.split('name="decision_id" value="')[1].split('"')[0]
-    assert "G04" in page.text  # the notice is blocked until a second user confirms the reasons
-    add_compliance_role(db_path, UW1)  # a credit analyst alone does not send the notice
+    assert "No reviewer confirmed the reasons" in page.text  # the notice waits for a second user
+    sign_in(client, COMP)  # a credit analyst does not send the notice
     blocked = client.post(f"{PAGE}/send-notice", data={"decision_id": decision_id, "method": "us_mail"})
     assert blocked.status_code == 409
     sign_in(client, UW2)
     assert client.post(f"{PAGE}/confirm-reasons", data={"decision_id": decision_id}).status_code == 303
-    add_compliance_role(db_path, UW2)
+    sign_in(client, OFFICER)
     sent = client.post(f"{PAGE}/send-notice", data={"decision_id": decision_id, "method": "us_mail"})
     assert sent.status_code == 303
     received = client.post(f"{PAGE}/notice-receipt", data={"received_on": "2027-03-02"})
@@ -85,8 +75,7 @@ def test_a_denial_is_recorded_and_the_notice_goes_out(client, db_path):
 
 def test_a_request_for_review_says_timely_or_out_of_time(client, db_path):
     set_status(db_path, "denied")
-    add_compliance_role(db_path, UW1)
-    sign_in(client, UW1)
+    sign_in(client, OFFICER)
     late = client.post(f"/applications/{APP}/review/request", data={"received_on": "2027-03-01"})
     assert late.status_code in (303, 409)
     assert client.get(PAGE).status_code == 200
@@ -106,5 +95,5 @@ def test_the_decision_page_holds_no_value_of_the_restricted_store(client, db_pat
     sign_in(client, UW1)
     assert client.post(PAGE, data=DENY).status_code == 303
     text = client.get(PAGE).text
-    assert "held apart from the credit file" in text
+    assert "held apart from the credit decision" in text
     assert "female" not in text and "married" not in text

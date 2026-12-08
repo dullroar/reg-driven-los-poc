@@ -1,4 +1,6 @@
 {# Shared macros for the decision and closing screens. #}
+
+{# The list that shows the code of each blocker. The closing screens use it until step `t06` moves to `gate_list`. #}
 {% macro blockers(list, empty="No blocker. The gate passes now.") %}
 {% if list %}
 <ul class="blockers">
@@ -7,11 +9,25 @@
 {% else %}<p><span class="badge badge-ok">ok</span> {{ empty }}</p>{% endif %}
 {% endmacro %}
 
+{# The list of the screen standard: one sentence, the name of the rule and the citation. No code. #}
+{% macro gate_list(list, empty="The check passes now.") %}
+{% if list %}
+<ul class="blockers">
+  {% for b in list %}
+  <li>{{ b.text }}
+    {% if b.spec_id %}<span class="rule">Rule: {{ b.rule_name }} (<a href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>).</span>{% endif %}
+    {% if b.citation %}<span class="citation">Citation: {{ b.citation }}.</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p><span class="badge badge-ok">ok</span> {{ empty }}</p>{% endif %}
+{% endmacro %}
+
 {% macro reason_selects(options, posted) %}
 {% for rank in ranks %}
 <label for="reason_{{ rank }}">Reason {{ rank }}</label>
 <select id="reason_{{ rank }}" name="reason_{{ rank }}">
-  <option value="">(none)</option>
+  <option value="">No reason</option>
   {% for code, label in options %}<option value="{{ code }}" {{ "selected" if posted.get("reason_" ~ rank) == code }}>{{ label }}</option>{% endfor %}
 </select>
 {% endfor %}
