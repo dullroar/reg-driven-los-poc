@@ -1,6 +1,6 @@
 ---
 id: t09-entry-forms
-status: pending
+status: done
 depends_on: [d02-credit-report-screens, t08-screens-reports-admin, d04-scorecard]
 touches:
   - data/reference/form_groups.csv
@@ -21,9 +21,9 @@ lane: app-screens
 gate: python3 scripts/dev.py test tests/web tests/api tests/test_catalog.py && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T12:25:53Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Show on an entry form the fields that the user needs now, and put the other fields in a second part
 
