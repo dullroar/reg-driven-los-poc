@@ -1,16 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Compliance{% endblock %}
+{% block title %}Reports{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
+{% macro report_link(row) -%}
+  {%- if row.address == "/reports/hmda" and not can("hmda.quarter") -%}
+  Only a Compliance Specialist or an Examiner can read the HMDA register.
+  {%- elif row.address -%}
+  <a href="{{ row.address }}">{{ row.link }}</a>
+  {%- else -%}
+  {{ row.reason }}
+  {%- endif -%}
+{%- endmacro %}
 {% block content %}
-<h1>Compliance</h1>
-<ul class="panel-links">
-  {% if can("hmda.quarter") %}<li><a href="/reports/hmda">HMDA register</a></li>{% endif %}
-  <li><a href="/reports/ybs">Young, beginning and small farmers</a></li>
-  <li><a href="/reports/overrides">Overrides and exceptions</a></li>
-  <li><a href="/reports/board">Report to the board</a></li>
-  <li><a href="/reports/retention">Retention</a></li>
-</ul>
-{% if not can("hmda.quarter") %}<p>Only a Compliance Specialist or an Examiner can read the HMDA register.</p>{% endif %}
+<h1>Reports</h1>
+<h2>Reports of each regime</h2>
+<p>For some regimes, the lender sends a report. For each other regime, the examiner reads the application records.
+  The words "to verify" show that the specification does not say.</p>
+<table>
+  <thead><tr><th scope="col">Regime</th><th scope="col">Receiver</th><th scope="col">Report</th>
+    <th scope="col">When it is due</th><th scope="col">Link</th></tr></thead>
+  <tbody>
+  {% for row in regime_rows %}
+  <tr data-regime="{{ row.regime_id }}">
+    <th scope="row">{{ row.regime_label }}</th>
+    <td>{{ row.receiver }}</td>
+    <td>{{ row.report }}{% if row.built == "in part" %} The product makes this report in part.{% elif row.built == "no" %} The product does not make this report.{% endif %}</td>
+    <td>{{ row.when_due }}</td>
+    <td>{{ report_link(row) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2>Other reports and lists</h2>
+<table>
+  <thead><tr><th scope="col">Report</th><th scope="col">Receiver</th><th scope="col">When it is due</th>
+    <th scope="col">Link</th></tr></thead>
+  <tbody>
+  {% for row in other_rows %}
+  <tr><th scope="row">{{ row.report }}</th><td>{{ row.receiver }}</td><td>{{ row.when_due }}</td>
+    <td>{{ report_link(row) }}</td></tr>
+  {% endfor %}
+  <tr><th scope="row">Overrides and exceptions</th><td>No receiver. The institution uses the list.</td>
+    <td>No report is due.</td><td><a href="/reports/overrides">Overrides and exceptions</a></td></tr>
+  </tbody>
+</table>
 <h2>Monitoring information</h2>
 <p>The values are restricted. Each view is on the access log.</p>
 <table>

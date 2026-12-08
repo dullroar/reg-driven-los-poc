@@ -1,6 +1,8 @@
 """The HMDA, report, lineage, retention and interface operations over HTTP, with no screen."""
 
+import csv
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +13,9 @@ CR = "s01-cr-1"
 NOW = "2027-03-01T09:00:00-06:00"
 OFFICER, COMPLIANCE, ADMIN = "u-officer", "u-comp", "u-admin"
 PERIOD = {"period_start": "2027-01-01", "period_end": "2027-03-31"}
+REGIMES = Path(__file__).resolve().parents[2] / "data" / "reference" / "regimes.csv"
+NO_REPORT = "No filed report. The examiner reads the loan files."
+COLUMNS = ("regime_id", "report", "receiver", "when_due", "citation", "built", "where")
 
 
 def sql(api, statement, params=(), *, fetch=False):
@@ -200,6 +205,44 @@ def test_retention_report_deletes_nothing(api):
 @pytest.mark.operation("reports.retention")
 def test_retention_report_needs_a_user(api):
     assert api.get("/reports/retention").status_code == 401
+
+
+# -- the catalog of reports -----------------------------------------------------------------------
+
+
+@pytest.mark.operation("reports.catalog")
+def test_catalog_has_one_row_for_each_regime_and_the_other_reports(api):
+    response = api.get("/reports/catalog", "u-exam")
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    with REGIMES.open(encoding="utf-8", newline="") as handle:
+        regimes = list(csv.DictReader(handle))
+    by_regime = {item["regime_id"]: item for item in items if item["regime_id"]}
+    assert [item["regime_id"] for item in items if item["regime_id"]] == [row["regime_id"] for row in regimes]
+    for item in items:
+        assert all(item[name] for name in COLUMNS if name != "regime_id"), item
+        assert item["built"] in ("yes", "in part", "no")
+    for regime in regimes:
+        row = by_regime[regime["regime_id"]]
+        assert row["regime_label"] == regime["label"]
+        if regime["regime_id"] in ("hmda", "ybs"):
+            assert row["report"] != NO_REPORT
+        else:
+            assert row["report"] == NO_REPORT
+            assert row["receiver"] == regime["regulator"]
+            assert row["where"] == f"/compliance/dashboard?show=all&regime={regime['regime_id']}"
+    others = [item for item in items if not item["regime_id"]]
+    assert [item["where"] for item in others] == ["/reports/board", "/reports/retention"]
+    # The specification names no receiver for the two filed reports.
+    assert by_regime["hmda"]["receiver"] == by_regime["ybs"]["receiver"] == "to verify"
+
+
+@pytest.mark.operation("reports.catalog")
+def test_catalog_refusals(api):
+    assert api.get("/reports/catalog").status_code == 401
+    refused = api.get("/reports/catalog", "u-appraiser")
+    assert refused.status_code == 403
+    assert refused.json()["error"]["code"] == "role"
 
 
 # -- interface batches --------------------------------------------------------------------------

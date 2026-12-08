@@ -29,6 +29,16 @@ router = APIRouter()
 NAV = [("Compliance", "/reports", ["compliance"], "Monitoring information, the HMDA register, reports and lineage.")]
 
 RESTRICTED_ENTITY = "monitoring_information"
+# The words of `regulatory_reports.csv` for a regime with no report, and the words of the screen. The glossary
+# does not allow "file" for an application.
+NO_FILED_REPORT = "No filed report. The examiner reads the loan files."
+NO_FILED_REPORT_WORDS = "No filed report. The examiner reads the application records."
+REPORT_LINKS = {
+    "/reports/hmda": "HMDA register",
+    "/reports/ybs": "Young, beginning and small farmers",
+    "/reports/board": "Report to the board",
+    "/reports/retention": "Retention",
+}
 ONLY_COMPLIANCE = "Only a Compliance Specialist can read monitoring information. The attempt is on the access log."
 ACTION_WORDS = {"read": "Read", "write": "Record"}
 
@@ -115,8 +125,22 @@ def _attributes(request: Request, entity: str) -> dict[str, dict]:
 # ------------------------------------------------------------------------------------------------ index
 
 
+def _catalog_row(item: dict) -> dict:
+    """One row of the catalog in the words of the screen."""
+    address = item["where"] if item["where"].startswith("/") else ""
+    link = ""
+    if address.startswith("/compliance/dashboard"):
+        link = "Compliance dashboard"
+    elif address:
+        link = REPORT_LINKS.get(address, "Open the report")
+    report = NO_FILED_REPORT_WORDS if item["report"] == NO_FILED_REPORT else item["report"]
+    reason = "" if address else item["where"]
+    return {**item, "report": report, "address": address, "link": link, "reason": reason}
+
+
 @router.get("/reports")
 async def reports_index(request: Request, _user: UserDep):
+    catalog = [_catalog_row(item) for item in _data(operate(request, "reports.catalog"))["items"]]
     listed = _data(operate(request, "applications.list"))["items"]
     open_ids = {
         item["application_id"] for item in _data(operate(request, "applications.list", query={"open": "true"}))["items"]
@@ -131,7 +155,13 @@ async def reports_index(request: Request, _user: UserDep):
         }
         for item in listed
     ]
-    return render(request, "reports/index.html", applications=applications)
+    return render(
+        request,
+        "reports/index.html",
+        applications=applications,
+        regime_rows=[row for row in catalog if row["regime_id"]],
+        other_rows=[row for row in catalog if not row["regime_id"]],
+    )
 
 
 # ------------------------------------------------------------------------------------------------ monitoring

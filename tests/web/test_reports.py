@@ -1,7 +1,9 @@
 """The compliance screens: restricted monitoring data, the access log, the HMDA register, reports and lineage."""
 
+import csv
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +16,7 @@ APP = "/applications/s01-app-1"
 PARTY = "s01-party-1"
 CR = "s01-cr-1"
 NOW = "2027-03-01T09:00:00-06:00"
+REGIMES = Path(__file__).resolve().parents[2] / "data" / "reference" / "regimes.csv"
 
 
 def determine(db_path, rule_id, outcome, **details):
@@ -149,3 +152,38 @@ def test_the_navigation_shows_compliance_only_to_compliance(client):
     assert 'href="/reports"' not in client.get("/spec").text
     sign_in(client, COMPLIANCE)
     assert 'href="/reports"' in client.get("/spec").text
+
+
+def report_rows(page: str) -> dict[str, str]:
+    return dict(re.findall(r'<tr data-regime="([a-z_]+)">(.*?)</tr>', page, flags=re.S))
+
+
+def test_the_reports_page_has_one_row_for_each_regime_with_its_receiver(client):
+    sign_in(client, COMPLIANCE)
+    page = client.get("/reports").text
+    assert "<h1>Reports</h1>" in page
+    with REGIMES.open(encoding="utf-8", newline="") as handle:
+        regimes = list(csv.DictReader(handle))
+    rows = report_rows(page)
+    assert list(rows) == [row["regime_id"] for row in regimes]
+    for regime in regimes:
+        row = rows[regime["regime_id"]]
+        cells = re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, flags=re.S)
+        assert len(cells) == 5
+        if regime["regime_id"] in ("hmda", "ybs"):
+            assert cells[1].strip() == "to verify"
+            assert f'href="/reports/{regime["regime_id"]}"' in cells[4]
+        else:
+            assert cells[1].strip() == regime["regulator"]
+            assert "No filed report." in cells[2]
+            assert f'href="/compliance/dashboard?show=all&amp;regime={regime["regime_id"]}"' in cells[4]
+    assert 'href="/reports/board"' in page and 'href="/reports/retention"' in page
+    assert 'href="/reports/overrides"' in page
+    assert "<h2>Monitoring information</h2>" in page
+
+
+def test_the_reports_page_gives_no_link_to_a_register_that_the_role_cannot_read(client):
+    sign_in(client, OFFICER)
+    page = client.get("/reports").text
+    assert 'href="/reports/hmda"' not in page
+    assert "Only a Compliance Specialist or an Examiner can read the HMDA register." in report_rows(page)["hmda"]
