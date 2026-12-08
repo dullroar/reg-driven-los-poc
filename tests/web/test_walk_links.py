@@ -21,3 +21,27 @@ def test_the_dashboard_counts_each_mark_and_links_to_the_compliance_file(client)
     page = client.get("/compliance/dashboard?show=all").text
     assert "Applications in this list:" in page
     assert "Not found" not in page
+
+
+def test_the_officer_records_a_condition_and_a_document_on_the_application_page(client):
+    sign_in(client, "u-officer")
+    page = client.get(APP).text
+    assert f'action="{APP}/conditions"' in page
+    assert f'action="{APP}/documents"' in page
+    done = client.post(f"{APP}/conditions", data={"condition": "lending_limit_checked", "note": "Checked."})
+    assert done.status_code == 303, done.text
+    stored = client.post(f"{APP}/documents", data={"document_type": "tax_return", "source": "Applicant"})
+    assert stored.status_code == 303, stored.text
+
+
+def test_the_analyst_records_an_underwriting_standard_on_the_decision_screen(client):
+    sign_in(client, "u-officer")
+    created = client.post("/applications/new", data={"v_channel": "in_person"})
+    app = created.headers["location"].split("?")[0]
+    assert client.post(f"{app}/act/complete").status_code == 303
+    sign_in(client, "u-uw1")
+    assert f'action="{app}/underwriting/standards"' in client.get(f"{app}/decision").text
+    data = {"standard": "repayment", "measured": "1.4", "threshold": "1.2", "met": "no"}
+    done = client.post(f"{app}/underwriting/standards", data=data)
+    assert done.status_code == 303, done.text
+    assert f'action="{app}/underwriting/exceptions"' in client.get(f"{app}/decision").text

@@ -113,5 +113,35 @@
   {% else %}<p>No open task.</p>{% endif %}
 </section>
 
+{% if open and can("documents.record") %}
+<section aria-label="Documents">
+  <h2>Documents and verification</h2>
+  <form method="post" action="/applications/{{ aid }}/documents" class="stack">
+    <label for="document_type">Type of the supporting document</label>
+    <select id="document_type" name="document_type" required>
+      <option value="">Select a type</option>
+      {% for code in document_types %}<option value="{{ code.code }}">{{ code.label | replace(" or evaluation", "") }}</option>{% endfor %}
+    </select>
+    <label for="document_source">Who gave the document</label>
+    <input type="text" id="document_source" name="source" required>
+    <button type="submit">Record the document</button>
+  </form>
+  {% if can("documents.request_verification") and app.credit_requests %}
+  <form method="post" action="/applications/{{ aid }}/verification-requests" class="stack">
+    <label for="verification_request">Credit request to verify</label>
+    <select id="verification_request" name="credit_request_id">
+      {% for cr in app.credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name | plain }}</option>{% endfor %}
+    </select>
+    <label for="verification_type">Document to ask for</label>
+    <select id="verification_type" name="document_type" required>
+      <option value="">Select a type</option>
+      {% for code in document_types %}<option value="{{ code.code }}">{{ code.label | replace(" or evaluation", "") }}</option>{% endfor %}
+    </select>
+    <button type="submit">Ask for the verification</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
 {% for item in panels %}{% with panel = item.panel %}{% include item.template %}{% endwith %}{% endfor %}
 {% endblock %}

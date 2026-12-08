@@ -160,6 +160,7 @@ def deadlines_panel(request: Request, application_id: str) -> dict:
             "internal_warnings": [],
             "earliest_consummation": {"date": None, "rows": []},
             "conditions": [],
+            "condition_events": [],
             "error": error_context(outcome)["message"],
         }
     return {"application_id": application_id, "error": "", **outcome.data}

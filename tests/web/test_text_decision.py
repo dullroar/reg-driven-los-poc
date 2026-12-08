@@ -172,7 +172,11 @@ def test_a_sent_notice_and_a_credit_review_have_clear_text(client, db_path, user
 @pytest.mark.parametrize(
     "status,role,acts",
     [
-        ("underwriting", "underwriter", {"underwriting/exceptions", "underwriting/narrative", "decision"}),
+        (
+            "underwriting",
+            "underwriter",
+            {"underwriting/standards", "underwriting/exceptions", "underwriting/narrative", "decision"},
+        ),
         ("underwriting", "loan_officer", set()),
         ("underwriting", "examiner", set()),
         ("approved", "underwriter", set()),

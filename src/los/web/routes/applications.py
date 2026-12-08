@@ -320,6 +320,11 @@ async def create(request: Request, _user: UserDep):
     )  # fmt: skip
 
 
+def _document_types(request: Request) -> list[dict]:
+    outcome = operate(request, "catalog.code_set", path={"code_set": "document.document_type"})
+    return outcome.data["items"] if outcome.ok else []
+
+
 def _overview_page(request: Request, application_id: str, *, error=None, status_code: int = 200, extra=None):
     data = _overview(request, application_id)
     allowed = set(data["allowed_transitions"])
@@ -340,6 +345,7 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         can_intent=data["status"] in ("inquiry", "received"),
         can_supply=data["status"] == "incomplete" and "received" in allowed,
         methods=methods,
+        document_types=_document_types(request),
         party_children=PARTY_CHILDREN,
         collateral_children=COLLATERAL_CHILDREN,
         panels=panels,
@@ -379,6 +385,39 @@ async def act(request: Request, application_id: str, act: str, _user: UserDep):
     error = error_context(outcome)
     error["message"] = plain(error["message"])
     return _overview_page(request, application_id, error=error, status_code=outcome.status)
+
+
+def _after(request: Request, application_id: str, outcome, flash: str):
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}", flash=flash)
+    error = error_context(outcome)
+    error["message"] = plain(error["message"])
+    return _overview_page(request, application_id, error=error, status_code=outcome.status)
+
+
+@router.post("/applications/{application_id}/conditions")
+async def record_condition(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {"condition": form.get("condition", ""), "note": form.get("note", "")}
+    outcome = operate(request, "deadlines.record_condition", path={"application_id": application_id}, body=body)
+    return _after(request, application_id, outcome, "The condition was recorded.")
+
+
+@router.post("/applications/{application_id}/documents")
+async def record_document(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {"document_type": form.get("document_type", ""), "source": form.get("source", "")}
+    outcome = operate(request, "documents.record", body=body)
+    return _after(request, application_id, outcome, "The document was recorded.")
+
+
+@router.post("/applications/{application_id}/verification-requests")
+async def request_verification(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {"credit_request_id": form.get("credit_request_id", ""), "document_type": form.get("document_type", "")}
+    path = {"application_id": application_id}
+    outcome = operate(request, "documents.request_verification", path=path, body=body)
+    return _after(request, application_id, outcome, "The request for verification was recorded.")
 
 
 # ------------------------------------------------------------------------------------------------ parties
