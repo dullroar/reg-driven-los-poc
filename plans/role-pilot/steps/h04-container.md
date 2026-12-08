@@ -62,7 +62,28 @@ A loop agent cannot run `docker`. This step writes the files and tests them as t
 
 ## Record
 
-(none yet)
+Date: 2026-12-08.
+
+Gate: `python3 scripts/dev.py test tests/tools && python3 scripts/check_ste.py docs/run-with-docker.md && python3 scripts/check_terms.py docs/run-with-docker.md && python3 scripts/check_ci.py && python3 scripts/check_context.py && python3 scripts/dev.py check`. Result: passed. The parts ran as separate commands. `dev.py check` gave 2988 passed in 22 minutes. An earlier run was stopped by a time limit of one hour at 86%, with no failure.
+
+Not proven here: no person or agent built or ran the image, and no launcher ran. The tests read the files as text. `bash -n` checks the syntax of the shell launchers. Nothing checks the syntax of the `.cmd` files. The workflow never ran.
+
+Decisions and facts that later steps need:
+
+- The image copies all of `docs/`, not only `docs/job-aids/`. The product also reads the specification and the institution decisions from `docs/`. The build also works while `docs/job-aids/` does not exist.
+- The image does not hold `scripts/` or `tests/`. Thus the two traceability pages (`/trace` and one ID) give "not found" in the container. The pages of the specification and of the decisions work. Step `v03-container-audit`: check if a job aid uses a traceability page. If it does, the owner must decide. To copy `scripts/trace.py` with no tests would show each ID as "missing: tests".
+- The image build does not run `los demo`, so the image holds no session key. The first start makes the database (about 5 seconds on the computer of this step).
+- The `.cmd` files have no label and no `goto`. Thus they do not need CRLF line ends.
+- A start launcher uses the container `los-demo` when it exists, and does not get a new image then. A reset removes the container and the volume, then starts again.
+- The launchers open `http://localhost:8000/start`. The port is open on `127.0.0.1` only. The document gives `127.0.0.1` as the second address.
+- This step added no table and no operation, so it added no CSV file.
+
+For the owner, before a tester uses the image:
+
+- The workflow builds for one processor type (`amd64`). On a Mac with an Apple processor, Docker must emulate it. Nobody tested this yet. A build for two types needs another action or more setup.
+- A new package on `ghcr.io` is usually private. Make it public after the first publication.
+- The document tells a tester to download the ZIP from the project page. The project page must be open to the tester.
+- `docs/README.md` and `README.md` do not link to `docs/run-with-docker.md` yet (step `g06-reader-documents`).
 
 ## Resume notes
 
