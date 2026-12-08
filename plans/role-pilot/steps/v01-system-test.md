@@ -1,6 +1,6 @@
 ---
 id: v01-system-test
-status: pending
+status: done
 depends_on: [c07-appraiser-desk, c05-work-lists, d06-score-notices, e03-compliance-file, e05-hmda-lar-file, h02-feedback, k01-walk-findings]
 touches:
   - test-cases/README.md
@@ -23,9 +23,9 @@ lane: none
 gate: python3 test-cases/run.py && test -s test-cases/results/cycle-3-run.md && test -s test-cases/results/cycle-3-summary.md && grep -q "RC-07" test-cases/results/cycle-3-run.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T18:13:30Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Add system test cases for the roles, the credit bureau, the scored decision and the compliance marks, and run cycle 3
 
