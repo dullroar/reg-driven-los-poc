@@ -119,7 +119,13 @@ def current(conn: sqlite3.Connection, rule_id: str, subject_id: str) -> Determin
 
 @implements("F-3")
 def request_override(
-    conn: sqlite3.Connection, determination_id: int, outcome: str, reason: str, requested_by: str
+    conn: sqlite3.Connection,
+    determination_id: int,
+    outcome: str,
+    reason: str,
+    requested_by: str,
+    *,
+    requested_at: str = "",
 ) -> int:
     """Record a request to override a determination. Return the override ID. Another user must approve it."""
     if not requested_by or not reason or not outcome:
@@ -131,8 +137,9 @@ def request_override(
     if rule_info is None or outcome not in rule_info.outcomes:
         raise FactError(f"Select a valid outcome of {found[0]}.", field="outcome", spec_ids=("F-3",))
     cursor = conn.execute(
-        "INSERT INTO determination_override (determination_id, outcome, reason, requested_by) VALUES (?,?,?,?)",
-        (determination_id, outcome, reason, requested_by),
+        "INSERT INTO determination_override (determination_id, outcome, reason, requested_by, requested_at)"
+        " VALUES (?,?,?,?,?)",
+        (determination_id, outcome, reason, requested_by, requested_at),
     )
     return int(cursor.lastrowid)  # type: ignore[arg-type]
 

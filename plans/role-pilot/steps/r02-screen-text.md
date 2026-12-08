@@ -1,6 +1,6 @@
 ---
 id: r02-screen-text
-status: pending
+status: done
 depends_on: [r01-container-files]
 touches:
   - src/los
@@ -16,9 +16,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_terms.py src/los/web/templates && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/check_api_parity.py --docs && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T22:35:29Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Repair the screen text and the reports that the new-eyes audit found wrong
 
@@ -64,7 +64,14 @@ Write `plans/role-pilot/records/screen-text-repairs.md`: for each finding, the t
 
 ## Record
 
-(none yet)
+2026-12-08. Each part of the `gate` command ran from the repository root and passed: `capture_screens.py --all` and `--check`, `check_terms.py`, `gen_api_docs.py --check`, `check_api_parity.py --docs`, `check_context.py` and `dev.py check`.
+
+The record of each finding is `plans/role-pilot/records/screen-text-repairs.md`.
+
+Decisions that later steps need:
+
+- `parameters.propose` needs the field `source`. `test-cases/cases.py` does not send it yet. A step that names `test-cases/` must add it before the next system test cycle.
+- The label of the new field is "Source (a citation or a decision of the institution)". The report to the board has three parts. The glossary page is `/help/glossary`. Step `r03-glossary-and-aids` can use these texts.
 
 ## Resume notes
 

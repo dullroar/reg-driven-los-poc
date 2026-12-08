@@ -28,7 +28,8 @@ def _in_period(day: date, start: date, end: date) -> bool:
 def overrides_and_exceptions(rt: Runtime, period_start: date, period_end: date) -> list[dict[str, Any]]:
     """The items of the period, oldest first. Each item has `kind`, `date`, `subject` and `details`.
 
-    - `determination_override`: dated by its approval, or by its determination when it is not approved.
+    - `determination_override`: dated by its request. It is in the period when the request or the approval is.
+      `details` gives `requested_on` and `approved_on`. A row with no time of request uses the determination.
     - `decision_exception`: one item for each exception of a credit decision, dated by the decision.
     - `compensating_control`: dated by its approval.
     """
@@ -38,8 +39,9 @@ def overrides_and_exceptions(rt: Runtime, period_start: date, period_end: date) 
         " FROM determination_override o JOIN determination d USING (determination_id) ORDER BY o.override_id"
     ).fetchall()
     for row in overrides:
-        day = _day(row["approved_at"] or row["evaluated_at"])
-        if _in_period(day, period_start, period_end):
+        day = _day(row["requested_at"] or row["evaluated_at"])
+        approved = _day(row["approved_at"]) if row["approved_at"] else None
+        if any(_in_period(item, period_start, period_end) for item in (day, approved) if item):
             items.append(
                 {
                     "kind": OVERRIDE,
@@ -52,7 +54,9 @@ def overrides_and_exceptions(rt: Runtime, period_start: date, period_end: date) 
                         "outcome": row["outcome"],
                         "reason": row["reason"],
                         "requested_by": row["requested_by"],
+                        "requested_on": day.isoformat() if row["requested_at"] else None,
                         "approved_by": row["approved_by"],
+                        "approved_on": approved.isoformat() if approved else None,
                         "authority": row["authority"],
                     },
                 }

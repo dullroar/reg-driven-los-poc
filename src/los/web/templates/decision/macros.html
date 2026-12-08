@@ -6,7 +6,7 @@
 <ul class="blockers">
   {% for b in list %}<li><span class="badge badge-block">{{ b.spec_id }}</span> {{ b.text }} <code>{{ b.code }}</code></li>{% endfor %}
 </ul>
-{% else %}<p><span class="badge badge-ok">ok</span> {{ empty }}</p>{% endif %}
+{% else %}<p>{{ empty }}</p>{% endif %}
 {% endmacro %}
 
 {# The list of the screen standard: one sentence, the name of the rule and the citation. No code. #}
@@ -20,7 +20,7 @@
   </li>
   {% endfor %}
 </ul>
-{% else %}<p><span class="badge badge-ok">ok</span> {{ empty }}</p>{% endif %}
+{% else %}<p>{{ empty }}</p>{% endif %}
 {% endmacro %}
 
 {# The terms of each credit request. `prefix` keeps each ID of the page one time. The names do not change. #}

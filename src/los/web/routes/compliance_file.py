@@ -12,6 +12,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from los.web.deps import UserDep, error_context, operate, render
+from los.web.missing import facts_in_words
+from los.web.routes.applications import words
 
 router = APIRouter()
 
@@ -19,6 +21,8 @@ _ID = re.compile(r"\b[0-9a-f]{32}\b")
 _CODE = re.compile(r"\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b")
 _AMOUNT = re.compile(r"(?<![\d.,-])\d{4,}\.\d{2}(?![\d(])")
 _TIME = re.compile(r"\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}):\d{2}[\d.:+-]*")
+# A reason of a regime gives the outcome as the code with spaces.
+_OUTCOME = re.compile(r"(The outcome of AR-\d+ is: )([a-z0-9]+(?: [a-z0-9]+)*)\.")
 _VALUES = {"None": "Not recorded", "True": "Yes", "False": "No"}
 # The screen standard keeps "request" for a credit request. These verbs say the same with other words.
 _VERBS = (("right to request", "right to ask for"), ("Request the", "Ask for the"))
@@ -32,6 +36,8 @@ def _plain(text: Any, names: dict[str, str] | None = None) -> str:
     text = str(text or "")
     for party_id, name in (names or {}).items():
         text = text.replace(f" {party_id}", f" {name}")
+    text = facts_in_words(text)
+    text = _OUTCOME.sub(lambda found: f"{found[1]}{words(found[2].replace(' ', '_'))}.", text)
     text = re.sub(rf" \({_ID.pattern}\)", "", text)
     text = _ID.sub("a record", text)
     for old, new in _VERBS:

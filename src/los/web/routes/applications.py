@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from los.web import routes as route_package
 from los.web.deps import TEMPLATES, UserDep, error_context, operate, redirect, render
 from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields, opens, split_fields
+from los.web.missing import facts_in_words
 
 router = APIRouter()
 
@@ -118,6 +119,7 @@ def plain(text: Any, known: dict[str, str] | None = None) -> str:
     out = str(text or "")
     for key in sorted(known or {}, key=len, reverse=True):
         out = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", lambda _m, k=key: known[k], out)
+    out = facts_in_words(out)
     out = _ID.sub("(a record)", out)
     out = _DOTTED.sub(r"\1 \2", out)
     out = _CODE.sub(lambda m: m.group(0).replace("_", " "), out)

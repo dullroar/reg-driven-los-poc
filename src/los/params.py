@@ -140,8 +140,13 @@ class Params:
         return decode(row["value"], ANNUAL_VALUE_TYPE), int(row["annual_table_id"])
 
     @implements("IC-7")
-    def propose_change(self, name: str, new_value: str, effective_from: date | str, proposed_by: str) -> str:
-        """Record a proposed change. Return the change ID. A second user must approve it."""
+    def propose_change(
+        self, name: str, new_value: str, effective_from: date | str, proposed_by: str, *, source: str
+    ) -> str:
+        """Record a proposed change. Return the change ID. A second user must approve it.
+
+        `source` is the citation or the decision of the institution that supports the value (section 1.2).
+        """
         latest = self.conn.execute(
             "SELECT type FROM parameter WHERE parameter = ? ORDER BY effective_from DESC LIMIT 1", (name,)
         ).fetchone()
@@ -152,11 +157,21 @@ class Params:
         if latest["type"] == SET_TYPE:
             raise FactError(f"the parameter '{name}' is a set that comes from a file")
         _check_value(new_value, latest["type"])
+        if not source.strip():
+            raise FactError("a change needs a source: a citation or a decision of the institution")
         change_id = new_id()
         self.conn.execute(
             "INSERT INTO parameter_change (change_id, parameter, new_value, effective_from, proposed_by, proposed_at,"
-            " status) VALUES (?,?,?,?,?,?, 'proposed')",
-            (change_id, name, new_value, _day(effective_from), proposed_by, self.clock.now().isoformat()),
+            " source, status) VALUES (?,?,?,?,?,?,?, 'proposed')",
+            (
+                change_id,
+                name,
+                new_value,
+                _day(effective_from),
+                proposed_by,
+                self.clock.now().isoformat(),
+                source.strip(),
+            ),
         )
         return change_id
 
@@ -206,7 +221,7 @@ class Params:
                     old["unit"],
                     start,
                     old["mark"],
-                    f"change {change_id}",
+                    change["source"],
                     old["decision"],
                     approved_by,
                     now,

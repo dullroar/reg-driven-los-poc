@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS parameter_change (
     proposed_at TEXT NOT NULL CHECK (proposed_at <> ''),
     approved_by TEXT,
     approved_at TEXT,
+    source TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'approved')),
     CHECK (approved_by IS NULL OR approved_by <> proposed_by)
 ) STRICT;

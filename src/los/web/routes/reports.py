@@ -83,7 +83,9 @@ DETAIL_WORDS = {
     "outcome": "Outcome of the override",
     "reason": "Reason",
     "requested_by": "Asked for by",
+    "requested_on": "Asked for on",
     "approved_by": "Approved by",
+    "approved_on": "Approved on",
     "authority": "Authority",
     "number": "Exception number",
     "exception": "Exception",
@@ -627,6 +629,7 @@ def _items_page(request: Request, outcome, template: str, period: dict[str, str]
         items.append(
             {
                 "date": row["date"],
+                "code": row["kind"],
                 "kind": KIND_WORDS.get(row["kind"], words(row["kind"])),
                 "subject": record_name(
                     request, row["subject"], "application", "credit_request", "collateral", "party", "loan"

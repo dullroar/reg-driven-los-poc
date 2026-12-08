@@ -64,6 +64,9 @@ def _value(value: Any, attribute: dict, known: dict[str, str]) -> str:
     """The value of a fact in the form of its type (screen standard, part 3)."""
     if value is None or value == "":
         return "Not recorded"
+    # The list of the reports of a decision holds only IDs. The screen gives the count.
+    if isinstance(value, list) and value and all(isinstance(i, dict) and "credit_report_id" in i for i in value):
+        return f"{len(value)} credit report{'' if len(value) == 1 else 's'}"
     kind = attribute.get("type", "")
     text = str(value)
     if kind == "Code":
@@ -208,6 +211,9 @@ def _detail_page(request: Request, application_id: str, determination_id: str, *
     for key in item["missing_facts"]:
         entity, _, rest = key.partition(":")
         name = rest.rpartition(":")[2]
+        if entity == "determination":  # `determination:<rule>:<subject>`: an earlier rule has no outcome
+            missing.append(f"The outcome of {rest.partition(':')[0]}")
+            continue
         attribute = _entity(request, entity).get(name)
         missing.append(plain(attribute["label"]) if attribute else plain(words(name or key), known))
     others = []

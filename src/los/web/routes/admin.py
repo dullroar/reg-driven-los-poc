@@ -101,6 +101,8 @@ def _parameter_value(value: Any, kind: str) -> str:
 def _person(request: Request, user_id: str | None) -> str:
     if not user_id:
         return "Not recorded"
+    if user_id == "reference-load":  # the loader of the reference data is not a user
+        return "Loaded from the reference data"
     return records(request)["names"].get(user_id) or say(words(user_id))
 
 
@@ -164,7 +166,7 @@ async def parameter_page(request: Request, name: str, _user: UserDep):
 @router.post("/admin/parameters/{name}/propose")
 async def parameter_propose(request: Request, name: str, _user: UserDep):
     posted = _posted(await request.form())
-    body = {"new_value": posted.get("new_value", ""), "effective_from": posted.get("effective_from", "")}
+    body = {key: posted.get(key, "") for key in ("new_value", "effective_from", "source")}
     outcome = operate(request, "parameters.propose", path={"name": name}, body=body)
     if outcome.ok:
         return redirect(
@@ -172,7 +174,10 @@ async def parameter_propose(request: Request, name: str, _user: UserDep):
         )
     error = error_context(outcome)
     if outcome.status == 422:
-        error = {**error, "message": "New value: enter a value of the same form as the current value.", "fields": {}}
+        message = "New value: enter a value of the same form as the current value."
+        if not body["source"].strip():
+            message = "Source: enter a citation or a decision of the institution."
+        error = {**error, "message": message, "fields": {}}
     return _history_page(request, name, error=error, status_code=outcome.status, posted=posted)
 
 

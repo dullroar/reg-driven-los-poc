@@ -276,6 +276,7 @@ def _edit_page(request, entity, entity_id, description, facts, posted, *, outcom
         error=error,
         entity=entity,
         entity_id=entity_id,
+        title=_title(request, entity, entity_id),
         fields=fields,
         first=first,
         later=later,
@@ -346,6 +347,16 @@ async def history(request: Request, entity: str, entity_id: str, attribute: str,
     )
 
 
+def _why_text(data: dict) -> str:
+    """The Markdown of the reason with no technical name: a sentence for each row of the specification table."""
+    text = data["markdown"].replace(f" (`{data['entity']}.{data['attribute']}`)", "")
+    for row in data["specification_rows"]:
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        meaning = say(cells[2].replace("`", "")).rstrip(".") if len(cells) > 2 else data["help"].rstrip(".")
+        text = text.replace(row, f"{say(data['label'])}: {meaning}.")
+    return text
+
+
 @router.get("/why/{entity}/{attribute}")
 async def why(request: Request, entity: str, attribute: str, _user: UserDep):
     description = operate(request, "catalog.entity", path={"entity": entity})
@@ -362,6 +373,6 @@ async def why(request: Request, entity: str, attribute: str, _user: UserDep):
         kind_words=entity_words(entity),
         obligation_class=data["obligation_class"],
         requirements=[requirement(item["id"]) for item in data["requirements"]],
-        body_html=to_html(data["markdown"]),
+        body_html=to_html(_why_text(data)),
         rule_citations=data["rule_citations"],
     )

@@ -227,7 +227,7 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "monitoring.record": {"party_id": "example-party-id", "values": {}},
     "notices.record_receipt": {"received_on": "2027-03-05", "receipt_note": "The applicant signed the receipt."},
     "notices.send": {"recipient_party_id": "example-party-id", "method": "in_person"},
-    "parameters.propose": {"new_value": "45", "effective_from": "2027-04-01"},
+    "parameters.propose": {"new_value": "45", "effective_from": "2027-04-01", "source": "Board decision of 2027-03-01"},
     "parties.add_relationship": {
         "to_party_id": "example-party-id",
         "values": {"relationship_type": "owns", "ownership_pct": "0.6000"},

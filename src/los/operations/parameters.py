@@ -33,7 +33,7 @@ def _pending(call: Call, name: str | None = None) -> list[dict]:
     # read model
     sql = (
         "SELECT change_id, parameter, new_value, effective_from, proposed_by, proposed_at, approved_by, approved_at,"
-        " status FROM parameter_change"
+        " source, status FROM parameter_change"
     )
     args: tuple = ()
     if name is not None:
@@ -73,8 +73,8 @@ def list_parameters(call: Call) -> dict:
 def parameter_history(call: Call) -> dict:
     """Result: `{"parameter", "versions": [{"parameter_version_id", "value", "type", "unit", "effective_from",
     "effective_to", "mark", "source", "decision", "approved_by", "approved_at"}], "changes": [{"change_id",
-    "new_value", "effective_from", "proposed_by", "proposed_at", "approved_by", "approved_at", "status"}]}`. The
-    versions are oldest first. 404 for an unknown parameter."""
+    "new_value", "effective_from", "proposed_by", "proposed_at", "approved_by", "approved_at", "source",
+    "status"}]}`. The versions are oldest first. 404 for an unknown parameter."""
     name = call.path["name"]
     # read model
     rows = call.rt.conn.execute(
@@ -91,16 +91,21 @@ def parameter_history(call: Call) -> dict:
     "/parameters/{name}/changes",
     summary="Propose a new value of a parameter (a second administrator must approve it)",
     roles=("administrator",),
-    body={"new_value": "Text", "effective_from": "Date"},
+    body={"new_value": "Text", "effective_from": "Date", "source": "Text"},
 )
 def propose_parameter(call: Call) -> dict:
-    """Body: `new_value` (text in the form of the type of the parameter) and `effective_from` (a date).
+    """Body: `new_value` (text in the form of the type of the parameter), `effective_from` (a date) and `source`
+    (the citation or the decision of the institution that supports the value).
     Result: `{"change_id", "status": "proposed"}`. 404 for an unknown parameter. 422 `invalid_fact` for a value
-    that does not fit the type."""
+    that does not fit the type or for an empty source."""
     name = call.path["name"]
     try:
         change_id = call.rt.params.propose_change(
-            name, call.body["new_value"], call.body["effective_from"], call.user["user_id"]
+            name,
+            call.body["new_value"],
+            call.body["effective_from"],
+            call.user["user_id"],
+            source=call.body["source"],
         )
     except FactError as error:
         if error.message.startswith("unknown parameter"):

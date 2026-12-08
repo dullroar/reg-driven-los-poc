@@ -196,6 +196,7 @@
       { "click": "Flood notice lead days" },
       { "fill": "New value", "value": "12" },
       { "fill": "Effective from", "value": "2027-04-01" },
+      { "fill": "Source (a citation or a decision of the institution)", "value": "Decision of the board of 2027-03-01" },
       { "click": "Propose" },
       { "expect": "The change was proposed. A second administrator must approve it." },
       { "expect": "Another Administrator must approve." },

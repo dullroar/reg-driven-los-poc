@@ -265,9 +265,12 @@ def spec_ref(_context, spec_id: str | None) -> str | Markup:
     """The name of a specification ID, then the ID as a link to its trace page."""
     if _absent(spec_id):
         return NOT_RECORDED
-    spec_id = spec_id.split(" ")[0]  # "DL-08 regime b" is a row of the requirement DL-08
+    # "DL-08 regime b" is a row of the requirement DL-08. The row has its own name; the link is the requirement.
+    variant, spec_id = spec_id, spec_id.split(" ")[0]
     link = Markup('<a href="/trace/{0}">{0}</a>').format(spec_id)
-    outcome = _resolved(f"spec:{spec_id}")
+    outcome = _resolved(f"spec:{variant}")
+    if not outcome["found"]:
+        outcome = _resolved(f"spec:{spec_id}")
     if outcome["found"]:
         return Markup("{} ({})").format(outcome["text"], link)
     # A role that cannot read names still gets the link. An ID that the specification does not hold has none.

@@ -42,7 +42,8 @@ def test_list_and_history_show_the_version(api, user_with):
 def test_two_administrators_change_a_parameter_on_its_date(api, user_with):
     admin = user_with("administrator")
     add_second_admin(api)
-    proposed = api.post(f"/parameters/{PARAMETER}/changes", {"new_value": "45", "effective_from": "2027-04-01"}, admin)
+    body = {"new_value": "45", "effective_from": "2027-04-01", "source": "Board decision 7"}
+    proposed = api.post(f"/parameters/{PARAMETER}/changes", body, admin)
     assert proposed.status_code == 200, proposed.text
     change_id = proposed.json()["change_id"]
     assert value_in_force(api, admin)["pending"][0]["change_id"] == change_id
@@ -58,12 +59,15 @@ def test_two_administrators_change_a_parameter_on_its_date(api, user_with):
     versions = api.get(f"/parameters/{PARAMETER}", admin).json()
     assert [v["value"] for v in versions["versions"]] == ["30", "45"]
     assert versions["changes"][0]["status"] == "approved"
+    assert versions["changes"][0]["source"] == "Board decision 7"
+    assert versions["versions"][-1]["source"] == "Board decision 7"
 
 
 @pytest.mark.operation("parameters.propose", "parameters.approve")
 def test_one_user_can_not_approve_the_own_change(api, user_with):
     admin = user_with("administrator")
-    proposed = api.post(f"/parameters/{PARAMETER}/changes", {"new_value": "45", "effective_from": "2027-04-01"}, admin)
+    body = {"new_value": "45", "effective_from": "2027-04-01", "source": "Board decision 7"}
+    proposed = api.post(f"/parameters/{PARAMETER}/changes", body, admin)
     change_id = proposed.json()["change_id"]
     response = api.post(f"/parameter-changes/{change_id}/approve", {}, admin)
     assert response.status_code == 403
@@ -74,12 +78,15 @@ def test_one_user_can_not_approve_the_own_change(api, user_with):
 @pytest.mark.operation("parameters.propose")
 def test_propose_refusals(api, user_with):
     officer = user_with("loan_officer")
-    body = {"new_value": "45", "effective_from": "2027-04-01"}
+    body = {"new_value": "45", "effective_from": "2027-04-01", "source": "Board decision 7"}
     refused = api.post(f"/parameters/{PARAMETER}/changes", body, officer)
     assert refused.status_code == 403
     assert refused.json()["error"]["code"] == "role"
     admin = user_with("administrator")
-    bad = api.post(f"/parameters/{PARAMETER}/changes", {"new_value": "many", "effective_from": "2027-04-01"}, admin)
+    missing = {"new_value": "45", "effective_from": "2027-04-01"}
+    assert api.post(f"/parameters/{PARAMETER}/changes", missing, admin).status_code in (400, 422)
+    assert api.post(f"/parameters/{PARAMETER}/changes", {**body, "source": " "}, admin).status_code in (400, 422)
+    bad = api.post(f"/parameters/{PARAMETER}/changes", {**body, "new_value": "many"}, admin)
     assert bad.status_code == 422
     assert bad.json()["error"]["code"] == "invalid_fact"
     assert api.post("/parameters/no_such_parameter/changes", body, admin).status_code == 404

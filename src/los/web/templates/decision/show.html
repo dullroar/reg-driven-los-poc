@@ -213,7 +213,7 @@
     <dt>Decided by</dt><dd>{% for u in decision.decided_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</dd>
     <dt>Authority</dt><dd>{{ authority }}</dd>
     <dt>Risk rating</dt><dd>{{ decision.risk_rating | label("credit_decision.risk_rating") }}</dd>
-    <dt>Reasons confirmed by</dt><dd>{% for u in decision.reasons_reviewed_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Nobody yet{% endfor %}</dd>
+    {% if decision.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{% for u in decision.reasons_reviewed_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Nobody yet{% endfor %}</dd>{% endif %}
     {% if decision.counteroffer_expires_at %}<dt>Counteroffer expires on</dt><dd>{{ decision.counteroffer_expires_at | date }}</dd>{% endif %}
   </dl>
   {% if decision.reasons %}

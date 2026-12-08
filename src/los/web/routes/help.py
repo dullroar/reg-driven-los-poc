@@ -6,6 +6,7 @@ the name is `<Role>` in small letters with `-` for each space. A page serves onl
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -95,6 +96,17 @@ async def help_image(request: Request, image: str):
     return FileResponse(path, media_type=media_type)
 
 
+@router.get("/help/glossary")
+async def help_glossary(request: Request, _session: SessionDep):
+    # The glossary is next to the folder of the job aids. The job aids link to it as `../glossary.md`.
+    path: Path = request.app.state.docs_dir.parent / "glossary.md"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="There is no glossary.")
+    signed_in_user(request)
+    text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"), flags=re.S)
+    return render(request, "help/show.html", title="Glossary", html=to_html(text))
+
+
 @router.get("/help/{name}")
 async def help_page(request: Request, name: str, _session: SessionDep):
     # The name only selects a job aid of the list. It is never a part of a path.
@@ -103,4 +115,5 @@ async def help_page(request: Request, name: str, _session: SessionDep):
         raise HTTPException(status_code=404, detail="There is no such job aid.")
     signed_in_user(request)
     title, path = found
-    return render(request, "help/show.html", title=title, html=to_html(path.read_text(encoding="utf-8")))
+    html = to_html(path.read_text(encoding="utf-8")).replace('href="../glossary.md', 'href="/help/glossary')
+    return render(request, "help/show.html", title=title, html=html)

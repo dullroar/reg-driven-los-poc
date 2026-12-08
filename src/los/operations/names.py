@@ -120,12 +120,13 @@ def _short_title(title: str) -> str:
 
 def _spec(call: Call, spec_id: str) -> dict[str, str] | None:
     """The name of a requirement and, when a data file gives one, the citation of the regulation."""
-    title = _spec_titles().get(spec_id)
-    if title is None:
-        return None
+    # A deadline rule comes first: one requirement can have a row for each variant ("DL-08 regime b").
     rule = next((item for item in load_rules(call.rt.reference_dir) if item.spec_id == spec_id), None)
+    title = _spec_titles().get(spec_id)
     if rule is not None:
         return {"text": rule.title, "citation": rule.cite}
+    if title is None:
+        return None
     notice = load_notices(call.rt).get(spec_id)
     if notice is not None:
         return {"text": notice["title"], "citation": notice["cite"]}

@@ -235,10 +235,11 @@ def test_the_administration_pages(client, user):
 def test_the_acts_of_the_administrator(client):
     sign_in(client, ADMIN)
     base = "/admin/parameters/prompt_decision_notice_days"
-    assert client.post(f"{base}/propose", data={"new_value": "45", "effective_from": "2027-04-01"}).status_code == 303
+    body = {"new_value": "45", "effective_from": "2027-04-01", "source": "Board decision 7"}
+    assert client.post(f"{base}/propose", data=body).status_code == 303
     page = check_page(client, base)
     change = re.search(r"/changes/([^/]+)/approve", page)
-    check(client.post(f"{base}/propose", data={"new_value": "x", "effective_from": "2027-04-01"}))
+    check(client.post(f"{base}/propose", data={**body, "new_value": "x"}))
     if change:
         check(client.post(f"{base}/changes/{change.group(1)}/approve"))
     check(client.post("/admin/clock", data={"action": "advance", "days": "x"}))
