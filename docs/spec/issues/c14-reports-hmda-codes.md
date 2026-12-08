@@ -29,3 +29,5 @@ Add the FIG mapping to section E, with its source. The operator decides.
 ## Resolution
 
 Deferred. The mapping needs the current FIG and a compliance review. This project does not do it. The note after the table of OI-09 to OI-11 in Part III now says that the register keeps internal codes. The compliance officer must supply and confirm the mapping before a real filing.
+
+Step `e05-hmda-lar-file` of plan role-pilot added `data/reference/hmda_fig_codes.csv` for the register file. The mapping is not complete for the built fields, so this issue stays deferred. The values with no code are: loan purpose `refinancing`, occupancy `not_a_dwelling`, sex `not_provided`, ethnicity and race. No compliance officer confirmed the other codes. See the issue `e05-hmda-lar-file.md`.

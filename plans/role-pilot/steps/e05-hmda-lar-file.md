@@ -65,4 +65,32 @@ This step is useful and not necessary (decision D-8).
 
 ## Resume notes
 
-(none)
+2026-12-08: **Blocked on one file outside `touches`.** The work of the step is complete and committed. One test fails.
+
+Failed check: `tests/api/test_openapi.py::test_each_query_value_that_an_operation_reads_is_in_the_document`.
+
+Cause: the step demands the query `draft=true` on `hmda.lar_file`. Each query value that an operation reads must have a row in `QUERY` of `src/los/api/openapi.py` (memory `api-documents-stay-current`). That file is not in `touches`.
+
+Necessary decision (orchestrator): add `src/los/api/openapi.py` to `touches`. First check that no step that runs in parallel changes that file. Then add this row to `QUERY`:
+
+```python
+    "hmda.lar_file": [("draft", False, "`true` makes a draft file when a quarter of the year is not locked.")],
+```
+
+Then run the gate again. No other change is expected. Do not remove this worktree and branch without a copy of the commit.
+
+Results on 2026-12-08, with no change to `openapi.py`:
+
+- `check_ste.py`, `check_issues.py`, `check_api_parity.py`, `trace.py coverage --strict`, `trace.py reqs --strict`: pass.
+- `python3 test-cases/run.py`: 23 of 23 cases pass.
+- `python3 scripts/dev.py check`: lint passes. 3055 tests pass and 1 test fails (the test above). This run holds `tests/reports`, `tests/api` and `tests/web`.
+
+Decisions that later steps need:
+
+- Operations: `hmda.lar_file` (`GET /reports/hmda-file/{year}`) and `hmda.quarters` (`GET /reports/hmda-quarters`), for `compliance` and `examiner`.
+- The page `/reports/hmda` has no field to type a quarter. It lists the four quarters of each year that has rows. A year with no row is not on the page. The address `/reports/hmda?quarter=2027Q1` still works.
+- The screen says "register data file", not "register file" as the step text says. The check of terms does not allow "file" alone. To use "register file", the owner of `data/reference/terms.csv` must add the exception `+register file`.
+- On the screen, a deferred field links to its requirement and does not show the text of `deferred.csv`. That text and two field names of the guide have words that the check of terms does not allow. The operation gives the text of `deferred.csv` and the names of the guide.
+- The gap list also holds fields that `deferred.csv` does not list, with a reason of the product.
+- Each view of `/reports/hmda` and each download by a Compliance Specialist can add reads to the access log.
+- `c14-reports-hmda-codes.md` stays `deferred`: the code mapping is not complete. The new issue `e05-hmda-lar-file.md` is `open`.

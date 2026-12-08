@@ -3,7 +3,7 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
 <h1>HMDA register {{ quarter }}</h1>
-<p><a href="/reports/hmda">Choose another quarter</a>{% if readable %} · Status: <strong>{{ "Locked" if locked else "Open" }}</strong>{% endif %}</p>
+<p><a href="/reports/hmda">Choose another quarter, or download the register data file</a>{% if readable %} · Status: <strong>{{ "Locked" if locked else "Open" }}</strong>{% endif %}</p>
 {% if readable %}
 <h2>Rows</h2>
 <div class="table-wrap">

@@ -29,6 +29,35 @@ For two regimes, the lender sends a report that comes from origination data.
 
 The register is built in part. The product does not send it to a receiver. The section "What the product does not make" gives the other limits.
 
+### The register file and its gaps
+
+The product makes the register of one year as a text file. A Compliance Specialist or an Examiner downloads it from the page `/reports/hmda`. A program uses the operation `hmda.lar_file`.
+
+**A file with gaps cannot be filed.** The file of this product has gaps. The screen calls it the "register data file".
+
+The layout comes from the Filing Instructions Guide for data of 2027 (Version 1.0, November 2026).
+
+- The first line is the transmittal sheet. It has 15 fields.
+- Each next line is one register row of the four quarters. It has 110 fields.
+- The character `|` separates the fields.
+
+The product makes the file only when the four quarters of the year are locked. A draft is possible before that. The name of a draft has the word DRAFT. Only a Compliance Specialist can make a draft of an open quarter that has rows.
+
+The product invents no value. A field with no value stays empty. The page and the operation give the list of gaps, with the field number, the name and the reason. For a deferred field, the page links to the requirement, which gives the reason. A field is a gap when it is empty in one line or more. These are the main causes.
+
+| Cause | Examples |
+| --- | --- |
+| The list `docs/spec/deferred.csv` defers the field. | Loan type, HOEPA status, cost fields |
+| The register does not keep the field. | Property address, credit score, reasons for denial, loan term |
+| The product has no code list for the value. | Ethnicity and race |
+| The guide has no code that is equal to the value. | Loan purpose "refinancing"; sex "not provided" |
+| The register does not say enough. | Two or more applicants; rate spread of a loan that is not higher-priced |
+| The role of the user does not read monitoring information. | Sex and age in the file of an Examiner |
+
+The codes are in `data/reference/hmda_fig_codes.csv`. No compliance officer confirmed them. When a Compliance Specialist makes the file, the access log records each read of monitoring information.
+
+The product does not run the edit checks of the guide.
+
 ### Young, beginning and small farmers
 
 The report counts the loans of a period and adds their amounts. It does this for young, beginning and small farmers (requirement 104). It reads the values that the product stored when it booked each loan. A later change of a fact does not change the history (requirement 103). The report lists each loan that has no stored value.
@@ -106,7 +135,7 @@ The list `docs/spec/deferred.csv` holds these HMDA fields, which the product doe
 | 119 | Cost fields that come from the disclosures |
 | 120 | Full exclusion tests. The product builds them in part. |
 
-The register also keeps the internal codes of the product. It does not give the number codes of the HMDA Filing Instructions Guide. A compliance officer must supply and confirm these codes before a real report.
+The register also keeps the internal codes of the product. The register file gives the codes of the HMDA Filing Instructions Guide for some fields only. A compliance officer must supply the other codes and confirm all codes before a real report.
 
 ### Regimes that the specification set aside
 

@@ -13,12 +13,15 @@ without it gets `RestrictedError`, and the attempt is logged.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 from typing import Any
 
 from los import monitoring
@@ -55,6 +58,28 @@ REQUIRED_FIELDS = (
     "census_tract",
     "income_thousands",
 )
+
+# The register file (the layout of the filing guide).
+FIG_CODES_FILE = "hmda_fig_codes.csv"
+DEFERRED_FILE = Path(__file__).resolve().parents[3] / "docs" / "spec" / "deferred.csv"
+FILE_SEPARATOR = "|"
+YEAR_PATTERN = re.compile(r"[0-9]{4}")
+TRACT_PATTERN = re.compile(r"[0-9]{11}")
+MONITORING_SOURCES = frozenset(
+    {"ethnicity", "race", "sex", "age"}
+    | {f"observed_{name}" for name in ("ethnicity", "race", "sex")}
+    | {f"co_{name}" for name in ("ethnicity", "race", "sex", "age")}
+    | {f"co_observed_{name}" for name in ("ethnicity", "race", "sex")}
+)
+# Why a field of the file is empty.
+NOT_KEPT = "The register does not keep this field."
+NOT_RECORDED = "One register row or more has no value for this field."
+NO_GUIDE_CODE = "The filing guide has no code that is equal to the value of the register."
+NO_CATEGORY_CODES = "The product records ethnicity and race with no code list. The institution must supply the codes."
+PARTY_ORDER = "A register row does not say which party is the applicant and which is the co-applicant."
+HPML_ONLY = "The register keeps the rate spread only for a higher-priced mortgage loan."
+BAD_TRACT = "The census tract of a register row does not have 11 digits."
+WITHHELD = "Your role does not read the monitoring information."
 
 
 # -- ULI ------------------------------------------------------------------------------------------
@@ -367,6 +392,245 @@ def _store_quarter(rt: Runtime, quarter: str, rows: list[tuple[dict, list[str]]]
                 ),
             )
     return [row for row, _ in rows]
+
+
+# -- the quarters ---------------------------------------------------------------------------------
+
+
+def year_quarters(year: str) -> list[str]:
+    """The four quarters of a year such as `2027`."""
+    if not YEAR_PATTERN.fullmatch(year or ""):
+        raise FactError(f"'{year}' is not a year. Use the form 2027.")
+    return [f"{year}Q{number}" for number in range(1, 5)]
+
+
+def _stored_rows(rt: Runtime, quarter: str) -> list[dict[str, Any]]:
+    found = rt.conn.execute(
+        'SELECT "row" FROM hmda_register_row WHERE quarter = ? ORDER BY credit_request_id', (quarter,)
+    ).fetchall()
+    return [json.loads(item["row"]) for item in found]
+
+
+def quarters_with_rows(rt: Runtime) -> list[dict[str, Any]]:
+    """The four quarters of each year that has a register row: `{"year", "quarter", "locked", "row_count"}`.
+
+    A locked quarter counts its stored rows. An open quarter counts its reportable final actions. This reads no
+    monitoring information.
+    """
+    years = {row["quarter"][:4] for row in rt.conn.execute("SELECT quarter FROM hmda_register_row").fetchall()}
+    for app in rt.conn.execute("SELECT id FROM application").fetchall():
+        taken_on = fact_value(rt, "application", app["id"], "action_taken_date")
+        if isinstance(taken_on, date):
+            years.add(f"{taken_on.year:04d}")
+    found = []
+    for year in sorted(years):
+        items = []
+        for quarter in year_quarters(year):
+            locked = is_locked(rt, quarter)
+            count = len(_stored_rows(rt, quarter) if locked else final_actions(rt, quarter))
+            items.append({"year": year, "quarter": quarter, "locked": locked, "row_count": count})
+        if any(item["row_count"] for item in items):
+            found += items
+    return found
+
+
+# -- the file -------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FileField:
+    """One field of the file, from `hmda_fig_codes.csv`.
+
+    `source` names the value that the product holds for the field. It is empty when the product holds none.
+    `codes` gives the code of the filing guide for each internal code. An empty code means that the guide has no
+    equal code. The key "" holds the code of a field with a fixed value.
+    """
+
+    number: int
+    name: str
+    requirement: str
+    source: str
+    codes: dict[str, str]
+
+
+def load_layout(reference_dir: str | Path) -> dict[int, list[FileField]]:
+    """The fields of record 1 (transmittal sheet) and record 2 (register), each in the order of the guide."""
+    found: dict[int, dict[int, FileField]] = {1: {}, 2: {}}
+    with (Path(reference_dir) / FIG_CODES_FILE).open(encoding="utf-8", newline="") as handle:
+        for line in csv.DictReader(handle):
+            number = int(line["field_number"])
+            item = found[int(line["record"])].setdefault(
+                number, FileField(number, line["field_name"], line["requirement"], line["register_value"], {})
+            )
+            if line["internal_code"] or line["fig_code"]:
+                item.codes[line["internal_code"]] = line["fig_code"]
+    return {record: [fields[number] for number in sorted(fields)] for record, fields in found.items()}
+
+
+def deferred_reasons(path: Path | None = None) -> dict[str, str]:
+    """The reason of each deferred requirement, from `docs/spec/deferred.csv`."""
+    with (path or DEFERRED_FILE).open(encoding="utf-8", newline="") as handle:
+        return {line["id"]: line["reason"] for line in csv.DictReader(handle)}
+
+
+def _day(value: Any) -> str:
+    return str(value).replace("-", "") if value else ""
+
+
+def _coded(item: FileField, value: Any) -> tuple[str, str]:
+    """The code of the guide for an internal value, or the reason why the field stays empty."""
+    if value is None or value == "":
+        return "", NOT_RECORDED
+    key = str(value).lower() if isinstance(value, bool) else str(value)
+    code = item.codes.get(key, "")
+    return (code, "") if code else ("", NO_GUIDE_CODE)
+
+
+def _monitoring_value(item: FileField, row: dict[str, Any], withheld: bool) -> tuple[str, str]:
+    if withheld:
+        return "", WITHHELD
+    if item.source in ("ethnicity", "race"):
+        return "", NO_CATEGORY_CODES
+    parties = list((row.get("monitoring") or {}).values())
+    if not parties:
+        return "", NOT_RECORDED
+    # The row does not keep the role of each party. With two or more, the file does not guess the applicant.
+    if len(parties) > 1:
+        return "", PARTY_ORDER
+    if item.source.startswith("co_"):
+        return item.codes["no_co_applicant"], ""
+    values = parties[0]
+    if item.source.startswith("observed_"):
+        observed = values.get("collected_by_observation_or_surname")
+        flag = observed.get(item.source.removeprefix("observed_")) if isinstance(observed, dict) else None
+        return _coded(item, flag if isinstance(flag, bool) else None)
+    value = values.get(item.source)
+    if item.codes:
+        return _coded(item, value)
+    return ("", NOT_RECORDED) if value is None else (str(value), "")
+
+
+def _line_value(item: FileField, row: dict[str, Any], lei: str, withheld: bool) -> tuple[str, str]:
+    """`(text, reason)` of one field of one register line. `reason` says why the text is empty."""
+    source = item.source
+    if not source:
+        return "", NOT_KEPT
+    if source == "record":
+        return item.codes[""], ""
+    if source in MONITORING_SOURCES:
+        return _monitoring_value(item, row, withheld)
+    if source == "lei":
+        uli_value = str(row.get("uli") or "")
+        text = uli_value[:20] if check_uli(uli_value) else lei
+    elif source in ("application_date", "action_date"):
+        text = _day(row.get(source))
+    elif source == "rate_spread":
+        if row.get("hpml") is False:
+            return "", HPML_ONLY
+        text = str(row.get(source) or "")
+    elif source == "census_tract":
+        text = str(row.get(source) or "")
+        if text and not TRACT_PATTERN.fullmatch(text):
+            return "", BAD_TRACT
+    elif source == "lien_status":
+        lien = row.get(source)
+        # Each position after the first one is a subordinate lien.
+        return _coded(item, min(lien, 2) if isinstance(lien, int) else None)
+    elif item.codes:
+        return _coded(item, row.get(source))
+    else:
+        text = str(row.get(source) if row.get(source) is not None else "")
+    return (text, "") if text else ("", NOT_RECORDED)
+
+
+def _clean(text: str) -> str:
+    """No value can add a field or a line."""
+    return re.sub(r"[|\r\n]+", " ", text)
+
+
+@implements("080")
+def lar_text(rt: Runtime, year: str, rows: list[dict[str, Any]], *, withheld: bool) -> tuple[str, list[dict]]:
+    """The file of one year and its gap list.
+
+    The first line is the transmittal sheet. Then comes one line for each register row. A field with no value stays
+    empty: the product invents nothing. The gap list has each field that is empty in one line or more.
+    `withheld` means that the rows carry no monitoring information, because of the role of the user.
+    """
+    layout = load_layout(rt.reference_dir)
+    deferred = deferred_reasons()
+    found = rt.params.get("hmda_lei", rt.clock.today())
+    lei = str(found[0]).strip().upper() if found else ""
+    lei = lei if LEI_PATTERN.match(lei) else ""
+    gaps: dict[tuple[int, int], dict[str, Any]] = {}
+
+    def keep(record: int, item: FileField, value: tuple[str, str]) -> str:
+        text, reason = value
+        if not text and (record, item.number) not in gaps:
+            gaps[(record, item.number)] = {
+                "record": record,
+                "field_number": item.number,
+                "name": item.name,
+                "requirement": item.requirement,
+                "deferred": item.requirement in deferred,
+                "reason": deferred.get(item.requirement, reason),
+            }
+        return _clean(text)
+
+    sheet = {"year": year, "entries": str(len(rows)), "lei": lei}
+
+    def sheet_value(item: FileField) -> tuple[str, str]:
+        if not item.source:
+            return "", NOT_KEPT
+        text = item.codes.get("") or sheet.get(item.source, "")
+        return (text, "") if text else ("", NOT_RECORDED)
+
+    lines = [[keep(1, item, sheet_value(item)) for item in layout[1]]]
+    # A field that the product does not hold is a gap also in a year with no row.
+    for item in layout[2]:
+        if not item.source:
+            keep(2, item, ("", NOT_KEPT))
+    lines += [[keep(2, item, _line_value(item, row, lei, withheld)) for item in layout[2]] for row in rows]
+    text = "".join(FILE_SEPARATOR.join(line) + "\n" for line in lines)
+    return text, [gaps[key] for key in sorted(gaps)]
+
+
+@implements("080", "127")
+def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draft: bool = False) -> dict[str, Any]:
+    """The register file of a year: `{"year", "draft", "file_name", "content", "line_count", "gaps"}`.
+
+    A locked quarter gives its stored rows. `WorkflowError` for a quarter that is not locked, unless `draft` is true:
+    then that quarter gives a preview, which only the role compliance can make. A user without that role gets no
+    monitoring value. A user with the role leaves one line on the access log for each party of a stored row.
+    """
+    roles = tuple(user_roles)
+    quarters = year_quarters(year)
+    open_quarters = [quarter for quarter in quarters if not is_locked(rt, quarter)]
+    if open_quarters and not draft:
+        raise WorkflowError(
+            f"These quarters are not locked: {', '.join(open_quarters)}. Lock them, or ask for a draft file."
+        )
+    allowed = monitoring.READ_ROLE in roles
+    rows: list[dict[str, Any]] = []
+    for quarter in quarters:
+        if quarter in open_quarters:
+            rows += [row for row, _ in preview_quarter(rt, quarter, by=by, user_roles=roles)]
+            continue
+        for row in _stored_rows(rt, quarter):
+            if not allowed:
+                row.pop("monitoring", None)
+            for party_id in row.get("monitoring") or {}:
+                # The values come from the stored row. This call writes the read to the access log.
+                monitoring.read(rt, row["application_id"], party_id, by=by, user_roles=roles)
+            rows.append(row)
+    content, gaps = lar_text(rt, year, rows, withheld=not allowed)
+    return {
+        "year": year,
+        "draft": draft,
+        "file_name": f"hmda-lar-{year}{'-DRAFT' if draft else ''}.txt",
+        "content": content,
+        "line_count": len(rows) + 1,
+        "gaps": gaps,
+    }
 
 
 def document_exclusion(rt: Runtime, credit_request_id: str, reason: str, *, by: str) -> None:
