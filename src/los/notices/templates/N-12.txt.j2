@@ -1,0 +1,34 @@
+{# version: 1 #}
+RISK-BASED PRICING NOTICE
+
+From: {{ creditor_name }}
+
+YOUR CREDIT REPORT AND THE TERMS OF YOUR LOAN
+A credit report (consumer report) includes information about your credit history. This includes the accounts that you have, how you pay them, how much you owe and who asked for your report.
+The terms that we offer you, such as the annual percentage rate, have been set based on information from a consumer report.
+The terms that we offer you may be less favorable than the terms offered to consumers with better credit histories.
+
+CHECK YOUR CREDIT REPORT
+We encourage you to verify the accuracy of the information in your consumer report. You have the right to dispute any inaccurate information in the report.
+Federal law gives you the right to get a copy of your consumer report without charge from each consumer reporting agency named below. You must ask within {{ free_report_days }} days after you receive this notice.
+To get your report, call or write to the agency:
+{% for agency in agencies %}
+- {{ agency.name }}, {{ agency.address }}, telephone {{ agency.phone }}
+{% endfor %}
+For more information about consumer reports, go to the Web site of the Consumer Financial Protection Bureau: www.consumerfinance.gov/learnmore
+
+YOUR CREDIT SCORE
+A credit score is a number that takes into account information in a consumer report. Your credit score was used to set the terms of credit that we offer you. A credit score can change over time to reflect changes in your credit history.
+{% for score in scores %}
+Credit score of: {{ score.person }}
+Credit score: {{ score.score }}
+  Range of possible scores: {{ score.range_low }} to {{ score.range_high }}
+  Date of the score: {{ score.score_date }}
+  Provided by: {{ score.source }}
+  Key factors that adversely affected the score:
+{% for factor in score.key_factors %}
+  - {{ factor }}
+{% endfor %}
+{% endfor %}
+
+Summary for the demonstration. This is not the model form of Appendix H.

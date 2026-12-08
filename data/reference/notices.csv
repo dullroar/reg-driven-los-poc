@@ -11,3 +11,5 @@ N-08-CD,Closing Disclosure (summary sheet),N-08-CD.txt.j2,12 CFR 1026.38,notice_
 N-09,Committee decision,N-09.txt.j2,12 CFR 617.7310(e),notice_sent:N-09,notice_received:N-09,credit_review_file
 N-10,Monitoring information request,N-10.txt.j2,"12 CFR 1002.13(b), (c)",notice_sent:N-10,notice_received:N-10,ecoa_notice
 N-11,Territory notice to other FCS institutions,N-11.txt.j2,12 CFR 614.4070(b),notice_sent:N-11,notice_received:N-11,fca_disclosure
+N-12,Risk-based pricing notice,N-12.txt.j2,"12 CFR 1022.72(a), 1022.73",risk_based_pricing_notice_sent,notice_received:N-12,ecoa_notice
+N-13,Credit score disclosure,N-13.txt.j2,12 CFR 1022.74(d),risk_based_pricing_notice_sent,notice_received:N-13,ecoa_notice

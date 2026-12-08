@@ -1,0 +1,45 @@
+{# version: 1 #}
+YOUR CREDIT SCORE AND THE PRICE YOU PAY FOR CREDIT
+
+From: {{ creditor_name }}
+
+ABOUT CREDIT REPORTS AND CREDIT SCORES
+A credit report (consumer report) is a record of your credit history. It includes information about whether you pay your obligations on time and how much you owe to creditors.
+A credit score is a number that takes into account information in a consumer report. A credit score can change over time to reflect changes in your credit history.
+Your credit score can affect whether you can obtain credit and what the cost of that credit will be.
+
+YOUR CREDIT SCORE
+Credit score of: {{ score.person }}
+Credit score: {{ score.score }}
+  Range of possible scores: {{ score.range_low }} to {{ score.range_high }}
+  Date of the score: {{ score.score_date }}
+  Provided by: {{ score.source }}
+  Key factors that adversely affected the score:
+{% for factor in score.key_factors %}
+  - {{ factor }}
+{% endfor %}
+
+NOTICE TO THE HOME LOAN APPLICANT
+In connection with your application for a home loan, we must give you the score that a consumer reporting agency gave to us, and the key factors that affected it.
+The credit score is a computer summary, made at the time of the request, of information that the agency has on file about you. The agency did not make the decision on your loan and cannot tell you why a decision was made.
+If you have questions about your score or the information used to make it, contact the agency:
+- {{ agency.name }}, {{ agency.address }}, telephone {{ agency.phone }}
+If you have questions about the terms of the loan, contact us.
+
+HOW YOUR SCORE COMPARES
+Share of consumers with a score in each range, for the same scoring model. The shares are invented for the demonstration.
+{% for bar in bars %}
+{{ bar.low }} to {{ bar.high }}: {{ bar.share }}% | {{ bar.bar }}{% if bar.yours %}  <- your score is in this range{% endif %}
+
+{% endfor %}
+
+CHECK YOUR CREDIT REPORT
+We encourage you to verify the accuracy of the information in your consumer report. You have the right to dispute any inaccurate information in the report.
+Federal law gives you the right to obtain copies of your consumer reports directly from the consumer reporting agencies. This includes a free report from each of the nationwide consumer reporting agencies once during any 12-month period.
+To get your free annual consumer reports, contact the centralized source:
+- Web site: www.AnnualCreditReport.com
+- Telephone: 1-877-322-8228
+- Mail: Annual Credit Report Request Service, P.O. Box 105281, Atlanta, GA 30348-5281
+For more information about consumer reports, go to the Web site of the Consumer Financial Protection Bureau: www.consumerfinance.gov/learnmore
+
+Summary for the demonstration. This is not the model form of Appendix H.

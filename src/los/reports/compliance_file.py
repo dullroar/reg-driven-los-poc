@@ -39,6 +39,8 @@ NOTICE_REGIMES = {
     "N-09": ("fca_borrower_rights",),
     "N-10": ("ecoa", "hmda"),
     "N-11": ("territory",),
+    "N-12": ("fcra",),
+    "N-13": ("fcra",),
 }
 MAIN_EVENTS = (
     ("EV-01", "Application received"),

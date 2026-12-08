@@ -8,6 +8,8 @@ import pytest
 
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
 from los.deadlines.conditions import condition_state
+from los.notices import content
+from los.notices.send import send_notice
 from los.workflow import closing  # noqa: F401  (registers G-05 to G-07)
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, check
@@ -76,6 +78,7 @@ def grt(rt, request):
     _determine(rt, "AR-09", REQUEST, "not_required")
     _determine(rt, "AR-12", APP, "in_territory")
     _determine(rt, "AR-16", LINK, "no_structure")
+    _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
     _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
     record_event(rt, APP, "determinations_changed", by="setup")
     record_event(rt, APP, "notice_sent:N-05", by="setup")
@@ -126,6 +129,58 @@ def test_g05_requires_territory_evidence_when_outside_territory(grt):
     assert _codes(_g05(grt)) == ["DL-33_NOT_MET"]
     record_event(grt, APP, "territory_requirement_met", by="setup")
     assert _g05(grt).passed
+
+
+def _consumer_home_loan_with_a_used_score(rt):
+    """The pricing used a score, and AR-18 gives the credit score disclosure exception."""
+    _row(rt, "pricing_terms", "PT1", credit_request_id=REQUEST)
+    _row(rt, "credit_report", "RPT1", party_id="P1")
+    _row(rt, "credit_score", "SC1", credit_report_id="RPT1")
+    _fact(rt, "party", "P1", "legal_name", "Pat Sample")
+    _fact(rt, "pricing_terms", "PT1", "used_credit_report_id", "RPT1")
+    _fact(rt, "pricing_terms", "PT1", "used_credit_score_id", "SC1")
+    for attribute, value in (
+        ("cra_name", "Sample Bureau"),
+        ("cra_address", "1 Example Way"),
+        ("cra_phone", "555-0100"),
+    ):
+        _fact(rt, "credit_report", "RPT1", attribute, value)
+    for attribute, value in (
+        ("score", 700),
+        ("range_low", 300),
+        ("range_high", 850),
+        ("score_date", date(2027, 2, 1)),
+        ("key_factors", ["A short credit history"]),
+    ):
+        _fact(rt, "credit_score", "SC1", attribute, value)
+    _determine(rt, "AR-18", REQUEST, "score_disclosure_exception", credit_report_ids=["RPT1"])
+    record_event(rt, APP, "determinations_changed", by="setup")
+
+
+@pytest.mark.spec("G-05", "DL-30")
+def test_g05_waits_for_the_credit_score_disclosure(grt):
+    _consumer_home_loan_with_a_used_score(grt)
+    record_event(grt, APP, "EV-11", by="setup", payload={"decision": "approve"})
+    assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
+    data = content.n13_data(grt, APP)
+    send_notice(grt, APP, "N-13", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "DL-30")
+def test_g05_does_not_count_a_disclosure_before_the_approval_was_communicated(grt):
+    _consumer_home_loan_with_a_used_score(grt)
+    data = content.n13_data(grt, APP)
+    send_notice(grt, APP, "N-13", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    record_event(grt, APP, "EV-11", by="setup", payload={"decision": "approve"})
+    assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
+
+
+@pytest.mark.spec("G-05", "DL-30")
+def test_g05_waits_for_the_risk_based_pricing_notice(grt):
+    _determine(grt, "AR-18", REQUEST, "notice_required")
+    record_event(grt, APP, "determinations_changed", by="setup")
+    assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
 
 
 @pytest.mark.spec("G-05", "DL-34")

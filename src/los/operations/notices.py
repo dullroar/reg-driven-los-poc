@@ -19,7 +19,7 @@ from los.deadlines.engine import deadlines_of, load_rules
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
-from los.notices.send import check_applies, load_notices, territory_recipients
+from los.notices.send import APPLICABILITY_ROWS, check_applies, load_notices, territory_recipients
 from los.notices.send import record_receipt as record_communication_receipt
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.rules.determinations import current, effective_outcome
@@ -80,7 +80,13 @@ NOTICES: dict[str, NoticeKind] = {
     "N-08-CD": NoticeKind(content.n08_cd_data, disclosures.send_closing_disclosure, ("EV-14",)),
     "N-10": NoticeKind(content.n10_data, disclosures.request_monitoring_information, ("notice_sent:N-10",)),
     "N-11": NoticeKind(content.n11_data, disclosures.send_territory_notice, ("notice_sent:N-11",)),
+    "N-12": NoticeKind(
+        content.n12_data, disclosures.send_risk_based_pricing_notice, ("risk_based_pricing_notice_sent",)
+    ),
+    "N-13": NoticeKind(content.n13_data, disclosures.send_credit_score_disclosure, ("risk_based_pricing_notice_sent",)),
 }
+# The notices that print the credit score of one person. Only that person gets them.
+SCORE_NOTICES = ("N-12", "N-13")
 
 
 def _application(call: Call) -> str:
@@ -146,6 +152,9 @@ def applicable_notices(call: Call) -> dict:
         for rule in rules:
             if rule.stops_on not in kind.stops:
                 continue
+            # N-12 and N-13 stop on one event. Each one meets only its own row.
+            if notice_id in SCORE_NOTICES and rule.spec_id != APPLICABILITY_ROWS[notice_id]:
+                continue
             base = rule.spec_id.split(" ")[0]
             if rule.method == "condition" or base in PREDICATES:
                 if condition_state(rt, application_id, base) == "open":
@@ -205,6 +214,9 @@ def preview_notice(call: Call) -> dict:
 def send_notice(call: Call) -> dict:
     """Result: `{"ok": true, "notice_id", "communication_ids"}`: the original first, then the copies (N-R2).
     Select an identified territory institution for N-11. All identified institutions receive it.
+    For N-12 and N-13, select the person whose credit score the notice prints. No other party gets a copy.
+    N-13 refuses the method `oral` (403 `control`). N-12 and N-13 give 409 `workflow` when AR-18 rules the notice
+    out, 403 `control` when AR-18 is not decided, and 422 `invalid_fact` when the pricing names no credit report.
     Select the designated recipient for other notices. `valuation_id` is allowed for N-03
     only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
     consent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does
@@ -217,6 +229,14 @@ def send_notice(call: Call) -> dict:
     if notice_id == "N-11":
         if body["recipient_party_id"] not in territory_recipients(call.rt, application_id):
             raise BadRequest("Select an FCS institution identified for this territory notice.")
+    elif notice_id in SCORE_NOTICES:
+        check_applies(call.rt, application_id, notice_id)
+        person = content.score_notice_recipient(call.rt, application_id, notice_id)
+        if body["recipient_party_id"] != person:
+            raise BadRequest(
+                "Select the person whose credit score the notice prints.",
+                {"recipient_party_id": "not the person of the credit score"},
+            )
     else:
         designated = disclosures.recipients_of(call.rt, application_id)[0]
         if body["recipient_party_id"] != designated:

@@ -141,6 +141,83 @@ def record_closing_disclosure_receipt(
     return record_receipt_of_notice(rt, application_id, "N-08-CD", received_at, by=by, basis=basis)
 
 
+# -- Fair Credit Reporting Act: the notices of AR-18 --------------------------------------------------
+
+
+def _send_score_notice(
+    rt: Runtime,
+    application_id: str,
+    notice_id: str,
+    data: dict,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None,
+    sent_at: datetime | None,
+) -> list[str]:
+    """Send to the person whose score the notice prints, with no copy. The send records the DL-30 event."""
+    return send_notice(
+        rt,
+        application_id,
+        notice_id,
+        recipient_party_ids=[content.score_notice_recipient(rt, application_id, notice_id, credit_request_id)],
+        method=method,
+        by=by,
+        data=data,
+        sent_at=sent_at,
+    )
+
+
+@implements("AR-18", "DL-30")
+def send_risk_based_pricing_notice(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send N-12. 12 CFR 1022.73(b)(1) allows an oral, written or electronic notice."""
+    data = content.n12_data(rt, application_id, credit_request_id)
+    return _send_score_notice(
+        rt,
+        application_id,
+        "N-12",
+        data,
+        by=by,
+        method=method,
+        credit_request_id=credit_request_id,
+        sent_at=sent_at,
+    )
+
+
+@implements("AR-18", "DL-30")
+def send_credit_score_disclosure(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None = None,
+    sent_at: datetime | None = None,
+) -> list[str]:
+    """Send N-13. The disclosure is written: an oral delivery stops (12 CFR 1022.74(d)(2))."""
+    if method == "oral":
+        raise ControlError("The credit score disclosure requires written delivery.", spec_ids=("DL-30",))
+    data = content.n13_data(rt, application_id, credit_request_id)
+    return _send_score_notice(
+        rt,
+        application_id,
+        "N-13",
+        data,
+        by=by,
+        method=method,
+        credit_request_id=credit_request_id,
+        sent_at=sent_at,
+    )
+
+
 # -- appraisals -------------------------------------------------------------------------------------
 
 
