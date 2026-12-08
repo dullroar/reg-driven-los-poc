@@ -1,6 +1,6 @@
 ---
 id: k01-walk-findings
-status: pending
+status: done
 depends_on: [j01-aid-loan-officer, j02-aid-customer-service-rep, j03-aid-credit-analyst, j04-aid-appraiser, j05-aid-compliance-specialist, j06-aid-examiner, j07-aid-other-roles, h02-feedback, h04-container, e05-hmda-lar-file]
 touches:
   - src/los
@@ -16,9 +16,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py docs/job-aids && python3 scripts/check_terms.py docs/job-aids && ! grep -rl "Known problem:" docs/job-aids --include=*.md && python3 scripts/check_api_parity.py && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T16:40:56Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Repair the defects that the job aid walks found, and complete the job aids
 
