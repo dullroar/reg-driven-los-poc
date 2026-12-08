@@ -1,5 +1,7 @@
 """Links that the job aid walks did not find."""
 
+import re
+
 import pytest
 
 from .conftest import sign_in
@@ -45,6 +47,17 @@ def test_the_analyst_records_an_underwriting_standard_on_the_decision_screen(cli
     done = client.post(f"{app}/underwriting/standards", data=data)
     assert done.status_code == 303, done.text
     assert f'action="{app}/underwriting/exceptions"' in client.get(f"{app}/decision").text
+
+
+def test_the_officer_reaches_the_lien_record_and_the_insurance_form(client):
+    sign_in(client, "u-officer")
+    page = client.get(APP).text
+    lien = re.search(r'href="(/e/collateral_link/[^"]+)"', page)
+    assert lien, "no link to the record of the lien"
+    assert "Edit the facts" in client.get(lien.group(1)).text
+    insurance = re.search(rf'href="({APP}/add/collateral/[^"]+/insurance_policy)"', page)
+    assert insurance, "no link to the insurance form"
+    assert 'name="v_coverage_type"' in client.get(insurance.group(1)).text
 
 
 def test_the_representative_records_the_notice_recipient(client):

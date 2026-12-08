@@ -50,7 +50,8 @@ State: **repaired** = the product or the data is repaired and the walk passes.
 | No act to refuse an override | CS 3 | medium | issue `k01-walk-findings-override-refusal` |
 | The choice of a valuation counts as the order of the valuation | CA 2 | high | issue `k01-walk-findings-valuation-order-duty` |
 | No screen shows the text of the regulation | EX F7 | medium | issue `k01-walk-findings-regulation-text` |
-| The demonstration cannot go from approval to booking or to funding | OR F-2 | high | open (demonstration data) |
+| The demonstration cannot go from approval to booking or to funding | OR F-2 | high | repaired (the walk completes `A-2027-0015`; no change of data) |
+| No link to the record of the lien and no form for an insurance policy, so the release gate stays closed | OR F-2 | high | repaired |
 | The override reports do not name the application | CS 11 | low | open |
 | A denied application shows open closing notices | EX F5 | medium | open (check the rule) |
 | A legal deadline is "Met" after its date (DL-14) | EX F8 | medium | open (check the rule) |

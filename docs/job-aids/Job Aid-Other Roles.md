@@ -90,7 +90,7 @@ A [Loan Officer](Job%20Aid-Loan%20Officer.md) or a
 
 Result: the status is "Closing preparation".
 
-## Close a loan and book it
+## Close a loan
 
 Do this task when an application has the status "Closing preparation".
 The user is the Closer, Corin Cedar.
@@ -119,25 +119,29 @@ Now try to consummate.
 8. Click **Consummate the loans**.
 
 Result: the page shows "The gate does not permit this act now." and one line for each open point.
-When the gate passes, the same button consummates the loans.
 
 ![A gate stops the consummation](images/other-roles/08-consummation-stopped.png)
 
-Last, read the booking page.
-
 9. Click **Booking**.
 10. Read the text. It says that a Closer must consummate the loans first.
-11. Click **Applications**.
-12. Click **A-2027-0014**.
-13. Click **Booking**.
 
-Result: the page shows a booked loan, with the executed terms, the booked terms and the link **Origination snapshot**.
+Last, consummate a loan that has one open point. The Loan Officer, Oscar Orchard, records the condition first.
 
-![The booking page of a booked loan](images/other-roles/09-booking.png)
+11. Click **Start as Oscar Orchard** on the start page.
+12. Click **Applications**.
+13. Click **A-2027-0015**.
+14. Select **The flood hazard determination on the standard form is complete** in **Condition that is met**.
+15. Enter "The property is not in a special flood hazard area." in **Evidence of the condition**.
+16. Click **Record the condition**.
+17. Click **Start as Corin Cedar** on the start page.
+18. Click **Applications**.
+19. Click **A-2027-0015**.
+20. Click **Closing**.
+21. Click **Consummate the loans**.
 
-To book a loan with the status "Funded", compare the booked terms. Then enter the classification and click **Book the loan**.
+Result: the page shows "The loans were consummated."
 
-Known problem: no demonstration application can pass the check before closing, so you cannot consummate or book.
+![The closing page after the consummation](images/other-roles/09-consummated.png)
 
 ## Authorize a disbursement
 
@@ -153,21 +157,19 @@ Result: the page says that a disbursement needs the status "Consummated" or "Fun
 
 ![No disbursement before consummation](images/other-roles/10-authorize-stopped.png)
 
-Next, read a disbursement that is complete.
+Next, authorize the disbursement of the loan that you consummated in the task above.
 
 5. Click **Applications**.
-6. Click **A-2027-0014**.
+6. Click **A-2027-0015**.
 7. Click **Disbursement**.
-8. Read the amount, the payee, the payee verification and "Authorized by".
+8. Enter `204000.00` in **Amount**.
+9. Enter "Three Rivers Title Co. (fictional)" in **Payee**.
+10. Enter "Call back to a known number" in **Payee verification**.
+11. Click **Authorize**.
 
-Result: the page shows a released disbursement that Fiona Fairbanks authorized.
+Result: the page shows the disbursement and "Authorized by" with your name.
 
-![The disbursements page of the Funding Authorizer](images/other-roles/11-disbursement-authorizer.png)
-
-For a loan with the status "Consummated", you authorize on the same page.
-Select the **Loan**. Enter the **Amount**, the **Payee** and the **Payee verification**. Then click **Authorize**.
-
-Known problem: the demonstration has no loan that waits for a disbursement.
+![An authorized disbursement](images/other-roles/11-disbursement-authorizer.png)
 
 ## Release a disbursement
 
@@ -176,19 +178,71 @@ The user is the Funding Releaser, Felix Fenwick.
 
 1. Click **Start as Felix Fenwick** on the start page.
 2. Click **Applications**.
-3. Click **A-2027-0014**.
+3. Click **A-2027-0015**.
 4. Click **Disbursement**.
-5. Read the first text of the page.
-6. Compare "Authorized by" with "Released by".
+5. Read the part "Gate before the release".
 
-Result: two different users did the two acts. One user cannot authorize and release the same disbursement (G-06).
-The page also says that only a Funding Authorizer can authorize a disbursement.
+Result: two points are open. The lien position is not confirmed, and there is no hazard insurance.
+One user cannot authorize and release the same disbursement (G-06).
 
-![The disbursements page of the Funding Releaser](images/other-roles/12-disbursement-releaser.png)
+![The gate before the release with two open points](images/other-roles/12-release-stopped.png)
 
-For a disbursement with the status "Authorized", read the part "Gate before the release". Then click **Release**.
+The Loan Officer, Oscar Orchard, records the two missing items.
 
-Known problem: the demonstration has no disbursement that waits for a release.
+6. Click **Start as Oscar Orchard** on the start page.
+7. Click **Applications**.
+8. Click **A-2027-0015**.
+9. Click **Lien record**.
+10. Click **Edit the facts**.
+11. Click **More fields**.
+12. Select **Lien position confirmed**.
+13. Select **Observed by staff** in **Source**.
+14. Click **Save**.
+15. Click **Applications**.
+16. Click **A-2027-0015**.
+17. Click **Add: Insurance policy**.
+18. Enter `hazard` in **Coverage type**.
+19. Enter "Tallgrass Mutual Insurance (fictional)" in **Carrier**.
+20. Enter `HO-5510924` in **Policy number**.
+21. Enter `238000.00` in **Building coverage**.
+22. Enter 2027-03-03 in **Effective date**.
+23. Enter 2028-03-03 in **Expiry date**.
+24. Enter "Demonstration Farm Credit, ACA, its successors and assigns" in **Mortgagee clause**.
+25. Click **Save**.
+
+Result: the page shows "The record was saved."
+
+Now release the money.
+
+26. Click **Start as Felix Fenwick** on the start page.
+27. Click **Applications**.
+28. Click **A-2027-0015**.
+29. Click **Disbursement**.
+30. Click **Release**.
+
+Result: the page shows "Released by" with your name. Two different users authorized and released the money.
+
+![A released disbursement](images/other-roles/13-disbursement-releaser.png)
+
+## Book a loan
+
+Do this task when a loan has the status "Funded".
+The user is the Closer, Corin Cedar.
+
+1. Click **Start as Corin Cedar** on the start page.
+2. Click **Applications**.
+3. Click **A-2027-0015**.
+4. Click **Booking**.
+5. Compare each field under **Booked** with the field under **Executed**.
+6. Enter `1100` in **General ledger account of the loan**.
+7. Enter `RC-C 1.c.(2)(a)` in **Call Report category**.
+8. Enter `residential_real_estate` in **CECL segment**.
+9. Enter `50` in **Risk weight**.
+10. Click **Book the loan**.
+
+Result: the page shows "The loan was booked." and the link **Origination snapshot**.
+
+![The booking page of a booked loan](images/other-roles/14-booking.png)
 
 ## Move the demonstration clock and run the daily job
 
@@ -200,12 +254,12 @@ The user is the Administrator, Adrian Aldridge.
 3. Click **A-2027-0026**.
 4. Read the table "Internal warnings (not legal deadlines)". The warning "Deliver or mail Loan Estimate" is "Open".
 
-![The deadlines before the daily job](images/other-roles/13-deadline-before.png)
+![The deadlines before the daily job](images/other-roles/15-deadline-before.png)
 
 5. Click **Administration**.
 6. Read the part "Demonstration clock".
 
-![The administration page](images/other-roles/14-administration.png)
+![The administration page](images/other-roles/16-administration.png)
 
 7. Enter `1` in **Advance by days**.
 8. Click **Advance the clock**.
@@ -214,7 +268,7 @@ The user is the Administrator, Adrian Aldridge.
 Result: the page shows the day 2027-03-04 and a summary.
 The summary counts "Missed legal deadlines" and "Missed internal warnings" apart.
 
-![The summary of the daily job](images/other-roles/15-daily-job.png)
+![The summary of the daily job](images/other-roles/17-daily-job.png)
 
 10. Click **Applications**.
 11. Click **A-2027-0026**.
@@ -223,7 +277,7 @@ The summary counts "Missed legal deadlines" and "Missed internal warnings" apart
 Result: the warning "Deliver or mail Loan Estimate" now has the status "Missed".
 The legal deadline with the same name has the date 2027-03-05 and stays "Open".
 
-![The deadlines after the daily job](images/other-roles/16-deadline-after.png)
+![The deadlines after the daily job](images/other-roles/18-deadline-after.png)
 
 ## Change a parameter with a second Administrator
 
@@ -240,7 +294,7 @@ Two Administrators do it: Adrian Aldridge proposes, and Ainsley Ashgrove approve
 Result: the page shows "The change was proposed. A second administrator must approve it."
 The row of the change says "Another Administrator must approve."
 
-![A proposed change that waits for a second user](images/other-roles/17-parameter-proposed.png)
+![A proposed change that waits for a second user](images/other-roles/19-parameter-proposed.png)
 
 7. Click **Start as Ainsley Ashgrove** on the start page.
 8. Click **Administration**.
@@ -250,7 +304,7 @@ The row of the change says "Another Administrator must approve."
 
 Result: the page shows "The change was approved." The new value applies from 2027-04-01.
 
-![An approved change](images/other-roles/18-parameter-approved.png)
+![An approved change](images/other-roles/20-parameter-approved.png)
 
 ## What the product stops, and why
 

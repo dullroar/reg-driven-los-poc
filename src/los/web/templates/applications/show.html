@@ -99,6 +99,7 @@
     {% for col in cr.collateral %}
       <li><a href="/e/collateral/{{ col.collateral_id }}">{{ ("collateral:" ~ col.collateral_id) | name | plain }}</a>
         · <a href="/applications/{{ aid }}/collateral/{{ col.collateral_id }}/valuations">Valuations</a>
+        · <a href="/e/collateral_link/{{ col.collateral_link_id }}">Lien record</a>
         {% if more %}{% for child, text in collateral_children %}· <a href="/applications/{{ aid }}/add/collateral/{{ col.collateral_id }}/{{ child }}">Add: {{ text }}</a> {% endfor %}{% endif %}</li>
     {% else %}<li>No collateral yet.</li>{% endfor %}
     </ul>
