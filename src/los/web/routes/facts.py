@@ -359,4 +359,5 @@ async def why(request: Request, entity: str, attribute: str, _user: UserDep):
         obligation_class=data["obligation_class"],
         requirements=[requirement(item["id"]) for item in data["requirements"]],
         body_html=to_html(data["markdown"]),
+        rule_citations=data["rule_citations"],
     )

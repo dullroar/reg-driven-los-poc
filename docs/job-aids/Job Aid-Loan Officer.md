@@ -305,6 +305,8 @@ Result: the page says why the field exists. It names the rules that read it: AR-
 
 ![The page that says why a field exists](images/loan-officer/19-why.png)
 
+The part "Rules that read this fact, with their citations" gives a link to each rule and its citations.
+
 Now go to the regulation.
 
 1. Open the application A-2027-0017 again. You do not add a collateral.
@@ -317,8 +319,6 @@ Result: the page shows the flood determination, its reason and its citations, fo
 3. Click **AR-16** at the top of the page.
 
 Result: the page shows the text of the requirement in the specification.
-
-The page that says why a field exists has no link to a rule and no citation. Use the determination, as above.
 
 ![The requirement of the specification](images/loan-officer/21-requirement.png)
 

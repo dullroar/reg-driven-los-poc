@@ -177,6 +177,7 @@
       { "click": "151" },
       { "expect": "Why is \"Has a structure\" a field?" },
       { "expect": "AR-16" },
+      { "expect": "Rules that read this fact, with their citations" },
       { "shot": "why", "caption": "The page that says why a field exists" },
       { "open": { "application": "A-2027-0017" } },
       { "click": "AR-16" },
