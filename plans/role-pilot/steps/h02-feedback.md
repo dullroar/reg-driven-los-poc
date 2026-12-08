@@ -1,6 +1,6 @@
 ---
 id: h02-feedback
-status: pending
+status: done
 depends_on: [h01-start-page, c07-appraiser-desk]
 touches:
   - src/los/db/schema/61_feedback.sql
@@ -22,9 +22,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/web tests/db && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T05:44:33Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Let a tester write feedback on each page, and let the administrator get it as a file
 
