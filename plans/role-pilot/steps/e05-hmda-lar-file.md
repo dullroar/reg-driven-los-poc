@@ -95,3 +95,9 @@ Decisions that later steps need:
 - The gap list also holds fields that `deferred.csv` does not list, with a reason of the product.
 - Each view of `/reports/hmda` and each download by a Compliance Specialist can add reads to the access log.
 - `c14-reports-hmda-codes.md` stays `deferred`: the code mapping is not complete. The new issue `e05-hmda-lar-file.md` is `open`.
+
+### Orchestrator decision, 2026-12-08 (after attempt 1)
+
+Attempts 2 and 3 were stopped by the orchestrator before they did work. `src/los/api/openapi.py` is now in `touches`. Add the one row of `QUERY` that attempt 1 wrote above (the Swagger documents must stay complete; see `memory/api-documents-stay-current.md`). Then run the gate.
+
+On the term "register file": keep "register data file" on the screen. A change of `data/reference/terms.csv` is not for this step.
