@@ -115,6 +115,8 @@ def test_record_refusals_for_a_party_and_a_value(api):
     derived = api.post(APP, {"party_id": PARTY, "values": {"age": "40"}}, OFFICER)
     assert derived.status_code == 422
     assert derived.json()["error"]["code"] == "invalid_fact"
+    empty = api.post(APP, {"party_id": PARTY, "values": {}}, OFFICER)
+    assert empty.status_code == 400, empty.text
 
 
 @pytest.mark.operation("monitoring.access_log")

@@ -83,6 +83,8 @@ def record_monitoring(call: Call) -> dict:
     for a value that the catalog refuses."""
     application_id = _application(call)
     party_id = _party(call, application_id, call.body["party_id"])
+    if not call.body["values"]:
+        raise BadRequest("give one or more answers", {"values": "required"})
     values = decode_values(call, monitoring.ENTITY, call.body["values"])
     stored = monitoring.record(
         call.rt, application_id, party_id, values, by=call.user["user_id"], user_roles=call.user["roles"]

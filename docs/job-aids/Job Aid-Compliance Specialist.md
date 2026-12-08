@@ -149,7 +149,7 @@ Do this task when a rule asks the lender to collect the monitoring information.
 3. Click **Record** in that row.
 4. Read "Must the lender ask?" and its basis. It must show "Yes".
 5. Select **Dominic A. Ferreira-Lund** in **Party**. Examine this field each time.
-6. Select the answers of the applicant, here **Female** and **Married**.
+6. Select the answers of the applicant, here **Female**, **Married**, **Not Hispanic or Latino** and **White**.
 
 ![The form of the monitoring information](images/compliance-specialist/11-monitoring-record.png)
 
@@ -171,7 +171,8 @@ Result: the log shows each record and each view, with the time, the user and the
 
 ![The access log](images/compliance-specialist/13-access-log.png)
 
-Known problem: the form has no field for ethnicity or race, and it accepts a record with no answer.
+The form gives the aggregate categories. It does not give the detailed categories of Regulation C.
+The product refuses a record with no answer.
 
 ## Keep the HMDA register
 
