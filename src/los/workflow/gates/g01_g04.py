@@ -32,6 +32,7 @@ from los.workflow.gates import Blocker, GateResult, determination_blockers, gate
 from los.workflow.states import status_of
 
 LOAN_ESTIMATE_EVENT = "EV-05"
+LOAN_ESTIMATE_RECEIVED = "notice_received:N-08-LE"
 INTENT_TO_PROCEED_EVENT = "EV-06"
 CREDIT_REPORT_FEE = "credit_report"
 COVERED = "covered"
@@ -62,7 +63,9 @@ def _loan_estimate_receipt(rt: Runtime, application_id: str) -> datetime | None:
     now = rt.clock.now()
     zone = ZoneInfo(INSTITUTION_ZONE)
     receipts = []
-    for event in events_of(rt, application_id, LOAN_ESTIMATE_EVENT):
+    # The send records EV-05. A recorded receipt of the sent notice has its own event.
+    found = events_of(rt, application_id, LOAN_ESTIMATE_EVENT) + events_of(rt, application_id, LOAN_ESTIMATE_RECEIVED)
+    for event in found:
         if event.occurred_at > now:
             continue
         actual = str(event.payload.get("received_at") or "")

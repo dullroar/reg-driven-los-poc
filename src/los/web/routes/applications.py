@@ -403,6 +403,19 @@ async def record_condition(request: Request, application_id: str, _user: UserDep
     return _after(request, application_id, outcome, "The condition was recorded.")
 
 
+@router.post("/applications/{application_id}/notice-recipient")
+async def record_notice_recipient(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {
+        "values": {"notice_recipient_party_id": form.get("party_id", "")},
+        "source": "applicant_stated",
+        "change_reason": "The notice recipient was recorded on the application page.",
+    }
+    path = {"entity": "application", "entity_id": application_id}
+    outcome = operate(request, "facts.record", path=path, body=body)
+    return _after(request, application_id, outcome, "The notice recipient was recorded.")
+
+
 @router.post("/applications/{application_id}/documents")
 async def record_document(request: Request, application_id: str, _user: UserDep):
     form = _posted(await request.form())

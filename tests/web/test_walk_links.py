@@ -45,3 +45,10 @@ def test_the_analyst_records_an_underwriting_standard_on_the_decision_screen(cli
     done = client.post(f"{app}/underwriting/standards", data=data)
     assert done.status_code == 303, done.text
     assert f'action="{app}/underwriting/exceptions"' in client.get(f"{app}/decision").text
+
+
+def test_the_representative_records_the_notice_recipient(client):
+    sign_in(client, "u-csr")
+    assert f'action="{APP}/notice-recipient"' in client.get(APP).text
+    done = client.post(f"{APP}/notice-recipient", data={"party_id": "s01-party-1"})
+    assert done.status_code == 303, done.text

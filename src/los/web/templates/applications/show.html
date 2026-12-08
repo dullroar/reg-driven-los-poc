@@ -73,6 +73,16 @@
     </tbody>
   </table>
   {% else %}<p>No party yet.</p>{% endif %}
+  {% if open and app.parties and can("applications.add_party") %}
+  <form method="post" action="/applications/{{ aid }}/notice-recipient" class="inline-form">
+    <label for="notice_recipient">Notice recipient of the application</label>
+    <select id="notice_recipient" name="party_id" required>
+      <option value="">Select a party</option>
+      {% for p in app.parties if p.role != "evaluator" %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}
+    </select>
+    <button type="submit">Record the notice recipient</button>
+  </form>
+  {% endif %}
 </section>
 
 <section aria-label="Credit requests">

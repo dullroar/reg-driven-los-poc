@@ -144,6 +144,18 @@ def test_a_receipt_that_is_not_reached_does_not_count(grt):
 
 
 @pytest.mark.spec("G-01", "058")
+def test_g01_reads_the_recorded_actual_receipt_of_a_sent_loan_estimate(grt):
+    """Walk finding: the send records EV-05, and the receipt records its own event."""
+    now = grt.clock.now()
+    _determine(grt, "AR-04", REQUEST, "covered")
+    record_event(grt, APP, "EV-05", by="u")
+    fee = {"credit_request_id": REQUEST, "fee_type": "appraisal"}
+    assert "G01_NO_LOAN_ESTIMATE_RECEIPT" in _codes(check(grt, "G-01", APP, **fee))
+    payload = {"received_at": now.isoformat(), "receipt_basis": "actual"}
+    record_event(grt, APP, "notice_received:N-08-LE", by="u", payload=payload)
+    assert "G01_NO_LOAN_ESTIMATE_RECEIPT" not in _codes(check(grt, "G-01", APP, **fee))
+
+
 def test_g01_intent_before_receipt_does_not_allow_a_fee(grt):
     _determine(grt, "AR-04", REQUEST, "covered")
     now = grt.clock.now()
