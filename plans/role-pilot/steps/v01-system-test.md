@@ -13,6 +13,12 @@ touches:
   - test-cases/results/cycle-3-summary.md
   - data/reference/system_tables.d/v01-system-test.csv
   - tests/api/operation_roles.d/v01-system-test.csv
+  - src/los/notices/render.py
+  - src/los/notices/content.py
+  - src/los/operations/credit_reports.py
+  - tests/notices/test_n01_n03.py
+  - tests/notices/test_render.py
+  - tests/api/test_credit_reports.py
 lane: none
 gate: python3 test-cases/run.py && test -s test-cases/results/cycle-3-run.md && test -s test-cases/results/cycle-3-summary.md && grep -q "RC-07" test-cases/results/cycle-3-run.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
@@ -71,5 +77,8 @@ Write the error under "Resume notes", set the status `blocked`, and write "opera
 (none yet)
 
 ## Resume notes
+
+Orchestrator decision (2026-12-08): repair SYS-D11 and SYS-D12 in this step. Both checks follow decision D-3 and institution decision P-14, so the product is wrong and the checks stay. The product files and their tests are now in `touches`. For each finding, first write a unit test that fails because of it, then make the smallest repair: N-01 prints the bureau name with "(fictional)" as N-12 and N-13 do (do not store the word in `cra_name`); the credit report list gives `source` `third_party` after the pricing sets a use flag. Change no other behavior and no case or expected result. Then do "What remains after the repair" below.
+
 
 (none)
