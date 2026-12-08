@@ -66,6 +66,7 @@ def test_quarter_has_rows_and_a_lock_with_open_problems_is_blocked(api):
     error = locked.json()["error"]
     assert error["code"] == "gate_blocked"
     assert any(blocker["spec_id"] == "G-08" for blocker in error["blockers"])
+    assert "Application " in locked.text  # the message names the application to correct
 
 
 @pytest.mark.operation("hmda.quarter")

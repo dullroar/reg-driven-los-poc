@@ -5,6 +5,11 @@
 <h1>HMDA register</h1>
 {% if can("hmda.quarter") %}
 {% if not can("hmda.build") %}<p>You can read a locked quarter. Only a Compliance Specialist can read an open quarter.</p>{% endif %}
+<form method="get" action="/reports/hmda" class="stack">
+  <label for="quarter">Another quarter, for example 2026Q4</label>
+  <input type="text" id="quarter" name="quarter" required>
+  <button type="submit">Show the register</button>
+</form>
 {% for year in years %}
 <h2>{{ year.year }}</h2>
 <div class="table-wrap">

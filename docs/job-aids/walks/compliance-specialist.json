@@ -41,7 +41,13 @@
       { "click": "Compliance dashboard", "number": 1 },
       { "click": "A-2027-0016", "number": 1 },
       { "expect": "Application A-2027-0016 Harriet V. Osgood" },
-      { "shot": "application", "caption": "The application page" }
+      { "shot": "application", "caption": "The application page" },
+      { "click": "Compliance file" },
+      { "expect": "Harriet V. Osgood" },
+      { "shot": "compliance-file", "caption": "The compliance file" },
+      { "click": "Lineage", "number": 1 },
+      { "expect": "Lineage of determination" },
+      { "shot": "lineage", "caption": "The lineage of one determination" }
     ]
   },
   {
@@ -95,8 +101,7 @@
     "actions": [
       { "click": "Compliance", "number": 1 },
       { "click": "HMDA register" },
-      { "fill": "Quarter, for example 2027Q1", "value": "2027Q1" },
-      { "click": "Show the register" },
+      { "click": "2027Q1" },
       { "click": "Store register rows" },
       { "expect": "The register rows were stored." },
       { "shot": "hmda-register", "caption": "The HMDA register of a quarter" },
@@ -108,8 +113,10 @@
       { "click": "Lock the register" },
       { "expect": "A gate stops this act." },
       { "shot": "hmda-lock-stopped", "caption": "A gate stops the lock" },
-      { "click": "Choose another quarter" },
-      { "fill": "Quarter, for example 2027Q1", "value": "2026Q4" },
+      { "click": "Choose another quarter, or download the register data file" },
+      { "expect": "Download the register data file" },
+      { "shot": "hmda-download", "caption": "The quarters and the register data file" },
+      { "fill": "Another quarter, for example 2026Q4", "value": "2026Q4" },
       { "click": "Show the register" },
       { "click": "Lock the register" },
       { "expect": "The register is locked." },
@@ -133,13 +140,18 @@
       { "click": "Compliance", "number": 1 },
       { "click": "Report to the board" },
       { "expect": "Overrides, underwriting exceptions and compensating controls." },
-      { "shot": "board", "caption": "The report to the board" }
+      { "shot": "board", "caption": "The report to the board" },
+      { "click": "Compliance", "number": 1 },
+      { "click": "Retention" },
+      { "expect_not": "The report cannot be made." },
+      { "shot": "retention", "caption": "The retention report" }
     ]
   },
   {
     "title": "See how a change of a regulation enters the product",
     "actions": [
-      { "open": "/admin/parameters" },
+      { "click": "Compliance", "number": 1 },
+      { "click": "Read the parameters and their sources" },
       { "click": "Flood notice lead days" },
       { "expect": "Only an Administrator can propose a change." },
       { "shot": "parameter", "caption": "A parameter as the Compliance Specialist sees it" },
