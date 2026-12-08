@@ -35,6 +35,9 @@ PASS_THROUGH = ("Object", "List")
 APPRAISER = "appraiser"
 APPRAISER_GROUPS = ("users.", "system.", "catalog.")
 APPRAISER_READS = frozenset({"monitoring.get", "worklists.mine", "valuations.mine", "valuations.desk_item"})
+# The `POST` operations that a user with only read-only roles can call (the mark `read_only_allowed`). Such an
+# operation changes no data of a loan. The one operation records feedback about a page (decision D-1).
+READ_ONLY_POSTS = frozenset({"feedback.record"})
 
 
 class NotFound(Exception):
@@ -110,16 +113,15 @@ def operation(
     roles: tuple[str, ...] = (),
     public: bool = False,
     body: dict[str, str] | None = None,
-    read_only_allowed: bool = False,
 ) -> Callable[[Callable[[Call], Any]], Callable[[Call], Any]]:
     """Register a handler as an operation. Write each argument as plain text: a script reads the source.
 
-    `read_only_allowed` lets a user with only read-only roles call a `POST` operation.
+    A name in `READ_ONLY_POSTS` gets the mark `read_only_allowed`: a user with only read-only roles can call it.
     """
 
     def register(handler: Callable[[Call], Any]) -> Callable[[Call], Any]:
         REGISTRY[name] = Operation(
-            name, method, path, summary, tuple(roles), public, dict(body or {}), handler, read_only_allowed
+            name, method, path, summary, tuple(roles), public, dict(body or {}), handler, name in READ_ONLY_POSTS
         )
         return handler
 
