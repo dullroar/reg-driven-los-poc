@@ -1,6 +1,6 @@
 ---
 id: t06-screens-closing
-status: pending
+status: done
 depends_on: [t03-screen-helpers, d06-score-notices]
 touches:
   - src/los/web/templates/closing
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/closing && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T03:29:44Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Apply the screen standard to the closing, disbursement and booking screens
 
@@ -56,8 +56,29 @@ Read `plans/role-pilot/reference/findings.md`, rows F-07, F-11, F-12 and F-19. T
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. Gate: `python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/closing && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`. Result: passed.
+
+- 861 web and API tests passed. `check_terms.py` found 0 problems in 5 templates. `check_api_parity.py` found 0 problems.
+- `dev.py check` passed: lint clean and 2714 tests. It ran as a separate command, because the whole gate takes more than 10 minutes.
+
+No operation, table or role changed. Thus the two CSV files in `touches` were not necessary.
+
+What later steps need:
+
+- The origination snapshot page no longer shows the stored JSON, because the JSON holds codes and IDs. It shows the loan, the terms, the parties, the collateral and the determinations as text. The operation `loans.snapshot` still gives the complete record. The link text is "Origination snapshot".
+- A disbursement shows "Status", with the value "Authorized" or "Released".
+- The fields "Accrual basis" and "Payment frequency" are now lists. Their `id` and `name` did not change. A job aid walk must select a value.
+- Acts and statuses: the executed terms in "Approved" or "Closing preparation"; consummation in "Closing preparation"; a disbursement in "Consummated" or "Funded"; booking in "Funded".
+- The gate and error texts of the workflow hold IDs and codes. `src/los/web/routes/closing.py` puts them in the words of the screen, by the blocker code. A change to such a text or code needs a check of that module.
+- `tests/web/test_closing.py` now expects the new words.
+
+Open points, outside `touches`:
+
+- `names.resolve` gives the name of AR-14 with a part of its review mark ("YBS [V for ..."). The closing screens cut the name at " [". Another screen that shows this name needs the same repair, or `names._short_title` needs it.
+- The panel `applications/panels/50_closing.html` did not change.
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-07: the work of attempt 1 is complete. The driver's gate run passed the web and API tests, `check_terms` and `check_api_parity`, then hit the old 30-minute gate limit in the second full test run. The limit is now 60 minutes. Do not do the work again: run the gate once, write the result in "Record", and commit.
+
+Attempt 2, 2026-12-07: nothing remains. Each part of the gate ran again, as a separate command, and passed: 861 web and API tests (9 minutes), `check_terms.py` (5 templates, 0 problems), `check_api_parity.py` (0 problems) and `dev.py check` (2714 tests, 10 minutes).
