@@ -1,6 +1,6 @@
 ---
 id: g05-capture-tool
-status: pending
+status: done
 depends_on: [h03-demo-command, a01-setup, t02-ste-check]
 touches:
   - tools/capture_screens.py
@@ -14,9 +14,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample && python3 scripts/dev.py run -- python tools/capture_screens.py --check && test -s docs/job-aids/images/sample/01-start.png && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T10:00:45Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the tool that runs a job aid walk in a browser and stores the screen images
 
@@ -64,7 +64,28 @@ This tool does both things: it runs the steps of a job aid in a real browser, an
 
 ## Record
 
-(none yet)
+Date: 2026-12-08. `python3 scripts/dev.py fmt` ran first. Then each part of the gate ran as one command, and each part passed:
+
+- `python3 scripts/dev.py test tests/tools`: 173 passed.
+- `python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample`: passed, with `images/sample/01-start.png`.
+- `python3 scripts/dev.py run -- python tools/capture_screens.py --check`: 0 problems.
+- `test -s docs/job-aids/images/sample/01-start.png`: passed.
+- `python3 scripts/check_context.py`: passed.
+- `python3 scripts/dev.py check`: lint passed and 2962 tests passed. The tests took 22 minutes. A first run was stopped at a time limit of one hour, at 87%, with no failure.
+
+The browser and the port worked in the sandbox of this step.
+
+Decisions that later steps need (`docs/job-aids/README.md` has the details):
+
+- A walk file is a JSON list of tasks. An action is an object such as `{"click": "Save"}` or `{"fill": "<label>", "value": "<text>"}`.
+- `click`, `fill`, `select` and `check` fail when two things have the same text. Add `within` (a text of the same row, form or section) or `number`. These two keys are additions to the step text.
+- The link "Applications" is on the home page two times. Use `{"click": "Applications", "number": 1}`.
+- `start_as` with a role label takes the first user of the role. Use the display name for the second user.
+- A walk that passes replaces all PNG files in its image folder. A walk that fails changes no stored image.
+- `--all` runs each walk, also after one walk fails.
+- This step added no table and no operation, so it added no CSV file.
+
+Open point for `g06` or `v02`: `docs/README.md` does not name `docs/job-aids/`. That file is not in `touches`.
 
 ## Resume notes
 
