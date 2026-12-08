@@ -4,7 +4,7 @@ max_attempts: 4
 max_step_usd: 15
 max_usd: 300
 step_timeout_minutes: 120
-gate_timeout_minutes: 30
+gate_timeout_minutes: 60
 claude_model_standard: sonnet
 claude_model_light: sonnet
 claude_effort_standard: medium

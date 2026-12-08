@@ -20,6 +20,12 @@ touches:
   - data/reference/system_tables.d/c07-appraiser-desk.csv
   - tests/api/operation_roles.d/c07-appraiser-desk.csv
   - src/los/operations/registry.py
+  - test-cases/flows.py
+  - tests/api/test_headless_scenario.py
+  - tests/api/test_operation_roles.py
+  - tests/api/test_extra_d03.py
+  - tests/web/test_text_applications.py
+  - src/los/api/openapi.py
 lane: app-screens
 gate: python3 scripts/dev.py test tests/api tests/services tests/web && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
