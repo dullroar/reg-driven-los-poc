@@ -58,36 +58,26 @@ Each job aid step did the work of one role in a browser. Where the product was w
 
 ## Resume notes
 
-Date: 2026-12-08. The step is not complete. The gate fails at one point: the search for "Known problem:".
+Date: 2026-12-08. No job aid holds a line "Known problem:". Each walk passes.
+The step is not complete: some low text findings stay open.
 The state of each finding is in `plans/role-pilot/records/walk-findings.md`.
-
-### What passes
-
-`capture_screens.py --all` and `--check`, `check_ste.py`, `check_terms.py`, `check_api_parity.py`,
-`check_issues.py`, `test-cases/run.py` (23 of 23) and `dev.py check` (3092 tests) pass.
 
 ### What remains
 
-1. Three lines "Known problem:" in `docs/job-aids/Job Aid-Other Roles.md`. The cause is one thing: no
-   demonstration application can pass the check before closing.
-2. The open findings in the list: CS 11, EX F5, EX F8, CSR 8 and the text findings.
-3. Some repairs have no test of their own. The list marks them "no test". The step asks for a test for each.
-
-### How to do item 1
-
-- A copy of `data/demo/portfolio/08-booked-home.json` passes the check before closing. Remove the consummation,
-  the authorization, the release, the booking and the HMDA build. Keep the lien confirmation and the insurance
-  policy. Use a new fictional name and tax ID. This was tried: the tests in `tests/demo` passed with it.
-- Do not add it as it is. Application numbers follow the time of creation. A copy with the times of the source
-  gets a number in the middle, and the numbers after it change. The walks name these numbers.
-- Choose one: (a) add it and change the numbers in the walks and job aids; (b) change a demonstration
-  application that no walk uses as an example of a stopped act.
-- Then change two counts in tests: `PORTFOLIO_APPLICATIONS` in `tests/test_demo_command.py` and `EXPECTED` in
-  `tests/demo/test_portfolio.py`.
-- One application is sufficient: the walk `other-roles` can consummate, authorize, release and book it in order.
+1. The text findings under "Open text findings" in the list. For each one: write a test that fails, then repair.
+2. Three repairs of text have no test of their own. The list marks them "no test".
 
 ### Decisions to check
 
+- No demonstration data changed for the closing tasks. The walk `other-roles` records what `A-2027-0015` misses
+  on the screens, then closes, funds and books it.
+- The application page has two new links: "Lien record" and "Add: Insurance policy".
+- An open task now gets a new title when the missing fact changes (`src/los/workflow/tasks.py`).
+- Some error messages of the API changed their text.
+- Issue `k01-walk-findings-denied-closing-duties` has an effect on the owner decision of 2026-12-07: an open
+  duty "before closing" of a denied application can stay on a work list.
+- Issue `k01-walk-findings-late-copy-status`: the step did not build the more restrictive reading. It changes
+  compliance marks, so the owner must decide.
 - Two page tests changed their expected text, because a repair changed the page: `tests/web/test_admin.py`
   (two counts of missed deadlines) and `tests/web/test_reports.py` (the page now takes a typed quarter).
 - The monitoring form gives the aggregate categories of ethnicity and race only. The category codes are the

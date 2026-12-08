@@ -91,8 +91,15 @@ def test_a_reason_of_a_regime_has_no_code_in_quotation_marks(client, db_path):
 
 def test_a_notice_to_a_wrong_party_gives_one_sentence(client, db_path):
     app = new_application(db_path)
-    add_party(db_path, app, "applicant", name="Amy Example")
+    chosen = add_party(db_path, app, "applicant", name="Amy Example")["party_id"]
     other = add_party(db_path, app, "applicant", name="Zed Example")["party_id"]
+    run(
+        db_path,
+        "u-officer",
+        "facts.record",
+        path={"entity": "application", "entity_id": app},
+        body={"values": {"notice_recipient_party_id": chosen}, "source": "applicant_stated"},
+    )
     with open_session(db_path) as session:
         outcome = call_operation(
             session,

@@ -76,5 +76,15 @@ None of these stops a task. The detail is in `walk-findings-<role>.md`.
 - The name of DL-05 holds "3rd BD-P". Two pages use different words for the interest-rate review (OR F-6).
 - The words "to verify" as a regulator. The reports page explains them (CS 9, EX F9).
 - The error of delegated authority has no label of the field (OR F-4).
-- Other rows in the tables of LO F6, CSR 9, CA 5, CS 9 and EX F9 that this list does not name. Read each table
-  again before you close this item.
+- The messages for two duties, for delegated authority and for missing terms give no rule name and no citation.
+  A duty pair shows as "order valuation vs decide" (CA 5).
+- The sentences "Only ..." and "Your role cannot ..." give no rule and no citation (EX F9).
+- After **Record intent to proceed**, the message does not say that the intent was recorded (LO F6).
+- The label of the state field is "One of the United States" (LO F6).
+- Money with no separator in the error for the sum of the purposes (CSR 9).
+- The screen offers **Rely on this valuation** for a valuation that the decision relies on (CA 5).
+- The title "Charge a fee on" shows to a user who cannot charge a fee (EX F9).
+- A title on the trace page holds the working marks of the specification, for example "[V]" (EX F9).
+- "Dti" as the form of an abbreviation (EX F9).
+
+Some of these can be repaired already by an earlier step. Look at the screen first.

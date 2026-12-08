@@ -297,7 +297,7 @@ class _Application:
                     text = f"{rule_id} cannot decide. A fact is missing."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                     continue
-                result = f"The result of {rule_id} is: {_words(outcome)}."
+                result = f"The outcome of {rule_id} is: {_words(outcome)}."
                 if value == APPLIES_NOT:
                     mark, text = NOT_APPLICABLE, f"{result} The regime does not apply."
                 else:
