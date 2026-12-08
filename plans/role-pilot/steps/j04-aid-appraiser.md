@@ -1,6 +1,6 @@
 ---
 id: j04-aid-appraiser
-status: pending
+status: done
 depends_on: [g05-capture-tool, g04-demo-portfolio-compliance, t01-terms, c07-appraiser-desk]
 touches:
   - docs/job-aids/Job Aid-Appraiser.md
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk appraiser && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Appraiser.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Appraiser.md" && test -s plans/role-pilot/records/walk-findings-appraiser.md && python3 scripts/check_context.py
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T10:12:24Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the job aid of the Appraiser, with its walk and its images
 
@@ -70,7 +70,12 @@ Sign in as Vera Valmont (`u-appraiser`).
 
 ## Record
 
-(none yet)
+2026-12-08. The gate command of this step passes: the walk `appraiser` passes and stores 9 images; `check_ste.py` and `check_terms.py` give 0 problems; `check_context.py` passes.
+
+- The findings file has four findings (F1 to F4). No finding stops a task. Step `k01-walk-findings` repairs them and removes the "Known problem:" lines.
+- The title of task 4 is "Record the value and your credential", because the check of terms refuses the word "result" in a title.
+- The walk cannot open an address that answers 403. Thus no image shows the refusal of an application address. A one-time check with a test client gave 403 and the text "Your role does not allow this page." for `/applications`.
+- The step added no table and no operation. Thus the two `.d` files in `touches` do not exist.
 
 ## Resume notes
 
