@@ -64,4 +64,50 @@ This step is useful and not necessary (decision D-8).
 
 ## Resume notes
 
-(none)
+2026-12-07. The work of the step is complete and committed. The gate does not pass, because one file that must change is not in `touches`.
+
+**Failed check.** Two tests of `tests/api/test_roles.py`:
+
+- `test_the_examiner_is_refused_on_each_post_operation` expects that the examiner is refused on each `POST` operation. `feedback.record` must accept the examiner.
+- `test_a_post_operation_can_allow_a_read_only_role` expects that no operation has the mark `read_only_allowed`. Its text says that the mark is for a later step. This is that step.
+
+**Necessary decision (orchestrator).** Add `tests/api/test_roles.py` to `touches` of this step. No step that runs in parallel is known to need it; check this before the change.
+
+**What remains after that.** Make these two changes in the test, then run the gate. The changes were not run, because the file is outside `touches`.
+
+In `test_the_examiner_is_refused_on_each_post_operation`, replace the first line of the function with:
+
+```python
+    # The one exception records feedback about a page. `tests/api/test_feedback.py` proves it.
+    posts = [op for op in all_operations() if op.method == "POST" and op.name != "feedback.record"]
+```
+
+In `test_a_post_operation_can_allow_a_read_only_role`, replace the docstring and the first `assert` with:
+
+```python
+    """Only the feedback operation has the mark."""
+    assert [op.name for op in all_operations() if op.read_only_allowed] == ["feedback.record"]
+```
+
+If the driver starts the step again from the plan head, keep the commit of this branch, or do the work again.
+
+**Results on 2026-12-07.**
+
+- `python3 scripts/dev.py check`: lint passes; 2829 tests pass, 2 tests fail (the tests above).
+- `python3 scripts/check_api_parity.py`: 0 problems.
+- `python3 scripts/check_context.py`: passes.
+- The tests of the gate take about 15 minutes, and the gate runs them two times.
+
+**Facts that later steps need.**
+
+- The mark `read_only_allowed` now comes from the list `READ_ONLY_POSTS` in `src/los/operations/registry.py`. The argument of `@operation` is removed. Cause: `scripts/check_api_parity.py` refuses an argument that it does not know, and the script is not in `touches`.
+- The link on the list page is "Download as a CSV file", not "Download as a file". The check of terms refuses "file" alone.
+- The form says "Do not type the personal data of a real person." The check of terms refuses "customer".
+- The codes of the kind are `problem`, `not clear` and `idea`.
+- A person writes one text or more. Each text has 4000 characters or less.
+- The page of the list is `/feedback/list`. The roles Administrator and Compliance have the navigation entry "Feedback".
+- A person with no role sees the link. The page then tells the person to choose a job role.
+- The error page of `src/los/web/app.py` and the Swagger page do not use `base.html`. They have no link "Give feedback".
+- In the CSV, a cell that starts as a spreadsheet formula gets an apostrophe in front.
+- `tests/db/test_schema.py` did not need a change.
+- `docs/api.md`, `docs/openapi.json` and `docs/data-dictionary.md` were not made again (step `v02-sync-and-walk`).
