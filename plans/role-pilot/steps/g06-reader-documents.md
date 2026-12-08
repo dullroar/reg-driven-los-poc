@@ -1,6 +1,6 @@
 ---
 id: g06-reader-documents
-status: pending
+status: done
 depends_on: [k01-walk-findings]
 touches:
   - README.md
@@ -23,9 +23,9 @@ lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_ste.py docs/what-this-proves.md && python3 scripts/check_terms.py docs/what-this-proves.md && python3 scripts/check_issues.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T17:39:26Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Bring the reader documents up to date, and write what the product proves and what it does not
 
