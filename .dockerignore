@@ -6,11 +6,15 @@
 .venv
 var
 tests
+# The page of a requirement shows its tests. The image keeps only the Python text of them.
+!tests/**/*.py
 plans
 test-cases
 tools
 memory
-scripts
+# The product loads one script as a module.
+scripts/*
+!scripts/trace.py
 launch
 examples
 **/__pycache__

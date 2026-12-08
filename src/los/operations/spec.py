@@ -3,7 +3,9 @@
 A client can walk from a requirement to the rule text, the code path and the test path. The operations read
 repository files (`docs/spec/...`, `docs/institution/decisions.csv`) and use `scripts/trace.py` as a module, so
 they show the same data as that script. When a file is absent (an installed package with no repository), the
-answer is 404 `not_found`.
+answer of an operation of this module is 404 `not_found`. A caller that needs only a title (`names.resolve`) gets
+the error `SpecificationFilesMissing`, so that an absent file never looks like an absent requirement. The health
+check of the web application calls `installation_problem`.
 """
 
 from __future__ import annotations
@@ -20,6 +22,9 @@ from los.operations.spec_text import SPEC_FILE, load_spec_text, section_text
 ROOT = Path(__file__).resolve().parents[3]
 TRACE_SCRIPT = ROOT / "scripts" / "trace.py"
 DECISIONS_FILE = ROOT / "docs" / "institution" / "decisions.csv"
+DEFERRED_FILE = ROOT / "docs" / "spec" / "deferred.csv"
+TESTS_DIR = ROOT / "tests"
+MISSING = "the specification files are not in this installation"
 CONTEXT_LINES = 3
 NOTICE = (
     "These decisions are working assumptions for the demonstration. No lawyer reviewed them. "
@@ -28,14 +33,39 @@ NOTICE = (
 _HEADING = re.compile(r"^(#+)\s+(.*?)\s*$")
 
 
+class SpecificationFilesMissing(RuntimeError):
+    """The installation is not complete. This is a fault of the installation, not an absent requirement."""
+
+
 def _trace_module() -> ModuleType:
     """Load `scripts/trace.py` from its path. Do not copy its logic."""
     if not TRACE_SCRIPT.exists() or not SPEC_FILE.exists():
-        raise NotFound("the specification files are not in this installation")
+        raise SpecificationFilesMissing(MISSING)
     spec = importlib.util.spec_from_file_location("los_trace_script", TRACE_SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _trace_or_not_found() -> ModuleType:
+    """The trace module for a trace operation. Its answer for an absent file is 404."""
+    try:
+        return _trace_module()
+    except SpecificationFilesMissing as error:
+        raise NotFound(str(error)) from error
+
+
+def installation_problem() -> str | None:
+    """Why the specification pages cannot work, or `None`. The text holds no path. It reads each time."""
+    if not all(path.exists() for path in (DECISIONS_FILE, DEFERRED_FILE, TESTS_DIR)):
+        return MISSING
+    try:
+        trace = _trace_module()
+        if not trace.spec_ids(SPEC_FILE.read_text(encoding="utf-8")):
+            return "the specification file has no ID"
+    except Exception:  # each reason to fail the load makes the product not healthy
+        return MISSING
+    return None
 
 
 def _slug(heading: str) -> str:
@@ -83,7 +113,7 @@ def spec_trace(call: Call) -> dict:
     """Result: `{"items": [{"spec_id", "kind", "title", "state", "code": [file], "tests": [file]}]}`. `state` is
     `done`, `deferred: <reason>` or `missing: <what>`. Open issues and events are not listed. 404 when the
     repository files are not in this installation."""
-    trace = _trace_module()
+    trace = _trace_or_not_found()
     tracer = trace.Trace()
     items = []
     for spec_id, title in tracer.ids.items():
@@ -152,7 +182,7 @@ def spec_trace_item(call: Call) -> dict:
     [{"file", "markers": [...]}]}`. `text` of a marker is the lines around the marker. 404 for an ID that the
     specification does not define."""
     spec_id = call.path["spec_id"]
-    trace = _trace_module()
+    trace = _trace_or_not_found()
     tracer = trace.Trace()
     if spec_id not in tracer.ids:
         raise NotFound(f"the specification has no ID {spec_id}")

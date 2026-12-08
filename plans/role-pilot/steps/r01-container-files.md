@@ -1,6 +1,6 @@
 ---
 id: r01-container-files
-status: pending
+status: done
 depends_on: [v02-sync-and-walk]
 touches:
   - Dockerfile.demo
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/test_container_context.py tests/web/test_healthz.py && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T21:07:15Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Put in the demonstration image each file that the product reads at run time
 
@@ -57,8 +57,21 @@ You cannot run `docker`. The orchestrator builds the image and runs the walks ag
 
 ## Record
 
-(none yet)
+2026-12-08: the gate passes. Exit code 0.
+
+- Command: the `gate` command of this step.
+- Result of the last command, `python3 scripts/dev.py check`: lint passes and 3139 tests pass.
+- The orchestrator decision is applied: `test_image_copies_no_other_folder` now permits `tests/`. No other part of that file changed.
+- No worker built the image. The orchestrator must build it and run the walks against it.
+
+Decisions of this step:
+
+- `.dockerignore` keeps the line `tests` and adds `!tests/**/*.py`. The image gets only the Python text of the tests. It gets one script, `scripts/trace.py`.
+- `/healthz` calls the function `installation_problem` of `los.operations.spec`. It is not a new operation, because a new operation needs files outside `touches` (an API test, `docs/api.md`, `docs/openapi.json`). `/api/v1/health` does not make this check.
+- `names.resolve` raises `SpecificationFilesMissing` when a file is absent. A page that shows a rule title then fails with a server error. The trace operations still give 404.
 
 ## Resume notes
 
-Orchestrator decision (2026-12-08): the gate now runs the two tests with `python3 scripts/dev.py test`. `tests/tools/test_container_files.py` is in `touches`: in `test_image_copies_no_other_folder`, add `tests/` to the folders that the image may copy, because the product reads it at run time (this step). Change nothing else of that file; it must still refuse each other folder.
+None. The two new tests failed before the change and pass after it. The orchestrator decision of 2026-12-08 removed the block of the first attempt.
+
+**After this step.** Build the image and run the walks against it.
