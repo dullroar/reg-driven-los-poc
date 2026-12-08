@@ -34,7 +34,13 @@ BASES = ("actual", "presumed")
 RECEIPT_EVENT_OF_N01 = "EV-11"
 NATURAL_PERSON_KIND = "individual"
 # {notice: the deadline row whose `applies_when` says whether the notice applies}
-APPLICABILITY_ROWS = {"N-04": "DL-24", "N-08-LE": "DL-01", "N-08-CD": "DL-05"}
+APPLICABILITY_ROWS = {
+    "N-04": "DL-24",
+    "N-08-LE": "DL-01",
+    "N-08-CD": "DL-05",
+    "N-12": "DL-30",
+    "N-13": "DL-30 score",
+}
 
 
 def load_notices(rt: Runtime) -> dict[str, dict[str, str]]:

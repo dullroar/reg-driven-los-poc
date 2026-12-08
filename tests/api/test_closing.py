@@ -82,6 +82,7 @@ def closing(db_path, api):
         _determine(rt, "AR-09", REQUEST, "not_required")
         _determine(rt, "AR-12", APP, "in_territory")
         _determine(rt, "AR-16", "CL1", "no_structure")
+        _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
         _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
         _determine(rt, "AR-14", REQUEST, "ybs", young=True, beginning=False, small=True)
         record_event(rt, APP, "determinations_changed", by="setup")

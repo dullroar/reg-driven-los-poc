@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import pkgutil
 from pathlib import Path
 
@@ -37,6 +38,8 @@ def create_app(db_path: str | Path | None = None, reference_dir: str | Path | No
     app = FastAPI(title="LOS", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.db_path = db_path
     app.state.reference_dir = reference_dir
+    # The folder of the job aids. A relative path starts at the working folder of the start.
+    app.state.docs_dir = Path(os.environ.get("LOS_DOCS_DIR") or "docs/job-aids").resolve()
     modules = [
         importlib.import_module(f"{routes.__name__}.{info.name}")
         for info in sorted(pkgutil.iter_modules(routes.__path__), key=lambda item: item.name)
@@ -52,7 +55,9 @@ def create_app(db_path: str | Path | None = None, reference_dir: str | Path | No
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, error: HTTPException):
         if error.status_code == 303:
-            return RedirectResponse(error.headers["Location"], status_code=303)
+            location = error.headers["Location"]
+            # A person with no sign-in goes to the start page, which offers each role.
+            return RedirectResponse("/start" if location == "/sign-in" else location, status_code=303)
         message = str(error.detail)
         code = error.status_code
         if code == 403:
