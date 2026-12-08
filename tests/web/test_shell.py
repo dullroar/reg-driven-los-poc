@@ -13,7 +13,7 @@ from tests.web.conftest import REFERENCE_DIR, sign_in
 def test_sign_in_redirect(client):
     response = client.get("/")
     assert response.status_code == 303
-    assert response.headers["location"] == "/sign-in"
+    assert response.headers["location"] == "/start"
 
 
 def test_sign_in_page_lists_users(client, user_with):

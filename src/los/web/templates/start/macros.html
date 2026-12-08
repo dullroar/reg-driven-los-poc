@@ -1,0 +1,16 @@
+{% macro tile(item) %}
+<section class="tile" data-role="{{ item.address }}">
+  <h2>{{ item.label }}</h2>
+  <p>{{ item.work }}</p>
+  <form method="post" action="/sign-in">
+    {% for u in item.users %}<button type="submit" name="user_id" value="{{ u.user_id }}">Start as {{ u.display_name }}</button>
+    {% else %}<p>No demonstration user has this role.</p>{% endfor %}
+  </form>
+  <p><a href="{{ item.aid }}">Read the job aid</a></p>
+</section>
+{% endmacro %}
+
+{% macro introduction(about) %}
+<p class="intro">The product is a demonstration. The data is fictional, and nothing here is legal advice.</p>
+{% if about.now %}<p>Demonstration date: {{ about.now[:10] }}</p>{% endif %}
+{% endmacro %}

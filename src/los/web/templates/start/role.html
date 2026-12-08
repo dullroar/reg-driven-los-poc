@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "start/macros.html" import tile, introduction %}
+{% block title %}Start{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/start.css">{% endblock %}
+{% block content %}
+<h1>{{ about.institution_name or "LOS" }}</h1>
+{{ introduction(about) }}
+<div class="tiles one">
+  {% for item in tiles %}{{ tile(item) }}{% endfor %}
+</div>
+<p><a href="/start">Show each role</a></p>
+{% endblock %}
