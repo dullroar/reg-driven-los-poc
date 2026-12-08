@@ -1,6 +1,6 @@
 ---
 id: j02-aid-customer-service-rep
-status: pending
+status: done
 depends_on: [g05-capture-tool, g04-demo-portfolio-compliance, t01-terms, d02-credit-report-screens, t09-entry-forms, t07-screens-compliance]
 touches:
   - docs/job-aids/Job Aid-Customer Service Rep.md
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk customer-service-rep && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Customer Service Rep.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Customer Service Rep.md" && test -s plans/role-pilot/records/walk-findings-customer-service-rep.md && python3 scripts/check_context.py
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T12:39:51Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the job aid of the Customer Service Rep, with its walk and its images
 
