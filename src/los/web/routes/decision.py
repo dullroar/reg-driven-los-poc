@@ -8,14 +8,26 @@ This module never calls an operation of the area `monitoring`. The page shows on
 from __future__ import annotations
 
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from los.web.deps import error_context, operate, redirect, render, require_role
+from los.web.deps import (
+    _resolved,
+    error_context,
+    helpers_for,
+    money,
+    operate,
+    redirect,
+    render,
+    require_role,
+)
+from los.web.routes.applications import _known_names, plain, words
 
 router = APIRouter()
 
-ROLES = ("underwriter", "approver")
+# The roles that have an act or a read on this page. The operation of each act checks its own roles.
+ROLES = ("underwriter", "approver", "loan_officer", "customer_service_rep", "compliance", "examiner")
 RoleDep = Annotated[dict, Depends(require_role(*ROLES))]
 DECISIONS = [
     ("approve", "Approve"),
@@ -45,6 +57,29 @@ PAIRS = [
     ("authorize_vs_release", "Authorize and release"),
     ("change_payee_vs_release", "Change the payee and release"),
 ]
+BEFORE_DECISION = ("inquiry", "received", "incomplete", "complete", "underwriting")
+# The acts of the page. The page names the roles of an act that it does not show.
+ACTS = (
+    "underwriting.get",
+    "underwriting.add_exception",
+    "decisions.record",
+    "decisions.approve_compensating_control",
+    "decisions.confirm_reasons",
+    "decisions.send_notice",
+    "decisions.record_notice_receipt",
+    "decisions.accept_counteroffer",
+    "decisions.accept_commitment",
+    "reviews.request",
+    "reviews.schedule_committee",
+    "reviews.request_evaluation",
+    "reviews.committee_decision",
+)
+# Stored wording of an operation or a code set that uses a word that the glossary does not allow.
+WORDING = (
+    ("a gate blocks this act", "A gate does not permit this act"),
+    ("against the file", "against the application"),
+    ("recent requests for", "recent inquiries about"),
+)
 DECISION_STATES = ("underwriting", "counter_offered", "denied", "under_review", "approved")
 
 
@@ -56,19 +91,95 @@ def _posted(form: Any) -> dict[str, str]:
     return {key: text.strip() for key, text in form.items() if isinstance(text, str)}
 
 
-def _blockers(request: Request, application_id: str) -> list[dict]:
-    outcome = operate(request, "gates.check", path={"application_id": application_id, "gate_id": "G-03"})
-    return outcome.data["blockers"] if outcome.ok else []
+def _items(outcome) -> list[dict]:
+    return outcome.data.get("items", []) if outcome.ok else []
 
 
-def _notice_gate(request: Request, application_id: str, decision_id: str) -> list[dict]:
+def _codes(request: Request, code_set: str) -> list[tuple[str, str]]:
+    return [
+        (item["code"], item["label"])
+        for item in _items(operate(request, "catalog.code_set", path={"code_set": code_set}))
+    ]
+
+
+def _glossary(text: str) -> str:
+    for found, wording in WORDING:
+        text = text.replace(found, wording)
+    return text
+
+
+def _role_labels(request: Request) -> dict[str, str]:
+    return {item["role"]: item["label"] for item in _items(operate(request, "system.roles"))}
+
+
+def _who(request: Request) -> dict[str, str]:
+    """For each act of the page, the labels of the roles that may do it."""
+    labels = _role_labels(request)
+    roles = {item["name"]: item["roles"] for item in _items(operate(request, "system.operations"))}
+    return {name: ", ".join(labels.get(role, words(role)) for role in roles.get(name) or []) for name in ACTS}
+
+
+def _sentence(request: Request, text: str, known: dict[str, str]) -> str:
+    """Stored text of an operation in the words of the screen: a status label for a quoted status code."""
+    for code, label in _codes(request, "AppStatus"):
+        text = text.replace(f"'{code}'", f'"{label}"')
+    for user in _items(operate(request, "users.list")):
+        known = {**known, user["user_id"]: user["display_name"]}
+    return _glossary(plain(text, known))
+
+
+def _blocker_view(request: Request, blocker: dict, known: dict[str, str]) -> dict:
+    """One blocker with the sentence, the name of the rule and the citation. The page shows no code."""
+    spec_id = blocker.get("spec_id")
+    with helpers_for(request):
+        found = _resolved(f"spec:{spec_id}") if spec_id else {"found": False, "citation": ""}
+    return {
+        **blocker,
+        "text": _sentence(request, blocker["text"], known),
+        "rule_name": plain(found["text"]) if found["found"] else "Requirement",
+        "citation": found["citation"],
+    }
+
+
+def _blockers(request: Request, application_id: str, gate_id: str, known: dict[str, str], **query: str) -> list[dict]:
     outcome = operate(
-        request,
-        "gates.check",
-        path={"application_id": application_id, "gate_id": "G-04"},
-        query={"decision_id": decision_id},
+        request, "gates.check", path={"application_id": application_id, "gate_id": gate_id}, query=query or None
     )
-    return outcome.data["blockers"] if outcome.ok else []
+    found = outcome.data["blockers"] if outcome.ok else []
+    return [_blocker_view(request, blocker, known) for blocker in found]
+
+
+def _authority(request: Request, delegation_id: str | None) -> str:
+    """The delegation that authorized the decision, in words."""
+    items = _items(operate(request, "parameters.delegations"))
+    row = next((item for item in items if item["delegation_id"] == delegation_id), None)
+    if row is None:
+        return "Not recorded"
+    with helpers_for(request):
+        amount = money(None, row["max_exposure"])
+    role = _role_labels(request).get(row["role"], words(row["role"]))
+    ratings = dict(_codes(request, "credit_decision.risk_rating"))
+    weakest = str(row["weakest_risk_rating"])
+    text = (
+        f"Delegated authority of the role {role}: exposure up to {amount}, "
+        f"risk rating up to {ratings.get(weakest, 'Grade ' + weakest)}."
+    )
+    if row["user_id"]:
+        user = operate(request, "users.get", path={"user_id": row["user_id"]})
+        if user.ok:
+            text += f" This authority is for {user.data['display_name']} only."
+    return text
+
+
+def _clean_error(request: Request, error: dict | None, known: dict[str, str]) -> dict | None:
+    """The refusal of an operation in the words of the screen. `render` words a refusal by role."""
+    if not error or error.get("code") == "role":
+        return error
+    return {
+        **error,
+        "message": _sentence(request, error["message"], known),
+        "blockers": [{**b, "text": _sentence(request, b["text"], known)} for b in error.get("blockers") or []],
+    }
 
 
 def _decision_page(
@@ -78,38 +189,54 @@ def _decision_page(
     error: dict | None = None,
     status_code: int = 200,
     posted: dict[str, str] | None = None,
+    first_users: list[str] | None = None,
 ):
     overview = operate(request, "applications.get", path={"application_id": application_id})
     if not overview.ok:
         raise _fail(overview)
+    status = overview.data["status"]
+    known = _known_names(request, overview.data)
     underwriting = operate(request, "underwriting.get", path={"application_id": application_id})
     decision_outcome = operate(request, "decisions.get", path={"application_id": application_id})
     decision = decision_outcome.data if decision_outcome.ok else None
-    reasons_set = operate(request, "catalog.code_set", path={"code_set": "DenialReason"})
-    codes = reasons_set.data.get("items", []) if reasons_set.ok else []
-    options = [(code["code"], code["label"]) for code in codes]
-    notice_blockers = _notice_gate(request, application_id, decision["decision_id"]) if decision else []
+    notice_blockers = []
+    if decision:
+        notice_blockers = _blockers(request, application_id, "G-04", known, decision_id=decision["decision_id"])
+    before_decision = status in BEFORE_DECISION
+    reasons = [(code, _glossary(label)) for code, label in _codes(request, "DenialReason")]
+    application = operate(request, "names.resolve", query={"refs": f"application:{application_id}"})
     return render(
         request,
         "decision/show.html",
         status_code=status_code,
-        error=error,
+        error=_clean_error(request, error, known),
         application_id=application_id,
+        application_name=application.data["items"][0]["text"],
         app=overview.data,
-        status=overview.data["status"],
-        gate_blockers=_blockers(request, application_id),
-        underwriting=underwriting.data if underwriting.ok else {"standards": [], "exceptions": []},
+        status=status,
+        before_decision=before_decision,
+        gate_blockers=_blockers(request, application_id, "G-03", known) if before_decision else [],
+        underwriting=underwriting.data if underwriting.ok else None,
         decision=decision,
-        reason_options=options,
-        reason_labels=dict(options),
+        authority=_authority(request, decision["authority_basis"]) if decision else "",
+        reason_options=reasons,
+        reason_labels=dict(reasons),
         decisions=DECISIONS,
         ranks=RANKS,
         methods=METHODS,
         term_fields=TERM_FIELDS,
+        term_choices={
+            "accrual_basis": _codes(request, "pricing_terms.accrual_basis"),
+            "payment_frequency": _codes(request, "credit_request.payment_frequency"),
+        },
         pairs=PAIRS,
+        staff=_items(operate(request, "users.list")),
+        first_users=first_users or [],
+        allowed_roles=_who(request),
         notice_blockers=notice_blockers,
         posted=posted or {},
         show_control=bool(error and error.get("code") == "control"),
+        control_request=request.query_params.get("control_request", ""),
     )
 
 
@@ -199,23 +326,31 @@ async def add_exception(request: Request, application_id: str, _user: RoleDep):
 
 @router.post("/applications/{application_id}/decision/compensating-control")
 async def ask_control(request: Request, application_id: str, _user: RoleDep):
-    posted = _posted(await request.form())
+    form = await request.form()
+    posted = _posted(form)
+    first_users = [str(item) for item in form.getlist("first_users") if str(item).strip()]
     body = {
         "pair": posted.get("pair", ""),
         "reason": posted.get("reason", ""),
-        "first_users": [item.strip() for item in posted.get("first_users", "").split(",") if item.strip()],
+        "first_users": first_users,
         "second_user": posted.get("second_user", ""),
     }
     outcome = operate(
         request, "decisions.record_compensating_control", path={"application_id": application_id}, body=body
     )
     if outcome.ok:
-        flash = f"The request {outcome.data['request_id']} waits for another user to approve it."
-        return redirect(f"/applications/{application_id}/decision", flash=flash)
+        # No operation lists the requests. The address carries the request to the user who approves it.
+        address = f"/applications/{application_id}/decision?control_request={quote(outcome.data['request_id'])}"
+        return redirect(address, flash="The compensating control waits for the approval of another user.")
     if outcome.status == 404:
         raise _fail(outcome)
     return _decision_page(
-        request, application_id, error=error_context(outcome), status_code=outcome.status, posted=posted
+        request,
+        application_id,
+        error={**error_context(outcome), "code": "control"},
+        status_code=outcome.status,
+        posted=posted,
+        first_users=first_users,
     )
 
 
@@ -302,9 +437,9 @@ async def review_request(request: Request, application_id: str, _user: RoleDep):
     )
     if outcome.ok:
         text = (
-            "The request is timely."
+            "The request for review is timely."
             if outcome.data["timely"]
-            else f"The request is out of time. {outcome.data['reason'] or ''}"
+            else f"The request for review is out of time. {plain(outcome.data['reason'])}"
         )
         return redirect(f"/applications/{application_id}/decision", flash=text.strip())
     return _done(request, application_id, outcome, "", posted)
