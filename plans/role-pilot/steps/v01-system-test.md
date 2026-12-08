@@ -1,6 +1,6 @@
 ---
 id: v01-system-test
-status: pending
+status: done
 depends_on: [c07-appraiser-desk, c05-work-lists, d06-score-notices, e03-compliance-file, e05-hmda-lar-file, h02-feedback, k01-walk-findings]
 touches:
   - test-cases/README.md
@@ -23,9 +23,9 @@ lane: none
 gate: python3 test-cases/run.py && test -s test-cases/results/cycle-3-run.md && test -s test-cases/results/cycle-3-summary.md && grep -q "RC-07" test-cases/results/cycle-3-run.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T18:13:30Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Add system test cases for the roles, the credit bureau, the scored decision and the compliance marks, and run cycle 3
 
@@ -74,11 +74,42 @@ Write the error under "Resume notes", set the status `blocked`, and write "opera
 
 ## Record
 
-(none yet)
+2026-12-08. The parts of the gate passed:
+
+| Command | Result |
+| --- | --- |
+| `python3 test-cases/run.py --report test-cases/results/cycle-3-run.md` | 30 of 30 cases passed, 1120 API calls |
+| `python3 scripts/check_context.py` | passed |
+| `python3 scripts/dev.py check` | lint passed, 3108 tests passed |
+
+The files `cycle-3-run.md` and `cycle-3-summary.md` are not empty, and the run record holds RC-07.
+
+Decisions that later steps need:
+
+- SYS-D11 is fixed. The function `_fictional` moved from `notices/content.py` to `notices/render.py`. N-01, N-12 and N-13 use it. The stored `cra_name` does not change.
+- SYS-D12 is fixed. `credit_reports.list` does not read the source of `used_in_decision` and `used_in_pricing`.
+- One assertion in `tests/notices/test_n01_n03.py` now expects "(fictional)" after the bureau name (P-14).
+- The full test run took almost 16 minutes. A time limit for the gate must be longer than that.
 
 ## Resume notes
 
+Nothing remains. The notes below are the history of the step.
+
 Orchestrator decision (2026-12-08): repair SYS-D11 and SYS-D12 in this step. Both checks follow decision D-3 and institution decision P-14, so the product is wrong and the checks stay. The product files and their tests are now in `touches`. For each finding, first write a unit test that fails because of it, then make the smallest repair: N-01 prints the bureau name with "(fictional)" as N-12 and N-13 do (do not store the word in `cra_name`); the credit report list gives `source` `third_party` after the pricing sets a use flag. Change no other behavior and no case or expected result. Then do "What remains after the repair" below.
 
+2026-12-08. The work of this step is complete. The gate does not pass, because the product is wrong in two points. This is the stop for the orchestrator that "Change" describes.
 
-(none)
+**Failed check.** `python3 test-cases/run.py`: 28 of 30 cases pass. RC-04 and RC-05 fail with one check each.
+
+| Finding | What is wrong | Probable place |
+| --- | --- | --- |
+| SYS-D11 | N-01 prints the name of the fictional credit bureau without "(fictional)" (decision D-3, P-14). | `src/los/notices/render.py`, the data of the AR-17 part. |
+| SYS-D12 | The list of credit reports gives `source` null after the pricing names the report (decision D-3, P-14). | `src/los/operations/credit_reports.py`, `list_reports`. |
+
+**Necessary decision (orchestrator).** Add a repair step for the two findings, or add the product files and their tests to `touches` of a step. This step does not change the product. Do not change the two checks.
+
+**What remains after the repair.** Run `python3 test-cases/run.py --report test-cases/results/cycle-3-run.md`. Set the two findings in `test-cases/results/cycle-3-summary.md` to `fixed`, and bring the counts up to date. Run the gate. Write the "Record".
+
+No file was necessary in `data/reference/system_tables.d/` or `tests/api/operation_roles.d/`.
+
+**Second check (2026-12-08, a later attempt).** `python3 test-cases/run.py` on commit `e71bb0d`: the same result, 28 of 30 cases pass, with the same two failed checks. No repair arrived since the first attempt. A new attempt of this step can not pass until the product changes.

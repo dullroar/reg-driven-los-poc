@@ -582,3 +582,21 @@ SCHROEDER = ag_loan(
     "74000.00",
     [ag("livestock", "74000.00")],
 )
+
+
+# ---------------------------------------------------------------------------------------------------------
+# RC-01 to RC-07: personas of the job roles, the credit bureau, the scored decision and the marks.
+# The last three digits of a tax ID choose the score of the fictional bureau (institution decision P-14).
+# ---------------------------------------------------------------------------------------------------------
+def _slater(name, ssn, dob, **extra):
+    return home_buyer(
+        name, ssn, dob, "72400.00", "512 Linn St", "Slater", "50244", STORY, "198500.00", "232000.00", "1639", **extra
+    )
+
+
+THORSEN = _slater("Kayla R. Thorsen", "921-17-3318", "1991-03-22")  # RC-01
+MEIER = _slater("Paul D. Meier", "924-22-6141", "1987-08-05")  # RC-02, RC-03
+SORENSEN = _slater("Anna K. Sorensen", "919-41-2765", "1989-01-17")  # RC-04: score 765
+VOSS = _slater("Travis J. Voss", "929-33-4540", "1992-06-30")  # RC-05: score 540
+HAUGEN = _slater("Megan E. Haugen", "933-08-5127", "1985-11-12")  # RC-06
+BAKKE = _slater("Joel P. Bakke", "938-26-1094", "1982-04-09")  # RC-07

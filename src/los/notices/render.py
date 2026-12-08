@@ -131,6 +131,12 @@ def _used_for_notice(rt: Runtime, decision_id: str | None, details: Mapping[str,
     return {report_id: score_ids for report_id in details.get("credit_report_ids", [])}
 
 
+def _fictional(name: Any) -> str:
+    """The name of the credit bureau as a notice prints it (decision D-3, P-14)."""
+    text = str(name)
+    return text if "(fictional)" in text else f"{text} (fictional)"
+
+
 @implements("173")
 def _consumer_report_content(rt: Runtime, application_id: str, decision_id: str | None = None) -> dict[str, Any] | None:
     """Return the AR-17 content, or `None` when the determination says it is not required (DT-1: else stop)."""
@@ -166,7 +172,7 @@ def _consumer_report_content(rt: Runtime, application_id: str, decision_id: str 
             )
         reports.append(
             {
-                "agency_name": _fact(rt, "credit_report", report_id, "cra_name"),
+                "agency_name": _fictional(_fact(rt, "credit_report", report_id, "cra_name")),
                 "agency_address": _fact(rt, "credit_report", report_id, "cra_address"),
                 "agency_phone": _fact(rt, "credit_report", report_id, "cra_phone"),
                 "scores": scores,

@@ -38,11 +38,9 @@ def child(c: Case, entity, entity_id, kind, values, source="applicant_stated", u
     return body["entity_id"]
 
 
-def add_party(c: Case, app, party, role, liability="primary", signs_note=True) -> str:
+def add_party(c: Case, app, party, role, liability="primary", signs_note=True, user=OFFICER) -> str:
     body = {"party": party, "role": role, "liability": liability, "signs_note": signs_note}
-    return c.ok(c.api.post(f"/applications/{app}/parties", body, OFFICER), f"add {role} {party['legal_name']}")[
-        "party_id"
-    ]
+    return c.ok(c.api.post(f"/applications/{app}/parties", body, user), f"add {role} {party['legal_name']}")["party_id"]
 
 
 def determinations(c: Case, app) -> dict:
@@ -55,17 +53,17 @@ def outcomes(c: Case, app) -> dict:
     return {rule: d["outcome"] for rule, d in determinations(c, app).items()}
 
 
-def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
+def build_consumer_home(c: Case, p: dict, channel="in_person", user=OFFICER, before_pricing=None) -> dict:
     """Take a consumer rural home application to the point where the six TRID elements are on file."""
     ids: dict = {}
-    created = c.ok(c.api.post("/applications", {"channel": channel}, OFFICER), "take the application")
+    created = c.ok(c.api.post("/applications", {"channel": channel}, user), "take the application")
     app = ids["app"] = created["application_id"]
     c.expect(created["status"] == "received", "a new application has the status received", created)
     ids["parties"] = []
     for b in p["borrowers"]:
-        party = add_party(c, app, b["party"], b["role"])
+        party = add_party(c, app, b["party"], b["role"], user=user)
         ids["parties"].append(party)
-        child(c, "party", party, "address", b["address"])
+        child(c, "party", party, "address", b["address"], user=user)
         record(
             c,
             "party",
@@ -78,6 +76,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
                 "identity_verification": '{"method": "drivers_license", "result": "verified"}',
                 "alert_status": "none",
             },
+            user=user,
         )
         statement = child(
             c,
@@ -85,6 +84,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
             party,
             "financial_statement",
             {"statement_type": "tax_return", "period_start": "2026-01-01", "period_end": "2026-12-31", "basis": "cash"},
+            user=user,
         )
         record(
             c,
@@ -92,6 +92,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
             statement,
             {"income_relied_on": str(sum(__import__("decimal").Decimal(x) for _, x in b["income"]))},
             source="document",
+            user=user,
         )
         for category, amount in b["income"]:
             child(
@@ -106,29 +107,31 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
                     "recurring": "true",
                     "ownership_share_pct": "1.0",
                 },
+                user=user,
             )
     primary = ids["primary"] = ids["parties"][0]
-    record(c, "application", app, {"notice_recipient_party_id": primary})
+    record(c, "application", app, {"notice_recipient_party_id": primary}, user=user)
     request = ids["request"] = c.ok(
-        c.api.post(f"/applications/{app}/credit-requests", {"facts": p["request"], "purposes": p["purposes"]}, OFFICER),
+        c.api.post(f"/applications/{app}/credit-requests", {"facts": p["request"], "purposes": p["purposes"]}, user),
         "add the credit request",
     )["credit_request_id"]
     collateral = ids["collateral"] = c.ok(
         c.api.post(
             f"/credit-requests/{request}/collateral",
             {"collateral": p["collateral"], "link": {"lien_position": "1"}},
-            OFFICER,
+            user,
         ),
         "add the collateral",
     )["collateral_id"]
-    overview = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application")
+    overview = c.ok(c.api.get(f"/applications/{app}", user), "read the application")
     ids["purpose"] = overview["credit_requests"][0]["purposes"][0]["purpose_allocation_id"]
     ids["link"] = overview["credit_requests"][0]["collateral"][0]["collateral_link_id"]
-    record(c, "collateral", collateral, {"population_of_place": p["population_of_place"], "moderately_priced": "Y"})
-    record(c, "collateral", collateral, {"address": json.dumps(p["property_address"])})
+    place = {"population_of_place": p["population_of_place"]} if p["population_of_place"] else {}
+    record(c, "collateral", collateral, {**place, "moderately_priced": "Y"}, user=user)
+    record(c, "collateral", collateral, {"address": json.dumps(p["property_address"])}, user=user)
     if p.get("census_tract"):
-        record(c, "collateral", collateral, {"census_tract": p["census_tract"]}, source="third_party")
-    record(c, "purpose_allocation", ids["purpose"], {"property_improved_or_acquired": collateral})
+        record(c, "collateral", collateral, {"census_tract": p["census_tract"]}, source="third_party", user=user)
+    record(c, "purpose_allocation", ids["purpose"], {"property_improved_or_acquired": collateral}, user=user)
     record(
         c,
         "credit_request",
@@ -139,6 +142,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
             "amortization_months": p["request"]["term_months"],
             "expected_closing_date": p.get("expected_closing_date", "2027-03-26"),
         },
+        user=user,
     )
     child(
         c,
@@ -152,6 +156,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
             "depends_on_real_estate_rental": "N",
             "depends_on_future_income_of_property": "N",
         },
+        user=user,
     )
     child(
         c,
@@ -164,6 +169,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
             "detached_from_primary_residence": "N",
             "insurable_value": p["insurable_value"],
         },
+        user=user,
     )
     flood = p.get("flood", {"flood_zone": "x", "in_sfha": "N", "community_participates": "Y"})
     child(
@@ -178,6 +184,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
             **flood,
         },
         source="third_party",
+        user=user,
     )
     rate_set = today(c)
     ids["pricing"] = c.ok(
@@ -189,6 +196,7 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
                     "rate_type": "fixed",
                     "accrual_basis": "actual_365",
                     "rate_set_date": rate_set,
+                    **(before_pricing(c, ids) if before_pricing else {}),
                 }
             },
             OFFICER,
@@ -198,11 +206,11 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
     # The appraisal gives the estimated value: the sixth TRID element.
     # Only the appraiser who is the evaluator completes an appraisal, so the evaluator is the linked party.
     link = {"party_id": APPRAISER_PARTY, "role": "evaluator", "liability": "none", "signs_note": False}
-    evaluator = ids["evaluator"] = c.ok(c.api.post(f"/applications/{app}/parties", link, OFFICER), "add the evaluator")[
+    evaluator = ids["evaluator"] = c.ok(c.api.post(f"/applications/{app}/parties", link, user), "add the evaluator")[
         "party_id"
     ]
     valuation = ids["valuation"] = c.ok(
-        c.api.post(f"/collateral/{collateral}/valuations", {"evaluator_party_id": evaluator}, OFFICER),
+        c.api.post(f"/collateral/{collateral}/valuations", {"evaluator_party_id": evaluator}, user),
         "order the appraisal",
     )["valuation_id"]
     c.ok(

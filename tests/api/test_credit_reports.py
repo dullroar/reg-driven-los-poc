@@ -2,6 +2,11 @@
 
 import pytest
 
+from los.clock import FixedClock
+from los.runtime import close_runtime, open_runtime
+from los.services.facts import record_facts
+from tests.api.conftest import NOW, REFERENCE_DIR
+
 OFFICER = "u-officer"
 
 
@@ -59,6 +64,24 @@ def test_pull_and_list(api, user):
     assert score["score_date"] == "2027-03-01"
     assert len(score["key_factors"]) == 4
     assert all(factor["code"] and factor["text"] for factor in score["key_factors"])
+
+
+@pytest.mark.operation("credit_reports.list")
+@pytest.mark.parametrize("flag", ["used_in_pricing", "used_in_decision"])
+def test_a_use_flag_does_not_change_the_source_of_the_report(api, flag):
+    """Finding SYS-D12 (decision D-3, P-14). The product sets a use flag with another source."""
+    application_id, party_id = applicant(api)
+    report_id = pull(api, party_id, application_id).json()["credit_report_id"]
+    rt = open_runtime(api.db, clock=FixedClock(NOW), reference_dir=REFERENCE_DIR)
+    try:
+        reason = "the report is used"
+        values = {flag: True}
+        record_facts(rt, "credit_report", report_id, values, by=OFFICER, source="staff_observed", change_reason=reason)
+    finally:
+        close_runtime(rt)
+    (report,) = api.get(f"/parties/{party_id}/credit-reports", OFFICER).json()["items"]
+    assert report[flag] is True
+    assert report["source"] == "third_party"
 
 
 @pytest.mark.operation("credit_reports.pull")

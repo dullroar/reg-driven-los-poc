@@ -6,6 +6,7 @@ Run me when: I add or change a system test case.
 from __future__ import annotations
 
 import json
+import re
 
 from flows import (
     build_business,
@@ -18,7 +19,22 @@ from flows import (
     record,
     set_clock,
 )
-from harness import ADMIN, APPR1, APPR2, CLOSER, COMP, OFFICER, UW1, UW2, Case
+from harness import (
+    ADMIN,
+    APPR1,
+    APPR2,
+    APPRAISER,
+    APPRAISER_PARTY,
+    CLOSER,
+    COMP,
+    CSR,
+    EXAM,
+    OFFICER,
+    OFFICER2,
+    UW1,
+    UW2,
+    Case,
+)
 
 import data as d
 
@@ -79,6 +95,18 @@ def hp01(c: Case):
             OFFICER,
         ),
         "record the receipt of the Loan Estimate",
+    )
+    c.ok(
+        c.api.post(
+            f"/applications/{app}/conditions",
+            {"condition": "settlement_provider_list_sent", "note": "Gave the list with the Loan Estimate."},
+            OFFICER,
+        ),
+        "give the written list of settlement service providers",
+    )
+    provider_list = deadline(c, app, "DL-03")
+    c.expect(
+        provider_list is not None and provider_list["status"] == "met", "DL-03 (provider list) is met", provider_list
     )
     c.ok(
         c.api.post(
@@ -1152,3 +1180,417 @@ def urlquote(text):
     from urllib.parse import quote
 
     return quote(text)
+
+
+# =========================================================================================================
+# Role cases: job roles, the credit bureau, the scored decision and the compliance marks.
+# Oracle: the specification, institution decisions P-13 to P-16 and the role matrix of plan role-pilot.
+# =========================================================================================================
+def pricing_with_report(c: Case, ids) -> dict:
+    """Get the credit report of the applicant from the fictional bureau. Return the pricing terms that name it."""
+    pulled = c.ok(
+        c.api.post(
+            f"/parties/{ids['primary']}/credit-reports/pull",
+            {"permissible_purpose": "credit_transaction", "application_id": ids["app"]},
+            OFFICER,
+        ),
+        "get the credit report from the bureau",
+    )
+    ids["report"], ids["score"] = pulled["credit_report_id"], str(pulled["score"])
+    fresh = last_report(c, ids["primary"])
+    c.expect(fresh["source"] == "third_party", "right after the pull, the report has the source third_party", fresh)
+    return {"used_credit_report_id": pulled["credit_report_id"], "used_credit_score_id": pulled["credit_score_id"]}
+
+
+def scorecard(c: Case, ids) -> dict:
+    return c.ok(c.api.get(f"/credit-requests/{ids['request']}/scorecard", UW1), "read the scorecard")
+
+
+def last_report(c: Case, party) -> dict:
+    return c.ok(c.api.get(f"/parties/{party}/credit-reports", OFFICER), "read the credit reports")["items"][-1]
+
+
+def mark_is(c: Case, app, regime_id, mark, text) -> dict:
+    found = c.ok(c.api.get(f"/applications/{app}/regimes", COMP), "read the compliance marks")["regimes"]
+    got = next(r for r in found if r["regime_id"] == regime_id)
+    c.expect(got["mark"] == mark, text, {"mark": got["mark"], "reasons": got["reasons"]})
+    return got
+
+
+def send_and_receive(c: Case, app, notice_id, notice):
+    sent = c.ok(c.api.post(f"/applications/{app}/notices/{notice_id}/send", notice, OFFICER), f"send {notice_id}")
+    c.ok(
+        c.api.post(
+            f"/communications/{sent['communication_ids'][0]}/receipt",
+            {"received_on": "2027-03-01", "receipt_note": "Hand-delivered."},
+            OFFICER,
+        ),
+        f"record the receipt of {notice_id}",
+    )
+
+
+@case("RC-01", "Customer service representative enters an application; only the loan officer prices and completes it")
+def rc01(c: Case):
+    set_clock(c, "2027-03-01")
+    tried: list = []
+
+    def csr_tries_to_price(c: Case, ids) -> dict:
+        terms = {
+            "note_rate": "6.375",
+            "rate_type": "fixed",
+            "accrual_basis": "actual_365",
+            "rate_set_date": "2027-03-01",
+        }
+        tried.append(
+            c.refused(
+                c.api.post(f"/credit-requests/{ids['request']}/pricing", {"terms": terms}, CSR),
+                "the representative can not price the credit request",
+                403,
+                "role",
+            )
+        )
+        return {}
+
+    # The representative does the data entry. The flow then prices as the loan officer.
+    ids = build_consumer_home(c, d.THORSEN, user=CSR, before_pricing=csr_tries_to_price)
+    app = ids["app"]
+    c.expect(len(tried) == 1, "the representative tried to price before the loan officer did", tried)
+    c.expect(bool(ids["pricing"].get("pricing_terms_id")), "the loan officer prices the credit request", ids["pricing"])
+    c.refused(
+        c.api.post(f"/applications/{app}/complete", {}, CSR),
+        "the representative can not mark the application complete",
+        403,
+        "role",
+    )
+    c.refused(
+        c.api.post(f"/applications/{app}/conditions", {"condition": "lending_limit_checked", "note": "x"}, CSR),
+        "the representative can not record a condition event",
+        403,
+        "role",
+    )
+    c.ok(c.api.post(f"/applications/{app}/complete", {}, OFFICER), "the loan officer marks the application complete")
+
+
+@case("RC-02", "Appraiser completes the appraisal of the order, and does not read the loan amount or the decision")
+def rc02(c: Case):
+    set_clock(c, "2027-03-01")
+    p = d.MEIER
+    ids = build_consumer_home(c, p)
+    app, collateral = ids["app"], ids["collateral"]
+
+    def order(evaluator, text) -> str:
+        body = {"evaluator_party_id": evaluator}
+        return c.ok(c.api.post(f"/collateral/{collateral}/valuations", body, OFFICER), text)["valuation_id"]
+
+    own = order(ids["evaluator"], "order a second appraisal from the same evaluator")
+    facts = {
+        "valuation_kind": "appraisal",
+        "value": p["appraisal"]["value"],
+        "value_basis": "as_is",
+        "effective_date": "2027-03-01",
+        "report_date": "2027-03-01",
+        "credential": "state_certified",
+        "independence_attestation": "true",
+        "no_target_value_certification": "true",
+    }
+    desk = c.ok(c.api.get(f"/valuations/{own}/desk", APPRAISER), "the appraiser reads the order")
+    c.expect("512 Linn St" in str(desk), "the order shows the property address", desk)
+    c.expect("198500" not in str(desk), "the order does not show the loan amount", desk)
+    for user, who in ((OFFICER, "the loan officer"), (CSR, "the representative"), (UW1, "the credit analyst")):
+        c.refused(
+            c.api.post(f"/valuations/{own}/complete", {"facts": facts}, user),
+            f"{who}, with no link to the evaluator, can not complete the appraisal",
+            403,
+        )
+    c.ok(c.api.post(f"/valuations/{own}/complete", {"facts": facts}, APPRAISER), "the appraiser completes it")
+
+    firm = {"party_kind": "legal_entity", "legal_name": "Loess Hills Valuation Co"}
+    other = c.ok(
+        c.api.post(
+            f"/applications/{app}/parties",
+            {"party": firm, "role": "evaluator", "liability": "none", "signs_note": False},
+            OFFICER,
+        ),
+        "add a second evaluator",
+    )["party_id"]
+    c.expect(other != APPRAISER_PARTY, "the second evaluator is not the party of the appraiser", other)
+    foreign = order(other, "order an appraisal from the second evaluator")
+    c.refused(
+        c.api.post(f"/valuations/{foreign}/complete", {"facts": facts}, APPRAISER),
+        "the appraiser can not complete the order of another evaluator",
+        403,
+    )
+
+    for path, what in (
+        (f"/applications/{app}", "the application with its credit request"),
+        (f"/applications/{app}/decision", "the decision"),
+        (f"/credit-requests/{ids['request']}/scorecard", "the scorecard"),
+    ):
+        c.refused(c.api.get(path, APPRAISER), f"the appraiser can not read {what}", 403)
+    body = {"facts": p["request"], "purposes": p["purposes"]}
+    c.refused(
+        c.api.post(f"/applications/{app}/credit-requests", body, APPRAISER),
+        "the appraiser can not add a credit request",
+        403,
+        "role",
+    )
+    c.refused(
+        c.api.post(f"/applications/{app}/decision", {"decision": "approve", "risk_rating": 3}, APPRAISER),
+        "the appraiser can not record a decision",
+        403,
+        "role",
+    )
+
+
+# The reads that the examiner does not have, each with the decision that says so.
+EXAMINER_NO_READ = {
+    "monitoring.get": "the values of the monitoring information (P-13, MI-2)",
+    "valuations.mine": "the desk of the appraiser only",
+    "valuations.desk_item": "the desk of the appraiser only",
+    "feedback.list": "the feedback of testers: administrator and compliance only (step h02-feedback)",
+}
+
+
+@case("RC-03", "Examiner reads, changes nothing, and does not see the monitoring values")
+def rc03(c: Case):
+    set_clock(c, "2027-03-01")
+    ids = build_consumer_home(c, d.MEIER)
+    app, party = ids["app"], ids["primary"]
+    values = {"sex": "male", "marital_status": "unmarried"}
+    c.ok(
+        c.api.post(f"/applications/{app}/monitoring", {"party_id": party, "values": values}, OFFICER),
+        "record monitoring information",
+    )
+    operations = c.ok(c.api.get("/operations", EXAM), "read the list of operations")["items"]
+    known = {
+        "application_id": app,
+        "party_id": party,
+        "credit_request_id": ids["request"],
+        "collateral_id": ids["collateral"],
+        "valuation_id": ids["valuation"],
+        "user_id": EXAM,
+    }
+
+    def path_of(op) -> str:
+        return re.sub(r"\{(\w+)\}", lambda m: known.get(m.group(1), "x"), op["path"])
+
+    posts = [op for op in operations if op["method"] == "POST" and op["name"] != "feedback.record"]
+    c.need(len(posts) > 30, "the list holds the POST operations", len(posts))
+    accepted = []
+    for op in posts:
+        got = c.api.post(path_of(op), {}, EXAM)
+        if got.status != 403:
+            accepted.append(f"{op['name']}: HTTP {got.status}")
+    c.expect(not accepted, f"each of the {len(posts)} POST operations refuses the examiner (HTTP 403)", accepted)
+
+    refused, faults = [], []
+    for op in operations:
+        # The preview of an open HMDA quarter reads the monitoring store, so these reads are not in the loop.
+        if op["method"] != "GET" or op["name"] in EXAMINER_NO_READ or op["name"].startswith("hmda."):
+            continue
+        got = c.api.get(path_of(op), EXAM)
+        if got.status in (401, 403):
+            refused.append(f"{op['name']}: HTTP {got.status} {got.error.get('code')}")
+        elif got.status >= 500:
+            faults.append(f"{op['name']}: HTTP {got.status}")
+    c.expect(not refused, "no read of a staff role refuses the examiner", refused)
+    c.expect(not faults, "no read fails with a server error", faults)
+    for path in ("", "/determinations", "/deadlines", "/events", "/regimes", "/underwriting"):
+        c.ok(c.api.get(f"/applications/{app}{path}", EXAM), f"the examiner reads /applications/{{id}}{path}")
+
+    seen = c.api.get(f"/applications/{app}/monitoring?party_id={party}", EXAM)
+    c.refused(seen, "the monitoring values are refused", 403)
+    c.expect("unmarried" not in str(seen.body), "the refusal does not leak the values", seen.body)
+    log = c.ok(c.api.get(f"/applications/{app}/monitoring/access-log", EXAM), "the examiner reads the access log")
+    rows = log.get("items", log) if isinstance(log, dict) else log
+    c.expect(
+        any(r.get("user_id") == EXAM and not r.get("allowed") for r in rows),
+        "the access log holds the refused attempt of the examiner",
+        rows,
+    )
+
+
+@case("RC-04", "Scored approval: bureau report, recommendation, decision, score disclosure and DL-30 at closing")
+def rc04(c: Case):
+    set_clock(c, "2027-03-01")
+    p = d.SORENSEN
+    ids = build_consumer_home(c, p, before_pricing=pricing_with_report)
+    app, request = ids["app"], ids["request"]
+    c.expect(ids["score"] == "765", "the tax ID gives the score 765 (P-14)", ids["score"])
+    report = last_report(c, ids["primary"])
+    c.expect(report["cra_name"].startswith("Dewey, Scorem & Howe"), "the report is of the fictional bureau", report)
+    c.expect(report["source"] == "third_party", "after the pricing names it, the report still has the source", report)
+    score = report["scores"][0]
+    c.expect((str(score["range_low"]), str(score["range_high"])) == ("300", "850"), "the range is 300 to 850", score)
+    c.expect(len(score["key_factors"]) == 2, "a score of 740 or more has two key factors", score)
+    record(c, "collateral", ids["collateral"], {"attached_to_real_property": "Y"}, source="staff_observed")
+    found = scorecard(c, ids)
+    c.expect(found["recommendation"] == "approve", "the scorecard recommends approve", found)
+
+    notice = {"recipient_party_id": ids["primary"], "method": "in_person"}
+    c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, UW1), "rely on the appraisal")
+    c.ok(
+        c.api.post(f"/applications/{app}/notices/N-03/send", {**notice, "valuation_id": ids["valuation"]}, OFFICER),
+        "send the appraisal copy N-03",
+    )
+    send_and_receive(c, app, "N-08-LE", notice)
+    c.ok(
+        c.api.post(
+            f"/applications/{app}/conditions",
+            {"condition": "settlement_provider_list_sent", "note": "Given with the Loan Estimate."},
+            OFFICER,
+        ),
+        "give the list of settlement service providers",
+    )
+    intent = {"method": "in_person", "who": "Anna K. Sorensen"}
+    c.ok(c.api.post(f"/applications/{app}/intent-to-proceed", intent, OFFICER), "record the intent to proceed")
+    to_underwriting(c, app)
+    standards = [{"standard": "ltv", "measured": "85.00", "threshold": "86", "met": True}]
+    c.ok(
+        c.api.post(f"/applications/{app}/underwriting/standards", {"standards": standards}, UW1),
+        "record the underwriting standards",
+    )
+    decided = c.ok(
+        c.api.post(
+            f"/applications/{app}/decision",
+            {
+                "decision": "approve",
+                "decision_basis": "scored",
+                "risk_rating": 3,
+                "approved_terms": {request: p["terms"]},
+            },
+            APPR1,
+        ),
+        "a user with authority records the scored approval",
+    )
+    c.expect(decided["status"] == "approved", "the status is approved", decided)
+    got = c.ok(c.api.get(f"/applications/{app}/decision", OFFICER), "read the decision")
+    c.expect(got.get("decision_basis") == "scored", "the basis of the decision is scored", got)
+    c.expect(
+        ids["report"] in [r["credit_report_id"] for r in got.get("credit_reports_used") or []],
+        "the decision names the credit report as used",
+        got,
+    )
+    result = outcomes(c, app)
+    c.expect(
+        result.get("AR-18") == "score_disclosure_exception",
+        "AR-18: the credit score disclosure (1 to 4 unit residential real property)",
+        result.get("AR-18"),
+    )
+    c.ok(
+        c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, OFFICER),
+        "communicate the approval",
+    )
+    c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicant accepts")
+    c.ok(c.api.post(f"/credit-requests/{request}/executed-terms", {"terms": p["terms"]}, CLOSER), "executed terms")
+
+    def dl30_blocks() -> tuple[bool, object]:
+        gate = c.ok(c.api.get(f"/applications/{app}/closing", OFFICER), "read the closing gate G-05")
+        return any("DL-30" in f"{b['code']} {b.get('spec_id')}" for b in gate["blockers"]), gate["blockers"]
+
+    blocks, detail = dl30_blocks()
+    c.expect(blocks, "the closing gate blocks for DL-30 before the score disclosure", detail)
+    sent = c.ok(
+        c.api.post(f"/applications/{app}/notices/N-13/send", notice, OFFICER), "send the credit score disclosure"
+    )
+    text = c.ok(c.api.get(f"/communications/{sent['communication_ids'][0]}", OFFICER), "read the disclosure")["content"]
+    for part in ("765", "300", "850", "Dewey, Scorem & Howe", "(fictional)"):
+        c.expect(part in text, f"the credit score disclosure holds '{part}'", text)
+    blocks, detail = dl30_blocks()
+    c.expect(not blocks, "the closing gate does not block for DL-30 after the disclosure", detail)
+    send_and_receive(c, app, "N-08-CD", notice)
+    ids["override"] = {"AR-14": "not_ybs"}
+    c.note(f"G-05 blockers cleared: {clear_closing_gate(c, app, ids, notice)}")
+    fund_and_book(c, app, ids, p)
+
+
+@case("RC-05", "Scored denial: specific reasons, and the notice of action holds the score facts")
+def rc05(c: Case):
+    set_clock(c, "2027-03-01")
+    ids = build_consumer_home(c, d.VOSS, before_pricing=pricing_with_report)
+    app = ids["app"]
+    c.expect(ids["score"] == "540", "the tax ID gives the score 540 (P-14)", ids["score"])
+    factors = [f["text"] for f in last_report(c, ids["primary"])["scores"][0]["key_factors"]]
+    c.expect(len(factors) == 4, "a score below 740 has four key factors", factors)
+    found = scorecard(c, ids)
+    c.expect(found["recommendation"] == "decline", "the scorecard recommends decline", found)
+    to_underwriting(c, app)
+    body = {"decision": "deny", "decision_basis": "scored", "risk_rating": 7}
+    decided = c.ok(
+        c.api.post(f"/applications/{app}/decision", body, APPR1), "a user with authority records the scored denial"
+    )
+    got = c.ok(c.api.get(f"/applications/{app}/decision", OFFICER), "read the decision")
+    reasons = [r["code"] for r in got["reasons"]]
+    c.expect(got.get("decision_basis") == "scored", "the basis is scored", got)
+    c.expect(bool(reasons) and reasons == found["denial_reasons"], "the reasons are those of the score", got)
+    c.expect(
+        not any("score" in r or "internal" in r or r == "other" for r in reasons),
+        "no reason is 'failed to score' or 'internal standards' (specification 3.11)",
+        reasons,
+    )
+    result = outcomes(c, app)
+    c.expect(result.get("AR-17") == "content_required", "AR-17 gives content_required", result.get("AR-17"))
+    c.ok(c.api.post(f"/decisions/{decided['decision_id']}/confirm-reasons", {}, UW2), "a second user confirms")
+    c.ok(c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "us_mail"}, OFFICER), "send N-01")
+    notice = c.ok(c.api.get(f"/applications/{app}/decision", OFFICER), "read the notice state")["notice"]
+    text = c.ok(c.api.get(f"/communications/{notice['communication_ids'][0]}", OFFICER), "read N-01 as sent")["content"]
+    flat = " ".join(text.split()).lower()
+    parts = ["540", "300", "850", "Dewey, Scorem & Howe", "(fictional)", "1 Algorithm Way", "515-555-0100", *factors]
+    for part in parts:
+        c.expect(part.lower() in flat, f"the notice of action holds '{part}'", text)
+    for part, what in (("not make", "the agency did not decide"), ("60 days", "a free report"), ("dispute", "dispute")):
+        c.expect(part in flat, f"the notice states: {what} (AR-17)", text)
+
+
+@case("RC-06", "Compliance marks: missed Loan Estimate, attention until a fact arrives, and 'does not apply'")
+def rc06(c: Case):
+    set_clock(c, "2027-03-01")
+    ids = build_consumer_home(c, {**d.HAUGEN, "population_of_place": None})
+    app = ids["app"]
+    result = outcomes(c, app)
+    c.expect(result.get("AR-10") == "indeterminate", "AR-10 is indeterminate with no population", result.get("AR-10"))
+    mark_is(c, app, "fca_eligibility", "attention", "an indeterminate rule gives 'attention'")
+    record(c, "collateral", ids["collateral"], {"population_of_place": "1639"}, source="third_party")
+    outcomes(c, app)
+    mark_is(c, app, "fca_eligibility", "in_compliance", "after the fact arrives the mark is 'in compliance'")
+
+    farm = build_business(c, d.VANDER_PLOEG)["app"]
+    outcomes(c, farm)
+    mark_is(c, farm, "reg_z_trid", "not_applicable", "an agricultural loan: Truth in Lending does not apply")
+
+    set_clock(c, "2027-03-09")  # DL-01 was due Thu 2027-03-04, and no Loan Estimate went out
+    c.ok(c.api.post("/jobs/daily", {"today": "2027-03-09"}, ADMIN), "run the daily job")
+    estimate = deadline(c, app, "DL-01")
+    c.expect(estimate is not None and estimate["status"] == "missed", "DL-01 is missed", estimate)
+    got = mark_is(c, app, "reg_z_trid", "out_of_compliance", "a missed Loan Estimate gives 'out of compliance'")
+    c.expect(
+        any(r["rule"] == "DL-01" and r["citation"] for r in got["reasons"]),
+        "the mark names DL-01 with its citation",
+        got["reasons"],
+    )
+    board = str(c.ok(c.api.get("/regimes/dashboard", COMP), "read the dashboard"))
+    c.expect(app in board and farm in board, "the dashboard has a row for each of the two applications", board[:300])
+
+
+@case("RC-07", "Work lists of two loan officers, and unique application numbers")
+def rc07(c: Case):
+    set_clock(c, "2027-03-01")
+    first = build_consumer_home(c, d.BAKKE)["app"]
+    taken = c.ok(c.api.post("/applications", {"channel": "telephone"}, OFFICER2), "the second officer takes one")
+    second = taken["application_id"]
+
+    def mine(user) -> set:
+        sections = c.ok(c.api.get("/worklists/mine", user), f"read the work lists of {user}")["sections"]
+        return {row["application_id"] for s in sections if s["section_id"] == "officer" for row in s["rows"]}
+
+    one, two = mine(OFFICER), mine(OFFICER2)
+    c.expect(first in one and first not in two, "only the first officer sees the first application", [first, two])
+    c.expect(second in two and second not in one, "only the second officer sees the second application", second)
+    c.expect(not (one & two), "no application is in the two lists", sorted(one & two))
+    items = c.ok(c.api.get("/applications", OFFICER), "list the applications")["items"]
+    numbers = [item["application_number"] for item in items]
+    c.expect(len(set(numbers)) == len(numbers), "each application number is unique", numbers)
+    bad = [n for n in numbers if not re.fullmatch(r"A-\d{4}-\d{4}", n or "")]
+    c.expect(not bad, "each number has the form A-<year>-<four digits>", bad)
+    new = [i["application_number"] for i in items if i["application_id"] in (first, second)]
+    c.expect(len(new) == 2 and all(n.startswith("A-2027-") for n in new), "a new number has the year of the clock", new)
