@@ -1,6 +1,6 @@
 ---
 id: g04-demo-portfolio-compliance
-status: pending
+status: done
 depends_on: [g03-demo-portfolio-core]
 touches:
   - src/los/demo
@@ -12,9 +12,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/demo && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T05:23:37Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Add to the demonstration portfolio the applications that show each compliance mark
 
