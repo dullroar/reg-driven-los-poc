@@ -1,6 +1,6 @@
 ---
 id: t05-screens-decision
-status: pending
+status: done
 depends_on: [t03-screen-helpers]
 touches:
   - src/los/web/templates/decision
@@ -14,9 +14,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/decision && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T02:50:15Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Apply the screen standard to the decision screens
 
