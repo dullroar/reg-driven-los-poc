@@ -94,8 +94,9 @@ def parameter_label(name: str) -> str:
 
 
 def records(request: Request) -> dict:
-    """Read one time for a request: `names` (the name of each record of each application, and of each user) and
-    `final` (for each record of an application: true when each of its applications has a final status)."""
+    """Read one time for a request: `names` (the name of each record of each application, and of each user),
+    `final` (for each record of an application: true when each of its applications has a final status) and
+    `applications` (for each record: the IDs of its applications)."""
     found = getattr(request.state, "records", None)
     if found is not None:
         return found
@@ -103,6 +104,7 @@ def records(request: Request) -> dict:
     names = {item["user_id"]: item["display_name"] for item in users.data["items"]} if users.ok else {}
     names["system"] = "The system"
     final: dict[str, bool] = {}
+    applications: dict[str, list[str]] = {}
     listed = operate(request, "applications.list")
     for item in listed.data["items"] if listed.ok else []:
         outcome = operate(request, "applications.get", path={"application_id": item["application_id"]})
@@ -117,7 +119,9 @@ def records(request: Request) -> dict:
         names.update(known)
         for record_id in ids:
             final[record_id] = final.get(record_id, True) and outcome.data["is_final"]
-    found = request.state.records = {"names": names, "final": final}
+            applications.setdefault(record_id, []).append(item["application_id"])
+        applications[item["application_id"]] = [item["application_id"]]
+    found = request.state.records = {"names": names, "final": final, "applications": applications}
     return found
 
 

@@ -631,6 +631,10 @@ def _items_page(request: Request, outcome, template: str, period: dict[str, str]
                 "subject": record_name(
                     request, row["subject"], "application", "credit_request", "collateral", "party", "loan"
                 ),
+                "applications": [
+                    {"id": aid, "name": record_name(request, aid, "application")}
+                    for aid in records(request)["applications"].get(row["subject"], [])
+                ],
                 "details": [
                     _detail(request, key, value, roles)
                     for key, value in row["details"].items()

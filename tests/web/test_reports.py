@@ -9,6 +9,7 @@ import pytest
 
 import los.services.valuation  # noqa: F401 - registers the loaders before the fixture loads the data
 from los.db.connection import connect
+from los.operations import call_operation, open_session
 from tests.web.conftest import sign_in
 from tests.web.screen_text import screen_problems
 
@@ -171,6 +172,27 @@ def test_a_period_with_the_end_before_the_start_shows_the_message(client):
     response = client.get("/reports/board?period_start=2027-02-01&period_end=2027-01-01")
     assert response.status_code == 400
     assert 'class="error"' in response.text
+
+
+@pytest.mark.parametrize("report", ["overrides", "board"])
+def test_a_report_of_overrides_names_the_application_of_each_item(client, db_path, report):
+    determine(db_path, "AR-07", "applies", monitoring_information_required=True)
+    with open_session(db_path) as session:
+        found = call_operation(session, OFFICER, "determinations.list", path={"application_id": "s01-app-1"})
+        item = next(i for i in found.data["items"] if i["rule_id"] == "AR-07" and i["subject_id"] == CR)
+        asked = call_operation(
+            session,
+            OFFICER,
+            "determinations.request_override",
+            path={"determination_id": str(item["determination_id"])},
+            body={"outcome": "does_not_apply", "reason": "A test of the report."},
+        )
+    assert asked.ok, asked.data
+    sign_in(client, COMPLIANCE)
+    page = client.get(f"/reports/{report}?period_start=2020-01-01&period_end=2040-12-31").text
+    assert "<th>Application</th>" in page
+    if report == "overrides":
+        assert f'href="{APP}"' in page
 
 
 def test_the_lineage_page_shows_facts_and_parameters(client, db_path):
