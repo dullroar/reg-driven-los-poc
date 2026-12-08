@@ -1,6 +1,6 @@
 ---
 id: j02-aid-customer-service-rep
-status: pending
+status: done
 depends_on: [g05-capture-tool, g04-demo-portfolio-compliance, t01-terms, d02-credit-report-screens, t09-entry-forms, t07-screens-compliance]
 touches:
   - docs/job-aids/Job Aid-Customer Service Rep.md
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk customer-service-rep && python3 scripts/check_ste.py "docs/job-aids/Job Aid-Customer Service Rep.md" && python3 scripts/check_terms.py "docs/job-aids/Job Aid-Customer Service Rep.md" && test -s plans/role-pilot/records/walk-findings-customer-service-rep.md && python3 scripts/check_context.py
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T12:39:51Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the job aid of the Customer Service Rep, with its walk and its images
 
@@ -72,7 +72,17 @@ Sign in as Cora Sorrel (`u-csr`).
 
 ## Record
 
-(none yet)
+Date: 2026-12-08.
+
+Command: the `gate` command of this step. Result: pass. The walk `customer-service-rep` made 17 images.
+
+Decisions and facts that later steps need:
+
+- `plans/role-pilot/records/walk-findings-customer-service-rep.md` holds 10 findings for step `k01-walk-findings`.
+- The job aid has five lines "Known problem:". They are for findings 1 to 5.
+- Task 5 of the walk stops before the defect: no screen records a document. When the screen exists, add the acts and an image.
+- The walk uses A-2027-0012, A-2027-0026, A-2027-0027 and the new application A-2027-0028.
+- The walk selects each recipient by name, because the order of the recipient list changes.
 
 ## Resume notes
 

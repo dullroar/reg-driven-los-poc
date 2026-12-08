@@ -1,0 +1,173 @@
+[
+  {
+    "title": "Start the product and choose your role",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Choose your job role." },
+      { "shot": "start", "caption": "The start page" },
+      { "click": "Start as Cora Sorrel" },
+      { "expect": "Welcome, Cora Sorrel" },
+      { "expect": "Applications that wait for data or a notice" },
+      { "shot": "home", "caption": "The home page of the Customer Service Representative" }
+    ]
+  },
+  {
+    "title": "Read the applications that wait for data or a notice",
+    "actions": [
+      { "click": "Home", "number": 1 },
+      { "expect": "These are your open applications with a missing item, an open task or a notice that is due." },
+      { "click": "A-2027-0012" },
+      { "expect": "Application A-2027-0012 Greta M. Solberg" },
+      { "expect": "Status: Incomplete" },
+      { "click": "Tasks" },
+      { "expect": "Tasks of A-2027-0012 Greta M. Solberg" },
+      { "shot": "tasks", "caption": "The tasks page of an application" }
+    ]
+  },
+  {
+    "title": "Enter a new application from a telephone call",
+    "actions": [
+      { "click": "Applications", "number": 1 },
+      { "click": "Take a new application" },
+      { "select": "Channel", "value": "Telephone" },
+      { "shot": "new-application", "caption": "The form for a new application" },
+      { "click": "Take the application" },
+      { "expect": "The application was taken." },
+      { "click": "Add a party" },
+      { "select": "Role", "value": "Applicant" },
+      { "select": "Liability", "value": "Primary" },
+      { "select": "Signs the note", "value": "Yes" },
+      { "select": "Party kind", "value": "Individual" },
+      { "fill": "Legal name", "value": "Marisol T. Penrose" },
+      { "fill": "Tax ID", "value": "900-55-0745" },
+      { "select": "Tax ID type", "value": "SSN" },
+      { "fill": "Date of birth", "value": "1987-04-12" },
+      { "select": "Citizenship status", "value": "US citizen" },
+      { "shot": "party-form", "caption": "The form for a party" },
+      { "click": "Add the new party" },
+      { "expect": "The party was added." },
+      { "click": "Add a party" },
+      { "select": "Role", "value": "Co-applicant" },
+      { "select": "Liability", "value": "Primary" },
+      { "select": "Signs the note", "value": "Yes" },
+      { "select": "Party kind", "value": "Individual" },
+      { "fill": "Legal name", "value": "Devin A. Penrose" },
+      { "fill": "Tax ID", "value": "900-55-1698" },
+      { "select": "Tax ID type", "value": "SSN" },
+      { "fill": "Date of birth", "value": "1985-09-23" },
+      { "select": "Citizenship status", "value": "US citizen" },
+      { "click": "Add the new party" },
+      { "expect": "The party was added." },
+      { "click": "Address", "within": "Marisol T. Penrose" },
+      { "select": "Address type", "value": "Residence" },
+      { "fill": "Address line 1", "value": "44 Prairie Smoke Lane" },
+      { "fill": "City", "value": "Iowa Falls" },
+      { "fill": "One of the United States", "value": "IA" },
+      { "fill": "Postal code", "value": "50126" },
+      { "fill": "County FIPS code", "value": "19083" },
+      { "click": "Save" },
+      { "click": "Add a credit request" },
+      { "fill": "Requested amount", "value": "180000.00" },
+      { "select": "Credit form", "value": "Closed end" },
+      { "select": "Product", "value": "Rural home loan" },
+      { "fill": "Term in months", "value": "360" },
+      { "select": "Payment frequency", "value": "Monthly" },
+      { "select": "Use of proceeds", "value": "Purchase dwelling", "number": 1 },
+      { "fill": "Amount", "value": "180000.00", "number": 1 },
+      { "select": "Purpose class", "value": "Personal; family or household", "number": 1 },
+      { "shot": "credit-request-form", "caption": "The form for a credit request" },
+      { "click": "Add the credit request" },
+      { "expect": "The credit request was added." },
+      { "expect": "Application A-2027-0028 Marisol T. Penrose" },
+      { "expect": "Devin A. Penrose" },
+      { "shot": "application", "caption": "The new application" }
+    ]
+  },
+  {
+    "title": "Get a credit report and read the score",
+    "actions": [
+      { "click": "Credit reports", "within": "Marisol T. Penrose" },
+      { "select": "Permissible purpose", "value": "Credit transaction" },
+      { "click": "Get a credit report" },
+      { "expect": "The credit report was received. The score is 745." },
+      { "expect": "Dewey, Scorem & Howe Credit Bureau (fictional)" },
+      { "expect": "Score: 745 (range 300 to 850)" },
+      { "shot": "credit-report", "caption": "The credit reports page with a score" }
+    ]
+  },
+  {
+    "title": "Record a supporting document and ask for a verification",
+    "actions": [
+      { "open": { "application": "A-2027-0028" } },
+      { "expect": "Application A-2027-0028 Marisol T. Penrose" },
+      { "expect_not": "Record a document" }
+    ]
+  },
+  {
+    "title": "Mark an application incomplete and send the notice of incompleteness",
+    "actions": [
+      { "open": { "application": "A-2027-0027" } },
+      { "fill": "Missing items (one on each line)", "value": "Pay statements for the last two months\nPurchase agreement for the home" },
+      { "click": "Mark incomplete" },
+      { "expect": "The application is now Incomplete." },
+      { "shot": "incomplete", "caption": "The application with the status Incomplete" },
+      { "click": "Notices" },
+      { "click": "Preview", "within": "Notice of incompleteness (N-02)" },
+      { "expect": "Pay statements for the last two months" },
+      { "shot": "incompleteness-preview", "caption": "The preview of the notice of incompleteness" },
+      { "click": "Back to the notices" },
+      { "select": "Recipient", "value": "Tobias R. Kettleman", "within": "Notice of incompleteness (N-02)" },
+      { "select": "Method", "value": "US mail", "within": "Notice of incompleteness (N-02)" },
+      { "click": "Send", "within": "Notice of incompleteness (N-02)" },
+      { "expect": "The notice Notice of incompleteness (N-02) was sent." },
+      { "expect": "Respond by" },
+      { "shot": "incompleteness-sent", "caption": "The sent notice of incompleteness" }
+    ]
+  },
+  {
+    "title": "Record that the missing items arrived",
+    "actions": [
+      { "open": { "application": "A-2027-0027" } },
+      { "expect": "Status: Incomplete" },
+      { "click": "Items supplied" },
+      { "expect": "The application is now Received." },
+      { "shot": "items-supplied", "caption": "The application after the items arrived" }
+    ]
+  },
+  {
+    "title": "Preview and send a notice, and record its receipt",
+    "actions": [
+      { "open": { "application": "A-2027-0026" } },
+      { "click": "Notices" },
+      { "expect": "Loan Estimate (summary sheet) (N-08-LE)" },
+      { "shot": "notices", "caption": "The notices page" },
+      { "click": "Preview", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
+      { "expect": "This preview stores nothing." },
+      { "shot": "loan-estimate-preview", "caption": "The preview of the Loan Estimate" },
+      { "click": "Back to the notices" },
+      { "select": "Recipient", "value": "Prairie Benchmark Appraisal LLC", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
+      { "click": "Send", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
+      { "expect": "the designated recipient of this application is Tobias N. Harkness" },
+      { "shot": "wrong-recipient", "caption": "The product stops a notice to the wrong party" },
+      { "select": "Recipient", "value": "Tobias N. Harkness", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
+      { "select": "Method", "value": "In person", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
+      { "click": "Send", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
+      { "expect": "The notice Loan Estimate (N-08-LE) was sent." },
+      { "fill": "Received on", "value": "2027-03-03" },
+      { "fill": "Evidence of actual receipt", "value": "The applicant signed for the copy at the office." },
+      { "select": "Basis", "value": "Actual" },
+      { "click": "Record the receipt" },
+      { "expect": "The receipt was recorded." },
+      { "shot": "receipt", "caption": "The sent notice with its receipt" }
+    ]
+  },
+  {
+    "title": "See what you cannot do: price a credit request",
+    "actions": [
+      { "open": { "application": "A-2027-0028" } },
+      { "expect": "Only a Loan Officer can set the pricing." },
+      { "expect_not": "Mark complete and start underwriting" },
+      { "shot": "no-pricing", "caption": "The application page does not let you set the pricing" }
+    ]
+  }
+]
