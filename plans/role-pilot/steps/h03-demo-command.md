@@ -49,7 +49,21 @@ To see the product, a person runs four commands today, then sets the clock by ha
 
 ## Record
 
-(none yet)
+Date: 2026-12-07 (the date of the session).
+
+Gate: `python3 scripts/dev.py test tests/test_demo_command.py tests/test_cli.py && python3 scripts/dev.py check`. Result: passed. The two parts ran as two commands. The first part gave 17 passed. The second part gave 2900 passed, with the exit code 0. It took about 19 minutes.
+
+Done when: `python3 scripts/dev.py los demo --db var/t.sqlite3 --prepare-only` made the database and the key file (mode 0600). A second run changed no data. `tests/test_demo_command.py` proves the count of the applications (the seed applications and 18 more).
+
+Decisions that later steps need:
+
+- The key file is `<database file name>.key`, for example `demo.sqlite3.key`. `--reset` keeps it.
+- `--prepare-only` also makes the key file. Step `h04-container`: if the image build runs this command, delete the key file in the build. If not, each copy of the image has the same key. The first start of a container then makes a new key.
+- The command builds the database in a temporary folder beside the target, then moves it. A build that stops leaves no part of a database. With `--reset`, a failed build keeps the old database.
+- Do not run `--reset` while a server uses the database.
+- The command always takes the session key from the file. It replaces a value of `LOS_SESSION_KEY` in the environment.
+- The command prints the value of `--host`. With `--host 0.0.0.0` in a container, the launcher must give the tester the address `http://127.0.0.1:8000/start`.
+- This step added no table and no operation, so it added no CSV file.
 
 ## Resume notes
 
