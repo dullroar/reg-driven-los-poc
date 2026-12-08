@@ -67,7 +67,24 @@ Read `plans/role-pilot/reference/findings.md`, row F-02. After `los load`, nine 
 
 ## Record
 
-(none yet)
+Date of the work: 2026-12-07.
+
+Command: the `gate` command of this step. Result: passed (21 tests of the step and the command line, 0 parity problems, lint and format clean, 2806 tests).
+
+What later steps need:
+
+- The command is `los demo-data` (`--db`). The package is `src/los/demo/`. The form of a file is in `data/demo/README.md`.
+- `run_portfolio(db_path, folder)` returns the saved names of each file. `app` is the application ID.
+- The runner puts the steps of all files in the order of their times. Thus the application numbers follow the times, not the file names. The seed applications keep the numbers before them.
+- The command refuses a database that holds a party with a name of the portfolio. A failed run leaves a part of the portfolio: load again.
+- The rate of a consumer home loan is set on 2027-02-22 or later, because the table of average prime offer rates starts there.
+- Step 04 and step 10 have no valuation and thus no Loan Estimate deadline.
+- On the demonstration date no application of the portfolio has the mark `out_of_compliance`. No legal deadline is late or missed. The waiting periods (DL-02, DL-05, `DL-14 waiting`) are not duties that can be late.
+- The step adds no operation and no table. Thus it has no file in `system_tables.d` or `operation_roles.d`.
+
+Defect found, outside the files of this step (for `k01-walk-findings`):
+
+- The notice of action (N-01) of a scored denial prints the name of the credit bureau without "(fictional)". Decision D-3 wants the word on each notice that prints the name. N-12 and N-13 add it (`src/los/notices/content.py`, `_fictional`).
 
 ## Resume notes
 
