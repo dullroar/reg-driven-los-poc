@@ -62,9 +62,21 @@ This step is useful and not necessary (decision D-8).
 
 ## Record
 
-(none yet)
+2026-12-08: the gate passes (exit code 0).
+
+Command: the `gate` command of this file, after `python3 scripts/dev.py fmt`.
+
+Result: the last part, `python3 scripts/dev.py check`, passes with 3056 tests. The run needs more than 10 minutes. The tests of the last part alone need about 15 minutes. Give the command a long time limit.
+
+Change after attempt 1: `src/los/api/openapi.py` has the `QUERY` row for `draft` of `hmda.lar_file`, and a `PATH_PARAMETERS` row for `year`.
+
+This step does not change `docs/openapi.json` or `docs/api.md`. Step `v02-sync-and-walk` makes them current.
+
+Later steps: read "Decisions that later steps need" under "Resume notes". Those decisions are still correct.
 
 ## Resume notes
+
+The block below is closed (see "Record"). The text stays as history.
 
 2026-12-08: **Blocked on one file outside `touches`.** The work of the step is complete and committed. One test fails.
 

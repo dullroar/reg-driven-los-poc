@@ -89,6 +89,7 @@ PATH_PARAMETERS = {
     "task_id": "The number of the task.",
     "user_id": "The ID of the demonstration user.",
     "valuation_id": "The ID of the valuation.",
+    "year": "The calendar year, for example `2027`.",
 }
 
 _PERIOD = [
@@ -104,6 +105,7 @@ QUERY: dict[str, list[tuple[str, bool, str]]] = {
         ("number", False, "A whole application number, with no case. Keep the application with this number."),
     ],
     "closing.get": [("consummation_date", False, "The day of consummation (ISO date). The default is today.")],
+    "hmda.lar_file": [("draft", False, "`true` makes a draft file when a quarter of the year is not locked.")],
     "gates.check": [
         ("credit_request_id", False, "Required for G-01. G-02 can use it."),
         ("fee_type", False, "Required for G-01."),
