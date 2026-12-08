@@ -1,6 +1,6 @@
 ---
 id: g06-reader-documents
-status: pending
+status: done
 depends_on: [k01-walk-findings]
 touches:
   - README.md
@@ -23,9 +23,9 @@ lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_ste.py docs/what-this-proves.md && python3 scripts/check_terms.py docs/what-this-proves.md && python3 scripts/check_issues.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T17:39:26Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Bring the reader documents up to date, and write what the product proves and what it does not
 
@@ -69,11 +69,21 @@ Read `plans/role-pilot/reference/findings.md`, row F-21. The reader documents de
 
 ## Record
 
-(none yet)
+Date: 2026-12-08. The full `gate` command passed (exit code 0): both `check_docs.py` commands, `check_ste.py`,
+`check_terms.py`, `check_issues.py`, `check_context.py` and `dev.py check` (3105 tests passed).
+
+Decisions and facts for later steps:
+
+- The excerpts of the five walkthrough pages are exact again. The text around them changed where the code changed.
+  On the page of G-05, the old statement that the gate does not check DL-30 was false, and it is corrected.
+- `docs/what-this-proves.md` gives numbers of 2026-12-08. Step `v01-system-test` adds system test cases, so the
+  two system test numbers and the count of tests then need an update.
+- The issue `c20-spec-revision-1-institution-address-parameter` is `applied`, but G-04 does not check
+  `institution_address`. Its "Resolution" part says so.
+- `dev.py check` takes more than 15 minutes on this computer.
 
 ## Resume notes
 
 Orchestrator decision (2026-12-08): the five walkthrough pages are now in `touches`. Earlier steps changed the code that their excerpts quote. Copy each excerpt again, exactly, from its source file, and check that the text around it is still true. Do not change the source files or `check_docs.py`.
 
-
-(none)
+Nothing remains. See "Record".

@@ -49,10 +49,10 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 017 | Applicant income and revenue, by source | done | data/reference/attributes.csv | - |
 | 018 | Assets, liabilities, expenses and existing obligations | done | data/reference/attributes.csv | - |
 | 019 | Repayment sources, including dependence on collateral sale or refinancing | done | data/reference/attributes.csv | - |
-| 020 | Credit history, credit scores and source of credit information | done | data/reference/attributes.csv, src/los/services/credit_bureau.py | tests/api/test_credit_reports.py, tests/services/test_credit_bureau.py |
+| 020 | Credit history, credit scores and source of credit information | done | data/reference/attributes.csv, src/los/services/credit_bureau.py | tests/api/test_credit_reports.py, tests/services/test_credit_bureau.py, tests/web/test_credit_reports.py |
 | 021 | Application, completion, decision, consummation and funding dates | done | data/reference/attributes.csv, src/los/workflow/events.py | tests/workflow/test_events.py, tests/workflow/test_tasks.py |
 | 022 | Action taken: approved, denied, withdrawn, incomplete, approved but not accepted, originat | done | data/reference/attributes.csv, src/los/workflow/gates/g01_g04.py, src/los/workflow/states.py | tests/workflow/test_decision.py, tests/workflow/test_states.py |
-| 023 | Specific reasons for denial or other adverse action | done | data/reference/attributes.csv, data/reference/attributes.d/c12-gates-decision.csv, src/los/services/decision.py, src/los/workflow/gates/g01_g04.py | tests/services/test_decision_h05a.py |
+| 023 | Specific reasons for denial or other adverse action | done | data/reference/attributes.csv, data/reference/attributes.d/c12-gates-decision.csv, src/los/services/decision.py, src/los/services/scorecard.py, src/los/workflow/gates/g01_g04.py | tests/api/test_scorecard.py, tests/services/test_decision.py, tests/services/test_decision_h05a.py, tests/services/test_scorecard.py, tests/web/test_decision.py |
 | 024 | Loan product, term, amortization, maturity and payment frequency | done | data/reference/attributes.csv | - |
 | 025 | Interest rate, rate type, index, margin and adjustment terms | done | data/reference/attributes.csv | - |
 | 026 | Fees, points, charges, credits and third-party costs | done | data/reference/attributes.csv | - |
@@ -71,7 +71,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 039 | Debt-service coverage and repayment capacity | done | data/reference/attributes.csv, data/reference/attributes.d/h05a-decision-services.csv, src/los/services/underwriting.py | tests/services/test_underwriting.py |
 | 040 | Borrower equity and capital contributions | done | src/los/rules/ar19_hvcre.py | - |
 | 041 | Industry, agricultural commodity and business activity classifications | deferred: No industry, commodity or business-activity classification is kept; a real system needs the institution code lists. | - | - |
-| 042 | Credit risk rating and supporting analysis | done | data/reference/attributes.csv | - |
+| 042 | Credit risk rating and supporting analysis | done | data/reference/attributes.csv, data/reference/attributes.d/d04-scorecard.csv, src/los/services/decision.py | tests/api/test_scorecard.py, tests/services/test_decision.py, tests/test_catalog.py, tests/web/test_decision.py |
 | 043 | Probability of default and loss severity inputs, where methodology requires them | done | data/reference/attributes.csv | - |
 | 044 | Total borrower and related-party credit exposure | done | data/reference/attributes.csv, data/reference/attributes.d/a09-rules-base.csv, src/los/rules/ar15_lending_limit.py | - |
 | 045 | Lending limit calculation and available capacity | done | src/los/rules/ar15_lending_limit.py | - |
@@ -82,7 +82,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 050 | Annual percentage rate (APR) | done | data/reference/attributes.csv, src/los/calc/apr.py, src/los/services/pricing.py | tests/calc/test_calc.py, tests/services/test_pricing.py |
 | 051 | Average prime offer rate (APOR), reference date and source | done | data/reference/attributes.csv, src/los/calc/apor.py, src/los/services/pricing.py | tests/calc/test_calc.py, tests/services/test_pricing.py |
 | 052 | APR/APOR spread | done | data/reference/attributes.csv, src/los/calc/apor.py, src/los/services/pricing.py | tests/calc/test_calc.py, tests/services/test_pricing.py |
-| 053 | Appraiser qualifications and independence | done | data/reference/attributes.csv, src/los/rules/ar13_collateral_evaluation_type.py | - |
+| 053 | Appraiser qualifications and independence | done | data/reference/attributes.csv, src/los/operations/valuations.py, src/los/rules/ar13_collateral_evaluation_type.py, src/los/services/valuation.py | tests/api/test_appraiser.py, tests/services/test_valuation.py, tests/web/test_appraiser.py |
 | 054 | Appraisal delivery date and evidence of delivery | done | data/reference/attributes.csv, src/los/services/valuation.py | tests/services/test_valuation.py |
 | 055 | Joint-credit intent and authority to sign | done | data/reference/attributes.csv | - |
 | 056 | Receipt of applicant name, income, SSN for credit report, property address, estimated prop | done | data/reference/attributes.csv, src/los/services/facts.py, src/los/workflow/events.py | tests/services/test_facts.py, tests/workflow/test_events.py |
@@ -108,7 +108,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 076 | Risk-based pricing or applicable alternative disclosure | done | src/los/rules/ar18_risk_based_pricing.py | - |
 | 077 | Closing-cost tolerance calculations | done | data/reference/attributes.csv | - |
 | 078 | Excess-charge refunds and corrected disclosures | done | src/los/deadlines/trid.py | - |
-| 080 | HMDA loan/application register entry | done | src/los/reports/hmda.py, src/los/workflow/gates/g08.py | tests/reports/test_reports.py |
+| 080 | HMDA loan/application register entry | done | src/los/reports/hmda.py, src/los/workflow/gates/g08.py | tests/api/test_hmda_lar.py, tests/reports/test_hmda_lar.py, tests/reports/test_reports.py |
 | 082 | Regulatory document retention and disposition | done | data/reference/retention_rules.csv, src/los/retention.py | tests/test_retention.py |
 | 083 | Eligible borrower classification | done | data/reference/attributes.csv, src/los/rules/ar10_eligibility_class.py | - |
 | 084 | Bona fide farmer or rancher determination | done | data/reference/attributes.d/a09-rules-base.csv, src/los/rules/ar10_eligibility_class.py | - |
@@ -152,7 +152,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 124 | Applicant notification of voluntary furnishing | done | data/reference/attributes.csv | - |
 | 125 | Applicant election not to furnish information | done | data/reference/attributes.csv | - |
 | 126 | Visual observation/surname collection indicator, as applicable | done | data/reference/attributes.csv | - |
-| 127 | Protected information access and permitted-use controls | done | src/los/monitoring.py | tests/reports/test_reports.py |
+| 127 | Protected information access and permitted-use controls | done | src/los/monitoring.py, src/los/reports/hmda.py | tests/reports/test_hmda_lar.py, tests/reports/test_reports.py |
 | 128 | Applicable conforming loan limit | done | src/los/rules/ar05_hpml.py | - |
 | 129 | Applicable APR/APOR threshold | done | src/los/rules/ar05_hpml.py | - |
 | 130 | HPML determination and exemption basis | done | src/los/rules/ar05_hpml.py | - |
@@ -196,10 +196,10 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 168 | Address discrepancy detection and resolution | done | data/reference/attributes.csv | - |
 | 169 | Fraud alert and active-duty alert status | done | data/reference/attributes.csv | - |
 | 170 | Fraud mitigation actions and disposition | done | data/reference/attributes.csv | - |
-| 171 | Consumer reporting agency identification | done | data/reference/attributes.csv, src/los/rules/ar17_fcra_adverse_action.py, src/los/services/credit_bureau.py | tests/api/test_credit_reports.py, tests/services/test_credit_bureau.py |
-| 172 | Credit score date and relevant adverse factors | done | data/reference/attributes.csv, src/los/rules/ar17_fcra_adverse_action.py, src/los/services/credit_bureau.py | tests/api/test_credit_reports.py, tests/services/test_credit_bureau.py |
-| 173 | Consumer report usage in credit decision | done | data/reference/attributes.csv, src/los/rules/ar17_fcra_adverse_action.py | - |
-| 174 | Risk-based pricing determination | done | data/reference/attributes.csv, data/reference/attributes.d/a09-rules-base.csv, src/los/rules/ar18_risk_based_pricing.py | - |
+| 171 | Consumer reporting agency identification | done | data/reference/attributes.csv, src/los/rules/ar17_fcra_adverse_action.py, src/los/services/credit_bureau.py | tests/api/test_credit_reports.py, tests/services/test_credit_bureau.py, tests/web/test_credit_reports.py |
+| 172 | Credit score date and relevant adverse factors | done | data/reference/attributes.csv, src/los/rules/ar17_fcra_adverse_action.py, src/los/services/credit_bureau.py | tests/api/test_credit_reports.py, tests/services/test_credit_bureau.py, tests/web/test_credit_reports.py |
+| 173 | Consumer report usage in credit decision | done | data/reference/attributes.csv, data/reference/attributes.d/d03-report-use.csv, src/los/notices/render.py, src/los/rules/ar17_fcra_adverse_action.py, src/los/services/decision.py, src/los/workflow/decision.py | tests/api/test_decisions.py, tests/api/test_scorecard.py, tests/notices/test_n01_n03.py, tests/rules/test_ar17.py, tests/services/test_decision.py, tests/test_catalog.py, tests/web/test_credit_reports.py, tests/web/test_decision.py |
+| 174 | Risk-based pricing determination | done | data/reference/attributes.csv, data/reference/attributes.d/a09-rules-base.csv, data/reference/attributes.d/d03-report-use.csv, src/los/rules/ar18_risk_based_pricing.py, src/los/services/pricing.py | tests/api/test_decisions.py, tests/rules/test_ar18.py, tests/services/test_pricing.py, tests/test_catalog.py, tests/web/test_credit_reports.py |
 | 175 | Applicable disclosure or exception determination | done | src/los/rules/ar18_risk_based_pricing.py | - |
 | 176 | Relevant party tax residency and tax classification | done | data/reference/attributes.csv | - |
 | 177 | Taxpayer identification number | done | data/reference/attributes.csv | - |
@@ -224,7 +224,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | 196 | Origination vintage | done | data/reference/attributes.csv | - |
 | 197 | Original underwriting and credit-risk snapshot | done | src/los/workflow/closing.py | tests/workflow/test_closing.py |
 | 198 | Documented origination authorization | done | data/reference/attributes.csv | - |
-| 199 | Approval authority and delegated lending limits | done | data/reference/attributes.csv, data/reference/delegations.csv, src/los/workflow/decision.py | - |
+| 199 | Approval authority and delegated lending limits | done | data/reference/attributes.csv, data/reference/delegations.csv, src/los/workflow/decision.py | tests/api/test_scorecard.py, tests/services/test_decision.py |
 | 200 | Segregation of incompatible duties or compensating controls | done | data/reference/attributes.csv, data/reference/attributes.d/h05a-decision-services.csv, src/los/controls.py, src/los/services/decision.py, src/los/workflow/decision.py | tests/services/test_decision_h05a.py |
 | 201 | Approved terms versus executed-note reconciliation | done | data/reference/attributes.csv, src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | 202 | Executed-note versus booked-loan reconciliation | done | data/reference/attributes.csv, src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
@@ -256,7 +256,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | F-3 | No regulatory classification is keyed in directly. Each is produced by a rule (Section 5)  | done | src/los/facts.py, src/los/rules/determinations.py, src/los/workflow/tasks.py | tests/api/test_application_number.py, tests/api/test_determinations.py, tests/rules/test_determinations.py, tests/test_facts.py, tests/workflow/test_tasks.py |
 | F-4 | When a fact changes, every determination that used it is re-evaluated, and any change in o | done | src/los/rules/engine.py | tests/api/test_notices_fees.py, tests/deadlines/test_rows_once.py, tests/rules/test_engine.py |
 | MI-1 | Whether to request is decided by AR-07 and AR-08, never by staff discretion. | done | src/los/monitoring.py, src/los/services/disclosures.py | tests/services/test_disclosures.py, tests/test_monitoring.py, tests/web/test_decision.py |
-| MI-2 | No underwriting, pricing or decision rule, screen or report may read this store. Read acce | done | src/los/monitoring.py, src/los/rules/sources.py | tests/api/test_compliance_file.py, tests/api/test_monitoring.py, tests/api/test_operation_roles.py, tests/db/test_views.py, tests/reports/test_compliance_file.py, tests/reports/test_reports.py, tests/rules/test_sources.py, tests/test_monitoring.py, tests/web/test_compliance_file.py |
+| MI-2 | No underwriting, pricing or decision rule, screen or report may read this store. Read acce | done | src/los/monitoring.py, src/los/rules/sources.py | tests/api/test_compliance_file.py, tests/api/test_monitoring.py, tests/api/test_operation_roles.py, tests/db/test_views.py, tests/reports/test_compliance_file.py, tests/reports/test_hmda_lar.py, tests/reports/test_reports.py, tests/rules/test_sources.py, tests/test_monitoring.py, tests/web/test_compliance_file.py |
 | DT-1 | indeterminate is treated as the most restrictive outcome for gating. A loan cannot close o | done | src/los/deadlines/conditions.py, src/los/rules/determinations.py, src/los/workflow/gates/__init__.py, src/los/workflow/tasks.py | tests/acceptance/test_at_15.py, tests/api/test_determinations.py, tests/api/test_facts.py, tests/deadlines/test_conditions_applicability.py, tests/reports/test_regimes.py, tests/reports/test_reports.py, tests/rules/test_base.py, tests/rules/test_determinations.py, tests/rules/test_engine.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g01_g04.py, tests/workflow/test_gates_g05_g07.py, tests/workflow/test_tasks.py |
 | CD-1 | § 614.4150(i) requires documentation, for each loan, of compliance with underwriting stand | done | src/los/services/underwriting.py, src/los/workflow/decision.py | tests/api/test_decisions.py, tests/services/test_decision.py, tests/services/test_underwriting.py, tests/workflow/test_decision.py |
 | CD-2 | The decider may not be the same user who entered the financial facts or ordered the valuat | done | src/los/controls.py, src/los/workflow/decision.py | tests/workflow/test_decision.py |
@@ -276,8 +276,8 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | AR-14 | YBS (095–104) [V for the small test and entity look-through; U for exact age and experienc | done | src/los/rules/ar14_ybs.py, src/los/services/facts.py | tests/api/test_applications.py, tests/api/test_relationships.py, tests/reports/test_reports.py, tests/rules/test_ar14.py, tests/rules/test_engine.py, tests/workflow/test_closing.py |
 | AR-15 | Lending limit and attribution (044, 045) [V] | done | src/los/rules/ar15_lending_limit.py | tests/api/test_relationships.py, tests/rules/test_ar15.py |
 | AR-16 | Flood (151–165) [V] | done | src/los/rules/ar16_flood.py, src/los/rules/engine.py, src/los/workflow/gates/g05_g07.py | tests/acceptance/test_at_15.py, tests/notices/test_n04_n11.py, tests/rules/test_ar16.py, tests/rules/test_engine.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
-| AR-17 | FCRA adverse action (062, 171–173) [U] | done | src/los/rules/ar17_fcra_adverse_action.py | tests/rules/test_ar17.py |
-| AR-18 | Risk-based pricing (076, 174, 175) [V in part] | done | src/los/rules/ar18_risk_based_pricing.py | tests/rules/test_ar18.py |
+| AR-17 | FCRA adverse action (062, 171–173) [U] | done | src/los/rules/ar17_fcra_adverse_action.py, src/los/workflow/decision.py | tests/api/test_decisions.py, tests/rules/test_ar17.py, tests/services/test_decision.py |
+| AR-18 | Risk-based pricing (076, 174, 175) [V in part] | done | src/los/notices/content.py, src/los/rules/ar18_risk_based_pricing.py, src/los/services/disclosures.py, src/los/services/pricing.py | tests/api/test_score_notices.py, tests/notices/test_n12_n13.py, tests/rules/test_ar18.py |
 | AR-19 | HVCRE (137–150) [V] | done | src/los/rules/ar19_hvcre.py | tests/rules/test_ar19.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | WF-1 | Every transition writes an event with actor and time. No state is set directly. | done | src/los/workflow/states.py | tests/workflow/test_closing.py, tests/workflow/test_states.py |
 | WF-2 | Entering Denied, ClosedIncomplete, ApprovedNotAccepted, Withdrawn or Booked sets action_ta | done | src/los/workflow/states.py | tests/api/test_facts.py, tests/workflow/test_states.py |
@@ -319,7 +319,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | DL-27 | Notice of special flood hazards to borrower | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/deadlines/test_conditions.py, tests/deadlines/test_notice_clocks.py, tests/deadlines/test_rows_once.py |
 | DL-28 | Flood insurance in force | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/deadlines/test_conditions.py |
 | DL-29 | Flood escrow notice | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/acceptance/test_at_15.py, tests/deadlines/test_conditions.py |
-| DL-30 | Risk-based pricing notice or score disclosure | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/deadlines/test_conditions.py, tests/deadlines/test_final_status.py |
+| DL-30 | Risk-based pricing notice or score disclosure | done | data/reference/deadline_rules/c06-deadlines-conditions.csv, src/los/notices/content.py, src/los/services/disclosures.py | tests/api/test_score_notices.py, tests/deadlines/test_conditions.py, tests/deadlines/test_final_status.py, tests/notices/test_n12_n13.py, tests/services/test_disclosures.py, tests/workflow/test_gates_g05_g07.py |
 | DL-31 | Record on the loan/application register | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/deadlines/notice_clocks.py | tests/deadlines/test_notice_clocks.py |
 | DL-32 | Annual register submission | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/deadlines/notice_clocks.py | tests/deadlines/test_notice_clocks.py |
 | DL-33 | Territory notice or concurrence | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/api/test_notices_fees.py, tests/deadlines/test_conditions.py, tests/workflow/test_gates_g05_g07.py |
@@ -334,8 +334,8 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | G-05 | Consummation | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/acceptance/test_at_15.py, tests/reports/test_regimes.py, tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | G-06 | Disbursement | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | G-07 | Booking | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
-| G-08 | HMDA register lock for the quarter | done | src/los/workflow/gates/g08.py | tests/api/test_reports.py, tests/reports/test_reports.py |
-| N-01 | Notice of action taken (combined ECOA, FCA, FCRA) | done | data/reference/notices.csv, src/los/notices/render.py | tests/notices/test_n01_n03.py, tests/notices/test_send.py, tests/test_params.py |
+| G-08 | HMDA register lock for the quarter | done | src/los/workflow/gates/g08.py | tests/api/test_hmda_lar.py, tests/api/test_reports.py, tests/reports/test_hmda_lar.py, tests/reports/test_reports.py |
+| N-01 | Notice of action taken (combined ECOA, FCA, FCRA) | done | data/reference/notices.csv, src/los/notices/render.py | tests/notices/test_n01_n03.py, tests/notices/test_send.py, tests/services/test_decision.py, tests/test_params.py |
 | N-02 | Notice of incompleteness | done | data/reference/notices.csv, src/los/notices/content.py, src/los/notices/render.py, src/los/services/disclosures.py | tests/api/test_notices_fees.py, tests/notices/test_n01_n03.py, tests/notices/test_render.py, tests/services/test_disclosures.py |
 | N-03 | Right to receive appraisal copies | done | data/reference/notices.csv, src/los/notices/render.py, src/los/services/disclosures.py | tests/notices/test_render.py, tests/notices/test_send.py, tests/services/test_disclosures.py |
 | N-04 | FCA initial disclosure | done | data/reference/notices.csv, src/los/notices/content.py, src/los/notices/send.py, src/los/services/disclosures.py | tests/api/test_notices_fees.py, tests/notices/test_n04_n11.py, tests/notices/test_send.py, tests/services/test_disclosures.py |
@@ -351,7 +351,7 @@ Make this table again with `python3 scripts/trace.py matrix`. Do not edit the ta
 | N-R3 | Electronic delivery to a consumer requires recorded E-SIGN consent before the first electr | done | src/los/notices/send.py | tests/notices/test_send.py |
 | RR-1 | Each DOCUMENT and COMMUNICATION carries a retention_class; the disposal date is computed,  | done | src/los/retention.py | tests/services/test_disclosures.py, tests/test_retention.py |
 | RR-2 | Withdrawn, denied and incomplete applications are retained on the same schedule as origina | done | src/los/retention.py | tests/test_retention.py |
-| IC-1 | Every decision references a delegation row valid for the approver, exposure, risk rating a | done | src/los/workflow/decision.py | tests/controls/test_ic_1.py, tests/web/test_decision.py, tests/workflow/test_decision.py |
+| IC-1 | Every decision references a delegation row valid for the approver, exposure, risk rating a | done | src/los/workflow/decision.py | tests/api/test_scorecard.py, tests/controls/test_ic_1.py, tests/services/test_decision.py, tests/web/test_decision.py, tests/workflow/test_decision.py |
 | IC-2 | Incompatible duties are enforced by the system: enter facts versus approve; order valuatio | done | src/los/controls.py, src/los/operations/valuations.py, src/los/services/decision.py, src/los/workflow/decision.py | tests/api/test_facts.py, tests/controls/test_ic_2.py, tests/services/test_decision_h05a.py, tests/workflow/test_decision.py, tests/workflow/test_gates_g05_g07.py |
 | IC-3 | Three-way term reconciliation: approved terms, executed documents, booked loan. Difference | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/controls/test_ic_3.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | IC-4 | Every attribute on a regulatory report traces to fact versions through a determination | done | src/los/reports/lineage.py | tests/controls/test_ic_4.py, tests/reports/test_reports.py |

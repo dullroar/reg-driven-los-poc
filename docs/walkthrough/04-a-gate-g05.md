@@ -59,7 +59,7 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
 
 3. **DL-R2, the conditions, and IC-3** (sections 7.2, 7.3 and 10).
 
-   DL-R2 in section 7.2 defines `earliest_consummation_date` as "the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16". The gate compares the planned consummation date with it. The blocker of this check names DL-R2, not G-05, because DL-R2 is the rule that gives the date. Next, the gate reads each condition deadline in the tuple `CONDITION_RULES` (DL-13 to DL-17 and DL-24 to DL-29). Last, it checks the stock purchase, the parties and the terms. The terms check is the three-way reconciliation of IC-3 (section 10): the approved terms must equal the executed terms. The function reads in the same order as the row in section 7.3.
+   DL-R2 in section 7.2 defines `earliest_consummation_date` as "the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16". The gate compares the planned consummation date with it. The blocker of this check names DL-R2, not G-05, because DL-R2 is the rule that gives the date. Next, the gate reads each condition deadline in the tuple `CONDITION_RULES` (DL-13 to DL-17, DL-24 to DL-30, DL-33 and DL-34). Then it checks the flood insurance coverage of each designated collateral link on the consummation date (see the issue file `systest-s02-flood-coverage`). Last, it checks the stock purchase, the parties and the terms. The terms check is the three-way reconciliation of IC-3 (section 10): the approved terms must equal the executed terms. The function reads in the same order as the row in section 7.3.
 
 Source: `src/los/workflow/gates/g05_g07.py`
 
@@ -77,6 +77,8 @@ Source: `src/los/workflow/gates/g05_g07.py`
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
+    links = [link for credit_request_id in ids for link in links_of(rt, credit_request_id)]
+    blockers.extend(_flood_coverage_blockers(rt, links, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
     blockers.extend(_party_blockers(rt, application_id))
     blockers.extend(_terms_blockers(rt, ids, "approved", "executed", "G05_TERMS_DIFFER", "G-05"))
@@ -85,7 +87,7 @@ Source: `src/los/workflow/gates/g05_g07.py`
 
 4. **How one condition is read** (section 7.3, and the reading "Condition state" in section 7.2).
 
-   Section 7.3 says that passing a gate "requires each listed item to be `met`, `not_applicable` by a determination, or overridden by an approved exception with authority". The gate does not decide this alone. It reads the rows that the deadline engine wrote. A row with the status `met`, `waived` or `not_applicable` passes. An `open` or `missed` row blocks. With no row, the condition passes only when the duty does not apply. So the gate and the deadline engine always agree: they read the same rows. The status `waived` lets a waiver of DL-14 (DL-14a) pass the gate.
+   Section 7.3 says that passing a gate "requires each listed item to be `met`, `not_applicable` by a determination, or overridden by an approved exception with authority". The gate does not decide this alone. It reads the rows that the deadline engine wrote. A row with the status `met`, `waived` or `not_applicable` passes. An `open` or `missed` row blocks. With no row, the condition passes only when the duty does not apply. So the gate and the deadline engine always agree: they read the same rows. The status `waived` lets a waiver of DL-14 (DL-14a) pass the gate. The function `_duty_blocker` in `g05_g07.py` calls `condition_blocker`, which is below. It adds one restriction: a condition that the list of conditions calls open also blocks the gate.
 
 Source: `src/los/workflow/gates/__init__.py`
 
@@ -153,7 +155,7 @@ Run the tests of this page with `python3 scripts/dev.py test tests/workflow/test
 
 ## What the proof of concept does not do
 
-The gate does not check that a person really did an act. A condition is met when the event of the act is on file. Section 7.2 marks this reading **[U]**. Revision 2 of section 7.3 adds DL-30 (the risk-based pricing notice) to G-05, but the tuple `CONDITION_RULES` in `src/los/workflow/gates/g05_g07.py` does not name DL-30, so this gate does not check it. The code asks for joint-intent evidence only when the application has two or more applicants, and for signing-authority evidence only for an entity borrower; these are readings of the project, not text of the specification. When G-05 blocks, `consummate` raises one `ControlError` whose message joins the codes and texts of all blockers.
+The gate does not check that a person really did an act. A condition is met when the event of the act is on file. Section 7.2 marks this reading **[U]**. The row of G-05 in section 7.3 does not name DL-30 (the risk-based pricing notice). The readings of the gates under the table add it, and the tuple `CONDITION_RULES` names it. The code asks for joint-intent evidence only when the application has two or more applicants, and for signing-authority evidence only for an entity borrower; these are readings of the project, not text of the specification. When G-05 blocks, `consummate` raises one `ControlError` whose message joins the codes and texts of all blockers.
 
 ## Exercise
 

@@ -18,7 +18,8 @@ flowchart TD
     subgraph clients["9. Interfaces"]
         web["web: screens (Jinja2)"]
         api["api: HTTP and JSON"]
-        cmd["commands: los init-db, load, serve, daily"]
+        cmd["commands: los init-db, load, demo, serve, daily"]
+        demo["demo: the demonstration portfolio"]
     end
     ops["8. Operations: one registered function per client act"]
     svc["7. Services: one function per user act"]
@@ -30,6 +31,7 @@ flowchart TD
     found["1. Foundation: types, spec markers, clock, errors"]
     web --> ops
     api --> ops
+    demo --> ops
     cmd --> svc
     ops --> svc
     svc --> proc
@@ -147,7 +149,44 @@ The screen shows an error message at its field, or the list of blockers with the
 
 ## Users and roles
 
-There is no real authentication. `data/seed/00-institution/users.csv` lists ten demonstration users. The sign-in page lets a person choose one. The user ID is in a signed cookie. An API client names the user in the header `X-LOS-User`. Both are claims, not proof. The roles are `loan_officer`, `underwriter`, `approver`, `closer`, `funding_authorizer`, `funding_releaser`, `compliance` and `administrator`. Operations check the role. Controls check the separation of duties. `docs/extending.md` says what to replace.
+There is no real authentication. A person chooses a user on the start page (`/start`) or the sign-in page. The user ID is in a signed cookie. An API client names the user in the header `X-LOS-User`. Both are claims, not proof.
+
+`data/seed/00-institution/users.csv` lists 15 demonstration users. The role file `data/reference/roles.csv` lists 11 roles, with the label, the read-only mark and the order of each one. The loader copies it into the table `app_role`.
+
+| Role code | Label on screens |
+| --- | --- |
+| `loan_officer` | Loan Officer |
+| `customer_service_rep` | Customer Service Representative |
+| `underwriter` | Credit Analyst |
+| `appraiser` | Appraiser |
+| `compliance` | Compliance Specialist |
+| `examiner` | Examiner (reads only) |
+| `approver` | Approver |
+| `closer` | Closer |
+| `funding_authorizer` | Funding Authorizer |
+| `funding_releaser` | Funding Releaser |
+| `administrator` | Administrator |
+
+- Each operation that changes data names the roles that can call it. `call_operation` checks them.
+- A user whose roles are all read-only cannot call a `POST` operation. The one exception is a short list in `src/los/operations/registry.py`, for the feedback of a tester.
+- A user of the role `appraiser` can be linked to an evaluator party. The product then shows that user the valuations of that party, and not the amount, the pricing or the decision.
+- Controls check the separation of duties.
+
+The roles are a choice of the institution (`docs/institution/decisions.md`, P-13). `docs/extending.md` says what to replace.
+
+## The demonstration package
+
+`src/los/demo/` makes the demonstration portfolio. It reads the JSON files in `data/demo/portfolio/`. Each step in a file is one call of one operation by one user at one time of the demonstration clock. The package imports only `los.operations`, so the demonstration goes through the same door as a person. It writes no row into the database directly.
+
+The command `los demo` loads the reference data, runs the portfolio and serves the product. `Dockerfile.demo` and the launchers in `launch/` put the same command in a container.
+
+The credit bureau of the demonstration is a simulator in the product. It is fictional.
+
+## Compliance marks
+
+A regime is a group of rules and deadlines of one regulation. `data/reference/regimes.csv` names each regime. `data/reference/regime_outcomes.csv` says, for each outcome of each rule, if the regime applies. `src/los/reports/regimes.py` reads the determinations, the deadlines, the gates and the overrides. It gives one mark for each regime of an application. The marks are "Out of compliance", "Attention", "In compliance" and "Does not apply". It writes nothing.
+
+The operations `regimes.status` and `regimes.dashboard` give the marks. The compliance dashboard (`/compliance/dashboard`), the compliance file of one application and the home pages show them. A mark is a choice of the institution (P-16). No regulation defines it.
 
 ## Where to read next
 
