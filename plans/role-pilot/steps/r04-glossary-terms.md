@@ -46,7 +46,18 @@ Step `r03-glossary-and-aids` repaired the job aids but could not change the glos
 
 ## Record
 
-(none yet)
+Date: 2026-12-08.
+
+Command: the `gate` command of this step, from the repository root.
+
+Result: pass. No term of the gate is missing. The checks of terms, of Simplified Technical English and of context passed. `python3 scripts/dev.py check` passed: lint and 3160 tests (17 minutes).
+
+Decisions that later steps need:
+
+- The glossary has 101 new terms. The sources and the corrected meanings are in `plans/role-pilot/records/glossary-terms.md`.
+- Some meanings have no source in the repository. The record marks them "General". A person who knows the subject must confirm them.
+- The screens show "Election" for class E, but the specification names that class "Evidence". The glossary says both. A later step or the owner decides the screen label.
+- The deadline panel shows "Specific business days". The specification says "precise business day".
 
 ## Resume notes
 
