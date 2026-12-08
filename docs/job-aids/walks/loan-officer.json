@@ -163,8 +163,8 @@
       { "expect": "Closing preparation" },
       { "expect": "Conditions before closing" },
       { "shot": "conditions", "caption": "The conditions before closing" },
-      { "select": "Condition that is met", "value": "The lending limit check is done" },
-      { "fill": "Evidence of the condition", "value": "The limit check is in the credit record." },
+      { "select": "Condition that is met", "value": "Flood insurance is in force" },
+      { "fill": "Evidence of the condition", "value": "Practice entry: the policy is in the record." },
       { "click": "Record the condition" },
       { "expect": "The condition was recorded." }
     ]

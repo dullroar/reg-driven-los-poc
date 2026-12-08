@@ -267,8 +267,8 @@ The page has no button to mark the application complete.
 | "The notice recipient of this application is" and a name. The screen shows no citation. | A notice must go to the notice recipient of the application. The notices page shows the citation of each notice. | Select that name in the recipient list. Then send the notice again. |
 | "List the missing items." The screen shows no citation. | The notice of incompleteness (12 CFR 1002.9(c)(2)) must name the items. | Enter one item on each line. Then click **Mark incomplete**. |
 | "Correct the marked field." and the sum of the purposes. The screen shows no citation. | The amounts of the purposes must be equal to the requested amount. | Correct the amounts. Then click **Add the credit request**. |
-| The outcome "Not determined" and "A gate does not pass with this outcome." The rule is DT-1. | A fact is missing. The product then takes the most restrictive path. | Read the column "Why". Get the fact from the applicant and record it. |
-| A legal entity has no link **Credit reports**. The screen shows no citation. | The credit bureau of the demonstration gives a report only for a person. | Ask the Loan Officer how to examine the credit of the legal entity. |
+| The outcome "Not determined" and "A gate does not pass with this outcome." The rule is DT-1, the rule for an outcome that is not determined. | A fact is missing. The product then takes the most restrictive path. | Read the column "Why". Get the fact from the applicant and record it. |
+| A legal entity has no link **Credit reports**. It has a link **Credit report** in the column **Add**. The screen shows no citation. | The credit bureau of the demonstration gives a report only for a person. The link opens the form "Record a report by hand". | If you have a report from another source, record it with that form. If not, ask the Loan Officer. |
 | "This application has a final status. No act can change it." The screen shows no citation. | The application is closed. | Take a new application if the applicant asks for credit again. |
 
 ## What you cannot do in this role

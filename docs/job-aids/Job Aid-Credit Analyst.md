@@ -45,6 +45,8 @@ Do this task to choose your next work and to learn which rules apply.
 
 Result: the page shows the determinations of the application.
 The outcome "Not determined" means that a fact is missing. A gate does not pass with this outcome.
+On A-2027-0021, the rule AR-06 has this outcome. You do not record the missing fact.
+Ask the Loan Officer or the Customer Service Representative of the application to record it.
 
 ![The determinations of an application](images/credit-analyst/03-determinations.png)
 
@@ -224,6 +226,8 @@ A higher grade number is a weaker credit. The total exposure includes the other 
 
 Result: the screen says that you have no delegated authority for this exposure and risk rating.
 The decision is not recorded.
+The exposure in the message is the total exposure of the borrower, from the lending limit check.
+It is not the requested amount of this credit request.
 
 ![A decision over the limit of your authority](images/credit-analyst/15-authority.png)
 

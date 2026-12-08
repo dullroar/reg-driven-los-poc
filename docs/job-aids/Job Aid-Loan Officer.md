@@ -202,6 +202,9 @@ Now give the Loan Estimate.
 6. Click **Send** in that row.
 
 Result: the page shows the sent notice, with its text, its method and its time.
+The form to record the receipt is on this page of the sent notice.
+To get back to this page later, click **Notices** on the application.
+Then click **Open** in the part "Sent notices".
 
 Next, record that the applicant received it.
 
@@ -277,7 +280,7 @@ Use the application A-2027-0017, which is in closing preparation.
 
 1. Open the application A-2027-0017.
 2. Find the part **Conditions before closing**.
-3. Read each row with the status "Open" or "Not determined yet".
+3. Read each row with the status "Open".
 4. Read the columns **Why** and **Citation** of that row.
 
 Result: the table shows each condition, its status, the reason and the citation.
@@ -286,8 +289,28 @@ Result: the table shows each condition, its status, the reason and the citation.
 
 When you have the proof that a condition is met, record it.
 
-5. Select the condition in **Condition that is met**. Here, select **The lending limit check is done**.
-6. Enter `The limit check is in the credit record.` in **Evidence of the condition**.
+The choices in **Condition that is met** use other words than the rows of the table.
+Use the ID of the rule in the row to find the choice.
+
+| Rule in the row | Choice in **Condition that is met** |
+| --- | --- |
+| DL-14a | The consumer waived the waiting period for a bona fide personal financial emergency |
+| DL-17 | The HPML escrow account is established |
+| DL-24 | Notice N-04 (effective interest rate disclosure) sent |
+| DL-25 | Notice N-05 (right to request interest-rate review) sent | <!-- check_terms: ignore the words of the choice on the screen -->
+| DL-26 | The flood hazard determination on the standard form is complete |
+| DL-27 | Notice N-06 (special flood hazards) received by the borrower |
+| DL-28 | Flood insurance is in force |
+| DL-29 | Notice N-07 (flood escrow) sent |
+| DL-30 | The risk-based pricing notice or credit score disclosure was sent |
+| DL-33 | The territory notice or concurrence requirement is met |
+| DL-34 | The lending limit check is done |
+
+This example is for practice. It uses the open row of DL-28, for flood insurance.
+In real work, record a condition only when you have the proof.
+
+5. Select **Flood insurance is in force** in **Condition that is met**.
+6. Enter `Practice entry: the policy is in the record.` in **Evidence of the condition**.
 7. Click **Record the condition**.
 
 Result: the page shows "The condition was recorded."

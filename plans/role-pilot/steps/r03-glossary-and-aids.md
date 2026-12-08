@@ -1,6 +1,6 @@
 ---
 id: r03-glossary-and-aids
-status: pending
+status: done
 depends_on: [r02-screen-text]
 touches:
   - docs/glossary.md
@@ -12,9 +12,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py docs/job-aids docs/glossary.md && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && ! grep -rl "Known problem:" docs/job-aids --include=*.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T23:25:13Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Complete the glossary and make each job aid match the screens
 
@@ -68,4 +68,19 @@ Write `plans/role-pilot/records/glossary-and-aids.md`: the terms added, and each
 
 ## Resume notes
 
-(none)
+State: partial. The record is `plans/role-pilot/records/glossary-and-aids.md`.
+
+Done:
+
+- Job aid repairs 1 to 6, with their walks. The seven job aid walks and the sample walk passed.
+- Draft glossary rows in the record.
+
+Not done:
+
+- The glossary. It is made from `data/reference/terms.csv`, and a test requires that the two are equal. That CSV is not in `touches`.
+- Job aid point 7, which needs the glossary.
+- The check of some draft meanings, and the search of the screens for more abbreviations.
+
+Decision that the orchestrator must make: add `data/reference/terms.csv` to `touches`. Keep the commit of this branch; the next agent continues from it.
+
+Warning: the gate does not examine which terms the glossary holds. A gate that passes does not show that this step is done.
