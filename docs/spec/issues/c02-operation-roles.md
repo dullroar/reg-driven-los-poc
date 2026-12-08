@@ -2,7 +2,7 @@
 id: c02-operation-roles
 spec_ids: ["IC-1", "IC-2", "MI-2"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -43,3 +43,9 @@ A user whose only role is `appraiser` reads the users, the system data and the c
 ## Proposed change to the specification
 
 Add the acts of the table to section 7.4, with these roles. Say that an appraisal is completed only by the appraiser who is the evaluator of the order. Say whether `compliance` can record a committee decision.
+
+## Resolution
+
+Applied in revision 3. Section 7.4 holds the acts and the roles that the product enforces, as a working answer of the institution (P-13, D-2). No separation of duties changed.
+
+The committee decision stays with `approver` only. The role matrix of the plan names `compliance` too, but section 7.4 did not, and this step did not widen it. Owner to decide, if the owner wants a change: (a) keep `approver` only; (b) add `compliance`, with delegation under IC-1.

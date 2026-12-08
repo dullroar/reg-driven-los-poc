@@ -2,7 +2,7 @@
 id: d03-report-use
 spec_ids: [AR-17, AR-18]
 kind: unclear
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -35,3 +35,9 @@ The pricing record is a fact of the pricing terms row. The fact history holds th
 ## Proposed change to the specification
 
 Add to section 3.6 or 3.11: a decision holds the list of the reports and scores that it used, and the pricing terms hold the report and score that set them. Say that this record, when it exists, replaces the flag reading for that act. Say how a user records that an act used no report. The institution or a lawyer must confirm item 2.
+
+## Resolution
+
+Deferred: owner to decide. Revision 3 added the records of use (sections 3.6, 3.7 and 3.11) and the reading of the proof of concept (section 5, AR-17), with this question marked open.
+
+Question: must a report with the flag `used_in_decision` true, that the latest decision does not name, be in the notice of action? Options: (a) no, the record of the decision wins (the code does this); (b) yes, use the record and the flags together, which can add content and is the more restrictive choice; (c) refuse the decision until the user names the report or sets its flag to false.

@@ -2,7 +2,7 @@
 id: k01-walk-findings-denied-closing-duties
 spec_ids: [DL-25, DL-30, AR-18]
 kind: gap
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -26,3 +26,9 @@ No change. Each row stays `open` and visible.
 
 State, for each duty "before closing" or "before consummation", the status of its row after a denial or a
 withdrawal. Name the duties that stay due.
+
+## Resolution
+
+Deferred: owner to decide. No change: each row stays `open` and visible. One source is clear for one case: § 1022.74(b) says that a lender needs no risk-based pricing notice when it gives an adverse action notice under section 615(a) of the FCRA. It does not cover a withdrawal or DL-25.
+
+Question: what is the status of an open "before closing" row after a denial or a withdrawal? Options: (a) keep it `open`; (b) set `not_applicable` for the duties that need a closing (DL-25, and DL-30 after an adverse action notice), and name the duties that stay due; (c) set it `not_applicable` only after a compliance user confirms.

@@ -2,7 +2,7 @@
 id: b03-deadlines-final-status
 spec_ids: [DL-02, DL-03, DL-07a, DL-07b, DL-11, DL-14a, DL-30, DL-31, DL-32, DL-33, DL-34, G-05]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -39,3 +39,7 @@ Section 7.2 gives "not before" dates (DL-02, DL-04, DL-05, DL-06, DL-14, DL-16) 
 - State the status of a "not before" row and of a duty "before consummation" after EV-16.
 - Add DL-33 and DL-34 to the list of G-05. Each must be done before an act that comes before consummation.
 - State that DL-03 is a dated duty and not a condition before closing. Then the list of conditions must not show it as one.
+
+## Resolution
+
+Applied in revision 3. Section 7.2: readings "Rows at consummation" and "DL-03 is a dated duty", and the list of clocks with no stop evidence. Section 7.3: G-05 lists DL-30, DL-33 and DL-34. DL-07a, DL-07b, DL-11, DL-31 and DL-32 still have no stop evidence (follow-up of revision 2).

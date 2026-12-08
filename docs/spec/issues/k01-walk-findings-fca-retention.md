@@ -2,7 +2,7 @@
 id: k01-walk-findings-fca-retention
 spec_ids: [RR-1]
 kind: gap
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -21,3 +21,9 @@ The product keeps such a record. It gives the record no disposal date.
 
 Give a retention class and period for the disclosures of 12 CFR parts 615, 617 and 626, or say that the lender keeps
 them.
+
+## Resolution
+
+Deferred: owner to decide. Revision 3 added the restrictive reading to section 9: the record is kept and has no disposal date.
+
+Question: which retention class and period apply to these disclosures? Options: (a) keep them with no disposal date; (b) the institution sets a period, after a check of the sources.

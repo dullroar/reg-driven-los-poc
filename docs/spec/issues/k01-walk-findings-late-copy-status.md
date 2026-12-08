@@ -2,7 +2,7 @@
 id: k01-walk-findings-late-copy-status
 spec_ids: [DL-14]
 kind: unclear
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -24,3 +24,9 @@ after the completion date. It changes compliance marks and expected results, so 
 
 Give the number of days that "promptly" permits, as a parameter of the institution. State that a delivery after
 that day is `missed`.
+
+## Resolution
+
+Deferred: owner to decide. No change. Section 7.2 still says that the copy row is due on the completion date, but not which status a later delivery gets. The code gives it `met`. No source in the repository supports that reading, and it is not the more restrictive one.
+
+Question: how many days does "promptly" permit for DL-14? Options: (a) none: a delivery after the completion date is `missed` (the more restrictive choice; the code must then change); (b) the institution sets a number of days as a parameter, after a check of the official comments to § 1002.14(a)(1), and a later delivery is `missed`.

@@ -2,7 +2,7 @@
 id: c04-application-number
 spec_ids: ["001", "F-3"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -24,3 +24,7 @@ The identifier that the product makes has 32 characters. A person cannot read it
 ## Proposed change to the specification
 
 In section 3.3, add `application_number`, class D, requirement 001: a unique number that a person can read. Say that the product sets it, that it does not change, that it holds no applicant data and that it does not replace `application_id`. Leave the form to the institution.
+
+## Resolution
+
+Applied in revision 3, as proposed. Section 3.3.

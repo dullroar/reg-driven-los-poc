@@ -2,7 +2,7 @@
 id: e01-regime-status
 spec_ids: ["DT-1", "G-03", "G-05", "DL-R1", "AR-09", "AR-16"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -44,3 +44,9 @@ Limits that a reader must know:
 ## Proposed change to the specification
 
 Add a section that defines the regimes and the four marks, as above. Name the regulator of each regime. Say whether `fca_borrower_rights` applies to each application, not only when AR-09 requires the disclosure.
+
+## Resolution
+
+Applied in revision 3, as a working answer of the institution (P-16). New section 7.5. The regulator of `reg_z_trid`, `hpml`, `hmda` and `fcra` stays "to verify".
+
+Owner to decide: does `fca_borrower_rights` apply to each application? Options: (a) keep AR-09 as its one rule; (b) the regime applies when AR-09 requires the disclosure or a deadline of the regime has a row; (c) the regime always applies. Section 7.5 marks this open.

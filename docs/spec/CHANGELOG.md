@@ -2,6 +2,29 @@
 
 Newest first. Each line names the issue files (in `issues/`) that caused the change.
 
+## Revision 3 (2026-12-08)
+
+No ID was added, removed or renumbered. No duty was removed.
+
+- 3.3: `application_number`, `assigned_officer_user_id`, `assigned_csr_user_id`. (c04-application-number, c03-assignment)
+- 3.5: evaluator independence, conditions to complete a valuation, what an appraiser sees. (c07-appraiser-desk)
+- 3.6: request for a credit report; record of the reports used. (d01-bureau, d03-report-use)
+- 3.7: `used_credit_report_id`, `used_credit_score_id`. (d03-report-use)
+- 3.11: the scored path, `decision_basis`, `credit_narrative`, `credit_reports_used`. (d04-scorecard, d03-report-use)
+- 4: a `DenialReason` code for each key factor; the HMDA register file with absent values. (d04-scorecard, e05-hmda-lar-file)
+- 5: AR-14 is `not_applicable` for a consumer loan; the reading of report use. (b05-ar14-consumer, d03-report-use)
+- 7.2: one row for a duty that starts from a state. (b02-deadline-rows-once)
+- 7.2: rows at consummation; DL-03 is a dated duty; stop evidence for DL-14b and DL-16. (b03-deadlines-final-status)
+- 7.2: open question on the timing of the credit score disclosure. (d06-score-notices)
+- 7.3: G-05 adds DL-30 to its list, and DL-33 and DL-34; G-07 asks for YBS flags when AR-14 applies. (b03-deadlines-final-status, b05-ar14-consumer)
+- 7.4: full map of acts and roles; read-only access; the appraiser. (c01-roles, c02-operation-roles)
+- New 7.5: compliance marks and regimes. (e01-regime-status)
+- 8: the risk-based pricing notice and the credit score disclosure, with no ID. (d06-score-notices)
+- 9: a record with no retention class has no disposal date. (k01-walk-findings-fca-retention)
+- Part III: working answers for OI-10 and OI-11 from decision D-8 of the plan role-pilot.
+
+Open for the owner (deferred): d03-report-use, d06-score-notices, e05-hmda-lar-file and each `k01-walk-findings-*` issue. Follow-ups for code are in `issues/s01-spec-revision-3-code-followups.md`. Revision 3 also notes that some follow-ups of revision 2 are now built: AR-14 for consumer loans, DL-30 at the closing gate, and the record of report use.
+
 ## Revision 2 (2026-12-04)
 
 No ID was added, removed or renumbered.

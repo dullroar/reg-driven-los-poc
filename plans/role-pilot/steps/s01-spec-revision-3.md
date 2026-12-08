@@ -68,6 +68,35 @@ If no issue is open, change nothing but the record of this step.
 
 Write the gate command, the result and the date here. List: the issues applied, rejected and deferred (with the count of each); each issue deferred for the owner, with its question in one line; the code follow-ups.
 
+Gate: `python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check && python3 scripts/check_context.py`. Result: passed, 2026-12-08 (94 issue files with no problem, 129 of 129 rule IDs done, requirements 194 done and 31 deferred, 3108 tests passed). The ID counts did not change.
+
+**Applied (11):** `b02-deadline-rows-once`, `b03-deadlines-final-status`, `b05-ar14-consumer`, `c01-roles`, `c02-operation-roles`, `c03-assignment`, `c04-application-number`, `c07-appraiser-desk`, `d01-bureau`, `d04-scorecard`, `e01-regime-status`.
+
+**Rejected (0).**
+
+**Deferred for the owner (10).** The options are in the `## Resolution` of each file.
+
+- `d03-report-use`: must a report with a true use flag, that the decision does not name, be in the notice of action?
+- `d06-score-notices`: does a score disclosure sent before the approval is communicated meet DL-30?
+- `e05-hmda-lar-file`: must the register keep each field of the Filing Instructions Guide?
+- `k01-walk-findings-complete-application`: what must an application hold before a user can mark it complete?
+- `k01-walk-findings-denied-closing-duties`: what is the status of a "before closing" row after a denial or a withdrawal?
+- `k01-walk-findings-fca-retention`: which retention class and period apply to the FCA disclosures?
+- `k01-walk-findings-late-copy-status`: how many days does "promptly" permit for DL-14? The code now gives `met` to a late copy, which is not the more restrictive reading.
+- `k01-walk-findings-override-refusal`: can a second user refuse an override request?
+- `k01-walk-findings-regulation-text`: must the product link each citation to a public source?
+- `k01-walk-findings-valuation-order-duty`: is the choice of the relied-on valuation part of the duty to order it?
+
+**Smaller questions inside applied issues** (they do not block):
+
+- `c02-operation-roles`: may `compliance` record a committee decision? The role matrix says yes. The specification and the product say `approver` only.
+- `d04-scorecard`: is there a maximum age of a credit report for a score?
+- `e01-regime-status`: does the regime `fca_borrower_rights` apply to each application? Four regulators are still "to verify".
+
+**Code follow-ups:** `docs/spec/issues/s01-spec-revision-3-code-followups.md` (9 items: new duty for a new subject; DL-30 for each credit request and each consumer; the notice of § 1022.74(f); markers for N-12 and N-13; codes for the key factors; the source of the credit narrative; an event for a credit report; the applicant party and transmittal data of the HMDA register).
+
+**For step `s02-gist-sync-3`:** section 8 describes the two pricing notices with no ID, because no marker for N-12 or N-13 exists. Citations to § 1022.75(c) and § 614.4255 are marked **[U]**: no person checked them.
+
 ## Resume notes
 
 (none)

@@ -2,7 +2,7 @@
 id: c01-roles
 spec_ids: ["IC-1", "IC-2", "MI-2"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -23,3 +23,7 @@ A user can have a link to one party. The user of the appraiser links to an evalu
 Add to section 7.4: "An institution can give read-only access for an audit or an examination. A user with only read-only access changes no data. Read-only access gives no read access to the monitoring information (MI-2)."
 
 Add: "A job role is not delegated authority. The institution maps each job role to the acts that it may do. The user of an appraiser is linked to the evaluator party that the user works for."
+
+## Resolution
+
+Applied in revision 3, as a working answer of the institution (P-13). Section 7.4, the table and "Read access".

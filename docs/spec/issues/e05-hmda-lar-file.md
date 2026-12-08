@@ -2,7 +2,7 @@
 id: e05-hmda-lar-file
 spec_ids: ["080", "105", "106", "108", "109", "112", "115", "120", "G-08"]
 kind: gap
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -34,3 +34,9 @@ The FIG for data of 2027 and the specification do not agree at these places.
 ## Proposed change to the specification
 
 In section E, state that the register keeps each field of the current FIG, or give the list of the fields that are out of scope. Add the code list for ethnicity and race (Regulation C Appendix B). Keep the party that is the applicant in the register entry. Name the transmittal sheet data as institution parameters. A compliance officer must confirm the codes.
+
+## Resolution
+
+Deferred: owner to decide, with a compliance officer. Revision 3 added to section 4 the rules for an absent value, the applicant party and the transmittal sheet data. It added no code list, because no verified source is in the repository (OI-09). Code follow-up: `s01-spec-revision-3-code-followups`, item 9.
+
+Question: must the register keep each field of the Filing Instructions Guide? Options: (a) yes, and add the field and code lists after a check against the current guide; (b) no, list the fields that are out of scope; the file then stays not ready to file.
