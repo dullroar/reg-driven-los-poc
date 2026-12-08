@@ -76,6 +76,7 @@ def pages_of(base: str) -> list[str]:
         f"{base}/credit-requests/s01-cr-1/collateral/new",
         f"{base}/credit-requests/s01-cr-1/pricing",
         f"{base}/collateral/s01-col-1/valuations",
+        f"{base}/parties/s01-party-1/credit-reports",
         *(f"{base}/add/{parent}/{parent_id}/{child}" for parent, parent_id, child in CHILDREN),
         f"{base}/add/financial_statement/none/income_line",
     ]
@@ -93,7 +94,8 @@ def test_each_role_reads_clear_text_and_no_link_gives_403(client, user_with, rol
     base = f"/applications/{SEEDED}"
     act_on_everything(client, base)
     sign_in(client, user_with(role))
-    for url in ("/applications", base, f"{base}/collateral/s01-col-1/valuations"):
+    reports = f"{base}/parties/s01-party-1/credit-reports"
+    for url in ("/applications", base, f"{base}/collateral/s01-col-1/valuations", reports):
         for link in links_of(check_page(client, url)):
             assert client.get(link).status_code != 403, (role, url, link)
 

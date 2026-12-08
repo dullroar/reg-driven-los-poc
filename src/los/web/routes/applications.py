@@ -100,6 +100,7 @@ _TERMS = tuple(
         (r"\bresult, date\b", "outcome, date"),
         (r"\bRequest the demographic\b", "Ask for the demographic"),
         (r"\bright to request\b", "right to ask for"),
+        (r"\brecent requests for the credit report\b", "recent inquiries about the credit report"),
         (r"\bunderwriter's\b", "Credit Analyst's"),
         (r"\bother evaluation\b", "of another kind"),
         (r"\bevaluation date\b", "date of the check"),
@@ -430,6 +431,75 @@ async def party_existing(request: Request, application_id: str, _user: UserDep):
     return _party_page(request, application_id, q=posted.get("q", ""), posted=posted, outcome=outcome)
 
 
+# ------------------------------------------------------------------------------------------------ credit reports
+
+
+def _parameter_values(request: Request, name: str) -> list[Any]:
+    """Each version of the value of one parameter, as `parameters.history` gives them."""
+    outcome = operate(request, "parameters.history", path={"name": name})
+    if not outcome.ok:
+        raise _fail(outcome)
+    return [version["value"] for version in outcome.data["versions"]]
+
+
+def _parameter_now(request: Request, name: str) -> Any:
+    outcome = operate(request, "parameters.list")
+    if not outcome.ok:
+        raise _fail(outcome)
+    return next((item["value"] for item in outcome.data["items"] if item["parameter"] == name), "Not recorded")
+
+
+def _credit_reports_page(request: Request, application_id: str, party_id: str, *, posted=None, outcome=None):
+    overview = _overview(request, application_id)
+    party = next((p for p in overview["parties"] if p["party_id"] == party_id), None)
+    if party is None:
+        raise HTTPException(status_code=404, detail="The party is not on the application.")
+    listed = operate(request, "credit_reports.list", path={"party_id": party_id})
+    if not listed.ok:
+        raise _fail(listed)
+    groups = [
+        _group(request, "credit_report", "v_", "The pull", only=["permissible_purpose"], posted=posted),
+    ]
+    error = None
+    status = 200
+    if outcome is not None:
+        error = error_context(outcome)
+        status = outcome.status
+        _place_errors(groups, error)
+    return render(
+        request,
+        "applications/credit_reports.html",
+        status_code=status,
+        error=error,
+        application_id=application_id,
+        party=party,
+        is_final=overview["is_final"],
+        reports=listed.data["items"],
+        simulator_names=_parameter_values(request, "credit_bureau_name"),
+        score_min=_parameter_now(request, "credit_bureau_score_min"),
+        score_max=_parameter_now(request, "credit_bureau_score_max"),
+        groups=groups,
+    )
+
+
+@router.get("/applications/{application_id}/parties/{party_id}/credit-reports")
+async def credit_reports_page(request: Request, application_id: str, party_id: str, _user: UserDep):
+    return _credit_reports_page(request, application_id, party_id)
+
+
+@router.post("/applications/{application_id}/parties/{party_id}/credit-reports")
+async def credit_report_pull(request: Request, application_id: str, party_id: str, _user: UserDep):
+    posted = _posted(await request.form())
+    body = {"permissible_purpose": posted.get("v_permissible_purpose", ""), "application_id": application_id}
+    outcome = operate(request, "credit_reports.pull", path={"party_id": party_id}, body=body)
+    if outcome.ok:
+        return redirect(
+            f"/applications/{application_id}/parties/{party_id}/credit-reports",
+            flash=f"The credit report was received. The score is {outcome.data['score']}.",
+        )
+    return _credit_reports_page(request, application_id, party_id, posted=posted, outcome=outcome)
+
+
 # ------------------------------------------------------------------------------------------------ credit requests
 
 
@@ -522,17 +592,29 @@ async def collateral_new(request: Request, application_id: str, request_id: str,
 # ------------------------------------------------------------------------------------------------ child entities
 
 
+def _default_source(child: str) -> str:
+    """The source that a child form has at first. A credit report does not come from the applicant."""
+    return "third_party" if child == "credit_report" else "applicant_stated"
+
+
+def _child_back(application_id: str, parent: str, parent_id: str, child: str) -> str:
+    if parent == "party" and child == "credit_report":
+        return f"/applications/{application_id}/parties/{parent_id}/credit-reports"
+    return f"/applications/{application_id}"
+
+
 def _child_page(
     request: Request, application_id: str, parent: str, parent_id: str, child: str, posted=None, outcome=None
 ):
     groups = [_group(request, child, "v_", child.replace("_", " ").capitalize(), posted=posted)]
+    by_hand = child == "credit_report"
     return _form_page(
         request,
-        title=f"Add: {child.replace('_', ' ')}",
+        title="Record a report by hand" if by_hand else f"Add: {child.replace('_', ' ')}",
         action=f"/applications/{application_id}/add/{parent}/{parent_id}/{child}",
-        back=f"/applications/{application_id}",
+        back=_child_back(application_id, parent, parent_id, child),
         groups=groups,
-        posted=posted,
+        posted={"source": _default_source(child), **(posted or {})},
         outcome=outcome,
         submit="Save",
         extra={"with_dates": True},
@@ -548,7 +630,7 @@ async def child_page(request: Request, application_id: str, parent: str, parent_
 @router.post("/applications/{application_id}/add/{parent}/{parent_id}/{child}")
 async def child_add(request: Request, application_id: str, parent: str, parent_id: str, child: str, _user: UserDep):
     posted = _posted(await request.form())
-    body: dict[str, Any] = {"values": _values(posted, "v_"), "source": posted.get("source") or "applicant_stated"}
+    body: dict[str, Any] = {"values": _values(posted, "v_"), "source": posted.get("source") or _default_source(child)}
     if posted.get("as_of_date"):
         body["as_of_date"] = posted["as_of_date"]
     path = {"entity": parent, "entity_id": parent_id, "child_entity": child}
@@ -560,7 +642,7 @@ async def child_add(request: Request, application_id: str, parent: str, parent_i
                 f"/applications/{application_id}/add/financial_statement/{new_id}/income_line",
                 flash="The financial statement was saved. Add its income lines.",
             )
-        return redirect(f"/applications/{application_id}", flash="The record was saved.")
+        return redirect(_child_back(application_id, parent, parent_id, child), flash="The record was saved.")
     return _child_page(request, application_id, parent, parent_id, child, posted, outcome)
 
 

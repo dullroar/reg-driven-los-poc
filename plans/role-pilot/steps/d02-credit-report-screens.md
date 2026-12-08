@@ -50,7 +50,20 @@ Read `plans/role-pilot/reference/findings.md`, row F-17. No screen shows a credi
 
 ## Record
 
-(none yet)
+2026-12-07. The gate passes.
+
+- Command: the `gate` command of this file, after `python3 scripts/dev.py fmt`.
+- Result: 406 tests of `tests/web` pass. `check_api_parity` finds 0 problems. `python3 scripts/dev.py check` passes with 2800 tests.
+- The step added no operation, no table and no column. Thus it has no file in `data/reference/system_tables.d/` or `tests/api/operation_roles.d/`.
+
+Decisions that later steps need:
+
+- The page is `/applications/{application_id}/parties/{party_id}/credit-reports`. In the parties table, the link "Credit reports" is in the column "Credit". Each role that can call `credit_reports.list` sees it, also on a final application.
+- The form "Get a credit report" and the link "Record a report by hand" do not show on a final application.
+- A party that is a legal entity keeps the link "Credit report" in the column "Add". It has no link to the new page.
+- The form by hand has the default source "From a third party". After a save, it goes back to the credit reports page. It records a report with no score, as before.
+- A screen adds "(fictional)" only to a bureau name that is a value of the parameter `credit_bureau_name`. A name that a user typed gets no mark.
+- One key factor says "recent requests for the credit report". The glossary does not permit "requests", so the new page shows "recent inquiries about the credit report". The stored fact and the file `data/reference/credit_bureau_factors.csv` do not change. Other screens and the notices can still show the stored words. A later step can change the text in that file.
 
 ## Resume notes
 
