@@ -1,6 +1,6 @@
 ---
 id: d05-decision-screen-scored
-status: pending
+status: done
 depends_on: [d04-scorecard, t05-screens-decision]
 touches:
   - src/los/web/templates/decision
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/web && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T03:45:35Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Show the scorecard and the credit narrative on the decision screen
 
