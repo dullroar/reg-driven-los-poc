@@ -1,6 +1,6 @@
 ---
 id: r02-screen-text
-status: pending
+status: done
 depends_on: [r01-container-files]
 touches:
   - src/los
@@ -16,9 +16,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_terms.py src/los/web/templates && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/check_api_parity.py --docs && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T22:35:29Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Repair the screen text and the reports that the new-eyes audit found wrong
 
