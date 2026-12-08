@@ -1,6 +1,7 @@
 # Demonstration portfolio
 
-This folder holds the demonstration portfolio: one loan application in each stage of the work.
+This folder holds the demonstration portfolio: one loan application in each stage of the work,
+and the applications that show each compliance mark.
 Each person and each business in it is invented.
 
 ## How to use it
@@ -28,6 +29,21 @@ If a step fails, the command stops. The database then holds a part of the portfo
 | `08-booked-home` | A booked consumer home loan, with its disclosures and its HMDA register row. |
 | `09-booked-farm` | A booked loan of a limited liability company with two owners. One owner is a young farmer. |
 | `10-denied-scored` | A scored denial with a score of 610. |
+
+These applications show the compliance marks. Some are not in order on purpose.
+
+| File | What it shows | Mark |
+| --- | --- | --- |
+| `11-late-loan-estimate` | The Loan Estimate did not go out in three business days. | Truth in Lending: out of compliance |
+| `12-late-action-notice` | A denied application with no notice of action after the legal deadline. | Equal credit opportunity: out of compliance |
+| `13-flood-no-insurance` | A home in a flood hazard area with no insurance policy. The closing gate blocks. An override of the flood rule waits. | Flood insurance: attention |
+| `14-deadline-near` | A consumer home loan. The Loan Estimate is due in two days. | Truth in Lending: attention |
+| `15-missing-fact` | A farm loan with no year in which farming began. A task asks for it. | Young, beginning and small farmers: attention |
+| `16-hpml` | A higher-priced mortgage loan with the added appraisal duties. | Higher-priced mortgage loan: in compliance |
+| `17-over-lending-limit` | A loan of related companies that is over the lending limit. An override of the limit rule waits. | Lending limit: attention |
+| `18-override-waits` | An override of the scope of financing rule waits for the second user. | Eligibility: attention |
+
+The portfolio runs the daily job (`jobs.run_daily`) on the demonstration date. The job sets a late deadline to `missed`.
 
 The demonstration date is `2027-03-03T09:00:00-06:00`. The command sets the clock to this date at the end.
 
@@ -59,5 +75,6 @@ Rules:
 ## Limits to keep in mind when you change a file
 
 - The table of average prime offer rates starts on 2027-02-22. Set the rate of a consumer home loan on that date or later.
-- A legal deadline must not be late on the demonstration date. A test checks this.
+- A legal deadline must not be late on the demonstration date, but in files 11 and 12. A test checks this.
+- The daily job reads each application. A new late deadline in any file becomes `missed`.
 - A Loan Estimate must go out after the sixth element of the application, for example the value of the property.

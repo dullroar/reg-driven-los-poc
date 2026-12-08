@@ -1,4 +1,4 @@
-"""The demonstration portfolio: one application in each stage of the work (finding F-02)."""
+"""The demonstration portfolio: its stages of the work and its two runs (finding F-02)."""
 
 import ast
 import json
@@ -22,10 +22,20 @@ EXPECTED = {
     "08-booked-home": ("booked", "u-officer"),
     "09-booked-farm": ("booked", "u-officer2"),
     "10-denied-scored": ("denied", "u-officer"),
+    "11-late-loan-estimate": ("underwriting", "u-officer"),
+    "12-late-action-notice": ("denied", "u-officer2"),
+    "13-flood-no-insurance": ("closing_prep", "u-officer"),
+    "14-deadline-near": ("received", "u-officer2"),
+    "15-missing-fact": ("underwriting", "u-officer"),
+    "16-hpml": ("underwriting", "u-officer2"),
+    "17-over-lending-limit": ("underwriting", "u-officer"),
+    "18-override-waits": ("underwriting", "u-officer"),
 }
 
 # These rows give the earliest date of an act. A date in the past is not a late duty.
-WAITING_PERIODS = ("DL-02", "DL-05", "DL-14 waiting")
+WAITING_PERIODS = ("DL-02", "DL-05", "DL-14 waiting", "DL-16 waiting")
+# These applications are late on purpose. `test_compliance_marks.py` checks them.
+LATE_ON_PURPOSE = ("11-late-loan-estimate", "12-late-action-notice")
 
 
 def build(db: Path) -> dict:
@@ -86,6 +96,7 @@ def test_no_legal_deadline_of_the_portfolio_is_overdue_or_missed(portfolio):
     late = [
         (name, row["deadline_rule_id"], row["due_at"], row["status"])
         for name, app in apps.items()
+        if name not in LATE_ON_PURPOSE
         for row in of_application(db, "deadlines.list", app)["legal"]
         if row["deadline_rule_id"] not in WAITING_PERIODS
         and (row["status"] == "missed" or (row["status"] == "open" and (row["due_at"] or "9") < DEMO_NOW[:10]))
