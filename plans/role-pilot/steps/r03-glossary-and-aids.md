@@ -1,6 +1,6 @@
 ---
 id: r03-glossary-and-aids
-status: pending
+status: done
 depends_on: [r02-screen-text]
 touches:
   - docs/glossary.md
@@ -12,9 +12,9 @@ lane: none
 gate: python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py docs/job-aids docs/glossary.md && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && ! grep -rl "Known problem:" docs/job-aids --include=*.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T23:25:13Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Complete the glossary and make each job aid match the screens
 
