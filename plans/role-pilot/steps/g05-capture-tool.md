@@ -1,6 +1,6 @@
 ---
 id: g05-capture-tool
-status: pending
+status: done
 depends_on: [h03-demo-command, a01-setup, t02-ste-check]
 touches:
   - tools/capture_screens.py
@@ -14,9 +14,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/tools && python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample && python3 scripts/dev.py run -- python tools/capture_screens.py --check && test -s docs/job-aids/images/sample/01-start.png && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T10:00:45Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Write the tool that runs a job aid walk in a browser and stores the screen images
 
