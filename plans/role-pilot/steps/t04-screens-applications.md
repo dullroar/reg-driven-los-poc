@@ -1,6 +1,6 @@
 ---
 id: t04-screens-applications
-status: pending
+status: done
 depends_on: [t03-screen-helpers, c04-application-number]
 touches:
   - src/los/web/templates/applications
@@ -16,9 +16,9 @@ lane: app-screens
 gate: python3 scripts/dev.py test tests/web tests/api && python3 scripts/check_terms.py src/los/web/templates/applications && python3 scripts/check_api_parity.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T00:17:21Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Apply the screen standard to the application screens
 
