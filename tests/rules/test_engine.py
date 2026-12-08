@@ -180,6 +180,23 @@ def test_the_task_names_the_party_and_the_attribute_and_closes_for_a_consumer_lo
     assert all(t.ref != f"AR-14:{CR}" for t in tasks_of(app_rt, APP))
 
 
+@pytest.mark.spec("DT-1")
+def test_an_open_task_names_the_fact_that_is_missing_now(app_rt):
+    _set(app_rt, "party", "P1", "legal_name", "Pat Example")
+    _set(app_rt, "application_party", "AP1", "signs_note", True)
+    _set(app_rt, "application_party", "AP1", "liability", "primary")
+    run_rules(app_rt, APP)
+    (first,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
+    label = app_rt.catalog.attribute("party", "date_of_birth").label
+    assert f"{label} of Pat Example" in first.title
+
+    _set(app_rt, "party", "P1", "date_of_birth", date(1980, 1, 1))
+    run_rules(app_rt, APP)
+
+    found = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
+    assert all(f"{label} of Pat Example" not in t.title for t in found)
+
+
 def _flood_link(rt, link_id, request_id):
     _key(rt, "collateral_link", link_id, credit_request_id=request_id, collateral_id="COL1")
     _set(rt, "collateral_link", link_id, "lien_position", 1)
