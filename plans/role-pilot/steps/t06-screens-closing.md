@@ -79,4 +79,4 @@ Open points, outside `touches`:
 
 ## Resume notes
 
-(none)
+Orchestrator, 2026-12-07: the work of attempt 1 is complete. The driver's gate run passed the web and API tests, `check_terms` and `check_api_parity`, then hit the old 30-minute gate limit in the second full test run. The limit is now 60 minutes. Do not do the work again: run the gate once, write the result in "Record", and commit.
