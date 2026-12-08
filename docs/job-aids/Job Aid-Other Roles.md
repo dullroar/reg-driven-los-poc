@@ -58,8 +58,6 @@ Result: the screen says that you have no delegated authority for this exposure a
 
 Result: the screen shows "The decision was recorded." The part "Recorded decision" shows your name and your authority.
 
-Known problem: the part "Recorded decision" shows "Not recorded" for the risk rating of grade 9.
-
 ![The decision screen of the Approver](images/other-roles/03-decision.png)
 
 Next, approve an override. Olivia Oakridge asked for it, so you are the second user.
@@ -78,18 +76,19 @@ Result: the page shows "The override was approved." and the "Outcome after the o
 ## Record the answer of the applicant
 
 Do this task after an approval, before the closing.
-A Loan Officer or a Customer Service Representative does it, as the job aid of that role tells.
+A [Loan Officer](Job%20Aid-Loan%20Officer.md) or a
+[Customer Service Representative](Job%20Aid-Customer%20Service%20Rep.md) does it.
 
 1. Click **Start as Olivia Oakridge** on the start page.
 2. Click **Applications**.
 3. Click **A-2027-0013**.
-4. Read the part "Decision".
+4. Click **Open the decision screen**.
 
-Result: the part says "Only a Credit Analyst or an Approver can open the decision screen."
+![The decision screen of the Loan Officer](images/other-roles/05-commitment.png)
 
-Known problem: the application page has no link that lets these two roles record the answer.
+5. Click **The applicant accepted the commitment**.
 
-![The application page of the Loan Officer](images/other-roles/05-commitment.png)
+Result: the status is "Closing preparation".
 
 ## Close a loan and book it
 
@@ -212,7 +211,8 @@ The user is the Administrator, Adrian Aldridge.
 8. Click **Advance the clock**.
 9. Click **Run the daily job**.
 
-Result: the page shows the day 2027-03-04 and a summary with "Missed deadlines".
+Result: the page shows the day 2027-03-04 and a summary.
+The summary counts "Missed legal deadlines" and "Missed internal warnings" apart.
 
 ![The summary of the daily job](images/other-roles/15-daily-job.png)
 
@@ -222,8 +222,6 @@ Result: the page shows the day 2027-03-04 and a summary with "Missed deadlines".
 
 Result: the warning "Deliver or mail Loan Estimate" now has the status "Missed".
 The legal deadline with the same name has the date 2027-03-05 and stays "Open".
-
-Known problem: the count "Missed deadlines" also counts internal warnings.
 
 ![The deadlines after the daily job](images/other-roles/16-deadline-after.png)
 

@@ -41,8 +41,10 @@
       { "start_as": "Olivia Oakridge" },
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0013" },
-      { "expect": "Only a Credit Analyst or an Approver can open the decision screen." },
-      { "shot": "commitment", "caption": "The application page of the Loan Officer" }
+      { "click": "Open the decision screen" },
+      { "shot": "commitment", "caption": "The decision screen of the Loan Officer" },
+      { "click": "The applicant accepted the commitment" },
+      { "expect": "Closing preparation" }
     ]
   },
   {
@@ -119,7 +121,8 @@
       { "click": "Advance the clock" },
       { "expect": "The clock changed." },
       { "click": "Run the daily job" },
-      { "expect": "Missed deadlines" },
+      { "expect": "Missed legal deadlines" },
+      { "expect": "Missed internal warnings" },
       { "shot": "daily-job", "caption": "The summary of the daily job" },
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0026" },
