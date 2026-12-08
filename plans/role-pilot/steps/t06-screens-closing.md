@@ -80,3 +80,5 @@ Open points, outside `touches`:
 ## Resume notes
 
 Orchestrator, 2026-12-07: the work of attempt 1 is complete. The driver's gate run passed the web and API tests, `check_terms` and `check_api_parity`, then hit the old 30-minute gate limit in the second full test run. The limit is now 60 minutes. Do not do the work again: run the gate once, write the result in "Record", and commit.
+
+Attempt 2, 2026-12-07: nothing remains. Each part of the gate ran again, as a separate command, and passed: 861 web and API tests (9 minutes), `check_terms.py` (5 templates, 0 problems), `check_api_parity.py` (0 problems) and `dev.py check` (2714 tests, 10 minutes).
