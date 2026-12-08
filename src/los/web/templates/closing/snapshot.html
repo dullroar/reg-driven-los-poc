@@ -1,8 +1,85 @@
 {% extends "base.html" %}
-{% block title %}Origination snapshot of {{ loan_id }}{% endblock %}
+{% from "closing/macros.html" import term %}
+{% set heading = ("application:" ~ application_id) | name %}
+{% block title %}Origination snapshot of application {{ heading }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
 {% block content %}
-<h1>Origination snapshot of loan {{ loan_id }}</h1>
-<p><a href="/applications/{{ application_id }}/booking">Back to the booking</a> · Written at {{ snapshot.written_at }} by {{ snapshot.written_by }}.</p>
-<pre class="snapshot">{{ text }}</pre>
+{% set loan = content.loan %}
+<h1>Origination snapshot: {{ known.get(content.credit_request_id) or "Loan" }}</h1>
+<p><a href="/applications/{{ application_id }}/booking">Back to the booking</a> · Application {{ ("application:" ~ application_id) | name }}</p>
+<p>The snapshot is the stored copy of the facts at booking. It does not change. Written at {{ snapshot.written_at | datetime }} by {{ snapshot.written_by | user_name }}. A program can read the complete record through the API.</p>
+
+<section class="decision-section" aria-label="Loan facts">
+  <h2>Loan</h2>
+  <dl class="facts">
+    <dt>Consummated at</dt><dd>{{ loan.get("consummated_at") | datetime }}</dd>
+    <dt>Booked at</dt><dd>{{ loan.get("booked_at") | datetime }}</dd>
+    <dt>General ledger account of the loan</dt><dd>{{ (loan.get("gl_account_map") or {}).get("loan") | or_not_recorded }}</dd>
+    <dt>Call Report category</dt><dd>{{ loan.get("call_report_category") | or_not_recorded | replace("_", " ") }}</dd>
+    <dt>CECL segment</dt><dd>{{ loan.get("cecl_segment") | or_not_recorded | replace("_", " ") }}</dd>
+    <dt>Risk weight</dt><dd>{% if loan.get("risk_weight") is not none %}{{ loan.get("risk_weight") }} %{% else %}Not recorded{% endif %}</dd>
+    <dt>Young farmer</dt><dd>{% if loan.get("ybs_young") is not none %}{{ loan.get("ybs_young") | yes_no }}{% else %}Not recorded{% endif %}</dd>
+    <dt>Beginning farmer</dt><dd>{% if loan.get("ybs_beginning") is not none %}{{ loan.get("ybs_beginning") | yes_no }}{% else %}Not recorded{% endif %}</dd>
+    <dt>Small farmer</dt><dd>{% if loan.get("ybs_small") is not none %}{{ loan.get("ybs_small") | yes_no }}{% else %}Not recorded{% endif %}</dd>
+    {% for rating in content.ratings %}<dt>Risk rating</dt><dd>{{ rating.risk_rating | label("credit_decision.risk_rating") }}</dd>{% endfor %}
+  </dl>
+</section>
+
+<section class="decision-section" aria-label="Terms">
+  <h2>Terms</h2>
+  <table class="terms">
+    <thead><tr><th>Field</th><th>Approved</th><th>Executed</th><th>Booked</th></tr></thead>
+    <tbody>
+    {% for name, label in term_fields %}
+    <tr><th scope="row">{{ label }}</th>
+      {% for stage in ("approved", "executed", "booked") %}<td>{{ term(name, (content.term_sets.get(stage) or {}).get(name)) }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for price in content.pricing %}
+  <p>Note rate: {{ price.facts.get("note_rate") | rate }} · Rate type: {{ price.facts.get("rate_type") | label("pricing_terms.rate_type") }}
+    {% if price.facts.get("apr") %}· APR: {{ price.facts.get("apr") | rate }}{% endif %}
+    {% if price.facts.get("eir") %}· EIR: {{ price.facts.get("eir") | rate }}{% endif %}</p>
+  {% endfor %}
+</section>
+
+<section class="decision-section" aria-label="Parties">
+  <h2>Parties</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Role</th></tr></thead>
+    <tbody>
+    {% for item in content.parties %}
+    <tr><td>{{ item.party.get("legal_name") | or_not_recorded }}</td><td>{{ item.application_party.get("role") | label("PartyRole") }}</td></tr>
+    {% else %}<tr><td colspan="2">No party.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="decision-section" aria-label="Collateral">
+  <h2>Collateral</h2>
+  <ul>
+  {% for item in content.collateral %}<li>{{ known.get(item.collateral_id) or "Collateral" }}</li>
+  {% else %}<li>No collateral.</li>{% endfor %}
+  </ul>
+  <h3>Valuations relied on</h3>
+  <ul>
+  {% for item in content.valuations_relied_on %}<li>{{ item.facts.get("valuation_kind") | label("valuation.valuation_kind") }}: {{ item.facts.get("value") | money }}. Effective date: {{ item.facts.get("effective_date") | date }}.</li>
+  {% else %}<li>No valuation.</li>{% endfor %}
+  </ul>
+</section>
+
+<section class="decision-section" aria-label="Determinations">
+  <h2>Determinations</h2>
+  <table>
+    <thead><tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Decided at</th></tr></thead>
+    <tbody>
+    {% for d in content.determinations %}
+    <tr><td>{{ ((("spec:" ~ d.rule_id) | name).split(" [") | first) | plain }} (<a href="/trace/{{ d.rule_id }}">{{ d.rule_id }}</a>)</td>
+      <td>{{ known.get(d.subject_id) or "A record of this application" }}</td>
+      <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
+      <td>{{ d.evaluated_at | datetime }}</td></tr>
+    {% else %}<tr><td colspan="4">No determination.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
 {% endblock %}

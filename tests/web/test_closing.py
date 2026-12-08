@@ -101,7 +101,8 @@ def test_the_closer_sees_the_g05_blockers_in_groups(client):
     sign_in(client, CLOSER)
     page = client.get("/applications/s01-app-1/closing")
     assert page.status_code == 200
-    assert "Gate G-05" in page.text and "G05_TERMS_MISSING" in page.text
+    assert "/trace/G-05" in page.text and "terms of Rural home loan" in page.text
+    assert "G05_TERMS_MISSING" not in page.text
     assert "<h3>Terms</h3>" in page.text
 
 
@@ -117,7 +118,7 @@ def test_executed_terms_beside_approved_terms_with_differences_marked(client, ap
     saved = client.post(f"{CLOSING}/executed-terms/{REQUEST}", data=fields)
     assert saved.status_code == 303
     page = client.get(CLOSING)
-    assert "differ from the approved terms in: rate" in page.text
+    assert "differ from the approved terms in: Rate." in page.text
     assert 'class="differs"' in page.text
 
 
@@ -129,7 +130,7 @@ def test_one_user_can_not_authorize_and_release_the_same_disbursement(client, ap
     refused = client.post(f"{DISBURSEMENTS}/{did}/release")
     assert refused.status_code == 403
     assert 'role="alert"' in refused.text
-    assert "released" not in client.get(DISBURSEMENTS).text.split("State</dt><dd>")[1][:12]
+    assert "<dt>Status</dt><dd>Authorized</dd>" in client.get(DISBURSEMENTS).text
     sign_in(client, REL)
     assert client.post(f"{DISBURSEMENTS}/{did}/release").status_code == 303
 
@@ -145,13 +146,13 @@ def test_a_booked_rate_that_differs_shows_the_difference_and_blocks(client, appr
     wrong = client.post(f"{BOOKING}/{loan_id}", data=dict(fields, term_rate="5.500"))
     assert wrong.status_code == 409
     assert 'class="blockers"' in wrong.text and "G-07" in wrong.text
-    assert "differ from the executed terms in: rate" in wrong.text
+    assert "differ from the executed terms in: Rate." in wrong.text
     booked = client.post(f"{BOOKING}/{loan_id}", data=fields)
     assert booked.status_code == 303, booked.text
     page = client.get(BOOKING)
     assert f"/loans/{loan_id}/snapshot" in page.text
     snapshot = client.get(f"/applications/{APP}/loans/{loan_id}/snapshot")
-    assert snapshot.status_code == 200 and '<pre class="snapshot">' in snapshot.text
+    assert snapshot.status_code == 200 and "Origination snapshot" in snapshot.text
 
 
 def test_the_overview_shows_the_panels_only_where_they_apply(client, approved):

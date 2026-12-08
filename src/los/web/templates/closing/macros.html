@@ -1,0 +1,40 @@
+{# Shared macros of the closing, disbursement and booking screens. #}
+
+{# Each item has `text`, `spec_id`, `rule_name` and `citation`. The route puts them in the words of the screen. #}
+{% macro open_points(list, empty="The gate passes now.") %}
+{% if list %}
+<ul class="blockers">
+  {% for b in list %}
+  <li>{{ b.text }}
+    <span class="rule">Rule: {% if b.rule_name %}{{ b.rule_name }} (<a href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>){% else %}<a href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>{% endif %}.</span>
+    {% if b.citation %}<span class="citation">Citation: {{ b.citation }}.</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p><span class="badge badge-ok">ok</span> {{ empty }}</p>{% endif %}
+{% endmacro %}
+
+{# One value of a term set, by the name of the field. #}
+{% macro term(name, value) -%}
+{%- if name in ("amount", "payment_amount") -%}{{ value | money }}
+{%- elif name == "rate" -%}{{ value | rate }}
+{%- elif name in ("maturity_date", "first_payment_date") -%}{{ value | date }}
+{%- elif name == "accrual_basis" -%}{{ value | label("pricing_terms.accrual_basis") }}
+{%- elif name == "payment_frequency" -%}{{ value | label("credit_request.payment_frequency") }}
+{%- else -%}{{ value | or_not_recorded }}
+{%- endif -%}
+{%- endmacro %}
+
+{# The input of one term. A field with a code set is a list. A value that is not in the list stays a choice. #}
+{% macro term_input(id, input_name, name, value, choices) %}
+{% set value = "" if value is none else value | string %}
+{% if name in choices %}
+<select id="{{ id }}" name="{{ input_name }}">
+  <option value="">(select)</option>
+  {% for item in choices[name] %}<option value="{{ item.code }}" {{ "selected" if item.code == value }}>{{ item.label }}</option>{% endfor %}
+  {% if value and value not in choices[name] | map(attribute="code") | list %}<option value="{{ value }}" selected>{{ value | words }} (not in the list)</option>{% endif %}
+</select>
+{% else %}
+<input type="text" id="{{ id }}" name="{{ input_name }}" value="{{ value }}">
+{% endif %}
+{% endmacro %}
