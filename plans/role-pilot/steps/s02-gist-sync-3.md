@@ -31,7 +31,9 @@ Step `s01-spec-revision-3` changed the copy of the specification in the reposito
 
 ## Record
 
-Write the gate command, the result and the date here.
+2026-12-08, operator (orchestrator). Reviewed the diff of `docs/spec/` from `main` against the rule of direction of `s01-spec-revision-3`: each change has a source, stays inside the regulation and weakens no duty. Checked the citations of section 3.5 against 12 CFR part 614 (§ 614.4255 "Independence requirements"; § 614.4250(a)(7); § 614.4260(b)) and corrected their tags and wording. The owner decided the ten issues that `s01` deferred (all recommendations accepted); the decisions are in the specification with the tag "owner decision 2026-12-08", the issue files are `applied`, and the code follow-ups are items 10 to 17 of `docs/spec/issues/s01-spec-revision-3-code-followups.md`. One wording was widened before the push so that AR-17 reads a flagged report of any party, not only of a borrower. Open for a later decision: the status after a denial of DL-17, DL-24, DL-26 to DL-29, DL-33 and DL-34, and whether `fca_borrower_rights` applies to each application (7.5).
+
+`python3 scripts/spec_sync.py push`: new gist version 80319ddbbd0b. `python3 scripts/spec_sync.py status`: equal. Gate `python3 scripts/spec_sync.py check`: ok.
 
 ## Resume notes
 
