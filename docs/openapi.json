@@ -111,7 +111,7 @@
     },
     "/api/v1/applications": {
       "get": {
-        "description": "List the applications with status and next deadline.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"application_id\", \"application_number\", \"status\", \"channel\", \"received_at\",\n\"principal_applicant\" (legal name or null), \"requested_amount\" (text, the sum of the credit requests, or\nnull), \"next_deadline\": {\"due_at\",\n\"deadline_rule_id\"} or null, \"open_tasks\" (count), \"assigned_officer_user_id\", \"assigned_officer_name\",\n\"assigned_csr_user_id\", \"assigned_csr_name\" (each null when no user is set)}]}`, sorted by `application_id`.\nQuery, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)\nkeeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the\napplications with no final status; `false` keeps all. 400 for another value of `open`. `number` keeps the\napplication with that whole application number, with no case.",
+        "description": "List the applications with status and next deadline.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"application_id\", \"application_number\", \"status\", \"channel\", \"received_at\",\n\"principal_applicant\" (legal name or null), \"requested_amount\" (text, the sum of the credit requests, or\nnull), \"next_deadline\": {\"due_at\", \"deadline_rule_id\", \"title\" (the name of the deadline)} or null,\n\"open_tasks\" (count), \"assigned_officer_user_id\", \"assigned_officer_name\",\n\"assigned_csr_user_id\", \"assigned_csr_name\" (each null when no user is set)}]}`, sorted by `application_id`.\nQuery, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)\nkeeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the\napplications with no final status; `false` keeps all. 400 for another value of `open`. `number` keeps the\napplication with that whole application number, with no case. `q` keeps the applications whose application\nnumber or principal applicant name holds that text, with no case.",
         "operationId": "applications.list",
         "parameters": [
           {
@@ -332,7 +332,7 @@
     },
     "/api/v1/applications/{application_id}": {
       "get": {
-        "description": "Get the overview of one application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"application_number\", \"status\", \"channel\", \"received_at\",\n\"allowed_transitions\": [status],\n\"parties\": [{\"application_party_id\", \"party_id\", \"legal_name\", \"party_kind\", \"role\", \"liability\",\n\"signs_note\"}], \"credit_requests\": [{\"credit_request_id\", <the facts of the request>, \"purposes\":\n[{\"purpose_allocation_id\", \"use_of_proceeds\", \"amount\", \"purpose_class\"}], \"collateral\": [{\"collateral_id\",\n\"collateral_link_id\", \"lien_position\", <the facts of the collateral>}], \"pricing\": {\"pricing_terms_id\",\n<the facts of the pricing terms>} or null}], \"open_tasks\": [{\"task_id\", \"kind\", \"title\", \"spec_id\", \"ref\",\n\"due_at\", \"created_at\"}]}`. Money is text. 404 for an unknown application. `allowed_transitions` is sorted\nand comes from the state diagram.",
+        "description": "Get the overview of one application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"application_number\", \"status\", \"channel\", \"received_at\",\n\"allowed_transitions\": [status], \"is_final\": bool (true when the status is final),\n\"missing_items\": [text] (the items of an `incomplete` application, else empty),\n\"parties\": [{\"application_party_id\", \"party_id\", \"legal_name\", \"party_kind\", \"role\", \"liability\",\n\"signs_note\"}], \"credit_requests\": [{\"credit_request_id\", <the facts of the request>, \"purposes\":\n[{\"purpose_allocation_id\", \"use_of_proceeds\", \"amount\", \"purpose_class\"}], \"collateral\": [{\"collateral_id\",\n\"collateral_link_id\", \"lien_position\", <the facts of the collateral>}], \"pricing\": {\"pricing_terms_id\",\n<the facts of the pricing terms>} or null}], \"open_tasks\": [{\"task_id\", \"kind\", \"title\", \"spec_id\", \"ref\",\n\"due_at\", \"created_at\"}]}`. Money is text. 404 for an unknown application. `allowed_transitions` is sorted\nand comes from the state diagram.",
         "operationId": "applications.get",
         "parameters": [
           {
@@ -1768,7 +1768,7 @@
     },
     "/api/v1/applications/{application_id}/deadlines": {
       "get": {
-        "description": "List the legal deadlines, the internal warnings and the conditions of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"legal\": [row], \"internal_warnings\": [row], \"earliest_consummation\": {\"date\", \"rows\": [row]},\n\"conditions\": [{\"deadline_rule_id\", \"title\", \"citation\", \"state\", \"reason\"}]}`. A row has `deadline_id`,\n`deadline_rule_id`, `title`, `due_at` (a date or null), `status`, `class`, `method`, `trigger_event_id`,\n`trigger_event`, `satisfied_by_event_id`, `subject_id`, `calendar`, `citation` and `note`. `legal` has only\nclass M rows and `internal_warnings` has only class O rows (DL-R1). `earliest_consummation.date` is null\nwhen no waiting row exists. `state` of a condition is `not_applicable`, `not_determined` (no determination,\nor an `indeterminate` one; a gate blocks it as it blocks `open`), `open`, `met` or `waived`. `reason` is one\nsentence that says why, with the rule ID. 404 for an unknown application.",
+        "description": "List the legal deadlines, the internal warnings and the conditions of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"legal\": [row], \"internal_warnings\": [row], \"earliest_consummation\": {\"date\", \"rows\": [row]},\n\"conditions\": [{\"deadline_rule_id\", \"title\", \"citation\", \"state\", \"reason\"}], \"condition_events\":\n[{\"condition\", \"label\"}] (the values that `deadlines.record_condition` accepts)}`. A row has `deadline_id`,\n`deadline_rule_id`, `title`, `due_at` (a date or null), `status`, `class`, `method`, `trigger_event_id`,\n`trigger_event`, `satisfied_by_event_id`, `subject_id`, `calendar`, `citation` and `note`. `legal` has only\nclass M rows and `internal_warnings` has only class O rows (DL-R1). `earliest_consummation.date` is null\nwhen no waiting row exists. `state` of a condition is `not_applicable`, `not_determined` (no determination,\nor an `indeterminate` one; a gate blocks it as it blocks `open`), `open`, `met` or `waived`. `reason` is one\nsentence that says why, with the rule ID. 404 for an unknown application.",
         "operationId": "deadlines.list",
         "parameters": [
           {
@@ -1841,7 +1841,7 @@
     },
     "/api/v1/applications/{application_id}/decision": {
       "get": {
-        "description": "The decision on file with its reasons, its approver and the state of the notice of action.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"status\", \"decision_id\", \"decision\", \"decided_at\", \"decided_by\" (a list),\n\"authority_basis\", \"risk_rating\", \"standards\", \"exceptions\", \"reasons\" (a ranked list of `{\"rank\", \"code\"}`),\n\"counteroffer_terms\", \"counteroffer_expires_at\", \"reasons_reviewed_by\" (a list), \"notice\",\n\"monitoring_information\"}`. A value that is not on file is null. `notice` is `{\"sent\", \"communication_ids\",\n\"sent_at\", \"received_at\", \"receipt_basis\"}` for the original of N-01. `monitoring_information` is the one line\n`held apart from the credit file`. 404 for an unknown application or an application with no decision.",
+        "description": "The decision on file with its reasons, its approver and the state of the notice of action.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"status\", \"decision_id\", \"decision\", \"decided_at\", \"decided_by\" (a list),\n\"authority_basis\", \"risk_rating\", \"standards\", \"exceptions\", \"reasons\" (a ranked list of `{\"rank\", \"code\"}`),\n\"counteroffer_terms\", \"counteroffer_expires_at\", \"reasons_reviewed_by\" (a list), \"credit_reports_used\" (a list\nof `{\"credit_report_id\", \"credit_score_ids\"}`), \"decision_basis\", \"credit_narrative\", \"notice\",\n\"monitoring_information\"}`. A value that is not on\nfile is null. `notice` is `{\"sent\", \"communication_ids\", \"sent_at\", \"received_at\", \"receipt_basis\"}` for the\noriginal of N-01. `monitoring_information` is the one line `held apart from the credit file`. 404 for an\nunknown application or an application with no decision.",
         "operationId": "decisions.get",
         "parameters": [
           {
@@ -1912,7 +1912,7 @@
         "x-los-roles": []
       },
       "post": {
-        "description": "Record the credit decision.\n\nRoles: Credit Analyst, Approver.\n\nResult: `{\"application_id\", \"status\", \"decision_id\"}`. `decision` is `approve`, `approve_reduced`,\n`counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard\nresults and the exceptions on file are used (`underwriting.record_standards`). 404 for an unknown application.\n403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a\nduty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`\nwhen the state does not allow the decision. 422 `invalid_fact` for a bad value.",
+        "description": "Record the credit decision.\n\nRoles: Credit Analyst, Approver.\n\nResult: `{\"application_id\", \"status\", \"decision_id\"}`. `decision` is `approve`, `approve_reduced`,\n`counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard\nresults and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the\ncredit reports that the decision used (`credit_reports.list`). `decision_basis` is `scored` or `judgmental`\n(the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of\n`underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes\nthe reasons of the score. `credit_narrative` replaces the narrative on file for this decision.\n404 for an unknown application.\n403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a\nduty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`\nwhen the state does not allow the decision. 422 `invalid_fact` for a bad value, a credit report that is not\na report of a party of the application, or a `scored` decision that the scorecard does not support.",
         "operationId": "decisions.record",
         "parameters": [
           {
@@ -1963,7 +1963,20 @@
                     "description": "A JSON object. The description of the operation says its parts.",
                     "type": "object"
                   },
+                  "credit_narrative": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "credit_report_ids": {
+                    "description": "A JSON list. The description of the operation says more.",
+                    "items": {},
+                    "type": "array"
+                  },
                   "decision": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "decision_basis": {
                     "description": "Text.",
                     "type": "string"
                   },
@@ -3776,7 +3789,7 @@
     },
     "/api/v1/applications/{application_id}/notices": {
       "get": {
-        "description": "List the notices that apply to an application now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"notice_id\", \"title\", \"citation\", \"deadline_rule_id\", \"due_at\" (a date or null),\n\"status\", \"sent_count\"}]}`. A notice applies when a deadline row that it meets is open (the rows come from the\ndeterminations), or a condition that it meets is open. `sent_count` is how many communications of the notice\nare stored. 404 for an unknown application.",
+        "description": "List the notices that apply to an application now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"notice_id\", \"title\", \"citation\", \"deadline_rule_id\", \"due_at\" (a date or null),\n\"status\", \"sent_count\"}], \"sent\": [{\"communication_id\", \"notice_id\", \"title\", \"recipient_party_id\",\n\"recipient_name\", \"is_copy\", \"method\", \"sent_at\", \"received_at\"}]}`. `sent` holds each stored communication of\nthe application, the oldest first.\nA notice applies when a deadline row that it meets is open (the rows come from the determinations),\nor a condition that it meets is open. `sent_count` is how many communications of the notice\nare stored. 404 for an unknown application.",
         "operationId": "notices.applicable",
         "parameters": [
           {
@@ -3951,7 +3964,7 @@
     },
     "/api/v1/applications/{application_id}/notices/{notice_id}/send": {
       "post": {
-        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nSelect the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
+        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the person whose credit score the notice prints. No other party gets a copy.\nN-13 refuses the method `oral` (403 `control`). N-12 and N-13 give 409 `workflow` when AR-18 rules the notice\nout, 403 `control` when AR-18 is not decided, and 422 `invalid_fact` when the pricing names no credit report.\nSelect the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
         "operationId": "notices.send",
         "parameters": [
           {
@@ -5195,7 +5208,7 @@
     },
     "/api/v1/applications/{application_id}/underwriting": {
       "get": {
-        "description": "The standard results and the exceptions on file.\n\nRoles: Credit Analyst, Approver, Examiner.\n\nResult: `{\"application_id\", \"standards\", \"exceptions\", \"monitoring_information\"}`. `standards` is a list of\n`{\"standard\", \"measured\", \"threshold\", \"met\"}`. `exceptions` is a list of `{\"standard\", \"compensating_factors\"}`.\n`monitoring_information` is the one line `held apart from the credit file`. 404 for an unknown application.",
+        "description": "The standard results and the exceptions on file.\n\nRoles: Credit Analyst, Approver, Examiner.\n\nResult: `{\"application_id\", \"standards\", \"exceptions\", \"credit_narrative\", \"monitoring_information\"}`.\n`standards` is a list of `{\"standard\", \"measured\", \"threshold\", \"met\"}`. `exceptions` is a list of\n`{\"standard\", \"compensating_factors\"}`. `credit_narrative` is the text before the decision, or null.\n`monitoring_information` is the one line `held apart from the credit file`. 404 for an unknown application.",
         "operationId": "underwriting.get",
         "parameters": [
           {
@@ -5402,6 +5415,134 @@
         "x-los-roles": [
           "underwriter",
           "approver"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/underwriting/narrative": {
+      "post": {
+        "description": "Write or change the credit narrative before the decision.\n\nRoles: Credit Analyst.\n\nResult: `{\"ok\": true, \"application_id\"}`. The decision keeps a copy of the text (requirement 042). 404 for an\nunknown application. 409 `workflow` after the decision. 422 `invalid_fact` for an empty text.",
+        "operationId": "underwriting.record_narrative",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "credit_narrative": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "credit_narrative": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "credit_narrative"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Write or change the credit narrative before the decision",
+        "tags": [
+          "underwriting"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "underwriter"
         ]
       }
     },
@@ -5880,7 +6021,7 @@
     },
     "/api/v1/catalog/entities/{entity}": {
       "get": {
-        "description": "Get the attributes of one entity.\n\nRoles: any user.\n\nResult: `{\"entity\", \"restricted\", \"parents\", \"attributes\": [{\"attribute\", \"label\", \"help\", \"type\",\n\"obligation_class\", \"code_set\": text or null, \"codes\": [{\"code\", \"label\"}], \"spec_ids\": [text]}]}`.",
+        "description": "Get the attributes of one entity.\n\nRoles: any user.\n\nResult: `{\"entity\", \"restricted\", \"parents\", \"attributes\": [{\"attribute\", \"label\", \"help\", \"type\",\n\"obligation_class\", \"code_set\": text or null, \"codes\": [{\"code\", \"label\"}], \"spec_ids\": [text],\n\"group\": \"first\", \"later\" or \"system\"}]}`. The group says when an entry form asks for the attribute.",
         "operationId": "catalog.entity",
         "parameters": [
           {
@@ -6054,6 +6195,79 @@
         ]
       }
     },
+    "/api/v1/collateral/{collateral_id}/evaluators": {
+      "get": {
+        "description": "List the parties that can be the evaluator of one collateral.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"party_id\", \"legal_name\"}]}`, sorted by name. A party is in the list when it has the\nparty role `evaluator` on an application. It has no other part in the application of this collateral, and it does\nnot own the collateral. 404 for an unknown collateral.",
+        "operationId": "valuations.evaluators",
+        "parameters": [
+          {
+            "description": "The ID of the collateral.",
+            "in": "path",
+            "name": "collateral_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List the parties that can be the evaluator of one collateral",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": []
+      }
+    },
     "/api/v1/collateral/{collateral_id}/valuation-list": {
       "get": {
         "description": "List the valuations of one collateral.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"valuation_id\", <the facts of the valuation>}]}`, sorted by `valuation_id`. 404 for an\nunknown collateral.",
@@ -6129,7 +6343,7 @@
     },
     "/api/v1/collateral/{collateral_id}/valuations": {
       "post": {
-        "description": "Order a valuation of a collateral.\n\nRoles: Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"valuation_id\"}`. 404 for an unknown collateral. 422 `invalid_fact` for a collateral\nthat no application holds or an evaluator that is not a party.",
+        "description": "Order a valuation of a collateral.\n\nRoles: Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"valuation_id\"}`. 404 for an unknown collateral. 422 `invalid_fact` for a collateral\nthat no application holds, or an evaluator that owns the collateral or has a role other than `evaluator` on the\napplication.",
         "operationId": "valuations.order",
         "parameters": [
           {
@@ -6331,7 +6545,7 @@
     },
     "/api/v1/communications/{communication_id}/receipt": {
       "post": {
-        "description": "Record that the recipient received a communication.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"communication_id\", \"received_at\"}`. The time is noon in the institution zone: only\nthe day counts. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a\n`receipt_note` that describes the evidence. The receipt records\nthe event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when\nthe receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an\nunknown communication. 422 `invalid_fact` for another basis.",
+        "description": "Record that the recipient received a communication.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"communication_id\", \"received_at\"}`. The time is noon in the institution zone: only\nthe day counts. For a receipt on the current day, the time is not later than the clock.\n`evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a\n`receipt_note` that describes the evidence. The receipt records\nthe event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when\nthe receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an\nunknown communication. 422 `invalid_fact` for another basis.",
         "operationId": "notices.record_receipt",
         "parameters": [
           {
@@ -6979,6 +7193,85 @@
         "x-los-public": false,
         "x-los-roles": [
           "loan_officer"
+        ]
+      }
+    },
+    "/api/v1/credit-requests/{credit_request_id}/scorecard": {
+      "get": {
+        "description": "The recommendation of the scorecard for a credit request.\n\nRoles: Loan Officer, Credit Analyst, Approver, Compliance Specialist, Examiner.\n\nResult: `{\"application_id\", \"credit_request_id\", \"recommendation\", \"reason\", \"amount\", \"scores\" (a list of\n`{\"party_id\", \"score\", \"credit_report_id\"}`, one for each borrower), \"limits\" (`{\"enabled\", \"max_amount\",\n\"approve_min_score\", \"refer_min_score\"}` or null), \"denial_reasons\" (codes of `DenialReason` for `decline`)}`.\n`recommendation` is `approve`, `refer`, `decline` or `not_scored`. It is not a decision. `amount` is the total\nof all credit requests of the application. 404 for an unknown credit request.",
+        "operationId": "underwriting.scorecard",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "The recommendation of the scorecard for a credit request",
+        "tags": [
+          "underwriting"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "underwriter",
+          "approver",
+          "compliance",
+          "examiner"
         ]
       }
     },
@@ -8080,7 +8373,7 @@
         "x-los-roles": []
       },
       "post": {
-        "description": "Record facts of one entity row with their source.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Compliance Specialist.\n\nResult: `{\"ok\": true, \"facts\": {attribute: <fact as in facts.get>}}` for the values that were sent.\n\n`values` maps an attribute to text. An empty text means no change. 422 `invalid_fact` (nothing written) for a\nvalue that does not decode, an unknown attribute, a derived attribute (class D) or a changed value with no\n`change_reason`. 404 for an unknown or restricted entity.",
+        "description": "Record facts of one entity row with their source.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Compliance Specialist.\n\nResult: `{\"ok\": true, \"facts\": {attribute: <fact as in facts.get>}}` for the values that were sent.\n\n`values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID.\n422 `invalid_fact` (nothing written) for a\nvalue that does not decode, an unknown attribute, a derived attribute (class D) or a changed value with no\n`change_reason`. 404 for an unknown or restricted entity.",
         "operationId": "facts.record",
         "parameters": [
           {
@@ -8335,6 +8628,197 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/feedback": {
+      "get": {
+        "description": "List the feedback of the testers.\n\nRoles: Administrator, Compliance Specialist.\n\nResult: `{\"items\": [{\"feedback_id\", \"recorded_at\", \"demo_at\", \"user_id\", \"user_name\", \"roles\": [text],\n\"role_labels\": [text], \"page\", \"application_id\", \"application_number\", \"kind\", \"did\", \"expected\",\n\"happened\"}]}`, the newest first. `application_id` and `application_number` are null when the page has none.",
+        "operationId": "feedback.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List the feedback of the testers",
+        "tags": [
+          "feedback"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "administrator",
+          "compliance"
+        ]
+      },
+      "post": {
+        "description": "Record the feedback of a tester about a page.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Approver, Appraiser, Closer, Funding Authorizer, Funding Releaser, Compliance Specialist, Examiner, Administrator.\n\nResult: `{\"feedback_id\": number}`. Each role can call it, also a role that only reads. It changes no data of\na loan.\n\n`kind` is `problem`, `not clear` or `idea`. `page` is the address of the page, from its first `/`. Write one or\nmore of `did`, `expected` and `happened`. Do not send the personal data of a real person. 422 `invalid_fact`\nfor a value that is not valid.",
+        "operationId": "feedback.record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "did": "Example text",
+                "expected": "Example text",
+                "happened": "Example text",
+                "kind": "example_code",
+                "page": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "did": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "expected": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "happened": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "A code of a code set, as text.",
+                    "type": "string"
+                  },
+                  "page": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "page"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record the feedback of a tester about a page",
+        "tags": [
+          "feedback"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "underwriter",
+          "approver",
+          "appraiser",
+          "closer",
+          "funding_authorizer",
+          "funding_releaser",
+          "compliance",
+          "examiner",
+          "administrator"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "description": "Check that the service and its database work.\n\nRoles: no user is needed.\n\nResult: `{\"status\": \"ok\"}`. The query to the database fails when the database does not open.",
@@ -8567,7 +9051,7 @@
     },
     "/api/v1/jobs/daily": {
       "post": {
-        "description": "Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations).\n\nRoles: Administrator.\n\nBody: `today` (a date, default the clock date). Result: `{\"today\", \"missed\", \"closed_incomplete\":\n[application ID], \"counteroffers_expired\": [application ID], \"escalations\": [task ID]}`. The job is safe to\nrun twice on one day.",
+        "description": "Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations).\n\nRoles: Administrator.\n\nBody: `today` (a date, default the clock date). Result: `{\"today\", \"missed\" (all rows), \"missed_legal\",\n\"missed_warnings\" (internal warnings, not legal deadlines), \"closed_incomplete\":\n[application ID], \"counteroffers_expired\": [application ID], \"escalations\": [task ID]}`. The job is safe to\nrun twice on one day.",
         "operationId": "jobs.run_daily",
         "requestBody": {
           "content": {
@@ -10192,6 +10676,228 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/reports/catalog": {
+      "get": {
+        "description": "List the reports of each regime and their receivers.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"regime_id\", \"regime_label\", \"report\", \"receiver\", \"when_due\", \"citation\", \"built\",\n\"where\"}]}`, in the order of `regulatory_reports.csv`. There is one item for each regime, then the items that\nbelong to no regime (`regime_id` and `regime_label` are empty). `built` is `yes`, `in part` or `no`. `where`\nis the address of a page, or the reason why the product does not make the report. `to verify` means that the\nspecification does not say. The operation changes nothing.",
+        "operationId": "reports.catalog",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List the reports of each regime and their receivers",
+        "tags": [
+          "reports"
+        ],
+        "x-los-public": false,
+        "x-los-roles": []
+      }
+    },
+    "/api/v1/reports/hmda-file/{year}": {
+      "get": {
+        "description": "Make the register file of a year in the layout of the filing guide.\n\nRoles: Compliance Specialist, Examiner.\n\nResult: `{\"year\", \"draft\": bool, \"file_name\", \"content\", \"line_count\", \"gaps\": [{\"record\", \"field_number\",\n\"name\", \"requirement\", \"deferred\": bool, \"reason\"}]}`. `content` is a text with the separator `|`. Its first\nline is the transmittal sheet. A file with gaps cannot be filed. 409 `workflow` when a quarter of the year is not\nlocked, unless the query has `draft=true`; the name of a draft file has the word DRAFT. 422 `invalid_fact` for a\ntext that is not a year. A user without the role compliance gets no monitoring value, and cannot make a draft of\nan open quarter that has rows (403, on the access log).",
+        "operationId": "hmda.lar_file",
+        "parameters": [
+          {
+            "description": "The calendar year, for example `2027`.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`true` makes a draft file when a quarter of the year is not locked.",
+            "in": "query",
+            "name": "draft",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Make the register file of a year in the layout of the filing guide",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
+    "/api/v1/reports/hmda-quarters": {
+      "get": {
+        "description": "List the quarters of each year that has register rows.\n\nRoles: Compliance Specialist, Examiner.\n\nResult: `{\"items\": [{\"year\", \"quarter\", \"locked\": bool, \"row_count\"}]}`. A year with one row or more has an\nitem for each of its four quarters, because the register file of a year needs the four.",
+        "operationId": "hmda.quarters",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List the quarters of each year that has register rows",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
     "/api/v1/reports/hmda/{quarter}": {
       "get": {
         "description": "Read the register rows of a quarter.\n\nRoles: Compliance Specialist, Examiner.\n\nResult: `{\"quarter\", \"locked\": bool, \"rows\": [register row], \"problems\": [{\"credit_request_id\",\n\"problems\": [text]}]}`. An open quarter shows a preview. A locked quarter shows the stored\nrows are returned. 422 `invalid_fact` for a text that is not a quarter such as `2027Q1`. A user without the role\ncompliance gets no monitoring values: the rows of a locked quarter come without them, and the preview of an open\nquarter is refused (403, on the access log).",
@@ -11243,9 +11949,63 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/valuations/mine": {
+      "get": {
+        "description": "List the valuations that are ordered from the evaluator party of the user.\n\nRoles: Appraiser.\n\nResult: `{\"items\": [{\"valuation_id\", \"collateral\", \"property_address\", \"ordered_at\", \"ordered_by\", \"complete\",\n\"completed_at\", \"valuation_kind\", \"value\"}]}`. The valuations that are not complete come first. `value` is null\nuntil the valuation is complete. The result has no fact of the credit request.",
+        "operationId": "valuations.mine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List the valuations that are ordered from the evaluator party of the user",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "appraiser"
+        ]
+      }
+    },
     "/api/v1/valuations/{valuation_id}/complete": {
       "post": {
-        "description": "Store the result of a valuation.\n\nRoles: Appraiser, Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"valuation_id\"}`. `facts` has the attributes of `valuation` as text (for example\n`value`). `completed_at` is the clock time unless `facts` has it. 404 for an unknown valuation. 422\n`invalid_fact` for a value that the catalog refuses. 403 `control`: only the appraiser who is the evaluator of\nthe order completes a valuation of the kind `appraisal` or `valuation`, or one with no kind. Only the loan officer\nand the customer service representative complete the other kinds.",
+        "description": "Store the result of a valuation.\n\nRoles: Appraiser, Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"valuation_id\"}`. `facts` has the attributes of `valuation` as text (for example\n`value`). `completed_at` is the clock time unless `facts` has it. 404 for an unknown valuation. 422\n`invalid_fact` for a value that the catalog refuses. 403 `control`: only the appraiser who is the evaluator of\nthe order completes a valuation of the kind `appraisal` or `valuation`, or one with no kind. Only the loan officer\nand the customer service representative complete the other kinds.\n\n422 `invalid_fact` for a valuation of the kind `appraisal` or `valuation`, or with no kind, when `facts` does not\nhave `independence_attestation` true, `no_target_value_certification` true and a `credential`.",
         "operationId": "valuations.complete",
         "parameters": [
           {
@@ -11263,9 +12023,13 @@
             "application/json": {
               "example": {
                 "facts": {
+                  "credential": "state_certified",
                   "effective_date": "2027-03-01",
+                  "independence_attestation": "true",
+                  "no_target_value_certification": "true",
                   "valuation_kind": "appraisal",
-                  "value": "310000.00"
+                  "value": "310000.00",
+                  "value_basis": "as_is"
                 }
               },
               "schema": {
@@ -11374,6 +12138,81 @@
           "appraiser",
           "loan_officer",
           "customer_service_rep"
+        ]
+      }
+    },
+    "/api/v1/valuations/{valuation_id}/desk": {
+      "get": {
+        "description": "Show one valuation order of the user, with the collateral.\n\nRoles: Appraiser.\n\nResult: a row of `valuations.mine`, with `collateral_facts` and `result` (the facts of the completed\nvaluation, or `{}`). 404 for a valuation that is not ordered from the party of the user.",
+        "operationId": "valuations.desk_item",
+        "parameters": [
+          {
+            "description": "The ID of the valuation.",
+            "in": "path",
+            "name": "valuation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Show one valuation order of the user, with the collateral",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "appraiser"
         ]
       }
     },
@@ -11554,6 +12393,48 @@
         "x-los-public": false,
         "x-los-roles": []
       }
+    },
+    "/api/v1/worklists/mine": {
+      "get": {
+        "description": "Show the work lists of the roles of the acting user.\n\nRoles: any user.\n\nResult: `{\"sections\": [{\"section_id\", \"title\", \"description\", \"columns\": [{\"key\", \"label\"}], \"rows\"}]}`.\n\n`section_id` is `officer`, `representative`, `analyst`, `approver`, `appraiser`, `closer`, `authorizer`,\n`releaser` or `compliance`. A user gets each section of the roles of the user. An administrator gets no section.\n\nEach row has `application_id`, `application_number` and `principal_applicant`. Each row but a row of the\nsection `appraiser` has `status` and `worst_mark` (the worst compliance mark of the application). The other\ncells of a row are the keys of `columns` and the IDs of the thing that waits. `next_deadline` is\n`{\"deadline_rule_id\", \"title\", \"due_at\"}` or null; `notices_due` is a list of the same. `regimes` is a list of\n`{\"regime_id\", \"label\", \"mark\"}`. Money is text. The operation changes nothing.",
+        "operationId": "worklists.mine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Show the work lists of the roles of the acting user",
+        "tags": [
+          "worklists"
+        ],
+        "x-los-public": false,
+        "x-los-roles": []
+      }
     }
   },
   "tags": [
@@ -11595,6 +12476,9 @@
     },
     {
       "name": "facts"
+    },
+    {
+      "name": "feedback"
     },
     {
       "name": "fees"
@@ -11655,6 +12539,9 @@
     },
     {
       "name": "why"
+    },
+    {
+      "name": "worklists"
     }
   ]
 }

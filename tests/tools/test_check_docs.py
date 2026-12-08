@@ -146,6 +146,19 @@ def test_reader_finds_each_fault(docs_check, tmp_path):
         assert expected in text
 
 
+@pytest.mark.parametrize(
+    "command",
+    (
+        "scripts/dev.py run -- python scripts/gen_api_docs.py --check",
+        "scripts/gen_data_dictionary.py --check",
+        "scripts/dev.py run -- python tools/capture_screens.py --check",
+    ),
+)
+def test_workflow_of_the_repository_checks_the_generated_documents(ci_check, command):
+    workflow = (ci_check.ROOT / ci_check.WORKFLOW).read_text(encoding="utf-8")
+    assert f"run: python3 {command}" in [line.strip() for line in workflow.splitlines()]
+
+
 def test_ci_workflow_is_checked(ci_check, tmp_path):
     assert ci_check.check(tmp_path) == [f"{ci_check.WORKFLOW}: the file is missing"]
     good = "permissions:\n  contents: read\nsteps:\n" + "\n".join(f"  - run: python3 {c}" for c in ci_check.REQUIRED)

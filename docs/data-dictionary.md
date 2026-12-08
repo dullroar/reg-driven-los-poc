@@ -90,8 +90,12 @@ One request for credit, from first contact to a final state.
 | `action_taken` | Action taken | Code | `ActionTaken` | Legal requirement | 022 | Set once, on entry to a terminal state. |
 | `action_taken_date` | Action taken date | Date | - | Legal requirement | 022 | The date of the action taken. |
 | `application_id` | Application ID | Id | - | Legal requirement | 001 | Assigned at the first contact that could become an application. It holds no applicant data. |
+| `application_number` | Application number | Text | - | Derived | 001 | A short number that a person can read, for example A-2027-0012. The product sets it and it does not change. |
+| `assigned_csr_user_id` | Customer Service Rep | Id | - | Election | 028 | The user who is the Customer Service Rep of the application. The assignment act sets it. |
+| `assigned_officer_user_id` | Loan Officer | Id | - | Election | 028 | The user who is the Loan Officer of the application. The assignment act sets it. |
 | `channel` | Channel | Code | `application.channel` | Legal requirement | 109, 115 | How the application came in. |
 | `completed_at` | Completed at | Timestamp | - | Legal requirement | 059 | When the institution received all the information that it regularly obtains and considers. |
+| `credit_narrative` | Credit narrative before the decision | Text | - | Derived | 042 | The text of the analyst before the decision. Only the credit narrative operation writes it. The decision keeps a copy. |
 | `joint_intent_evidence` | Joint intent evidence | Record | - | Legal requirement | 055 | How and when the applicants stated their intent to apply jointly. |
 | `notice_recipient_party_id` | Notice recipient | Id | - | Legal requirement | 061 | The applicant that receives the notices. It must be a primary applicant where one is apparent. |
 | `received_at` | Received at | Timestamp | - | Legal requirement | 021 | When the institution first received a request for credit under its own procedures. |
@@ -215,9 +219,12 @@ A credit decision with its authority, reasons and exceptions.
 | `conditions` | Conditions | Record | - | Election | 201 | Condition, due stage, satisfied at and evidence. |
 | `counteroffer_expires_at` | Counteroffer expiry | Date | - | Legal requirement | 063 | The date that the counteroffer expires. |
 | `counteroffer_terms` | Counteroffer terms | Record | - | Legal requirement | 063 | The terms of the counteroffer. |
+| `credit_narrative` | Credit narrative | Text | - | Legal requirement | 042 | The text of the analyst that supports the decision. |
+| `credit_reports_used` | Credit reports used | Record | - | Legal requirement | 173 | The credit reports and the credit scores that the decision used. Rule AR-17 and the notice of action read them. |
 | `decided_at` | Decided at | Timestamp | - | Legal requirement | 021, 198 | When the decision was made. |
 | `decided_by` | Decided by | Record | - | Legal requirement | 021, 198 | The IDs of the users that decided. |
 | `decision` | Decision | Code | `credit_decision.decision` | Legal requirement | 022 | Approve, approve reduced, counteroffer or deny. |
+| `decision_basis` | Decision basis | Code | `credit_decision.decision_basis` | Legal requirement | 042 | Scored means that the decision is equal to the recommendation of the scorecard. Judgmental means that a person analyzed the credit. |
 | `exceptions` | Exceptions | Record | - | Legal requirement | 046 | Each standard not met, with the compensating factors and the approver. |
 | `lgd_rating` | Loss given default rating | Code | `credit_decision.lgd_rating` | Legal requirement | 042, 043 | The loss given default rating, with the analysis document. |
 | `pd_rating` | Probability of default rating | Code | `credit_decision.pd_rating` | Legal requirement | 042, 043 | The probability of default rating, with the analysis document. |
@@ -634,6 +641,8 @@ The rate and the pricing terms of a credit request.
 | `rate_set_date` | Rate set date | Date | - | Legal requirement | 049 | The date the rate was last set before consummation. It keys the APOR lookup. |
 | `rate_spread` | Rate spread | Rate | - | Derived | 052 | The APR minus the APOR. |
 | `rate_type` | Rate type | Code | `pricing_terms.rate_type` | Legal requirement | 025 | Fixed, adjustable, variable administered or step. |
+| `used_credit_report_id` | Credit report used in pricing | Id | - | Legal requirement | 174 | The credit report that the pricing used. Rule AR-18 reads it. |
+| `used_credit_score_id` | Credit score used in pricing | Id | - | Legal requirement | 174 | The credit score of that report that the pricing used. |
 
 ### Entity `prior_lien`
 
@@ -843,6 +852,20 @@ SQL file: `src/los/db/schema/35_apor.sql`.
 
 - Table constraint: `PRIMARY KEY (table_date, rate_type, term_years)`
 
+### Table `app_role`
+
+The system roles, with their labels.
+
+SQL file: `src/los/db/schema/00_reference.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `role` | TEXT | `PRIMARY KEY CHECK (role <> '')` | The code of the role. |
+| `label` | TEXT | `NOT NULL CHECK (label <> '')` | The name of the role that the screens show. |
+| `read_only` | INTEGER | `NOT NULL DEFAULT 0 CHECK (read_only IN (0, 1))` | 1 when the role reads and does not change data. |
+| `description` | TEXT | `NOT NULL DEFAULT ''` | What a person with the role does. |
+| `sort_order` | INTEGER | `NOT NULL DEFAULT 0` | The position of the role in a list. |
+
 ### Table `app_setting`
 
 The settings of the application that are not business data, for example the demonstration clock.
@@ -865,6 +888,7 @@ SQL file: `src/los/db/schema/00_reference.sql`. It is a `STRICT` table.
 | `user_id` | TEXT | `PRIMARY KEY CHECK (user_id <> '')` | The ID of the user. |
 | `display_name` | TEXT | `NOT NULL CHECK (display_name <> '')` | The name of the user that the screens show. |
 | `roles` | TEXT | `NOT NULL DEFAULT '[]' CHECK (json_valid(roles) AND json_type(roles) = 'array')` | The roles of the user, as a JSON array of role names. |
+| `party_id` | TEXT | `CHECK (party_id <> '')` | The party that the user works for. Empty for most users. |
 
 ### Table `code_set`
 
@@ -1094,6 +1118,26 @@ SQL file: `src/los/db/schema/10_facts.sql`. It is a `STRICT` table.
 - Unique index: `(entity, entity_id, attribute) WHERE superseded_at IS NULL`
 - Trigger `fact_refuse_delete` (delete): fact rows are never deleted (F-2)
 - Trigger `fact_refuse_overwrite` (update): a fact is never overwritten: only a current row can be superseded (F-2)
+
+### Table `feedback`
+
+What a tester wrote about a page of the product. It is not data of a loan.
+
+SQL file: `src/los/db/schema/61_feedback.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `feedback_id` | INTEGER | `PRIMARY KEY` | The number of the feedback. |
+| `recorded_at` | TEXT | `NOT NULL CHECK (recorded_at <> '')` | The time of the computer when the feedback was recorded. |
+| `demo_at` | TEXT | `NOT NULL CHECK (demo_at <> '')` | The time of the demonstration clock when the feedback was recorded. |
+| `user_id` | TEXT | `NOT NULL CHECK (user_id <> '')` | The user who wrote the feedback. |
+| `roles` | TEXT | `NOT NULL CHECK (json_valid(roles) AND json_type(roles) = 'array')` | The roles of the user at that time, as a JSON list. |
+| `page` | TEXT | `NOT NULL CHECK (page <> '')` | The address of the page that the feedback is about. |
+| `application_id` | TEXT | `CHECK (application_id <> '')` | The application of the page. Empty when the page has none. |
+| `kind` | TEXT | `NOT NULL CHECK (kind IN ('problem', 'not clear', 'idea'))` | The kind of feedback: problem, not clear or idea. |
+| `did` | TEXT | `NOT NULL DEFAULT ''` | What the person did. |
+| `expected` | TEXT | `NOT NULL DEFAULT ''` | What the person expected. |
+| `happened` | TEXT | `NOT NULL DEFAULT ''` | What the product did. |
 
 ### Table `hmda_exclusion`
 
@@ -1335,6 +1379,15 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `ineligible_borrower_part_613` | Borrower not eligible under 12 CFR part 613 | - | - |
 | `out_of_territory` | Outside the chartered territory | - | - |
 | `lending_limit` | Lending limit | - | - |
+| `delinquency` | One or more accounts have payments that are past due | - | - |
+| `collection_or_public_record` | The report shows a collection account or a public record | - | - |
+| `high_revolving_use` | The balances on revolving accounts are high in relation to the limits | - | - |
+| `recent_delinquency` | A payment was late in the last twelve months | - | - |
+| `many_balances` | Too many accounts have a balance | - | - |
+| `recent_inquiries` | There are many recent requests for the credit report | - | - |
+| `short_history` | The credit history is short | - | - |
+| `high_installment_balance` | The balances on installment loans are high in relation to the loan amounts | - | - |
+| `few_account_types` | There are few types of credit accounts | - | - |
 
 ### Code set `EligibilityClass`
 
@@ -1489,6 +1542,13 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `counteroffer` | Counteroffer | - | - |
 | `deny` | Deny | - | - |
 
+### Code set `credit_decision.decision_basis`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `scored` | Scored | - | - |
+| `judgmental` | Judgmental | - | - |
+
 ### Code set `credit_decision.lgd_rating`
 
 | Code | Label | External scheme | External code |
@@ -1518,6 +1578,15 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `3` | Grade 3 | - | - |
 | `4` | Grade 4 | - | - |
 | `5` | Grade 5 | - | - |
+| `6` | Grade 6 | - | - |
+| `7` | Grade 7 | - | - |
+| `8` | Grade 8 | - | - |
+| `9` | Grade 9 | - | - |
+| `10` | Grade 10 | - | - |
+| `11` | Grade 11 | - | - |
+| `12` | Grade 12 | - | - |
+| `13` | Grade 13 | - | - |
+| `14` | Grade 14 | - | - |
 
 ### Code set `credit_report.permissible_purpose`
 

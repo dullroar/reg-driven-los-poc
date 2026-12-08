@@ -181,7 +181,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `decisions.commitment_not_accepted` | POST | `/api/v1/applications/{application_id}/commitment/not-accepted` | loan_officer, customer_service_rep |  | The applicant did not accept the commitment in time |
 | `decisions.confirm_reasons` | POST | `/api/v1/decisions/{decision_id}/confirm-reasons` | underwriter, approver, compliance |  | Confirm the adverse reasons of a decision against the file |
 | `decisions.get` | GET | `/api/v1/applications/{application_id}/decision` | any user |  | The decision on file with its reasons, its approver and the state of the notice of action |
-| `decisions.record` | POST | `/api/v1/applications/{application_id}/decision` | underwriter, approver | `decision`: Text, `risk_rating`: Int, `reasons`: List?, `counteroffer_terms`: Object?, `counteroffer_expires_at`: Date?, `applicant_requested_lower_amount`: Bool?, `approved_terms`: Object? | Record the credit decision |
+| `decisions.record` | POST | `/api/v1/applications/{application_id}/decision` | underwriter, approver | `decision`: Text, `risk_rating`: Int, `reasons`: List?, `counteroffer_terms`: Object?, `counteroffer_expires_at`: Date?, `applicant_requested_lower_amount`: Bool?, `approved_terms`: Object?, `credit_report_ids`: List?, `decision_basis`: Text?, `credit_narrative`: Text? | Record the credit decision |
 | `decisions.record_compensating_control` | POST | `/api/v1/applications/{application_id}/compensating-controls` | loan_officer, customer_service_rep, underwriter, approver, closer, funding_authorizer, funding_releaser, compliance, administrator | `pair`: Text, `reason`: Text, `first_users`: List, `second_user`: Text | Ask for a compensating control for a duty pair that one user did |
 | `decisions.record_notice_receipt` | POST | `/api/v1/applications/{application_id}/decision/notice-receipt` | loan_officer, customer_service_rep, compliance | `received_on`: Date | Record the day that the applicant received the notice of action |
 | `decisions.reject_counteroffer` | POST | `/api/v1/applications/{application_id}/counteroffer/reject` | loan_officer, customer_service_rep |  | The applicant refused the counteroffer |
@@ -201,12 +201,16 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `facts.get` | GET | `/api/v1/entities/{entity}/{entity_id}/facts` | any user |  | Get the current facts of one entity row |
 | `facts.history` | GET | `/api/v1/entities/{entity}/{entity_id}/facts/{attribute}/history` | any user |  | Get each version of one fact, oldest first |
 | `facts.record` | POST | `/api/v1/entities/{entity}/{entity_id}/facts` | loan_officer, customer_service_rep, underwriter, compliance | `values`: Object, `source`: Code, `as_of_date`: Date?, `verification_status`: Code?, `supporting_document_id`: Id?, `change_reason`: Text? | Record facts of one entity row with their source |
+| `feedback.list` | GET | `/api/v1/feedback` | administrator, compliance |  | List the feedback of the testers |
+| `feedback.record` | POST | `/api/v1/feedback` | loan_officer, customer_service_rep, underwriter, approver, appraiser, closer, funding_authorizer, funding_releaser, compliance, examiner, administrator | `kind`: Code, `page`: Text, `did`: Text?, `expected`: Text?, `happened`: Text? | Record the feedback of a tester about a page |
 | `fees.charge` | POST | `/api/v1/applications/{application_id}/fees` | loan_officer | `credit_request_id`: Id, `fee_type`: Code, `amount`: Money, `payee_party_id`: Id? | Charge a fee on a credit request |
 | `gates.check` | GET | `/api/v1/applications/{application_id}/gates/{gate_id}` | any user |  | The result of one gate now: passed and the blockers |
 | `hmda.build` | POST | `/api/v1/reports/hmda/{quarter}/build` | compliance |  | Store the register rows of an open quarter |
 | `hmda.document_exclusion` | POST | `/api/v1/reports/hmda/{quarter}/exclusions` | compliance | `credit_request_id`: Id, `reason`: Text | Document why a credit request is not on the register |
+| `hmda.lar_file` | GET | `/api/v1/reports/hmda-file/{year}` | compliance, examiner |  | Make the register file of a year in the layout of the filing guide |
 | `hmda.lock` | POST | `/api/v1/reports/hmda/{quarter}/lock` | compliance |  | Lock the register of a quarter (gate G-08) |
 | `hmda.quarter` | GET | `/api/v1/reports/hmda/{quarter}` | compliance, examiner |  | Read the register rows of a quarter |
+| `hmda.quarters` | GET | `/api/v1/reports/hmda-quarters` | compliance, examiner |  | List the quarters of each year that has register rows |
 | `jobs.run_daily` | POST | `/api/v1/jobs/daily` | administrator | `today`: Date? | Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations) |
 | `loans.book` | POST | `/api/v1/loans/{loan_id}/book` | closer | `booked_terms`: Object, `classification`: Object | Book a loan |
 | `loans.snapshot` | GET | `/api/v1/loans/{loan_id}/snapshot` | any user |  | The origination snapshot of a loan, as stored at booking |
@@ -230,6 +234,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `regimes.dashboard` | GET | `/api/v1/regimes/dashboard` | any user |  | Show the compliance marks of each application |
 | `regimes.status` | GET | `/api/v1/applications/{application_id}/regimes` | any user |  | Show the compliance mark of each regime of an application, with the reasons |
 | `reports.board` | GET | `/api/v1/reports/board` | any user |  | Report to the board: overrides, exceptions, controls |
+| `reports.catalog` | GET | `/api/v1/reports/catalog` | any user |  | List the reports of each regime and their receivers |
 | `reports.lineage` | GET | `/api/v1/lineage/{determination_id}` | any user |  | Trace a determination back to its facts, sources and documents |
 | `reports.overrides` | GET | `/api/v1/reports/overrides-and-exceptions` | any user |  | List each override of a determination and each underwriting exception |
 | `reports.receive_batch` | POST | `/api/v1/interfaces/batches/{batch_id}` | administrator | `records`: List, `amount_field`: Text? | Receive an interface batch and check its count and control total |
@@ -253,12 +258,18 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `tasks.list` | GET | `/api/v1/applications/{application_id}/tasks` | any user |  | List the tasks of an application |
 | `underwriting.add_exception` | POST | `/api/v1/applications/{application_id}/underwriting/exceptions` | underwriter, approver | `standard`: Text, `compensating_factors`: Text | Record an exception to a standard that is not met |
 | `underwriting.get` | GET | `/api/v1/applications/{application_id}/underwriting` | underwriter, approver, examiner |  | The standard results and the exceptions on file |
+| `underwriting.record_narrative` | POST | `/api/v1/applications/{application_id}/underwriting/narrative` | underwriter | `credit_narrative`: Text | Write or change the credit narrative before the decision |
 | `underwriting.record_standards` | POST | `/api/v1/applications/{application_id}/underwriting/standards` | underwriter, approver | `standards`: List | Record the result of each underwriting standard |
+| `underwriting.scorecard` | GET | `/api/v1/credit-requests/{credit_request_id}/scorecard` | loan_officer, underwriter, approver, compliance, examiner |  | The recommendation of the scorecard for a credit request |
 | `users.get` | GET | `/api/v1/users/{user_id}` | no user needed |  | Get one demonstration user |
 | `users.list` | GET | `/api/v1/users` | no user needed |  | List the demonstration users with their roles |
 | `valuations.complete` | POST | `/api/v1/valuations/{valuation_id}/complete` | appraiser, loan_officer, customer_service_rep | `facts`: Object | Store the result of a valuation |
+| `valuations.desk_item` | GET | `/api/v1/valuations/{valuation_id}/desk` | appraiser |  | Show one valuation order of the user, with the collateral |
+| `valuations.evaluators` | GET | `/api/v1/collateral/{collateral_id}/evaluators` | any user |  | List the parties that can be the evaluator of one collateral |
 | `valuations.list` | GET | `/api/v1/collateral/{collateral_id}/valuation-list` | any user |  | List the valuations of one collateral |
+| `valuations.mine` | GET | `/api/v1/valuations/mine` | appraiser |  | List the valuations that are ordered from the evaluator party of the user |
 | `valuations.order` | POST | `/api/v1/collateral/{collateral_id}/valuations` | loan_officer, customer_service_rep | `evaluator_party_id`: Id | Order a valuation of a collateral |
 | `valuations.rely_on` | POST | `/api/v1/valuations/{valuation_id}/rely-on` | underwriter, approver |  | Mark the valuation that the decision relies on |
 | `why.attribute` | GET | `/api/v1/why/{entity}/{attribute}` | any user |  | Say why a field exists |
+| `worklists.mine` | GET | `/api/v1/worklists/mine` | any user |  | Show the work lists of the roles of the acting user |
 <!-- operations:end -->
