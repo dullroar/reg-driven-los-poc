@@ -1,0 +1,210 @@
+"""The demonstration portfolio: one application in each stage of the work (finding F-02)."""
+
+import ast
+import json
+from pathlib import Path
+
+import pytest
+
+from los.cli import main
+from los.demo import DEMO_NOW, PortfolioError, run_portfolio
+from los.operations import call_operation, open_session
+
+# The status and the loan officer of each application.
+EXPECTED = {
+    "01-new-home-loan": ("received", "u-officer"),
+    "02-incomplete-notice": ("incomplete", "u-officer2"),
+    "03-valuation-ordered": ("underwriting", "u-officer"),
+    "04-scored-approve": ("underwriting", "u-officer2"),
+    "05-judgmental": ("underwriting", "u-officer2"),
+    "06-approved-commitment": ("approved", "u-officer"),
+    "07-closing": ("closing_prep", "u-officer2"),
+    "08-booked-home": ("booked", "u-officer"),
+    "09-booked-farm": ("booked", "u-officer2"),
+    "10-denied-scored": ("denied", "u-officer"),
+}
+
+# These rows give the earliest date of an act. A date in the past is not a late duty.
+WAITING_PERIODS = ("DL-02", "DL-05", "DL-14 waiting")
+
+
+def build(db: Path) -> dict:
+    assert main(["load", "--db", str(db)]) == 0
+    return run_portfolio(db)
+
+
+def call(db: Path, name: str, user: str = "u-comp", **parts) -> dict:
+    with open_session(db) as session:
+        outcome = call_operation(session, user, name, **parts)
+    assert outcome.ok, outcome.data
+    return outcome.data
+
+
+def of_application(db: Path, name: str, application_id: str, user: str = "u-comp") -> dict:
+    return call(db, name, user, path={"application_id": application_id})
+
+
+@pytest.fixture(scope="module")
+def portfolio(tmp_path_factory):
+    """One database with the portfolio. The tests of this module only read it."""
+    db = tmp_path_factory.mktemp("demo") / "los.sqlite3"
+    saved = build(db)
+    return db, {name: values["app"] for name, values in saved.items()}, saved
+
+
+def summary(db: Path, apps: dict) -> dict:
+    """The number, the status and the determinations of each application."""
+    listed = {item["application_id"]: item for item in call(db, "applications.list")["items"]}
+    return {
+        name: (
+            listed[app]["application_number"],
+            listed[app]["status"],
+            sorted(
+                (item["rule_id"], item["outcome"]) for item in of_application(db, "determinations.list", app)["items"]
+            ),
+        )
+        for name, app in apps.items()
+    }
+
+
+def test_each_application_has_its_stage_and_its_officer(portfolio):
+    db, apps, _ = portfolio
+    listed = {item["application_id"]: item for item in call(db, "applications.list")["items"]}
+    found = {name: (listed[app]["status"], listed[app]["assigned_officer_user_id"]) for name, app in apps.items()}
+    assert found == EXPECTED
+    for app in apps.values():
+        assert listed[app]["assigned_csr_user_id"] == "u-csr"
+
+
+def test_the_clock_ends_at_the_demonstration_date(portfolio):
+    db, _, _ = portfolio
+    assert call(db, "system.about")["now"] == DEMO_NOW
+
+
+def test_no_legal_deadline_of_the_portfolio_is_overdue_or_missed(portfolio):
+    db, apps, _ = portfolio
+    late = [
+        (name, row["deadline_rule_id"], row["due_at"], row["status"])
+        for name, app in apps.items()
+        for row in of_application(db, "deadlines.list", app)["legal"]
+        if row["deadline_rule_id"] not in WAITING_PERIODS
+        and (row["status"] == "missed" or (row["status"] == "open" and (row["due_at"] or "9") < DEMO_NOW[:10]))
+    ]
+    assert late == [], "\n".join(str(item) for item in late)
+
+
+def test_the_incomplete_application_has_its_notice(portfolio):
+    db, apps, _ = portfolio
+    events = of_application(db, "events.list", apps["02-incomplete-notice"])["items"]
+    assert "notice_of_incompleteness_sent" in {event["event_type"] for event in events} or "EV-07" in {
+        event["event_type"] for event in events
+    }
+
+
+def test_the_valuation_waits_for_the_appraiser(portfolio):
+    db, _, saved = portfolio
+    mine = call(db, "valuations.mine", "u-appraiser")
+    wanted = saved["03-valuation-ordered"]["valuation"]
+    (item,) = [item for item in mine["items"] if item["valuation_id"] == wanted]
+    assert not item.get("complete")
+
+
+def test_the_scored_application_waits_for_a_decision(portfolio):
+    db, apps, saved = portfolio
+    card = call(db, "underwriting.scorecard", path={"credit_request_id": saved["04-scored-approve"]["request"]})
+    assert (card["recommendation"], card["scores"][0]["score"]) == ("approve", 760)
+    with open_session(db) as session:
+        path = {"application_id": apps["04-scored-approve"]}
+        assert call_operation(session, "u-comp", "decisions.get", path=path).status == 404
+
+
+def test_the_commitment_waits_after_the_notice_of_action(portfolio):
+    db, apps, _ = portfolio
+    assert of_application(db, "decisions.get", apps["06-approved-commitment"])["notice"]["sent"] is True
+
+
+def test_one_condition_before_closing_is_open(portfolio):
+    db, apps, _ = portfolio
+    closing = of_application(db, "closing.get", apps["07-closing"])
+    assert [item["code"] for item in closing["blockers"]] == ["DL-26_NOT_MET"]
+
+
+def test_the_booked_home_loan_has_its_disclosures_and_its_register_row(portfolio):
+    db, apps, saved = portfolio
+    register = call(db, "hmda.quarter", path={"quarter": "2027Q1"})
+    assert saved["08-booked-home"]["request"] in json.dumps(register)
+    events = of_application(db, "events.list", apps["08-booked-home"])["items"]
+    text = json.dumps(events)
+    for part in ("N-03", "N-08-LE", "N-08-CD", "appraisal_copy_delivered"):
+        assert part in text
+
+
+def test_the_farm_company_has_a_young_farmer_among_two_owners(portfolio):
+    db, apps, saved = portfolio
+    found = of_application(db, "determinations.list", apps["09-booked-farm"])["items"]
+    (ybs,) = [item for item in found if item["rule_id"] == "AR-14"]
+    detail = call(db, "determinations.get", path={"determination_id": str(ybs["determination_id"])})
+    assert "young" in ybs["outcome"] or "young" in json.dumps(detail["details"])
+    assert saved["09-booked-farm"]["owner2"] in detail["details"]["qualifying_party_ids"]
+
+
+def test_the_scored_denial_notice_names_the_score_and_the_bureau(portfolio):
+    db, apps, _ = portfolio
+    decision = of_application(db, "decisions.get", apps["10-denied-scored"])
+    assert decision["decision_basis"] == "scored"
+    text = call(db, "notices.communication", path={"communication_id": decision["notice"]["communication_ids"][0]})
+    for part in ("610", "Dewey, Scorem & Howe"):
+        assert part in text["content"]
+    assert len(decision["reasons"]) == 4
+
+
+def test_two_runs_give_the_same_numbers_statuses_and_determinations(portfolio, tmp_path):
+    db, apps, _ = portfolio
+    other = tmp_path / "other.sqlite3"
+    other_apps = {name: values["app"] for name, values in build(other).items()}
+    assert summary(other, other_apps) == summary(db, apps)
+
+
+def test_a_second_portfolio_is_refused(portfolio, capsys):
+    db, _, _ = portfolio
+    with pytest.raises(PortfolioError, match="holds a portfolio already"):
+        run_portfolio(db)
+    assert main(["demo-data", "--db", str(db)]) == 1
+    assert "holds a portfolio already" in capsys.readouterr().out
+
+
+def test_the_command_needs_a_database(tmp_path, capsys):
+    assert main(["demo-data", "--db", str(tmp_path / "none.sqlite3")]) == 1
+    assert "los load" in capsys.readouterr().out
+
+
+def test_the_command_runs_the_portfolio(tmp_path, capsys):
+    db = tmp_path / "command.sqlite3"
+    assert main(["load", "--db", str(db)]) == 0
+    assert main(["demo-data", "--db", str(db)]) == 0
+    assert f"{len(EXPECTED)} demonstration applications" in capsys.readouterr().out
+
+
+def test_an_answer_that_is_not_expected_stops_the_run(tmp_path):
+    folder = tmp_path / "portfolio"
+    folder.mkdir()
+    step = {"at": "2027-03-01T09:00:00-06:00", "user": "u-exam", "op": "applications.create"}
+    (folder / "bad.json").write_text(json.dumps([{**step, "body": {"channel": "in_person"}}]))
+    db = tmp_path / "los.sqlite3"
+    assert main(["load", "--db", str(db)]) == 0
+    with pytest.raises(PortfolioError, match="bad, step 1 .*expected 200, got 403"):
+        run_portfolio(db, folder)
+
+
+def test_the_package_imports_only_the_operations():
+    """The portfolio is a client of the operations, as the screens are."""
+    folder = Path(__file__).resolve().parents[2] / "src" / "los" / "demo"
+    found = set()
+    for path in folder.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom):
+                found.add(node.module)
+            elif isinstance(node, ast.Import):
+                found.update(alias.name for alias in node.names)
+    inside = {name for name in found if name == "los" or name.startswith("los.")}
+    assert inside <= {"los.operations", "los.demo.runner"}
