@@ -146,6 +146,9 @@ def test_a_receipt_that_is_not_reached_does_not_count(grt):
 @pytest.mark.spec("G-01", "058")
 def test_g01_reads_the_recorded_actual_receipt_of_a_sent_loan_estimate(grt):
     """Walk finding: the send records EV-05, and the receipt records its own event."""
+    from los.workflow.events import register_event_type
+
+    register_event_type("notice_received:N-08-LE", "The consumer received the Loan Estimate.")
     now = grt.clock.now()
     _determine(grt, "AR-04", REQUEST, "covered")
     record_event(grt, APP, "EV-05", by="u")
