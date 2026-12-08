@@ -72,4 +72,17 @@ Write the error under "Resume notes", set the status `blocked`, and write "opera
 
 ## Resume notes
 
-(none)
+2026-12-08. The work of this step is complete. The gate does not pass, because the product is wrong in two points. This is the stop for the orchestrator that "Change" describes.
+
+**Failed check.** `python3 test-cases/run.py`: 28 of 30 cases pass. RC-04 and RC-05 fail with one check each.
+
+| Finding | What is wrong | Probable place |
+| --- | --- | --- |
+| SYS-D11 | N-01 prints the name of the fictional credit bureau without "(fictional)" (decision D-3, P-14). | `src/los/notices/render.py`, the data of the AR-17 part. |
+| SYS-D12 | The list of credit reports gives `source` null after the pricing names the report (decision D-3, P-14). | `src/los/operations/credit_reports.py`, `list_reports`. |
+
+**Necessary decision (orchestrator).** Add a repair step for the two findings, or add the product files and their tests to `touches` of a step. This step does not change the product. Do not change the two checks.
+
+**What remains after the repair.** Run `python3 test-cases/run.py --report test-cases/results/cycle-3-run.md`. Set the two findings in `test-cases/results/cycle-3-summary.md` to `fixed`, and bring the counts up to date. Run the gate. Write the "Record".
+
+No file was necessary in `data/reference/system_tables.d/` or `tests/api/operation_roles.d/`.
