@@ -1,6 +1,6 @@
 ---
 id: d06-score-notices
-status: pending
+status: done
 depends_on: [d04-scorecard]
 touches:
   - data/reference/notices.csv
@@ -34,9 +34,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/notices tests/deadlines tests/workflow tests/acceptance tests/tools && python3 scripts/check_issues.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 test-cases/run.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T00:31:17Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Add the risk-based pricing notice and the credit score disclosure, and check DL-30 at the closing gate
 
