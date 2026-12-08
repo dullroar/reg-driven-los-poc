@@ -62,7 +62,26 @@ Read `plans/role-pilot/reference/findings.md`, rows F-07, F-11, F-12 and F-19. T
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. Gate, run as four commands: `python3 scripts/dev.py test tests/web tests/api` (passed), `python3 scripts/check_terms.py src/los/web/templates/compliance src/los/web/templates/notices` (0 problems), `python3 scripts/check_api_parity.py` (0 problems), `python3 scripts/dev.py check` (passed, 2826 tests).
+
+What later steps need:
+
+- The macros `requirement(spec_id)` and `notice(notice_id, title)` are in `templates/compliance/_macros.html`. Import them `with context`.
+- The button of the override form is now "Request an override".
+- A user who cannot approve an override sees no approval form. The user who asked for it sees none too.
+- The determination, fee and override acts do not show on an application with a final status. A task can still be closed and a notice can still be sent, because the product permits it.
+- The preview of a notice that a control refuses now answers 409, not 403. A 403 stays for a refusal by role. The API did not change.
+- The table "Facts that the rule read" now shows the value of each fact. Before, it showed the number of the fact version.
+- The text of a notice (preview and sent) and its fingerprint have `data-raw`. The screen standard does not apply to the text of a notice.
+
+Limits (each one needs a file outside `touches`):
+
+- No operation gives the outcomes that a rule can give. The override form offers each outcome that a determination of that rule has on any application. An outcome that no application has is not in the list. The page reads the determinations of each application, so it gets slower as the number of applications grows.
+- No code set holds the delivery methods. Their labels stay in one list in `routes/notices.py`. A second list is in `routes/decision.py` and a third in `compliance_file/show.html`.
+- No operation gives the name of an event type that has no requirement ID. The events page shows its code as words.
+- No data file gives a label for a parameter. The determination page shows the name of the parameter as words, for example "Rural home portfolio cap pct".
+- `N-08-LE` and `N-08-CD` have no ID in the specification. The screens name them and link to the trace page of `N-08`.
+- The routes of this area use `plain`, `words` and `_known_names` of `routes/applications.py`.
 
 ## Resume notes
 

@@ -2,17 +2,23 @@
 {% block title %}Determinations{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
 {% block content %}
-<h1>Determinations of application {{ application_id }}</h1>
+<h1>Determinations of {{ ("application:" ~ application_id) | name }}</h1>
 <p><a href="/applications/{{ application_id }}">Back to the application</a></p>
+{% if app.is_final %}
+<p>The application has a final status. The rules do not run again.</p>
+{% elif can("determinations.run") %}
 <form method="post" action="/applications/{{ application_id }}/determinations/run" class="inline">
   <button type="submit">Run the rules again</button>
 </form>
+{% else %}<p>Your role cannot run the rules.</p>{% endif %}
 <table>
-  <thead><tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Rationale</th></tr></thead>
+  <thead><tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Why</th></tr></thead>
   <tbody>
   {% for d in items %}
-  <tr><td><a href="/applications/{{ application_id }}/determinations/{{ d.determination_id }}">{{ d.rule_id }}</a></td>
-    <td>{{ d.subject_entity }} {{ d.subject_id }}</td><td>{{ d.effective_outcome }}</td><td>{{ d.rationale }}</td></tr>
+  <tr><td>{{ ("spec:" ~ d.rule_id) | name | plain }} (<a href="/applications/{{ application_id }}/determinations/{{ d.determination_id }}">{{ d.rule_id }}</a>)</td>
+    <td>{{ known.get(d.subject_id) or d.subject_entity | words }}</td>
+    <td>{{ d.effective_outcome | words }}{% if d.override and d.override.approved and d.effective_outcome != d.outcome %}<br>Override approved. The rule gave: {{ d.outcome | words }}.{% endif %}</td>
+    <td>{{ d.rationale | plain(known) | or_not_recorded }}</td></tr>
   {% else %}<tr><td colspan="4">No determination yet.</td></tr>{% endfor %}
   </tbody>
 </table>

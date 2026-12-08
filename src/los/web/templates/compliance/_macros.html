@@ -1,0 +1,14 @@
+{# The two disclosures are parts of one requirement of the specification, N-08. They have no name of their own there. #}
+{% set PARTS = {"N-08-LE": "Loan Estimate", "N-08-CD": "Closing Disclosure"} %}
+
+{# The name of a specification ID, then the ID as a link to its trace page. The name is in the words of the screen. #}
+{% macro requirement(spec_id) -%}
+{% if spec_id in PARTS %}{{ notice(spec_id, PARTS[spec_id]) }}
+{%- else %}{{ ("spec:" ~ spec_id) | name | plain | replace("on request", "when asked") }} (<a href="/trace/{{ spec_id }}">{{ spec_id }}</a>)
+{%- endif %}
+{%- endmacro %}
+
+{# The name of a notice, then its ID as a link to the trace page of its requirement. #}
+{% macro notice(notice_id, title) -%}
+{{ title | plain }} (<a href="/trace/{{ notice_id[:4] }}">{{ notice_id }}</a>)
+{%- endmacro %}
