@@ -19,16 +19,16 @@
 </div>
 <h2>Changes</h2>
 <table>
-  <thead><tr><th>New value</th><th>From</th><th>Proposed by</th><th>Status</th><th>Approved by</th><th>Act</th></tr></thead>
+  <thead><tr><th>New value</th><th>From</th><th>Source</th><th>Proposed by</th><th>Status</th><th>Approved by</th><th>Act</th></tr></thead>
   <tbody>
   {% for c in changes %}
-  <tr><td>{{ c.shown }}</td><td>{{ c.effective_from | date }}</td><td>{{ c.proposer }}</td><td>{{ c.status_words }}</td><td>{{ c.approver }}</td>
+  <tr><td>{{ c.shown }}</td><td>{{ c.effective_from | date }}</td><td>{{ c.source | or_not_recorded }}</td><td>{{ c.proposer }}</td><td>{{ c.status_words }}</td><td>{{ c.approver }}</td>
     <td>{% if c.status != "proposed" %}No act
     {% elif not can("parameters.approve") %}Only an Administrator can approve.
     {% elif c.proposed_by == user.user_id %}Another Administrator must approve.
     {% else %}<form method="post" action="/admin/parameters/{{ name }}/changes/{{ c.change_id }}/approve" class="inline"><button type="submit">Approve</button></form>
     {% endif %}</td></tr>
-  {% else %}<tr><td colspan="6">No change.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="7">No change.</td></tr>{% endfor %}
   </tbody>
 </table>
 <h2>Propose a change</h2>
@@ -39,6 +39,8 @@
   <input type="text" id="new_value" name="new_value" value="{{ posted.new_value or '' }}" required>
   <label for="effective_from">Effective from</label>
   <input type="date" id="effective_from" name="effective_from" value="{{ posted.effective_from or '' }}" required>
+  <label for="source">Source (a citation or a decision of the institution)</label>
+  <input type="text" id="source" name="source" value="{{ posted.source or '' }}" required>
   <button type="submit">Propose</button>
 </form>
 {% else %}

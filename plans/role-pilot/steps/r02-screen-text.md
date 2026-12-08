@@ -64,7 +64,14 @@ Write `plans/role-pilot/records/screen-text-repairs.md`: for each finding, the t
 
 ## Record
 
-(none yet)
+2026-12-08. Each part of the `gate` command ran from the repository root and passed: `capture_screens.py --all` and `--check`, `check_terms.py`, `gen_api_docs.py --check`, `check_api_parity.py --docs`, `check_context.py` and `dev.py check`.
+
+The record of each finding is `plans/role-pilot/records/screen-text-repairs.md`.
+
+Decisions that later steps need:
+
+- `parameters.propose` needs the field `source`. `test-cases/cases.py` does not send it yet. A step that names `test-cases/` must add it before the next system test cycle.
+- The label of the new field is "Source (a citation or a decision of the institution)". The report to the board has three parts. The glossary page is `/help/glossary`. Step `r03-glossary-and-aids` can use these texts.
 
 ## Resume notes
 

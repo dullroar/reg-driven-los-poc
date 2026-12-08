@@ -162,6 +162,11 @@ def test_overrides_and_board(api):
     assert kinds == ["determination_override"]
     board = api.get("/reports/board", OFFICER, **PERIOD).json()["items"]
     assert sorted(item["kind"] for item in board) == ["compensating_control", "determination_override"]
+    # The date of an override is the date of its request, not the date of the determination or the approval.
+    sql(api, "UPDATE determination_override SET requested_at = '2027-02-03T09:00:00-05:00'", ())
+    item = api.get("/reports/overrides-and-exceptions", OFFICER, **PERIOD).json()["items"][0]
+    assert item["date"] == item["details"]["requested_on"] == "2027-02-03"
+    assert item["details"]["approved_on"] == NOW[:10]
     empty = api.get("/reports/board", OFFICER, period_start="2030-01-01", period_end="2030-12-31")
     assert empty.json() == {"items": []}
 

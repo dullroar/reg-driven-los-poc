@@ -2,7 +2,6 @@
 {% block title %}Compliance file{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/compliance_file.css">{% endblock %}
 
-{% macro words(code) %}{{ (code | string).replace("_", " ").capitalize().replace("hpml", "HPML").replace("Hpml", "HPML").replace("hvcre", "HVCRE").replace("sfha", "SFHA").replace("Ltv", "LTV").replace("Dscr", "DSCR") if code else "Not recorded" }}{% endmacro %}
 {% macro people(users) %}{{ users | map(attribute="display_name") | join(", ") if users else "Not recorded" }}{% endmacro %}
 {% set methods = {"in_person": "In person", "us_mail": "US mail", "courier": "Courier", "electronic": "Electronic", "oral": "Oral"} %}
 {% set statuses = {"open": "Open", "met": "Met", "missed": "Missed", "waived": "Waived", "not_applicable": "Does not apply"} %}
@@ -83,7 +82,7 @@
     <tr>
       <td>{{ d.rule_id | spec_ref }}</td>
       <td>{{ d.subject_ref | name }}</td>
-      <td>{{ words(d.effective_outcome) }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ words(d.outcome) }}){% endif %}</td>
+      <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
       <td>{{ d.rationale | or_not_recorded }}</td>
       <td>{{ d.citations | join("; ") if d.citations else "Not recorded" }}</td>
       <td>{{ d.evaluated_at | date }}</td>
@@ -100,8 +99,8 @@
     {% for o in part.overrides %}
     <tr>
       <td>{{ o.rule_id | spec_ref }}</td>
-      <td>{{ words(o.original_outcome) }}</td>
-      <td>{{ words(o.outcome) }}</td>
+      <td>{{ o.original_outcome | words }}</td>
+      <td>{{ o.outcome | words }}</td>
       <td>{{ o.reason }}</td>
       <td>{{ o.requested_by.display_name if o.requested_by else "Not recorded" }}</td>
       <td>{{ o.approved_by.display_name if o.approved_by else "Waits for approval" }}</td>
@@ -152,14 +151,14 @@
     <dt>Risk rating</dt><dd>{{ d.risk_rating | label("credit_decision.risk_rating") }}</dd>
     <dt>Reasons</dt>
     <dd>{% for r in d.reasons %}{{ r.rank }}. {{ r.code | label("DenialReason") }}{{ "; " if not loop.last }}{% else %}No adverse reason applies.{% endfor %}</dd>
-    <dt>Reasons confirmed by</dt><dd>{{ people(d.reasons_reviewed_by) }}</dd>
+    {% if d.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{{ people(d.reasons_reviewed_by) }}</dd>{% endif %}
     <dt>Credit narrative</dt><dd>{{ d.credit_narrative if d.credit_narrative else "No credit narrative is on record." }}</dd>
   </dl>
   {% if d.standards %}
   <table>
     <tr><th>Standard</th><th>Measured</th><th>Limit</th><th>Met</th></tr>
     {% for s in d.standards %}
-    <tr><td>{{ words(s.standard) }}</td><td>{{ s.measured | or_not_recorded }}</td><td>{{ s.threshold | or_not_recorded }}</td><td>{{ s.met | yes_no }}</td></tr>
+    <tr><td>{{ s.standard | words }}</td><td>{{ s.measured | or_not_recorded }}</td><td>{{ s.threshold | or_not_recorded }}</td><td>{{ s.met | yes_no }}</td></tr>
     {% endfor %}
   </table>
   {% endif %}
@@ -170,7 +169,7 @@
   <table>
     <tr><th>Standard that is not met</th><th>Compensating factors</th></tr>
     {% for e in found.decision.exceptions_on_file %}
-    <tr><td>{{ words(e.standard) }}</td><td>{{ e.compensating_factors | or_not_recorded }}</td></tr>
+    <tr><td>{{ e.standard | words }}</td><td>{{ e.compensating_factors | or_not_recorded }}</td></tr>
     {% endfor %}
   </table>
   {% else %}<p>No exception is on record.</p>{% endif %}

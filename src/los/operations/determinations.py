@@ -177,7 +177,12 @@ def request_override(call: Call) -> dict:
     404 for an unknown determination. 403 `control` for an empty outcome or reason."""
     item = _determination(call)
     override_id = determinations.request_override(
-        call.rt.conn, item.determination_id, call.body["outcome"], call.body["reason"], call.user["user_id"]
+        call.rt.conn,
+        item.determination_id,
+        call.body["outcome"],
+        call.body["reason"],
+        call.user["user_id"],
+        requested_at=call.rt.clock.now().isoformat(),
     )
     return {"ok": True, "override_id": override_id, "determination_id": item.determination_id, "approved": False}
 

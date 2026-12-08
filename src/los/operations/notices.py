@@ -48,7 +48,7 @@ def _decision_of(rt: Runtime, application_id: str) -> str:
         (application_id,),
     ).fetchone()  # read model
     if row is None:
-        raise BadRequest(f"the application {application_id} has no credit decision for N-01")
+        raise BadRequest("This notice needs a credit decision. The application has none yet.")
     return str(row["id"])
 
 

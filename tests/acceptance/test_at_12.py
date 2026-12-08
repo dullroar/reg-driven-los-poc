@@ -37,7 +37,9 @@ LIMIT_BLOCKER = "G03_AR15_NOT_WITHIN_LIMIT"
 def rt_with_base(seeded_rt):
     """The seeded runtime with `lending_limit_base` set to 200000000.00 by two users (IC-7)."""
     today = seeded_rt.clock.today()
-    change_id = seeded_rt.params.propose_change("lending_limit_base", format(LIMIT_BASE, "f"), today, PROPOSER)
+    change_id = seeded_rt.params.propose_change(
+        "lending_limit_base", format(LIMIT_BASE, "f"), today, PROPOSER, source="Board decision 7"
+    )
     seeded_rt.params.approve_change(change_id, APPROVER)
     found = seeded_rt.params.get("lending_limit_base", today)
     assert found is not None

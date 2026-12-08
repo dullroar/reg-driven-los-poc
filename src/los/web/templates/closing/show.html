@@ -16,7 +16,7 @@
   {% elif is_final %}<p>This application has a final status. No loan can be consummated.</p>
   {% else %}
   <p>Consummation date of this check: {{ data.consummation_date | date }}.</p>
-  {% if data.passed %}<p><span class="badge badge-ok">ok</span> The gate passes now.</p>
+  {% if data.passed %}<p>The gate passes now.</p>
   {% else %}
   {% for label, items in point_groups %}
     <h3>{{ label }}</h3>
@@ -38,7 +38,7 @@
     <h3>{{ ("credit_request:" ~ t.credit_request_id) | name }}</h3>
     {% if t.differences is none %}<p>The approved terms or the executed terms are not recorded yet.</p>
     {% elif differing %}<p class="error" role="alert">The executed terms differ from the approved terms in: {% for field in differing %}{{ term_labels[field] }}{{ ", " if not loop.last }}{% endfor %}.</p>
-    {% else %}<p><span class="badge badge-ok">ok</span> The executed terms equal the approved terms.</p>{% endif %}
+    {% else %}<p>The executed terms equal the approved terms.</p>{% endif %}
     {% if can_record %}<form method="post" action="/applications/{{ aid }}/closing/executed-terms/{{ t.credit_request_id }}" class="stack">{% endif %}
       <table class="terms">
         <thead><tr><th>Field</th><th>Approved</th><th>Executed</th></tr></thead>

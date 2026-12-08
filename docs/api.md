@@ -228,7 +228,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `parameters.delegations` | GET | `/api/v1/delegations` | any user |  | List the table of delegated authority |
 | `parameters.history` | GET | `/api/v1/parameters/{name}` | any user |  | List each version of one parameter |
 | `parameters.list` | GET | `/api/v1/parameters` | any user |  | List each parameter with the value in force today |
-| `parameters.propose` | POST | `/api/v1/parameters/{name}/changes` | administrator | `new_value`: Text, `effective_from`: Date | Propose a new value of a parameter (a second administrator must approve it) |
+| `parameters.propose` | POST | `/api/v1/parameters/{name}/changes` | administrator | `new_value`: Text, `effective_from`: Date, `source`: Text | Propose a new value of a parameter (a second administrator must approve it) |
 | `parties.add_relationship` | POST | `/api/v1/parties/{party_id}/relationships` | loan_officer, customer_service_rep | `to_party_id`: Id, `values`: Object, `source`: Code? | Record a relationship from one party to another party |
 | `parties.search` | GET | `/api/v1/parties` | any user |  | Find parties by a part of the legal name |
 | `regimes.dashboard` | GET | `/api/v1/regimes/dashboard` | any user |  | Show the compliance marks of each application |

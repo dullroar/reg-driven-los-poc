@@ -33,7 +33,8 @@ def value_in_force(client) -> str:
 
 
 def propose(client, value="45", day="2027-04-01"):
-    return client.post(f"{BASE}/propose", data={"new_value": value, "effective_from": day})
+    data = {"new_value": value, "effective_from": day, "source": "Board decision 7"}
+    return client.post(f"{BASE}/propose", data=data)
 
 
 def change_id(client) -> str:

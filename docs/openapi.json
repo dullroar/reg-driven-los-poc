@@ -9835,7 +9835,7 @@
     },
     "/api/v1/parameters/{name}": {
       "get": {
-        "description": "List each version of one parameter.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"parameter\", \"versions\": [{\"parameter_version_id\", \"value\", \"type\", \"unit\", \"effective_from\",\n\"effective_to\", \"mark\", \"source\", \"decision\", \"approved_by\", \"approved_at\"}], \"changes\": [{\"change_id\",\n\"new_value\", \"effective_from\", \"proposed_by\", \"proposed_at\", \"approved_by\", \"approved_at\", \"status\"}]}`. The\nversions are oldest first. 404 for an unknown parameter.",
+        "description": "List each version of one parameter.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"parameter\", \"versions\": [{\"parameter_version_id\", \"value\", \"type\", \"unit\", \"effective_from\",\n\"effective_to\", \"mark\", \"source\", \"decision\", \"approved_by\", \"approved_at\"}], \"changes\": [{\"change_id\",\n\"new_value\", \"effective_from\", \"proposed_by\", \"proposed_at\", \"approved_by\", \"approved_at\", \"source\",\n\"status\"}]}`. The versions are oldest first. 404 for an unknown parameter.",
         "operationId": "parameters.history",
         "parameters": [
           {
@@ -9908,7 +9908,7 @@
     },
     "/api/v1/parameters/{name}/changes": {
       "post": {
-        "description": "Propose a new value of a parameter (a second administrator must approve it).\n\nRoles: Administrator.\n\nBody: `new_value` (text in the form of the type of the parameter) and `effective_from` (a date).\nResult: `{\"change_id\", \"status\": \"proposed\"}`. 404 for an unknown parameter. 422 `invalid_fact` for a value\nthat does not fit the type.",
+        "description": "Propose a new value of a parameter (a second administrator must approve it).\n\nRoles: Administrator.\n\nBody: `new_value` (text in the form of the type of the parameter), `effective_from` (a date) and `source`\n(the citation or the decision of the institution that supports the value).\nResult: `{\"change_id\", \"status\": \"proposed\"}`. 404 for an unknown parameter. 422 `invalid_fact` for a value\nthat does not fit the type or for an empty source.",
         "operationId": "parameters.propose",
         "parameters": [
           {
@@ -9926,7 +9926,8 @@
             "application/json": {
               "example": {
                 "effective_from": "2027-04-01",
-                "new_value": "45"
+                "new_value": "45",
+                "source": "Board decision of 2027-03-01"
               },
               "schema": {
                 "additionalProperties": false,
@@ -9939,11 +9940,16 @@
                   "new_value": {
                     "description": "Text.",
                     "type": "string"
+                  },
+                  "source": {
+                    "description": "Text.",
+                    "type": "string"
                   }
                 },
                 "required": [
                   "new_value",
-                  "effective_from"
+                  "effective_from",
+                  "source"
                 ],
                 "type": "object"
               }
