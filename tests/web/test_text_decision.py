@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from tests.api.test_decisions import APP, REQUEST, TERMS, determine, prepare, set_fact, set_status
+from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, determine, prepare, set_fact, set_status
 from tests.web.conftest import sign_in
 from tests.web.screen_text import screen_problems, visible_text
 
@@ -118,6 +118,34 @@ def test_a_decision_on_file_has_clear_text(client, db_path, user_with, make):
             assert client.get(link).status_code != 403, (role, link)
 
 
+@pytest.mark.parametrize(
+    "tax_id,amount",
+    [("000-00-0640", None), ("000-00-0750", None), ("000-00-0700", None), ("000-00-0750", "300000.00"), (None, None)],
+)
+def test_the_scorecard_and_the_narrative_have_clear_text(client, db_path, user_with, tax_id, amount):
+    if tax_id:
+        set_fact(db_path, "party", PARTY, "tax_id", tax_id, "applicant_stated")
+        body = {"permissible_purpose": "credit_transaction", "application_id": APP}
+        path = f"/api/v1/parties/{PARTY}/credit-reports/pull"
+        pulled = client.post(path, json=body, headers={"X-LOS-User": "u-officer"})
+        assert pulled.status_code == 200, pulled.text
+    if amount:
+        set_fact(db_path, "credit_request", REQUEST, "requested_amount", amount, "applicant_stated")
+    set_status(db_path, "underwriting")
+    for role in PAGE_ROLES:
+        sign_in(client, user_with(role))
+        page = check_page(client)
+        text = visible_text(page)
+        assert "Scorecard" in text and "Credit narrative" in text, role
+        assert "The recommendation is not a decision." in text, role
+        for link in links_of(page):
+            assert client.get(link).status_code != 403, (role, link)
+    sign_in(client, "u-uw1")
+    refused = client.post(f"{PAGE}/scored", data={"decision": "counteroffer", "risk_rating": "5"})
+    assert refused.status_code == 422, refused.text
+    assert screen_problems(refused.text) == []
+
+
 def test_the_decision_on_file_names_the_person_who_decided(client, db_path):
     deny(db_path, client)
     sign_in(client, "u-officer")
@@ -144,7 +172,7 @@ def test_a_sent_notice_and_a_credit_review_have_clear_text(client, db_path, user
 @pytest.mark.parametrize(
     "status,role,acts",
     [
-        ("underwriting", "underwriter", {"underwriting/exceptions", "decision"}),
+        ("underwriting", "underwriter", {"underwriting/exceptions", "underwriting/narrative", "decision"}),
         ("underwriting", "loan_officer", set()),
         ("underwriting", "examiner", set()),
         ("approved", "underwriter", set()),

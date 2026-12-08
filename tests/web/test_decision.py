@@ -5,12 +5,31 @@ import json
 import pytest
 
 from los.db.connection import connect
-from tests.api.test_decisions import APP, PARTY, REQUEST, determine, prepare, set_fact, set_status
+from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, determine, prepare, set_fact, set_status
+from tests.api.test_scorecard import ready_for_offer
 from tests.web.conftest import sign_in
+from tests.web.screen_text import visible_text
 
-UW1, UW2, COMP, OFFICER = "u-uw1", "u-uw2", "u-comp", "u-officer"
+UW1, UW2, COMP, OFFICER, APPR1 = "u-uw1", "u-uw2", "u-comp", "u-officer", "u-appr1"
 PAGE = f"/applications/{APP}/decision"
 DENY = {"decision": "deny", "risk_rating": "7", "reason_1": "repayment_capacity"}
+ACT = "Decide as the scorecard recommends"
+NOT_A_DECISION = "The recommendation is not a decision. A user with delegated authority decides."
+
+
+def pull(client, db_path, tax_id: str) -> None:
+    """Give the applicant a tax ID that chooses the score, and get the report."""
+    set_fact(db_path, "party", PARTY, "tax_id", tax_id, "applicant_stated")
+    pulled = client.post(
+        f"/api/v1/parties/{PARTY}/credit-reports/pull",
+        json={"permissible_purpose": "credit_transaction", "application_id": APP},
+        headers={"X-LOS-User": OFFICER},
+    )
+    assert pulled.status_code == 200, pulled.text
+
+
+def decision_of(client) -> dict:
+    return client.get(f"/api/v1/applications/{APP}/decision", headers={"X-LOS-User": APPR1}).json()
 
 
 def count_decisions(db_path) -> int:
@@ -97,3 +116,111 @@ def test_the_decision_page_holds_no_value_of_the_restricted_store(client, db_pat
     text = client.get(PAGE).text
     assert "held apart from the credit decision" in text
     assert "female" not in text and "married" not in text
+
+
+@pytest.mark.spec("023", "173")
+def test_a_scored_denial_on_the_screen(client, db_path):
+    pull(client, db_path, "000-00-0640")
+    set_status(db_path, "underwriting")
+    sign_in(client, UW1)
+    page = client.get(PAGE).text
+    text = visible_text(page)
+    assert NOT_A_DECISION in text and ACT in text
+    assert "Recommendation\nDecline" in text
+    assert "Lowest score\n640 (range 300 to 850)" in text
+    assert "Largest amount that is scored\n250,000.00 USD" in text
+    assert "A payment was late in the last twelve months" in text
+    recorded = client.post(f"{PAGE}/scored", data={"decision": "deny", "risk_rating": "7"})
+    assert recorded.status_code == 303, recorded.text
+    found = decision_of(client)
+    assert (found["decision"], found["decision_basis"]) == ("deny", "scored")
+    assert found["reasons"][0]["code"] == "recent_delinquency"
+    after = visible_text(client.get(PAGE).text)
+    assert "Decision basis\nScored decision" in after
+    assert ACT not in after
+
+
+@pytest.mark.spec("IC-1")
+def test_a_scored_approval_on_the_screen(client, db_path):
+    pull(client, db_path, "000-00-0750")
+    set_status(db_path, "underwriting")
+    ready_for_offer(db_path)
+    sign_in(client, APPR1)
+    text = visible_text(client.get(PAGE).text)
+    assert "Recommendation\nApprove" in text and ACT in text
+    data = {"decision": "approve", "risk_rating": "4", **{f"{REQUEST}__{key}": value for key, value in TERMS.items()}}
+    recorded = client.post(f"{PAGE}/scored", data=data)
+    assert recorded.status_code == 303, recorded.text
+    found = decision_of(client)
+    assert (found["decision"], found["decision_basis"]) == ("approve", "scored")
+    after = visible_text(client.get(PAGE).text)
+    assert "Decision basis\nScored decision" in after
+    assert "The decision is a scored decision. It has no credit narrative." in after
+
+
+@pytest.mark.parametrize(
+    ("tax_id", "words"), [("000-00-0700", "Recommendation\nSend to a Credit Analyst"), (None, "Not scored")]
+)
+def test_the_scorecard_gives_no_act_when_it_recommends_no_decision(client, db_path, tax_id, words):
+    if tax_id:
+        pull(client, db_path, tax_id)
+    set_status(db_path, "underwriting")
+    sign_in(client, UW1)
+    text = visible_text(client.get(PAGE).text)
+    assert words in text and ACT not in text
+    if not tax_id:
+        assert "A borrower has no credit score of the scorecard model." in text
+        assert "Lowest score\nNot recorded" in text
+
+
+def test_the_scored_act_is_only_for_a_role_that_records_a_decision(client, db_path):
+    pull(client, db_path, "000-00-0640")
+    set_status(db_path, "underwriting")
+    for user in (OFFICER, COMP, "u-exam"):
+        sign_in(client, user)
+        text = visible_text(client.get(PAGE).text)
+        assert "Recommendation\nDecline" in text and ACT not in text, user
+    sign_in(client, "u-csr")
+    text = visible_text(client.get(PAGE).text)
+    assert "Only these roles can read the scorecard" in text and ACT not in text
+
+
+def test_a_refused_scored_decision_says_why(client, db_path):
+    pull(client, db_path, "000-00-0700")
+    set_status(db_path, "underwriting")
+    sign_in(client, UW1)
+    refused = client.post(f"{PAGE}/scored", data={"decision": "deny", "risk_rating": "7"})
+    assert refused.status_code == 422, refused.text
+    assert "can not be scored" in visible_text(refused.text)
+    assert count_decisions(db_path) == 0
+
+
+@pytest.mark.spec("042")
+def test_the_credit_narrative_on_the_screen(client, db_path):
+    set_status(db_path, "underwriting")
+    sign_in(client, UW1)
+    assert "No credit narrative is on record." in visible_text(client.get(PAGE).text)
+    empty = client.post(f"/applications/{APP}/underwriting/narrative", data={"credit_narrative": " "})
+    assert empty.status_code == 422
+    narrative = "The cash flow supports the loan."
+    written = client.post(f"/applications/{APP}/underwriting/narrative", data={"credit_narrative": narrative})
+    assert written.status_code == 303, written.text
+    assert narrative in visible_text(client.get(PAGE).text)
+    sign_in(client, APPR1)
+    page = client.get(PAGE).text
+    assert narrative in visible_text(page) and 'name="credit_narrative"' not in page
+    sign_in(client, OFFICER)
+    assert "Only these roles can read the credit narrative" in visible_text(client.get(PAGE).text)
+    sign_in(client, UW1)
+    assert client.post(PAGE, data=DENY).status_code == 303
+    page = client.get(PAGE).text
+    assert "Decision basis\nDecision by a person" in visible_text(page)
+    assert narrative in visible_text(page) and 'name="credit_narrative"' not in page
+
+
+@pytest.mark.spec("042")
+def test_a_judgmental_decision_with_no_narrative_says_so(client, db_path):
+    set_status(db_path, "underwriting")
+    sign_in(client, UW1)
+    assert client.post(PAGE, data=DENY).status_code == 303
+    assert "No credit narrative is on record." in visible_text(client.get(PAGE).text)

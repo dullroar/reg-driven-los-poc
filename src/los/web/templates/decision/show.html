@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "decision/macros.html" import gate_list with context %}
 {% from "decision/macros.html" import reason_selects with context %}
+{% from "decision/macros.html" import terms_fields with context %}
 {% block title %}Decision for {{ application_name }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
 {% block content %}
@@ -54,6 +55,73 @@
   {% endif %}
 </section>
 
+<section class="decision-section" aria-label="Scorecard">
+  <h2>Scorecard</h2>
+  <p>The recommendation is not a decision. A user with delegated authority decides.</p>
+  {% if not can("underwriting.scorecard") %}
+  <p class="help">Only these roles can read the scorecard: {{ allowed_roles["underwriting.scorecard"] }}.</p>
+  {% else %}
+  {% if not before_decision %}<p class="help">The scorecard uses the data of today. The data can differ from the data on the day of the decision.</p>{% endif %}
+  {% for card in scorecards %}
+  <h3>{{ ("credit_request:" ~ card.credit_request_id) | name }}</h3>
+  <dl class="facts">
+    <dt>Recommendation</dt><dd>{{ card.words }}</dd>
+    <dt>Reason</dt><dd>{{ card.reason }}</dd>
+    <dt>Amount of all credit requests</dt><dd>{{ card.amount | money }}</dd>
+    <dt>Lowest score</dt>
+    <dd>{% if card.lowest %}{{ card.lowest.score }}{% if card.lowest.range_low is not none and card.lowest.range_high is not none %} (range {{ card.lowest.range_low }} to {{ card.lowest.range_high }}){% endif %}, {{ ("party:" ~ card.lowest.party_id) | name }}{% else %}Not recorded{% endif %}</dd>
+    {% if card.limits %}
+    <dt>Largest amount that is scored</dt><dd>{{ card.limits.max_amount | money }}</dd>
+    <dt>Limit to approve</dt><dd>A lowest score of {{ card.limits.approve_min_score }} or more.</dd>
+    <dt>Limit to send to a Credit Analyst</dt><dd>A lowest score from {{ card.limits.refer_min_score }} to {{ card.limits.approve_min_score - 1 }}.</dd>
+    <dt>Limit to decline</dt><dd>A lowest score less than {{ card.limits.refer_min_score }}.</dd>
+    {% else %}
+    <dt>Limits</dt><dd>Not recorded</dd>
+    {% endif %}
+  </dl>
+  {% if card.denial_reasons %}
+  <p>Reasons of the score:</p>
+  <ol>{% for code in card.denial_reasons %}<li>{{ reason_labels.get(code) or (code | words) }}</li>{% endfor %}</ol>
+  {% endif %}
+  {% else %}<p>The application has no credit request.</p>{% endfor %}
+  {% if status == "underwriting" and scored_decision %}
+  {% if can("decisions.record") %}
+  <form method="post" action="/applications/{{ aid }}/decision/scored" class="stack">
+    <input type="hidden" name="decision" value="{{ scored_decision }}">
+    <label for="scored_risk_rating">Risk rating of the scored decision</label>
+    <input type="number" id="scored_risk_rating" name="risk_rating" min="1" value="{{ posted.get('risk_rating', '') }}">
+    {% if scored_decision == "approve" %}
+    {{ terms_fields("Approved terms. An empty field takes the value of the application.", posted, "scored_") }}
+    {% endif %}
+    <button type="submit">Decide as the scorecard recommends</button>
+  </form>
+  {% else %}<p class="help">Only these roles can record the decision: {{ allowed_roles["decisions.record"] }}.</p>{% endif %}
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="decision-section" aria-label="Credit narrative">
+  <h2>Credit narrative</h2>
+  {% if not narrative_readable %}
+  <p class="help">Only these roles can read the credit narrative before the decision: {{ allowed_roles["underwriting.get"] }}.</p>
+  {% elif narrative %}
+  {% for line in narrative.splitlines() if line.strip() %}<p>{{ line }}</p>{% endfor %}
+  {% elif decision and not before_decision and decision.decision_basis == "scored" %}
+  <p>The decision is a scored decision. It has no credit narrative.</p>
+  {% else %}
+  <p>No credit narrative is on record.</p>
+  {% endif %}
+  {% if before_decision %}
+  {% if can("underwriting.record_narrative") %}
+  <form method="post" action="/applications/{{ aid }}/underwriting/narrative" class="stack">
+    <label for="credit_narrative">Text of the credit narrative</label>
+    <textarea id="credit_narrative" name="credit_narrative" rows="5">{{ posted.get("credit_narrative", narrative or "") }}</textarea>
+    <button type="submit">Save the credit narrative</button>
+  </form>
+  {% else %}<p class="help">Only these roles can write the credit narrative: {{ allowed_roles["underwriting.record_narrative"] }}.</p>{% endif %}
+  {% endif %}
+</section>
+
 {% if status == "underwriting" %}
 <section class="decision-section" aria-label="Record the decision">
   <h2>Record the decision</h2>
@@ -72,26 +140,7 @@
     <label for="counteroffer_expires_at">Counteroffer expires on</label>
     <input type="date" id="counteroffer_expires_at" name="counteroffer_expires_at" value="{{ posted.get('counteroffer_expires_at', '') }}">
     <label><input type="checkbox" name="applicant_requested_lower_amount" value="yes"> The applicant asked for a lower amount</label>
-    <fieldset>
-      <legend>Terms (counteroffer terms, or approved terms). An empty field takes the value of the application.</legend>
-      {% for cr in app.credit_requests %}
-      <div class="terms-block">
-        <strong>{{ ("credit_request:" ~ cr.credit_request_id) | name }}</strong>
-        {% for field, label in term_fields %}
-        {% set key = cr.credit_request_id ~ "__" ~ field %}
-        <label for="{{ key }}">{{ label }}</label>
-        {% if field in term_choices %}
-        <select id="{{ key }}" name="{{ key }}">
-          <option value="">Value of the application</option>
-          {% for code, text in term_choices[field] %}<option value="{{ code }}" {{ "selected" if posted.get(key) == code }}>{{ text }}</option>{% endfor %}
-        </select>
-        {% else %}
-        <input type="{{ 'date' if field.endswith('_date') else 'text' }}" id="{{ key }}" name="{{ key }}" value="{{ posted.get(key, '') }}">
-        {% endif %}
-        {% endfor %}
-      </div>
-      {% endfor %}
-    </fieldset>
+    {{ terms_fields("Terms (counteroffer terms, or approved terms). An empty field takes the value of the application.", posted) }}
     <button type="submit">Record the decision</button>
   </form>
   {% else %}<p class="help">Only these roles can record the decision: {{ allowed_roles["decisions.record"] }}.</p>{% endif %}
@@ -146,6 +195,7 @@
   <h2>Recorded decision</h2>
   <dl class="facts">
     <dt>Decision</dt><dd>{{ decision.decision | label("credit_decision.decision") }}</dd>
+    <dt>Decision basis</dt><dd>{{ "Scored decision" if decision.decision_basis == "scored" else "Decision by a person" }}</dd>
     <dt>Decided at</dt><dd>{{ decision.decided_at | datetime }}</dd>
     <dt>Decided by</dt><dd>{% for u in decision.decided_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</dd>
     <dt>Authority</dt><dd>{{ authority }}</dd>
