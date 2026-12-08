@@ -107,3 +107,7 @@ Decisions that later steps need:
 - The screens say "Record the value", not "Record the result": the glossary does not permit "result" on a screen.
 - The completion needs the confirmations and the credential in the same call. A stored value does not count.
 - Verify the citation 12 CFR 614.4255 (see the issue file).
+
+### Orchestrator decision, 2026-12-07 (after attempt 1)
+
+Attempt 2 was stopped by the orchestrator before it did work. The six files of the table above are in `touches` now. Make the changes of the table, as the worker wrote them. The independence checks stay as they are: the callers give the inputs that a real completion needs. In `test-cases/flows.py`, change only the input of `complete the appraisal`, not an expected result. Make the example of `valuations.complete` in `src/los/api/openapi.py` complete. Then run the gate, with `python3 test-cases/run.py` at 23 of 23.
