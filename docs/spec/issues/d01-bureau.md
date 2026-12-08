@@ -2,7 +2,7 @@
 id: d01-bureau
 spec_ids: ["020", "168", "169", "171", "172", "AR-17", "AR-18"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -36,3 +36,7 @@ A real interface must add at least these items:
 ## Proposed change to the specification
 
 Add an interface to a consumer reporting agency to section 3.6. Say who may request a report, which checks come before the request, and which results the product must record. Add an event type for the receipt of a credit report.
+
+## Resolution
+
+Applied in revision 3. Section 3.6, "Request for a credit report". The specification asks for the event but names no event type yet: see `s01-spec-revision-3-code-followups`, item 8.

@@ -2,7 +2,7 @@
 id: b02-deadline-rows-once
 spec_ids: [DL-17, DL-24, DL-25, DL-26, DL-27, DL-28, DL-29, DL-30, DL-33]
 kind: unclear
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -34,3 +34,7 @@ Cases that stay open:
 ## Proposed change to the specification
 
 Say that a deadline with a state as the trigger has one row for each subject. Say which change of a determination makes a duty new, and which evidence then ties an act to the new duty.
+
+## Resolution
+
+Applied in revision 3. Section 7.2, reading "One row for a duty from a state". It also says that a change that makes a duty new opens a new duty, with its own evidence. The code does not build that point: see `s01-spec-revision-3-code-followups`, items 1 and 2.

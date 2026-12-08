@@ -60,6 +60,23 @@ Not every requirement applies to every loan. Determining which requirements appl
 - Section 11: AT-14 sets the Given more exactly.
 - Scope limitations: the list of requirements that a first release leaves out.
 
+**Revision 3 (2026-12-08, after the build for a pilot by job role).** It adds, changes or removes no ID. `CHANGELOG.md` lists each change by issue.
+
+- Section 3.7: new attributes `used_credit_report_id` and `used_credit_score_id`.
+- Section 3.3: new attributes `application_number`, `assigned_officer_user_id` and `assigned_csr_user_id`.
+- Section 3.5: who cannot be the evaluator, when an appraisal or a valuation can be complete, and what an appraiser can see.
+- Section 3.6: how a credit report comes into the system, and the record of the reports that a decision and a pricing used.
+- Sections 3.11 and 4: the scored path, `decision_basis`, `credit_narrative`, `credit_reports_used`, and a `DenialReason` code for each key factor.
+- Section 4: what the HMDA register file does when a value is absent.
+- Section 5: AR-14 is `not_applicable` for a consumer loan.
+- Section 7.2: one row for each duty that starts from a state; the status of rows at consummation; stop evidence for DL-14b and for DL-16 when the loan does not close; the DL-30 timing of the score disclosure is an open question.
+- Section 7.3: G-05 adds DL-33 and DL-34. G-07 asks for YBS flags only when AR-14 applies.
+- Section 7.4: the full map of acts and roles, read-only access for an audit, and what an appraiser can read.
+- New section 7.5: compliance marks and regimes.
+- Section 8: the content of the risk-based pricing notice and of the credit score disclosure.
+- Section 9: a record with no retention class has no disposal date.
+- Part III: working answers for OI-10 and OI-11.
+
 ## Proven by a reference implementation
 
 This repository is a proof of concept. It builds Part II as software: the data model, the rules, the deadlines, the gates, the notices and the control tests. It builds the Part I requirements that Part II names. It defers the rest. The deferred IDs and the reason for each are in `docs/spec/deferred.csv`. The answers to the institution questions in Part III are working assumptions of the proof of concept. They are marked "adopted for the proof of concept; counsel to confirm". No lawyer has reviewed them or the specification.
@@ -675,6 +692,11 @@ An attribute of type `Id` that is named like the key of its entity (`party_id`, 
 | `action_taken`, `action_taken_date` | Code(ActionTaken), Date | Set once, on entry to a terminal state | M | 022 |
 | `joint_intent_evidence` | Record | How and when applicants stated intent to apply jointly; signed or recorded at application | M | 055 |
 | `notice_recipient_party_id` | Id | Applicant designated to receive notices; must be a primary applicant where one is apparent | M | 061 |
+| `application_number` | Text | A unique number that a person can read. The system sets it. A user cannot record or change it. It does not change, it is never used again, and it holds no applicant-identifying data. It does not replace `application_id`. The institution sets the form **[P]** | D | 001 |
+| `assigned_officer_user_id` | Id | The loan officer of the application. The user must have the role `loan_officer`. A change needs a reason (F-2). Only the act of assignment writes it. An assignment gives no approval authority (IC-1) | E | 028 |
+| `assigned_csr_user_id` | Id | The customer service representative of the application, with the same rules and the role `customer_service_rep`. A choice of the institution **[P: adopted for the proof of concept; counsel to confirm]** | E | 028 |
+
+The originating institution and the branch of requirement 028 are not specified here. They stay open.
 
 `APPLICATION_PARTY`:
 
@@ -762,6 +784,14 @@ Section H is why this is a table and not a field. The primary purpose (AR-01) is
 | `relied_on_for_decision` | Bool | Exactly one value per collateral is flagged for LTV and HMDA | M | 037 |
 | `copies_delivered[]` | Id | Each delivery to each applicant | M | 054, 065, 067 |
 
+Evaluator independence and completion (added in revision 3). **[U: the proof of concept uses this reading]**
+
+- A party cannot be the evaluator when it owns the collateral. It also cannot be the evaluator when it has a role other than `evaluator` on an application that holds the collateral. The system checks this at the order and at completion.
+- A valuation of the kind `appraisal` or `valuation`, or with no kind, is complete only with `independence_attestation` true, `no_target_value_certification` true and a `credential` other than `none`. The completion must give the three values. A value from an earlier act does not count.
+- Only the appraiser who is the evaluator of the order completes such a valuation (7.4).
+- The appraiser sees the order, the collateral type, the property address, the legal description, the acres, the dwelling units and the construction method. The appraiser does not see an amount, a price or a term of the credit, or the decision (§ 614.4250(a)(7)). **[P: adopted for the proof of concept; counsel to confirm]**
+- Sources: § 614.4250(a)(7) for the target value and § 614.4260(b) for the credential. The proof of concept cites § 614.4255 for independence. No person has checked that citation against the text. **[U]**
+
 #### 3.6 Financial information and credit reports (017–020, 038–040, 086, 097, 171–173)
 
 `FINANCIAL_STATEMENT` and its lines:
@@ -787,6 +817,16 @@ Section H is why this is a table and not a field. The primary purpose (AR-01) is
 | `alerts[]` | Record | Fraud or active-duty alerts and the verification performed | M | 169 |
 | `used_in_decision`, `used_in_pricing` | Bool, Bool | Drive AR-17 and AR-18 | M | 173, 174 |
 
+Request for a credit report (added in revision 3). **[U]**
+
+- Only a loan officer or a customer service representative requests a report (7.4). The user states the permissible purpose. **[P: adopted for the proof of concept; counsel to confirm]**
+- Before the request, the system checks that the person is a party of the application and has the identity data that the agency needs.
+- A use flag is `Unknown` until a user or a record of use sets it. An absent address discrepancy notice or alert does not prove that there is none, unless the agency interface reports both.
+- An interface to a real consumer reporting agency must also do these things: keep the consent or written instruction of the consumer when the purpose needs it; check the purpose against the application and the role of the party; record the address discrepancy notice and its resolution (168); record fraud and active-duty alerts and the verification of identity (169); record which person the agency matched, and "no file" and "frozen file" results; keep the report for its retention period; protect the tax ID in transit and at rest; and record an event for the receipt of the report.
+- The proof of concept has no such interface. A simulator of a fictional bureau gives the report **[P]** (`docs/institution/decisions.md`, P-14). It records no event for a report.
+
+Record of use (added in revision 3). A credit decision holds the reports and scores that it used (`credit_reports_used`, 3.11). The pricing terms hold the report and the score that set them (3.7). The reading of section 5 (AR-17) says how the rules read these records.
+
 #### 3.7 Pricing, fees and borrower stock (025, 026, 049–052, 091–093)
 
 `PRICING_TERMS` (versioned; each version records what changed and why):
@@ -805,6 +845,7 @@ Section H is why this is a table and not a field. The primary purpose (AR-01) is
 | `apor`, `apor_table_date`, `apor_term_used` | Rate, Date, Int | From the published table, comparable transaction. `apor_term_used` is the term in years | D | 051 |
 | `rate_spread` | Rate | `apr - apor` | D | 052 |
 | `pricing_basis` | Record | Risk rating, program, exceptions; supports differential-rate review | E | 174 |
+| `used_credit_report_id`, `used_credit_score_id` | Id, Id | The credit report and the score that set these terms (revision 3). AR-18 reads them | M | 174 |
 
 `FEE`:
 
@@ -924,6 +965,19 @@ Held in a separate, access-restricted store keyed by `application_id` and `party
 | `underwriting_standard_results[]` | Record | Standard, measured value, threshold, met | M | 039 |
 | `exceptions[]` | Record | Standard not met, compensating factors, approver | M | 046 |
 | `conditions[]` | Record | Condition, due stage, satisfied at, evidence | E | 201 |
+| `decision_basis` | Code | `scored`, `judgmental`. See the scored path below | M | 042 |
+| `credit_narrative` | Text | The text of the analyst that supports the decision. It does not replace the analysis document of `risk_rating` | M | 042 |
+| `credit_reports_used` | Record | The credit reports and scores that the decision used | M | 173 |
+
+Scored path (added in revision 3). An institution can use a scorecard for small requests. The limits, the score model and the use of a scorecard are institution policy **[P: adopted for the proof of concept; counsel to confirm]** (`docs/institution/decisions.md`, P-15).
+
+- The scorecard gives a recommendation (`approve`, `refer`, `decline` or `not_scored`). It does not decide. A user with delegated authority records each decision. IC-1, IC-2, CD-1, CD-2 and G-03 apply with no change.
+- The total of all credit requests of the application counts against the limit of the scorecard. The lowest score of the borrowers decides. Only a score of the model and version that the limits were set for counts. The institution has set no maximum age of a report **[P: open]**.
+- A `scored` decision is `approve` or `deny`, equal to the recommendation, and each borrower who is an individual has a score. Each other decision is `judgmental`. The result `refer` gives a `judgmental` decision.
+- A `scored` decision uses the reports that the scorecard read. It records them in `credit_reports_used`.
+- The reasons of a scored denial are the key factors of the lowest score, each as a specific code. "Failed to score" is not a reason.
+- A `judgmental` decision has a credit narrative. The system shows when it is absent. The specification makes no gate of it.
+- The source of a narrative (F-1) is the person who wrote it, also when only one act can write it.
 
 A decision of the credit review committee (DL-21, N-09) is not a `credit_decision`. It is an event `committee_decision_made` with a payload: the outcome (denial upheld or denial reversed), the ranked reasons for an upheld denial, and the deciding users. It needs no risk rating and no gate G-03. The first `action_taken` stays (WF-2). A reversal returns the application to underwriting, where a new `credit_decision` is recorded as usual. N-09 reads this event, not the latest `credit_decision`.
 
@@ -1067,7 +1121,7 @@ Codes are versioned. Where a regulator publishes codes, store the internal code 
 | `ActionTaken` | `originated` (1), `approved_not_accepted` (2), `denied` (3), `withdrawn` (4), `closed_incomplete` (5), `purchased` (6), `preapproval_denied` (7), `preapproval_approved_not_accepted` (8) |
 | `UseOfProceeds` | `purchase_real_estate`, `purchase_dwelling`, `construct_dwelling`, `improve_dwelling`, `construct_farm_improvements`, `develop_land`, `refinance_debt`, `operating_inputs`, `livestock`, `machinery_equipment`, `working_capital`, `processing_marketing`, `farm_related_service`, `family_living`, `stock_purchase`, `closing_costs`, `other` |
 | `CollateralType` | `farm_real_estate`, `dwelling_1_4`, `multifamily`, `manufactured_home`, `commercial_real_estate`, `unimproved_land`, `equipment`, `livestock`, `crops`, `inventory`, `receivables`, `securities`, `government_guarantee`, `stock_in_institution`, `other` |
-| `DenialReason` | Internal set of specific reasons, each mapped to: (a) Reg B sample-form wording, (b) HMDA reason code, (c) FCRA key-factor linkage. Must include `collateral_value`, `repayment_capacity`, `credit_history`, `insufficient_information`, `ineligible_borrower_part_613`, `out_of_territory`, `lending_limit` |
+| `DenialReason` | Internal set of specific reasons, each mapped to: (a) Reg B sample-form wording, (b) HMDA reason code, (c) FCRA key-factor linkage. Must include `collateral_value`, `repayment_capacity`, `credit_history`, `insufficient_information`, `ineligible_borrower_part_613`, `out_of_territory`, `lending_limit`. Each key factor of a score that the lender relies on has its own code, with the same three mappings (revision 3) |
 | `VerificationStatus` | `stated`, `documented`, `verified_third_party`, `waived_by_policy`, `failed` |
 | `EligibilityClass` | `farmer_rancher_aquatic` (§ 613.3000), `processing_marketing` (§ 613.3010), `farm_related_service` (§ 613.3020), `rural_home` (§ 613.3030), `similar_entity_participation` (§ 613.3300; not granted by AR-10, see there), `ineligible` |
 
@@ -1092,6 +1146,14 @@ Sets for the `Code` attributes of section 3 that had no values (added in revisio
 | `credit_decision.risk_rating`, `pd_rating`, `lgd_rating` **[P]** | Grades `1` to `5` for the proof of concept. The institution sets the real scale (3.11) |
 | `document.document_type` | `application_form`, `identity_document`, `tax_return`, `financial_statement`, `appraisal_report`, `credit_report`, `flood_determination_form`, `title_evidence`, `note`, `notice`, `other`. DL-R3 also needs `preprinted_waiver_form`: a waiver that is a pre-printed form is refused. The reference data does not hold this value yet |
 | `party.farming_posture` | `full_time`, `part_time`, `essentially_other_than_farming` (§ 613.3005) |
+
+HMDA register file (added in revision 3). **[U]** This specification does not give the file layout, the codes or the full field list of the Filing Instructions Guide, and the internal codes do not cover all of them.
+
+- A field with no value, or with no equal code, stays empty. The system writes no `NA`, no `Exempt` and no code that it must guess.
+- The system lists each empty field. A file with such gaps is not ready to file.
+- The register entry must keep which party is the applicant, so that applicant and co-applicant data are not mixed.
+- The transmittal sheet data of the institution and its contact person are institution data (1.1).
+- The full field list and the Regulation C Appendix B codes for ethnicity and race are open (OI-09).
 
 ### 5. Applicability rules
 
@@ -1234,7 +1296,7 @@ Three independent flags per loan, evaluated at the loan transaction date and fro
 - **Young / beginning:** true if any qualifying individual meets the age or experience test. For a closely held entity borrower, look through to owners with `material_influence = true`. Entities that are not closely held never qualify.
 - **Small:** aggregate gross cash farm income of all primary obligors is under $350,000. Include only each party's share of income from operations it partly owns. If only the entity signs, use the entity's income. The attribute `gross_cash_farm_income` is derived from the agricultural income lines of the financial statement (3.6). The system derives it when the lines are recorded. A client cannot key it. A party with no agricultural income line has no value. Until a value exists, the outcome is `indeterminate` (DT-1). A person with authority may override it with the second-person approval of IC-2. **[U: the proof of concept uses this reading]**
 - Store the evidence and the date; never recompute history (103).
-- **Consumer loan (revision 2).** The rule runs for each credit request. A consumer applicant who does not farm has no `year_began_farming`. The target reading is that AR-14 gives `not_applicable` when AR-01 is `consumer`, because YBS reporting covers agricultural credit only. The proof of concept does not build it yet: it gives `indeterminate` and opens a task. The demonstration scenarios record `indeterminate`. This is the more restrictive reading. **[U]**
+- **Consumer loan (revision 3).** The rule runs for each credit request. AR-14 gives `not_applicable` when AR-01 is `consumer`, because YBS reporting covers agricultural credit only. Then booking assigns no YBS flags, G-07 does not ask for them, and the YBS report does not count the loan or list it as a loan with missing flags. An absent determination or `indeterminate` still blocks booking (DT-1). **[U]**
 - **Shared receipts (revision 2).** The same receipts can be in the income facts of an entity and of its owner when both sign. The rule sums the recorded shares and does not deduct income because of an ownership link alone. This is the more restrictive reading for the small flag. To count shared receipts once, each income line needs the ID of the operation that earned it, and a rule must reconcile them. **[U]**
 
 #### AR-15 Lending limit and attribution (044, 045) **[V]**
@@ -1260,7 +1322,7 @@ Reading (revision 2). The structure records have no unit count or flood zone of 
 
 When adverse action is based in whole or part on a consumer report, the notice must identify the consumer reporting agency, state that the agency did not make the decision, give the right to a free report within 60 days and to dispute, and disclose the credit score used with its key factors, range, date and source (15 U.S.C. 1681m(a)).
 
-Reading of report use (AR-17 and AR-18, revision 2). Section 3.6 puts `used_in_decision` and `used_in_pricing` on the report of a party. It does not tie the use to a decision or a credit request, and it does not say which scores of a report were used. The proof of concept includes each report with the relevant use flag, and AR-17 includes the scores on those reports. It adds no narrower filter, because a filter without a fact could omit required content. The target is to record decision use against the decision and pricing use against the version of the terms, with the report and the scores used for each act. Existing records without that evidence keep the flag reading. **[U]**
+Reading of report use (AR-17 and AR-18, revision 2). Section 3.6 puts `used_in_decision` and `used_in_pricing` on the report of a party. It does not tie the use to a decision or a credit request, and it does not say which scores of a report were used. The proof of concept includes each report with the relevant use flag, and AR-17 includes the scores on those reports. It adds no narrower filter, because a filter without a fact could omit required content. The target is to record decision use against the decision and pricing use against the version of the terms, with the report and the scores used for each act. Existing records without that evidence keep the flag reading. Revision 3: the proof of concept has these records (3.6). AR-17 reads the reports that the latest decision names. AR-18 reads the report of the current pricing terms when it is a report of a borrower; if not, it reads the flags. A decision that names no report keeps the flag reading, so an `Unknown` flag gives `indeterminate`. A user says that a report was not used with the flag set to false. One question is open: whether a report with a true flag that the latest decision does not name must also be in the notice. Counsel or the institution must answer it. **[U]**
 
 #### AR-18 Risk-based pricing (076, 174, 175) **[V in part]**
 
@@ -1441,13 +1503,23 @@ Readings that the engine uses (added in revision 1). Where the text left a choic
 - **DL-20, DL-21, DL-22, DL-23.** The triggers are the events `committee_notice_sent`, `committee_meeting_scheduled`, `independent_evaluation_requested` and `evaluator_list_provided` (section 6.2). Revision 2 adds these readings. The schedule gives the due date of DL-20, and the send of the notice stops it. A scheduled meeting does not prove that the meeting took place. The proof for DL-21 is a `committee_decision_made` event or a recorded meeting event; the system does not extend the decision date without it. `evaluator_list_provided` records the provision of the list. It is not a receipt. A separate receipt event `evaluator_list_received` is needed to start DL-23; until the code builds it, the window of the applicant is not closed on a send date alone. **[U]**
 - **DL-07b (revision 2).** The event `post_consummation_event_info` carries the optional payload date `settlement_event_on`: the date of the settlement event. The time at which the creditor learns of the event is the event date. The two are kept apart. With no `settlement_event_on`, the duty stays open if the information arrived on or after consummation. The system does not use the information date to decide that the settlement event was outside the 30-day window.
 - **DL-03 (revision 2).** The duty applies to a covered application unless a record rules out shopping. An empty fee list, or a fee list that is not complete at EV-03, is not such a record. The record that rules out shopping is a complete list of services, or a decision of the application, and it must exist by the Loan Estimate date. The timing is that of the Loan Estimate (3 BD-G).
-- **Clocks with no stop evidence (revision 2).** DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31 and DL-32 name outcomes (a refund with a corrected disclosure, a statement of reasons, copies of appraisals, the record on a register, the submission). The event catalog has no completion event for most of them. The system does not infer completion from an unrelated act. A clock with no defined stop evidence stays open. Each clock needs a completion event and an act that records it, matched to the refund, the valuation, the register row or the filing year. The proof of concept does not build these events. **[U]**
+- **Clocks with no stop evidence (revision 2).** DL-07a, DL-07b, DL-11, DL-31 and DL-32 name outcomes (a refund with a corrected disclosure, a statement of reasons, the record on a register, the submission). Revision 3 gives stop evidence to DL-14b and to DL-16 when the loan does not close (see "Rows at consummation" below). The event catalog has no completion event for most of them. The system does not infer completion from an unrelated act. A clock with no defined stop evidence stays open. Each clock needs a completion event and an act that records it, matched to the refund, the valuation, the register row or the filing year. The proof of concept does not build these events. **[U]**
 - **Risk-based pricing notice (DL-30, revision 2).** The notice is due before consummation and not before the approval is communicated. The proof of concept does not treat a credit decision record as proof of communication. The event that proves communication is the send of EV-11 for the approval. A `risk_based_pricing_notice_sent` event is accepted for DL-30 only after that event. With more than one credit request on an application, each request has its own DL-30 row. G-05 checks DL-30 (7.3). **[U]**
+- **Open question on the score disclosure (revision 3).** The timing above is that of § 1022.73(c)(1), for the risk-based pricing notice. The credit score disclosure of § 1022.74(d) has its own timing: at the time of the disclosure of section 609(g) of the FCRA, but at or before consummation (§ 1022.74(d)(3)) **[V]**. That time can be before the approval. The proof of concept keeps the rule above for both: a disclosure sent before the approval is communicated does not count for DL-30. Counsel or the institution must decide if it counts. This rule does not permit a later disclosure than § 1022.74(d)(3) permits.
 - **Flood notice (DL-27).** Due `flood_notice_lead_days` before `credit_request.expected_closing_date` (3.14). The date is the one in the latest event payload that carries it. With no date the row has no `due_at`. Rows DL-26 to DL-29 read AR-16 for each collateral link; a missing or `indeterminate` determination counts as applies. An application with no collateral link has no such row.
 - **Act that meets a condition.** The condition is met by the event that the condition names (for example `flood_determination_completed` for DL-26). A user with the role of the act records the plain event through the operation `deadlines.record_condition`, and the evidence of the act is a document or note on the event. The system does not check that the act was done. It does not record the waiver of a waiting period (DL-R3). **[U: the proof of concept uses this reading]**
 - **Condition state.** Whether a rule condition is met is read from the rule and its stop events, not from the rows. A later trigger event cannot reopen a met condition.
 - **Annual submission (DL-32).** The trigger is `reporting_year_ended`. The due date is March 1 of the next year.
 - **Territory (DL-33).** The deadline waits for `territory_requirement_met`. A sent N-11 alone does not meet it.
+- **One row for a duty from a state (revision 3).** Some rules start from a state and not from an act (for example "AR-05 escrow required" or "Structure taken as collateral"). A new run of the rules does not make a new duty by itself. Such a rule has one row for each deadline rule, subject and class. A later run updates an `open` or `not_applicable` row; a `not_applicable` row can become `open` again. A `met` or `waived` row does not become `open` again only because the rules ran again. A `missed` row stays `missed` with its due date. A withdrawal (EV-12) after the first trigger ends only the applicant clocks that EV-12 stops. A rule that starts from an act (for example EV-07 or EV-08) keeps one row for each act. A change that makes a duty new (for example a new structure that becomes collateral) must open a new duty, and only an act tied to that duty can meet it. The proof of concept does not build this last point. **[U]**
+- **Rows at consummation (revision 3).** At EV-16:
+    - A `not_before` row becomes `met` when consummation is on or after its date, and `missed` when it is before.
+    - An open DL-30 row becomes `missed`.
+    - An open DL-03 row with a due date before the consummation day becomes `missed`.
+    - A DL-14a row becomes `met` when the copy of each completed valuation went out by that day, and `missed` if not.
+
+  DL-14b, and DL-16 when the loan does not close, are met only when the copy of each completed valuation went out. A late set of copies is `missed`. With no completed valuation on file, the row stays `open`. **[U]**
+- **DL-03 is a dated duty (revision 3).** It is not a condition before closing. A list of conditions does not show it as one. Its legal deadline row stays visible with its status.
 
 #### 7.3 Gates
 
@@ -1459,15 +1531,16 @@ A gate is a hard stop. Passing it requires each listed item to be `met`, `not_ap
 | G-02 | Requiring verification documents from a consumer (TRID loans) | Loan Estimate provided (§ 1026.19(e)(2)(iii)) **[V]** |
 | G-03 | Credit decision | Application complete; AR-10, AR-11, AR-12 resolved; AR-15 within limit; identity verified and alerts dispositioned; underwriting standards met or exceptions approved (CD-1); valuation meets AR-13 and AR-05; approver authority matches exposure |
 | G-04 | Sending an adverse action notice | Reasons selected from the code set and reviewed against the file; AR-17 content attached when a consumer report was used; review-rights language attached |
-| G-05 | Consummation | No `indeterminate` determinations; `earliest_consummation_date` reached; DL-13 to DL-17 met; DL-24 and DL-25 met; DL-26 to DL-29 met; stock purchase and at-risk disclosure complete; joint-intent and signing-authority evidence on file; approved terms equal document terms (201) |
+| G-05 | Consummation | No `indeterminate` determinations; `earliest_consummation_date` reached; DL-13 to DL-17 met; DL-24 and DL-25 met; DL-26 to DL-29 met; DL-30 met; DL-33 and DL-34 met; stock purchase and at-risk disclosure complete; joint-intent and signing-authority evidence on file; approved terms equal document terms (201) |
 | G-06 | Disbursement | Consummated; lien position confirmed; flood and hazard insurance in force; HVCRE contributed capital verified before any non-nominal advance; payee verified; authorizer and releaser are different users (203) |
-| G-07 | Booking | Executed note equals booked loan on amount, rate, dates, accrual basis and payment terms (202); GL mapping, Call Report category, risk weight, CECL segment and YBS flags assigned; origination snapshot written |
+| G-07 | Booking | Executed note equals booked loan on amount, rate, dates, accrual basis and payment terms (202); GL mapping, Call Report category, risk weight, CECL segment assigned; YBS flags assigned when AR-14 applies; origination snapshot written |
 | G-08 | HMDA register lock for the quarter | Every final action in the quarter has a complete, validated register row or a documented exclusion |
 
 Readings of the gates (added in revision 2).
 
 - **G-03 for a denial.** A failed condition can be the reason for a denial. If every condition applied to a denial, the system would block the denial and its notice. The conditions that apply to every credit decision, offer or denial, are: the workflow state allows a decision; the approver has authority (IC-1); the duties are separate (IC-2); and, for a denial, the adverse reasons are selected (G-04 then controls the notice). The conditions that apply only to a decision to offer credit are: application complete; AR-10, AR-11 and AR-12 resolved; AR-15 within limit; identity verified; underwriting standards met or exceptions approved (CD-1); valuation meets AR-13 and AR-05. An authorized denial is recorded with no exposure approved. **[U]**
 - **G-05 and DL-30.** The list of G-05 includes DL-30. A DL-30 completion is accepted only after the approval is communicated (7.2).
+- **G-05, DL-33 and DL-34 (revision 3).** DL-33 is due before the extension of credit and DL-34 before commitment. G-05 checks both. When the state of a listed condition is `open`, G-05 blocks, also when an older row passes.
 - **G-06 and IC-2.** The authorizer and the releaser of one disbursement are always two different users. A compensating control cannot change that (section 10).
 
 #### 7.4 Roles of the acts (added in revision 2)
@@ -1480,11 +1553,79 @@ Section 7.2 says that a user with the role of the act records a condition. The s
 | Waiver of a waiting period (DL-R3) | Its own act, not the plain condition path | The statement of the consumer | None |
 | Override of a rule result | `approver`, `compliance` | Reason and authority (3.9) | A second user, not the one who asked |
 | Committee decision | `approver` with delegation | The event `committee_decision_made` | IC-1 |
-| Notice delivery (send, receipt) | `loan_officer`, `compliance` | The communication record | None |
-| Compensating control (IC-2) | `compliance` | A control record | A second user. It never covers authorize versus release of one disbursement |
+| Notice delivery (send, receipt), also of the notice of action | `loan_officer`, `customer_service_rep`, `compliance` | The communication record | None |
+| Compensating control (IC-2): approval | `compliance` | A control record | A second user. It never covers authorize versus release of one disbursement |
+| Compensating control: request | Staff | The reason | The approval above |
 | Fee flags that a rule derives | None: staff cannot key a derived flag | A determination | |
+| Take an application, add a party, a credit request or collateral; record intent to proceed, incompleteness, supplied items or withdrawal; add a party relationship; request verification documents | `loan_officer`, `customer_service_rep` | The record | None |
+| Mark an application complete; price a credit request; charge a fee | `loan_officer` | The record | None |
+| Assign the loan officer or the representative | `loan_officer`, `customer_service_rep`, `compliance` | A reason for a change | None |
+| Add other records of the application | `loan_officer`, `customer_service_rep`, `underwriter` | The record | None |
+| Record or change a fact | `loan_officer`, `customer_service_rep`, `underwriter`, `compliance` | F-1, F-2. Not for facts that have an act of their own | None |
+| Record a document or monitoring information (a write gives no read access, MI-2); record a review request, an evaluation request, the evaluator list or the engaged evaluator | `loan_officer`, `customer_service_rep`, `compliance` | The record | None |
+| Request a credit report | `loan_officer`, `customer_service_rep` | The permissible purpose (3.6) | None |
+| Record underwriting standards or an exception; record a credit decision | `underwriter`, `approver` | CD-1 | IC-1, IC-2 |
+| Record the credit narrative | `underwriter` | The text | None |
+| Confirm adverse reasons | `underwriter`, `approver`, `compliance` | G-04 | A user who is not in `decided_by` |
+| Record the answer of the applicant to a counteroffer or a commitment | `loan_officer`, `customer_service_rep` | The record | None |
+| Order a valuation | `loan_officer`, `customer_service_rep` | The order | IC-2: the user who orders does not decide |
+| Complete a valuation | `appraiser` for the kinds `appraisal`, `valuation` and no kind (only the evaluator of the order); `loan_officer`, `customer_service_rep` for the other kinds | 3.5 | None |
+| Choose the valuation that is relied on | `underwriter`, `approver` | The record | None |
+| Schedule the credit review committee | `approver`, `compliance` | The event | None |
+| Run determinations, request an override, close a task | Staff | The record | The approval of an override is above |
+| Record executed terms, consummate, book a loan | `closer` | The record | G-05, G-07 |
+| Authorize a disbursement, change a payee | `funding_authorizer` | The record | IC-2 |
+| Release a disbursement | `funding_releaser` | The record | IC-2 and G-06 |
+| Build, lock or document an exclusion of the HMDA register | `compliance` | The register | G-08 |
+| Propose and approve parameters; set the demonstration clock; run the daily job; receive an interface batch | `administrator` | The record | IC-7 for parameters |
 
-Each condition event of 7.2 gets its own roles when the institution fills this table. Until then the roles above apply to all of them. **[U]**
+Staff means each role of this section but `appraiser` and `examiner`. **[P: adopted for the proof of concept; counsel to confirm]** (`docs/institution/decisions.md`, P-13). Each act that changes data names its roles. An act with no named role is refused.
+
+Read access (added in revision 3). **[P: adopted for the proof of concept; counsel to confirm]**
+
+- An institution can give read-only access for an audit or an examination (role `examiner`). A user with only read-only access changes no record of an application, a loan or a parameter. A comment on the product is not such a record, and each user can record one.
+- Read-only access gives no read access to the monitoring information (MI-2). The examiner reads the log of access to it.
+- A user whose only role is `appraiser` reads the orders to the evaluator party of that user and the property data of 3.5, and no other record of an application. The user of an appraiser is linked to the evaluator party for which the user works.
+- A job role is not delegated authority.
+
+Each condition event of 7.2 gets its own roles when the institution fills this table. Until then the role of the first row applies to all of them. **[U]**
+
+#### 7.5 Compliance marks (added in revision 3)
+
+A compliance mark is a summary for a reader. It is not a gate, a determination or a legal conclusion, and it replaces none of them. The marks and the regimes are institution policy **[P: adopted for the proof of concept; counsel to confirm]** (`docs/institution/decisions.md`, P-16).
+
+A regime is a group of rules and deadlines of one regulation. Each application has one mark for each regime. The worst mark wins, for a regime and for its subjects. The outcome after an approved override counts.
+
+| Mark | When |
+|---|---|
+| `out_of_compliance` | A legal deadline (class M) of the regime is `missed`, or the application went past the milestone of a gate while a condition of the regime was not met |
+| `attention` | Not the mark above, and: a rule has no determination; or an outcome is `indeterminate`; or an open legal deadline is due within the warning lead; or an override waits for approval |
+| `in_compliance` | The regime applies, and no mark above applies |
+| `not_applicable` | The outcome of each rule of the regime says that the regime does not apply, and no mark above applies |
+
+An `indeterminate` outcome is never `in_compliance` and never `not_applicable` (DT-1). Each mark shows its reasons, with the rule or the deadline and the citation. A person who cannot see color must be able to read the mark.
+
+| Regime | Rules and deadlines | Regulator |
+|---|---|---|
+| `reg_z_trid` | AR-03, AR-04; DL-01 to DL-07b | To verify |
+| `hpml` | AR-05; DL-15 to DL-17 | To verify |
+| `ecoa` | AR-06, AR-07; DL-08 to DL-14b | Farm Credit Administration |
+| `hmda` | AR-08; DL-31, DL-32 | To verify |
+| `fcra` | AR-17, AR-18; DL-30 | To verify |
+| `flood` | AR-16; DL-26 to DL-29 | Farm Credit Administration |
+| `fca_borrower_rights` | AR-09; DL-18 to DL-25 | Farm Credit Administration |
+| `fca_eligibility` | AR-10, AR-11 | Farm Credit Administration |
+| `territory` | AR-12; DL-33 | Farm Credit Administration |
+| `collateral_evaluation` | AR-13 | Farm Credit Administration |
+| `lending_limit` | AR-15; DL-34 | Farm Credit Administration |
+| `ybs` | AR-14 | Farm Credit Administration |
+| `hvcre` | AR-19 | Farm Credit Administration |
+
+AR-01 and AR-02 have no regime, because the other rules read them. The regulator of a Farm Credit Administration regime is a reading from the part of 12 CFR chapter VI that holds the rule, or from section 1.1. **[U]**
+
+Readings of the proof of concept **[U]**: the milestones are an offer of credit (G-03), the notice of adverse action (G-04), consummation (G-05), a released disbursement (G-06) and booking (G-07). An `indeterminate` outcome after consummation is `out_of_compliance`, because G-05 permits none. An open `not_before` row alone gives no `attention`. A clock with no stop evidence (7.2) can show as missed although a person did the act.
+
+Open: `fca_borrower_rights` has one rule, AR-09. Its mark can say "does not apply" when AR-09 says `not_required`, although some of DL-18 to DL-25 apply to the application. A missed or near deadline still shows. Counsel or the institution must decide if the regime applies to each application.
 
 ### 8. Notices and disclosures
 
@@ -1507,6 +1648,14 @@ Each template lists the content the rule requires. Templates are versioned; the 
 - **N-R1.** N-01 is generated from the decision record. Reasons print in ranked order and may not be edited as free text.
 - **N-R2.** Where an application has several primary applicants, the original goes to the designated recipient and copies may go to the others (§ 617.7300) **[V]**. Each delivery is its own `COMMUNICATION`.
 - **N-R3.** Electronic delivery to a consumer requires recorded E-SIGN consent before the first electronic disclosure **[U]**. For this rule, a party is a consumer when it is a natural person: `party_kind` is `individual`, or `party_kind` is not on file. This is the more restrictive reading.
+
+Notices for risk-based pricing (added in revision 3). The table above does not list them, and they have no ID yet. The proof of concept calls them N-12 and N-13.
+
+- **Risk-based pricing notice** (AR-18, `notice_required`). Content: § 1022.73(a)(1), which includes the credit score data when a score set the terms. Form: § 1022.73(b); it can be oral, written or electronic. Timing: DL-30. **[V]**
+- **Credit score disclosure** (AR-18, `score_disclosure_exception`). Content: § 1022.74(d)(1)(ii), which includes the information of section 609(g) of the FCRA and the distribution of scores. Form: § 1022.74(d)(2); it is in writing, in a form that the consumer can keep. Timing: § 1022.74(d)(3); see the open question in 7.2. **[V for § 1022.74; U for the text of section 609(g)]**
+- A notice shows the score of the person who receives it. It is not copied to another person (N-R2 does not demand a copy). Each consumer of the transaction must get the notice that applies to that consumer, and DL-30 is met for a credit request only when each one has it. The proof of concept does not build this: it sends one notice for each application. **[U: check § 1022.75(c)]**
+- A report with no score needs the notice of § 1022.74(f). The proof of concept does not build it. **[U]**
+- A distribution of scores that is not real is only for a demonstration, and the notice must say that the bureau is fictional.
 
 Readings that the notice functions use (added in revision 1). **[U]** Counsel or compliance must read each wording against the regulation.
 
@@ -1546,6 +1695,7 @@ Readings that the build uses (added in revision 1). Counsel sets the final perio
 - For appraisal records the longer period applies: the parameter `retention_policy_years_after_payoff` (7 years) and not "life of loan plus 3 years".
 - The loan classes (flood form, flood notice receipt, appraisal exemption, origination snapshot) apply only after EV-16. A record of an application that never became a loan keeps its ECOA class only.
 - The `DOCUMENT` entity has no application attribute. The application of a document is the application of the first event that cites it in `evidence_document_ids`. A document that no event cites has no application and is kept (no disposal date).
+- A record that no class of the table holds, for example a disclosure under 12 CFR part 615, 617 or 626, is kept and has no disposal date. The institution must set its class and period **[P: open]** (revision 3).
 
 ### 10. Control requirements (198–215)
 
@@ -1688,6 +1838,11 @@ Working answers adopted for the proof of concept (revision 1). Counsel and the c
 | OI-11 | CECL (requirements 183–197) and Call Report (216–225) data dictionaries | Listed as attributes only. Needs the funding bank's and FCA's reporting specifications |
 
 Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Also: the HMDA numeric codes are not mapped to the Filing Instructions Guide (the register keeps internal codes), and the APR calculation covers regular periods only (one advance at the start, no odd first or last period). Both need work before a real filing or a construction loan.
+
+Working answer added in revision 3 (`plans/role-pilot/reference/decisions.md`, D-8; adopted for the proof of concept; counsel to confirm). The questions stay open.
+
+- Answer to OI-10: the build for a pilot also leaves out OFAC screening, SAFE Act and NMLS registration, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
+- Answer to OI-11: it builds no CECL data, no Call Report and no loan servicing or general ledger function.
 
 ## Scope limitations
 

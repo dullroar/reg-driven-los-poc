@@ -2,7 +2,7 @@
 id: c03-assignment
 spec_ids: ["028", "F-1", "F-2", "IC-1"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -25,3 +25,7 @@ With no attribute, an application has no loan officer. A user cannot see their o
 ## Proposed change to the specification
 
 Add `assigned_officer_user_id` to the application data of section 3, class E, requirement 028. Say that only a user with the role of a loan officer can be the officer, and that each change keeps its reason. Keep the branch and the organization model as an open part of requirement 028.
+
+## Resolution
+
+Applied in revision 3. Section 3.3 has the two attributes. The branch stays open. Section 7.4 gives the roles of the assignment.

@@ -2,7 +2,7 @@
 id: c07-appraiser-desk
 spec_ids: ["053", "016", AR-13, IC-2]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -30,3 +30,7 @@ Requirement 053 asks for appraiser qualifications and independence, before the e
 - Add to section 3.5: the parties that cannot be the evaluator, and the conditions to complete a valuation of the kinds `appraisal` and `valuation`.
 - Say what an appraiser may see: the property and the order, and no amount, price or term of the credit.
 - Name the citation for the independence of the evaluator after a person verifies it.
+
+## Resolution
+
+Applied in revision 3. Section 3.5, "Evaluator independence and completion". The citation § 614.4255 is marked **[U]**: a person must still check it. Section 7.4 gives the roles.

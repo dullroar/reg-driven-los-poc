@@ -2,7 +2,7 @@
 id: b05-ar14-consumer
 spec_ids: ["AR-14", "G-07", "095", "103"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -19,3 +19,7 @@ Step `b05-ar14-consumer` made AR-14 give `not_applicable` for a consumer loan. W
 ## Proposed change to the specification
 
 Say in G-07 and in the loan record: the YBS flags are necessary only when AR-14 applies. When the effective outcome of AR-14 is `not_applicable`, booking assigns no flags and G-07 does not ask for them. The YBS report does not count the loan, and does not list it as a loan with missing flags. An `indeterminate` outcome still blocks.
+
+## Resolution
+
+Applied in revision 3. Section 5, AR-14, "Consumer loan". Section 7.3, G-07.

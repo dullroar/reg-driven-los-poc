@@ -2,7 +2,7 @@
 id: d04-scorecard
 spec_ids: ["3.11", "023", "042", "IC-1", "199", "173"]
 kind: gap
-status: open
+status: applied
 ---
 ## What the specification says
 
@@ -33,3 +33,9 @@ The institution decision P-15 gives the parameters. This step built these rules:
 - Add `decision_basis` and `credit_narrative` to the credit decision, with requirement 042.
 - Say that each key factor that the lender relies on has its own `DenialReason` code, with its HMDA code and its sample form words.
 - Give a way to keep a draft text of a person that only one operation can write.
+
+## Resolution
+
+Applied in revision 3, as a working answer of the institution (P-15). Section 3.11, the new attributes and "Scored path". Section 4, `DenialReason`. See `s01-spec-revision-3-code-followups`, items 6 and 7.
+
+The institution has not set a maximum age of a credit report for a score. The specification marks it open. Owner to decide, if the owner wants a limit.
