@@ -59,7 +59,34 @@ The compliance dashboard must show each of the four marks on the first visit: ou
 
 ## Record
 
-(none yet)
+Date of the work: 2026-12-07.
+
+Command: the `gate` command of this step. Result: passed (35 tests of `tests/demo`, 0 parity problems, lint and format clean, 2835 tests in about 18 minutes). After that run, the step added one test (the decision gate of file 17). Then `dev.py test tests/demo` (36 passed), `dev.py lint` and `check_context.py` passed.
+
+What later steps need:
+
+- The portfolio holds 18 applications: files 11 to 18 are new. `data/demo/README.md` has the table of their marks. The tests are in `tests/demo/test_compliance_marks.py`.
+- File 11 runs `jobs.run_daily` on the demonstration date. The job sets the late deadlines to `missed`. It reads each application, also the seed applications.
+- No file of the first ten changed. File `test_portfolio.py` now names the two files that are late on purpose.
+- The missing fact of file 15 is `year_began_farming` (rule AR-14). The override of file 18 is on AR-11.
+- The decision gate refuses the approval of file 17. A test makes the call.
+- The step adds no operation and no table. Thus it has no file in `system_tables.d` or `operation_roles.d`.
+
+States that the product did not give, and the nearest state that the step built:
+
+- File 13 (flood, attention). A designated loan with no insurance gets the mark `in_compliance`: DL-28 has no due date. The notice N-06 went out and no receipt is recorded, but DL-27 also has no due date. No call was refused. The officer asks for an override of AR-16, which waits. This gives `attention`, and the closing gate still blocks.
+- File 17 (lending limit, attention). The outcome `over_limit` gives the mark `in_compliance`, because D-5 has no rule for it. The officer asks for an override of AR-15, which waits. This gives `attention`, and the decision gate still blocks.
+
+Defects found, outside the files of this step (for `k01-walk-findings`):
+
+- DL-27 never gets a due date through the operations. `expected_closing_date` in `src/los/deadlines/conditions.py` reads the payload of an event. No operation puts the date in an event; the operations record it as a fact of the credit request. Thus the flood notice cannot be near or late.
+- A loan over the lending limit, or a flood loan with no insurance, shows `in_compliance` before the gate milestone. A reader can find this wrong. A change needs a decision of the owner about D-5.
+
+Note on file 14: without the appraisal copy, DL-14 was `missed` with the date of the valuation as its due date. The file sends the copy. The step did not check if that due date is correct.
+
+## Resume notes
+
+(none)
 
 ## Resume notes
 
