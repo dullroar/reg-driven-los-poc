@@ -1,6 +1,6 @@
 ---
 id: r01-container-files
-status: pending
+status: done
 depends_on: [v02-sync-and-walk]
 touches:
   - Dockerfile.demo
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/test_container_context.py tests/web/test_healthz.py && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T21:07:15Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 # Put in the demonstration image each file that the product reads at run time
 
