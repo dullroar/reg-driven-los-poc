@@ -9,11 +9,12 @@ touches:
   - src/los/web/routes/home.py
   - tests/test_container_context.py
   - tests/web/test_healthz.py
+  - tests/tools/test_container_files.py
   - plans/role-pilot/records/container-files.md
   - data/reference/system_tables.d/r01-container-files.csv
   - tests/api/operation_roles.d/r01-container-files.csv
 lane: none
-gate: python3 -m pytest -q tests/test_container_context.py tests/web/test_healthz.py && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
+gate: python3 scripts/dev.py test tests/test_container_context.py tests/web/test_healthz.py && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
 claimed_by: ""
@@ -65,6 +66,8 @@ Decisions of this step:
 - `names.resolve` raises `SpecificationFilesMissing` when a file is absent. A page that shows a rule title then fails with a server error. The trace operations still give 404.
 
 ## Resume notes
+
+Orchestrator decision (2026-12-08): the gate now runs the two tests with `python3 scripts/dev.py test`. `tests/tools/test_container_files.py` is in `touches`: in `test_image_copies_no_other_folder`, add `tests/` to the folders that the image may copy, because the product reads it at run time (this step). Change nothing else of that file; it must still refuse each other folder.
 
 Blocked on one file outside `touches` (2026-12-08). The code of this step is complete and committed.
 
