@@ -72,7 +72,17 @@ Sign in as Cora Sorrel (`u-csr`).
 
 ## Record
 
-(none yet)
+Date: 2026-12-08.
+
+Command: the `gate` command of this step. Result: pass. The walk `customer-service-rep` made 17 images.
+
+Decisions and facts that later steps need:
+
+- `plans/role-pilot/records/walk-findings-customer-service-rep.md` holds 10 findings for step `k01-walk-findings`.
+- The job aid has five lines "Known problem:". They are for findings 1 to 5.
+- Task 5 of the walk stops before the defect: no screen records a document. When the screen exists, add the acts and an image.
+- The walk uses A-2027-0012, A-2027-0026, A-2027-0027 and the new application A-2027-0028.
+- The walk selects each recipient by name, because the order of the recipient list changes.
 
 ## Resume notes
 
