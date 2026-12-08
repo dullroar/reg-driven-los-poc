@@ -1,7 +1,7 @@
 ---
 id: v03-container-audit
 status: pending
-depends_on: [v02-sync-and-walk, r01-container-files, r02-screen-text, r03-glossary-and-aids]
+depends_on: [v02-sync-and-walk, r01-container-files, r02-screen-text, r03-glossary-and-aids, r04-glossary-terms]
 touches:
   - plans/role-pilot/records/container-audit.md
 lane: none

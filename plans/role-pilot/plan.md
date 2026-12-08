@@ -97,7 +97,8 @@ The main decisions:
 | `r01-container-files` | Put in the demonstration image each file that the product reads at run time (found by v03) | | v02 | agent |
 | `r02-screen-text` | Repair the screen text and the reports that the new-eyes audit found wrong | | r01 | agent |
 | `r03-glossary-and-aids` | Complete the glossary; make each job aid match the screens | | r02 | agent |
-| `v03-container-audit` | Build and run the container; follow each job aid with new eyes | | v02, r01, r02, r03 | orchestrator |
+| `r04-glossary-terms` | Put the missing terms in the glossary (r03 could not change its source CSV) | | r03 | agent |
+| `v03-container-audit` | Build and run the container; follow each job aid with new eyes | | v02, r01, r02, r03, r04 | orchestrator |
 | `v04-audit` | The owner tries each role and approves | | v03 | owner |
 
 ## Parallelism
