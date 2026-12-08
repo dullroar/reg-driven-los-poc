@@ -129,18 +129,22 @@ def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | N
     return Computed(add_days(start, count, rule.calendar, rt.calendars))
 ```
 
-7. **The engine writes the row (§3.10, DEADLINE).** `sync` reads every rule row and every trigger event of the application. For DL-01 it finds EV-03 and writes one `deadline` row with the status `open`. When EV-05 follows, the same row becomes `met`, and `satisfied_by_event_id` points to EV-05. DL-01 is a dated notice: an EV-05 after the due date makes the row `missed`. A handler with `@on_event("*")` calls `sync` after each event, so no screen and no service calls it by hand. `sync` is idempotent: a second run writes no second row.
+7. **The engine writes the row (§3.10, DEADLINE).** `sync` reads every rule row and every trigger event of the application. For DL-01 it finds EV-03 and writes one `deadline` row with the status `open`. When EV-05 follows, the same row becomes `met`, and `satisfied_by_event_id` points to EV-05. DL-01 is a dated notice: an EV-05 after the due date makes the row `missed`. A handler with `@on_event("*")` calls `sync` after each event, so no screen and no service calls it by hand. `sync` is idempotent: a second run writes no second row. A rule with the trigger `determinations_changed` is different: it has one row for each subject, and the latest event updates that row. DL-01 does not use that trigger.
 
 Source: `src/los/deadlines/engine.py`
 
 ```python
-@implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-R2")
+@implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
 def sync(rt: Runtime, application_id: str) -> None:
     """Bring the deadline rows of an application up to date from its events. It records no event.
 
     For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
     from the time of the trigger event, also for an old event); set an open row to `met` when a stop event
-    follows; set an open row to `not_applicable` when the row no longer applies; open it again when it applies again.
+    follows (consummation ends a `not_before` row, see `stop_events`); set an open row to
+    `not_applicable` when the row no longer applies; open it again when it applies again.
+
+    The trigger `determinations_changed` is different. It says that the state of the application changed, not that
+    a new duty started. Such a rule has one row for each subject. The latest event updates that row.
     """
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
 
@@ -148,8 +152,16 @@ def sync(rt: Runtime, application_id: str) -> None:
     now = rt.clock.now().isoformat()
     with transaction(rt.conn):
         for rule in rules:
-            for trigger in events_of(rt, application_id, rule.trigger):
-                _sync_one(rt, application_id, rule, trigger, now)
+            triggers = events_of(rt, application_id, rule.trigger)
+            if rule.trigger != STATE_TRIGGER:
+                for trigger in triggers:
+                    _sync_one(rt, application_id, rule, trigger, now)
+                continue
+            by_subject: dict[str, list[Event]] = {}
+            for trigger in triggers:
+                by_subject.setdefault(_subject_of(application_id, trigger), []).append(trigger)
+            for found in by_subject.values():
+                _sync_one(rt, application_id, rule, found[-1], now, first=found[0])
 ```
 
 8. **The acceptance test (§11, AT-01).** AT-01 says: Given a "Consumer rural home loan; five TRID elements on file", When "The sixth is received Mon 2027-03-01", Then "DL-01 due Thu 2027-03-04". The test records five elements on Friday 2027-02-26. Then it records the property address on Monday 2027-03-01 through the fact service. That service records the sixth EV-02, and EV-03 follows. CAL-1 counts Tuesday (1), Wednesday (2), Thursday (3).

@@ -52,7 +52,7 @@ SOURCE_CHOICES = [
 
    The form posts each field as text, with the name `v_<attribute>`. The module does not decode a value. The operation in the next step decodes it. So a screen and an API client go through the same checks.
 
-3. **The operation: one way in (F-1).** The screen calls the operation `facts.record`. An API client calls the same operation with `POST /api/v1/entities/{entity}/{entity_id}/facts`. The body must name a `source`. A change must give a `change_reason`. The operation holds no rule. It decodes the text and calls `record_facts` in `src/los/services/facts.py`. That service writes all values of one form in one transaction: when one value is refused, nothing is kept. The service also records the TRID element events (requirement 056) when a value is one of the six elements.
+3. **The operation: one way in (F-1).** The screen calls the operation `facts.record`. An API client calls the same operation with `POST /api/v1/entities/{entity}/{entity_id}/facts`. The body must name a `source`. A change must give a `change_reason`. The operation names the roles that may call it. It refuses some entities and attributes that a dedicated operation sets, for example the result of a valuation (IC-2). Then it decodes the text and calls `record_facts` in `src/los/services/facts.py`. For a change of the amount or the payment of a fee, it also derives the fee flags and the pricing again. That service writes all values of one form in one transaction: when one value is refused, nothing is kept. The service also records the TRID element events (requirement 056) when a value is one of the six elements.
 
 Source: `src/los/operations/facts.py`
 
@@ -62,6 +62,7 @@ Source: `src/los/operations/facts.py`
     "POST",
     "/entities/{entity}/{entity_id}/facts",
     summary="Record facts of one entity row with their source",
+    roles=("loan_officer", "customer_service_rep", "underwriter", "compliance"),
     body={
         "values": "Object",
         "source": "Code",
