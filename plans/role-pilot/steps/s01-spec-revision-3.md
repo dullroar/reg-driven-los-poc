@@ -1,6 +1,6 @@
 ---
 id: s01-spec-revision-3
-status: pending
+status: done
 depends_on: [v01-system-test, g06-reader-documents]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -13,9 +13,9 @@ lane: none
 gate: python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py check && python3 scripts/check_context.py
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-08T18:51:56Z"
+evidence: gate passed 2026-12-08 (driver-verified)
 ---
 
 # Apply the specification issues of this plan to the specification (third revision)
