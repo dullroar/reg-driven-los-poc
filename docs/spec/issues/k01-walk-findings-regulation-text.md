@@ -2,7 +2,7 @@
 id: k01-walk-findings-regulation-text
 spec_ids: [AR-05]
 kind: improvement
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -23,6 +23,4 @@ The owner decides whether the product links each citation to a public source of 
 
 ## Resolution
 
-Deferred: owner to decide. No change.
-
-Question: must the product link each citation to a public source? Options: (a) no, show the citation only; (b) yes, link to an official public source.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (b) chosen: each citation that the product shows links to an official public source (for example the eCFR for a section of the CFR). Applied in section 7.5 and in the `rationale` row of section 3.9. Code follow-up: `s01-spec-revision-3-code-followups`, item 16.

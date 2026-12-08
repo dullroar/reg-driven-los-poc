@@ -2,7 +2,7 @@
 id: e05-hmda-lar-file
 spec_ids: ["080", "105", "106", "108", "109", "112", "115", "120", "G-08"]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -37,6 +37,4 @@ In section E, state that the register keeps each field of the current FIG, or gi
 
 ## Resolution
 
-Deferred: owner to decide, with a compliance officer. Revision 3 added to section 4 the rules for an absent value, the applicant party and the transmittal sheet data. It added no code list, because no verified source is in the repository (OI-09). Code follow-up: `s01-spec-revision-3-code-followups`, item 9.
-
-Question: must the register keep each field of the Filing Instructions Guide? Options: (a) yes, and add the field and code lists after a check against the current guide; (b) no, list the fields that are out of scope; the file then stays not ready to file.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (a) chosen: the register must keep each field of the HMDA Filing Instructions Guide. The field and code lists are added after a check against the current guide; the reference for the check is `plans/role-pilot/reference/hmda-lar-fields.md` (2027 guide). Until the lists are added and checked, the file stays not ready to file. Applied in section 4 (HMDA register file), Part III (answer to OI-09) and the note in "Scope limitations". Code follow-up: `s01-spec-revision-3-code-followups`, item 12 (with item 9).

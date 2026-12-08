@@ -2,7 +2,7 @@
 id: k01-walk-findings-complete-application
 spec_ids: ["059"]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -24,6 +24,4 @@ The owner decides the minimum content of a complete application, or says that th
 
 ## Resolution
 
-Deferred: owner to decide. No change. Section 3.3 already says that an application is complete when the institution has all the information that it regularly obtains and considers. The institution has not listed that information.
-
-Question: what must an application hold before a user can mark it complete? Options: (a) the procedures decide, with no system check; (b) the system requires at least one party and one credit request; (c) the institution gives a checklist that the system checks.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (b) chosen: before a user can mark an application complete, the system requires at least one party and one credit request. The checklist of the institution (option c) stays a later step. Applied in section 3.3 ("Mark an application complete"). Code follow-up: `s01-spec-revision-3-code-followups`, item 11. The mark-complete service (`src/los/services/intake.py`, `mark_complete`) checks only the status now.

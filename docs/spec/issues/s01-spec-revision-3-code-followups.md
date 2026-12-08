@@ -1,6 +1,6 @@
 ---
 id: s01-spec-revision-3-code-followups
-spec_ids: ["DL-30", "AR-18", "G-05", "001", "173"]
+spec_ids: ["DL-30", "AR-18", "G-05", "AR-17", "DL-14", "DL-25", "DT-1", "059", "080", "001", "173"]
 kind: improvement
 status: deferred
 ---
@@ -30,6 +30,19 @@ Follow-ups for code, one item each:
 8. Credit report: add an event type for its receipt (d01-bureau).
 9. HMDA register: keep which party is the applicant, and keep the transmittal sheet data as institution data (e05-hmda-lar-file).
 
+Items 10 to 17 come from the owner decisions of 2026-12-08. Each one is a target of the specification that the code does not meet yet.
+
+10. AR-17 and the notice of action: include each report that the latest decision names and each report of any party with `used_in_decision` true. Use the record and the flags together. The code reads only the named reports when the decision names any (`src/los/rules/ar17_fcra_adverse_action.py`, the function that reads `credit_reports_used`; `src/los/notices/render.py`) (d03-report-use).
+11. Mark an application complete: refuse the mark unless the application has at least one party and one credit request, and say which one is missing. `mark_complete` in `src/los/services/intake.py` checks only the status now (k01-walk-findings-complete-application).
+12. HMDA register file: keep each field of the Filing Instructions Guide. Add the field and code lists after a check against the current guide (`plans/role-pilot/reference/hmda-lar-fields.md`). Until the lists are added and checked, the file stays not ready to file. This extends item 9 (e05-hmda-lar-file).
+13. Override: add an act that refuses a request (roles `approver` and `compliance`, a second user who is not the requester). Keep the user, the time and the reason, and keep the request in the history. A refused request has no effect. `determinations.request_override` and `determinations.approve_override` exist now; no refusal does (k01-walk-findings-override-refusal).
+14. DL-14: add the parameter `valuation_copy_prompt_days` (default 0). A copy delivered after the completion date plus that number of days is `missed`. The code gives `met` to a late delivery now. Show the due date and the reason on the page (k01-walk-findings-late-copy-status).
+15. Rows after a denial or a withdrawal: set DL-25 to `not_applicable`, and DL-30 to `not_applicable` once the adverse action notice under section 615(a) of the FCRA is sent (§ 1022.74(b)). Keep the other rows that 7.2 names as due. A due notice stays on the work list; a `not_applicable` row leaves it. Also stop the open task for AR-18 in that case. A reversed denial reopens the rows (k01-walk-findings-denied-closing-duties).
+16. Citations: link each citation that the product shows (marks, rationales, the trace page) to an official public source, for example the eCFR for a CFR section. The product shows plain text now (k01-walk-findings-regulation-text).
+17. DL-30 and the credit score disclosure: count a score disclosure that goes out at the time of the section 609(g) disclosure and at or before consummation, also before the approval is communicated. Keep the rule of 7.2 for the risk-based pricing notice (d06-score-notices).
+
+No code follow-up is needed for two decisions: the choice of the relied-on valuation already falls under IC-2 (k01-walk-findings-valuation-order-duty), and a record with no retention class already has no disposal date (k01-walk-findings-fca-retention).
+
 ## Resolution
 
-Deferred. These items are for the operator to plan as code steps. No code changes in revision 3.
+Deferred. These items are for the operator to plan as code steps. No code changes in revision 3. Items 10 to 17 were added on 2026-12-08, after the owner decided the ten deferred issues.

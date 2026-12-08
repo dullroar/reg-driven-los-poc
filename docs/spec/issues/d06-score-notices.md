@@ -2,7 +2,7 @@
 id: d06-score-notices
 spec_ids: [AR-18, DL-30, G-05]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -38,6 +38,4 @@ Add N-12 and N-13 to section 8, with the content of sections 1022.73(a) and 1022
 
 ## Resolution
 
-Deferred: owner to decide. Revision 3 added the content of the two notices to section 8, with no new ID, because no code or test carries a marker for N-12 or N-13. It says that each consumer must get a notice (to check against § 1022.75(c)). The plain event stays accepted, as the reading "Act that meets a condition" of section 7.2 says. Code follow-ups: `s01-spec-revision-3-code-followups`, items 2 to 5.
-
-Question: does a credit score disclosure that goes out before the approval is communicated meet DL-30? Section 1022.74(d)(3) permits that time; DL-30 does not count it. Options: (a) keep the present rule, and the lender sends the disclosure again after the approval; (b) give the score disclosure its own timing from section 1022.74(d)(3).
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (b) chosen: the credit score disclosure of § 1022.74(d) has its own timing from § 1022.74(d)(3) **[V]**. For DL-30 it counts when it goes out at the time of the section 609(g) disclosure and at or before consummation, also before the approval is communicated. The risk-based pricing notice keeps the DL-30 rule. Applied in section 7.2 (bullet "Timing of the credit score disclosure" replaces the open question), section 7.3 (G-05 and DL-30) and section 8. Code follow-up: `s01-spec-revision-3-code-followups`, item 17.

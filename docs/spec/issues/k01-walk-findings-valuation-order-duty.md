@@ -2,7 +2,7 @@
 id: k01-walk-findings-valuation-order-duty
 spec_ids: [CD-2]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -23,6 +23,4 @@ Say which acts on a valuation count as the duty to order it.
 
 ## Resolution
 
-Deferred: owner to decide. No change: the product keeps the more restrictive reading.
-
-Question: is the choice of the valuation that a decision relies on part of the duty to order it (CD-2, IC-2)? Options: (a) yes: the user who chooses cannot decide without a compensating control (the product does this); (b) no: only the order and the facts of the valuation count.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (a) chosen: choosing the valuation that a decision relies on is part of the duty to order it (CD-2, IC-2). The user who chooses cannot decide without a compensating control. Applied in section 7.4 (row "Choose the valuation that is relied on") and in CD-2 (section 3.11). No code follow-up: the product already does this (a user who entered a fact of a valuation, also the choice, cannot decide).

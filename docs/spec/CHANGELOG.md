@@ -15,7 +15,7 @@ No ID was added, removed or renumbered. No duty was removed.
 - 5: AR-14 is `not_applicable` for a consumer loan; the reading of report use. (b05-ar14-consumer, d03-report-use)
 - 7.2: one row for a duty that starts from a state. (b02-deadline-rows-once)
 - 7.2: rows at consummation; DL-03 is a dated duty; stop evidence for DL-14b and DL-16. (b03-deadlines-final-status)
-- 7.2: open question on the timing of the credit score disclosure. (d06-score-notices)
+- 7.2: the timing of the credit score disclosure for DL-30 (first as an open question; decided 2026-12-08, see below). (d06-score-notices)
 - 7.3: G-05 adds DL-30 to its list, and DL-33 and DL-34; G-07 asks for YBS flags when AR-14 applies. (b03-deadlines-final-status, b05-ar14-consumer)
 - 7.4: full map of acts and roles; read-only access; the appraiser. (c01-roles, c02-operation-roles)
 - New 7.5: compliance marks and regimes. (e01-regime-status)
@@ -23,7 +23,21 @@ No ID was added, removed or renumbered. No duty was removed.
 - 9: a record with no retention class has no disposal date. (k01-walk-findings-fca-retention)
 - Part III: working answers for OI-10 and OI-11 from decision D-8 of the plan role-pilot.
 
-Open for the owner (deferred): d03-report-use, d06-score-notices, e05-hmda-lar-file and each `k01-walk-findings-*` issue. Follow-ups for code are in `issues/s01-spec-revision-3-code-followups.md`. Revision 3 also notes that some follow-ups of revision 2 are now built: AR-14 for consumer loans, DL-30 at the closing gate, and the record of report use.
+The owner decided the ten deferred issues on 2026-12-08. The decisions are in the specification, marked **[P: owner decision 2026-12-08; counsel to confirm]**. The lines below are these changes:
+
+- 1.2: new parameter `valuation_copy_prompt_days`, default 0. 7.2: "promptly" for the copy of DL-14; a delivery after the completion date plus that number of days is `missed`. (k01-walk-findings-late-copy-status)
+- 3.3: before a user marks an application complete, the system requires at least one party and one credit request. A checklist of the institution is a later step. (k01-walk-findings-complete-application)
+- 3.5: the citation of independence, § 614.4255, is checked against 12 CFR part 614 on 2026-12-08 **[V]**. What the appraiser sees is an institution choice that supports § 614.4250(a)(7); the paragraph does not require it. The certification of `no_target_value_certification` has the text of (a)(7). (c07-appraiser-desk)
+- 3.9: a second user can refuse an override request; the record keeps the user, the time and the reason, and the request stays in the history. 7.4: new row for the refusal. (k01-walk-findings-override-refusal)
+- 3.9 and 7.5: each citation that the product shows links to an official public source. (k01-walk-findings-regulation-text)
+- 3.11 (CD-2) and 7.4: choosing the valuation that a decision relies on is part of the duty to order it. (k01-walk-findings-valuation-order-duty)
+- 4 and Part III (OI-09): the HMDA register must keep each field of the Filing Instructions Guide. The lists are added after a check against the current guide; until then the file is not ready to file. Scope limitations has a note. (e05-hmda-lar-file)
+- 5: AR-17 includes each report that the latest decision names and each report of any party with `used_in_decision` true; the open question is removed. (d03-report-use)
+- 7.2, 7.3 and 8: the credit score disclosure of § 1022.74(d) has its own timing (§ 1022.74(d)(3) **[V]**) for DL-30, also before the approval is communicated. The risk-based pricing notice keeps the rule of DL-30. This replaces the open question. (d06-score-notices)
+- 7.2: after a denial or a withdrawal, DL-25 is `not_applicable` (no closing; § 617.7200 **[V]**), and DL-30 is `not_applicable` after an adverse action notice under section 615(a) of the FCRA (§ 1022.74(b) **[V]**). This does not remove a duty: DL-25 is due no later than loan closing, and no loan closes; § 1022.74(b) requires no risk-based pricing notice once the adverse action notice is given. The duties that stay due are named (copies of valuations, the notice of action, the clocks of the review, the register duties). Due notices show on a work list (owner decision 2026-12-07). (k01-walk-findings-denied-closing-duties)
+- 9: the FCA disclosures are kept with no disposal date until the institution sets a class and a period; the tag changes from **[P: open]** to the owner decision. (k01-walk-findings-fca-retention)
+
+No duty was removed. Follow-ups for code are in `issues/s01-spec-revision-3-code-followups.md` (items 10 to 17 are new). Revision 3 also notes that some follow-ups of revision 2 are now built: AR-14 for consumer loans, DL-30 at the closing gate, and the record of report use.
 
 ## Revision 2 (2026-12-04)
 

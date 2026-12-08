@@ -2,7 +2,7 @@
 id: k01-walk-findings-fca-retention
 spec_ids: [RR-1]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -24,6 +24,4 @@ them.
 
 ## Resolution
 
-Deferred: owner to decide. Revision 3 added the restrictive reading to section 9: the record is kept and has no disposal date.
-
-Question: which retention class and period apply to these disclosures? Options: (a) keep them with no disposal date; (b) the institution sets a period, after a check of the sources.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (a) chosen: keep these disclosures with no disposal date until the institution sets a class and a period. Applied in section 9: the tag of the sentence changes from **[P: open]** to the owner decision. No code follow-up: the product already keeps such a record with no disposal date.

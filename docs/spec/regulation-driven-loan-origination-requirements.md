@@ -63,19 +63,21 @@ Not every requirement applies to every loan. Determining which requirements appl
 **Revision 3 (2026-12-08, after the build for a pilot by job role).** It adds, changes or removes no ID. `CHANGELOG.md` lists each change by issue.
 
 - Section 3.7: new attributes `used_credit_report_id` and `used_credit_score_id`.
-- Section 3.3: new attributes `application_number`, `assigned_officer_user_id` and `assigned_csr_user_id`.
-- Section 3.5: who cannot be the evaluator, when an appraisal or a valuation can be complete, and what an appraiser can see.
+- Section 3.3: new attributes `application_number`, `assigned_officer_user_id` and `assigned_csr_user_id`. What an application must hold before a user marks it complete.
+- Section 3.5: who cannot be the evaluator, when an appraisal or a valuation can be complete, and what an appraiser can see. The citation for independence is checked (§ 614.4255); the rule on what the appraiser sees is an institution choice that supports § 614.4250(a)(7).
 - Section 3.6: how a credit report comes into the system, and the record of the reports that a decision and a pricing used.
+- Section 3.9: a second user can refuse an override request.
 - Sections 3.11 and 4: the scored path, `decision_basis`, `credit_narrative`, `credit_reports_used`, and a `DenialReason` code for each key factor.
-- Section 4: what the HMDA register file does when a value is absent.
-- Section 5: AR-14 is `not_applicable` for a consumer loan.
-- Section 7.2: one row for each duty that starts from a state; the status of rows at consummation; stop evidence for DL-14b and for DL-16 when the loan does not close; the DL-30 timing of the score disclosure is an open question.
+- Section 4: what the HMDA register file does when a value is absent; the register must keep each field of the Filing Instructions Guide.
+- Section 5: AR-14 is `not_applicable` for a consumer loan. AR-17 reads the record of the decision and the flags together.
+- Section 7.2: one row for each duty that starts from a state; the status of rows at consummation; stop evidence for DL-14b and for DL-16 when the loan does not close; the DL-30 timing of the score disclosure; the days that "promptly" permits for DL-14; the status of rows after a denial or a withdrawal.
 - Section 7.3: G-05 adds DL-33 and DL-34. G-07 asks for YBS flags only when AR-14 applies.
-- Section 7.4: the full map of acts and roles, read-only access for an audit, and what an appraiser can read.
-- New section 7.5: compliance marks and regimes.
+- Section 7.4: the full map of acts and roles, read-only access for an audit, and what an appraiser can read. The act that refuses an override. Choosing the relied-on valuation is part of the duty to order it.
+- New section 7.5: compliance marks and regimes. Each citation links to an official public source.
 - Section 8: the content of the risk-based pricing notice and of the credit score disclosure.
-- Section 9: a record with no retention class has no disposal date.
-- Part III: working answers for OI-10 and OI-11.
+- Section 9: a record with no retention class has no disposal date until the institution sets a class and a period.
+- Part III: working answers for OI-09 (HMDA register), OI-10 and OI-11.
+- Section 1.2: new parameter `valuation_copy_prompt_days`.
 
 ## Proven by a reference implementation
 
@@ -605,6 +607,7 @@ These are configuration, not loan data. Each row is effective-dated and versione
 | "Prompt" decision notice (FCA) | Days. Adopted for the proof of concept: 30 CD (OI-03a); counsel to confirm | § 617.7300 **[V]**; value **[P]** |
 | "Reasonable time" notice to a business applicant with revenue over $1 million | Days. Adopted for the proof of concept: 30 CD (OI-03c); counsel to confirm | § 1002.9(a)(3)(ii) **[V]**; value **[P]** |
 | Period to supply missing items after a notice of incompleteness | Days. Adopted for the proof of concept: 30 CD from the date of the notice (OI-03d); counsel to confirm | § 1002.9(c)(2) **[V]**; value **[P]** |
+| "Promptly" for the copy of a valuation (`valuation_copy_prompt_days`, added in revision 3) | Days after the completion date. Default 0. The institution sets the number after a check of the official comments to § 1002.14(a)(1). **[P: owner decision 2026-12-08; counsel to confirm]** | § 1002.14(a)(1) **[V]**; value **[P]** |
 | Federal legal public holidays | Annual list | 5 U.S.C. 6103(a) |
 
 ### 2. Logical data model
@@ -698,6 +701,8 @@ An attribute of type `Id` that is named like the key of its entity (`party_id`, 
 
 The originating institution and the branch of requirement 028 are not specified here. They stay open.
 
+Mark an application complete (added in revision 3). Before a user can mark an application complete, the system requires at least one party and at least one credit request on the application. It refuses the mark when one is missing, and it says which one. **[P: owner decision 2026-12-08; counsel to confirm]** The system does not check any other content of a complete application. The institution decides by its procedures what it regularly obtains and considers. A checklist of that information, which the institution gives and the system checks, is a later step. This specification does not set it yet.
+
 `APPLICATION_PARTY`:
 
 | Attribute | Type | Rule or values | Cl | Req |
@@ -778,7 +783,7 @@ Section H is why this is a table and not a field. The primary purpose (AR-01) is
 | `approaches_used`, `approaches_excluded_reason` | Record, Text | List of codes: income, sales comparison, cost; exclusion must be explained (§ 614.4265(b)) | M | 016 |
 | `evaluator_party_id`, `credential`, `credential_state`, `credential_expiry` | Id, Code, Text, Date | `credential` has the values `state_certified`, `state_licensed`, `qualified_internal`, `none`. `credential_state` is the postal abbreviation of the issuing state | M | 053 |
 | `independence_attestation` | Record | Evaluator had no role in the credit decision or interest in the property | M | 053 |
-| `no_target_value_certification` | Bool | Report certifies it was not based on a requested value (§ 614.4250(a)(7)) | M | 053 |
+| `no_target_value_certification` | Bool | Report certifies that the evaluation was not based on a requested minimum valuation, a specific valuation or the approval of a loan (§ 614.4250(a)(7)) **[V]** | M | 053 |
 | `interior_inspection` | Tri | With date. Required for HPML appraisals | M | 136 |
 | `appraisal_exemption_basis` | Code | Which § 614.4260(c) exemption, with file documentation | M | 046 |
 | `relied_on_for_decision` | Bool | Exactly one value per collateral is flagged for LTV and HMDA | M | 037 |
@@ -789,8 +794,8 @@ Evaluator independence and completion (added in revision 3). **[U: the proof of 
 - A party cannot be the evaluator when it owns the collateral. It also cannot be the evaluator when it has a role other than `evaluator` on an application that holds the collateral. The system checks this at the order and at completion.
 - A valuation of the kind `appraisal` or `valuation`, or with no kind, is complete only with `independence_attestation` true, `no_target_value_certification` true and a `credential` other than `none`. The completion must give the three values. A value from an earlier act does not count.
 - Only the appraiser who is the evaluator of the order completes such a valuation (7.4).
-- The appraiser sees the order, the collateral type, the property address, the legal description, the acres, the dwelling units and the construction method. The appraiser does not see an amount, a price or a term of the credit, or the decision (§ 614.4250(a)(7)). **[P: adopted for the proof of concept; counsel to confirm]**
-- Sources: § 614.4250(a)(7) for the target value and § 614.4260(b) for the credential. The proof of concept cites § 614.4255 for independence. No person has checked that citation against the text. **[U]**
+- The appraiser sees the order, the collateral type, the property address, the legal description, the acres, the dwelling units and the construction method. The appraiser does not see an amount, a price or a term of the credit, or the decision. This is a choice of the institution. It supports the certification of § 614.4250(a)(7). Paragraph (a)(7) does not itself require it. **[P: adopted for the proof of concept; counsel to confirm]**
+- Sources: § 614.4250(a)(7) for the certification that the evaluation was not based on a requested minimum valuation, a specific valuation or the approval of a loan, and § 614.4260(b) for the credential. For independence the proof of concept cites § 614.4255, "Independence requirements". Its paragraphs (c) and (d) require an appraiser with no direct or indirect interest, financial or otherwise, in the loan or the property. **[V: checked 2026-12-08 against 12 CFR part 614]** The rules of this reading are stricter than that text (the evaluator has no other role on an application that holds the collateral; the attestation covers a role in the credit decision). **[U]**
 
 #### 3.6 Financial information and credit reports (017–020, 038–040, 086, 097, 171–173)
 
@@ -908,11 +913,13 @@ Held in a separate, access-restricted store keyed by `application_id` and `party
 | `outcome` | Code | Rule-specific; always includes `indeterminate` when a needed fact is missing | D |
 | `missing_facts[]` | Ref | What is needed to resolve `indeterminate`; raises a task | D |
 | `inputs_snapshot` | Record | The fact versions and parameter versions used | E |
-| `rationale` | Text | Generated, citing the governing paragraph | E |
+| `rationale` | Text | Generated, citing the governing paragraph. The citation links to an official public source (7.5) | E |
 | `evaluated_at` | Timestamp | | E |
-| `override` | Record | Outcome, reason, approver, authority. Requires an approver different from the requester | E |
+| `override` | Record | Outcome, reason, approver, authority. Requires an approver different from the requester. A request can also be refused (see below); a refused request stays in the history | E |
 
 - **DT-1 (D).** `indeterminate` is treated as the most restrictive outcome for gating. A loan cannot close on an unresolved determination.
+
+Refusal of an override (added in revision 3). A second user, who is not the user who asked, can refuse an override request. The record of the refusal keeps the user, the time and the reason. The request stays in the history. A refused request has no effect: the outcome of the rule does not change. A request that nobody approves or refuses has no effect either. **[P: owner decision 2026-12-08; counsel to confirm]**
 
 #### 3.10 Event, deadline, communication, document (021, 029, 056–082)
 
@@ -984,7 +991,7 @@ A decision of the credit review committee (DL-21, N-09) is not a `credit_decisio
 The rows of `underwriting_standard_results[]` and `exceptions[]` come from the caller. The specification names no standard and no threshold. The institution must set them **[P]**; the proof of concept does not compute them. An exception is recorded before the decision, with its reason. A compensating control is recorded with its approver in one act, and the approver is not the recorder (CD-2). The reviewer of the adverse reasons is added by a separate act (G-04).
 
 - **CD-1 (M).** § 614.4150(i) requires documentation, for each loan, of compliance with underwriting standards or of the compensating factors. A decision cannot be recorded with an unmet standard and no exception record. **[V]**
-- **CD-2 (E).** The decider may not be the same user who entered the financial facts or ordered the valuation unless a compensating-control record exists. Supports 200.
+- **CD-2 (E).** The decider may not be the same user who entered the financial facts or ordered the valuation unless a compensating-control record exists. Supports 200. The choice of the valuation that a decision relies on is part of the duty to order it (7.4, IC-2). **[P: owner decision 2026-12-08; counsel to confirm]**
 
 #### 3.12 Flood determination and insurance (151–165)
 
@@ -1153,7 +1160,7 @@ HMDA register file (added in revision 3). **[U]** This specification does not gi
 - The system lists each empty field. A file with such gaps is not ready to file.
 - The register entry must keep which party is the applicant, so that applicant and co-applicant data are not mixed.
 - The transmittal sheet data of the institution and its contact person are institution data (1.1).
-- The full field list and the Regulation C Appendix B codes for ethnicity and race are open (OI-09).
+- The register must keep each field of the HMDA Filing Instructions Guide (FIG) that applies to the institution. **[P: owner decision 2026-12-08; counsel to confirm]** The field list and the code lists, with the Regulation C Appendix B codes for ethnicity and race, are not yet in this specification. They are added after a check against the current guide (OI-09). The reference for that check is `plans/role-pilot/reference/hmda-lar-fields.md`: the 2027 FIG, version 1.0, November 2026 (15 fields for the transmittal sheet and 110 for each entry), read on 2026-12-07 at https://ffiec.cfpb.gov/documentation/fig/2027/overview. Until the lists are added and checked, the file stays not ready to file.
 
 ### 5. Applicability rules
 
@@ -1322,7 +1329,7 @@ Reading (revision 2). The structure records have no unit count or flood zone of 
 
 When adverse action is based in whole or part on a consumer report, the notice must identify the consumer reporting agency, state that the agency did not make the decision, give the right to a free report within 60 days and to dispute, and disclose the credit score used with its key factors, range, date and source (15 U.S.C. 1681m(a)).
 
-Reading of report use (AR-17 and AR-18, revision 2). Section 3.6 puts `used_in_decision` and `used_in_pricing` on the report of a party. It does not tie the use to a decision or a credit request, and it does not say which scores of a report were used. The proof of concept includes each report with the relevant use flag, and AR-17 includes the scores on those reports. It adds no narrower filter, because a filter without a fact could omit required content. The target is to record decision use against the decision and pricing use against the version of the terms, with the report and the scores used for each act. Existing records without that evidence keep the flag reading. Revision 3: the proof of concept has these records (3.6). AR-17 reads the reports that the latest decision names. AR-18 reads the report of the current pricing terms when it is a report of a borrower; if not, it reads the flags. A decision that names no report keeps the flag reading, so an `Unknown` flag gives `indeterminate`. A user says that a report was not used with the flag set to false. One question is open: whether a report with a true flag that the latest decision does not name must also be in the notice. Counsel or the institution must answer it. **[U]**
+Reading of report use (AR-17 and AR-18, revision 2). Section 3.6 puts `used_in_decision` and `used_in_pricing` on the report of a party. It does not tie the use to a decision or a credit request, and it does not say which scores of a report were used. The proof of concept includes each report with the relevant use flag, and AR-17 includes the scores on those reports. It adds no narrower filter, because a filter without a fact could omit required content. The target is to record decision use against the decision and pricing use against the version of the terms, with the report and the scores used for each act. Existing records without that evidence keep the flag reading. Revision 3: the proof of concept has these records (3.6). AR-17 reads each report that the latest decision names and each report of any party with `used_in_decision` true. It uses the record and the flags together. A report with a true flag that the latest decision does not name is thus in the notice of action. **[P: owner decision 2026-12-08; counsel to confirm]** AR-18 reads the report of the current pricing terms when it is a report of a borrower; if not, it reads the flags. A decision that names no report keeps the flag reading, so an `Unknown` flag gives `indeterminate`. A user says that a report was not used with the flag set to false. **[U]**
 
 #### AR-18 Risk-based pricing (076, 174, 175) **[V in part]**
 
@@ -1496,7 +1503,7 @@ Readings that the engine uses (added in revision 1). Where the text left a choic
 
 - **Rule applies when no determination exists.** A deadline row that depends on a rule (for example `AR-04=covered`) applies while the rule has no determination, and while the outcome is `indeterminate` (DT-1). The row becomes `not_applicable` when a determination later says otherwise. One exception: DL-15 has no row until AR-05 has a determination of any outcome, because EV-03 comes before AR-05 can run. An `indeterminate` AR-05 outcome still gives the row.
 - **DL-04 has two rows.** `DL-04` is the revised Loan Estimate due in 3 BD-G (a function). `DL-04 receipt` is a `not_before` row that appears once the event `revised_le_received` is on file. With no `received_at` in its payload, receipt is presumed under CAL-2: 3 BD-P after the event day. DL-06 is also a `not_before` row computed by a function. DL-R2 reads all `not_before` rows.
-- **DL-14 and DL-16.** No consummation date is known when the copy is due. The copy row is due on the completion date. The consummation wait is a separate `not_before` row (`DL-14 waiting`, `DL-16 waiting`): 3 Regulation B business days (the later of BD-G and BD-P) after the copy is delivered.
+- **DL-14 and DL-16.** No consummation date is known when the copy is due. The copy row of DL-14 is due on the completion date plus `valuation_copy_prompt_days` (see "Promptly" below). The copy row of DL-16 is due on the completion date. The consummation wait is a separate `not_before` row (`DL-14 waiting`, `DL-16 waiting`): 3 Regulation B business days (the later of BD-G and BD-P) after the copy is delivered.
 - **Waiver of DL-14 (DL-14a).** A waiver on file sets the open `DL-14 waiting` row to `waived`. The system does not check the 3-day lead of the waiver: a late waiver is a matter for the compliance officer. DL-16 has no waiver. DL-R3 refuses a document of the type `preprinted_waiver_form` as the evidence.
 - **Clock of DL-19 (changed in revision 2).** The clock counts from `received_at`. A send alone does not start it: a mailed notice can arrive days later. An act that proves delivery to the applicant is recorded as a receipt event with its date and `receipt_basis`. There is no fallback to the send day. **[U: the proof of concept uses this reading]**
 - **Stop of DL-08 (revision 2).** The decision (EV-10) does not stop DL-08. A decision can exist with no notice. The send of EV-11 stops DL-08. The later receipt is a separate event.
@@ -1504,8 +1511,20 @@ Readings that the engine uses (added in revision 1). Where the text left a choic
 - **DL-07b (revision 2).** The event `post_consummation_event_info` carries the optional payload date `settlement_event_on`: the date of the settlement event. The time at which the creditor learns of the event is the event date. The two are kept apart. With no `settlement_event_on`, the duty stays open if the information arrived on or after consummation. The system does not use the information date to decide that the settlement event was outside the 30-day window.
 - **DL-03 (revision 2).** The duty applies to a covered application unless a record rules out shopping. An empty fee list, or a fee list that is not complete at EV-03, is not such a record. The record that rules out shopping is a complete list of services, or a decision of the application, and it must exist by the Loan Estimate date. The timing is that of the Loan Estimate (3 BD-G).
 - **Clocks with no stop evidence (revision 2).** DL-07a, DL-07b, DL-11, DL-31 and DL-32 name outcomes (a refund with a corrected disclosure, a statement of reasons, the record on a register, the submission). Revision 3 gives stop evidence to DL-14b and to DL-16 when the loan does not close (see "Rows at consummation" below). The event catalog has no completion event for most of them. The system does not infer completion from an unrelated act. A clock with no defined stop evidence stays open. Each clock needs a completion event and an act that records it, matched to the refund, the valuation, the register row or the filing year. The proof of concept does not build these events. **[U]**
-- **Risk-based pricing notice (DL-30, revision 2).** The notice is due before consummation and not before the approval is communicated. The proof of concept does not treat a credit decision record as proof of communication. The event that proves communication is the send of EV-11 for the approval. A `risk_based_pricing_notice_sent` event is accepted for DL-30 only after that event. With more than one credit request on an application, each request has its own DL-30 row. G-05 checks DL-30 (7.3). **[U]**
-- **Open question on the score disclosure (revision 3).** The timing above is that of § 1022.73(c)(1), for the risk-based pricing notice. The credit score disclosure of § 1022.74(d) has its own timing: at the time of the disclosure of section 609(g) of the FCRA, but at or before consummation (§ 1022.74(d)(3)) **[V]**. That time can be before the approval. The proof of concept keeps the rule above for both: a disclosure sent before the approval is communicated does not count for DL-30. Counsel or the institution must decide if it counts. This rule does not permit a later disclosure than § 1022.74(d)(3) permits.
+- **Risk-based pricing notice (DL-30, revision 2).** The notice is due before consummation and not before the approval is communicated. The proof of concept does not treat a credit decision record as proof of communication. The event that proves communication is the send of EV-11 for the approval. A `risk_based_pricing_notice_sent` event is accepted for DL-30 only after that event. The credit score disclosure has its own timing (see "Timing of the credit score disclosure" below). With more than one credit request on an application, each request has its own DL-30 row. G-05 checks DL-30 (7.3). **[U]**
+- **Timing of the credit score disclosure (DL-30, revision 3).** The timing above is that of § 1022.73(c)(1), for the risk-based pricing notice. The credit score disclosure of § 1022.74(d) has its own timing: it goes out at the time of the disclosure of section 609(g) of the FCRA, and in any event at or before consummation (§ 1022.74(d)(3)) **[V]**. For DL-30, the score disclosure counts when it goes out at that time and at or before consummation. It counts also when it goes out before the approval is communicated. A disclosure later than § 1022.74(d)(3) permits does not count. The risk-based pricing notice keeps the rule above: it does not count before the approval is communicated. **[P: owner decision 2026-12-08; counsel to confirm]**
+- **Promptly, for the copy of a valuation (DL-14, revision 3).** The word "promptly" in § 1002.14(a)(1) has no number of days in the regulation. The institution sets the number as the parameter `valuation_copy_prompt_days` (1.2). The default is 0, so the copy is due on the completion date. The days never move the copy later than 3 business days before consummation or account opening. A delivery after the completion date plus that number of days is `missed`, not `met`. The institution sets the number after a check of the official comments to § 1002.14(a)(1). **[P: owner decision 2026-12-08; counsel to confirm]**
+- **Rows after a denial or a withdrawal (revision 3).** A denial or a withdrawal means that no loan closes. A "before closing" duty that needs a closing is then `not_applicable`. **[P: owner decision 2026-12-08; counsel to confirm]** The rows are:
+    - DL-25, the notice of the right to request an interest-rate review, which is due no later than loan closing (§ 617.7200 **[V]**).
+    - DL-30, when the adverse action notice under section 615(a) of the FCRA has been sent. A lender needs no risk-based pricing notice when it provides that notice (§ 1022.74(b)) **[V]**. Until that notice is sent, the DL-30 row keeps its status.
+
+  The duties that stay due after a denial or a withdrawal keep their rows and their dates. They are the notices and copies that do not need a closing:
+    - The copies of the valuations (DL-14, DL-14b, and DL-16 when it applies), and the notice of the right to receive them (DL-13, DL-15) when it is not yet sent.
+    - After a denial: the notice of action taken, with the adverse action content and the reasons (DL-08, DL-12, DL-18; N-01; G-04), the notices that follow a counteroffer or a request for reasons (DL-10, DL-11) and the clocks of the review of the denial (DL-19 to DL-23).
+    - After a withdrawal: the applicant clocks that EV-12 stops end (6.2). The copies above stay due.
+    - The register duties of the final action (DL-31, DL-32).
+
+  A due notice on a denied or withdrawn application shows on a work list. **[P: owner decision 2026-12-07; counsel to confirm]** A row that is `not_applicable` leaves the work list. This revision does not set the status of the other rows that wait for a closing or for the making of a loan (DL-17, DL-24, DL-26 to DL-29, DL-33, DL-34): they keep their status. If a committee reverses a denial, the application goes back to underwriting and the rules run again; a `not_applicable` row can become `open` again (see "One row for a duty from a state"). **[U]**
 - **Flood notice (DL-27).** Due `flood_notice_lead_days` before `credit_request.expected_closing_date` (3.14). The date is the one in the latest event payload that carries it. With no date the row has no `due_at`. Rows DL-26 to DL-29 read AR-16 for each collateral link; a missing or `indeterminate` determination counts as applies. An application with no collateral link has no such row.
 - **Act that meets a condition.** The condition is met by the event that the condition names (for example `flood_determination_completed` for DL-26). A user with the role of the act records the plain event through the operation `deadlines.record_condition`, and the evidence of the act is a document or note on the event. The system does not check that the act was done. It does not record the waiver of a waiting period (DL-R3). **[U: the proof of concept uses this reading]**
 - **Condition state.** Whether a rule condition is met is read from the rule and its stop events, not from the rows. A later trigger event cannot reopen a met condition.
@@ -1539,7 +1558,7 @@ A gate is a hard stop. Passing it requires each listed item to be `met`, `not_ap
 Readings of the gates (added in revision 2).
 
 - **G-03 for a denial.** A failed condition can be the reason for a denial. If every condition applied to a denial, the system would block the denial and its notice. The conditions that apply to every credit decision, offer or denial, are: the workflow state allows a decision; the approver has authority (IC-1); the duties are separate (IC-2); and, for a denial, the adverse reasons are selected (G-04 then controls the notice). The conditions that apply only to a decision to offer credit are: application complete; AR-10, AR-11 and AR-12 resolved; AR-15 within limit; identity verified; underwriting standards met or exceptions approved (CD-1); valuation meets AR-13 and AR-05. An authorized denial is recorded with no exposure approved. **[U]**
-- **G-05 and DL-30.** The list of G-05 includes DL-30. A DL-30 completion is accepted only after the approval is communicated (7.2).
+- **G-05 and DL-30.** The list of G-05 includes DL-30. A DL-30 completion by a risk-based pricing notice is accepted only after the approval is communicated. A completion by a credit score disclosure follows the timing of § 1022.74(d)(3) (7.2).
 - **G-05, DL-33 and DL-34 (revision 3).** DL-33 is due before the extension of credit and DL-34 before commitment. G-05 checks both. When the state of a listed condition is `open`, G-05 blocks, also when an older row passes.
 - **G-06 and IC-2.** The authorizer and the releaser of one disbursement are always two different users. A compensating control cannot change that (section 10).
 
@@ -1552,6 +1571,7 @@ Section 7.2 says that a user with the role of the act records a condition. The s
 | Plain condition event (DL-17, DL-26, DL-28, DL-34 and the other conditions of G-05) | `loan_officer` | A document reference or a note. The note is required | None |
 | Waiver of a waiting period (DL-R3) | Its own act, not the plain condition path | The statement of the consumer | None |
 | Override of a rule result | `approver`, `compliance` | Reason and authority (3.9) | A second user, not the one who asked |
+| Refuse an override request (revision 3) | `approver`, `compliance` | The user, the time and the reason (3.9) | A second user, not the one who asked |
 | Committee decision | `approver` with delegation | The event `committee_decision_made` | IC-1 |
 | Notice delivery (send, receipt), also of the notice of action | `loan_officer`, `customer_service_rep`, `compliance` | The communication record | None |
 | Compensating control (IC-2): approval | `compliance` | A control record | A second user. It never covers authorize versus release of one disbursement |
@@ -1570,7 +1590,7 @@ Section 7.2 says that a user with the role of the act records a condition. The s
 | Record the answer of the applicant to a counteroffer or a commitment | `loan_officer`, `customer_service_rep` | The record | None |
 | Order a valuation | `loan_officer`, `customer_service_rep` | The order | IC-2: the user who orders does not decide |
 | Complete a valuation | `appraiser` for the kinds `appraisal`, `valuation` and no kind (only the evaluator of the order); `loan_officer`, `customer_service_rep` for the other kinds | 3.5 | None |
-| Choose the valuation that is relied on | `underwriter`, `approver` | The record | None |
+| Choose the valuation that is relied on | `underwriter`, `approver` | The record | IC-2: choosing is part of the duty to order the valuation. The user who chooses does not decide without a compensating control. **[P: owner decision 2026-12-08; counsel to confirm]** |
 | Schedule the credit review committee | `approver`, `compliance` | The event | None |
 | Run determinations, request an override, close a task | Staff | The record | The approval of an override is above |
 | Record executed terms, consummate, book a loan | `closer` | The record | G-05, G-07 |
@@ -1604,6 +1624,8 @@ A regime is a group of rules and deadlines of one regulation. Each application h
 | `not_applicable` | The outcome of each rule of the regime says that the regime does not apply, and no mark above applies |
 
 An `indeterminate` outcome is never `in_compliance` and never `not_applicable` (DT-1). Each mark shows its reasons, with the rule or the deadline and the citation. A person who cannot see color must be able to read the mark.
+
+Each citation that the product shows links to an official public source of the text, for example the eCFR for a section of the Code of Federal Regulations. This holds for the reasons of a mark, for the rationale of a determination (3.9) and for each other place where the product shows a rule, a deadline or a citation. **[P: owner decision 2026-12-08; counsel to confirm]**
 
 | Regime | Rules and deadlines | Regulator |
 |---|---|---|
@@ -1652,7 +1674,7 @@ Each template lists the content the rule requires. Templates are versioned; the 
 Notices for risk-based pricing (added in revision 3). The table above does not list them, and they have no ID yet. The proof of concept calls them N-12 and N-13.
 
 - **Risk-based pricing notice** (AR-18, `notice_required`). Content: § 1022.73(a)(1), which includes the credit score data when a score set the terms. Form: § 1022.73(b); it can be oral, written or electronic. Timing: DL-30. **[V]**
-- **Credit score disclosure** (AR-18, `score_disclosure_exception`). Content: § 1022.74(d)(1)(ii), which includes the information of section 609(g) of the FCRA and the distribution of scores. Form: § 1022.74(d)(2); it is in writing, in a form that the consumer can keep. Timing: § 1022.74(d)(3); see the open question in 7.2. **[V for § 1022.74; U for the text of section 609(g)]**
+- **Credit score disclosure** (AR-18, `score_disclosure_exception`). Content: § 1022.74(d)(1)(ii), which includes the information of section 609(g) of the FCRA and the distribution of scores. Form: § 1022.74(d)(2); it is in writing, in a form that the consumer can keep. Timing: § 1022.74(d)(3); DL-30 counts the disclosure at that time, also before the approval is communicated (7.2). **[V for § 1022.74; U for the text of section 609(g)]**
 - A notice shows the score of the person who receives it. It is not copied to another person (N-R2 does not demand a copy). Each consumer of the transaction must get the notice that applies to that consumer, and DL-30 is met for a credit request only when each one has it. The proof of concept does not build this: it sends one notice for each application. **[U: check § 1022.75(c)]**
 - A report with no score needs the notice of § 1022.74(f). The proof of concept does not build it. **[U]**
 - A distribution of scores that is not real is only for a demonstration, and the notice must say that the bureau is fictional.
@@ -1695,7 +1717,7 @@ Readings that the build uses (added in revision 1). Counsel sets the final perio
 - For appraisal records the longer period applies: the parameter `retention_policy_years_after_payoff` (7 years) and not "life of loan plus 3 years".
 - The loan classes (flood form, flood notice receipt, appraisal exemption, origination snapshot) apply only after EV-16. A record of an application that never became a loan keeps its ECOA class only.
 - The `DOCUMENT` entity has no application attribute. The application of a document is the application of the first event that cites it in `evidence_document_ids`. A document that no event cites has no application and is kept (no disposal date).
-- A record that no class of the table holds, for example a disclosure under 12 CFR part 615, 617 or 626, is kept and has no disposal date. The institution must set its class and period **[P: open]** (revision 3).
+- A record that no class of the table holds, for example a disclosure under 12 CFR part 615, 617 or 626, is kept and has no disposal date until the institution sets a class and a period (revision 3). **[P: owner decision 2026-12-08; counsel to confirm]**
 
 ### 10. Control requirements (198–215)
 
@@ -1844,6 +1866,10 @@ Working answer added in revision 3 (`plans/role-pilot/reference/decisions.md`, D
 - Answer to OI-10: the build for a pilot also leaves out OFAC screening, SAFE Act and NMLS registration, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
 - Answer to OI-11: it builds no CECL data, no Call Report and no loan servicing or general ledger function.
 
+Working answer added on 2026-12-08 (owner decision, `docs/spec/issues/e05-hmda-lar-file.md`; adopted for the proof of concept; counsel to confirm). The question stays open.
+
+- Answer to OI-09, for the HMDA register: the register keeps each field of the Filing Instructions Guide, with its code lists, and compliance checks the lists against the current guide (section 4). Until then the file is not ready to file.
+
 ## Scope limitations
 
 I have deliberately not included state-specific lending laws, institution-specific policies, historical MRAs, funding-bank reporting specifications, or every other potentially applicable federal regime. I also have not exhaustively decomposed the FCA accounts-and-exposures data dictionary or the HMDA Filing Instructions Guide.
@@ -1855,6 +1881,8 @@ I have deliberately not included state-specific lending laws, institution-specif
 | Subledger-to-general-ledger reconciliation, Call Report and capital reporting | 215, 216, 218, 221, 223, 224, 225 | A general ledger feed and a Call Report extract. The feed carries record counts and control totals (IC-5, 213), the loan, balance and exposure attributes of 3.13, the Call Report category and the risk weight |
 | CECL measurement, FATCA classification, HVCRE reclassification, borrower stock accounting | 150, 181, 182, 189, 191, 192, 193, 194, 209 | Loss models and segment ledgers (CECL); an external classification of account holders (FATCA); evidence of substantial completion and cash flow (HVCRE); a stock ledger |
 | HMDA fields other than those of AR-08, and other origination fields | 027, 028, 038, 041, 106, 107, 110, 111, 113, 114, 116, 117, 118, 119, 120, 132 | Credit enhancements, branch and officer, debt-to-income ratio, classifications, the other HMDA fields and the escrow estimate |
+
+Owner decision 2026-12-08: the HMDA register keeps each field of the Filing Instructions Guide (section 4). The HMDA fields of the row above are thus out of scope only for a first release that files no register. A register file is not ready to file until the fields are kept.
 
 For lenders outside the Farm Credit System, an additional regime worth considering is ECOA Section 1071 small-business lending reporting. The CFPB's [May 1, 2026, final rule](https://www.consumerfinance.gov/rules-policy/final-rules/small-business-lending-under-the-equal-credit-opportunity-act-regulation-b-2026/) revised its requirements, excluded Farm Credit System lenders, and extended the initial compliance date to January 1, 2028. See the [CFPB rulemaking page](https://www.consumerfinance.gov/1071-rule/) for updates.
 

@@ -2,7 +2,7 @@
 id: d03-report-use
 spec_ids: [AR-17, AR-18]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -38,6 +38,4 @@ Add to section 3.6 or 3.11: a decision holds the list of the reports and scores 
 
 ## Resolution
 
-Deferred: owner to decide. Revision 3 added the records of use (sections 3.6, 3.7 and 3.11) and the reading of the proof of concept (section 5, AR-17), with this question marked open.
-
-Question: must a report with the flag `used_in_decision` true, that the latest decision does not name, be in the notice of action? Options: (a) no, the record of the decision wins (the code does this); (b) yes, use the record and the flags together, which can add content and is the more restrictive choice; (c) refuse the decision until the user names the report or sets its flag to false.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (b) chosen: the notice of action (AR-17) includes each report that the latest decision names and each report of any party with `used_in_decision` true. The record and the flags are used together. Applied in section 5, AR-17, "Reading of report use" (the open question is removed). The code does option (a) now. Code follow-up: `s01-spec-revision-3-code-followups`, item 10.

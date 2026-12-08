@@ -2,7 +2,7 @@
 id: k01-walk-findings-override-refusal
 spec_ids: [DT-1]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,6 +22,4 @@ Say whether a second user can refuse an override, and what the record of a refus
 
 ## Resolution
 
-Deferred: owner to decide. No change: a request that is not approved has no effect.
-
-Question: can a second user refuse an override request? Options: (a) no; (b) yes, with the user, the time and the reason in the record, and the request stays in the history; (c) a request expires after a period that the institution sets.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (b) chosen: a second user can refuse an override request. The record keeps the user, the time and the reason, and the request stays in the history. A refused request has no effect. Applied in section 3.9 ("Refusal of an override") and section 7.4 (new row). Code follow-up: `s01-spec-revision-3-code-followups`, item 13.

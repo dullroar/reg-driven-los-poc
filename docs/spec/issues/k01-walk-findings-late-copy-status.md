@@ -2,7 +2,7 @@
 id: k01-walk-findings-late-copy-status
 spec_ids: [DL-14]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -27,6 +27,4 @@ that day is `missed`.
 
 ## Resolution
 
-Deferred: owner to decide. No change. Section 7.2 still says that the copy row is due on the completion date, but not which status a later delivery gets. The code gives it `met`. No source in the repository supports that reading, and it is not the more restrictive one.
-
-Question: how many days does "promptly" permit for DL-14? Options: (a) none: a delivery after the completion date is `missed` (the more restrictive choice; the code must then change); (b) the institution sets a number of days as a parameter, after a check of the official comments to § 1002.14(a)(1), and a later delivery is `missed`.
+Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (b) chosen: "promptly" for the valuation copy (DL-14) is a parameter of the institution, `valuation_copy_prompt_days`, with default 0, set after a check of the official comments to § 1002.14(a)(1). A delivery after the completion date plus that number of days is `missed`. Applied in section 1.2 (new parameter) and section 7.2 ("Promptly, for the copy of a valuation"). Code follow-up: `s01-spec-revision-3-code-followups`, item 14 (the code gives `met` to a late delivery now).
