@@ -10,11 +10,11 @@ OFFICER = "u-officer"
 @pytest.mark.operation("valuations.list", "valuations.order")
 def test_list_valuations_after_order(api):
     assert api.get("/collateral/s01-col-1/valuation-list", OFFICER).json() == {"items": []}
-    ordered = api.post("/collateral/s01-col-1/valuations", {"evaluator_party_id": "s01-party-1"}, OFFICER)
+    ordered = api.post("/collateral/s01-col-1/valuations", {"evaluator_party_id": "inst-party-appraiser"}, OFFICER)
     assert ordered.status_code == 200, ordered.text
     items = api.get("/collateral/s01-col-1/valuation-list", OFFICER).json()["items"]
     assert [item["valuation_id"] for item in items] == [ordered.json()["valuation_id"]]
-    assert items[0]["evaluator_party_id"] == "s01-party-1"
+    assert items[0]["evaluator_party_id"] == "inst-party-appraiser"
 
 
 @pytest.mark.operation("valuations.list")

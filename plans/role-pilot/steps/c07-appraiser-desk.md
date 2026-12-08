@@ -69,7 +69,26 @@ Read `plans/role-pilot/reference/findings.md`, rows F-09 and F-10. The list "Eva
 
 ## Record
 
-(none yet)
+2026-12-07, after the orchestrator decision. The gate passed. Each part ran as its own command:
+
+| Command | Result |
+| --- | --- |
+| `python3 scripts/dev.py test tests/api tests/services tests/web` | 1061 passed |
+| `python3 scripts/check_issues.py` | 85 issue files, 0 problems |
+| `python3 scripts/check_api_parity.py` | 0 problems |
+| `python3 test-cases/run.py` | 23 of 23 cases passed |
+| `python3 scripts/dev.py check` | exit code 0, 2741 passed |
+
+This attempt changed the callers of the completion and of the order, and the example of `valuations.complete`. No expected result in `test-cases/` changed.
+
+Decisions that later steps need:
+
+- New operations: `valuations.mine`, `valuations.desk_item` (role `appraiser`) and `valuations.evaluators`. New pages: `/appraiser` and `/appraiser/{valuation_id}`.
+- The list "Evaluator" holds only a party with the party role `evaluator` on an application. The demonstration data has none. Thus a walk (`g03`, `j01`, `j02`, `j04`) first adds the appraisal firm to an application with the role Evaluator.
+- The screens say "Record the value", not "Record the result": the glossary does not permit "result" on a screen.
+- The completion of an `appraisal` or a `valuation` needs the two confirmations and the credential in the same call.
+- A person must verify the citation 12 CFR 614.4255 (see the issue file).
+- `valuations.order` accepts a party ID that no party has. Two tests in `tests/api/test_operation_roles.py` use this (`another-evaluator`). This step did not add a check.
 
 ## Resume notes
 
@@ -111,3 +130,5 @@ Decisions that later steps need:
 ### Orchestrator decision, 2026-12-07 (after attempt 1)
 
 Attempt 2 was stopped by the orchestrator before it did work. The six files of the table above are in `touches` now. Make the changes of the table, as the worker wrote them. The independence checks stay as they are: the callers give the inputs that a real completion needs. In `test-cases/flows.py`, change only the input of `complete the appraisal`, not an expected result. Make the example of `valuations.complete` in `src/los/api/openapi.py` complete. Then run the gate, with `python3 test-cases/run.py` at 23 of 23.
+
+Worker, 2026-12-07 (after the decision): the blocker is resolved. Nothing remains. See "Record".

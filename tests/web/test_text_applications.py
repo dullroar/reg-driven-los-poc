@@ -59,7 +59,7 @@ def act_on_everything(client: TestClient, base: str) -> None:
     """Give the seeded application a determination, a valuation, a pricing, tasks and deadlines."""
     sign_in(client, "u-officer")
     assert client.post(f"{base}/determinations/run").status_code == 303
-    order = {"evaluator_party_id": "s01-party-1"}
+    order = {"evaluator_party_id": "inst-party-appraiser"}
     assert client.post(f"{base}/collateral/s01-col-1/valuations/order", data=order).status_code == 303
     pricing = {"v_note_rate": "6.500", "v_rate_type": "fixed", "v_rate_set_date": "2027-03-01"}
     assert client.post(f"{base}/credit-requests/s01-cr-1/pricing", data=pricing).status_code == 303

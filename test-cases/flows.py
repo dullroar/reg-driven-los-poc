@@ -216,6 +216,8 @@ def build_consumer_home(c: Case, p: dict, channel="in_person") -> dict:
                     "effective_date": rate_set,
                     "report_date": rate_set,
                     "credential": p["appraisal"]["credential"],
+                    "independence_attestation": "true",
+                    "no_target_value_certification": "true",
                 }
             },
             APPRAISER,
