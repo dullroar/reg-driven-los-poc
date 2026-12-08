@@ -194,10 +194,11 @@ def test_the_loader_reports_a_bad_role_method_or_header(tmp_path):
     assert "unknown roles ['boss']" in problems[0]
 
 
-def test_the_examiner_can_call_no_post_operation(api):
-    for name, op in operations("POST").items():
-        assert EX not in op.roles, name
-        assert not op.read_only_allowed, name
+def test_the_examiner_can_call_only_the_feedback_post_operation(api):
+    # The one exception of decision D-1: the examiner records feedback about a page. It is not data of a loan.
+    posts = operations("POST")
+    assert [name for name, op in posts.items() if EX in op.roles] == ["feedback.record"]
+    assert [name for name, op in posts.items() if op.read_only_allowed] == ["feedback.record"]
     refused = api.post("/loans/none/book", {}, "u-exam")
     assert (refused.status_code, refused.json()["error"]["code"]) == (403, "role")
 

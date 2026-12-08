@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Feedback{% endblock %}
+{% block content %}
+<h1>Feedback</h1>
+{% if items %}
+<p><a href="/feedback/download">Download as a CSV file</a></p>
+<table>
+  <thead>
+    <tr><th>Time of the computer</th><th>User</th><th>Kind</th><th>Page</th>{% for label in ("What the person did", "What the person expected", "What the product did") %}<th>{{ label }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td>{{ item.recorded_at | datetime }}</td>
+      <td>{{ item.user_name | or_not_recorded }} ({{ item.role_labels | join(", ") }})</td>
+      <td>{{ kinds[item.kind] }}</td>
+      <td><a href="{{ item.link }}">Open the page</a>{% if item.application_number %}<br>{{ item.application_number }}{% endif %}</td>
+      {# A text of a tester shows as the tester wrote it. #}
+      {% for name in texts %}<td data-raw>{{ item[name] or "Not recorded" }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>There is no feedback yet.</p>
+{% endif %}
+{% endblock %}

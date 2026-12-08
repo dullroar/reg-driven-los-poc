@@ -48,6 +48,12 @@
   {% endif %}
   {% block content %}{% endblock %}
 </main>
-<footer class="site-footer">Proof of concept. Not legal advice. Demonstration data only.</footer>
+<footer class="site-footer">Proof of concept. Not legal advice. Demonstration data only.
+  {% if request.url.path != "/feedback" %}
+  {# After a refused POST, the page of the person is the page that sent the form. #}
+  {% set here = request.url.path ~ ("?" ~ request.url.query if request.url.query else "") if request.method == "GET" else request.headers.get("referer", "/") %}
+  <a href="/feedback?from={{ here | urlencode | replace('/', '%2F') }}">Give feedback</a>
+  {% endif %}
+</footer>
 </body>
 </html>

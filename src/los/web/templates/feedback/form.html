@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Give feedback{% endblock %}
+{% block content %}
+<h1>Give feedback</h1>
+{% if signed_in %}
+<p>Tell us what is wrong or not clear on the page that you came from.</p>
+<p><strong>Do not type the personal data of a real person.</strong></p>
+<form method="post" action="/feedback">
+  <input type="hidden" name="page" value="{{ values.page }}">
+  <p>
+    <label for="kind">Kind of feedback</label><br>
+    <select id="kind" name="kind" required>
+      <option value="">Select a kind</option>
+      {% for code, label in kinds.items() %}<option value="{{ code }}"{% if values.kind == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </p>
+  <p>Write in one box or more.</p>
+  {% for name, label in texts.items() %}
+  <p>
+    <label for="{{ name }}">{{ label }}</label><br>
+    <textarea id="{{ name }}" name="{{ name }}" rows="3" cols="60" maxlength="4000">{{ values[name] }}</textarea>
+  </p>
+  {% endfor %}
+  <p><button type="submit">Send feedback</button> <a href="{{ values.page }}">Go back with no feedback</a></p>
+</form>
+{% else %}
+<p>Choose a job role first. Then open the page again and click <strong>Give feedback</strong>.</p>
+<p><a href="/start">Go to the start page</a></p>
+{% endif %}
+{% endblock %}
