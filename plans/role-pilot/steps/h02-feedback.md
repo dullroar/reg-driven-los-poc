@@ -61,9 +61,20 @@ This step is useful and not necessary (decision D-8).
 
 ## Record
 
-(none yet)
+2026-12-07, attempt 2. The gate passes.
+
+Command: `python3 scripts/dev.py test tests/api tests/web tests/db && python3 scripts/check_api_parity.py && python3 scripts/dev.py check`
+
+Result: exit code 0. The tests of `tests/api`, `tests/web` and `tests/db`: 1021 pass. `check_api_parity`: 0 problems. `check`: lint passes and 2848 tests pass.
+
+Decisions that later steps need:
+
+- `feedback.record` is the one `POST` operation that the examiner may call (decision D-1). `tests/api/test_roles.py` fails if a second operation gets the exception.
+- The other decisions are under "Resume notes", "Facts that later steps need".
 
 ## Resume notes
+
+Closed on 2026-12-07 by attempt 2. No work remains. The notes below are the history of attempt 1.
 
 2026-12-07. The work of the step is complete and committed. The gate does not pass, because one file that must change is not in `touches`.
 

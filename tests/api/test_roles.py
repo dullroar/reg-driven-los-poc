@@ -42,7 +42,8 @@ def test_users_give_the_role_labels_and_the_party(api):
 
 
 def test_the_examiner_is_refused_on_each_post_operation(api):
-    posts = [op for op in all_operations() if op.method == "POST"]
+    # The one exception records feedback about a page. `tests/api/test_feedback.py` proves it.
+    posts = [op for op in all_operations() if op.method == "POST" and op.name != "feedback.record"]
     assert posts
     for op in posts:
         response = api.post(_url(op.path), {}, user=EXAMINER)
@@ -61,8 +62,8 @@ def test_the_examiner_is_not_refused_for_that_reason_on_a_get_operation(api):
 
 
 def test_a_post_operation_can_allow_a_read_only_role(api, monkeypatch):
-    """No operation has the mark in this step. The mark is for the feedback operation of a later step."""
-    assert not [op.name for op in all_operations() if op.read_only_allowed]
+    """Only the feedback operation has the mark."""
+    assert [op.name for op in all_operations() if op.read_only_allowed] == ["feedback.record"]
     monkeypatch.setattr(REGISTRY["clock.set"], "read_only_allowed", True)
     error = api.post("/clock", {"clear": True}, user=EXAMINER).json()["error"]
     assert error["code"] == "role"
