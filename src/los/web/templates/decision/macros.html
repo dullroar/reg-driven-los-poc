@@ -23,6 +23,30 @@
 {% else %}<p><span class="badge badge-ok">ok</span> {{ empty }}</p>{% endif %}
 {% endmacro %}
 
+{# The terms of each credit request. `prefix` keeps each ID of the page one time. The names do not change. #}
+{% macro terms_fields(legend, posted, prefix="") %}
+<fieldset>
+  <legend>{{ legend }}</legend>
+  {% for cr in app.credit_requests %}
+  <div class="terms-block">
+    <strong>{{ ("credit_request:" ~ cr.credit_request_id) | name }}</strong>
+    {% for field, label in term_fields %}
+    {% set key = cr.credit_request_id ~ "__" ~ field %}
+    <label for="{{ prefix }}{{ key }}">{{ label }}</label>
+    {% if field in term_choices %}
+    <select id="{{ prefix }}{{ key }}" name="{{ key }}">
+      <option value="">Value of the application</option>
+      {% for code, text in term_choices[field] %}<option value="{{ code }}" {{ "selected" if posted.get(key) == code }}>{{ text }}</option>{% endfor %}
+    </select>
+    {% else %}
+    <input type="{{ 'date' if field.endswith('_date') else 'text' }}" id="{{ prefix }}{{ key }}" name="{{ key }}" value="{{ posted.get(key, '') }}">
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endfor %}
+</fieldset>
+{% endmacro %}
+
 {% macro reason_selects(options, posted) %}
 {% for rank in ranks %}
 <label for="reason_{{ rank }}">Reason {{ rank }}</label>

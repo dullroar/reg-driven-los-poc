@@ -61,6 +61,8 @@ BEFORE_DECISION = ("inquiry", "received", "incomplete", "complete", "underwritin
 # The acts of the page. The page names the roles of an act that it does not show.
 ACTS = (
     "underwriting.get",
+    "underwriting.scorecard",
+    "underwriting.record_narrative",
     "underwriting.add_exception",
     "decisions.record",
     "decisions.approve_compensating_control",
@@ -79,7 +81,16 @@ WORDING = (
     ("a gate blocks this act", "A gate does not permit this act"),
     ("against the file", "against the application"),
     ("recent requests for", "recent inquiries about"),
+    ("'not_scored'", '"Not scored"'),
 )
+# The recommendation of the scorecard in words, and the decision that a scored act records for it.
+RECOMMENDATIONS = {
+    "approve": "Approve",
+    "refer": "Send to a Credit Analyst",
+    "decline": "Decline",
+    "not_scored": "Not scored",
+}
+SCORED_DECISIONS = {"approve": "approve", "decline": "deny"}
 DECISION_STATES = ("underwriting", "counter_offered", "denied", "under_review", "approved")
 
 
@@ -178,8 +189,48 @@ def _clean_error(request: Request, error: dict | None, known: dict[str, str]) ->
     return {
         **error,
         "message": _sentence(request, error["message"], known),
+        "fields": {key: _sentence(request, text, known) for key, text in (error.get("fields") or {}).items()},
         "blockers": [{**b, "text": _sentence(request, b["text"], known)} for b in error.get("blockers") or []],
     }
+
+
+def _lowest_score(request: Request, scores: list[dict]) -> dict | None:
+    """The lowest score of the borrowers with its range, or `None` when a borrower has no score."""
+    if not scores or any(item["score"] is None for item in scores):
+        return None
+    lowest = min(scores, key=lambda item: item["score"])
+    reports = _items(operate(request, "credit_reports.list", path={"party_id": lowest["party_id"]}))
+    found = next(
+        (
+            score
+            for report in reports
+            if report["credit_report_id"] == lowest["credit_report_id"]
+            for score in report["scores"]
+            if score["score"] == lowest["score"]
+        ),
+        {},
+    )
+    return {**lowest, "range_low": found.get("range_low"), "range_high": found.get("range_high")}
+
+
+def _scorecards(request: Request, overview: dict, known: dict[str, str]) -> list[dict]:
+    """The scorecard of each credit request. A role that cannot read it gets an empty list."""
+    cards = []
+    for credit_request in overview["credit_requests"]:
+        path = {"credit_request_id": credit_request["credit_request_id"]}
+        outcome = operate(request, "underwriting.scorecard", path=path)
+        if not outcome.ok:
+            continue
+        card = outcome.data
+        cards.append(
+            {
+                **card,
+                "words": RECOMMENDATIONS.get(card["recommendation"]) or words(card["recommendation"]),
+                "reason": _sentence(request, card["reason"], known),
+                "lowest": _lowest_score(request, card["scores"]),
+            }
+        )
+    return cards
 
 
 def _decision_page(
@@ -203,6 +254,13 @@ def _decision_page(
     if decision:
         notice_blockers = _blockers(request, application_id, "G-04", known, decision_id=decision["decision_id"])
     before_decision = status in BEFORE_DECISION
+    scorecards = _scorecards(request, overview.data, known)
+    # The scorecard reads the total of the application. Thus each credit request has the same recommendation.
+    recommendation = scorecards[0]["recommendation"] if scorecards else None
+    # After the decision, the narrative is the copy that the decision keeps. All roles of the page can read it.
+    narrative_source = underwriting.data if underwriting.ok else None
+    if decision and not before_decision:
+        narrative_source = decision
     reasons = [(code, _glossary(label)) for code, label in _codes(request, "DenialReason")]
     application = operate(request, "names.resolve", query={"refs": f"application:{application_id}"})
     return render(
@@ -218,6 +276,10 @@ def _decision_page(
         gate_blockers=_blockers(request, application_id, "G-03", known) if before_decision else [],
         underwriting=underwriting.data if underwriting.ok else None,
         decision=decision,
+        scorecards=scorecards,
+        scored_decision=SCORED_DECISIONS.get(recommendation),
+        narrative_readable=narrative_source is not None,
+        narrative=(narrative_source or {}).get("credit_narrative"),
         authority=_authority(request, decision["authority_basis"]) if decision else "",
         reason_options=reasons,
         reason_labels=dict(reasons),
@@ -314,6 +376,30 @@ def _terms_of(request: Request, application_id: str, posted: dict[str, str]) -> 
         if given:
             result[request_id] = given
     return result
+
+
+@router.post("/applications/{application_id}/decision/scored")
+async def record_scored_decision(request: Request, application_id: str, _user: RoleDep):
+    """Decide as the scorecard recommends. The operation refuses a decision that the scorecard does not support."""
+    posted = _posted(await request.form())
+    body: dict[str, Any] = {
+        "decision": posted.get("decision", ""),
+        "risk_rating": _int(posted.get("risk_rating")),
+        "decision_basis": "scored",
+    }
+    terms = _terms_of(request, application_id, posted)
+    if terms:
+        body["approved_terms"] = terms
+    outcome = operate(request, "decisions.record", path={"application_id": application_id}, body=body)
+    return _done(request, application_id, outcome, "The scored decision was recorded.", posted)
+
+
+@router.post("/applications/{application_id}/underwriting/narrative")
+async def record_narrative(request: Request, application_id: str, _user: RoleDep):
+    posted = _posted(await request.form())
+    body = {"credit_narrative": posted.get("credit_narrative", "")}
+    outcome = operate(request, "underwriting.record_narrative", path={"application_id": application_id}, body=body)
+    return _done(request, application_id, outcome, "The credit narrative was saved.", posted)
 
 
 @router.post("/applications/{application_id}/underwriting/exceptions")
