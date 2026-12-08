@@ -109,7 +109,7 @@ def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_ty
         blockers.append(
             Blocker(
                 "G01_NO_LOAN_ESTIMATE_RECEIPT",
-                f"No fee of the type {fee_type.replace('_', ' ')} is allowed before the consumer receives "
+                f"A fee of the type {fee_type.replace('_', ' ')} is not allowed before the consumer receives "
                 "the Loan Estimate (EV-05).",
                 "G-01",
             )
@@ -122,7 +122,8 @@ def fee_gate(rt: Runtime, application_id: str, *, credit_request_id: str, fee_ty
         blockers.append(
             Blocker(
                 "G01_NO_INTENT_TO_PROCEED",
-                f"A '{fee_type}' fee needs intent to proceed (EV-06) after the consumer receives the Loan Estimate.",
+                f"A fee of the type {fee_type.replace('_', ' ')} needs intent to proceed (EV-06) after the consumer "
+                "receives the Loan Estimate.",
                 "G-01",
             )
         )
