@@ -1,108 +1,128 @@
-# Demonstration script: 20 minutes
+# Demonstration tour: 20 minutes
 
-This script shows the product with the demonstration scenarios. Each stop says who signs in, which page to open, what to click and what to point at. The total time is about 20 minutes.
+This tour shows the main idea on the demonstration portfolio. Each stop says who you are, where to go and what to point at. The detail of the work of each role is in the [job aids](./job-aids/README.md).
 
-Each stop was followed with the test client or the command line against a database loaded from the seed files. The data is fictional. Nothing here is legal advice.
+All data is fictional. Nothing here is legal advice.
 
 ## Before you start
 
-1. Load the database and start the server. See the quick start in `README.md`. Use a new database: `uv run los load --reset`.
-2. Open `http://127.0.0.1:8000/sign-in`.
-3. Set the demonstration clock. Sign in as **Adrian Aldridge** (`u-admin`, administrator). Open **Administration**. In the clock form, choose the action "set", the date `2027-03-03` and the time `09:00`. Then sign out. The page header now shows `demonstration date: 2027-03-03`.
+Start a new demonstration. Use one of these two ways:
 
-The scenarios are in `data/seed/`. Each one has a file `expected.csv` that lists the outcome that each rule must give. The demonstration uses these scenarios:
+- With Docker, see [run-with-docker.md](./run-with-docker.md). A reset gives new data.
+- With one command, run `uv run los demo --reset` in the root of the repository.
 
-| Scenario | Application | What it shows |
-| --- | --- | --- |
-| `s10-hpml-purchase` | `s10-app-1` | A consumer rural home loan with a higher-priced mortgage loan (HPML) outcome. |
-| `s01-rural-home` | `s01-app-1` | The same kind of loan before any act. Gates stop the first acts. |
-| `s05-lending-limit-group` | `s05-app` | An agricultural loan that is over the lending limit. |
-| `s07-denied-review` | `s07-app` | A denied application. |
+Then open <http://127.0.0.1:8000/start>. The page header shows the demonstration date 2027-03-03. You do not set the clock.
 
-## Stop 1: the list (1 minute)
+The start page has one tile for each of six job roles, and buttons for the other users. To change the user, click **Sign out** and click another button.
 
-**Sign in as** Olivia Oakridge (`u-officer`, loan officer).
+The demonstration has applications in several stages, from an inquiry to a booked loan. These applications are in the tour:
 
-**Open** Applications.
+| Application | What it shows |
+| --- | --- |
+| A-2027-0014 | A booked home loan with its records. |
+| A-2027-0016 | A home loan that is out of compliance: the Loan Estimate was late. |
+| A-2027-0017 | A loan in closing preparation, with open conditions before closing. |
+| A-2027-0018 | A denied application. |
+| A-2027-0024 | A farm company whose loan is over the lending limit. |
+| A-2027-0026 | A home loan with no Loan Estimate yet. |
 
-**Point at** the ten applications. All are in the state `inquiry`, except `s07-app`, which is `denied`. The "Next deadline" column is empty: no rule has run yet.
+## Stop 1: the work of one person (2 minutes)
 
-## Stop 2: the rules run (4 minutes)
+**Start as** Olivia Oakridge (Loan Officer).
 
-**Open** `s10-app-1`, then the page Determinations. Click the button "Run the rules again".
+**Point at** the table **My open applications**: the compliance mark, the next legal deadline and the open tasks. A-2027-0016 shows "Out of compliance".
+
+Job aid: [Loan Officer](./job-aids/Job%20Aid-Loan%20Officer.md).
+
+## Stop 2: the compliance dashboard (3 minutes)
+
+**Start as** Colette Compton (Compliance Specialist). **Click** **Compliance dashboard**.
 
 **Point at**
 
-- The list of rules AR-01 to AR-19, each with an outcome. For `s10-app-1`: AR-01 is `consumer`, AR-03 is `covered`, AR-05 is `hpml`, AR-14 is `indeterminate`.
-- That `indeterminate` is a value. A fact is missing, so the rule does not guess. A gate treats `indeterminate` as the most restrictive outcome (DT-1).
-- The rules ran in dependency order: AR-03 before AR-04 and AR-05.
+- One row for each application and one mark for each regime.
+- A mark is a shape, a colour and a text.
+- The part **Reasons**: each red or yellow mark names its rule or deadline and its citation.
 
-**Click** the determination of AR-05. **Point at** the facts and the parameters that the rule read, with their sources. This is the record of why the rule gave this answer. No threshold is in the code: the spread limits are parameters.
+**Open** A-2027-0016, then **Compliance file**. This page puts the determinations, the deadlines, the sent notices and the decision of one application together. An examiner can print it.
 
-**Open** `/lineage/6` (the lineage page takes the number of the determination: it is in the address of the determination page). **Point at** the way back from the determination to the facts, their sources and their documents.
+Job aid: [Compliance Specialist](./job-aids/Job%20Aid-Compliance%20Specialist.md).
 
-## Stop 3: why is this field here (2 minutes)
+## Stop 3: from an outcome to the regulation (4 minutes)
 
-**Open** the credit request `s10-cr-1` (the link on the application page).
+**Start as** Ezra Elmwood (Examiner). **Open** A-2027-0014.
 
-**Click** "why" beside an attribute. **Point at** the obligation class, the requirement IDs and the text of the specification. Then open the page Specification, and the trace page of `AR-05` (`/trace/AR-05`). **Point at** the code file and the tests that carry out the ID.
+1. Click **AR-05** in the table of determinations.
+2. Point at the outcome, the reason, the citation, the facts and the parameters.
+3. Click **Lineage**.
+4. Point at the source of each fact.
+5. Click **AR-05** in the first heading.
+6. Point at the rule text, the code and the tests.
 
-This is the main idea of the project: a sentence of a regulation, a requirement, an attribute, a rule, a test and a screen, all linked.
+This is the main idea of the project. A sentence of a regulation, a requirement, a fact, a rule, a test and a screen are linked. No threshold is in the code: it is a parameter.
 
-## Stop 4: deadlines and the first gate (3 minutes)
+**Point at** the sentence "This application has a final status." The Examiner reads and changes no data.
 
-**Go back** to the application page of `s10-app-1`. **Point at** the panels "Legal deadlines", "Internal warnings (not legal deadlines)", "Earliest consummation date" and "Conditions before closing". A legal deadline is a class M obligation. An internal warning is never shown as the legal deadline.
+Job aid: [Examiner](./job-aids/Job%20Aid-Examiner.md).
 
-**Open** `s01-app-1`. Open its page Fees. Fill the form with a fee of type `appraisal` for 500.00 on the credit request `s01-cr-1`, then click "Charge the fee".
+## Stop 4: a gate stops a wrong act (3 minutes)
 
-**Point at** the answer. The act is blocked and the screen lists each blocker with its specification ID. Without the rules run, the blocker is `AR-04` (the determination is not on file). Run the rules, then try again. Now two blockers of gate G-01 remain: the consumer has not received the Loan Estimate (EV-05), and has not said that they intend to proceed (EV-06). A fee before these events is not allowed on a TRID loan.
+**Start as** Olivia Oakridge. **Open** A-2027-0026, then **Fees**. Charge an appraisal fee of 500.
+
+**Point at** the message "A gate stops this act." The consumer did not receive the Loan Estimate, and did not give an intent to proceed. The page names the rule G-01.
 
 ## Stop 5: the closing gate (2 minutes)
 
-**Sign in as** Corin Cedar (`u-closer`, closer).
+**Start as** Corin Cedar (Closer). **Open** A-2027-0017, then **Closing**.
 
-**Open** `s01-app-1`, then the page Closing.
+**Point at** each open condition, with its rule and citation:
 
-**Point at** the blockers of gate G-05. There are 14 for this scenario: the earliest consummation date (DL-02), the Closing Disclosure receipt (DL-05), each pre-closing condition (DL-13 to DL-17 and DL-24 to DL-29), and the missing approved terms. Each blocker has its ID. A gate never raises an exception for a business reason. It gives a list.
+- the notice of the right to ask for an interest-rate review;
+- the flood notice and the flood insurance;
+- the Closing Disclosure waiting period.
+
+The executed terms are also missing.
+
+Job aid: [Other roles](./job-aids/Job%20Aid-Other%20Roles.md).
 
 ## Stop 6: over the lending limit (1 minute)
 
-**Sign in as** Olivia Oakridge again. **Open** `s05-app`, then Determinations, and run the rules.
+**Start as** Olivia Oakridge. **Open** A-2027-0024.
 
-**Point at** AR-15: `over_limit`. The loan, with the loans of related borrowers that the rule attributes to it, is over the limit that the institution parameters give. Also AR-03 is `exempt_business_or_agricultural_purpose`: the loan is for an agricultural purpose, so Regulation Z does not cover it. AR-09 is `required`: the Farm Credit effective interest rate disclosure applies instead.
+**Point at** the determinations. AR-15 says that the loan is over the limit. AR-03 says that Regulation Z does not apply, because the purpose is agricultural.
 
-## Stop 7: a denial (3 minutes)
+## Stop 7: a denial (2 minutes)
 
-**Sign in as** Avery Ashford (`u-appr1`, approver).
+**Start as** Ezra Elmwood. **Open** A-2027-0018, then **Compliance file**.
 
-**Open** `s07-app`, then the page Decision. **Point at** the decision `deny` with no ranked reasons.
+**Point at** the part **Credit decision**: the specific reasons, and the user who confirmed them. Point at the sent notice of action in the part for Regulation B.
 
-**Click** "Send the notice of action" (N-01), with the method `us_mail`. The methods are `in_person`, `us_mail`, `courier`, `electronic` and `oral`. **Point at** the blockers of gate G-04: the decision has no ranked reasons, no reviewer confirmed the reasons against the file, and the determination AR-17 is not on file. The product does not send an adverse action notice that lacks its reasons.
+Job aid: [Credit Analyst](./job-aids/Job%20Aid-Credit%20Analyst.md).
 
-## Stop 8: restricted data (2 minutes)
+## Stop 8: restricted data (1 minute)
 
-**Sign in as** Olivia Oakridge. **Open** `s10-app-1`, then the page Monitoring information. **Click** the party `s10-party-1`.
+**Start as** Ezra Elmwood. **Click** **Compliance**. In the table **Monitoring information**, find A-2027-0014 and click **Access log**.
 
-**Point at** the refusal. A loan officer may not read monitoring information (MI-2). Now sign in as Colette Compton (`u-comp`, compliance). **Open** Monitoring information, then Access log. **Point at** the entry: the time, the user, the role, the party, `no`, and the reason "the role 'compliance' is required". The refused attempt was logged.
-
-The same happens through the API. See `docs/api.md`.
+**Point at** each entry: the time, the user, the role and the action. Go back to the monitoring information. The Examiner sees the names of the parties and no value (MI-2).
 
 ## Stop 9: the same through the API (1 minute)
 
-In a terminal, run one operation with no server:
+The screens use the same operations as the API. Open <http://127.0.0.1:8000/api/docs> to read each operation.
+
+If you did not use Docker, you can also run one operation in a terminal, with no server:
 
 ```bash
-uv run los api call gates.check --user u-officer --path application_id=s01-app-1 --path gate_id=G-05
+uv run los api call gates.check --db var/demo.sqlite3 --user u-officer --path application_id=s01-app-1 --path gate_id=G-05
 ```
 
-**Point at** the JSON: the same blockers that the Closing page showed. The screens use the same operations as the API. `docs/api.md` explains this.
+**Point at** the JSON: a list of reasons, each with its specification ID.
 
 ## Close (1 minute)
 
-Open the page Specification and then Decisions. **Say** that the institution answers to the questions that the specification leaves open are working assumptions, and that they are marked. **Say** that no lawyer reviewed the specification or the code. Point to `docs/extending.md` for what a team replaces to build a real system.
+**Say** that the institution answers are working assumptions. **Say** that no lawyer reviewed the specification or the code. Show [what-this-proves.md](./what-this-proves.md): what the product proves and what it does not.
 
 ## If you want to run more
 
-- Run the walkthrough pages in `docs/walkthrough/README.md`.
-- Set the clock to `2027-05-05` and open `s07-app`. The scenario file `data/seed/s07-denied-review/README.md` lists the events that the review path needs.
-- Run the daily job from the Administration page after you move the clock: missed deadlines, warnings, cure periods and escalations.
+- Follow a [job aid](./job-aids/README.md) for one role, from the start to the end.
+- Read the [walkthrough](./walkthrough/README.md).
+- Move the clock and run the daily job. The job aid for the other roles shows how.

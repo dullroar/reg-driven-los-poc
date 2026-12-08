@@ -68,4 +68,36 @@ Read `plans/role-pilot/reference/findings.md`, row F-21. The reader documents de
 
 ## Resume notes
 
-(none)
+Date: 2026-12-08. The work of this step is complete. The gate does not pass, for a cause outside `touches`.
+
+### The failed check
+
+`python3 scripts/check_docs.py walkthrough` gives 5 problems. This step changed no file that the check reads.
+Earlier steps changed the code, and the excerpts in the walkthrough did not change with it.
+
+| Page | The excerpt that is not exact | Source file |
+| --- | --- | --- |
+| `docs/walkthrough/01-fact-pattern.md`, line 57 | code block | `src/los/operations/facts.py` |
+| `docs/walkthrough/02-one-rule-ar03.md`, line 154 | code block | `src/los/web/routes/compliance.py` |
+| `docs/walkthrough/03-a-deadline-dl01.md`, line 134 | code block | `src/los/deadlines/engine.py` |
+| `docs/walkthrough/04-a-gate-g05.md`, line 64 | code block | `src/los/workflow/gates/g05_g07.py` |
+| `docs/walkthrough/05-a-notice-n01.md`, line 49 | code block | `src/los/notices/render.py` |
+
+### The necessary decision
+
+The orchestrator adds the five pages above to `touches` of this step, or opens a step that repairs them.
+Then copy each excerpt again from its source file, check that the text around it is still true, and run the gate.
+
+### The other parts of the gate
+
+These passed on 2026-12-08: `check_docs.py reader`, `check_ste.py docs/what-this-proves.md`,
+`check_terms.py docs/what-this-proves.md`, `check_issues.py`, `check_context.py` and `dev.py check` (3105 tests).
+The run of `dev.py check` started before the last changes of the documents.
+
+### Notes for later steps
+
+- `docs/what-this-proves.md` gives numbers of 2026-12-08. Step `v01-system-test` adds system test cases, so its
+  two system test numbers and the count of tests then need an update. Step `v02-sync-and-walk` does not have that
+  file in `touches`.
+- The issue `c20-spec-revision-1-institution-address-parameter` is `applied`, but G-04 does not check
+  `institution_address`. The "Resolution" part says so.

@@ -4,7 +4,15 @@ This is a proof of concept of a loan origination system (LOS) for a Farm Credit 
 
 **Nothing here is legal advice.** No lawyer and no compliance officer reviewed the specification or the decisions that this project made in place of an institution.
 
-A reader can follow one sentence of a regulation to a requirement, to a data attribute, to a rule, to a test and to a screen. The [walkthrough](./docs/walkthrough/README.md) shows how.
+A reader can follow one sentence of a regulation to a requirement, to a data attribute, to a rule, to a test and to a screen. The [walkthrough](./docs/walkthrough/README.md) shows how. [What this proves](./docs/what-this-proves.md) says what the project shows and what it does not show.
+
+All data is fictional. The product has no password. Keep it on your own computer.
+
+## Try it with Docker
+
+You need Docker. You do not need Python. [Run the demonstration with Docker](./docs/run-with-docker.md) gives each step: get the folder `launch`, start the launcher, and choose your job role on the start page.
+
+The launcher gets a published image. If the image is not published yet, build it from this repository. The last part of that page shows how.
 
 ## Quick start
 
@@ -12,16 +20,25 @@ You need Python 3.12 and [`uv`](https://docs.astral.sh/uv/). Run each command fr
 
 ```bash
 uv sync                    # install the locked dependencies
-uv run los init-db         # create the database file var/los.sqlite3 with its tables and views
-uv run los load            # load the reference files and the ten demonstration scenarios
+uv run los demo            # make the demonstration database and serve the screens and the API
+```
+
+Then open the start page at <http://127.0.0.1:8000/start>. Choose your job role. There is no password: the users are demonstration users. The demonstration date is 2027-03-03.
+
+`uv run los demo` makes the database `var/demo.sqlite3` the first time and keeps your work after that. `uv run los demo --reset` makes it again. [The demonstration tour](./docs/demo-script.md) takes 20 minutes. The [job aids](./docs/job-aids/README.md) tell a person in each role what to do.
+
+To run the steps one at a time, use these commands. They use the database `var/los.sqlite3`.
+
+```bash
+uv run los init-db         # create the database with its tables and views
+uv run los load            # load the reference data and the ten demonstration scenarios
+uv run los demo-data       # optional: add the demonstration applications
 uv run los serve           # serve the screens and the API
 ```
 
-Then open <http://127.0.0.1:8000>. On the sign-in page, choose a user. There is no password: the users are demonstration users. To start, choose **Olivia Oakridge** (loan officer). The ten scenarios are in the list of applications. [The demonstration script](./docs/demo-script.md) gives a 20-minute tour.
+Use `--db`, `--host` and `--port` to change the database, the address and the port. `uv run los load --reset` deletes the database and loads it again.
 
-Use `--db`, `--host` and `--port` to change the database file, the address and the port. `uv run los load --reset` deletes the database file and loads it again.
-
-In this repository, agents run every tool through `python3 scripts/dev.py`, for example `python3 scripts/dev.py los serve`. It calls `uv` with the locked dependencies.
+In this repository, agents run every tool through `python3 scripts/dev.py`, for example `python3 scripts/dev.py los demo`. It calls `uv` with the locked dependencies.
 
 ## Use with no screens
 
@@ -43,7 +60,7 @@ Or call one operation with no server at all:
 uv run los api call applications.list --user u-officer
 ```
 
-[docs/api.md](./docs/api.md) lists each operation, how values travel and what the errors mean. [examples/](./examples/README.md) has a small client.
+With `los serve` or `los demo`, the Swagger page at <http://127.0.0.1:8000/api/docs> describes each operation. [docs/api.md](./docs/api.md) says how values travel and what the errors mean. [examples/](./examples/README.md) has a small client.
 
 ## Tests and checks
 
@@ -61,10 +78,15 @@ python3 test-cases/run.py          # the system test: whole loan files through t
 | Path | What it holds |
 | --- | --- |
 | [docs/](./docs/README.md) | Documents for humans. The specification is in [docs/spec/](./docs/spec/regulation-driven-loan-origination-requirements.md). |
+| [docs/job-aids/](./docs/job-aids/README.md) | One job aid for each job role and one for the other roles, with images and browser walks. |
+| [docs/data-dictionary.md](./docs/data-dictionary.md) | Each table of the database: its columns, types, keys and meaning. |
+| [docs/openapi.json](./docs/openapi.json) | The OpenAPI description of the API. The running product shows it at `/api/docs`. |
 | `src/los/` | The product, in layers. `operations/` is the one way in. `api/` and `web/` are clients of it. |
 | `tests/` | The tests. Each test that proves a specification ID names it. |
 | `data/reference/` | The catalog, the parameters, the calendars and the rule tables, as CSV. |
 | `data/seed/` | The demonstration scenarios, as CSV. |
+| `data/demo/` | The demonstration applications, as lists of operation calls. |
+| `launch/` | The launchers that start the demonstration with Docker. |
 | `examples/` | A client that uses the API only. |
 | [test-cases/](./test-cases/README.md) | The system test: the test plan, the test cases, synthetic loan files and the result of each test run. |
 | `scripts/` | Scripts for agents and CI. |
@@ -75,11 +97,12 @@ python3 test-cases/run.py          # the system test: whole loan files through t
 
 ## Where to read next
 
-1. [docs/walkthrough/README.md](./docs/walkthrough/README.md): seven pages, from a regulation to working code.
-2. [docs/architecture.md](./docs/architecture.md): the layers, the fact pattern and the request path of one act.
-3. [docs/demo-script.md](./docs/demo-script.md): a 20-minute demonstration.
-4. [docs/extending.md](./docs/extending.md): what to replace to build a real system, and recipes to extend this one.
-5. [docs/traceability.md](./docs/traceability.md): each specification ID with its code and its tests.
+1. [docs/what-this-proves.md](./docs/what-this-proves.md): what the project shows, and its limits.
+2. [docs/walkthrough/README.md](./docs/walkthrough/README.md): seven pages, from a regulation to working code.
+3. [docs/architecture.md](./docs/architecture.md): the layers, the fact pattern and the request path of one act.
+4. [docs/demo-script.md](./docs/demo-script.md): a 20-minute tour.
+5. [docs/extending.md](./docs/extending.md): what to replace to build a real system, and recipes to extend this one.
+6. [docs/traceability.md](./docs/traceability.md): each specification ID with its code and its tests.
 
 ## License
 

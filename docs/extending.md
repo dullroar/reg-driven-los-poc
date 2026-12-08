@@ -66,7 +66,8 @@ Keep the controls that already exist: the role check on each operation, the sepa
 ### Also
 
 - **The clock.** The demonstration clock (`clock.set`) is for demonstrations. Remove the operation from a real system, or limit it to a test environment.
-- **The seed data.** The ten scenarios in `data/seed/` are fictional. Do not load them in production.
+- **The seed data.** The ten scenarios in `data/seed/` and the portfolio in `data/demo/` are fictional. Do not load them in production.
+- **The credit bureau.** The product has a fictional simulator (`docs/institution/decisions.md`, P-14). Replace it with a connection to a consumer reporting agency.
 - **The institution answers.** `docs/institution/decisions.md` holds the working answers to the questions that the specification leaves to the institution. A real institution decides these. Each is a parameter or a code in `data/reference/`.
 
 ## Part 2: recipes
@@ -129,6 +130,54 @@ Each recipe says which files to change and how to check. After a change to a Mar
 1. For a change in force at one institution, use the screen `/admin/parameters` (or the operations `parameters.propose` and `parameters.approve`). A second administrator must approve the change. It is effective-dated and logged (IC-7).
 2. For a new default value in the repository, edit the row in `data/reference/parameters/` and add a row with a new `effective_from` date. Do not edit the old row: the history must stay.
 3. No code has the value. Rules read it with `ctx.param("name")`, so no rule changes. `docs/walkthrough/07-a-change-in-the-law.md` shows an example.
+
+### Add a role
+
+1. Add a row to `data/reference/roles.csv`: `role`, `label`, `read_only` (`Y` or `N`), `description` and `sort_order`.
+2. Add a demonstration user in `data/seed/00-institution/users.csv`.
+3. Add the role code to `roles=` of each operation that the role can call. Add it to the role lists of the screens in `src/los/web/routes/`.
+4. Update the expected roles of the tests. For a new operation, add a row in your own file in `tests/api/operation_roles.d/`. Its `README.md` gives the form.
+5. Add one sentence on the work of the role to `WORK` in `src/los/web/routes/start.py`.
+6. If the role gets its own tile and job aid, add it to `ROLE_AIDS` in `src/los/web/routes/help.py`. If not, the role uses the job aid for the other roles.
+7. Add the term to `data/reference/terms.csv`. Make the glossary again: `python3 scripts/check_terms.py --write-glossary`.
+8. If the role has its own work list, add it to `src/los/reports/worklists.py`.
+9. Record the decision in `docs/institution/decisions.md`. Run `python3 scripts/dev.py check`.
+
+A role that only reads has `read_only` set to `Y`. Then the product refuses each `POST` operation for it.
+
+### Add a regime of the dashboard
+
+1. Add a row to `data/reference/regimes.csv`: `regime_id`, `label`, `short_label`, `regulator`, `citation`, `rules`, `deadlines` and `sort_order`. Write "to verify" when the specification does not name the regulator.
+2. Check each rule of the regime. Make sure that `data/reference/regime_outcomes.csv` has a row for each outcome. The column `applies` is `Y`, `N` or `Unknown`. An `indeterminate` outcome is `Unknown`.
+3. If a gate holds a condition of the regime, check how `src/los/reports/regimes.py` reads the gates.
+4. Run `python3 scripts/dev.py test tests/reports/test_regimes.py tests/api/test_regimes.py`.
+5. Record the decision in `docs/institution/decisions.md`.
+
+The dashboard, the compliance file and the home pages read the file, so no screen changes. A regime that the specification set aside also needs its rules, data and gates first.
+
+### Add an application to the demonstration portfolio
+
+1. Add a file `data/demo/portfolio/<nn>-<name>.json`. It is a list of steps in the order of the time.
+2. Give each step `at` (the time of the demonstration clock), `user` and `op` (the operation). Add `path`, `query`, `body`, `save` or `expect` when necessary.
+3. Use the users who have the correct role for each act. `save` keeps a value of the answer. `{name}` uses it in a later step.
+4. Use only invented names, addresses and tax IDs.
+5. Run `python3 scripts/dev.py los demo --reset`. A step with an answer that you did not expect ends the run with a message.
+6. Add what the application must show to `tests/demo/test_portfolio.py` or `tests/demo/test_compliance_marks.py`.
+7. Run each walk again, because the application numbers follow the time of each application.
+
+The package calls operations only. Do not write a row into the database to make a state.
+
+### Add a job aid with its walk
+
+1. Write `docs/job-aids/Job Aid-<Role>.md` in the form of the job aids that exist.
+2. Write the walk `docs/job-aids/walks/<role>.json`. Use one task for each task of the job aid. `docs/job-aids/README.md` gives the actions.
+3. Name each image of the walk in the job aid.
+4. Run `python3 scripts/dev.py run -- python tools/capture_screens.py --walk <role>`. It runs the walk in a browser and stores the images.
+5. Run `python3 scripts/dev.py run -- python tools/capture_screens.py --check`.
+6. Run `python3 scripts/check_ste.py docs/job-aids` and `python3 scripts/check_terms.py docs/job-aids`.
+7. If a role must open the job aid by itself, add it to `ROLE_AIDS` in `src/los/web/routes/help.py`.
+
+Do not make an image by hand. If the product is wrong, repair the product. Do not hide the defect in the walk.
 
 ## Part 3: keep the traceability
 
