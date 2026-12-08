@@ -14,6 +14,11 @@ touches:
   - data/reference/system_tables.d/g06-reader-documents.csv
   - tests/api/operation_roles.d/g06-reader-documents.csv
   - docs/traceability.md
+  - docs/walkthrough/01-fact-pattern.md
+  - docs/walkthrough/02-one-rule-ar03.md
+  - docs/walkthrough/03-a-deadline-dl01.md
+  - docs/walkthrough/04-a-gate-g05.md
+  - docs/walkthrough/05-a-notice-n01.md
 lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_ste.py docs/what-this-proves.md && python3 scripts/check_terms.py docs/what-this-proves.md && python3 scripts/check_issues.py && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
@@ -67,5 +72,8 @@ Read `plans/role-pilot/reference/findings.md`, row F-21. The reader documents de
 (none yet)
 
 ## Resume notes
+
+Orchestrator decision (2026-12-08): the five walkthrough pages are now in `touches`. Earlier steps changed the code that their excerpts quote. Copy each excerpt again, exactly, from its source file, and check that the text around it is still true. Do not change the source files or `check_docs.py`.
+
 
 (none)
