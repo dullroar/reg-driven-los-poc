@@ -101,6 +101,15 @@ def test_the_appraiser_sees_the_order_and_no_credit_data(api):
 
 
 @pytest.mark.operation("worklists.mine")
+def test_the_rows_of_a_list_are_in_the_order_of_the_application_numbers(api):
+    made = [new_application(api) for _ in range(6)]
+    rows = sections(api, OFFICER)["officer"]["rows"]
+    assert set(made) <= {row["application_id"] for row in rows}
+    numbers = [row["application_number"] for row in rows if row["application_id"] in made]
+    assert numbers == sorted(numbers)
+
+
+@pytest.mark.operation("worklists.mine")
 def test_the_operation_needs_a_user(api):
     assert api.get(PATH).status_code == 401
 
