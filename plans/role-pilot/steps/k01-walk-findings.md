@@ -58,4 +58,41 @@ Each job aid step did the work of one role in a browser. Where the product was w
 
 ## Resume notes
 
-(none)
+Date: 2026-12-08. The step is not complete. The gate fails at one point: the search for "Known problem:".
+The state of each finding is in `plans/role-pilot/records/walk-findings.md`.
+
+### What passes
+
+`capture_screens.py --all` and `--check`, `check_ste.py`, `check_terms.py`, `check_api_parity.py`,
+`check_issues.py`, `test-cases/run.py` (23 of 23) and `dev.py check` (3092 tests) pass.
+
+### What remains
+
+1. Three lines "Known problem:" in `docs/job-aids/Job Aid-Other Roles.md`. The cause is one thing: no
+   demonstration application can pass the check before closing.
+2. The open findings in the list: CS 11, EX F5, EX F8, CSR 8 and the text findings.
+3. Some repairs have no test of their own. The list marks them "no test". The step asks for a test for each.
+
+### How to do item 1
+
+- A copy of `data/demo/portfolio/08-booked-home.json` passes the check before closing. Remove the consummation,
+  the authorization, the release, the booking and the HMDA build. Keep the lien confirmation and the insurance
+  policy. Use a new fictional name and tax ID. This was tried: the tests in `tests/demo` passed with it.
+- Do not add it as it is. Application numbers follow the time of creation. A copy with the times of the source
+  gets a number in the middle, and the numbers after it change. The walks name these numbers.
+- Choose one: (a) add it and change the numbers in the walks and job aids; (b) change a demonstration
+  application that no walk uses as an example of a stopped act.
+- Then change two counts in tests: `PORTFOLIO_APPLICATIONS` in `tests/test_demo_command.py` and `EXPECTED` in
+  `tests/demo/test_portfolio.py`.
+- One application is sufficient: the walk `other-roles` can consummate, authorize, release and book it in order.
+
+### Decisions to check
+
+- Two page tests changed their expected text, because a repair changed the page: `tests/web/test_admin.py`
+  (two counts of missed deadlines) and `tests/web/test_reports.py` (the page now takes a typed quarter).
+- The monitoring form gives the aggregate categories of ethnicity and race only. The category codes are the
+  ones that the demonstration data already used. The institution has not approved a code list.
+- The results of `why.attribute`, `applications.get`, `notices.applicable`, `deadlines.list` and the daily job
+  have new keys. The docstring of `why.attribute` does not name its new key `rule_citations`.
+- `gen_api_docs.py --check` says that `docs/api.md` and `docs/openapi.json` are stale. The table misses
+  operations of earlier steps. These files are not in `touches`, so this step did not change them.
