@@ -73,7 +73,24 @@ Read `plans/role-pilot/reference/findings.md`, row F-17. When AR-18 applies, the
 
 ## Record
 
-(none yet)
+Done on 2026-12-07 (attempt 2). The resume notes below are history.
+
+Gate parts, each run on 2026-12-07:
+
+- `python3 scripts/dev.py test tests/notices tests/deadlines tests/workflow tests/acceptance tests/tools`: 669 passed.
+- `python3 scripts/check_issues.py`: 84 files, 0 problems.
+- `python3 scripts/trace.py coverage --strict`: 129 of 129 done.
+- `python3 scripts/trace.py reqs --strict`: 194 done, 31 deferred.
+- `python3 test-cases/run.py`: 23 of 23 cases passed.
+- `python3 scripts/dev.py check`: lint, format and 2597 tests passed.
+
+Decisions that later steps need:
+
+- The operations `notices.preview` and `notices.send` take `N-12` and `N-13`. No new operation and no new role.
+- The recipient of `N-12` and `N-13` is the person whose score the notice prints, not the designated recipient. No other party gets a copy. The screen of the notices lists each party, so a user can select a wrong one and gets a clear refusal.
+- A demonstration loan that uses a score (step `g03-demo-portfolio-core`) needs the send of the notice after the approval is communicated. Else G-05 blocks the closing.
+- A test or a fixture that closes a loan needs an AR-18 determination. With none, DL-30 applies (DT-1).
+- Open limits are in `docs/spec/issues/d06-score-notices.md`: a second consumer, and an application with two or more credit requests.
 
 ## Resume notes
 

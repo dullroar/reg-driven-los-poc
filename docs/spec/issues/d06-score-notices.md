@@ -24,6 +24,10 @@ AR-18 gives a risk-based pricing notice, or the credit score disclosure exceptio
 - It kept the DL-30 rule: a notice that goes out before the approval is communicated does not count.
 - It built a notice only when AR-18 has the matching outcome and the pricing terms name a report and a score. A report with no score gets no notice. The notice of section 1022.74(f) is not built.
 - The notice prints the score of the pricing report, with the name of that person. It does not make a separate notice for each consumer.
+- The system sends each notice only to the person whose score it prints. It sends no copy to another applicant, because the notice holds the score of one person. N-R2 permits a copy but does not demand it. This is different from the other notices, which go to the designated recipient.
+- Thus a second consumer gets no notice from the system, and one send still meets DL-30. A user must give that notice in another way. G-05 does not check it.
+- N-12 may be oral (12 CFR 1022.73(b)(1)). N-13 may not.
+- The operations name no credit request. For an application with two or more credit requests, they refuse both notices.
 - It kept the plain event as evidence of a notice that went out in another way.
 - The bar graph of N-13 uses invented shares, which are constants in the code.
 - Both notices use the retention class `ecoa_notice`.

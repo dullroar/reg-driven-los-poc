@@ -412,6 +412,22 @@ def _used_for_pricing(
     return report_id, score_id
 
 
+def _report_party(rt: Runtime, report_id: str) -> str:
+    row = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report_id,)).fetchone()
+    return str(row["party_id"])
+
+
+def score_notice_recipient(
+    rt: Runtime, application_id: str, notice_id: str, credit_request_id: str | None = None
+) -> str:
+    """The party who gets N-12 or N-13: the person whose credit score the notice prints.
+
+    No other party gets a copy, because the notice holds the credit score of this person.
+    """
+    report_id, _score_id = _used_for_pricing(rt, application_id, credit_request_id, notice_id)
+    return _report_party(rt, report_id)
+
+
 def _agency(rt: Runtime, report_id: str) -> dict[str, str]:
     return {
         "name": _fictional(_fact(rt, "credit_report", report_id, "cra_name")),
@@ -431,9 +447,8 @@ def _key_factors(raw: Any) -> list[str]:
 
 
 def _score(rt: Runtime, report_id: str, score_id: str) -> dict[str, Any]:
-    party = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report_id,)).fetchone()
     return {
-        "person": _fact(rt, "party", party["party_id"], "legal_name"),
+        "person": _fact(rt, "party", _report_party(rt, report_id), "legal_name"),
         "score": _fact(rt, "credit_score", score_id, "score"),
         "range_low": _fact(rt, "credit_score", score_id, "range_low"),
         "range_high": _fact(rt, "credit_score", score_id, "range_high"),

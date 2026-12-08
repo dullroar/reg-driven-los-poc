@@ -19,7 +19,7 @@ from los.facts import FactStore
 from los.monitoring import record as record_monitoring
 from los.operations import all_operations
 from los.params import load_parameters
-from los.reports.compliance_file import compliance_file
+from los.reports.compliance_file import NOTICE_REGIMES, compliance_file
 from los.runtime import close_runtime, open_runtime
 from tests.api import test_headless_scenario as headless
 from tests.api.conftest import NOW, REFERENCE_DIR, SEED_DIR, Api
@@ -223,6 +223,11 @@ def test_the_five_parts_of_a_denied_loan(denied):
     assert monitored["recorded_parties"] == 1 and monitored["access_log_count"] == 1
     text = repr(found)
     assert not any(value in text for value in MONITORING_VALUES.values())
+
+
+def test_the_score_notices_show_under_fair_credit_reporting():
+    assert NOTICE_REGIMES["N-12"] == ("fcra",)
+    assert NOTICE_REGIMES["N-13"] == ("fcra",)
 
 
 def test_a_compensating_control_is_in_the_decision_part(denied):
