@@ -168,3 +168,18 @@ def test_a_tax_id_is_masked_in_each_read(api):
     again = api.post(path, {**body, "values": {"tax_id": "*****3456"}}, "u-officer")
     assert again.status_code == 200, again.text
     assert again.json()["facts"] == {}
+
+
+@pytest.mark.operation("facts.record")
+def test_an_address_is_accepted_as_a_person_writes_it(api):
+    """Walk finding: the field Address refused a normal address."""
+    path = "/entities/collateral/s01-col-1/facts"
+    body = {"source": "applicant_stated", "change_reason": "Test."}
+    done = api.post(path, {**body, "values": {"address": "412 Larkspur Lane, Woodward, IA 50276"}}, "u-officer")
+    assert done.status_code == 200, done.text
+    stored = done.json()["facts"]["address"]["value"]
+    assert stored["city"] == "Woodward"
+    assert stored["postal_code"] == "50276"
+    bad = api.post(path, {**body, "values": {"address": "somewhere"}}, "u-officer")
+    assert bad.status_code == 422
+    assert "12 Main St" in bad.text

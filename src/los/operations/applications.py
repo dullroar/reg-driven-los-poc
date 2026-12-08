@@ -8,6 +8,7 @@ function. It holds no rule and no threshold. A read model (a SELECT that joins t
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -44,6 +45,19 @@ _PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_sp
 # ------------------------------------------------------------------------------------------------ helpers
 
 
+_ADDRESS = re.compile(
+    r"^(?P<line1>[^,]+?)\s*,\s*(?P<city>[^,]+?)\s*,\s*(?P<state>[A-Z]{2})\s+(?P<postal_code>\d{5}(-\d{4})?)$"
+)
+
+
+def _one_line_address(text: str) -> dict[str, str]:
+    """An address as a person writes it: street, city, then the state and the postal code."""
+    found = _ADDRESS.match(text.strip())
+    if not found:
+        raise FactError("Enter the address as street, city, state and postal code: 12 Main St, Ames, IA 50010.")
+    return found.groupdict()
+
+
 def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_only: bool = False) -> dict[str, Any]:
     """Decode a map of attribute to text with the types of the catalog. A bad value raises `FactError`.
 
@@ -74,7 +88,10 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
         try:
             if text == "Unknown" and attr.type not in ("Tri", "Text"):
                 raise FactError(f"{attr.type} does not accept Unknown.")
-            decoded[attribute] = decode(text, attr.type)
+            if attribute == "address" and attr.type == "Record" and not text.lstrip().startswith("{"):
+                decoded[attribute] = _one_line_address(text)
+            else:
+                decoded[attribute] = decode(text, attr.type)
         except FactError as error:
             raise FactError(f"{where}: {error.message}", field=where) from None
     return decoded
