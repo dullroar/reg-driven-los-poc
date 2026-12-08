@@ -1,0 +1,146 @@
+record,field_number,field_name,requirement,register_value,internal_code,fig_code
+1,1,Record Identifier,,record,,1
+1,2,Financial Institution Name,,,,
+1,3,Calendar Year,,year,,
+1,4,Calendar Quarter,,annual,,4
+1,5,Contact Person's Name,,,,
+1,6,Contact Person's Telephone Number,,,,
+1,7,Contact Person's E-mail Address,,,,
+1,8,Contact Person's Office Street Address,,,,
+1,9,Contact Person's Office City,,,,
+1,10,Contact Person's Office State,,,,
+1,11,Contact Person's Office ZIP Code,,,,
+1,12,Federal Agency,,,,
+1,13,Total Number of Entries Contained in Submission,,entries,,
+1,14,Federal Taxpayer Identification Number,,,,
+1,15,Legal Entity Identifier (LEI),,lei,,
+2,1,Record Identifier,,record,,2
+2,2,Legal Entity Identifier (LEI),,lei,,
+2,3,Universal Loan Identifier (ULI) or Non-Universal Loan Identifier (NULI),105,uli,,
+2,4,Application Date,,application_date,,
+2,5,Loan Type,107,,,
+2,6,Loan Purpose,,loan_purpose,home_purchase,1
+2,6,Loan Purpose,,loan_purpose,home_improvement,2
+2,6,Loan Purpose,,loan_purpose,refinancing,
+2,6,Loan Purpose,,loan_purpose,other,4
+2,7,Preapproval,106,,,
+2,8,Construction Method,,,,
+2,9,Occupancy Type,,occupancy,principal_residence,1
+2,9,Occupancy Type,,occupancy,second_residence,2
+2,9,Occupancy Type,,occupancy,investment,3
+2,9,Occupancy Type,,occupancy,not_a_dwelling,
+2,10,Loan Amount,,loan_amount,,
+2,11,Action Taken,,action_taken,originated,1
+2,11,Action Taken,,action_taken,approved_not_accepted,2
+2,11,Action Taken,,action_taken,denied,3
+2,11,Action Taken,,action_taken,withdrawn,4
+2,11,Action Taken,,action_taken,closed_incomplete,5
+2,11,Action Taken,,action_taken,purchased,6
+2,11,Action Taken,,action_taken,preapproval_denied,7
+2,11,Action Taken,,action_taken,preapproval_approved_not_accepted,8
+2,12,Action Taken Date,,action_date,,
+2,13,Street Address,,,,
+2,14,City,,,,
+2,15,State,,,,
+2,16,ZIP Code,,,,
+2,17,County,,,,
+2,18,Census Tract,,census_tract,,
+2,19,Ethnicity of Applicant or Borrower: 1,108,ethnicity,,
+2,20,Ethnicity of Applicant or Borrower: 2,108,ethnicity,,
+2,21,Ethnicity of Applicant or Borrower: 3,108,ethnicity,,
+2,22,Ethnicity of Applicant or Borrower: 4,108,ethnicity,,
+2,23,Ethnicity of Applicant or Borrower: 5,108,ethnicity,,
+2,24,Ethnicity of Applicant or Borrower: Free Form Text Field for Other Hispanic or Latino,108,ethnicity,,
+2,25,Ethnicity of Co-Applicant or Co-Borrower: 1,108,co_ethnicity,no_co_applicant,5
+2,26,Ethnicity of Co-Applicant or Co-Borrower: 2,108,ethnicity,,
+2,27,Ethnicity of Co-Applicant or Co-Borrower: 3,108,ethnicity,,
+2,28,Ethnicity of Co-Applicant or Co-Borrower: 4,108,ethnicity,,
+2,29,Ethnicity of Co-Applicant or Co-Borrower: 5,108,ethnicity,,
+2,30,Ethnicity of Co-Applicant or Co-Borrower: Free Form Text Field for Other Hispanic or Latino,108,ethnicity,,
+2,31,Ethnicity of Applicant or Borrower Collected on the Basis of Visual Observation or Surname,109,observed_ethnicity,true,1
+2,31,Ethnicity of Applicant or Borrower Collected on the Basis of Visual Observation or Surname,109,observed_ethnicity,false,2
+2,32,Ethnicity of Co-Applicant or Co-Borrower Collected on the Basis of Visual Observation or Surname,109,co_observed_ethnicity,no_co_applicant,4
+2,33,Race of Applicant or Borrower: 1,108,race,,
+2,34,Race of Applicant or Borrower: 2,108,race,,
+2,35,Race of Applicant or Borrower: 3,108,race,,
+2,36,Race of Applicant or Borrower: 4,108,race,,
+2,37,Race of Applicant or Borrower: 5,108,race,,
+2,38,Race of Applicant or Borrower: Free Form Text Field for American Indian or Alaska Native Enrolled or Principal Tribe,108,race,,
+2,39,Race of Applicant or Borrower: Free Form Text Field for Other Asian,108,race,,
+2,40,Race of Applicant or Borrower: Free Form Text Field for Other Pacific Islander,108,race,,
+2,41,Race of Co-Applicant or Co-Borrower: 1,108,co_race,no_co_applicant,8
+2,42,Race of Co-Applicant or Co-Borrower: 2,108,race,,
+2,43,Race of Co-Applicant or Co-Borrower: 3,108,race,,
+2,44,Race of Co-Applicant or Co-Borrower: 4,108,race,,
+2,45,Race of Co-Applicant or Co-Borrower: 5,108,race,,
+2,46,Race of Co-Applicant or Co-Borrower: Free Form Text Field for American Indian or Alaska Native Enrolled or Principal Tribe,108,race,,
+2,47,Race of Co-Applicant or Co-Borrower: Free Form Text Field for Other Asian,108,race,,
+2,48,Race of Co-Applicant or Co-Borrower: Free Form Text Field for Other Pacific Islander,108,race,,
+2,49,Race of Applicant or Borrower Collected on the Basis of Visual Observation or Surname,109,observed_race,true,1
+2,49,Race of Applicant or Borrower Collected on the Basis of Visual Observation or Surname,109,observed_race,false,2
+2,50,Race of Co-Applicant or Co-Borrower Collected on the Basis of Visual Observation or Surname,109,co_observed_race,no_co_applicant,4
+2,51,Sex of Applicant or Borrower,108,sex,male,1
+2,51,Sex of Applicant or Borrower,108,sex,female,2
+2,51,Sex of Applicant or Borrower,108,sex,not_provided,
+2,52,Sex of Co-Applicant or Co-Borrower,108,co_sex,no_co_applicant,5
+2,53,Sex of Applicant or Borrower Collected on the Basis of Visual Observation or Surname,109,observed_sex,true,1
+2,53,Sex of Applicant or Borrower Collected on the Basis of Visual Observation or Surname,109,observed_sex,false,2
+2,54,Sex of Co-Applicant or Co-Borrower Collected on the Basis of Visual Observation or Surname,109,co_observed_sex,no_co_applicant,4
+2,55,Age of Applicant or Borrower,108,age,,
+2,56,Age of Co-Applicant or Co-Borrower,108,co_age,no_co_applicant,9999
+2,57,Income,,income_thousands,,
+2,58,Type of Purchaser,111,,,
+2,59,Rate Spread,,rate_spread,,
+2,60,HOEPA Status,110,,,
+2,61,Lien Status,,lien_status,1,1
+2,61,Lien Status,,lien_status,2,2
+2,62,Credit Score of Applicant or Borrower,,,,
+2,63,Credit Score of Co-Applicant or Co-Borrower,,,,
+2,64,"Applicant or Borrower, Name and Version of Credit Scoring Model",112,,,
+2,65,"Applicant or Borrower, Name and Version of Credit Scoring Model: Conditional Free Form Text Field for Code 8",112,,,
+2,66,"Co-Applicant or Co-Borrower, Name and Version of Credit Scoring Model",112,,,
+2,67,"Co-Applicant or Co-Borrower, Name and Version of Credit Scoring Model: Conditional Free Form Text Field for Code 8",112,,,
+2,68,Reason for Denial: 1,,,,
+2,69,Reason for Denial: 2,,,,
+2,70,Reason for Denial: 3,,,,
+2,71,Reason for Denial: 4,,,,
+2,72,Reason for Denial: Conditional Free Form Text Field for Code 9,,,,
+2,73,Total Loan Costs,119,,,
+2,74,Total Points and Fees,119,,,
+2,75,Origination Charges,119,,,
+2,76,Discount Points,119,,,
+2,77,Lender Credits,119,,,
+2,78,Interest Rate,,,,
+2,79,Prepayment Penalty Term,,,,
+2,80,Debt-to-Income Ratio,,,,
+2,81,Combined Loan-to-Value Ratio,,,,
+2,82,Loan Term,,,,
+2,83,Introductory Rate Period,,,,
+2,84,Balloon Payment,,,,
+2,85,Interest-Only Payments,,,,
+2,86,Negative Amortization,,,,
+2,87,Other Non-Amortizing Features,,,,
+2,88,Property Value,,,,
+2,89,Manufactured Home Secured Property Type,,,,
+2,90,Manufactured Home Land Property Interest,,,,
+2,91,Total Units,,,,
+2,92,Multifamily Affordable Units,118,,,
+2,93,Submission of Application,115,,,
+2,94,Initially Payable to Your Institution,116,,,
+2,95,Mortgage Loan Originator NMLSR Identifier,114,,,
+2,96,Automated Underwriting System: 1,113,,,
+2,97,Automated Underwriting System: 2,113,,,
+2,98,Automated Underwriting System: 3,113,,,
+2,99,Automated Underwriting System: 4,113,,,
+2,100,Automated Underwriting System: 5,113,,,
+2,101,Automated Underwriting System: Conditional Free Form Text Field for Code 5,113,,,
+2,102,Automated Underwriting System Result: 1,113,,,
+2,103,Automated Underwriting System Result: 2,113,,,
+2,104,Automated Underwriting System Result: 3,113,,,
+2,105,Automated Underwriting System Result: 4,113,,,
+2,106,Automated Underwriting System Result: 5,113,,,
+2,107,Automated Underwriting System Result: Conditional Free Form Text Field for Code 16,113,,,
+2,108,Reverse Mortgage,117,,,
+2,109,Open-End Line of Credit,,,,
+2,110,Business or Commercial Purpose,,business_purpose_flag,true,1
+2,110,Business or Commercial Purpose,,business_purpose_flag,false,2

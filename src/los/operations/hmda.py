@@ -25,6 +25,42 @@ def _stored(call: Call, quarter: str) -> list[Any]:
 
 
 @operation(
+    "hmda.quarters",
+    "GET",
+    "/reports/hmda-quarters",
+    summary="List the quarters of each year that has register rows",
+    roles=("compliance", "examiner"),
+)
+def hmda_quarters(call: Call) -> dict:
+    """Result: `{"items": [{"year", "quarter", "locked": bool, "row_count"}]}`. A year with one row or more has an
+    item for each of its four quarters, because the register file of a year needs the four."""
+    return {"items": hmda.quarters_with_rows(call.rt)}
+
+
+@operation(
+    "hmda.lar_file",
+    "GET",
+    "/reports/hmda-file/{year}",
+    summary="Make the register file of a year in the layout of the filing guide",
+    roles=("compliance", "examiner"),
+)
+def hmda_lar_file(call: Call) -> dict:
+    """Result: `{"year", "draft": bool, "file_name", "content", "line_count", "gaps": [{"record", "field_number",
+    "name", "requirement", "deferred": bool, "reason"}]}`. `content` is a text with the separator `|`. Its first
+    line is the transmittal sheet. A file with gaps cannot be filed. 409 `workflow` when a quarter of the year is not
+    locked, unless the query has `draft=true`; the name of a draft file has the word DRAFT. 422 `invalid_fact` for a
+    text that is not a year. A user without the role compliance gets no monitoring value, and cannot make a draft of
+    an open quarter that has rows (403, on the access log)."""
+    return hmda.lar_file(
+        call.rt,
+        call.path["year"],
+        by=call.user["user_id"],
+        user_roles=call.user["roles"],
+        draft=call.query.get("draft") == "true",
+    )
+
+
+@operation(
     "hmda.quarter",
     "GET",
     "/reports/hmda/{quarter}",

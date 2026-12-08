@@ -1,0 +1,3 @@
+method,operation,roles
+GET,hmda.quarters,compliance examiner
+GET,hmda.lar_file,compliance examiner

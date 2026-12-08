@@ -10,6 +10,7 @@ import pytest
 import los.services.valuation  # noqa: F401 - registers the loaders before the fixture loads the data
 from los.db.connection import connect
 from tests.web.conftest import sign_in
+from tests.web.screen_text import screen_problems
 
 OFFICER, UNDERWRITER, COMPLIANCE = "u-officer", "u-uw1", "u-comp"
 APP = "/applications/s01-app-1"
@@ -102,6 +103,45 @@ def test_the_hmda_register_of_a_quarter(client):
         ).status_code
         == 303
     )
+
+
+def reportable_final_action(client, db_path):
+    withdrawn = client.post(f"/api/v1{APP}/withdraw", json={}, headers={"X-LOS-User": OFFICER})
+    assert withdrawn.status_code == 200, withdrawn.text
+    determine(db_path, "AR-08", "reportable", collect_demographics=True)
+
+
+def test_the_hmda_page_lists_the_quarters_and_gives_a_draft_file_with_its_gaps(client, db_path):
+    reportable_final_action(client, db_path)
+    sign_in(client, COMPLIANCE)
+    page = client.get("/reports/hmda").text
+    assert 'name="quarter"' not in page
+    for number in range(1, 5):
+        assert f'href="/reports/hmda/2027Q{number}"' in page
+    assert 'href="/reports/hmda/file/2027?draft=true">Download the register data file</a>' in page
+    assert "A data file with gaps cannot be filed." in page and "Loan Type" in page
+    assert 'href="/trace/107">Requirement 107</a>' in page
+    assert screen_problems(page) == []
+    draft = client.get("/reports/hmda/file/2027?draft=true")
+    assert draft.status_code == 200
+    assert draft.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027-DRAFT.txt"'
+    assert draft.text.startswith("1|")
+    refused = client.get("/reports/hmda/file/2027")
+    assert refused.status_code == 409
+    assert "Lock the four quarters" in refused.text
+    assert screen_problems(refused.text) == []
+
+
+def test_the_examiner_downloads_the_file_of_a_locked_year(client, db_path):
+    sign_in(client, COMPLIANCE)
+    for number in range(1, 5):
+        assert client.post(f"/reports/hmda/2027Q{number}/lock").status_code == 303
+    sign_in(client, "u-exam")
+    assert "No quarter has a register row." in client.get("/reports/hmda").text
+    found = client.get("/reports/hmda/file/2027")
+    assert found.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027.txt"'
+    sign_in(client, OFFICER)
+    assert client.get("/reports/hmda/file/2027").status_code == 403
 
 
 def test_the_lock_button_shows_the_blockers_of_g08(client):

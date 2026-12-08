@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
 from los.web.deps import UserDep, error_context, money, operate, rate, redirect, render, yes_no
 from los.web.routes.applications import words
@@ -418,11 +418,70 @@ def _hmda_page(request: Request, quarter: str, *, error=None, status_code: int =
     )
 
 
+# The names of the filing guide that the glossary does not allow on a screen, in the words of the screen.
+GAP_NAMES = {
+    (1, 10): "Contact Person's Office postal abbreviation",
+    (2, 15): "Property location: postal abbreviation",
+}
+
+
+def _gap(item: dict) -> dict:
+    """One gap in the words of the screen. The trace page of a deferred requirement gives its reason."""
+    return {**item, "name": GAP_NAMES.get((item["record"], item["field_number"]), item["name"])}
+
+
+def _register_years(request: Request, user: dict) -> list[dict]:
+    """Each year that has register rows: its quarters and, when the user can make the file, the gaps of the file."""
+    outcome = operate(request, "hmda.quarters")
+    years: dict[str, list[dict]] = {}
+    for item in outcome.data["items"] if outcome.ok else []:
+        years.setdefault(item["year"], []).append(item)
+    found = []
+    for year, quarters in sorted(years.items(), reverse=True):
+        draft = not all(item["locked"] for item in quarters)
+        entry = {"year": year, "quarters": quarters, "draft": draft, "made": False, "gaps": []}
+        # A draft reads the monitoring information of an open quarter. Only a Compliance Specialist can do that, and
+        # a call by another role would put a refused attempt on the access log.
+        if not draft or "compliance" in user["roles"]:
+            made = operate(request, "hmda.lar_file", path={"year": year}, query={"draft": "true"} if draft else {})
+            if made.ok:
+                entry = {**entry, "made": True, "gaps": [_gap(item) for item in made.data["gaps"]]}
+        found.append(entry)
+    return found
+
+
+def _choose_page(request: Request, user: dict, *, error=None, status_code: int = 200):
+    return render(
+        request,
+        "reports/hmda_choose.html",
+        status_code=status_code,
+        error=error,
+        years=_register_years(request, user),
+    )
+
+
 @router.get("/reports/hmda")
-async def hmda_choose(request: Request, _user: UserDep, quarter: str = ""):
+async def hmda_choose(request: Request, user: UserDep, quarter: str = ""):
     if quarter:
         return redirect(f"/reports/hmda/{quarter.strip()}")
-    return render(request, "reports/hmda_choose.html")
+    return _choose_page(request, user)
+
+
+@router.get("/reports/hmda/file/{year}")
+async def hmda_file(request: Request, year: str, user: UserDep, draft: str = ""):
+    outcome = operate(request, "hmda.lar_file", path={"year": year}, query={"draft": draft})
+    if not outcome.ok:
+        error = error_context(outcome)
+        if outcome.status == 409:
+            error["message"] = "Lock the four quarters of the year before you download the register data file."
+        elif error["code"] == "restricted":
+            error["message"] = "Only a Compliance Specialist can make a draft of an open quarter."
+        return _choose_page(request, user, error=error, status_code=outcome.status)
+    return Response(
+        outcome.data["content"].encode("utf-8"),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{outcome.data["file_name"]}"'},
+    )
 
 
 @router.get("/reports/hmda/{quarter}")
