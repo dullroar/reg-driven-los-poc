@@ -1,7 +1,7 @@
 ---
 id: v03-container-audit
 status: pending
-depends_on: [v02-sync-and-walk, r01-container-files]
+depends_on: [v02-sync-and-walk, r01-container-files, r02-screen-text, r03-glossary-and-aids]
 touches:
   - plans/role-pilot/records/container-audit.md
 lane: none
@@ -39,3 +39,5 @@ A loop agent cannot run `docker`. The gate of a step proves what the step was to
 ## Resume notes
 
 Orchestrator, 2026-12-08: first pass. Clean clone of `plan/role-pilot` at 9cf8297. Image `los-demo:audit` built: 412 MB. Launcher started it with no other command; port `127.0.0.1:8000` only; user `los` (uid 10001); health `healthy`. Walks against the container: sample, appraiser, compliance-specialist and other-roles passed; loan-officer, customer-service-rep, credit-analyst and examiner failed, because the image has no `scripts/trace.py` and no `tests/` (rule titles "Not found", trace page 404). Repair step `r01-container-files` added; then build again and repeat from step 2.
+
+Orchestrator, 2026-12-08: second pass after `r01-container-files`. Clean clone at ed73c1a; image 414 MB; launcher, `127.0.0.1` only, user `los`, `healthy`; all eight walks pass against the container; a stop and start keeps the data (demonstration date) and the session; the reset launcher gives new data and ends the session. New eyes: seven agents, one container each (ports 8001 to 8007), only the job aid, its images and the glossary. Each task of each job aid could be done. Defects found: screen text against the screen standard and two reports (step `r02-screen-text`), glossary gaps and job aid steps that do not match the screens (step `r03-glossary-and-aids`). After them: build again, run the walks against the container again, then write the record.
