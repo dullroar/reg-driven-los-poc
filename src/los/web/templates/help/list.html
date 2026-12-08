@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Help{% endblock %}
+{% block content %}
+<h1>Help</h1>
+{% if items %}
+<p>A job aid tells you how to do the work of one role.</p>
+<ul>
+  {% for item in items %}<li><a href="/help/{{ item.name }}">{{ item.title }}</a>{% if item.name == own %} (your role){% endif %}</li>{% endfor %}
+</ul>
+{% else %}
+<p>There is no job aid yet.</p>
+{% endif %}
+<p><a href="/start">Go to the start page</a></p>
+{% endblock %}

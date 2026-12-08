@@ -74,7 +74,7 @@ async def sign_in(request: Request, _session: SessionDep, user_id: Annotated[str
 @router.post("/sign-out")
 @router.get("/sign-out")
 async def sign_out():
-    response = redirect("/sign-in")
+    response = redirect("/start")
     response.delete_cookie(COOKIE)
     return response
 

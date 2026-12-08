@@ -64,7 +64,26 @@ A tester who is not technical must get to the work of one job role with no instr
 
 ## Record
 
-(none yet)
+Date: 2026-12-07. `python3 scripts/dev.py fmt` ran first. Then the three parts of the gate ran, each as one command:
+
+- `python3 scripts/dev.py test tests/web`: 340 passed.
+- `python3 scripts/check_api_parity.py`: 0 problems.
+- `python3 scripts/dev.py check`: lint passed and 2681 tests passed.
+
+Decisions that later steps need:
+
+- Start page: `/start` and `/start/<role>`. `<role>` is the role code with `-` for `_`, for example `/start/loan-officer`, `/start/underwriter`, `/start/compliance`. Each role code works, also the other roles. A launcher (`h04`) uses these addresses.
+- A role with two users has one button for each user. A button posts `user_id` to `/sign-in`.
+- Job aid addresses: `/help/<name>`. `<name>` is the part of `Job Aid-<Role>.md` after `Job Aid-`, in small letters, with `-` for each space. The tiles expect `loan-officer`, `customer-service-rep`, `credit-analyst`, `appraiser`, `compliance-specialist`, `examiner` and `other-roles`. The job aid steps use the file names in their `touches`, which give these names.
+- `LOS_DOCS_DIR` is the folder of the job aids itself (default `docs/job-aids`), not its parent. The application reads the variable when it starts. The container (`h04`) must set it, or start in a folder that holds `docs/job-aids`.
+- Images: `/help/images/<path>`, PNG and JPEG only, from `images/` of that folder. A job aid links an image as `images/<role>/<name>.png`.
+- The header link "Help" is a navigation entry of `routes/help.py` to `/help/mine`. That address goes to the job aid of the role of the user, or to `/help` when there is none. The link of the home page still goes to `/help`, which marks the job aid of the user.
+- `deps.current_user` still names `/sign-in`. `app.py` changes that redirect to `/start`, because `deps.py` is not in `touches`.
+- No new operation, table or column. Thus the two CSV files in `touches` do not exist.
+
+Open point for `k01` (and the job aid steps):
+
+- The help page serves only the job aids and their images. A link in a job aid to a document outside that folder, for example the link of the part "Words" to the glossary, does not open. Decide how the help pages show the glossary.
 
 ## Resume notes
 

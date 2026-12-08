@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/start.css">{% endblock %}
+{% block content %}
+<p><a href="/help">Show each job aid</a></p>
+<article class="job-aid">
+{#- The renderer escapes the HTML of the source. #}
+{{ html | safe }}
+</article>
+{% endblock %}
