@@ -174,6 +174,31 @@ def _denial_under_review(rt: Runtime, application_id: str, taken_on: date) -> bo
     return False
 
 
+def _denial_reversed(rt: Runtime, application_id: str, taken_on: date) -> bool:
+    events = events_of(rt, application_id)
+    for index, event in enumerate(events):
+        if event.event_type != "state_changed" or event.payload.get("to") != "denied":
+            continue
+        if event.occurred_at.date() != taken_on:
+            continue
+        later = events[index + 1 :]
+        transitions = [e for e in later if e.event_type == "state_changed"]
+        if len(transitions) != 2:
+            continue
+        review, reversal = transitions
+        if (review.payload.get("from"), review.payload.get("to")) != ("denied", "under_review"):
+            continue
+        if (reversal.payload.get("from"), reversal.payload.get("to")) != ("under_review", "underwriting"):
+            continue
+        review_index, reversal_index = later.index(review), later.index(reversal)
+        if any(
+            e.event_type == "committee_decision_made" and e.payload.get("upheld") is False
+            for e in later[review_index + 1 : reversal_index]
+        ):
+            return True
+    return False
+
+
 def classify_final_actions(rt: Runtime, quarter: str) -> list[FinalAction]:
     """Classify recorded actions before applying AR-08 or any exclusion."""
     start, end = quarter_bounds(quarter)
@@ -183,7 +208,7 @@ def classify_final_actions(rt: Runtime, quarter: str) -> list[FinalAction]:
         action = fact_value(rt, "application", application_id, "action_taken")
         taken_on = fact_value(rt, "application", application_id, "action_taken_date")
         state = status_of(rt, application_id)
-        valid_date = isinstance(taken_on, date)
+        valid_date = type(taken_on) is date
         if valid_date and not start <= taken_on <= end:
             continue
         if not action and not valid_date and state not in TERMINAL_STATES:
@@ -201,11 +226,17 @@ def classify_final_actions(rt: Runtime, quarter: str) -> list[FinalAction]:
                     "The denial and later review are not established by dated workflow events.",
                 )
         elif action == "denied" and state == "underwriting":
-            assessment, reason = "unverified", "The recorded denial has returned to underwriting; review the reversal."
+            if _denial_reversed(rt, application_id, taken_on):
+                assessment, reason = (
+                    "unverified",
+                    "The recorded denial has returned to underwriting; review the reversal.",
+                )
+            else:
+                assessment, reason = "conflict", "The recorded denial conflicts with workflow status 'underwriting'."
         elif action not in ACTION_FOR_STATE.values():
             assessment, reason = "unverified", f"The workflow does not establish the recorded action '{action}'."
         elif ACTION_FOR_STATE.get(state) != action:
-            assessment, reason = "conflict", f"The recorded action '{action}' conflicts with workflow state '{state}'."
+            assessment, reason = "conflict", f"The recorded action '{action}' conflicts with workflow status '{state}'."
         for request_id in request_ids(rt, application_id):
             found.append(
                 FinalAction(
@@ -453,12 +484,16 @@ def preview_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[
     quarter_bounds(quarter)
     roles = tuple(user_roles)
     rows: list[tuple[dict[str, Any], list[str]]] = []
+    classifications = {item.credit_request_id: item for item in classify_final_actions(rt, quarter)}
     for application_id, credit_request_id in final_actions(rt, quarter):
         try:
             row = build_row(rt, credit_request_id, by=by, user_roles=roles)
             problems = validate_row(row)
         except (FactError, WorkflowError) as error:
             row, problems = {"application_id": application_id, "credit_request_id": credit_request_id}, [error.message]
+        item = classifications[credit_request_id]
+        if item.assessment != "consistent":
+            problems.append(f"Application {application_id}, credit request '{credit_request_id}': {item.reason}")
         rows.append((row, problems))
     return rows
 
