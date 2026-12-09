@@ -475,7 +475,7 @@ GAP_NAMES = {
 def _gap(item: dict) -> dict:
     """One gap in the words of the screen. The trace page of a deferred requirement gives its reason."""
     name = GAP_NAMES.get((item["record"], item["field_number"]), item["name"])
-    reason = item["reason"]
+    reason = item["reason"].replace("its result", "its outcome")
     if (item["record"], item["field_number"]) in GAP_NAMES:
         reason = reason.replace("State", "postal abbreviation")
     return {**item, "name": name, "reason": reason}
@@ -496,9 +496,14 @@ def _register_years(request: Request, user: dict) -> list[dict]:
         if not draft or "compliance" in user["roles"]:
             made = operate(request, "hmda.lar_file", path={"year": year}, query={"draft": "true"} if draft else {})
             if made.ok:
-                entry = {**entry, "made": True, "gaps": [_gap(item) for item in made.data["gaps"]],
-                         "redacted": made.data["redacted"], "guide": made.data["guide"],
-                         "filing_review": made.data["filing_review"]}
+                entry = {
+                    **entry,
+                    "made": True,
+                    "gaps": [_gap(item) for item in made.data["gaps"]],
+                    "redacted": made.data["redacted"],
+                    "guide": made.data["guide"],
+                    "filing_review": made.data["filing_review"],
+                }
         found.append(entry)
     return found
 

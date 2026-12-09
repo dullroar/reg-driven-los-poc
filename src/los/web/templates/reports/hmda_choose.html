@@ -32,7 +32,7 @@
 <p><a href="/reports/hmda/file/{{ year.year }}{% if year.draft %}?draft=true{% endif %}">Download the register data file</a> as a draft. {% if year.draft %}One quarter or more is open.{% else %}All four quarters are locked.{% endif %} The name of the draft has the word DRAFT.</p>
 {% endif %}
 {% if year.redacted %}<p>Monitoring information is withheld for your role.</p>{% endif %}
-{% if year.guide %}<p>Guide: {{ year.guide.year }}, version {{ year.guide.version }}. Filing edits still need review; this data file is not ready for submission.</p>{% else %}<p>No supported filing guide is available for this year; this data file is not ready for submission.</p>{% endif %}
+{% if year.guide %}<p><a href="{{ year.guide.url }}">{{ year.guide.year }} Filing Instructions Guide (version {{ year.guide.version }})</a>. The data file needs a filing edit review before submission.</p>{% else %}<p>No supported filing guide is available for this year. This data file is not ready for submission.</p>{% endif %}
 {% if year.gaps %}
 <p><strong>The data file has gaps. A data file with gaps cannot be filed.</strong> The field of a gap is empty.</p>
 <details>
@@ -46,7 +46,7 @@
       <td>{{ "Transmittal sheet" if gap.record == 1 else "Register" }}</td>
       <td>{{ gap.field_number }}</td>
       <td>{{ gap.name }}</td>
-      <td>{% if gap.deferred %}The product does not build this field. <a href="/trace/{{ gap.requirement }}">Requirement {{ gap.requirement }}</a>{% else %}{{ gap.reason }}{% endif %}</td>
+      <td>{{ gap.reason }}{% if gap.deferred %} <a href="/trace/{{ gap.requirement }}">Requirement {{ gap.requirement }}</a>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
