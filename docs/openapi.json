@@ -4382,7 +4382,7 @@
     },
     "/api/v1/applications/{application_id}/review": {
       "post": {
-        "description": "Handle the written request for credit review of a denial.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"application_id\", \"status\", \"timely\", \"reason\"}`. A request in time moves the\napplication from `denied` to `under_review`. A request out of time gives status 200 with `timely` false, and\nthe state does not change (AT-16). 404 for an unknown application. 409 `workflow` when the application is not\n`denied`.",
+        "description": "Handle the written request for credit review of a denial.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"application_id\", \"status\", \"timely\", \"reason\", \"party_id\"}`. A request in time moves the\napplication from `denied` to `under_review`. A request out of time gives status 200 with `timely` false, and\nthe state does not change (AT-16). Optional `party_id` selects a primary applicant; the designated recipient\nis the default. 404 for an unknown application. 409 `workflow` when the application is not\n`denied`.",
         "operationId": "reviews.request",
         "parameters": [
           {
@@ -4404,6 +4404,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
                   "received_on": {
                     "description": "An ISO date.",
                     "format": "date",

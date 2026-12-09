@@ -284,6 +284,7 @@ One request for a credit facility inside an application.
 | `dwelling_share_of_collateral_value` | Dwelling share of collateral value | Ratio | - | Legal requirement | 141 | For 1-4 family residential property: the dwelling as a share of the appraised collateral value. |
 | `existing_borrower_new_note` | Existing borrower new note | Bool | - | Legal requirement | 071 | A new note of an existing borrower triggers a new effective interest rate disclosure. |
 | `expected_closing_date` | Expected closing date | Date | - | Election | - | The planned loan transaction date. Rules that test a date use it; without it they use the evaluation date. |
+| `fca_lending_authority` | FCA lending authority | Code | `credit_request.fca_lending_authority` | Legal requirement | DL-18 | The documented lending authority for the loan. |
 | `fiduciary_capacity` | Fiduciary capacity | Bool | - | Legal requirement | - | The institution acts as a fiduciary (for example a trustee); excluded from HMDA. |
 | `first_payment_date` | First payment date | Date | - | Legal requirement | 024 | The date of the first payment. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
@@ -1615,6 +1616,14 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | --- | --- | --- | --- |
 | `closed_end` | Closed end | - | - |
 | `open_end` | Open end | - | - |
+
+### Code set `credit_request.fca_lending_authority`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `producer` | Producer lending authority | - | - |
+| `rural_home_613_3030` | Rural home authority | - | - |
+| `farm_service_613_3020` | Farm service authority | - | - |
 
 ### Code set `credit_request.payment_frequency`
 

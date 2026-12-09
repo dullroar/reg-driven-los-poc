@@ -235,6 +235,12 @@ def _send_score_notice(
                 if set(duty_ids.values()) == proved_ids:
                     return list(proved.payload["communication_ids"])
             raise ControlError("Send only to consumers whose notice still needs delivery.", spec_ids=("DL-30",))
+        from los.deadlines.ended_duties import lifecycle
+
+        if lifecycle(rt, application_id).terminal is not None:
+            raise WorkflowError(
+                "A denied or withdrawn request cannot be given a new pricing notice.", spec_ids=("DL-30",)
+            )
         if any(
             when > closing.occurred_at or (notice_id == "N-12" and when == closing.occurred_at)
             for closing in events_of(rt, application_id, "EV-16")

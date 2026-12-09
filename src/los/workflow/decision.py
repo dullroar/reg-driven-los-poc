@@ -508,6 +508,8 @@ def record_decision(
         )
 
     # (7) EV-10 and (8) the transition
+    from los.deadlines.fca_notice_evidence import required_notice_recipients
+
     record_event(
         rt,
         application_id,
@@ -523,6 +525,8 @@ def record_decision(
             "authority_basis": basis["delegation_id"],
             "exceptions": bool(exception_list),
             "approved_request_ids": sorted(terms_by_request),
+            "affected_request_ids": sorted(request_ids),
+            "primary_applicant_ids": required_notice_recipients(rt, application_id),
         },
     )
     transition(rt, application_id, state, by=by, reason=f"credit decision {decision_id}: {decision}")

@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from los.calendars import BD_G, CD, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.db.connection import transaction
 from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
+from los.deadlines.fca_notice_evidence import latest_actual_receipt, valid_actual_receipt
 from los.deadlines.valuation_evidence import eligible_valuation_applicants
 from los.runtime import Runtime
 from los.spec import implements
@@ -180,18 +181,21 @@ def review_window_end(rt: Runtime, event: Event) -> date:
 @implements("DL-19")
 def review_request_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """30 CD after the applicant receives the notice. A send is not evidence of receipt."""
-    if not trigger.payload.get("received_at"):
-        return None  # f03-review-deadlines-review-receipt
+    if not valid_actual_receipt(rt, application_id, trigger):
+        return None
+    row = rt.conn.execute(
+        "SELECT recipient_party_id FROM communication WHERE communication_id = ?",
+        (trigger.payload.get("communication_id"),),
+    ).fetchone()
+    first = latest_actual_receipt(rt, application_id, party_id=row["recipient_party_id"]) if row else None
+    if first is None or first.payload.get("communication_id") != trigger.payload.get("communication_id"):
+        return None
     return Computed(review_window_end(rt, trigger), "request for review window")
 
 
 def latest_review_receipt(rt: Runtime, application_id: str) -> Event | None:
-    """Return the latest EV-11 with evidence of receipt."""
-    return max(
-        (e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.payload.get("received_at")),
-        key=lambda e: (_receipt_day(e), e.event_id),
-        default=None,
-    )
+    """Return the designated applicant's latest verified actual receipt."""
+    return latest_actual_receipt(rt, application_id)
 
 
 @implements("DL-19")

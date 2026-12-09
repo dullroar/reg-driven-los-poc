@@ -99,12 +99,27 @@ def approval_communicated(
     before_event_id: int | None = None,
 ) -> bool:
     """Prove the communication by the boundary; ambiguous historic evidence remains open."""
+    from los.deadlines.ended_duties import lifecycle
+    from los.deadlines.score_closure import denial_includes
+
+    epoch = next(
+        (
+            reversal
+            for reversal, denial in reversed(lifecycle(rt, application_id).reversals)
+            if reversal.occurred_at <= as_of
+            and (before_event_id is None or reversal.event_id < before_event_id)
+            and denial_includes(rt, application_id, denial, request_id)
+        ),
+        None,
+    )
     events = [
         event
         for event in events_of(rt, application_id)
         if event.occurred_at < as_of
         or (event.occurred_at == as_of and (before_event_id is None or event.event_id < before_event_id))
     ]
+    if epoch is not None:
+        events = [event for event in events if _order(event) > _order(epoch)]
     for send in events:
         if send.event_type != "EV-11" or send.payload.get("received_at"):
             continue

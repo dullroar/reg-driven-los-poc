@@ -1,0 +1,4 @@
+code_set,code,label,external_scheme,external_code,sort_order,spec_section
+credit_request.fca_lending_authority,producer,Producer lending authority,,,1,7.5
+credit_request.fca_lending_authority,rural_home_613_3030,Rural home authority,,,2,7.5
+credit_request.fca_lending_authority,farm_service_613_3020,Farm service authority,,,3,7.5

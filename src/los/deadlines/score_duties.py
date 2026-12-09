@@ -120,7 +120,8 @@ def _fingerprint(rt: Runtime, request_id: str) -> str:
     return _digest({"pricing": pricing, "score": score, "request": request, "collateral": collateral})
 
 
-def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object]], bool]:
+def consumers_of(rt: Runtime, application_id: str) -> tuple[set[str], bool]:
+    """Return known individual borrower parties and whether their membership is incomplete."""
     parties: set[str] = set()
     unknown_party = False
     links = rt.conn.execute(
@@ -128,19 +129,28 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object
     ).fetchall()
     for link in links:
         role = _value(rt, "application_party", link["id"], "role")
-        if role is None:
+        if role in (None, "Unknown"):
             unknown_party = True
         elif role in BORROWER_ROLES:
             kind = _value(rt, "party", link["party_id"], "party_kind")
             if kind == "individual":
                 parties.add(link["party_id"])
-            elif kind is None:
+            elif kind in (None, "Unknown"):
                 unknown_party = True
+    return parties, unknown_party
+
+
+def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object]], bool]:
+    from los.deadlines.ended_duties import lifecycle
+    from los.deadlines.score_closure import denial_includes
+
+    parties, unknown_party = consumers_of(rt, application_id)
     requests = rt.conn.execute(
         "SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)
     ).fetchall()
     unresolved = not requests
     duties: list[dict[str, object]] = []
+    state = None
     for request in requests:
         request_id = request["id"]
         outcome = effective_outcome(rt.conn, "AR-18", request_id)
@@ -149,6 +159,17 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object
         elif outcome in _NOTICE:
             unresolved |= unknown_party or not parties
             fingerprint = _fingerprint(rt, request_id)
+            if state is None:
+                state = lifecycle(rt, application_id)
+            epoch = next(
+                (
+                    reinstated
+                    for reinstated, denial in reversed(state.reversals)
+                    if denial_includes(rt, application_id, denial, request_id)
+                ),
+                None,
+            )
+            reversal = {"reversal": epoch.event_id} if epoch is not None else {}
             for party_id in sorted(parties):
                 basis = resolve(rt, application_id, request_id, party_id)
                 notice_id = "N-13" if basis.route in {"n13_d", "n13_f"} else _NOTICE[outcome]
@@ -162,7 +183,7 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object
                         "request_id": request_id,
                         "party_id": party_id,
                         "notice_id": notice_id,
-                        "fingerprint": _digest({"request_basis": fingerprint, "selected_score": selected}),
+                        "fingerprint": _digest({"request_basis": fingerprint, "selected_score": selected} | reversal),
                         "route": basis.route,
                         "basis_id": basis.evidence_event_id,
                     }

@@ -19,6 +19,7 @@ from los.deadlines.engine import SCORE_RULES, deadlines_of, event_day, load_rule
 from los.rules import determinations
 from los.rules.base import INDETERMINATE, RULES
 from los.rules.engine import _describe, subjects
+from los.rules.fca_rights_scope import decision_scope
 from los.runtime import Runtime
 from los.workflow.events import events_of
 from los.workflow.gates import Blocker, check, g05_g07  # noqa: F401 - the import registers G-05 to G-07
@@ -221,6 +222,9 @@ class _Application:
         for item in self.deadlines:
             if item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
                 continue
+            if regime.regime_id == "fca_borrower_rights" and item.deadline_rule_id in {"DL-19", "DL-23"}:
+                # These are applicant action windows, not lender completion duties.
+                continue
             rule = self.rules.get(item.deadline_rule_id)
             title = rule.title if rule else item.deadline_rule_id
             due = item.due_at.isoformat() if item.due_at else ""
@@ -312,11 +316,73 @@ class _Application:
     def status(self, regime: Regime) -> RegimeStatus:
         problems, decided, applies = self._rule_reasons(regime)
         problems = self._gate_reasons(regime) + self._deadline_reasons(regime) + problems
+        if regime.regime_id == "fca_borrower_rights":
+            # AR-09 decides only EIR. A negative result cannot remove the other rights.
+            applies = True
+            decided = [
+                self.reason(
+                    IN_COMPLIANCE,
+                    item.rule,
+                    item.subject_entity,
+                    item.subject_id,
+                    "The effective interest rate disclosure is not required for this credit request.",
+                    item.citation,
+                )
+                if item.rule == "AR-09" and item.mark == NOT_APPLICABLE
+                else item
+                for item in decided
+            ]
+            covered = False
+            for request_id in self.requests:
+                scope = decision_scope(self.rt, self.application_id, request_id)
+                covered |= scope.state == "covered"
+                mark = ATTENTION if scope.state == "unknown" else IN_COMPLIANCE
+                reason = self.reason(mark, "DL-18", "credit_request", request_id, scope.reason, scope.citation)
+                (problems if scope.state == "unknown" else decided).append(reason)
+            if covered:
+                problems.extend(self._missing_fca_receipts(regime))
         if problems:
             problems.sort(key=lambda reason: MARKS.index(reason.mark))
             return RegimeStatus(regime.regime_id, problems[0].mark, tuple(problems))
         mark = IN_COMPLIANCE if applies else NOT_APPLICABLE
         return RegimeStatus(regime.regime_id, mark, tuple(decided))
+
+    def _missing_fca_receipts(self, regime: Regime) -> list[Reason]:
+        """A sent adverse notice without actual receipt needs evidence, not a violation mark."""
+        from los.deadlines.fca_notice_evidence import (
+            latest_actual_receipt,
+            required_notice_recipients,
+            written_notice_sends,
+        )
+
+        found = []
+        for event in events_of(self.rt, self.application_id, "EV-10"):
+            decision_id = event.payload.get("decision_id")
+            if not decision_id:
+                continue
+            decision = self.rt.store.get("credit_decision", decision_id, "decision")
+            if not decision or decision.value not in ADVERSE_DECISIONS:
+                continue
+            sent = written_notice_sends(self.rt, self.application_id, decision_id)
+            if not sent:
+                continue
+            for party_id in required_notice_recipients(self.rt, self.application_id):
+                if (
+                    party_id in sent
+                    and latest_actual_receipt(self.rt, self.application_id, decision_id=decision_id, party_id=party_id)
+                    is None
+                ):
+                    found.append(
+                        self.reason(
+                            ATTENTION,
+                            "DL-19",
+                            "application",
+                            self.application_id,
+                            f"The actual receipt of the adverse decision notice by {party_id} is not on file.",
+                            regime.citation,
+                        )
+                    )
+        return found
 
 
 def regime_statuses(rt: Runtime, application_id: str, regimes: list[Regime] | None = None) -> list[RegimeStatus]:

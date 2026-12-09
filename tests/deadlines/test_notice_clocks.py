@@ -10,7 +10,8 @@ from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import deadlines_of, earliest_consummation_date, mark_missed
 from los.deadlines.notice_clocks import review_request_is_timely, warnings
 from los.services.facts import create_row
-from los.workflow.events import record_event
+from los.workflow.events import events_of, record_event
+from tests.review_evidence import notice_received
 
 APP = "APP1"
 
@@ -280,8 +281,8 @@ def test_dl18_never_later_than_dl08(app_rt):
 @pytest.mark.spec("DL-08", "DL-18")
 def test_late_notice_does_not_hide_the_missed_reg_b_or_fca_deadline(app_rt):
     record(app_rt, "EV-04", at(2027, 3, 1))
-    record(app_rt, "EV-10", at(2027, 4, 2))
-    notice = record(app_rt, "EV-11", at(2027, 4, 3))
+    notice_received(app_rt, APP, "P1", at(2027, 4, 4))
+    notice = next(event for event in events_of(app_rt, APP, "EV-11") if "communication_ids" in event.payload)
     for rule_id in ("DL-08", "DL-18"):
         (row,) = rows(app_rt, rule_id)
         assert row.status == "missed"
@@ -297,7 +298,7 @@ def test_dl18_parameter_when_it_is_the_earlier_date(app_rt):
 
 @pytest.mark.spec("DL-19")
 def test_dl19_review_request_window(app_rt):
-    record(app_rt, "EV-11", at(2027, 4, 6), received_at="2027-04-05")
+    notice_received(app_rt, APP, "P1", at(2027, 4, 5))
     assert rows(app_rt, "DL-19")[0].due_at == date(2027, 5, 5)
     assert review_request_is_timely(app_rt, APP, date(2027, 5, 5)) is True
     assert review_request_is_timely(app_rt, APP, date(2027, 5, 6)) is False
@@ -313,9 +314,11 @@ def test_dl19_send_is_not_receipt_and_the_request_stops_the_receipt_clock(app_rt
     record(app_rt, "EV-11", at(2027, 4, 1))
     assert rows(app_rt, "DL-19") == []
     assert not review_request_is_timely(app_rt, APP, date(2027, 4, 3))
-    record(app_rt, "EV-11", at(2027, 4, 5), received_at="2027-04-05")
+    decision_id, communication_id = notice_received(app_rt, APP, "P1", at(2027, 4, 5))
     assert not review_request_is_timely(app_rt, APP, date(2027, 4, 4))
-    request = record(app_rt, "EV-13", at(2027, 5, 5))
+    request = record(
+        app_rt, "EV-13", at(2027, 5, 5), party_id="P1", decision_id=decision_id, communication_id=communication_id
+    )
     (row,) = rows(app_rt, "DL-19")
     assert row.status == "met"
     assert row.satisfied_by_event_id == request.event_id

@@ -24,17 +24,26 @@ def _state(call: Call, application_id: str) -> dict[str, Any]:
     "/applications/{application_id}/review",
     summary="Handle the written request for credit review of a denial",
     roles=("loan_officer", "customer_service_rep", "compliance"),
-    body={"received_on": "Date"},
+    body={"received_on": "Date", "party_id": "Id?"},
 )
 def request_review(call: Call) -> dict:
-    """Result: `{"ok": true, "application_id", "status", "timely", "reason"}`. A request in time moves the
+    """Result: `{"ok": true, "application_id", "status", "timely", "reason", "party_id"}`. A request in time moves the
     application from `denied` to `under_review`. A request out of time gives status 200 with `timely` false, and
-    the state does not change (AT-16). 404 for an unknown application. 409 `workflow` when the application is not
+    the state does not change (AT-16). Optional `party_id` selects a primary applicant; the designated recipient
+    is the default. 404 for an unknown application. 409 `workflow` when the application is not
     `denied`."""
     application_id = call.path["application_id"]
     require_application(call, application_id)
-    found = review_service.request_review(call.rt, application_id, call.body["received_on"], by=call.user["user_id"])
-    return {"ok": True, **_state(call, application_id), "timely": found.timely, "reason": found.reason}
+    found = review_service.request_review(
+        call.rt, application_id, call.body["received_on"], by=call.user["user_id"], party_id=call.body.get("party_id")
+    )
+    return {
+        "ok": True,
+        **_state(call, application_id),
+        "timely": found.timely,
+        "reason": found.reason,
+        "party_id": found.party_id,
+    }
 
 
 @operation(
