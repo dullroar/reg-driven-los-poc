@@ -21,6 +21,16 @@ def validate_flood_fact(conn: Any, entity: str, entity_id: str, attribute: str, 
                 raise FactError(f"{field}: the principal is outside the supported money range.") from None
             if amount < 0:
                 raise FactError(f"{field}: the principal cannot be negative.")
+    elif (entity, attribute) == ("credit_request", "flood_escrow_payment_status"):
+        if value == UNKNOWN:
+            return
+        allowed = {"days_past_due", "prior_nonperforming", "permanently_modified", "fully_cured"}
+        if not isinstance(value, dict) or set(value) - allowed:
+            raise FactError(f"{field}: give an object with the documented payment status fields.")
+        if "days_past_due" in value and (type(value["days_past_due"]) is not int or value["days_past_due"] < 0):
+            raise FactError(f"{field}: days past due must be a nonnegative integer.")
+        if any(type(value[key]) is not bool for key in allowed - {"days_past_due"} if key in value):
+            raise FactError(f"{field}: the nonperforming and cure fields must be true or false.")
     elif (entity, attribute) == ("structure", "physical_building_id"):
         if not isinstance(value, str) or not value.strip() or value != value.strip() or value == UNKNOWN:
             raise FactError(f"{field}: give a nonempty stable building ID.")
