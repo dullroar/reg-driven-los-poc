@@ -65,4 +65,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read the TRID rows in the [primary source check](../records/t-source-audit.md). Carry the checked boundaries into the relevant calculation and disclosure acceptance cases.

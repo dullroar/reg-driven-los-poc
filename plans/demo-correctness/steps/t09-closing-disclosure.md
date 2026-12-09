@@ -51,4 +51,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Use the Closing Disclosure row of the [primary source check](../records/t-source-audit.md). The APR redisclosure test is actual inaccuracy under § 1026.22, including the mortgage rules. A fee change alone can cause it.

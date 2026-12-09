@@ -61,4 +61,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read the ability-to-repay and qualified-mortgage rows in the [primary source check](../records/t-source-audit.md). Identify conditional factors and avoid treating an unverified table as current law.

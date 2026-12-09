@@ -51,4 +51,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Use the HMDA row of the [primary source check](../records/t-source-audit.md). Do not copy screen display values without applying the register data point's rules, including when a Closing Disclosure is absent.

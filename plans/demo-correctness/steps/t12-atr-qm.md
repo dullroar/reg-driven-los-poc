@@ -54,4 +54,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Use the ability-to-repay row of the [primary source check](../records/t-source-audit.md). Missing required evidence is indeterminate. A factor that does not apply or qualifies for a documented verification alternative is not missing evidence.
