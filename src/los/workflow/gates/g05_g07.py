@@ -169,7 +169,7 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
     code = f"{gate_id.replace('-', '')}_FLOOD_COVERAGE_SHORT"
 
     def blocked(reason: str) -> list[Blocker]:
-        return [Blocker(code, f"Review flood coverage of request '{request_id}': {reason}", "AR-16")]
+        return [Blocker(code, f"Review flood coverage of credit request '{request_id}': {reason}", "AR-16")]
 
     links = links_of(rt, request_id)
     collateral_by_link = {link["id"]: link["collateral_id"] for link in links}
@@ -207,11 +207,11 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
                 existing = buildings[building_id] = {"status": status, "cap": cap, "collaterals": set()}
             collateral = building.get("collateral_id")
             if collateral not in collateral_by_link.values():
-                return blocked("a building is not linked to this request.")
+                return blocked("a building is not linked to this credit request.")
             existing["collaterals"].add(collateral)
             linked_ids = building.get("link_ids", [])
             if not isinstance(linked_ids, list) or any(item not in collateral_by_link for item in linked_ids):
-                return blocked("a building link is not part of this request.")
+                return blocked("a building link is not part of this credit request.")
             existing["collaterals"].update(collateral_by_link[item] for item in linked_ids)
     if not required:
         return []
