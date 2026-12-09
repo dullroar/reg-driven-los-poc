@@ -19,7 +19,12 @@ import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
-from los.deadlines.notice_clocks import latest_review_receipt, review_request_is_timely, review_window_end
+from los.deadlines.fca_notice_evidence import (
+    decision_notice_recipients,
+    latest_actual_receipt,
+    required_notice_recipients,
+)
+from los.deadlines.notice_clocks import review_window_end
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices.content import committee_notice_data
 from los.notices.render import _ranked_reasons
@@ -46,6 +51,7 @@ class ReviewRequest:
 
     timely: bool
     reason: str
+    party_id: str
 
 
 def _noon(day: date) -> datetime:
@@ -59,14 +65,34 @@ def _require_status(rt: Runtime, application_id: str, wanted: str, act: str) -> 
 
 
 @implements("079")
-def request_review(rt: Runtime, application_id: str, received_on: date, *, by: str) -> ReviewRequest:
+def request_review(
+    rt: Runtime, application_id: str, received_on: date, *, by: str, party_id: str | None = None
+) -> ReviewRequest:
     """Handle a written request for credit review that arrived on `received_on` (DL-19).
 
     In time: record EV-13, open the committee task and move `denied` to `under_review`. Out of time: record
     `review_request_out_of_time` and change nothing else. The application must be `denied` in both cases.
     """
     _require_status(rt, application_id, "denied", "A request for credit review")
-    if review_request_is_timely(rt, application_id, received_on):
+    decision = last_event(rt, application_id, "EV-10")
+    party_id = party_id or recipients_of(rt, application_id)[0]
+    eligible = (
+        decision_notice_recipients(rt, application_id, decision)
+        if decision
+        else required_notice_recipients(rt, application_id)
+    )
+    if party_id not in eligible:
+        raise FactError("Select a primary applicant of the application.", spec_ids=("079",))
+    decision_id = decision.payload.get("decision_id") if decision else None
+    notice = latest_actual_receipt(rt, application_id, decision_id=decision_id, party_id=party_id)
+    identity = {
+        "party_id": party_id,
+        "decision_id": decision_id,
+        "communication_id": notice.payload.get("communication_id") if notice else None,
+    }
+    if notice and notice.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= received_on <= review_window_end(
+        rt, notice
+    ):
         with transaction(rt.conn):
             event = record_event(
                 rt,
@@ -74,7 +100,7 @@ def request_review(rt: Runtime, application_id: str, received_on: date, *, by: s
                 REVIEW_REQUEST,
                 by=by,
                 occurred_at=_noon(received_on),
-                payload={"received_on": received_on.isoformat()},
+                payload={"received_on": received_on.isoformat(), **identity},
             )
             open_task(
                 rt,
@@ -87,8 +113,7 @@ def request_review(rt: Runtime, application_id: str, received_on: date, *, by: s
             transition(
                 rt, application_id, "under_review", by=by, occurred_at=event.occurred_at, reason="Review requested."
             )
-        return ReviewRequest(True, "The request came inside the review window.")
-    notice = latest_review_receipt(rt, application_id)
+        return ReviewRequest(True, "The request came inside the review window.", party_id)
     if notice is None:
         reason = "No receipt of the notice of action is on file, so no review window runs."
     else:
@@ -100,9 +125,9 @@ def request_review(rt: Runtime, application_id: str, received_on: date, *, by: s
         OUT_OF_TIME,
         by=by,
         occurred_at=_noon(received_on),
-        payload={"received_on": received_on.isoformat(), "reason": reason},
+        payload={"received_on": received_on.isoformat(), "reason": reason, **identity},
     )
-    return ReviewRequest(False, reason)
+    return ReviewRequest(False, reason, party_id)
 
 
 @implements("079")

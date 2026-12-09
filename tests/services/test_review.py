@@ -1,5 +1,6 @@
 """Credit review services: the request window, the committee, the evaluator steps (DL-19 to DL-23, 079)."""
 
+import json
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -8,10 +9,12 @@ import pytest
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import deadlines_of
 from los.errors import ControlError, FactError, WorkflowError
+from los.notices.send import record_receipt, send_notice
 from los.services import review
-from los.workflow.events import events_of, record_event
+from los.workflow.events import events_of
 from los.workflow.states import status_of, transition
 from los.workflow.tasks import tasks_of
+from tests.review_evidence import notice_received
 
 pytestmark = pytest.mark.spec("079")
 
@@ -37,7 +40,7 @@ def denied(rt):
     rt.store.set("application", APP, "status", "underwriting", source="system_derived", collected_by="u1")
     transition(rt, APP, "denied", by=USER, reason="test")
     received = datetime(2027, 4, 5, 12, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE))
-    record_event(rt, APP, "EV-11", by=USER, occurred_at=received, payload={"received_at": received.isoformat()})
+    notice_received(rt, APP, "P1", received, by=USER)
     return rt
 
 
@@ -73,6 +76,37 @@ def test_a_request_needs_a_denied_application(denied):
     transition(denied, APP, "under_review", by=USER)
     with pytest.raises(WorkflowError):
         review.request_review(denied, APP, date(2027, 5, 5), by=USER)
+
+
+def test_review_request_uses_the_applicants_own_receipt(denied):
+    now = denied.clock.now().isoformat()
+    denied.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P2', ?, 'u1')", (now,))
+    denied.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP2', ?, 'P2', ?, 'u1')",
+        (APP, now),
+    )
+    put(denied, "application_party", "AP1", "liability", "primary")
+    put(denied, "application_party", "AP2", "liability", "primary")
+    existing = denied.conn.execute("SELECT * FROM communication WHERE template_id = 'N-01'").fetchone()
+    (copy,) = send_notice(
+        denied,
+        APP,
+        "N-01",
+        recipient_party_ids=["P2"],
+        method="us_mail",
+        by=USER,
+        data=json.loads(existing["data_snapshot"]),
+        sent_at=datetime.fromisoformat(existing["sent_at"]),
+        event_details={"decision_id": f"{APP}-review-decision", "decision": "deny"},
+    )
+    record_receipt(denied, copy, datetime(2027, 4, 10, 12, tzinfo=ZoneInfo(INSTITUTION_ZONE)), "actual", by=USER)
+    result = review.request_review(denied, APP, date(2027, 5, 8), by=USER, party_id="P2")
+    assert result.timely and result.party_id == "P2"
+    (event,) = events_of(denied, APP, "EV-13")
+    assert event.payload["party_id"] == "P2"
+    assert event.payload["decision_id"] == f"{APP}-review-decision"
+    assert event.payload["communication_id"] == copy
 
 
 @pytest.mark.spec("AT-17")

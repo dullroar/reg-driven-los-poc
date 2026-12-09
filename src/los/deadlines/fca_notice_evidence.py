@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime
 
+from los.errors import FactError
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of
@@ -29,7 +30,29 @@ def required_notice_recipients(rt: Runtime, application_id: str) -> list[str]:
     if not recipients:
         from los.notices.send import recipients_of
 
-        return recipients_of(rt, application_id)[:1]
+        try:
+            return recipients_of(rt, application_id)[:1]
+        except FactError:
+            return []
+    return recipients
+
+
+def decision_notice_recipients(rt: Runtime, application_id: str, decision: Event) -> list[str]:
+    """Return the decision's recorded applicants, or a conservative legacy fallback."""
+    if decision.application_id != application_id or decision.event_type != "EV-10":
+        return []
+    if "primary_applicant_ids" not in decision.payload:
+        return required_notice_recipients(rt, application_id)
+    recipients = decision.payload["primary_applicant_ids"]
+    if not isinstance(recipients, list) or not all(isinstance(item, str) and item for item in recipients):
+        return []
+    if len(recipients) != len(set(recipients)):
+        return []
+    for party in recipients:
+        if not rt.conn.execute(
+            "SELECT 1 FROM application_party WHERE application_id = ? AND party_id = ?", (application_id, party)
+        ).fetchone():
+            return []
     return recipients
 
 
@@ -64,9 +87,9 @@ def written_notice_sends(
     decision = _decision(rt, application_id, decision_id)
     if decision is None:
         return {}
-    recipients = set(required_notice_recipients(rt, application_id))
+    recipients = set(decision_notice_recipients(rt, application_id, decision))
     sends: dict[str, Event] = {}
-    for event in events_of(rt, application_id, "EV-11"):
+    for event in sorted(events_of(rt, application_id, "EV-11"), key=lambda item: (item.occurred_at, item.event_id)):
         payload = event.payload
         ids = payload.get("communication_ids")
         method = payload.get("method")
@@ -100,7 +123,7 @@ def written_notice_sends(
                 or hashlib.sha256(row["content"].encode("utf-8")).hexdigest() != row["content_sha256"]
             ):
                 continue
-            sends[row["recipient_party_id"]] = event
+            sends.setdefault(row["recipient_party_id"], event)
     return sends
 
 
@@ -152,12 +175,15 @@ def valid_actual_receipt(
 def latest_actual_receipt(
     rt: Runtime, application_id: str, *, decision_id: str | None = None, party_id: str | None = None
 ) -> Event | None:
-    """Return the latest qualifying receipt of the current decision or a specified decision."""
+    """Return the first actual receipt of the current decision or a specified decision."""
     if party_id is None:
         from los.notices.send import recipients_of
 
-        party_id = recipients_of(rt, application_id)[0]
-    return max(
+        try:
+            party_id = recipients_of(rt, application_id)[0]
+        except FactError:
+            return None
+    return min(
         (
             event
             for event in events_of(rt, application_id)

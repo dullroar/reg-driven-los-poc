@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.api.test_decisions import APP, APPR1, COMP, OFFICER, UW1, notice_sent
+from tests.api.test_decisions import APP, APPR1, COMP, OFFICER, PARTY, UW1, notice_sent
 
 REVIEW = f"/applications/{APP}/review"
 LIST = ["Evaluator A", "Evaluator B", "Evaluator C"]
@@ -12,7 +12,7 @@ def under_review(api, db_path, decider=UW1):
     """An application with a denial, its notice received on 2027-04-05 and a timely request for review."""
     notice_sent(api, db_path, decider)
     api.post(f"/applications/{APP}/decision/notice-receipt", {"received_on": "2027-04-05"}, OFFICER)
-    asked = api.post(REVIEW, {"received_on": "2027-04-20"}, OFFICER)
+    asked = api.post(REVIEW, {"received_on": "2027-04-20", "party_id": PARTY}, OFFICER)
     assert asked.status_code == 200, asked.text
     assert asked.json()["status"] == "under_review"
 
@@ -33,6 +33,9 @@ def test_a_request_with_no_receipt_on_file_is_not_an_error(api, db_path):
     assert asked.status_code == 200, asked.text
     assert asked.json()["timely"] is False
     assert asked.json()["status"] == "denied"
+    assert asked.json()["party_id"] == PARTY
+    refused = api.post(REVIEW, {"received_on": "2027-04-20", "party_id": "not-applicant"}, OFFICER)
+    assert refused.status_code == 422
 
 
 @pytest.mark.operation("reviews.request", "reviews.schedule_committee")

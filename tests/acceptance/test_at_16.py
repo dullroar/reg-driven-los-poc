@@ -7,8 +7,8 @@ Specification Part II section 11, AT-16:
 - Then: "Timely. On 2027-05-06: out of time; logged; no committee task"
 
 The scenario is `data/seed/s07-denied-review/`: the application `s07-app` is denied. The seed holds no event,
-so each test records the receipt of the notice of action (EV-11 with `received_at`), as the README of the
-scenario says. The request goes through `los.services.review.request_review`, the service that the operations call.
+so each test records a decision, the written notice and actual receipt. The request goes through
+`los.services.review.request_review`, the service that the operations call.
 """
 
 from datetime import date, datetime
@@ -19,15 +19,15 @@ import pytest
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import deadlines_of
 from los.services.review import COMMITTEE_TASK, OUT_OF_TIME, request_review
-from los.workflow.events import events_of, record_event
+from los.workflow.events import events_of
 from los.workflow.states import status_of
 from los.workflow.tasks import tasks_of
+from tests.review_evidence import notice_received
 
 pytestmark = pytest.mark.spec("AT-16")
 
 APPLICATION = "s07-app"
 OFFICER = "u-officer"
-NOTICE_RECEIVED = "EV-11"
 REVIEW_REQUEST = "EV-13"
 ZONE = ZoneInfo(INSTITUTION_ZONE)
 
@@ -38,17 +38,10 @@ def _noon(day: date) -> datetime:
 
 
 def _receive_denial_notice(rt) -> None:
-    """Given: the applicant receives the notice of action on 2027-04-05 (EV-11 with the receipt time)."""
+    """Given: the applicant receives the notice of action on 2027-04-05."""
     received = _noon(date(2027, 4, 5))
     rt.clock.set(received)
-    record_event(
-        rt,
-        APPLICATION,
-        NOTICE_RECEIVED,
-        by=OFFICER,
-        occurred_at=received,
-        payload={"notice_id": "N-01", "received_at": received.isoformat(), "receipt_basis": "actual"},
-    )
+    notice_received(rt, APPLICATION, "s07-p-farmer", received, by=OFFICER)
 
 
 def test_request_on_2027_05_05_is_timely(seeded_rt):

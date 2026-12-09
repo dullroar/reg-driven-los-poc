@@ -183,6 +183,13 @@ def review_request_due(rt: Runtime, application_id: str, rule: DeadlineRule, tri
     """30 CD after the applicant receives the notice. A send is not evidence of receipt."""
     if not valid_actual_receipt(rt, application_id, trigger):
         return None
+    row = rt.conn.execute(
+        "SELECT recipient_party_id FROM communication WHERE communication_id = ?",
+        (trigger.payload.get("communication_id"),),
+    ).fetchone()
+    first = latest_actual_receipt(rt, application_id, party_id=row["recipient_party_id"]) if row else None
+    if first is None or first.payload.get("communication_id") != trigger.payload.get("communication_id"):
+        return None
     return Computed(review_window_end(rt, trigger), "request for review window")
 
 

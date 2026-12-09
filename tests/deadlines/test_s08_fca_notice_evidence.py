@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from los.deadlines.fca_notice_evidence import (
+    decision_notice_recipients,
     latest_actual_receipt,
     required_notice_recipients,
     valid_actual_receipt,
@@ -110,3 +111,26 @@ def test_receipt_of_an_earlier_valid_send_survives_a_retry(case):
     send(case, ("P1",))
     record_receipt(case, original, case.clock.now() + timedelta(days=1), "actual", by="u")
     assert latest_actual_receipt(case, "A", party_id="P1") is not None
+
+
+@pytest.mark.spec("DL-18", "DL-19")
+def test_first_send_and_first_actual_receipt_are_preserved(case):
+    (first,) = send(case, ("P1",))
+    first_send = written_notice_sends(case, "A", "D1")["P1"]
+    (second,) = send(case, ("P1",))
+    assert written_notice_sends(case, "A", "D1")["P1"] == first_send
+    when = case.clock.now() + timedelta(days=1)
+    record_receipt(case, first, when, "actual", by="u")
+    record_receipt(case, second, when + timedelta(days=10), "actual", by="u")
+    assert latest_actual_receipt(case, "A", party_id="P1").payload["communication_id"] == first
+
+
+def test_decision_recipient_snapshot_and_empty_application(case):
+    event = record_event(
+        case, "A", "EV-10", by="u", payload={"decision_id": "D1", "decision": "deny", "primary_applicant_ids": ["P2"]}
+    )
+    assert decision_notice_recipients(case, "A", event) == ["P2"]
+    now = case.clock.now().isoformat()
+    case.conn.execute("INSERT INTO application (id, created_at, created_by) VALUES ('EMPTY', ?, 'u')", (now,))
+    assert required_notice_recipients(case, "EMPTY") == []
+    assert latest_actual_receipt(case, "EMPTY") is None
