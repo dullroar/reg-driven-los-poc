@@ -1,6 +1,6 @@
 ---
 id: r04-glossary-terms
-status: pending
+status: done
 depends_on: [r03-glossary-and-aids]
 touches:
   - data/reference/terms.csv
@@ -12,9 +12,9 @@ lane: none
 gate: python3 -c "import sys; t=open('docs/glossary.md', encoding='utf-8').read().lower(); need=['uspap','ltv','debt service coverage','nfip','sfha','sfhdf','bd-g','bd-p','cecl','call report','lei','regime a','regime b','regime c','legal requirement','election','collateral link','duty pair','funded','value basis','qualified internal','target value','risk weight','escalation task','cure days','tolerance','rule version','designated loan','to verify']; miss=[w for w in need if w not in t]; print('missing:', miss); sys.exit(1 if miss else 0)" && python3 scripts/check_terms.py --glossary && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/check_ste.py docs/glossary.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-09T00:02:40Z"
+evidence: gate passed 2026-12-09 (driver-verified)
 ---
 # Put the missing terms in the glossary
 
@@ -46,7 +46,18 @@ Step `r03-glossary-and-aids` repaired the job aids but could not change the glos
 
 ## Record
 
-(none yet)
+Date: 2026-12-08.
+
+Command: the `gate` command of this step, from the repository root.
+
+Result: pass. No term of the gate is missing. The checks of terms, of Simplified Technical English and of context passed. `python3 scripts/dev.py check` passed: lint and 3160 tests (17 minutes).
+
+Decisions that later steps need:
+
+- The glossary has 101 new terms. The sources and the corrected meanings are in `plans/role-pilot/records/glossary-terms.md`.
+- Some meanings have no source in the repository. The record marks them "General". A person who knows the subject must confirm them.
+- The screens show "Election" for class E, but the specification names that class "Evidence". The glossary says both. A later step or the owner decides the screen label.
+- The deadline panel shows "Specific business days". The specification says "precise business day".
 
 ## Resume notes
 
