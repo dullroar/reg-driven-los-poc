@@ -331,3 +331,34 @@ def test_joint_notice_requires_score_free_and_identical_complete_addresses(app_r
     basis(monkeypatch, "n12_score")
     with pytest.raises(ControlError, match="score-free"):
         content.score_notice_data(app_rt, APP, "N-12", CR, ["P1", "P2"])
+
+
+@pytest.mark.spec("AR-18", "DL-30")
+def test_n12_names_decision_report_agencies_only_for_recipient(app_rt, monkeypatch):
+    key(app_rt, "party", "P2")
+    key(app_rt, "credit_decision", "D1", application_id=APP)
+    for report, party, agency in (("RPT2", "P1", "Second Bureau"), ("RPT3", "P2", "Sibling Bureau")):
+        key(app_rt, "credit_report", report, party_id=party)
+        for field, value in (("cra_name", agency), ("cra_address", "2 Main St"), ("cra_phone", "555-0102")):
+            put(app_rt, "credit_report", report, field, value)
+    put(
+        app_rt,
+        "credit_decision",
+        "D1",
+        "credit_reports_used",
+        [{"credit_report_id": "RPT1", "credit_score_ids": ["SC1"]}],
+    )
+    app_rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-17', '2', 'application', ?, 'content_required', ?, ?)",
+        (
+            APP,
+            json.dumps({"decision_ids": ["D1"], "credit_report_ids": ["RPT1", "RPT2", "RPT3"]}),
+            app_rt.clock.now().isoformat(),
+        ),
+    )
+    basis(monkeypatch, "n12_score")
+    data = content.score_notice_data(app_rt, APP, "N-12", CR, ["P1"])
+    text = render("N-12", data).text
+    assert "Sample Credit Bureau" in text and "Second Bureau" in text
+    assert "Sibling Bureau" not in text and len(data["scores"]) == 1

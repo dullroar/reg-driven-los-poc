@@ -531,9 +531,10 @@ def score_notice_data(
         data["score_notice_basis_id"] = bases[0].evidence_event_id
     if notice_id == "N-12":
         data["free_report_days"] = FREE_REPORT_DAYS
-        data["agencies"] = list(
-            {_agency(rt, basis.report_id)["name"]: _agency(rt, basis.report_id) for basis in bases}.values()
-        )
+        report_ids = [basis.report_id for basis in bases]
+        report_ids.extend(_recipient_decision_reports(rt, application_id, parties))
+        agencies = [_agency(rt, report_id) for report_id in dict.fromkeys(report_ids)]
+        data["agencies"] = list({agency["name"]: agency for agency in agencies}.values())
     if route in {"n12_score", "n13_d"}:
         basis = bases[0]
         score = _score(rt, basis.report_id, basis.score_id)
@@ -544,6 +545,37 @@ def score_notice_data(
     if route == "n13_f":
         data["regular_agency"] = _fictional(bases[0].evidence["regular_agency"])
     return data
+
+
+def _recipient_decision_reports(rt: Runtime, application_id: str, parties: list[str]) -> list[str]:
+    """Find decision-used reports of these recipients, including the AR-17 union."""
+    rows = rt.conn.execute("SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)).fetchall()
+    ids = [row["id"] for row in rows]
+    if len(ids) > 1:
+        times = {item: _optional(rt, "credit_decision", item, "decided_at") for item in ids}
+        if not all(times.values()):
+            raise ControlError("Review which credit decision is current.", spec_ids=("AR-18", "DL-30"))
+        latest = max(times.values())
+        ids = [item for item in ids if times[item] == latest]
+    if len(ids) > 1:
+        raise ControlError("Review which credit decision is current.", spec_ids=("AR-18", "DL-30"))
+    reports = []
+    if ids:
+        used = _optional(rt, "credit_decision", ids[0], "credit_reports_used") or []
+        reports.extend(item["credit_report_id"] for item in used if item.get("report_use_named", True))
+    ar17 = current(rt.conn, "AR-17", application_id)
+    if ar17 and ar17.details.get("credit_report_ids"):
+        if not ids or ar17.details.get("decision_ids") != ids:
+            raise ControlError("Review the decision used for the consumer report determination.", spec_ids=("AR-17",))
+        reports.extend(ar17.details["credit_report_ids"])
+    selected = []
+    for report_id in dict.fromkeys(reports):
+        row = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report_id,)).fetchone()
+        if row is None:
+            raise ControlError("Review the owner of a report used in the decision.", spec_ids=("AR-17",))
+        if row["party_id"] in parties:
+            selected.append(report_id)
+    return selected
 
 
 def _decision_report_ids(rt: Runtime, application_id: str) -> list[str]:
