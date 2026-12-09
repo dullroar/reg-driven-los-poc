@@ -147,16 +147,22 @@ def _money(value: Decimal) -> str:
     return f"{Decimal(value):,.2f}"
 
 
-def _flood_determination(rt: Runtime, credit_request_id: str) -> tuple[str, str]:
-    """Return `(collateral_id, flood_determination_id)` of the first collateral in a special flood hazard area."""
-    for collateral_id in _collaterals(rt, credit_request_id):
-        for found in _children(rt, "flood_determination", "collateral_id", collateral_id):
-            if _optional(rt, "flood_determination", found, "in_sfha") == "Y":
-                return collateral_id, found
-    raise ControlError(
-        "No collateral of the credit request is in a special flood hazard area. The flood notice does not apply.",
-        spec_ids=("N-06", "N-07"),
-    )
+def _current_flood_forms(rt: Runtime, collateral_id: str) -> list[tuple[str | None, str]]:
+    """Current form for each identified structure, with the unambiguous legacy single-structure fallback."""
+    structures = _children(rt, "structure", "collateral_id", collateral_id)
+    forms: dict[str | None, list[tuple[str, Any]]] = {}
+    for form in _children(rt, "flood_determination", "collateral_id", collateral_id):
+        structure = _optional(rt, "flood_determination", form, "structure_id")
+        day = _optional(rt, "flood_determination", form, "determination_date")
+        forms.setdefault(structure, []).append((form, day))
+    current_forms: list[tuple[str | None, str]] = []
+    for structure in structures or [None]:
+        assigned = forms.get(structure, [])
+        if not assigned and len(structures) == 1:
+            assigned = forms.get(None, [])
+        if found := latest_determination_id(assigned):
+            current_forms.append((structure, found))
+    return current_forms
 
 
 def _borrower_name(rt: Runtime, application_id: str) -> str:
@@ -269,19 +275,39 @@ def n10_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 
 @implements("N-06")
 def n06_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
-    """Build the data of N-06 from the flood determination of the collateral in a flood hazard area."""
+    """Build N-06 from the current forms of the request's buildings in a special flood hazard area."""
     request_id = _credit_request(rt, application_id, credit_request_id)
-    collateral_id, determination_id = _flood_determination(rt, request_id)
-    participates = _fact(rt, "flood_determination", determination_id, "community_participates")
-    if participates not in ("Y", "N"):
-        raise FactError("The flood notice needs to know if the community takes part in the NFIP.")
+    buildings: list[dict[str, Any]] = []
+    for collateral_id in _collaterals(rt, request_id):
+        for structure_id, form in _current_flood_forms(rt, collateral_id):
+            if _optional(rt, "flood_determination", form, "in_sfha") != "Y":
+                continue
+            participates = _fact(rt, "flood_determination", form, "community_participates")
+            if participates not in ("Y", "N"):
+                raise FactError("The flood notice needs to know if the community takes part in the NFIP.")
+            buildings.append(
+                {
+                    "property": _place(rt, collateral_id),
+                    "collateral_id": collateral_id,
+                    "structure_id": structure_id,
+                    "determination_id": form,
+                    "flood_zone": _label(
+                        rt, "flood_determination.flood_zone", _fact(rt, "flood_determination", form, "flood_zone")
+                    ),
+                    "community_participates": participates == "Y",
+                }
+            )
+    if not buildings:
+        raise ControlError(
+            "No collateral of the credit request is in a special flood hazard area. The flood notice does not apply.",
+            spec_ids=("N-06", "N-07"),
+        )
     return {
         "creditor_name": _param(rt, "institution_name"),
-        "property": _place(rt, collateral_id),
-        "flood_zone": _label(
-            rt, "flood_determination.flood_zone", _fact(rt, "flood_determination", determination_id, "flood_zone")
-        ),
-        "community_participates": participates == "Y",
+        "credit_request_id": request_id,
+        "flood_buildings": buildings,
+        # Preserve the one-building draft fields for callers that already display them.
+        **{key: buildings[0][key] for key in ("property", "flood_zone", "community_participates")},
     }
 
 

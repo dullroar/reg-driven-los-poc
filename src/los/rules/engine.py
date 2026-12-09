@@ -19,6 +19,7 @@ from los.rules.ar16_flood import DESIGNATED_LOAN, latest_determination_id
 from los.rules.base import INDETERMINATE, RULES, Result, RuleContext, evaluate
 from los.rules.sources import DatabaseSource
 from los.runtime import Runtime, on_startup
+from los.services.facts import application_of
 from los.spec import implements
 from los.types import UNKNOWN
 from los.workflow.events import Event, on_event, record_event
@@ -27,6 +28,15 @@ from los.workflow.tasks import close_tasks, open_task
 
 CHANGED_EVENT = "determinations_changed"
 FACT_CHANGED_EVENT = "EV-19"
+
+# A first optional fact has no version ID in an earlier result. When recorded, it can replace a
+# legacy collateral fallback or change the amount and building identity for all links of a request.
+_FLOOD_SCOPE_INPUTS = {
+    ("credit_request", "outstanding_principal_balance"),
+    ("structure", "physical_building_id"),
+    ("structure", "residential_units"),
+    ("flood_determination", "structure_id"),
+}
 
 # An application that a run is working on, for each runtime: a fact that the run itself derives does
 # not start a second run inside the first.
@@ -352,13 +362,17 @@ def _reliant(rt: Runtime, key: str) -> dict[str, list[determinations.Determinati
 def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     """Run the rules again for each application that relied on the fact. Record EV-19 for a changed value."""
     key = _fact_key(new)
-    for application_id, relied in _reliant(rt, key).items():
+    applications = _reliant(rt, key)
+    if (new.entity, new.attribute) in _FLOOD_SCOPE_INPUTS:
+        for application_id in application_of(rt, new.entity, new.entity_id):
+            applications.setdefault(application_id, [])
+    for application_id, relied in applications.items():
         guard = (id(rt), application_id)
         if guard in _RUNNING:
             continue
         _RUNNING.add(guard)
         try:
-            if old is not None:
+            if old is not None and relied:
                 record_event(
                     rt,
                     application_id,

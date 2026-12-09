@@ -1,5 +1,6 @@
 """The notices N-04 to N-11: one assertion for each content item that the specification lists (section 8)."""
 
+import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
@@ -239,6 +240,45 @@ def test_n06_needs_a_collateral_in_a_flood_hazard_area(app_rt):
     put(app_rt, "flood_determination", "FD1", "in_sfha", "N")
     with pytest.raises(ControlError):
         content.n06_data(app_rt, APP)
+
+
+@pytest.mark.spec("N-06", "AR-16")
+def test_flood_notice_names_current_forms_for_each_building(app_rt):
+    for structure in ("BUILDING1", "BUILDING2", "BUILDING3"):
+        key(app_rt, "structure", structure, collateral_id="COL1")
+    # This unscoped form is newer but cannot replace a building's individual determination.
+    put(app_rt, "flood_determination", "FD1", "determination_date", date(2027, 3, 5))
+    for form, structure, zone, sfha, participates, day in (
+        ("FD2", "BUILDING1", "ae", "Y", "Y", 1),
+        ("FD3", "BUILDING2", "ve", "Y", "N", 2),
+        ("FD4", "BUILDING3", "a", "Y", "Y", 1),
+        ("FD5", "BUILDING3", "x", "N", "Y", 3),
+    ):
+        key(app_rt, "flood_determination", form, collateral_id="COL1")
+        put(app_rt, "flood_determination", form, "structure_id", structure)
+        put(app_rt, "flood_determination", form, "flood_zone", zone)
+        put(app_rt, "flood_determination", form, "in_sfha", sfha)
+        put(app_rt, "flood_determination", form, "community_participates", participates)
+        put(app_rt, "flood_determination", form, "determination_date", date(2027, 3, day))
+
+    data = content.n06_data(app_rt, APP)
+    assert data["credit_request_id"] == CR
+    assert [(row["structure_id"], row["determination_id"]) for row in data["flood_buildings"]] == [
+        ("BUILDING1", "FD2"),
+        ("BUILDING2", "FD3"),
+    ]
+    text = text_of("N-06", data)
+    assert "(flood zone: Zone AE). The community takes part" in text
+    assert "(flood zone: Zone VE). The community does not take part" in text
+    assert "Each of those buildings must be covered" in text
+    (communication_id,) = send_notice(
+        app_rt, APP, "N-06", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data
+    )
+    stored = app_rt.conn.execute(
+        "SELECT template_version, data_snapshot FROM communication WHERE communication_id = ?", (communication_id,)
+    ).fetchone()
+    assert stored["template_version"] == "2"
+    assert json.loads(stored["data_snapshot"])["flood_buildings"] == data["flood_buildings"]
 
 
 @pytest.mark.spec("N-06")

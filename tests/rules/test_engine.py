@@ -99,6 +99,38 @@ def test_a_second_run_with_no_change_writes_nothing(app_rt):
     assert len(events_of(app_rt, APP)) == events
 
 
+@pytest.mark.spec("AR-16", "160")
+def test_first_observed_flood_principal_recomputes_all_request_links(app_rt):
+    _set(app_rt, "credit_request", CR, "note_amount", "300000.00")
+    _set(app_rt, "credit_request", CR, "term_months", 60)
+    for index in (1, 2):
+        collateral, structure, form = f"COL{index}", f"B{index}", f"FD{index}"
+        _key(app_rt, "collateral", collateral)
+        _key(app_rt, "collateral_link", f"L{index}", credit_request_id=CR, collateral_id=collateral)
+        _key(app_rt, "structure", structure, collateral_id=collateral)
+        _key(app_rt, "flood_determination", form, collateral_id=collateral)
+        _set(app_rt, "collateral", collateral, "collateral_type", "farm_real_estate")
+        _set(app_rt, "collateral", collateral, "has_structure", "Y")
+        _set(app_rt, "collateral", collateral, "residential_units", 0)
+        _set(app_rt, "structure", structure, "residential_use", "N")
+        _set(app_rt, "structure", structure, "detached_from_primary_residence", "N")
+        _set(app_rt, "structure", structure, "insurable_value", "100000.00")
+        _set(app_rt, "flood_determination", form, "in_sfha", "Y")
+        _set(app_rt, "flood_determination", form, "community_participates", "Y")
+    run_rules(app_rt, APP)
+
+    def coverage_of_both():
+        return [determinations.current(app_rt.conn, "AR-16", link).details for link in ("L1", "L2")]
+
+    assert {row["required_coverage"] for row in coverage_of_both()} == {"200000.00"}
+    fact = _set(app_rt, "credit_request", CR, "outstanding_principal_balance", "150000.00")
+    assert {row["required_coverage"] for row in coverage_of_both()} == {"150000.00"}
+    assert {row["balance_basis"] for row in coverage_of_both()} == {"outstanding_principal_balance"}
+    for link in ("L1", "L2"):
+        current = determinations.current(app_rt.conn, "AR-16", link)
+        assert current.facts_read[f"credit_request:{CR}:outstanding_principal_balance"] == str(fact.fact_id)
+
+
 def test_the_first_run_records_one_event_with_the_changes(app_rt):
     changes = run_rules(app_rt, APP)
     (event,) = events_of(app_rt, APP, "determinations_changed")
@@ -212,6 +244,7 @@ def _escrow(rt, form):
 @pytest.mark.spec("AR-16", "DT-1")
 def test_an_indeterminate_flood_result_records_unknown_on_each_decided_form(app_rt):
     _key(app_rt, "collateral", "COL1")
+    _key(app_rt, "structure", "B1", collateral_id="COL1")
     _set(app_rt, "collateral", "COL1", "has_structure", "Y")
     _flood_link(app_rt, "L1", CR)
     _key(app_rt, "flood_determination", "FD1", collateral_id="COL1")
