@@ -47,4 +47,5 @@ Run the gate. Record the command, date and result in `evidence`. If work stops, 
 
 ## Resume notes
 
-(none)
+- Both `deadlines/conditions.py` and `deadlines/engine.py` can currently treat one application-wide send as proof. Fix the shared condition result as well as the stored rows. G-05, regimes and work lists must see the same aggregate.
+- The existing notice event gives the notice and communication IDs. A communication gives a recipient but not the credit request. Recover a legacy match only when the request, consumer, notice kind and applicable act or version are unambiguous. In the ordinary single-borrower path, preserve legitimate prior proof. A repeated or unrelated act never completes a sibling duty.

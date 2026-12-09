@@ -47,4 +47,5 @@ Run the gate. Record the command, date and result in `evidence`. If work stops, 
 
 ## Resume notes
 
-(none)
+- The current N-01 builder can send one shared text to several recipients. Do not put different people's scores into a shared text. Group the used reports by their owner and build each recipient's content separately. Preserve the owner-approved union of decision-listed and flagged reports without treating a report flag as proof that any score was used.
+- The current pricing builder requires a terms-named report and score. Model the separate ordinary pricing notice, applicable exceptions, and adverse-action case. Record the § 1022.74(f) prerequisites independently. Keep the § 609(g) delivery time for (d) distinct from approval communication and from the time rule for (f). Missing evidence goes to review, not to a presumed exception.
