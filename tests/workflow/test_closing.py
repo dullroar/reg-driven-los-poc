@@ -168,6 +168,7 @@ def test_consummation_needs_an_approved_application(crt):
 @pytest.mark.spec("G-05", "AR-16")
 def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt):
     accept_commitment(crt, APP, by="u-closer")
+    _row(crt, "structure", "FLOOD-B1", collateral_id=COLLATERAL)
     _determine(
         crt,
         "AR-16",
@@ -176,6 +177,15 @@ def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt
         notice_required=True,
         escrow_required=False,
         required_coverage="250000.00",
+        buildings=[
+            {
+                "building_id": "FLOOD-B1",
+                "structure_id": "FLOOD-B1",
+                "collateral_id": COLLATERAL,
+                "status": "designated_loan",
+                "cap": "250000.00",
+            }
+        ],
     )
     record_event(crt, APP, "determinations_changed", by="setup")
     with pytest.raises(ControlError) as blocked:

@@ -354,6 +354,8 @@ def test_g06_a_designated_loan_needs_the_flood_policy_in_force(consummated):
     for event_type in ("flood_determination_completed", "flood_insurance_in_force", "notice_sent:N-05"):
         record_event(consummated, APP, event_type, by="setup")
     _flood_policy(consummated, "FLOOD", "250000.00", expiry=date(2027, 2, 28))
+    _flood_policy(consummated, "HAZARD", "250000.00")
+    _fact(consummated, "insurance_policy", "HAZARD", "coverage_type", "hazard")
     assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
     _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 3, 1))
     assert _g06(consummated).passed
@@ -363,7 +365,26 @@ def test_g06_a_designated_loan_needs_the_flood_policy_in_force(consummated):
 
 
 def _designate(rt, **details):
-    values = {"notice_required": False, "escrow_required": False, "required_coverage": "250000.00", **details}
+    rt.conn.execute(
+        "INSERT OR IGNORE INTO structure (id, collateral_id, created_at, created_by)"
+        " VALUES ('FLOOD-B1', ?, ?, 'setup')",
+        (COLLATERAL, rt.clock.now().isoformat()),
+    )
+    values = {
+        "notice_required": False,
+        "escrow_required": False,
+        "required_coverage": "250000.00",
+        "buildings": [
+            {
+                "building_id": "FLOOD-B1",
+                "structure_id": "FLOOD-B1",
+                "collateral_id": COLLATERAL,
+                "status": "designated_loan",
+                "cap": "250000.00",
+            }
+        ],
+        **details,
+    }
     _determine(rt, "AR-16", LINK, "designated_loan", **values)
 
 
