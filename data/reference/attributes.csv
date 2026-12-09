@@ -215,7 +215,7 @@ flood_determination,in_sfha,Tri,,M,154,3.12,In a special flood hazard area,"The 
 flood_determination,community_participates,Tri,,M,155,3.12,Community participates in NFIP,"It says if NFIP insurance is available."
 flood_determination,required_coverage,Money,,D,160,3.12,Required coverage,"Set by AR-16."
 flood_determination,notice_communication_id,Id,,M,163,3.12,Notice communication,"The flood notice, with the record of receipt."
-flood_determination,escrow_required,Tri,,D,164,3.12,Escrow required,"Set by AR-16."
+flood_determination,escrow_required,Bool,,D,164,3.12,Escrow required,"Set by AR-16."
 flood_determination,escrow_exception_basis,Code,flood_determination.escrow_exception_basis,D,164,3.12,Escrow exception basis,"Record the applicable exception basis for each required policy."
 insurance_policy,carrier,Text,,M,161,3.12,Carrier,"The insurance carrier."
 insurance_policy,policy_number,Text,,M,161,3.12,Policy number,"The number of the policy."

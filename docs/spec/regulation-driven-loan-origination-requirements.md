@@ -1004,7 +1004,7 @@ The rows of `underwriting_standard_results[]` and `exceptions[]` come from the c
 | `community_participates` | Tri | Whether NFIP insurance is available | M | 155 |
 | `required_coverage` | Money | AR-16 | D | 160 |
 | `notice_communication_id` | Id | With record of receipt | M | 163 |
-| `escrow_required`, `escrow_exception_basis` | Tri, Code | AR-16 | D | 164 |
+| `escrow_required`, `escrow_exception_basis` | Bool, Code | AR-16 | D | 164 |
 
 `INSURANCE_POLICY` (one or more for each collateral; the one `policy` record of the first version is split into these attributes):
 

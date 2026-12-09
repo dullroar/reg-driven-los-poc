@@ -66,4 +66,6 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
+- Ralph attempt 1 failed: 26 failed, 94 errors, 3,052 passed. The catalog changed `escrow_required` from Bool to Tri, but existing engine writes use Python bool. Restore Bool; FactStore encodes and reads Unknown for Bool. The independent exact gate must run again on the candidate.
+
 - Read the [primary source check](../records/a01-source-audit.md). Keep each rule predicate distinct. Where the check qualifies a reference note, record the correction and any reading that still needs counsel.

@@ -435,7 +435,7 @@ The standard flood hazard determination of a collateral.
 | `community_participates` | Community participates in NFIP | Tri | - | Legal requirement | 155 | It says if NFIP insurance is available. |
 | `determination_date` | Determination date | Date | - | Legal requirement | 152, 165 | The date of the flood determination. |
 | `escrow_exception_basis` | Escrow exception basis | Code | `flood_determination.escrow_exception_basis` | Derived | 164 | Record the applicable exception basis for each required policy. |
-| `escrow_required` | Escrow required | Tri | - | Derived | 164 | Set by AR-16. |
+| `escrow_required` | Escrow required | Bool | - | Derived | 164 | Set by AR-16. |
 | `flood_zone` | Flood zone | Code | `flood_determination.flood_zone` | Legal requirement | 153 | The flood zone of the building or mobile home. |
 | `in_sfha` | In a special flood hazard area | Tri | - | Legal requirement | 154 | The building or mobile home is, or will be, in a special flood hazard area. |
 | `life_of_loan_tracking` | Life-of-loan tracking | Bool | - | Legal requirement | 152, 165 | The vendor tracks map changes for the life of the loan. |
