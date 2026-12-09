@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe  # noqa: E402
 
-PLAN = Path("plans/adopt-plan-preflight")
+PLAN = Path("plans/archive/adopt-plan-preflight")
 DOC = Path("docs/plan-preflight.md")
 DOC_TEXT = """# Plan preflight
 

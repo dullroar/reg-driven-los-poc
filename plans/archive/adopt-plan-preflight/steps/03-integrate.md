@@ -6,11 +6,11 @@ touches:
   - .github/workflows/context.yml
   - docs/plan-preflight.md
   - docs/README.md
-  - plans/adopt-plan-preflight/steps/03-integrate.md
+  - plans/archive/adopt-plan-preflight/steps/03-integrate.md
   - plans/AGENTS.md
 lane: none
 requirements: [R1]
-gate: python3 plans/adopt-plan-preflight/tools/child.py check-integrate && python3 scripts/check_context.py
+gate: python3 plans/archive/adopt-plan-preflight/tools/child.py check-integrate && python3 scripts/check_context.py
 claimed_by: claude cli-default
 claimed_at: "2026-12-09T13:32:53Z"
 evidence: gate passed 2026-12-09 (driver-verified)
