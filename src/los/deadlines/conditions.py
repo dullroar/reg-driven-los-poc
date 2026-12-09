@@ -29,6 +29,7 @@ from los.deadlines.engine import (
     deadlines_of,
     event_day,
     parse_day,
+    score_condition,
     stop_events,
 )
 from los.errors import ControlError, FactError
@@ -56,7 +57,6 @@ PLAIN_EVENTS = {
     "flood_determination_completed": "The flood hazard determination on the standard form is complete",
     "flood_insurance_in_force": "Flood insurance is in force",
     "escrow_account_established": "The HPML escrow account is established",
-    "risk_based_pricing_notice_sent": "The risk-based pricing notice or credit score disclosure was sent",
     "territory_requirement_met": "The territory notice or concurrence requirement is met",
     "lending_limit_checked": "The lending limit check is done",
     "notice_sent:N-04": "Notice N-04 (effective interest rate disclosure) sent",
@@ -67,6 +67,9 @@ PLAIN_EVENTS = {
 }
 for _name, _definition in PLAIN_EVENTS.items():
     register_event_type(_name, _definition)
+register_event_type(
+    "risk_based_pricing_notice_sent", "The risk-based pricing notice or credit score disclosure was sent"
+)
 
 # {spec_id of a function row: does the duty exist for the application?}
 # The answer is `APPLIES`, `NOT_APPLICABLE` or `NOT_DETERMINED`. For the engine and the gates, only
@@ -221,6 +224,9 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     event is on file. `open`: the duty exists (or the determination is missing or `indeterminate`, DT-1) and no stop
     event is on file.
     """
+    if rule_id in ("DL-30", "DL-30 score"):
+        state, _ = score_condition(rt, application_id, rule_id)
+        return OPEN if state == NOT_DETERMINED else state
     live = [r for r in _rows_of(rt, rule_id) if _holds(rt, application_id, r)]
     if not live:
         return NOT_APPLICABLE
@@ -274,6 +280,9 @@ def condition_status(rt: Runtime, application_id: str, rule_id: str) -> Conditio
     its `open`: a gate blocks both (DT-1). A condition is `open` only when a determination says that the duty
     applies, or when no determination rule controls the duty. `waived`: each unfinished deadline row is waived.
     """
+    if rule_id in ("DL-30", "DL-30 score"):
+        state, reason = score_condition(rt, application_id, rule_id)
+        return ConditionStatus(state, f"{rule_id} {state.replace('_', ' ')}: {reason}.")
     rules = _rows_of(rt, rule_id)
     source = _sources(rules)
     state = condition_state(rt, application_id, rule_id)

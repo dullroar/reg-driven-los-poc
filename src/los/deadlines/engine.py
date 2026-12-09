@@ -33,10 +33,11 @@ CONSUMMATION = "EV-16"
 VALUATION_COMPLETED = "EV-08"
 COPY_DELIVERED = "appraisal_copy_delivered"
 WAIVER_OF_TIMING = "DL-14a"
+SCORE_RULES = {"N-12": "DL-30", "N-13": "DL-30 score"}
 # The loan will not close. The duty ends when the copy of each completed valuation went out.
 ALL_COPIES_RULES = ("DL-14b", "DL-16 not closed")
 # The act has no value after consummation. A row that is open then is missed.
-ENDS_AT_CONSUMMATION = ("DL-30", "DL-30 score", WAIVER_OF_TIMING)
+ENDS_AT_CONSUMMATION = (WAIVER_OF_TIMING,)
 DATED_NOTICES = {"DL-01", "DL-03", "DL-04", "DL-08", "DL-08 regime b", "DL-09", "DL-10", "DL-12", "DL-18"}
 WITHDRAWABLE = {
     "DL-01",
@@ -67,8 +68,6 @@ WITHDRAWABLE = {
     "DL-27",
     "DL-28",
     "DL-29",
-    "DL-30",
-    "DL-30 score",
     "DL-33",
     "DL-34",
 }
@@ -267,6 +266,104 @@ def deadlines_of(rt: Runtime, application_id: str, status: str | None = None) ->
     return [_row_of(r) for r in rt.conn.execute(sql + " ORDER BY deadline_id", args).fetchall()]
 
 
+def _score_rows(rt: Runtime, application_id: str) -> dict[tuple[int, str], Deadline]:
+    rows = rt.conn.execute(
+        "SELECT * FROM deadline WHERE application_id = ? AND deadline_rule_id IN (?, ?) AND class = 'M'",
+        (application_id, *SCORE_RULES.values()),
+    )
+    return {(r["trigger_event_id"], r["deadline_rule_id"]): _row_of(r) for r in rows}
+
+
+def score_condition(rt: Runtime, application_id: str, rule_id: str) -> tuple[str, str]:
+    """Read the same current DL-30 duties as the deadline projection."""
+    from los.deadlines.score_duties import current_assessment
+
+    unresolved, kinds, active = current_assessment(rt, application_id)
+    if unresolved:
+        return "not_determined", "AR-18 or the consumers for the notice are not determined"
+    if not kinds or (rule_id == "DL-30 score" and "N-13" not in kinds):
+        return "not_applicable", "AR-18 does not require this notice"
+    duties = [d for d in active if rule_id == "DL-30" or d.notice_id == "N-13"]
+    if not duties:
+        return "open", "current AR-18 duties have not been registered"
+    stored = _score_rows(rt, application_id)
+    rows = [stored.get((d.trigger.event_id, SCORE_RULES[d.notice_id])) for d in duties]
+    if all(row is not None and row.status == "not_applicable" for row in rows):
+        return "not_applicable", "the applicable AR-18 duties ended without closing"
+    if all(row is not None and row.status in ("met", "not_applicable") for row in rows):
+        return "met", "the matching send is on file for each current AR-18 duty"
+    return "open", "one or more current AR-18 duties do not have a matching timely send"
+
+
+def _sync_score_duties(rt: Runtime, application_id: str, rules: list[DeadlineRule], now: str) -> None:
+    from los.deadlines.score_delivery import matching_stop
+    from los.deadlines.score_duties import active_duties, registered_duties
+
+    registered = registered_duties(rt, application_id)
+    active = {d.trigger.event_id: d for d in active_duties(rt, application_id)}
+    stored = _score_rows(rt, application_id)
+    known_ids = {d.trigger.event_id for d in registered}
+    legacy = [row for (event_id, _rule_id), row in stored.items() if event_id not in known_ids]
+    closed = _consummation(rt, application_id)
+    withdrawals = events_of(rt, application_id, "EV-12") if active else []
+    names = {r.spec_id: r.title for r in rules}
+    reused: set[int] = set()
+    for event_id, duty in active.items():
+        rule_id = SCORE_RULES[duty.notice_id]
+        if rule_id not in names:
+            continue
+        stop = matching_stop(rt, application_id, duty, registered)
+        withdrawn = any(
+            event_order(w) > event_order(duty.trigger) and (stop is None or event_order(w) < event_order(stop))
+            for w in withdrawals
+        )
+        status = "not_applicable" if withdrawn else "met" if stop else "missed" if closed else "open"
+        stop_id = stop.event_id if stop and not withdrawn else None
+        note = f"{names[rule_id]}. Consumer {duty.party_id}. See the trigger event for the duty occurrence."
+        existing = stored.get((event_id, rule_id))
+        if existing is not None:
+            if existing.status != "missed" and (existing.status != status or existing.satisfied_by_event_id != stop_id):
+                rt.conn.execute(
+                    "UPDATE deadline SET status = ?, satisfied_by_event_id = ? WHERE deadline_id = ?",
+                    (status, stop_id, existing.deadline_id),
+                )
+            continue
+        reusable = [row for row in legacy if row.deadline_rule_id == rule_id]
+        if (
+            len(registered) == 1
+            and len(reusable) == 1
+            and stop_id is not None
+            and reusable[0].status != "missed"
+            and reusable[0].satisfied_by_event_id in (None, stop_id)
+        ):
+            old = reusable[0]
+            reused.add(old.deadline_id)
+            rt.conn.execute(
+                "UPDATE deadline SET trigger_event_id = ?, subject_id = ?, status = ?, "
+                "satisfied_by_event_id = ?, note = ? WHERE deadline_id = ?",
+                (event_id, duty.request_id, status, stop_id, note, old.deadline_id),
+            )
+            continue
+        rt.conn.execute(
+            "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, "
+            "status, satisfied_by_event_id, class, note, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, 'M', ?, ?)",
+            (application_id, rule_id, event_id, duty.request_id, status, stop_id, note, now),
+        )
+    for (event_id, _rule_id), row in stored.items():
+        if event_id in active or row.deadline_id in reused:
+            continue
+        if event_id not in known_ids:
+            prefix = "Superseded application-wide tracking."
+            if not row.note.startswith(prefix):
+                note = f"{prefix} Prior status: {row.status}. Review earlier evidence separately."
+                rt.conn.execute(
+                    "UPDATE deadline SET status = 'not_applicable', note = ? WHERE deadline_id = ?",
+                    (note, row.deadline_id),
+                )
+        elif row.status == "open":
+            rt.conn.execute("UPDATE deadline SET status = 'not_applicable' WHERE deadline_id = ?", (row.deadline_id,))
+
+
 @implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
 def sync(rt: Runtime, application_id: str) -> None:
     """Bring the deadline rows of an application up to date from its events. It records no event.
@@ -285,6 +382,8 @@ def sync(rt: Runtime, application_id: str) -> None:
     now = rt.clock.now().isoformat()
     with transaction(rt.conn):
         for rule in rules:
+            if rule.spec_id in SCORE_RULES.values():
+                continue
             triggers = events_of(rt, application_id, rule.trigger)
             if rule.trigger != STATE_TRIGGER:
                 for trigger in triggers:
@@ -295,6 +394,7 @@ def sync(rt: Runtime, application_id: str) -> None:
                 by_subject.setdefault(_subject_of(application_id, trigger), []).append(trigger)
             for found in by_subject.values():
                 _sync_one(rt, application_id, rule, found[-1], now, first=found[0])
+        _sync_score_duties(rt, application_id, rules, now)
 
 
 def _subject_of(application_id: str, trigger: Event) -> str:
@@ -321,6 +421,8 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
         closed = _consummation(rt, application_id)
         last = _last_copy(rt, application_id)
         return [closed] if closed and last and event_day(last) <= event_day(closed) else []
+    if rule.spec_id in SCORE_RULES.values():
+        return []  # A DL-30 send can be matched only to a particular duty occurrence.
     stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
     if rule.spec_id == "DL-16":
         stops = [e for e in stops if copy_receipt_day(rt, e) is not None]
@@ -332,20 +434,6 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
             for e in stops
             if e.event_type == "counteroffer_accepted"
             or (e.payload.get("decision") == "deny" and not e.payload.get("received_at"))
-        ]
-    if rule.spec_id in ("DL-30", "DL-30 score"):
-        approvals = [
-            e
-            for e in events_of(rt, application_id, "EV-11")
-            if not e.payload.get("received_at") and e.payload.get("decision") in ("approve", "approve_reduced")
-        ]
-        approvals.extend(events_of(rt, application_id, "counteroffer_accepted"))
-        consummated = events_of(rt, application_id, "EV-16")
-        stops = [
-            e
-            for e in stops
-            if any(event_order(a) <= event_order(e) for a in approvals)
-            and all(event_order(e) < event_order(c) for c in consummated)
         ]
     return sorted(stops, key=event_order)
 
@@ -455,7 +543,7 @@ def _sync_one(
         else None
     )
     refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
-    can_invalidate = rule.spec_id in ("DL-04", "DL-30", "DL-30 score")
+    can_invalidate = rule.spec_id == "DL-04"
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None
     withdrawn = (
@@ -539,6 +627,11 @@ def _sync_one(
 
 @on_event("*")
 def _sync_on_event(rt: Runtime, event: Event) -> None:
+    from los.deadlines.score_duties import ASSESSED, OPENED, register_duties
+
+    if event.event_type in (ASSESSED, OPENED):
+        return  # Project once, after the registrar has recorded the full set.
+    register_duties(rt, event.application_id)
     sync(rt, event.application_id)
 
 

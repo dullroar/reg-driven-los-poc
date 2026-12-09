@@ -8,8 +8,7 @@ import pytest
 
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
 from los.deadlines.conditions import condition_state
-from los.notices import content
-from los.notices.send import send_notice
+from los.services.disclosures import send_credit_score_disclosure
 from los.workflow import closing  # noqa: F401  (registers G-05 to G-07)
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, check
@@ -133,6 +132,7 @@ def test_g05_requires_territory_evidence_when_outside_territory(grt):
 
 def _consumer_home_loan_with_a_used_score(rt):
     """The pricing used a score, and AR-18 gives the credit score disclosure exception."""
+    _fact(rt, "party", "P1", "party_kind", "individual")
     _row(rt, "pricing_terms", "PT1", credit_request_id=REQUEST)
     _row(rt, "credit_report", "RPT1", party_id="P1")
     _row(rt, "credit_score", "SC1", credit_report_id="RPT1")
@@ -162,16 +162,14 @@ def test_g05_waits_for_the_credit_score_disclosure(grt):
     _consumer_home_loan_with_a_used_score(grt)
     record_event(grt, APP, "EV-11", by="setup", payload={"decision": "approve"})
     assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
-    data = content.n13_data(grt, APP)
-    send_notice(grt, APP, "N-13", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    send_credit_score_disclosure(grt, APP, method="us_mail", by="u1")
     assert _g05(grt).passed
 
 
 @pytest.mark.spec("G-05", "DL-30")
 def test_g05_does_not_count_a_disclosure_before_the_approval_was_communicated(grt):
     _consumer_home_loan_with_a_used_score(grt)
-    data = content.n13_data(grt, APP)
-    send_notice(grt, APP, "N-13", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    send_credit_score_disclosure(grt, APP, method="us_mail", by="u1")
     record_event(grt, APP, "EV-11", by="setup", payload={"decision": "approve"})
     assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
 
@@ -294,6 +292,7 @@ def test_g05_the_executed_terms_must_equal_the_approved_terms(grt):
 @pytest.mark.spec("G-05", "201")
 def test_g05_missing_executed_terms_block(grt):
     _row(grt, "credit_request", "CR2", application_id=APP)
+    _determine(grt, "AR-18", "CR2", "not_applicable", reason="no_consumer_report_used_in_pricing")
     record_terms(grt, "CR2", "approved", TERMS, by="u-appr")
     assert _codes(_g05(grt)) == ["G05_TERMS_MISSING"]
 

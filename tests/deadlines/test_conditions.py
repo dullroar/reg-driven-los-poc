@@ -136,7 +136,17 @@ def test_dl24_not_required(app_rt):
 
 @pytest.mark.spec("DL-30")
 @pytest.mark.parametrize("outcome", ["notice_required", "score_disclosure_exception"])
-def test_dl30_two_rows(app_rt, outcome):
+def test_dl30_bare_send_event_is_not_evidence(app_rt, outcome):
+    app_rt.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (NOW,))
+    app_rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+        (APP, NOW),
+    )
+    app_rt.store.set("party", "P1", "party_kind", "individual", source="seed", collected_by="u1", change_reason="test")
+    app_rt.store.set(
+        "application_party", "AP1", "role", "applicant", source="seed", collected_by="u1", change_reason="test"
+    )
     app_rt.conn.execute(
         "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
     )
@@ -150,7 +160,7 @@ def test_dl30_two_rows(app_rt, outcome):
     record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
     assert condition_state(app_rt, APP, "DL-30") == "open"
     record_event(app_rt, APP, "risk_based_pricing_notice_sent", by="u1")
-    assert condition_state(app_rt, APP, "DL-30") == "met"
+    assert condition_state(app_rt, APP, "DL-30") == "open"
 
 
 @pytest.mark.spec("DL-30")

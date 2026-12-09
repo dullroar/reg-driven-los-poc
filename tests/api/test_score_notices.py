@@ -70,7 +70,7 @@ def test_the_notice_of_ar18_goes_to_the_person_of_the_score(api, notice_id):
     with open_session(api.db) as rt:
         record_event(rt, APP, "EV-11", by=OFFICER, payload={"decision": "approve"})
     assert send(api, notice_id, person).status_code == 200
-    assert listed(api) == []
+    assert listed(api) == [(notice_id, ROWS[notice_id])]  # The other consumer still has their own duty.
 
 
 @pytest.mark.spec("DL-30")

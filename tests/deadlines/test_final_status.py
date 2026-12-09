@@ -107,7 +107,16 @@ def test_dl03_stays_met_after_consummation_when_the_list_went_out_in_time(app_rt
 
 @pytest.mark.spec("DL-30")
 def test_dl30_open_at_consummation_is_missed(app_rt):
-    determine(app_rt, "AR-18", "notice_required")
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES ('CR1', ?, ?, 'u1')",
+        (APP, app_rt.clock.now().isoformat()),
+    )
+    app_rt.store.set("party", "P1", "party_kind", "individual", source="seed", collected_by="u1", change_reason="test")
+    app_rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-18', '1', 'credit_request', 'CR1', 'notice_required', '{}', ?)",
+        (app_rt.clock.now().isoformat(),),
+    )
     event(app_rt, "determinations_changed", 1)
     assert row(app_rt, "DL-30").status == "open"
     event(app_rt, "EV-16", 15)

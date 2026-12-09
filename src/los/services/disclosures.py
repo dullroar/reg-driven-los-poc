@@ -18,6 +18,7 @@ import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los import monitoring
 from los.db.connection import transaction
+from los.deadlines.score_duties import current_duty_id
 from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import appraisal_notice_data
@@ -156,15 +157,19 @@ def _send_score_notice(
     sent_at: datetime | None,
 ) -> list[str]:
     """Send to the person whose score the notice prints, with no copy. The send records the DL-30 event."""
+    request_id = content._credit_request(rt, application_id, credit_request_id)
+    party_id = content.score_notice_recipient(rt, application_id, notice_id, request_id)
+    duty_id = current_duty_id(rt, application_id, request_id, party_id, notice_id)
     return send_notice(
         rt,
         application_id,
         notice_id,
-        recipient_party_ids=[content.score_notice_recipient(rt, application_id, notice_id, credit_request_id)],
+        recipient_party_ids=[party_id],
         method=method,
         by=by,
         data=data,
         sent_at=sent_at,
+        event_details={"credit_request_id": request_id, "score_duty_id": duty_id},
     )
 
 
