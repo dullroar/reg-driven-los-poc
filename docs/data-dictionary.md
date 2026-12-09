@@ -434,8 +434,8 @@ The standard flood hazard determination of a collateral.
 | --- | --- | --- | --- | --- | --- | --- |
 | `community_participates` | Community participates in NFIP | Tri | - | Legal requirement | 155 | It says if NFIP insurance is available. |
 | `determination_date` | Determination date | Date | - | Legal requirement | 152, 165 | The date of the flood determination. |
-| `escrow_exception_basis` | Escrow exception basis | Code | `flood_determination.escrow_exception_basis` | Derived | 164 | Set by AR-16. |
-| `escrow_required` | Escrow required | Bool | - | Derived | 164 | Set by AR-16. |
+| `escrow_exception_basis` | Escrow exception basis | Code | `flood_determination.escrow_exception_basis` | Derived | 164 | Record the applicable exception basis for each required policy. |
+| `escrow_required` | Escrow required | Tri | - | Derived | 164 | Set by AR-16. |
 | `flood_zone` | Flood zone | Code | `flood_determination.flood_zone` | Legal requirement | 153 | The flood zone of the building or mobile home. |
 | `in_sfha` | In a special flood hazard area | Tri | - | Legal requirement | 154 | The building or mobile home is, or will be, in a special flood hazard area. |
 | `life_of_loan_tracking` | Life-of-loan tracking | Bool | - | Legal requirement | 152, 165 | The vendor tracks map changes for the life of the loan. |
@@ -582,7 +582,7 @@ A person or an entity. One row for each real-world party across all applications
 | `produces_agricultural_products` | Produces agricultural products | Tri | - | Legal requirement | 084 | The party is engaged in the production of agricultural products. |
 | `red_flags` | Red flags | Record | - | Legal requirement | 167, 170 | Flag type, detected at, disposition and resolved by. |
 | `tax_classification` | Tax classification | Record | - | Legal requirement | 176, 177, 178, 179, 180 | W-9 or W-8 type, date, foreign status and GIIN where it applies. |
-| `tax_id` | Tax ID | Text | - | Legal requirement | 177 | The tax ID is encrypted and masked in all displays. |
+| `tax_id` | Tax ID | Text | - | Legal requirement | 177 | The tax ID is masked in the facts display; encryption is not built. |
 | `tax_id_type` | Tax ID type | Code | `party.tax_id_type` | Legal requirement | 177 | The type of the tax ID: SSN, ITIN or EIN. |
 | `year_began_farming` | Year began farming | Year | - | Legal requirement | 096 | The year the person first operated a farm with ownership or management risk. |
 
@@ -1731,9 +1731,13 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | Code | Label | External scheme | External code |
 | --- | --- | --- | --- |
 | `none` | No exception | - | - |
-| `small_loan` | Small loan | - | - |
+| `business_agricultural` | Business commercial or agricultural purpose | - | - |
+| `subordinate_senior_coverage` | Subordinate lien with adequate senior coverage | - | - |
+| `association_policy` | Qualifying association policy | - | - |
+| `home_equity_line` | Home equity line | - | - |
+| `nonperforming` | Nonperforming loan | - | - |
+| `short_term` | Term no longer than 12 months | - | - |
 | `small_lender` | Small lender | - | - |
-| `other` | Other | - | - |
 
 ### Code set `flood_determination.flood_zone`
 

@@ -2,7 +2,7 @@
 id: systest-o2-joint-intent-timing
 spec_ids: [G-03, G-05, "055"]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,4 +22,4 @@ Add the evidence of joint intent to the conditions of G-03 that apply to a decis
 
 ## Resolution
 
-Deferred. The owner must decide. System test case HP-01 shows the question.
+Applied in revision 4 under owner decision D-3. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.

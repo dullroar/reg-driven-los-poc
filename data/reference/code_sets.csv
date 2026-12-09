@@ -264,9 +264,7 @@ flood_determination.flood_zone,ve,Zone VE,,,8,3.12
 flood_determination.flood_zone,x,Zone X,,,9,3.12
 flood_determination.flood_zone,d,Zone D,,,10,3.12
 flood_determination.escrow_exception_basis,none,No exception,,,1,3.12
-flood_determination.escrow_exception_basis,small_loan,Small loan,,,2,3.12
-flood_determination.escrow_exception_basis,small_lender,Small lender,,,3,3.12
-flood_determination.escrow_exception_basis,other,Other,,,4,3.12
+flood_determination.escrow_exception_basis,small_lender,Small lender,,,8,3.12
 insurance_policy.policy_kind,nfip,NFIP,,,1,3.12
 insurance_policy.policy_kind,private,Private,,,2,3.12
 insurance_policy.private_policy_basis,compliance_aid_statement,Compliance aid statement,,,1,3.12
