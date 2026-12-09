@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from los.web.app import create_app
+from los.web.routes.compliance_file import _plain
 from tests.reports.test_compliance_file import MONITORING_VALUES, book_a_home_loan, deny_a_loan, user_of
 from tests.web.conftest import REFERENCE_DIR, sign_in
 
@@ -62,3 +63,12 @@ def test_the_print_form_has_no_navigation_and_keeps_rows_whole():
     printed = style[style.index("@media print") :]
     assert re.search(r"\.site-header[^{]*\{ display: none", printed)
     assert re.search(r"tr \{ break-inside: avoid", printed)
+
+
+def test_reason_instants_show_the_institution_zone_without_changing_dates():
+    assert _plain("At 2027-03-02T01:00:00Z") == "At 2027-03-01 19:00 CST (UTC-06:00)"
+    assert _plain("At 2027-03-01T19:00:00-06:00") == "At 2027-03-01 19:00 CST (UTC-06:00)"
+    assert _plain("At 2027-11-07T06:30:00Z") == "At 2027-11-07 01:30 CDT (UTC-05:00)"
+    assert _plain("At 2027-11-07T07:30:00Z") == "At 2027-11-07 01:30 CST (UTC-06:00)"
+    assert _plain("At 2027-03-01T18:00:00") == "At Time zone or date not recorded"
+    assert _plain("Due 2027-03-01") == "Due 2027-03-01"

@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from los.operations import Outcome
 from los.web.deps import UserDep, error_context, operate, render
+from los.web.reason_context import enrich_reasons
 
 router = APIRouter()
 PAGE = "/compliance/dashboard"
@@ -46,6 +47,7 @@ def _reasons(request: Request, row: dict) -> dict:
         for regime in status["regimes"]
         if regime["mark"] in PROBLEM_MARKS
     ]
+    enrich_reasons(request, row["application_id"], regimes)
     return {**row, "regimes": regimes}
 
 

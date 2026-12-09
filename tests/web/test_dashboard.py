@@ -1,5 +1,6 @@
 """The compliance dashboard: one row for each application and one mark for each regime (decision D-5)."""
 
+import json
 import re
 import sqlite3
 from contextlib import closing
@@ -7,6 +8,9 @@ from contextlib import closing
 import pytest
 
 import los.workflow.events  # noqa: F401 - registers the event type loader before the fixture loads the data
+from los.operations import open_session
+from los.web.reason_context import _missing_label
+from los.workflow.tasks import open_task
 from tests.web.conftest import sign_in
 
 PAGE = "/compliance/dashboard"
@@ -147,3 +151,53 @@ def test_the_appraiser_has_no_entry_and_no_page(client, user_with):
     sign_in(client, user_with("appraiser"))
     assert PAGE not in client.get("/").text
     assert client.get(PAGE).status_code == 403
+
+
+@pytest.mark.parametrize("user", [COMPLIANCE, EXAMINER])
+def test_missed_deadline_mark_shows_the_selected_file_and_evidence(marked, user):
+    sign_in(marked, user)
+    page = marked.get(PAGE).text
+    target = re.search(rf'<div id="reasons-{APPLICATION}-ecoa".*?</div>', page, re.S).group(0)
+    assert 'tabindex="-1"' in target
+    assert "DL-09" in target and "1002.9(c)(1)" in target
+    assert 'href="https://www.consumerfinance.gov/rules-policy/regulations/1002/9/#c-1"' in target
+    assert f'href="/applications/{APPLICATION}/compliance-file#deadlines-ecoa"' in target
+    assert "Assigned loan officer:" in target
+    assert "Missing:" not in next(part for part in re.findall(r"<li>.*?</li>", target, re.S) if "DL-09" in part)
+    detail = marked.get(f"/applications/{APPLICATION}/compliance-file")
+    assert detail.status_code == 200
+    ecoa = re.search(r'<section class="regime" id="ecoa">.*?</section>', detail.text, re.S).group(0)
+    assert "DL-09" in ecoa and 'href="#deadlines-ecoa"' in ecoa
+    assert 'href="https://www.consumerfinance.gov/rules-policy/regulations/1002/9/#c-1"' in ecoa
+    assert 'id="deadlines-ecoa"' in ecoa
+
+
+@pytest.mark.parametrize("user", [COMPLIANCE, EXAMINER])
+def test_indeterminate_mark_links_to_the_specific_missing_fact(marked, db_path, user):
+    with closing(sqlite3.connect(db_path)) as conn, conn:
+        row = conn.execute(
+            "SELECT determination_id, subject_id FROM determination WHERE rule_id = 'AR-05'"
+            " AND superseded_at IS NULL ORDER BY determination_id LIMIT 1"
+        ).fetchone()
+        determination_id, subject_id = row
+        conn.execute(
+            "UPDATE determination SET outcome = 'indeterminate', missing_facts = ? WHERE determination_id = ?",
+            (json.dumps([f"credit_request:{subject_id}:term_months"]), determination_id),
+        )
+    with open_session(db_path) as rt:
+        open_task(
+            rt, APPLICATION, "indeterminate", "Review the missing term", spec_id="DT-1", ref=f"AR-05:{subject_id}"
+        )
+    sign_in(marked, user)
+    page = marked.get(PAGE).text
+    assert f'href="/applications/{APPLICATION}/determinations/{determination_id}"' in page
+    assert "Missing: Term" in page
+    assert f'href="/applications/{APPLICATION}/tasks"' in page
+    detail = marked.get(f"/applications/{APPLICATION}/compliance-file")
+    assert detail.status_code == 200
+    assert f'href="/applications/{APPLICATION}/determinations/{determination_id}"' in detail.text
+    assert "Missing: Term" in detail.text
+
+
+def test_malformed_missing_fact_does_not_show_an_internal_identifier():
+    assert _missing_label(None, "collateral:deadbeef0123456789abcdef01234567", {}) == "A required fact"
