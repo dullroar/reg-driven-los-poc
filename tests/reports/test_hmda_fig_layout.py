@@ -32,7 +32,7 @@ def test_person_fields_and_numeric_sentinels_remain_distinct():
     assert fields[14].name == "State"
     assert fields[18].name.endswith(": 1")
     assert fields[32].name.endswith(": 1")
-    assert "Action 6 uses NA" in fields[3].applicability
+    assert "NA for a purchased loan (action 6)" in fields[3].applicability
     assert "Actions 4, 5, 6" in fields[79].applicability
     assert "unknown units do not establish NA" in fields[91].applicability
     assert "even without a co-applicant" in fields[62].applicability

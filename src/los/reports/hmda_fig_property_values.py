@@ -15,7 +15,6 @@ def property_cells(
     credit_request_id: str,
     link_id: str,
     collateral_id: str,
-    action: str,
     fact_value: Callable[..., Any],
 ) -> dict[str, list[str]]:
     """Return supported values; absent keys require independent evidence.
@@ -29,6 +28,11 @@ def property_cells(
     ).fetchone()
     if not linked:
         return {}
+    count = rt.conn.execute(
+        "SELECT COUNT(DISTINCT collateral_id) FROM collateral_link WHERE credit_request_id = ?", (credit_request_id,)
+    ).fetchone()[0]
+    if count != 1:
+        return {}
 
     def get(name: str) -> Any:
         value = fact_value(rt, "collateral", collateral_id, name)
@@ -37,9 +41,9 @@ def property_cells(
     result: dict[str, list[str]] = {}
     construction = get("construction_method")
     if construction == "site_built":
-        result.update({"8": ["1"], "89": ["3"], "90": ["5"]})
+        result.update({"8": ["1", ""], "89": ["3", ""], "90": ["5", ""]})
     elif construction == "manufactured":
-        result["8"] = ["2"]
+        result["8"] = ["2", ""]
         land = get("manufactured_home_land_interest")
         land_codes = {
             "direct_ownership": "1",
@@ -48,11 +52,13 @@ def property_cells(
             "unpaid_leasehold": "4",
         }
         if land in land_codes:
-            result["90"] = [land_codes[land]]
+            result["90"] = [land_codes[land], ""]
 
     units = get("residential_units")
     if isinstance(units, int) and not isinstance(units, bool) and units > 0:
-        result["91"] = [str(units)]
+        result["91"] = [str(units), ""]
+        if units < 5:
+            result["92"] = ["NA", ""]
 
     address = get("address")
     state = get("state")
@@ -68,8 +74,8 @@ def property_cells(
                     continue
                 if key == "postal_code" and not re.fullmatch(r"\d{5}(?:-\d{4})?", value):
                     continue
-                result[number] = [value.strip()]
+                result[number] = [value.strip(), ""]
         line2 = address.get("line2")
         if "13" in result and isinstance(line2, str) and line2.strip() and line2 != UNKNOWN:
-            result["13"] = [result["13"][0] + " " + line2.strip()]
+            result["13"] = [result["13"][0] + " " + line2.strip(), ""]
     return result

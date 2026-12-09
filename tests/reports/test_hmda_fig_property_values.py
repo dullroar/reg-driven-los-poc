@@ -12,7 +12,7 @@ def runtime():
 
 
 def cells(facts, *, link="link"):
-    return property_cells(runtime(), "request", link, "property", "3", lambda rt, entity, ident, attr: facts.get(attr))
+    return property_cells(runtime(), "request", link, "property", lambda rt, entity, ident, attr: facts.get(attr))
 
 
 def test_selected_site_built_and_structured_address():
@@ -25,25 +25,26 @@ def test_selected_site_built_and_structured_address():
         }
     )
     assert actual == {
-        "8": ["1"],
-        "89": ["3"],
-        "90": ["5"],
-        "91": ["1"],
-        "13": ["1 Main St Unit 2"],
-        "14": ["Ames"],
-        "15": ["IA"],
-        "16": ["50010"],
+        "8": ["1", ""],
+        "89": ["3", ""],
+        "90": ["5", ""],
+        "91": ["1", ""],
+        "92": ["NA", ""],
+        "13": ["1 Main St Unit 2", ""],
+        "14": ["Ames", ""],
+        "15": ["IA", ""],
+        "16": ["50010", ""],
     }
 
 
 def test_conflict_omits_address_and_unknowns_do_not_imply_units():
     actual = cells({"construction_method": "site_built", "state": "IA", "address": {"state": "NE", "city": "Omaha"}})
-    assert actual == {"8": ["1"], "89": ["3"], "90": ["5"]}
+    assert actual == {"8": ["1", ""], "89": ["3", ""], "90": ["5", ""]}
     assert cells({"construction_method": "site_built"}, link="foreign") == {}
 
 
 def test_manufactured_land_interest_does_not_prove_secured_property_type():
     assert cells({"construction_method": "manufactured", "manufactured_home_land_interest": "paid_leasehold"}) == {
-        "8": ["2"],
-        "90": ["3"],
+        "8": ["2", ""],
+        "90": ["3", ""],
     }

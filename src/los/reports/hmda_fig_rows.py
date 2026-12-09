@@ -135,11 +135,11 @@ def fig_values(
             else:
                 put(model_field, reason="The scoring model and version are not established.")
                 put(model_field + 1, reason="The scoring model and version are not established.")
-    if action not in {"3", "7"}:
+    if action in {"1", "2", "4", "5", "6", "8"}:
         put(68, "10")
         for number in range(69, 73):
             put(number)
-    else:
+    elif action in {"3", "7"}:
         reasons = fact_value(rt, "credit_decision", decision_id, "adverse_reasons") if decision_id else None
         mapping = {
             "credit_history": "3",
@@ -165,4 +165,6 @@ def fig_values(
         else:
             for number in range(68, 73):
                 put(number, reason="The decision's FIG denial reasons are not established.")
+    else:
+        put(68, reason="The recorded action does not establish whether to report denial reasons.")
     return cells
