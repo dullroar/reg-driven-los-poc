@@ -88,6 +88,7 @@ LINDQVIST = {
     ],
     "collateral": {
         "collateral_type": "dwelling_1_4",
+        "hmda_primary_agricultural_use": "N",
         "state": "IA",
         "county_fips": STORY,
         "has_structure": "Y",

@@ -1,2 +1,2 @@
-id,collateral_type,state,county_fips,census_tract,has_structure,residential_units,construction_method,occupancy,population_of_place,moderately_priced
-s09-col-1,dwelling_1_4,IA,19069,19069950100,Y,1,site_built,principal_residence,700,Y
+id,collateral_type,state,county_fips,census_tract,has_structure,residential_units,construction_method,occupancy,population_of_place,moderately_priced,hmda_primary_agricultural_use
+s09-col-1,dwelling_1_4,IA,19069,19069950100,Y,1,site_built,principal_residence,700,Y,N

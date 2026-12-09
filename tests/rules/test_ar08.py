@@ -30,6 +30,7 @@ def context(
     amount="250000.00",
     uses=(("purchase_dwelling", "250000.00"),),
     dwellings=(True,),
+    property_uses=None,
     reporter_closed_end="Y",
     reporter_open_end="N",
     **flags,
@@ -40,7 +41,7 @@ def context(
     `dwelling_reg_c` flag of each linked collateral; None means that AR-02 has no result for it.
     Other keyword arguments are more facts of the credit request (for example `temporary_financing=True`).
     """
-    request = {"requested_amount": Decimal(amount)}
+    request = {} if amount is None else {"requested_amount": Decimal(amount)}
     if credit_form is not None:
         request["credit_form"] = credit_form
     request.update(flags)
@@ -50,7 +51,11 @@ def context(
     for number, (use, use_amount) in enumerate(uses, start=1):
         allocation_id = f"PA{number}"
         allocation_ids.append(allocation_id)
-        facts[("purpose_allocation", allocation_id)] = {"use_of_proceeds": use, "amount": Decimal(use_amount)}
+        facts[("purpose_allocation", allocation_id)] = {
+            "use_of_proceeds": use,
+            "amount": Decimal(use_amount),
+            "property_improved_or_acquired": "C1",
+        }
 
     parents = {("credit_request", "CR1", "application"): "APP1"}
     outcomes = {}
@@ -60,8 +65,15 @@ def context(
     for number, reg_c in enumerate(dwellings, start=1):
         link_id, collateral_id = f"CL{number}", f"C{number}"
         link_ids.append(link_id)
+        facts[("collateral_link", link_id)] = {"lien_position": 1}
         parents[("collateral_link", link_id, "collateral")] = collateral_id
         parents[("collateral_link", link_id, "credit_request")] = "CR1"
+        use = "N" if property_uses is None else property_uses[number - 1]
+        if use is not None:
+            facts[("collateral", collateral_id)] = {
+                "hmda_primary_agricultural_use": use,
+                "occupancy": "principal_residence",
+            }
         if reg_c is not None:
             outcomes[("AR-02", collateral_id)] = dwelling_flags(reg_c)
 
@@ -289,3 +301,76 @@ def test_an_undecided_primary_purpose_does_not_matter_when_no_dwelling_secures_t
 
 def test_an_undecided_dwelling_flag_is_indeterminate():
     assert run(dwellings=(None,)).outcome == "indeterminate"
+
+
+@pytest.mark.parametrize(
+    ("dwellings", "uses", "expected"),
+    [
+        ((True,), ("Y",), "excluded"),
+        ((True,), ("N",), "reportable"),
+        ((True,), ("Unknown",), "indeterminate"),
+        ((True, True), ("N", "Y"), "excluded"),
+        ((True, True), ("Y", "N"), "excluded"),
+        ((True, True), ("N", "Unknown"), "indeterminate"),
+        ((True, True), ("Unknown", "N"), "indeterminate"),
+        ((True, None), ("Y", "Unknown"), "excluded"),
+        ((None, True), ("Unknown", "Y"), "excluded"),
+        ((False, True), ("Y", "N"), "reportable"),
+        ((True, False), ("N", "Y"), "reportable"),
+        ((None,), ("Y",), "indeterminate"),
+    ],
+)
+def test_agricultural_property_uses_each_securing_dwelling(dwellings, uses, expected):
+    assert run(dwellings=dwellings, property_uses=uses).outcome == expected
+
+
+def test_agricultural_property_excludes_even_with_unknown_purpose():
+    assert run(purpose=None, property_uses=("Y",)).details["exclusion_reason"] == "agricultural_property"
+
+
+def test_independent_exclusion_does_not_wait_for_property_use():
+    assert run(property_uses=("Unknown",), fiduciary_capacity=True).details["exclusion_reason"] == "fiduciary_capacity"
+
+
+@pytest.mark.parametrize(
+    "dwellings,uses,expected",
+    [
+        ((True, None), ("N", "N"), "reportable"),
+        ((None, True), ("N", "N"), "reportable"),
+        ((True, None), ("N", "Y"), "indeterminate"),
+        ((None, True), ("Y", "N"), "indeterminate"),
+        ((None,), ("N",), "indeterminate"),
+    ],
+)
+def test_unknown_dwelling_only_blocks_if_decisive(dwellings, uses, expected):
+    assert run(dwellings=dwellings, property_uses=uses).outcome == expected
+
+
+@pytest.mark.spec("AR-07")
+def test_hmda_exclusion_does_not_remove_reg_b_obligations():
+    ctx = context(property_uses=("Y",))
+    assert evaluate("AR-08", ctx, "CR1").outcome == "excluded"
+    result = evaluate("AR-07", ctx, "CR1")
+    assert result.outcome == "applies"
+    assert result.details["appraisal_copies_required"] is True
+    assert result.details["monitoring_information_required"] is True
+
+
+def test_missing_amount_does_not_block_fiduciary_exclusion():
+    ctx = context(fiduciary_capacity=True, amount=None)
+    assert evaluate("AR-08", ctx, "CR1").details["exclusion_reason"] == "fiduciary_capacity"
+
+
+def test_separate_requests_use_only_their_linked_collateral():
+    ctx = context(property_uses=("Y",))
+    source = ctx._source
+    source._facts[("credit_request", "CR2")] = {"credit_form": "closed_end", "requested_amount": Decimal("250000")}
+    source._facts[("collateral", "C2")] = {"hmda_primary_agricultural_use": "N"}
+    source._facts[("purpose_allocation", "PA2")] = {"use_of_proceeds": "purchase_dwelling", "amount": Decimal("250000")}
+    source._children[("credit_request", "CR2", "collateral_link")] = ["CL2"]
+    source._children[("credit_request", "CR2", "purpose_allocation")] = ["PA2"]
+    source._parents[("collateral_link", "CL2", "collateral")] = "C2"
+    source._outcomes[("AR-01", "CR2")] = "consumer"
+    source._outcomes[("AR-02", "C2")] = dwelling_flags(True)
+    assert evaluate("AR-08", ctx, "CR1").outcome == "excluded"
+    assert evaluate("AR-08", ctx, "CR2").outcome == "reportable"
