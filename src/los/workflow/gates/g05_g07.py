@@ -317,7 +317,7 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         (
             d.due_at
             for d in deadlines_of(rt, application_id)
-            if d.deadline_rule_id != "DL-14 waiting"
+            if d.deadline_rule_id not in ("DL-14 waiting", "DL-16 waiting")
             and d.status in ("open", "met")
             and d.cls == "M"
             and d.due_at is not None
@@ -338,8 +338,13 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         valid, reason = valuation_copy_status(rt, application_id, consummation_date)
         if not valid:
             blockers.append(Blocker("DL-14_NOT_MET", reason, "DL-14"))
+    hpml_rule = next((r for r in _rules(rt) if r.spec_id == "DL-16"), None)
+    if hpml_rule and applies(rt, application_id, hpml_rule):
+        valid, reason = valuation_copy_status(rt, application_id, consummation_date, hpml=True)
+        if not valid:
+            blockers.append(Blocker("DL-16_NOT_MET", reason, "DL-16"))
     for rule_id in CONDITION_RULES:
-        if rule_id == "DL-14":
+        if rule_id in ("DL-14", "DL-16"):
             continue
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:

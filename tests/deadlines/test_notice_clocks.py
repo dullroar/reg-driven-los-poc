@@ -239,15 +239,15 @@ def test_dl15_not_hpml_gets_no_row(app_rt):
 @pytest.mark.spec("DL-16")
 def test_dl16_no_waiver_counts(app_rt):
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 1))
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1), method="in_person")
     assert rows(app_rt, "DL-16 waiting")[0].due_at == date(2027, 3, 4)
     assert rows(app_rt, "DL-16 waiting")[0].status == "open"
 
 
 @pytest.mark.spec("DL-16")
-def test_dl16_copy_due_on_completion(app_rt):
+def test_dl16_prompt_copy_has_no_fixed_due_date(app_rt):
     record(app_rt, "EV-08", at(2027, 3, 1))
-    assert rows(app_rt, "DL-16")[0].due_at == date(2027, 3, 1)
+    assert rows(app_rt, "DL-16")[0].due_at is None
 
 
 @pytest.mark.spec("DL-18")
@@ -305,7 +305,7 @@ def test_dl19_send_is_not_receipt_and_the_request_stops_the_receipt_clock(app_rt
 def test_appraisal_delivery_only_meets_its_own_copy_deadline(app_rt):
     record(app_rt, "EV-08", at(2027, 3, 1), valuation_id="VAL1")
     second = record(app_rt, "EV-08", at(2027, 3, 2), valuation_id="VAL2")
-    delivered = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), valuation_id="VAL2")
+    delivered = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), valuation_id="VAL2", method="in_person")
     for rule_id in ("DL-14", "DL-16"):
         first_row, second_row = rows(app_rt, rule_id, "O" if rule_id == "DL-14" else "M")
         assert first_row.status == "open"
@@ -428,3 +428,29 @@ def test_valuation_prompt_policy_uses_completion_date_and_keeps_late_evidence(ap
     assert second.satisfied_by_event_id == sent.event_id
     assert "not a legal deadline" in second.note
     assert rows(app_rt, "DL-14") == []
+
+
+@pytest.mark.spec("DL-16")
+@pytest.mark.parametrize("required, expected", [(True, True), (False, False), (None, True)])
+def test_hpml_appraisal_coverage_uses_ar05_detail(app_rt, required, expected):
+    details = {} if required is None else {"appraisal_required": required}
+    app_rt.conn.execute("UPDATE determination SET details = ? WHERE rule_id = 'AR-05'", (json.dumps(details),))
+    record(app_rt, "EV-08", at(2027, 3, 1))
+    assert bool(rows(app_rt, "DL-16")) is expected
+
+
+@pytest.mark.spec("DL-16")
+def test_hpml_receipt_presumption_and_actual_receipt(app_rt):
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="electronic")
+    assert not rows(app_rt, "DL-16 waiting")
+    record(
+        app_rt,
+        "appraisal_copy_delivered",
+        at(2027, 3, 5),
+        method="us_mail",
+        received_at="2027-03-06",
+        receipt_evidence="signed receipt",
+    )
+    assert rows(app_rt, "DL-16 waiting")[0].due_at == date(2027, 3, 10)
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="us_mail")
+    assert rows(app_rt, "DL-16 waiting")[1].due_at == date(2027, 3, 15)

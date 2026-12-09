@@ -73,7 +73,7 @@ def grt(rt, request):
     _fact(rt, "collateral_link", LINK, "lien_position_confirmed", True)
     _fact(rt, "application", APP, "status", "approved", source="system_derived")
     _determine(rt, "AR-04", REQUEST, "not_covered")
-    _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
+    _determine(rt, "AR-05", REQUEST, "not_hpml", appraisal_required=False, escrow_required=False)
     _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
     _determine(rt, "AR-09", REQUEST, "not_required")
     _determine(rt, "AR-12", APP, "in_territory")
@@ -662,7 +662,7 @@ def test_valuation_waiver_does_not_remove_hpml_wait(grt):
     )
     codes = _codes(check(grt, "G-05", APP, consummation_date=date(2027, 3, 10)))
     assert "DL-14_NOT_MET" not in codes
-    assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" in codes
+    assert "DL-16_NOT_MET" in codes
 
 
 @pytest.mark.spec("G-05", "DL-14")

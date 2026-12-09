@@ -52,7 +52,7 @@ def waiting_rows(rt):
     event(rt, "revised_le_received", 2, received_at="2027-03-02")
     event(rt, "EV-14", 2)
     event(rt, "corrected_cd_received", 2)
-    event(rt, "appraisal_copy_delivered", 2, valuation_id="V1")
+    event(rt, "appraisal_copy_delivered", 2, valuation_id="V1", method="in_person")
     return ("DL-02", "DL-04 receipt", "DL-05", "DL-06", "DL-14 waiting", "DL-16 waiting")
 
 
@@ -131,10 +131,10 @@ def test_dl14a_is_missed_when_one_copy_did_not_go_out(app_rt):
 def test_copies_when_the_loan_will_not_close_need_each_valuation(app_rt, rule_id):
     event(app_rt, "EV-08", 1, valuation_id="V1")
     event(app_rt, "EV-08", 1, valuation_id="V2")
-    event(app_rt, "appraisal_copy_delivered", 2, valuation_id="V1")
+    event(app_rt, "appraisal_copy_delivered", 2, valuation_id="V1", method="in_person")
     event(app_rt, "will_not_consummate", 3)
     assert row(app_rt, rule_id).status == "open"  # one copy does not prove that all copies went out
-    last = event(app_rt, "appraisal_copy_delivered", 4, valuation_id="V2")
+    last = event(app_rt, "appraisal_copy_delivered", 4, valuation_id="V2", method="in_person")
     assert (row(app_rt, rule_id).status, row(app_rt, rule_id).satisfied_by_event_id) == ("met", last.event_id)
 
 
@@ -150,3 +150,22 @@ def test_dl14b_late_copies_are_missed(app_rt):
 def test_dl14b_with_no_valuation_on_file_stays_open(app_rt):
     event(app_rt, "will_not_consummate", 3)
     assert row(app_rt, "DL-14b").status == "open"
+
+
+@pytest.mark.spec("DL-16")
+def test_hpml_not_closed_requires_receipt_and_keeps_late_status(app_rt):
+    event(app_rt, "EV-08", 1, valuation_id="V1")
+    event(app_rt, "will_not_consummate", 3)
+    event(app_rt, "appraisal_copy_delivered", 4, valuation_id="V1", method="electronic")
+    assert row(app_rt, "DL-16 not closed").status == "open"
+    late = record_event(
+        app_rt,
+        APP,
+        "appraisal_copy_delivered",
+        by="u1",
+        occurred_at=at(4, 5),
+        payload={"valuation_id": "V1", "method": "in_person"},
+    )
+    found = row(app_rt, "DL-16 not closed")
+    assert found.due_at == date(2027, 4, 2)
+    assert (found.status, found.satisfied_by_event_id) == ("missed", late.event_id)

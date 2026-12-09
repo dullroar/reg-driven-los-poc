@@ -13,9 +13,9 @@ from __future__ import annotations
 import calendar
 from datetime import date, timedelta
 
-from los.calendars import CD, DEADLINE, WAITING, add_days, reg_b_business_days
+from los.calendars import BD_G, CD, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.db.connection import transaction
-from los.deadlines.engine import Computed, DeadlineRule, deadline, event_day, load_rules, parse_day
+from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of, on_event, register_event_type
@@ -110,15 +110,18 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
 @deadline("DL-16")
 @implements("DL-16")
 def hpml_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """The HPML copy is due promptly on completion: the completion date."""
-    return Computed(event_day(trigger), "HPML appraisal copy due promptly")
+    """Track the prompt copy duty without inventing a fixed legal due date."""
+    return Computed(None, "HPML appraisal copy due promptly")
 
 
 @deadline("DL-16 waiting")
 @implements("DL-16")
-def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """Consummation not before 3 REG-B business days after the HPML copy is delivered. No waiver counts."""
-    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Consummation not before 3 general business days after receipt. No waiver counts."""
+    received = copy_receipt_day(rt, trigger)
+    if received is None:
+        return None
+    due = add_days(received, APPRAISAL_COPY_WAIT, BD_G, rt.calendars)
     return Computed(due, "DL-16 waiting")
 
 

@@ -15,7 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from los.calendars import DEADLINE, WAITING, add_days, reg_b_business_days
+from los.calendars import BD_G, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.errors import FactError
@@ -196,7 +196,9 @@ def _condition_holds(rt: Runtime, application_id: str, condition: str) -> bool:
         if outcome == "indeterminate":
             return True
         value = outcome if not key else determination.details.get(key)  # type: ignore[union-attr]
-        if value is not None and str(value).lower() == expected.lower():
+        if (value is None and condition == "AR-05.appraisal_required=true") or (
+            value is not None and str(value).lower() == expected.lower()
+        ):
             return True
     return False
 
@@ -310,13 +312,15 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
     if rule.method == NOT_BEFORE:
         return sorted(events_of(rt, application_id, CONSUMMATION), key=event_order)
     if rule.spec_id in ALL_COPIES_RULES:
-        complete = _last_copy(rt, application_id)
+        complete = _last_copy(rt, application_id, receipt=rule.spec_id == "DL-16 not closed")
         return [complete] if complete else []
     if rule.spec_id == WAIVER_OF_TIMING:
         closed = _consummation(rt, application_id)
         last = _last_copy(rt, application_id)
         return [closed] if closed and last and event_day(last) <= event_day(closed) else []
     stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
+    if rule.spec_id == "DL-16":
+        stops = [e for e in stops if copy_receipt_day(rt, e) is not None]
     if rule.spec_id in ("DL-09", "DL-08", "DL-08 regime b", "DL-12", "DL-18"):
         stops = [e for e in stops if e.event_type != "EV-11" or not e.payload.get("received_at")]
     if rule.spec_id == "DL-10":
@@ -347,18 +351,47 @@ def _consummation(rt: Runtime, application_id: str) -> Event | None:
     return min(events_of(rt, application_id, CONSUMMATION), key=event_order, default=None)
 
 
-def _last_copy(rt: Runtime, application_id: str) -> Event | None:
+def copy_receipt_day(rt: Runtime, event: Event) -> date | None:
+    """Receipt proven by evidence, in-person delivery, or the mail presumption."""
+    sent = event_day(event)
+    payload = event.payload
+    actual = parse_day(payload.get("received_at")) if str(payload.get("receipt_evidence") or "").strip() else None
+    if actual is not None and actual < sent:
+        actual = None
+    if payload.get("method") == "us_mail":
+        presumed = add_days(sent, 3, BD_G, rt.calendars)
+        return min(actual, presumed) if actual else presumed
+    if payload.get("method") == "in_person":
+        return actual or sent
+    return actual
+
+
+def _last_copy(rt: Runtime, application_id: str, *, receipt: bool = False) -> Event | None:
     """The delivery that completes the copies of all completed valuations, or `None` while one copy is missing.
 
     With no completed valuation on file, nothing proves that the copies went out: the answer is `None`.
     """
-    wanted = {e.payload.get("valuation_id") for e in events_of(rt, application_id, VALUATION_COMPLETED)}
+    versions = events_of(rt, application_id, VALUATION_COMPLETED)
+    wanted = {e.payload.get("valuation_id") for e in versions}
+    if receipt:
+        wanted = {e.event_id for e in versions}
     firsts: dict[object, Event] = {}
     for event in sorted(events_of(rt, application_id, COPY_DELIVERED), key=event_order):
-        firsts.setdefault(event.payload.get("valuation_id"), event)
+        if not receipt or copy_receipt_day(rt, event) is not None:
+            key = event.payload.get("valuation_id")
+            if receipt:
+                same = [v for v in versions if v.payload.get("valuation_id") == key]
+                key = event.payload.get("version_event_id") or (same[0].event_id if len(same) == 1 else None)
+                if not any(v.event_id == key and event_order(v) <= event_order(event) for v in same):
+                    continue
+            if key not in firsts or (receipt and copy_receipt_day(rt, event) < copy_receipt_day(rt, firsts[key])):
+                firsts[key] = event
     if not wanted or not wanted <= firsts.keys():
         return None
-    return max((firsts[v] for v in wanted), key=event_order)
+    return max(
+        (firsts[v] for v in wanted),
+        key=lambda e: (copy_receipt_day(rt, e), event_order(e)) if receipt else (event_day(e), event_order(e)),
+    )
 
 
 def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Event | None:
@@ -429,7 +462,10 @@ def _sync_one(
         result is not None and result.cutoff is not None and (stop is None or event_day(stop) >= result.cutoff)
     )
     dated = rule.spec_id in DATED_NOTICES or rule.spec_id in (*ALL_COPIES_RULES, "DL-14")
-    late = dated and stop is not None and due is not None and event_day(stop) > due
+    stop_day = (
+        copy_receipt_day(rt, stop) if stop and rule.spec_id == "DL-16 not closed" else event_day(stop) if stop else None
+    )
+    late = dated and stop_day is not None and due is not None and stop_day > due
     # Consummation before the date of a waiting row. G-05 refuses it, so this shows an act that went around the gate.
     early = rule.method == NOT_BEFORE and stop is not None and due is not None and event_day(stop) < due
     closed = _consummation(rt, application_id)
@@ -449,7 +485,12 @@ def _sync_one(
         if (
             status in ("open", "not_applicable")
             or (can_invalidate and status == "met")
-            or (status == "missed" and rule.spec_id in (*DATED_NOTICES, "DL-14") and satisfied is not None and holds)
+            or (
+                status == "missed"
+                and rule.spec_id in (*DATED_NOTICES, *ALL_COPIES_RULES, "DL-14")
+                and satisfied is not None
+                and holds
+            )
         ):
             if not holds or withdrawn or (refresh and result is None):
                 new = "not_applicable"

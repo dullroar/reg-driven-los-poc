@@ -14,9 +14,9 @@ DL-14 waiting,Consummation not before 3 business days after the appraisal copy,a
 DL-14a,Waiver of the DL-14 timing,appraisal_copy_waiver,,AR-07.appraisal_copies_required=true,condition,,,M,§ 1002.14(a)(1),065
 DL-14b,Copies when the loan will not close,will_not_consummate,,AR-07.appraisal_copies_required=true,days_after,30,CD,M,§ 1002.14(a)(1),065
 DL-15,HPML appraisal disclosure,EV-03,appraisal_notice_sent,AR-05=hpml,days_after,3,REG-B,M,§ 1026.35(c)(5),066
-DL-16,HPML appraisal copy,EV-08,appraisal_copy_delivered,AR-05=hpml,function,,,M,§ 1026.35(c)(6),067
-DL-16 waiting,Consummation not before 3 business days after the HPML appraisal copy,appraisal_copy_delivered,,AR-05=hpml,not_before,,REG-B,M,§ 1026.35(c)(6),067
-DL-16 not closed,HPML appraisal copy when the loan will not close,will_not_consummate,,AR-05=hpml,days_after,30,CD,M,§ 1026.35(c)(6),067
+DL-16,HPML appraisal copy,EV-08,appraisal_copy_delivered,AR-05.appraisal_required=true,function,,,M,§ 1026.35(c)(6),067
+DL-16 waiting,Consummation not before 3 business days after the HPML appraisal copy,appraisal_copy_delivered,,AR-05.appraisal_required=true,not_before,,BD-G,M,§ 1026.35(c)(6),067
+DL-16 not closed,HPML appraisal copy when the loan will not close,will_not_consummate,,AR-05.appraisal_required=true,days_after,30,CD,M,§ 1026.35(c)(6),067
 DL-18,FCA written notice of decision,EV-10,EV-11,,function,,,M,§ 617.7300,"062, 094"
 DL-19,Applicant written request for review,EV-11,EV-13,,function,,,M,§ 617.7300(c),079
 DL-20,Tell applicant when the committee will meet,committee_meeting_scheduled,committee_notice_sent,,function,,,M,§ 617.7310(a),079

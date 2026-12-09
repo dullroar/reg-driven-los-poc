@@ -2,13 +2,13 @@
 
 from datetime import date
 
-from los.calendars import WAITING, reg_b_business_days
-from los.deadlines.engine import event_day, parse_day
+from los.calendars import BD_G, WAITING, add_days, reg_b_business_days
+from los.deadlines.engine import copy_receipt_day, event_day
 from los.runtime import Runtime
 from los.workflow.events import events_of
 
 
-def valuation_copy_status(rt: Runtime, application_id: str, closing: date) -> tuple[bool, str]:
+def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hpml: bool = False) -> tuple[bool, str]:
     """Return whether each current valuation copy meets its timing duty, and the reason if not."""
     rows = rt.conn.execute(
         "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
@@ -43,17 +43,7 @@ def valuation_copy_status(rt: Runtime, application_id: str, closing: date) -> tu
         grouped.setdefault(version.payload.get("valuation_id"), []).append(version)
 
     def receipt(copy):
-        sent = event_day(copy)
-        payload = copy.payload
-        actual = parse_day(payload.get("received_at")) if str(payload.get("receipt_evidence") or "").strip() else None
-        if actual is not None and actual < sent:
-            actual = None
-        if payload.get("method") == "us_mail":
-            presumed = reg_b_business_days(sent, 3, WAITING, rt.calendars)
-            return min(actual, presumed) if actual else presumed
-        if payload.get("method") == "in_person":
-            return actual or sent
-        return actual
+        return copy_receipt_day(rt, copy)
 
     def matches(copy, version, all_versions, party):
         payload = copy.payload
@@ -68,7 +58,9 @@ def valuation_copy_status(rt: Runtime, application_id: str, closing: date) -> tu
         )
 
     def timely(day):
-        return reg_b_business_days(day, 3, WAITING, rt.calendars) <= closing
+        return (
+            add_days(day, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(day, 3, WAITING, rt.calendars)
+        ) <= closing
 
     for all_versions in grouped.values():
         current = max(all_versions, key=lambda e: (e.occurred_at, e.event_id))
@@ -83,6 +75,8 @@ def valuation_copy_status(rt: Runtime, application_id: str, closing: date) -> tu
                 if timely(received):
                     satisfied = True
                     break
+                if hpml:
+                    continue
                 for waiver in waivers:
                     p = waiver.payload
                     if not (
