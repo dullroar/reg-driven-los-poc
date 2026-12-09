@@ -46,4 +46,5 @@ Run the gate. Record the command, date and result in `evidence`. If work stops, 
 
 ## Resume notes
 
-(none)
+- Pre-fix check on `main` at `b58b3e8` on 2026-12-09. The local test API with an isolated synthetic database returned `200` and `received` for `POST /api/v1/applications` with only `channel`. `POST /api/v1/applications/{id}/complete` then returned `200` and `underwriting`. It added an EV-04, two state changes, a `completed_at` fact and DL-08 clock rows. The managed worker sandbox timed out before the first response. The same API fixture outside that sandbox produced the results above.
+- Preserve the existing tests of duplicate completion, work lists and role screens. Supply valid party and request fixtures where a test needs a successful completion. Do not remove the assertions that test those behaviors. Add distinct refusal cases for neither, only party and only request, with no resulting state, fact, clock or event changes.
