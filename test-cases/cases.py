@@ -839,7 +839,11 @@ def ec11(c: Case):
     change = c.ok(
         c.api.post(
             "/parameters/institution_name/changes",
-            {"new_value": "Demonstration Farm Credit, ACA", "effective_from": "2027-04-01"},
+            {
+                "new_value": "Demonstration Farm Credit, ACA",
+                "effective_from": "2027-04-01",
+                "source": "System test case EC-11 (fictional)",
+            },
             ADMIN,
         ),
         "the administrator proposes a change of institution_name",

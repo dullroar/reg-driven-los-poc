@@ -3,26 +3,35 @@ id: s07-score-notice
 status: pending
 depends_on: [s06-score-duty]
 touches:
-  - src/los/notices
-  - src/los/services
-  - src/los/operations
-  - src/los/rules
-  - src/los/web
-  - src/los/deadlines
+  - src/los
   - data/reference
-  - tests/notices
-  - tests/services
-  - tests/rules
-  - tests/api
-  - tests/web
+  - data/seed
+  - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
 lane: none
-gate: python3 scripts/dev.py test tests/notices tests/api/test_score_notices.py tests/rules/test_ar17.py tests/rules/test_ar18.py tests/deadlines
+gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""
 ---
 
 # Send the right notice to each consumer
+
+## Read first
+
+- `plans/demo-correctness/plan.md`, the row of this finding in "Findings that change the demo" ("Two consumers or two requests").
+- `plans/demo-correctness/reference/consumer-rule-corrections.md`, sections 7 and 8, and `plans/archive/role-pilot/reference/reg-v-1022-72-74.txt`.
+- `docs/spec/issues/s01-spec-revision-3-code-followups.md`, items 3 to 5, 10 and 17.
+- Specification section 8 (the notices).
 
 ## Change
 

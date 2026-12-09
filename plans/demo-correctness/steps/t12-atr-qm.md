@@ -1,0 +1,57 @@
+---
+id: t12-atr-qm
+status: pending
+depends_on: [t11-dti]
+touches:
+  - src/los
+  - data/reference
+  - data/seed
+  - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
+  - docs/institution
+lane: none
+gate: python3 scripts/dev.py test tests/rules tests/workflow tests/api -k 'atr or qualified_mortgage or points_and_fees' && python3 scripts/trace.py require AR-22 && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Decide ability to repay and the qualified mortgage status
+
+## Read first
+
+- `plans/demo-correctness/reference/ability-to-repay-qm.md`: each section and the test cases.
+- Specification section 5, AR-22, and the gate text, as step `t02-spec-atr` wrote them.
+- `src/los/rules/ar05_hpml.py`; `docs/extending.md`, the recipe "Add a rule".
+
+## Change
+
+- Write the tests first. Give each new test a name that the `-k` expression of the gate selects. A gate that selects no test fails.
+- Write the rule module `src/los/rules/ar22_ability_to_repay.py` and `tests/rules/test_ar22.py`. The rule answers `indeterminate` while one of the eight factors has no verified record.
+- Decide the small creditor portfolio qualified mortgage: each condition of the specification, the points and fees test with the parameter of the year, and the product features.
+- Decide safe harbor or rebuttable presumption.
+- Add the parameters in `data/reference/parameters/t12-atr-qm.csv` with their sources and marks, and the decisions in `docs/institution/decisions.csv`.
+- G-03 and G-05 read the rule as the specification says. AR-05 reads the result for the appraisal exemption.
+- The decision page shows the result, the factors and the missing records in plain words.
+
+## Done when
+
+- Each test case of the note passes as a test.
+- A covered loan with no verified income cannot be approved.
+
+## Record
+
+Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+## Resume notes
+
+(none)

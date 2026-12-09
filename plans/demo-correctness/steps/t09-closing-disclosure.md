@@ -1,0 +1,54 @@
+---
+id: t09-closing-disclosure
+status: pending
+depends_on: [t08-loan-estimate]
+touches:
+  - src/los
+  - data/reference
+  - data/seed
+  - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
+lane: none
+gate: python3 scripts/dev.py test tests/notices tests/services tests/deadlines tests/api -k 'closing_disclosure or cash_to_close or corrected' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Build the content of the Closing Disclosure and compare it with the Loan Estimate
+
+## Read first
+
+- `plans/demo-correctness/reference/trid-closing-disclosure.md`: the table of content items, the cash-to-close comparison and the changes that need a new waiting period.
+- Section 8 of the specification: the content table of the Closing Disclosure. DL-05 and DL-06.
+- The record of step `t08-loan-estimate`.
+
+## Change
+
+- Write the tests first. Give each new test a name that the `-k` expression of the gate selects. A gate that selects no test fails.
+- Build the content of the Closing Disclosure as data, in the same way as the Loan Estimate.
+- Build the "Calculating cash to close" comparison: for each line the amount of the last Loan Estimate, the final amount and the statement of the change.
+- When a Closing Disclosure is corrected, decide from the data if the change needs a new waiting period: the APR is outside its tolerance, the loan product changed, or a prepayment penalty was added. DL-06 opens from that result. A user does not choose it.
+- The template prints each item and has the same first line as the Loan Estimate template.
+- One test looks for each content item in the stored notice of a demonstration loan.
+
+## Done when
+
+- A corrected disclosure with an APR that moved by more than the tolerance opens a new waiting period. A change of a fee alone does not.
+
+## Record
+
+Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+## Resume notes
+
+(none)
