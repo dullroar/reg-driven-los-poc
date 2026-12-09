@@ -9,6 +9,7 @@ import json
 import re
 from collections.abc import Mapping
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 from los.reports.hmda_fig_layout import Guide
@@ -38,9 +39,12 @@ _IMPLEMENTED = {
     "V664",
     "V666",
     "V671",
+    "V672",
+    "V673",
     "V695",
     "V710",
     "V711",
+    "V712",
 }
 _STATES = set(
     (
@@ -241,6 +245,38 @@ def validate_fig(
             [68, 69, 70, 71, 72],
             "Other denial reason and code 9 must occur together.",
         )
+
+        def nonnegative(value: str) -> bool:
+            return bool(re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)) and Decimal(value) >= 0
+
+        costs, fees = v(73), v(74)
+        costs_number, fees_number = nonnegative(costs), nonnegative(fees)
+        not_applicable = {"NA", "Exempt"}
+        check(
+            (costs_number or costs in not_applicable)
+            and (not fees_number or costs == "NA")
+            and (v(108) != "1" or costs in not_applicable)
+            and (v(109) != "1" or costs in not_applicable)
+            and (v(110) != "1" or costs in not_applicable)
+            and (v(11) not in {"2", "3", "4", "5", "7", "8"} or costs in not_applicable),
+            "V672",
+            line,
+            [11, 73, 74, 108, 109, 110],
+            "Total loan costs conflict with the action, loan type or points and fees.",
+        )
+        check(
+            (fees_number or fees in not_applicable)
+            and (v(11) not in {"2", "3", "4", "5", "6", "7", "8"} or fees in not_applicable)
+            and (v(108) != "1" or fees in not_applicable)
+            and (v(110) != "1" or fees in not_applicable)
+            and (not costs_number or fees == "NA"),
+            "V673",
+            line,
+            [11, 73, 74, 108, 110],
+            "Total points and fees conflict with the action, loan type or loan costs.",
+        )
+        if costs == "Exempt" or fees == "Exempt":
+            check(costs == fees == "Exempt", "V712", line, [73, 74], "The cost exemption must cover both fields.")
         nmls = v(95)
         valid_nmls = nmls in {"NA", "Exempt"} or (bool(re.fullmatch(r"[0-9]{4,7}", nmls)) and 0 < int(nmls) <= 3000000)
         if guide.year == 2027 and nmls not in {"NA", "Exempt"}:

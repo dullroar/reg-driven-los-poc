@@ -40,6 +40,8 @@ def fixture(year=2027):
         66: "10",
         68: "9",
         72: "Reason",
+        73: "NA",
+        74: "NA",
         95: "NA",
     }.items():
         lar[pos - 1] = value
@@ -114,3 +116,24 @@ def test_originated_uli_comparison_ignores_case():
     text = "\n".join("|".join(row) for row in (ts, lar, other))
     result = validate_fig(text, load_guide(REFERENCE, 2027))
     assert any(f["edit"] == "S306" for f in result["findings"])
+
+
+def test_cost_pair_edits_and_exemption_evidence_for_both_editions():
+    for year in (2026, 2027):
+        ts, lar = fixture(year)
+        lar[10] = "1"
+        for costs, fees, expected in (
+            ("Exempt", "Exempt", set()),
+            ("Exempt", "NA", {"V712"}),
+            ("100", "200", {"V672", "V673"}),
+            ("-1", "", {"V672", "V673"}),
+            ("100", "NA", set()),
+            ("NA", "200", set()),
+        ):
+            lar[72], lar[73] = costs, fees
+            result = validate(ts, lar, year, exempt_fields_by_line={2: {73, 74}})
+            assert {f["edit"] for f in result["findings"]} & {"V672", "V673", "V712"} == expected
+            assert {"V672", "V673", "V712"} <= set(result["ran"])
+        lar[72], lar[73] = "Exempt", "Exempt"
+        result = validate(ts, lar, year)
+        assert {f["fields"][0] for f in result["findings"] if f["edit"] == "evidence"} == {73, 74}
