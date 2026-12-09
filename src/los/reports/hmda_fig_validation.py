@@ -1,0 +1,266 @@
+"""Check a named subset of published annual HMDA FIG edits.
+
+This is not a filing certification. Edits not executed remain explicit.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from datetime import datetime
+from pathlib import Path
+
+from los.reports.hmda_fig_layout import Guide
+
+_INDEX = Path(__file__).resolve().parents[3] / "data/reference/hmda_fig_published_edits.json"
+_IMPLEMENTED = {
+    "S300",
+    "S301",
+    "S302",
+    "S304",
+    "S306",
+    "V600",
+    "V601",
+    "V602",
+    "V603",
+    "V604",
+    "V605",
+    "V606",
+    "V607",
+    "V608",
+    "V609",
+    "V610",
+    "V618",
+    "V619",
+    "V661",
+    "V663",
+    "V664",
+    "V666",
+    "V671",
+    "V695",
+    "V710",
+    "V711",
+}
+_STATES = set(
+    (
+        "AL AK AS AZ AR CA CO CT DE DC FL GA GU HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ "
+        "NM NY NC ND MP OH OK OR PA PR RI SC SD TN TX UT VT VI VA WA WV WI WY"
+    ).split()
+)
+
+
+def _date(value: str):
+    if not re.fullmatch(r"[0-9]{8}", value):
+        return None
+    try:
+        return datetime.strptime(value, "%Y%m%d").date()
+    except ValueError:
+        return None
+
+
+def _uli_valid(value: str) -> bool:
+    if not re.fullmatch(r"[A-Za-z0-9]{21,43}[0-9]{2}", value):
+        return False
+    remainder = 0
+    for c in value.upper():
+        for digit in str(ord(c) - 55) if c.isalpha() else c:
+            remainder = (remainder * 10 + int(digit)) % 97
+    return remainder == 1
+
+
+def validate_fig(
+    text: str,
+    guide: Guide,
+    *,
+    registered_lei: str | None = None,
+    exempt_fields_by_line: Mapping[int, set[int]] | None = None,
+    reference_dir: str | Path | None = None,
+) -> dict:
+    """Validate a subset of edits; line numbers are one-based, field positions one-based."""
+    index = Path(reference_dir) / _INDEX.name if reference_dir is not None else _INDEX
+    published = json.loads(index.read_text(encoding="utf-8"))[str(guide.year)]
+    findings: list[dict] = []
+    exemption = exempt_fields_by_line or {}
+
+    def fail(edit: str, line: int, fields: list[int], reason: str) -> None:
+        findings.append({"edit": edit, "line": line, "fields": fields, "reason": reason})
+
+    lines = text.splitlines()
+    rows = [line.split("|") for line in lines]
+    if not rows:
+        fail("layout", 1, [], "The transmittal row is missing.")
+    for line, row in enumerate(rows, 1):
+        expected = 15 if line == 1 else 110
+        if len(row) != expected:
+            fail("layout", line, [], f"Expected {expected} fields; found {len(row)}.")
+        if any('"' in value or "\r" in value for value in row):
+            fail("layout", line, [], "Quoted or control characters are not accepted.")
+    if not rows or any(len(row) != (15 if i == 1 else 110) for i, row in enumerate(rows, 1)):
+        return {
+            "ran": [],
+            "findings": findings,
+            "not_run": [{"edit": e, "reason": "The layout is incomplete."} for e in published],
+        }
+
+    ts, *lar = rows
+    ran = _IMPLEMENTED & set(published)
+    if guide.year == 2027 and registered_lei and re.fullmatch(r"[A-Za-z0-9]{20}", registered_lei):
+        ran.add("S303")
+    pending = set(published) - ran
+    not_run = [
+        {
+            "edit": e,
+            "reason": "Independent registered institution LEI is required."
+            if e == "S303"
+            else "Duplicate transaction identity is not established."
+            if e == "S305"
+            else "This published edit is not implemented.",
+        }
+        for e in sorted(pending)
+    ]
+
+    def check(ok: bool, edit: str, line: int, fields: list[int], reason: str) -> None:
+        if not ok:
+            fail(edit, line, fields, reason)
+
+    check(ts[0] == "1", "S300", 1, [1], "The first record identifier must be 1.")
+    check(ts[2] == str(guide.year), "S302", 1, [3], "The calendar year must match the reporting year.")
+    check(
+        ts[12].isdigit() and int(ts[12]) == len(lar), "S304", 1, [13], "The entry count must match the register rows."
+    )
+    if "S303" in ran:
+        check(
+            ts[14].upper() == registered_lei.upper(),
+            "S303",
+            1,
+            [15],
+            "The LEI does not match the selected institution.",
+        )
+    check(bool(re.fullmatch(r"[A-Za-z0-9]{20}", ts[14])), "V600", 1, [15], "The LEI must have 20 letters or digits.")
+    for p in (2, 5, 7, 8, 9):
+        check(bool(ts[p - 1].strip()), "V601", 1, [p], "This transmittal field is required.")
+    check(ts[3] == "4", "V602", 1, [4], "The annual quarter must be 4.")
+    check(
+        bool(re.fullmatch(r"[0-9]{3}-[0-9]{3}-[0-9]{4}", ts[5])),
+        "V603",
+        1,
+        [6],
+        "Use the telephone format 999-999-9999.",
+    )
+    check(ts[9] in _STATES, "V604", 1, [10], "Use a valid two-letter state or territory code.")
+    check(bool(re.fullmatch(r"[0-9]{5}(?:-[0-9]{4})?", ts[10])), "V605", 1, [11], "Use a five-digit or ZIP+4 code.")
+    check(ts[12].isdigit() and int(ts[12]) > 0, "V606", 1, [13], "The entry count must be a positive integer.")
+    check(bool(re.fullmatch(r"[0-9]{2}-[0-9]{7}", ts[13])), "V607", 1, [14], "Use the tax ID format 99-9999999.")
+    originated: set[str] = set()
+    transactions: set[tuple[str, ...]] = set()
+    for line, row in enumerate(lar, 2):
+
+        def v(pos: int, row: list[str] = row) -> str:
+            return row[pos - 1]
+
+        check(v(1) == "2", "S300", line, [1], "A register row must begin with 2.")
+        transaction = tuple(row)
+        if transaction in transactions:
+            fail("S305", line, [], "An identical register transaction was reported more than once.")
+        transactions.add(transaction)
+        check(v(2).upper() == ts[14].upper(), "S301", line, [2], "The row LEI must match the transmittal LEI.")
+        check(
+            bool(re.fullmatch(r"[A-Za-z0-9]{20}", v(2))), "V600", line, [2], "The LEI must have 20 letters or digits."
+        )
+        uli = v(3)
+        if 1 <= len(uli) <= 22 and 3 not in exemption.get(line, set()):
+            fail("evidence", line, [3], "NULI use needs established institution exemption eligibility.")
+        if v(11) == "1":
+            check(uli not in originated, "S306", line, [3, 11], "An originated ULI must not repeat.")
+            originated.add(uli)
+        check(
+            bool(re.fullmatch(r"[A-Za-z0-9]{1,45}", uli)) and uli not in {"NA", "Exempt", "1111"},
+            "V608",
+            line,
+            [3],
+            "Use a valid ULI or NULI format.",
+        )
+        if len(uli) >= 23:
+            check(_uli_valid(uli), "V609", line, [3], "The ULI check digits do not validate.")
+        application_date, action_date = _date(v(4)), _date(v(12))
+        check(
+            (application_date is not None or v(4) == "NA") and ((v(11) == "6") == (v(4) == "NA")),
+            "V610",
+            line,
+            [4, 11],
+            "Application date and action 6 are inconsistent.",
+        )
+        check(v(11) in set("12345678"), "V618", line, [11], "Action must be a code from 1 through 8.")
+        check(
+            action_date is not None
+            and action_date.year == guide.year
+            and (v(11) == "6" or application_date is None or action_date >= application_date),
+            "V619",
+            line,
+            [4, 11, 12],
+            "Action date must be valid, in the reporting year, and not before the application date.",
+        )
+        check(
+            (v(62) == "8888") == (v(64) == "9"),
+            "V661",
+            line,
+            [62, 64],
+            "Applicant score 8888 and model 9 must occur together.",
+        )
+        for edit, score, model, other in (("V663", 62, 64, 65), ("V664", 63, 66, 67)):
+            if v(11) in {"4", "5", "6"}:
+                check(
+                    v(score) in {"8888", "1111"} and v(model) in {"9", "1111"} and not v(other),
+                    edit,
+                    line,
+                    [score, model, other],
+                    "This action needs the not-applicable score and model or an eligible exemption.",
+                )
+        check(
+            (v(63) == "8888") == (v(66) == "9") and (v(63) == "9999") == (v(66) == "10"),
+            "V666",
+            line,
+            [63, 66],
+            "Co-applicant score and model sentinel values must agree.",
+        )
+        check(
+            ("9" in row[67:71]) == bool(v(72)),
+            "V671",
+            line,
+            [68, 69, 70, 71, 72],
+            "Other denial reason and code 9 must occur together.",
+        )
+        nmls = v(95)
+        valid_nmls = nmls in {"NA", "Exempt"} or (bool(re.fullmatch(r"[0-9]{4,7}", nmls)) and 0 < int(nmls) <= 3000000)
+        if guide.year == 2027 and nmls not in {"NA", "Exempt"}:
+            valid_nmls = valid_nmls and not nmls.startswith("0") and nmls not in {"1111", "7777", "8888", "9999"}
+        check(valid_nmls, "V695", line, [95], "The originator identifier does not meet this year's format.")
+        if any(v(p) == "1111" for p in (62, 63, 64, 66)):
+            check(
+                all(v(p) == "1111" for p in (62, 63, 64, 66)) and not v(65) and not v(67),
+                "V710",
+                line,
+                [62, 63, 64, 65, 66, 67],
+                "The score exemption must cover all score fields and leave other-model text blank.",
+            )
+        if v(68) == "1111":
+            check(
+                not any(v(p) for p in (69, 70, 71, 72)),
+                "V711",
+                line,
+                [68, 69, 70, 71, 72],
+                "The denial exemption requires the other denial fields to be blank.",
+            )
+        for field in guide.fields[2]:
+            value = v(field.number)
+            if field.exempt is not None and value == field.exempt and field.number not in exemption.get(line, set()):
+                fail(
+                    "evidence",
+                    line,
+                    [field.number],
+                    "Institution exemption eligibility and election are not established.",
+                )
+            if value and (field.codes or field.sentinels) and value not in field.codes + field.sentinels:
+                fail("layout", line, [field.number], "Value is not listed for this field in the guide.")
+    return {"ran": sorted(ran), "findings": findings, "not_run": not_run}

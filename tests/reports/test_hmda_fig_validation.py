@@ -1,0 +1,90 @@
+from pathlib import Path
+
+from los.reports.hmda_fig_layout import load_guide
+from los.reports.hmda_fig_validation import validate_fig
+
+REFERENCE = Path(__file__).resolve().parents[2] / "data" / "reference"
+
+
+def fixture(year=2027):
+    ts = [""] * 15
+    for pos, value in {
+        1: "1",
+        2: "Example Bank",
+        3: str(year),
+        4: "4",
+        5: "Contact",
+        6: "555-555-1234",
+        7: "person@example.org",
+        8: "1 Main",
+        9: "Ames",
+        10: "IA",
+        11: "50010",
+        12: "1",
+        13: "1",
+        14: "12-3456789",
+        15: "10BX939C5543TQA1144M",
+    }.items():
+        ts[pos - 1] = value
+    lar = [""] * 110
+    for pos, value in {
+        1: "2",
+        2: ts[14],
+        3: "10BX939C5543TQA1144M999143X38",
+        4: f"{year}0101",
+        11: "3",
+        12: f"{year}0201",
+        62: "8888",
+        63: "9999",
+        64: "9",
+        66: "10",
+        68: "9",
+        72: "Reason",
+        95: "NA",
+    }.items():
+        lar[pos - 1] = value
+    return ts, lar
+
+
+def validate(ts, lar, year=2027, **kwargs):
+    text = "|".join(ts) + "\n" + "|".join(lar) + "\n"
+    return validate_fig(text, load_guide(REFERENCE, year), **kwargs)
+
+
+def test_edition_scope_and_registered_institution():
+    ts, lar = fixture()
+    result = validate(ts, lar)
+    assert "S303" in {x["edit"] for x in result["not_run"]}
+    assert "S305" in {x["edit"] for x in result["not_run"]}
+    assert not result["findings"]
+    result = validate(ts, lar, registered_lei="11111111111111111111")
+    assert any(x["edit"] == "S303" for x in result["findings"])
+    ts, lar = fixture(2026)
+    assert "S303" not in validate(ts, lar, 2026)["ran"]
+    assert "S303" not in {x["edit"] for x in validate(ts, lar, 2026)["not_run"]}
+
+
+def test_material_cross_field_findings_and_year_rules():
+    ts, lar = fixture()
+    lar[3], lar[10], lar[11], lar[71], lar[94] = "NA", "3", "20260101", "", "1111"
+    result = validate(ts, lar)
+    assert {"V610", "V619", "V671", "V695"} <= {x["edit"] for x in result["findings"]}
+    ts, lar = fixture(2026)
+    lar[94] = "1111"
+    assert "V695" not in {x["edit"] for x in validate(ts, lar, 2026)["findings"]}
+
+
+def test_score_exemption_needs_independent_evidence():
+    ts, lar = fixture()
+    for pos in (62, 63, 64, 66):
+        lar[pos - 1] = "1111"
+    result = validate(ts, lar)
+    assert len([x for x in result["findings"] if x["edit"] == "evidence"]) == 4
+    result = validate(ts, lar, exempt_fields_by_line={2: {62, 63, 64, 66}})
+    assert not any(x["edit"] in {"evidence", "V710"} for x in result["findings"])
+
+
+def test_bad_layout_does_not_claim_edits_ran():
+    result = validate_fig("1|2\n", load_guide(REFERENCE, 2026))
+    assert result["ran"] == []
+    assert result["findings"][0]["edit"] == "layout"
