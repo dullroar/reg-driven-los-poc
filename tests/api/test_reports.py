@@ -315,3 +315,31 @@ def test_retention_report_reads_each_class_of_a_sent_notice(api, notice_id, stor
     )
     response = api.get("/reports/retention", OFFICER)
     assert response.status_code == 200, response.text
+
+
+@pytest.mark.operation("facts.record", "determinations.run", "hmda.build", "hmda.quarter")
+@pytest.mark.spec("AR-08")
+def test_hmda_property_use_change_rebuilds_draft(api):
+    take_action(api)
+    evaluated = api.post("/applications/s01-app-1/determinations/run", {}, OFFICER)
+    assert evaluated.status_code == 200, evaluated.text
+    first = api.post("/reports/hmda/2027Q1/build", {}, COMPLIANCE)
+    assert first.status_code == 200 and first.json()["row_count"] == 1
+    changed = api.post(
+        "/entities/collateral/s01-col-1/facts",
+        {
+            "values": {"hmda_primary_agricultural_use": "Y"},
+            "source": "applicant_stated",
+            "as_of_date": "2027-03-01",
+            "change_reason": "The property use review found a working farm.",
+        },
+        OFFICER,
+    )
+    assert changed.status_code == 200, changed.text
+    evaluated = api.post("/applications/s01-app-1/determinations/run", {}, OFFICER)
+    assert evaluated.status_code == 200, evaluated.text
+    determinations = api.get("/applications/s01-app-1/determinations", OFFICER).json()["items"]
+    assert next(item for item in determinations if item["rule_id"] == "AR-08")["outcome"] == "excluded"
+    rebuilt = api.post("/reports/hmda/2027Q1/build", {}, COMPLIANCE)
+    assert rebuilt.status_code == 200 and rebuilt.json()["row_count"] == 0
+    assert not sql(api, "SELECT 1 FROM hmda_register_row WHERE quarter = '2027Q1'", fetch=True)

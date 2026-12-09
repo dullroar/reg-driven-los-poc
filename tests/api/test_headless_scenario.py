@@ -204,6 +204,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             {
                 "collateral": {
                     "collateral_type": "dwelling_1_4",
+                    "hmda_primary_agricultural_use": "N",
                     "state": "IA",
                     "county_fips": COUNTY,
                     "has_structure": "Y",
