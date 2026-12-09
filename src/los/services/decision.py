@@ -282,16 +282,21 @@ def send_notice_of_action(
         if not gate.passed:
             text = "; ".join(blocker.text for blocker in gate.blockers)
             raise ControlError(f"The gate G-04 blocks the notice of action: {text}", spec_ids=("G-04", "022", "023"))
-    data = notice_of_action_data(rt, application_id, decision_id)
+    recipients = recipients_of(rt, application_id)
+    data_by_recipient = {
+        recipient: notice_of_action_data(rt, application_id, decision_id, recipient_party_id=recipient)
+        for recipient in recipients
+    }
     with transaction(rt.conn):
         ids = send_notice(
             rt,
             application_id,
             NOTICE_OF_ACTION,
-            recipient_party_ids=recipients_of(rt, application_id),
+            recipient_party_ids=recipients,
             method=method,
             by=by,
-            data=data,
+            data=data_by_recipient[recipients[0]],
+            data_by_recipient=data_by_recipient,
             sent_at=sent_at,
             event_details={"decision": decision.value, "decision_id": decision_id} if decision else None,
         )

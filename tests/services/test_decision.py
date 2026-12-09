@@ -1,5 +1,6 @@
 """Decision services: decide, the notice of action, its receipt, and the answer to a counteroffer or a commitment."""
 
+import hashlib
 import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -9,6 +10,7 @@ import pytest
 from los.deadlines.engine import deadlines_of
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import notice_of_action_data, render
+from los.notices.send import record_receipt
 from los.rules import determinations
 from los.rules.engine import run_rules
 from los.services import credit_bureau, review, underwriting
@@ -301,6 +303,64 @@ def deny_with(rt, report_ids):
     return service.decide(
         rt, APP, "deny", by=APPROVER, risk_rating=5, adverse_reasons=["credit_history"], credit_report_ids=report_ids
     )
+
+
+@pytest.mark.spec("173", "AR-17", "N-01")
+def test_adverse_notice_sends_each_person_only_their_scores_and_tracks_receipts(drt):
+    report(drt, "R1", "S1", "P1", 640)
+    report(drt, "R2", "S2", "P2", 701)
+    fact(drt, "credit_report", "R2", "used_in_decision", True, source="third_party")
+    decision_id = service.decide(
+        drt,
+        APP,
+        "deny",
+        by=APPROVER,
+        risk_rating=5,
+        adverse_reasons=["credit_history"],
+        credit_report_ids=["R1"],
+        credit_score_ids_by_report={"R1": ["S1"], "R2": ["S2"]},
+    )
+    review_reasons(drt, decision_id)
+    ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    rows = drt.conn.execute("SELECT * FROM communication WHERE template_id = 'N-01' ORDER BY rowid").fetchall()
+    assert [row["communication_id"] for row in rows] == ids
+    assert [row["recipient_party_id"] for row in rows] == ["P1", "P2"]
+    assert "Credit score: 640" in rows[0]["content"] and "Credit score: 701" not in rows[0]["content"]
+    assert "Credit score: 701" in rows[1]["content"] and "Credit score: 640" not in rows[1]["content"]
+    for row in rows:
+        assert row["content_sha256"] == hashlib.sha256(row["content"].encode()).hexdigest()
+        snapshot = json.loads(row["data_snapshot"])
+        assert str(701 if row["recipient_party_id"] == "P1" else 640) not in json.dumps(snapshot)
+    service.record_notice_receipt(drt, APP, date(2027, 4, 5), by=APPROVER)
+    record_receipt(drt, ids[1], datetime(2027, 4, 6, 12, tzinfo=UTC), "actual", by=APPROVER)
+    receipts = [event for event in events_of(drt, APP, "EV-11") if "received_at" in event.payload]
+    assert len(receipts) == 1
+    assert receipts[0].payload["communication_id"] == ids[0]
+    assert all(row[2] is not None for row in comms(drt))
+    retry_ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    retry = drt.conn.execute(
+        "SELECT recipient_party_id, content FROM communication WHERE communication_id IN (?, ?) ORDER BY rowid",
+        retry_ids,
+    ).fetchall()
+    assert [row["recipient_party_id"] for row in retry] == ["P1", "P2"]
+    assert "701" not in retry[0]["content"] and "640" not in retry[1]["content"]
+    assert len([event for event in events_of(drt, APP, "EV-11") if "received_at" in event.payload]) == 1
+
+
+def test_no_communication_is_stored_if_a_recipient_cannot_be_rendered(drt, monkeypatch):
+    decision_id = deny(drt)
+    review_reasons(drt, decision_id)
+    original = service.notice_of_action_data
+
+    def build(rt, application_id, decision, *, recipient_party_id):
+        if recipient_party_id == "P2":
+            raise ControlError("Review this recipient.")
+        return original(rt, application_id, decision, recipient_party_id=recipient_party_id)
+
+    monkeypatch.setattr(service, "notice_of_action_data", build)
+    with pytest.raises(ControlError, match="Review this recipient"):
+        service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    assert comms(drt) == []
 
 
 @pytest.mark.spec("173", "AR-17", "N-01")
