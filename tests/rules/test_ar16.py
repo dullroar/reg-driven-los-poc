@@ -31,7 +31,13 @@ DETAIL_KEYS = {
 }
 
 HOUSE = {"residential_use": "Y", "detached_from_primary_residence": "N", "insurable_value": Decimal("600000.00")}
-MACHINE_SHED = {"residential_use": "N", "detached_from_primary_residence": "Y", "insurable_value": Decimal("80000.00")}
+MACHINE_SHED = {
+    "residential_use": "N",
+    "detached_from_primary_residence": "Y",
+    "flood_detached_personal_use": "N",
+    "insurable_value": Decimal("80000.00"),
+}
+GARAGE = {**MACHINE_SHED, "flood_detached_personal_use": "Y"}
 DETERMINATION = {"determination_date": date(2027, 2, 15), "in_sfha": "Y", "community_participates": "Y"}
 
 PARAMS = {
@@ -131,9 +137,9 @@ def test_coverage_sums_the_limits_of_two_buildings_then_caps_at_the_loan_balance
     assert result.details["required_coverage"] == "400000.00"
 
 
-def test_detached_exemption_excludes_only_the_barn_value():
+def test_detached_exemption_excludes_only_the_personal_garage():
     house = structure(HOUSE, insurable_value=Decimal("200000"))
-    result = run(context(structures=[house, MACHINE_SHED], params={"flood_cap_at_insurable_value": True}))
+    result = run(context(structures=[house, GARAGE], params={"flood_cap_at_insurable_value": True}))
     assert result.details["required_coverage"] == "200000.00"
 
 
@@ -274,8 +280,8 @@ def test_small_loan_exemption(amount, term, outcome):
 # (7) Detached non-residential structure, and the other exemption.
 
 
-def test_a_detached_machine_shed_only_is_exempt():
-    result = run(context(structures=[MACHINE_SHED]))
+def test_a_detached_personal_garage_only_is_exempt():
+    result = run(context(structures=[GARAGE]))
     assert result.outcome == "exempt"
     assert result.details["exemption"] == "detached_non_residential_structure"
     assert result.details["notice_required"] is True
@@ -285,6 +291,42 @@ def test_a_house_and_a_detached_shed_are_not_exempt():
     result = run(context(structures=[HOUSE, MACHINE_SHED]))
     assert result.outcome == "designated_loan"
     assert blank(result.details["exemption"])
+
+
+def test_farm_shed_and_personal_garage_without_secured_house():
+    result = run(context(structures=[MACHINE_SHED, GARAGE], collateral={"residential_units": 0}, flood_flag=False))
+    assert result.outcome == "designated_loan"
+    assert result.details["required_coverage"] == "80000.00"
+    assert [item["status"] for item in result.details["local_buildings"]] == ["designated_loan", "exempt"]
+
+
+@pytest.mark.parametrize("personal_use", [None, "Unknown", "N"])
+def test_unproved_personal_use_does_not_establish_detached_exemption(personal_use):
+    result = run(context(structures=[structure(GARAGE, flood_detached_personal_use=personal_use)]))
+    assert result.outcome == "designated_loan"
+
+
+def test_nonbuilding_record_does_not_need_a_form_or_add_to_the_minimum():
+    ctx = context(structures=[HOUSE, {"structure_kind": "other"}])
+    ctx._source._children[("collateral", "C1", "flood_determination")] = ["FD1"]
+    result = run(ctx)
+    assert result.outcome == "designated_loan"
+    assert [item["structure_id"] for item in result.details["local_buildings"]] == ["S1"]
+
+
+def test_only_nonbuilding_records_conflict_with_the_claim_that_a_building_exists():
+    result = run(context(structures=[{"structure_kind": "other"}]))
+    assert result.outcome == "indeterminate"
+
+
+def test_unfinished_building_still_needs_its_flood_determination():
+    result = run(context(structures=[{"structure_kind": "building", "residential_units": 1}], determinations=[]))
+    assert result.outcome == "determination_required"
+
+
+def test_unknown_self_insurance_does_not_establish_exemption():
+    result = run(context(collateral={"state_owned_self_insured": "Unknown"}))
+    assert result.outcome == "designated_loan"
 
 
 def test_a_detached_structure_in_residential_use_is_not_exempt():

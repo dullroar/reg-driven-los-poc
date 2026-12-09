@@ -119,12 +119,14 @@ def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
 def _detached_non_residential(ctx: RuleContext, structure_id: str) -> bool:
     if ctx.fact("structure", structure_id, "residential_use") != "N":
         return False
-    return ctx.fact("structure", structure_id, "detached_from_primary_residence") == "Y"
+    if ctx.fact("structure", structure_id, "detached_from_primary_residence", default=None) != "Y":
+        return False
+    return ctx.fact("structure", structure_id, "flood_detached_personal_use", default=None) == "Y"
 
 
 def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str, loan_amount: Decimal) -> str:
     """Return the name of the first exemption that applies (12 CFR 614.4932), or an empty text."""
-    if ctx.fact("collateral", collateral_id, "state_owned_self_insured", default=False):
+    if ctx.fact("collateral", collateral_id, "state_owned_self_insured", default=False) is True:
         return "state_owned_self_insured"
     if loan_amount <= ctx.param("flood_small_loan_amount"):
         term_months = ctx.fact("credit_request", credit_request_id, "term_months")
@@ -183,7 +185,11 @@ def _structure_form(ctx: RuleContext, collateral_id: str, structure_id: str, sin
 
 def _known_local_notice(ctx: RuleContext, collateral_id: str) -> bool:
     """Keep a known SFHA notice visible when another required fact is missing."""
-    structures = ctx.children("collateral", collateral_id, "structure")
+    structures = [
+        item
+        for item in ctx.children("collateral", collateral_id, "structure")
+        if ctx.fact("structure", item, "structure_kind", default=None) != "other"
+    ]
     for form in ctx.children("collateral", collateral_id, "flood_determination"):
         target = ctx.fact("flood_determination", form, "structure_id", default=None)
         scoped = target in structures if target else len(structures) == 1
@@ -201,7 +207,11 @@ def _request_buildings(
     local: list[dict[str, Any]] = []
     for current_link in sorted(set(links)):
         collateral_id = ctx.parent("collateral_link", current_link, "collateral")
-        structures = ctx.children("collateral", collateral_id, "structure")
+        structures = [
+            item
+            for item in ctx.children("collateral", collateral_id, "structure")
+            if ctx.fact("structure", item, "structure_kind", default=None) != "other"
+        ]
         has_structure = ctx.fact("collateral", collateral_id, "has_structure")
         if has_structure == "N":
             if structures:
@@ -224,20 +234,8 @@ def _request_buildings(
                     status = IN_SFHA_NO_NFIP
                 else:
                     exemption = _exemption(ctx, collateral_id, request_id, _loan_amount(ctx, request_id))
-                    if not exemption:
-                        property_units = ctx.fact("collateral", collateral_id, "residential_units", default=None)
-                        residence = ctx.outcome("AR-02", collateral_id).details.get(
-                            "residential_improved_real_estate_flood"
-                        )
-                        if residence is True or (type(property_units) is int and property_units > 0):
-                            if _detached_non_residential(ctx, structure_id):
-                                exemption = "detached_non_residential_structure"
-                        elif (
-                            residence is not False
-                            and property_units != 0
-                            and _detached_non_residential(ctx, structure_id)
-                        ):
-                            raise MissingFact("collateral", collateral_id, "residential_units")
+                    if not exemption and _detached_non_residential(ctx, structure_id):
+                        exemption = "detached_non_residential_structure"
                     if exemption:
                         status = EXEMPT
                     else:
