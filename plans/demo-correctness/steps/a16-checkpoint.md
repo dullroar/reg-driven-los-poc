@@ -26,6 +26,7 @@ touches:
   - docs/traceability.md
   - docs/walkthrough
   - docs/job-aids
+  - scripts/trace.py
   - plans/demo-correctness/records
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_context.py && test -s test-cases/results/cycle-4-summary.md
@@ -65,4 +66,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- D-1 reporting defect found in a02. `Trace.state` currently returns `done` for a catalog-backed Part I ID even when `docs/spec/deferred.csv` explicitly defers the requirement. Make explicit deferral take precedence for Part I requirements, while keeping their evidence visible in the matrix. Retain the existing rule and acceptance-test requirements, strict checks and gate commands. Add a focused regression with a catalog marker and a deferral for the same ID. Demonstrate that 077 and 177 are deferred at this checkpoint. Step t04 removes only the 077 deferral after implementation and tests prove it. Do not remove the real catalog links, broaden deferrals or rewrite a failing test to pass.
