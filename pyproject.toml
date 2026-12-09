@@ -53,7 +53,7 @@ markers = [
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-extend-exclude = ["plans", "scripts/secret_guard.py", "scripts/build_indexes.py", "scripts/check_context.py", "scripts/ctx_common.py"]
+extend-exclude = ["plans", "scripts/secret_guard.py", "scripts/build_indexes.py", "scripts/check_context.py", "scripts/ctx_common.py", "scripts/plan_preflight.py", "tests/test_plan_preflight.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]

@@ -23,4 +23,5 @@ Edit this index by hand. Add one line each time you add a file.
 | [spec/](./spec/regulation-driven-loan-origination-requirements.md) | The regulation-driven specification of the loan origination system. `gist-sync.json` records its last copy to or from the public gist. The folder `spec/issues/` holds one file for each issue found in the specification. |
 | [prit.md](./prit.md) | The `/prit` skill: commit check, push, PR, merge and cleanup in five scripts. |
 | [ralph-looper.md](./ralph-looper.md) | How agents run a plan with the `ralph-looper` tool. |
+| [plan-preflight.md](./plan-preflight.md) | How to run the plan preflight checker on one plan or on all plans. |
 | [routing.md](./routing.md) | Which executor does which kind of work. |

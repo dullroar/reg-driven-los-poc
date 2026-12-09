@@ -19,6 +19,8 @@ Read the list. Open only the plans whose "Read me when" line matches your task.
 
 <!-- BEGIN GENERATED INDEX -->
 
+* [adopt-plan-preflight/plan.md](./adopt-plan-preflight/plan.md)
+  Read me when: you adopt the plan preflight checker in this repository.
 * [demo-correctness/plan.md](./demo-correctness/plan.md)
   Read me when: you need to correct the decisions, clocks and screen claims found in the role-pilot review.
 * [for-each-plan/plan.md](./for-each-plan/plan.md)
