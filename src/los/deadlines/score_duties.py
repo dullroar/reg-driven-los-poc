@@ -51,7 +51,7 @@ _REQUEST = (
     "payment_frequency",
     "credit_form",
 )
-_SCORE = ("score", "model_name", "model_version")
+_SCORE = ("score", "model_name", "model_version", "range_low", "range_high", "score_date", "key_factors")
 
 
 @dataclass(frozen=True)
@@ -152,12 +152,17 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object
             for party_id in sorted(parties):
                 basis = resolve(rt, application_id, request_id, party_id)
                 notice_id = "N-13" if basis.route in {"n13_d", "n13_f"} else _NOTICE[outcome]
+                selected = (
+                    {name: _value(rt, "credit_score", basis.score_id, name) for name in _SCORE}
+                    if basis.score_id
+                    else None
+                )
                 duties.append(
                     {
                         "request_id": request_id,
                         "party_id": party_id,
                         "notice_id": notice_id,
-                        "fingerprint": fingerprint,
+                        "fingerprint": _digest({"request_basis": fingerprint, "selected_score": selected}),
                         "route": basis.route,
                         "basis_id": basis.evidence_event_id,
                     }

@@ -184,6 +184,11 @@ def check_applies(rt: Runtime, application_id: str, notice_id: str) -> None:
     row_id = APPLICABILITY_ROWS.get(notice_id)
     if row_id is None:
         return
+    if notice_id in ("N-12", "N-13"):
+        from los.deadlines.score_duties import active_duties
+
+        if any(duty.notice_id == notice_id for duty in active_duties(rt, application_id)):
+            return  # A verified (f) route may use N-13 even when AR-18 has a request-wide N-12 outcome.
     for rule in load_rules(rt.reference_dir):
         if rule.spec_id == row_id and not applies(rt, application_id, rule):
             raise WorkflowError(

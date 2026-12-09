@@ -1912,7 +1912,7 @@
         "x-los-roles": []
       },
       "post": {
-        "description": "Record the credit decision.\n\nRoles: Credit Analyst, Approver.\n\nResult: `{\"application_id\", \"status\", \"decision_id\"}`. `decision` is `approve`, `approve_reduced`,\n`counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard\nresults and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the\ncredit reports that the decision used (`credit_reports.list`). `decision_basis` is `scored` or `judgmental`\n(the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of\n`underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes\nthe reasons of the score. `credit_narrative` replaces the narrative on file for this decision.\n404 for an unknown application.\n403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a\nduty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`\nwhen the state does not allow the decision. 422 `invalid_fact` for a bad value, a credit report that is not\na report of a party of the application, or a `scored` decision that the scorecard does not support.",
+        "description": "Record the credit decision.\n\nRoles: Credit Analyst, Approver.\n\nResult: `{\"application_id\", \"status\", \"decision_id\"}`. `decision` is `approve`, `approve_reduced`,\n`counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard\nresults and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the\ncredit reports that the decision used (`credit_reports.list`). `credit_score_ids_by_report` maps each report\nto the complete list of its scores used; an empty list says no score was used. A declaration does not by\nitself say the report was used. Omitted evidence requires review. `decision_basis` is `scored` or `judgmental`\n(the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of\n`underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes\nthe reasons of the score. `credit_narrative` replaces the narrative on file for this decision.\n404 for an unknown application.\n403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a\nduty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`\nwhen the state does not allow the decision. 422 `invalid_fact` for a bad value, a credit report that is not\na report of a party of the application, or a `scored` decision that the scorecard does not support.",
         "operationId": "decisions.record",
         "parameters": [
           {
@@ -1971,6 +1971,10 @@
                     "description": "A JSON list. The description of the operation says more.",
                     "items": {},
                     "type": "array"
+                  },
+                  "credit_score_ids_by_report": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
                   },
                   "decision": {
                     "description": "Text.",
@@ -3789,7 +3793,7 @@
     },
     "/api/v1/applications/{application_id}/notices": {
       "get": {
-        "description": "List the notices that apply to an application now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"notice_id\", \"title\", \"citation\", \"deadline_rule_id\", \"due_at\" (a date or null),\n\"status\", \"sent_count\"}], \"sent\": [{\"communication_id\", \"notice_id\", \"title\", \"recipient_party_id\",\n\"recipient_name\", \"is_copy\", \"method\", \"sent_at\", \"received_at\"}]}`. `sent` holds each stored communication of\nthe application, the oldest first.\nA notice applies when a deadline row that it meets is open (the rows come from the determinations),\nor a condition that it meets is open. `sent_count` is how many communications of the notice\nare stored. 404 for an unknown application.",
+        "description": "List the notices that apply to an application now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"notice_id\", \"title\", \"citation\", \"deadline_rule_id\", \"due_at\" (a date or null),\n\"status\", \"sent_count\"}], \"sent\": [{\"communication_id\", \"notice_id\", \"title\", \"recipient_party_id\",\n\"recipient_name\", \"is_copy\", \"method\", \"sent_at\", \"received_at\"}]}`. `sent` holds each stored communication of\nthe application, the oldest first.\nA notice applies when a deadline row that it meets is open (the rows come from the determinations),\nor a condition that it meets is open. Each N-12 or N-13 item identifies its own `credit_request_id`,\n`recipient_party_id` and `recipient_name`. `sent_count` is how many communications of the notice\nare stored. 404 for an unknown application.",
         "operationId": "notices.applicable",
         "parameters": [
           {
@@ -3862,7 +3866,7 @@
     },
     "/api/v1/applications/{application_id}/notices/{notice_id}/preview": {
       "get": {
-        "description": "Show the text that a notice would have now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"notice_id\", \"template_version\", \"text\", \"data_snapshot\"}`. It stores nothing. 404 for an\nunknown application or notice. 400 `bad_request` for a notice that this operation does not build. 403\n`control` or 422 `invalid_fact` when the data of the notice is not on file.",
+        "description": "Show the text that a notice would have now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"notice_id\", \"template_version\", \"text\", \"data_snapshot\"}`. It stores nothing.\nFor N-01, optional query `recipient_party_id` selects that recipient's copy. For N-12 and N-13 use\n`credit_request_id` and `recipient_party_id` when there is more than one choice. `joint_recipient_party_id`\nis for a score-free N-12 addressed to two consumers at the same address. 404 for an unknown application or\nnotice. 400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence.",
         "operationId": "notices.preview",
         "parameters": [
           {
@@ -3879,6 +3883,33 @@
             "in": "path",
             "name": "notice_id",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The request for N-12 or N-13. Needed when the application has several requests.",
+            "in": "query",
+            "name": "credit_request_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Select a recipient for N-01, N-12 or N-13.",
+            "in": "query",
+            "name": "recipient_party_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The second recipient of a shared-address, score-free N-12 notice.",
+            "in": "query",
+            "name": "joint_recipient_party_id",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -3964,7 +3995,7 @@
     },
     "/api/v1/applications/{application_id}/notices/{notice_id}/send": {
       "post": {
-        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the person whose credit score the notice prints. No other party gets a copy.\nN-13 refuses the method `oral` (403 `control`). N-12 and N-13 give 409 `workflow` when AR-18 rules the notice\nout, 403 `control` when AR-18 is not decided, and 422 `invalid_fact` when the pricing names no credit report.\nSelect the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
+        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer\nat the same address. All other score notices go to one consumer. A retry with a valid send already on file\nreturns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).\nSelect the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
         "operationId": "notices.send",
         "parameters": [
           {
@@ -3996,6 +4027,14 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "credit_request_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "joint_recipient_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
                   "method": {
                     "description": "A code of a code set, as text.",
                     "type": "string"
@@ -5100,6 +5139,153 @@
         "x-los-roles": [
           "loan_officer",
           "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/score-notice-basis": {
+      "post": {
+        "description": "Record the evidence for one consumer's score notice.\n\nRoles: Loan Officer, Credit Analyst, Compliance Specialist.\n\nRecord a staff attestation and return its immutable event and current route.",
+        "operationId": "score_notice_basis.record",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "credit_request_id": "example-request-id",
+                "evidence": {
+                  "provider": "Example Agency",
+                  "report_id": "example-report-id",
+                  "route": "d",
+                  "score_id": "example-score-id"
+                },
+                "party_id": "example-party-id"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "credit_request_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "credit_request_id",
+                  "party_id",
+                  "evidence"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record the evidence for one consumer's score notice",
+        "tags": [
+          "score_notice_basis"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "underwriter",
           "compliance"
         ]
       }
@@ -6886,7 +7072,7 @@
     },
     "/api/v1/communications/{communication_id}/receipt": {
       "post": {
-        "description": "Record that the recipient received a communication.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"communication_id\", \"received_at\"}`. The time is noon in the institution zone: only\nthe day counts. For a receipt on the current day, the time is not later than the clock.\n`evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a\n`receipt_note` that describes the evidence. The receipt records\nthe event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when\nthe receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an\nunknown communication. 422 `invalid_fact` for another basis.",
+        "description": "Record that the recipient received a communication.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"communication_id\", \"received_at\"}`. The time is noon in the institution zone: only\nthe day counts. For a receipt on the current day, the time is not later than the clock.\n`evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a\n`receipt_note` that describes the evidence. The receipt records\nthe event of the notice (and EV-11 for the original N-01), which starts the deadlines that wait for it.\nN-01 recipient copies can have a separate receipt that does not start the review clock. Other copies give\n400 `bad_request`. 403 `control` for an already recorded receipt. 404 for an unknown communication.\n422 `invalid_fact` for another basis.",
         "operationId": "notices.record_receipt",
         "parameters": [
           {
@@ -12865,6 +13051,9 @@
     },
     {
       "name": "reviews"
+    },
+    {
+      "name": "score_notice_basis"
     },
     {
       "name": "spec"

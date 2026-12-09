@@ -18,12 +18,14 @@ import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los import monitoring
 from los.db.connection import transaction
-from los.deadlines.score_duties import current_duty_id
-from los.errors import ControlError, FactError
+from los.deadlines.score_delivery import matching_stop, unavailable_score_timing
+from los.deadlines.score_duties import active_duties, current_duty_id, registered_duties
+from los.errors import ControlError, FactError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data
 from los.notices.send import METHODS, record_receipt, send_notice, territory_recipients
 from los.notices.send import recipients_of as recipients_of
+from los.rules import determinations
 from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.spec import implements
@@ -145,32 +147,123 @@ def record_closing_disclosure_receipt(
 # -- Fair Credit Reporting Act: the notices of AR-18 --------------------------------------------------
 
 
+def score_notice_context(
+    rt: Runtime,
+    application_id: str,
+    notice_id: str,
+    *,
+    credit_request_id: str | None = None,
+    recipient_party_id: str | None = None,
+    joint_recipient_party_id: str | None = None,
+) -> tuple[str, list[str]]:
+    """Select a specific request and its recipients, without inferring a recipient from someone else's score."""
+    request_id = content._credit_request(rt, application_id, credit_request_id)
+    outcome = determinations.effective_outcome(rt.conn, "AR-18", request_id)
+    if outcome in (None, "indeterminate"):
+        raise ControlError("AR-18 does not yet decide the notice for this credit request.", spec_ids=("AR-18",))
+    if outcome == "not_applicable":
+        raise WorkflowError("AR-18 does not require a score notice for this credit request.", spec_ids=("AR-18",))
+    available = {
+        duty.party_id
+        for duty in active_duties(rt, application_id)
+        if duty.request_id == request_id and duty.notice_id == notice_id
+    }
+    if recipient_party_id is None:
+        if len(available) != 1 or joint_recipient_party_id:
+            raise FactError("Select the consumer for this credit request and notice.", field="recipient_party_id")
+        recipient_party_id = next(iter(available))
+    recipients = [recipient_party_id]
+    if joint_recipient_party_id:
+        if notice_id != "N-12" or joint_recipient_party_id == recipient_party_id:
+            raise ControlError("A joint pricing notice needs two distinct consumers.", spec_ids=("DL-30",))
+        recipients.append(joint_recipient_party_id)
+    if not set(recipients) <= available:
+        raise WorkflowError(
+            "The notice kind does not match each selected consumer's duty.", spec_ids=("AR-18", "DL-30")
+        )
+    return request_id, recipients
+
+
 def _send_score_notice(
     rt: Runtime,
     application_id: str,
     notice_id: str,
-    data: dict,
     *,
     by: str,
     method: str,
     credit_request_id: str | None,
+    recipient_party_id: str | None,
+    joint_recipient_party_id: str | None,
     sent_at: datetime | None,
 ) -> list[str]:
-    """Send to the person whose score the notice prints, with no copy. The send records the DL-30 event."""
-    request_id = content._credit_request(rt, application_id, credit_request_id)
-    party_id = content.score_notice_recipient(rt, application_id, notice_id, request_id)
-    duty_id = current_duty_id(rt, application_id, request_id, party_id, notice_id)
-    return send_notice(
-        rt,
-        application_id,
-        notice_id,
-        recipient_party_ids=[party_id],
-        method=method,
-        by=by,
-        data=data,
-        sent_at=sent_at,
-        event_details={"credit_request_id": request_id, "score_duty_id": duty_id},
-    )
+    """Send the validated content and attach evidence to each selected duty."""
+    with transaction(rt.conn):
+        when = sent_at or rt.clock.now()
+        if when.tzinfo is None or when.utcoffset() is None:
+            raise FactError("The send time needs a UTC offset.")
+        request_id, recipients = score_notice_context(
+            rt,
+            application_id,
+            notice_id,
+            credit_request_id=credit_request_id,
+            recipient_party_id=recipient_party_id,
+            joint_recipient_party_id=joint_recipient_party_id,
+        )
+        if len(recipients) > 1 and method == "oral":
+            raise ControlError("The joint pricing notice must show both addressees in writing.", spec_ids=("DL-30",))
+        data = content.score_notice_data(rt, application_id, notice_id, request_id, recipients)
+        if notice_id == "N-12":
+            from los.deadlines.score_approval import approval_communicated
+
+            if not all(approval_communicated(rt, application_id, request_id, party, when) for party in recipients):
+                raise ControlError(
+                    "Communicate the approval to each recipient before sending N-12.", spec_ids=("DL-30",)
+                )
+        duty_ids = {party: current_duty_id(rt, application_id, request_id, party, notice_id) for party in recipients}
+        registered = registered_duties(rt, application_id)
+        previous = {
+            proved.event_id: proved
+            for duty in registered
+            if duty.trigger.event_id in duty_ids.values()
+            and (proved := matching_stop(rt, application_id, duty, registered)) is not None
+        }
+        if previous:
+            if len(previous) == 1:
+                (proved,) = previous.values()
+                supplied = proved.payload.get("score_duty_ids", {})
+                proved_ids = {proved.payload.get("score_duty_id")} if len(recipients) == 1 else set(supplied.values())
+                if set(duty_ids.values()) == proved_ids:
+                    return list(proved.payload["communication_ids"])
+            raise ControlError("Send only to consumers whose notice still needs delivery.", spec_ids=("DL-30",))
+        if any(
+            when > closing.occurred_at or (notice_id == "N-12" and when == closing.occurred_at)
+            for closing in events_of(rt, application_id, "EV-16")
+        ):
+            raise ControlError("The time to send this notice ended at consummation.", spec_ids=("DL-30",))
+        if data["score_notice_route"] == "n13_f":
+            from los.services.score_notice_basis import resolve
+
+            basis = resolve(rt, application_id, request_id, recipients[0])
+            if not unavailable_score_timing(basis.evidence or {}, when):
+                raise ControlError(
+                    "Review the prompt delivery time for this unavailable-score notice.", spec_ids=("DL-30",)
+                )
+        identity = {"credit_request_id": request_id, "score_notice_route": data["score_notice_route"]}
+        if len(recipients) == 1:
+            identity.update(score_duty_id=duty_ids[recipients[0]], score_notice_basis_id=data["score_notice_basis_id"])
+        else:
+            identity.update(score_duty_ids=duty_ids, score_notice_basis_ids=data["score_notice_basis_ids"])
+        return send_notice(
+            rt,
+            application_id,
+            notice_id,
+            recipient_party_ids=recipients,
+            method=method,
+            by=by,
+            data=data,
+            sent_at=when,
+            event_details=identity,
+        )
 
 
 @implements("AR-18", "DL-30")
@@ -181,18 +274,20 @@ def send_risk_based_pricing_notice(
     by: str,
     method: str,
     credit_request_id: str | None = None,
+    recipient_party_id: str | None = None,
+    joint_recipient_party_id: str | None = None,
     sent_at: datetime | None = None,
 ) -> list[str]:
     """Send N-12. 12 CFR 1022.73(b)(1) allows an oral, written or electronic notice."""
-    data = content.n12_data(rt, application_id, credit_request_id)
     return _send_score_notice(
         rt,
         application_id,
         "N-12",
-        data,
         by=by,
         method=method,
         credit_request_id=credit_request_id,
+        recipient_party_id=recipient_party_id,
+        joint_recipient_party_id=joint_recipient_party_id,
         sent_at=sent_at,
     )
 
@@ -205,20 +300,21 @@ def send_credit_score_disclosure(
     by: str,
     method: str,
     credit_request_id: str | None = None,
+    recipient_party_id: str | None = None,
     sent_at: datetime | None = None,
 ) -> list[str]:
     """Send N-13. The disclosure is written: an oral delivery stops (12 CFR 1022.74(d)(2))."""
     if method == "oral":
         raise ControlError("The credit score disclosure requires written delivery.", spec_ids=("DL-30",))
-    data = content.n13_data(rt, application_id, credit_request_id)
     return _send_score_notice(
         rt,
         application_id,
         "N-13",
-        data,
         by=by,
         method=method,
         credit_request_id=credit_request_id,
+        recipient_party_id=recipient_party_id,
+        joint_recipient_party_id=None,
         sent_at=sent_at,
     )
 

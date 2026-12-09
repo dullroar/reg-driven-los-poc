@@ -47,6 +47,19 @@ def test_d_can_precede_approval_and_equal_closing(rt, monkeypatch):
 
 
 @pytest.mark.spec("DL-30")
+def test_a_communication_from_an_earlier_occurrence_cannot_be_claimed_again(rt, monkeypatch):
+    duty, original = setup_match(rt, monkeypatch, "n13_d")
+    basis_and_trigger = score_delivery.events_of(rt, "A")[:2]
+    earlier = event(5, "risk_based_pricing_notice_sent", score_duty_id=9, communication_ids=["C"])
+    sent = event(8, original.event_type, **original.payload)
+    later = event(10, "risk_based_pricing_notice_sent", score_duty_id=8, communication_ids=["C"])
+    monkeypatch.setattr(score_delivery, "events_of", lambda *args: [*basis_and_trigger, earlier, sent, later])
+    assert score_delivery.matching_stop(rt, "A", duty, [duty]) is None
+    monkeypatch.setattr(score_delivery, "events_of", lambda *args: [*basis_and_trigger, sent, later])
+    assert score_delivery.matching_stop(rt, "A", duty, [duty]) == sent
+
+
+@pytest.mark.spec("DL-30")
 def test_f_needs_response_or_specific_review(rt, monkeypatch):
     evidence = {
         "score_requested_at": (NOW - timedelta(hours=1)).isoformat(),
