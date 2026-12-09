@@ -34,7 +34,7 @@ A loop agent cannot run `docker`. The gate of a step proves what the step was to
 
 ## Record
 
-(none yet)
+2026-12-08, orchestrator: the record is `plans/role-pilot/records/container-audit.md` (`open-defects: 0`).
 
 ## Resume notes
 

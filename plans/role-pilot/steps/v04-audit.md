@@ -37,7 +37,7 @@ These acts are for the owner, after the plan is merged. No agent does them.
 
 ## Record
 
-(none yet)
+2026-12-08: closed by the owner without the hands-on audit; see `plans/role-pilot/records/audit.md`.
 
 ## Resume notes
 
