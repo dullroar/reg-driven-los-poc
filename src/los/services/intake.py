@@ -268,11 +268,19 @@ def items_supplied(rt: Runtime, application_id: str, *, by: str, items: Sequence
 def mark_complete(rt: Runtime, application_id: str, *, by: str) -> Event:
     """Mark the application complete: set `completed_at`, record EV-04, then go to `complete` and `underwriting`.
 
-    Return the EV-04 event. A status other than `received` raises `WorkflowError` and nothing changes.
+    Return the EV-04 event. Require a linked party and a credit request. A missing item or a status other than
+    `received` raises `WorkflowError` before any state, fact, event or deadline changes.
     """
     status = status_of(rt, application_id)
     if status != "received":
         raise WorkflowError(f"The application is '{status}'. Only a received application can be marked complete.")
+    missing = []
+    if not rt.conn.execute("SELECT 1 FROM application_party WHERE application_id = ?", (application_id,)).fetchone():
+        missing.append("a linked party")
+    if not rt.conn.execute("SELECT 1 FROM credit_request WHERE application_id = ?", (application_id,)).fetchone():
+        missing.append("a credit request")
+    if missing:
+        raise WorkflowError("Add " + " and ".join(missing) + " before marking the application complete.")
     with transaction(rt.conn):
         when = rt.clock.now()
         record_facts(rt, "application", application_id, {"completed_at": when}, by=by, source=OBSERVED)

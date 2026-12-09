@@ -992,7 +992,7 @@
     },
     "/api/v1/applications/{application_id}/complete": {
       "post": {
-        "description": "Mark an application complete and start underwriting.\n\nRoles: Loan Officer.\n\nResult: `{\"ok\": true, \"application_id\", \"status\"}` (status `underwriting`). 409 `workflow` when the\napplication is not `received`. 404 for an unknown application.",
+        "description": "Mark an application complete and start underwriting.\n\nRoles: Loan Officer.\n\nResult: `{\"ok\": true, \"application_id\", \"status\"}` (status `underwriting`). 409 `workflow` when the\napplication is not `received` or lacks a linked party or credit request. 404 for an unknown application.",
         "operationId": "applications.mark_complete",
         "parameters": [
           {

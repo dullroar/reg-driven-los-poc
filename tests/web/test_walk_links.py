@@ -36,10 +36,13 @@ def test_the_officer_records_a_condition_and_a_document_on_the_application_page(
     assert stored.status_code == 303, stored.text
 
 
-def test_the_analyst_records_an_underwriting_standard_on_the_decision_screen(client):
+def test_the_analyst_records_an_underwriting_standard_on_the_decision_screen(client, db_path):
     sign_in(client, "u-officer")
     created = client.post("/applications/new", data={"v_channel": "in_person"})
     app = created.headers["location"].split("?")[0]
+    from tests.web.test_walk_repairs import add_minimum
+
+    add_minimum(db_path, app.rsplit("/", 1)[-1])
     assert client.post(f"{app}/act/complete").status_code == 303
     sign_in(client, "u-uw1")
     assert f'action="{app}/underwriting/standards"' in client.get(f"{app}/decision").text
@@ -65,3 +68,15 @@ def test_the_representative_records_the_notice_recipient(client):
     assert f'action="{APP}/notice-recipient"' in client.get(APP).text
     done = client.post(f"{APP}/notice-recipient", data={"party_id": "s01-party-1"})
     assert done.status_code == 303, done.text
+
+
+def test_empty_completion_has_the_same_reason_in_api_and_screen(client):
+    sign_in(client, "u-officer")
+    created = client.post("/applications/new", data={"v_channel": "in_person"})
+    app = created.headers["location"].split("?")[0]
+    api = client.post(f"/api/v1{app}/complete", json={}, headers={"X-LOS-User": "u-officer"})
+    screen = client.post(f"{app}/act/complete")
+    assert api.status_code == screen.status_code == 409
+    message = api.json()["error"]["message"]
+    assert "a linked party" in message and "a credit request" in message
+    assert message in screen.text

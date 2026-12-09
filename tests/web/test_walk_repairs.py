@@ -27,6 +27,17 @@ def add_party(db_path, app, role, name=None, party_id=None):
     return run(db_path, "u-officer", "applications.add_party", path={"application_id": app}, body=body)
 
 
+def add_minimum(db_path, app):
+    add_party(db_path, app, "applicant", party_id="s01-party-1")
+    body = {
+        "facts": {"requested_amount": "100.00"},
+        "purposes": [
+            {"use_of_proceeds": "purchase_dwelling", "purpose_class": "personal_family_household", "amount": "100.00"}
+        ],
+    }
+    run(db_path, "u-officer", "applications.add_credit_request", path={"application_id": app}, body=body)
+
+
 def test_the_compliance_specialist_has_a_link_to_the_parameters(client):
     sign_in(client, "u-comp")
     assert 'href="/admin/parameters"' in client.get("/reports").text
@@ -52,6 +63,7 @@ def test_the_page_of_a_determination_links_to_the_lineage(client, db_path):
 
 def test_the_officer_and_the_representative_reach_the_decision_screen(client, db_path):
     app = new_application(db_path)
+    add_minimum(db_path, app)
     run(db_path, "u-officer", "applications.mark_complete", path={"application_id": app})
     for user in ("u-officer", "u-csr"):
         sign_in(client, user)
