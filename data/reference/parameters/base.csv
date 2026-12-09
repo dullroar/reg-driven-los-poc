@@ -65,7 +65,7 @@ hmda_contact_phone,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institu
 hmda_contact_email,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
 hmda_contact_street,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
 hmda_contact_city,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
-hmda_contact_state,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_contact_postal_abbreviation,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
 hmda_contact_zip,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
 hmda_federal_agency,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
 hmda_tax_id,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0

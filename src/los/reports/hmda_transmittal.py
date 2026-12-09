@@ -11,7 +11,7 @@ PROFILE_PARAMETERS = {
     "contact_email": "hmda_contact_email",
     "contact_street": "hmda_contact_street",
     "contact_city": "hmda_contact_city",
-    "contact_state": "hmda_contact_state",
+    "contact_state": "hmda_contact_postal_abbreviation",
     "contact_zip": "hmda_contact_zip",
     "federal_agency": "hmda_federal_agency",
     "tax_id": "hmda_tax_id",
