@@ -1,5 +1,8 @@
 """The determination operations over HTTP, with no screen."""
 
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 import los.workflow.events  # noqa: F401 - registers the event type loader before the fixture loads the data
@@ -106,6 +109,47 @@ def test_override_needs_a_second_user(api):
     assert shown["override"]["approved_by"] == APPROVER
     detail = api.get(f"/determinations/{determination_id}", OFFICER).json()
     assert detail["overrides"][0]["authority"] == "credit policy 4"
+
+
+def _open_resolve_task(api, ref: str) -> None:
+    """Put the task of an undecided rule in the database. The seed data leaves no rule undecided."""
+    with closing(sqlite3.connect(api.db)) as conn, conn:
+        conn.execute(
+            "INSERT INTO task (application_id, kind, title, spec_id, ref, status, created_at)"
+            " VALUES ('s01-app-1', 'resolve_determination', 'Resolve the rule.', 'DT-1', ?, 'open',"
+            " '2027-01-04T09:00:00-07:00')",
+            (ref,),
+        )
+
+
+@pytest.mark.operation("determinations.approve_override")
+@pytest.mark.spec("F-3", "DT-1")
+@pytest.mark.parametrize(("outcome", "status"), [("consumer", "done"), ("indeterminate", "open")])
+def test_an_approved_override_closes_the_task_of_the_rule(api, outcome, status):
+    run(api)
+    item = by_rule(api)["AR-01"]
+    ref = f"AR-01:{item['subject_id']}"
+    _open_resolve_task(api, ref)
+
+    def task() -> dict:
+        items = api.get(f"{APP}/tasks", OFFICER, status="all").json()["items"]
+        (found,) = [t for t in items if t["ref"] == ref]
+        return found
+
+    asked = api.post(
+        f"/determinations/{item['determination_id']}/override",
+        {"outcome": outcome, "reason": "The file shows it."},
+        "u-appr2",
+    )
+    assert asked.status_code == 200, asked.text
+    assert task()["status"] == "open"  # A request alone closes nothing.
+
+    approved = api.post(f"/overrides/{asked.json()['override_id']}/approve", {}, APPROVER)
+    assert approved.status_code == 200, approved.text
+    found = task()
+    assert found["status"] == status
+    closed = f"Resolve the rule. Closed: an override of AR-01 to {outcome} was approved."
+    assert found["title"] == (closed if status == "done" else "Resolve the rule.")
 
 
 @pytest.mark.operation("determinations.request_override")

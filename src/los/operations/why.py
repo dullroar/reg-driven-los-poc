@@ -30,6 +30,16 @@ def _rules_reading(call: Call, entity: str, attribute: str) -> list[str]:
     return sorted(found)
 
 
+def _citations(call: Call, rule_id: str) -> list[str]:
+    """The citations of the current determinations of a rule."""
+    found: set[str] = set()
+    # read model
+    query = "SELECT cites FROM determination WHERE superseded_at IS NULL AND rule_id = ?"
+    for row in call.rt.conn.execute(query, (rule_id,)):
+        found.update(json.loads(row["cites"]))
+    return sorted(found)
+
+
 def _part_two_lines(spec_text: str, spec_section: str, attribute: str) -> list[str]:
     """Return the table rows of Part II section 3 that name the attribute (in its own sub-section when known)."""
     text = section_text(spec_text, f"#### {spec_section} ") if spec_section else ""
@@ -86,5 +96,6 @@ def why_attribute(call: Call) -> dict:
         "requirements": requirements,
         "specification_rows": rows,
         "rules": rules,
+        "rule_citations": [{"rule_id": rule, "citations": _citations(call, rule)} for rule in rules],
         "markdown": "\n".join(parts),
     }

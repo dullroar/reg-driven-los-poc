@@ -8,6 +8,7 @@ function. It holds no rule and no threshold. A read model (a SELECT that joins t
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -21,7 +22,8 @@ from los.services import intake
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
 from los.types import decode, new_id
-from los.workflow.states import allowed_next, status_of
+from los.workflow.events import events_of
+from los.workflow.states import allowed_next, is_terminal, status_of
 from los.workflow.tasks import tasks_of
 
 # Child entities that have an operation of their own: `add_child` must not go around their checks.
@@ -41,6 +43,19 @@ _PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_sp
 
 
 # ------------------------------------------------------------------------------------------------ helpers
+
+
+_ADDRESS = re.compile(
+    r"^(?P<line1>[^,]+?)\s*,\s*(?P<city>[^,]+?)\s*,\s*(?P<state>[A-Z]{2})\s+(?P<postal_code>\d{5}(-\d{4})?)$"
+)
+
+
+def _one_line_address(text: str) -> dict[str, str]:
+    """An address as a person writes it: street, city, then the state and the postal code."""
+    found = _ADDRESS.match(text.strip())
+    if not found:
+        raise FactError("Enter the address as street, city, state and postal code: 12 Main St, Ames, IA 50010.")
+    return found.groupdict()
 
 
 def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_only: bool = False) -> dict[str, Any]:
@@ -68,13 +83,28 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
             raise FactError(f"{where}: send the value as text.", field=where)
         if text.strip() == "":
             continue
+        if _changes_assignment(call, entity, attribute, text):
+            raise FactError(f"{where}: use the operation applications.assign to set this user.", field=where)
         try:
             if text == "Unknown" and attr.type not in ("Tri", "Text"):
                 raise FactError(f"{attr.type} does not accept Unknown.")
-            decoded[attribute] = decode(text, attr.type)
+            if attribute == "address" and attr.type == "Record" and not text.lstrip().startswith("{"):
+                decoded[attribute] = _one_line_address(text)
+            else:
+                decoded[attribute] = decode(text, attr.type)
         except FactError as error:
             raise FactError(f"{where}: {error.message}", field=where) from None
     return decoded
+
+
+def _changes_assignment(call: Call, entity: str, attribute: str, text: str) -> bool:
+    """True when a generic fact write would change an assigned user. Only `applications.assign` may do that.
+
+    A form sends each current value again, so a value that does not change is not a change.
+    """
+    if entity != "application" or attribute not in intake.ASSIGNMENT_ROLES:
+        return False
+    return text != current_values(call, entity, call.path.get("entity_id", "")).get(attribute)
 
 
 def current_values(call: Call, entity: str, entity_id: str) -> dict[str, Any]:
@@ -113,20 +143,42 @@ def _provenance(body: Mapping[str, Any]) -> dict[str, Any]:
 
 @operation("applications.list", "GET", "/applications", summary="List the applications with status and next deadline")
 def list_applications(call: Call) -> dict:
-    """Result: `{"items": [{"application_id", "status", "channel", "received_at", "principal_applicant" (legal name
-    or null), "requested_amount" (text, the sum of the credit requests, or null), "next_deadline": {"due_at",
-    "deadline_rule_id"} or null, "open_tasks" (count)}]}`, sorted by `application_id`. Query: `status` (optional)
-    keeps the applications with that status."""
+    """Result: `{"items": [{"application_id", "application_number", "status", "channel", "received_at",
+    "principal_applicant" (legal name or null), "requested_amount" (text, the sum of the credit requests, or
+    null), "next_deadline": {"due_at", "deadline_rule_id", "title" (the name of the deadline)} or null,
+    "open_tasks" (count), "assigned_officer_user_id", "assigned_officer_name",
+    "assigned_csr_user_id", "assigned_csr_name" (each null when no user is set)}]}`, sorted by `application_id`.
+    Query, each one optional: `status` keeps the applications with that status. `assigned_to` (a user ID, or `me`)
+    keeps the applications where that user is the loan officer or the representative. `open` = `true` keeps the
+    applications with no final status; `false` keeps all. 400 for another value of `open`. `number` keeps the
+    application with that whole application number, with no case. `q` keeps the applications whose application
+    number or principal applicant name holds that text, with no case."""
     rt = call.rt
     wanted = call.query.get("status")
-    waiting = {rule.spec_id for rule in load_rules(rt.reference_dir) if rule.method == "not_before"}
+    number = call.query.get("number", "").strip().upper()
+    assigned_to = call.query.get("assigned_to")
+    if assigned_to == "me":
+        assigned_to = call.user["user_id"]
+    needle = call.query.get("q", "").strip().casefold()
+    open_text = call.query.get("open", "")
+    if open_text not in ("", "true", "false"):
+        raise BadRequest("open must be true or false", {"open": "send true or false"})
+    names = dict(rt.conn.execute("SELECT user_id, display_name FROM app_user").fetchall())  # read model
+    rules = load_rules(rt.reference_dir)
+    waiting = {rule.spec_id for rule in rules if rule.method == "not_before"}
+    titles = {rule.spec_id: rule.title for rule in rules}
     items = []
     for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():  # read model
         application_id = row[0]
         status = status_of(rt, application_id)
-        if wanted and status != wanted:
+        if (wanted and status != wanted) or (open_text == "true" and is_terminal(status)):
             continue
         facts = current_values(call, "application", application_id)
+        if number and facts.get(intake.NUMBER) != number:
+            continue
+        officer, csr = (facts.get(name) for name in intake.ASSIGNMENT_ROLES)
+        if assigned_to and assigned_to not in (officer, csr):
+            continue
         party_id = facts.get("notice_recipient_party_id")
         if not party_id:
             for link in rt.conn.execute(  # read model
@@ -136,6 +188,8 @@ def list_applications(call: Call) -> dict:
                     party_id = link["party_id"]
                     break
         principal = current_values(call, "party", party_id).get("legal_name") if party_id else None
+        if needle and not any(needle in str(text).casefold() for text in (facts.get(intake.NUMBER), principal) if text):
+            continue
         amounts = [
             current_values(call, "credit_request", r[0]).get("requested_amount")
             for r in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,))
@@ -153,23 +207,53 @@ def list_applications(call: Call) -> dict:
         items.append(
             {
                 "application_id": application_id,
+                "application_number": facts.get(intake.NUMBER),
                 "status": status,
                 "channel": facts.get("channel"),
                 "received_at": facts.get("received_at"),
                 "principal_applicant": principal,
                 "requested_amount": sum(amounts) if amounts else None,
-                "next_deadline": {"due_at": deadline.due_at, "deadline_rule_id": deadline.deadline_rule_id}
+                "next_deadline": {
+                    "due_at": deadline.due_at,
+                    "deadline_rule_id": deadline.deadline_rule_id,
+                    "title": titles.get(deadline.deadline_rule_id, ""),
+                }
                 if deadline
                 else None,
                 "open_tasks": len(tasks_of(rt, application_id)),
+                "assigned_officer_user_id": officer,
+                "assigned_officer_name": names.get(officer),
+                "assigned_csr_user_id": csr,
+                "assigned_csr_name": names.get(csr),
             }
         )
     return {"items": items}
 
 
+def _missing_items(rt, application_id: str) -> list[str]:
+    """The items that `intake.mark_incomplete` put in the reason of the status."""
+    reasons = [
+        event.payload.get("reason", "")
+        for event in events_of(rt, application_id, "state_changed")
+        if event.payload.get("to") == "incomplete"
+    ]
+    reason = reasons[-1] if reasons else ""
+    prefix = "Missing items: "
+    return reason.removeprefix(prefix).split("; ") if reason.startswith(prefix) else []
+
+
+def _party_order(party: dict) -> tuple[int, str, str]:
+    """A fixed order: the applicants first, an evaluator last, then the name. The IDs are random."""
+    role = party.get("role")
+    rank = 0 if role in ("borrower", "applicant") else 2 if role == "evaluator" else 1
+    return (rank, str(party.get("legal_name") or "").casefold(), party["application_party_id"])
+
+
 @operation("applications.get", "GET", "/applications/{application_id}", summary="Get the overview of one application")
 def get_application(call: Call) -> dict:
-    """Result: `{"application_id", "status", "channel", "received_at", "allowed_transitions": [status],
+    """Result: `{"application_id", "application_number", "status", "channel", "received_at",
+    "allowed_transitions": [status], "is_final": bool (true when the status is final),
+    "missing_items": [text] (the items of an `incomplete` application, else empty),
     "parties": [{"application_party_id", "party_id", "legal_name", "party_kind", "role", "liability",
     "signs_note"}], "credit_requests": [{"credit_request_id", <the facts of the request>, "purposes":
     [{"purpose_allocation_id", "use_of_proceeds", "amount", "purpose_class"}], "collateral": [{"collateral_id",
@@ -195,6 +279,7 @@ def get_application(call: Call) -> dict:
                 **current_values(call, "application_party", link["id"]),
             }
         )
+    parties.sort(key=_party_order)
     requests = []
     for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
         request_id = row[0]
@@ -241,10 +326,13 @@ def get_application(call: Call) -> dict:
     ]
     return {
         "application_id": application_id,
+        "application_number": facts.get(intake.NUMBER),
         "status": status,
         "channel": facts.get("channel"),
         "received_at": facts.get("received_at"),
         "allowed_transitions": sorted(allowed_next(status)),
+        "is_final": is_terminal(status),
+        "missing_items": _missing_items(rt, application_id) if status == "incomplete" else [],
         "parties": parties,
         "credit_requests": requests,
         "open_tasks": open_tasks,
@@ -259,7 +347,7 @@ def get_application(call: Call) -> dict:
     "POST",
     "/applications",
     summary="Take a new application",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"channel": "Code", "received_at": "Timestamp?"},
 )
 def create_application(call: Call) -> dict:
@@ -273,11 +361,33 @@ def create_application(call: Call) -> dict:
 
 
 @operation(
+    "applications.assign",
+    "POST",
+    "/applications/{application_id}/assignment",
+    summary="Set the loan officer and the representative of an application",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={"assigned_officer_user_id": "Text?", "assigned_csr_user_id": "Text?", "change_reason": "Text?"},
+)
+def assign(call: Call) -> dict:
+    """Result: `{"ok": true, "application_id", "assigned_officer_user_id", "assigned_csr_user_id"}` (each user is
+    null when it is not set). Send one user or the two. 400 when none is sent. 422 `invalid_fact` (nothing written)
+    for a user who does not have the right role, or for a change of a user with no `change_reason`. 404 for an
+    unknown application."""
+    application_id = _application(call)
+    users = {name: call.body[name] for name in intake.ASSIGNMENT_ROLES if name in call.body}
+    if not users:
+        raise BadRequest("send assigned_officer_user_id, assigned_csr_user_id, or the two")
+    intake.assign(call.rt, application_id, users, by=call.user["user_id"], change_reason=call.body.get("change_reason"))
+    facts = current_values(call, "application", application_id)
+    return {"ok": True, "application_id": application_id, **{n: facts.get(n) for n in intake.ASSIGNMENT_ROLES}}
+
+
+@operation(
     "applications.add_party",
     "POST",
     "/applications/{application_id}/parties",
     summary="Put a party on an application",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={
         "party_id": "Id?",
         "party": "Object?",
@@ -315,7 +425,7 @@ def add_party(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/credit-requests",
     summary="Add a credit request with its purposes",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"facts": "Object", "purposes": "List", "source": "Code?"},
 )
 def add_credit_request(call: Call) -> dict:
@@ -347,7 +457,7 @@ def add_credit_request(call: Call) -> dict:
     "POST",
     "/credit-requests/{credit_request_id}/collateral",
     summary="Add a collateral to a credit request",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"collateral": "Object", "link": "Object", "source": "Code?"},
 )
 def add_collateral(call: Call) -> dict:
@@ -372,6 +482,7 @@ def add_collateral(call: Call) -> dict:
     "POST",
     "/entities/{entity}/{entity_id}/children/{child_entity}",
     summary="Make a child entity row of a parent row with its first facts",
+    roles=("loan_officer", "customer_service_rep", "underwriter"),
     body={
         "values": "Object",
         "source": "Code",
@@ -443,7 +554,7 @@ def price(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/intent-to-proceed",
     summary="Record that the applicant wants to proceed",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"method": "Code", "who": "Text"},
 )
 def intent_to_proceed(call: Call) -> dict:
@@ -461,7 +572,7 @@ def intent_to_proceed(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/incomplete",
     summary="Mark an application incomplete and list the missing items",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"missing_items": "List"},
 )
 def mark_incomplete(call: Call) -> dict:
@@ -478,7 +589,7 @@ def mark_incomplete(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/items-supplied",
     summary="Record that the applicant supplied the missing items",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={"items": "List?"},
 )
 def items_supplied(call: Call) -> dict:
@@ -511,7 +622,7 @@ def mark_complete(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/withdraw",
     summary="Record that the applicant withdrew",
-    roles=("loan_officer",),
+    roles=("loan_officer", "customer_service_rep"),
     body={},
 )
 def withdraw(call: Call) -> dict:

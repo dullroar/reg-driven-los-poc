@@ -70,7 +70,10 @@ def _determine(rt, rule_id, subject_id, outcome, **details):
 def crt(rt):
     """A runtime with an approved application: one request, one collateral without a structure, equal terms."""
     for user_id, role in [("u-closer", "closer"), ("u-auth", "funding_authorizer"), ("u-rel", "funding_releaser")]:
-        rt.conn.execute("INSERT INTO app_user VALUES (?, ?, ?)", (user_id, user_id, json.dumps([role])))
+        rt.conn.execute(
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+            (user_id, user_id, json.dumps([role])),
+        )
     _row(rt, "party", "P1")
     _row(rt, "application", APP)
     _row(rt, "application_party", "AP1", application_id=APP, party_id="P1")
@@ -86,11 +89,15 @@ def crt(rt):
     _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
     _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
     _determine(rt, "AR-09", REQUEST, "not_required")
+    _determine(rt, "AR-12", APP, "in_territory")
     _determine(rt, "AR-16", LINK, "no_structure")
+    _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
     _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
     _determine(rt, "AR-14", REQUEST, "ybs", young=True, beginning=False, small=True)
     record_event(rt, APP, "determinations_changed", by="setup")
     record_event(rt, APP, "notice_sent:N-05", by="setup")  # DL-25 (the institution offers differential rates)
+    record_event(rt, APP, "EV-01", by="setup")
+    record_event(rt, APP, "lending_limit_checked", by="setup")
     record_terms(rt, REQUEST, "approved", TERMS, by="u-appr")
     record_executed_terms(rt, REQUEST, TERMS, by="u-closer")
     return rt
@@ -326,6 +333,32 @@ def test_snapshot_identifies_original_fact_and_determination_versions(crt):
         ).fetchone()[0]
         == "AR-14"
     )
+
+
+@pytest.mark.spec("G-07", "AR-14")
+def test_a_loan_with_ar14_not_applicable_books_with_no_ybs_flags(crt):
+    _determine(crt, "AR-14", REQUEST, "not_applicable")
+    loan_id = _funded(crt)
+    book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
+    assert status_of(crt, APP) == "booked"
+    for flag in ("ybs_young", "ybs_beginning", "ybs_small"):
+        assert crt.store.get("loan", loan_id, flag) is None
+    content = json.loads(crt.conn.execute("SELECT content FROM origination_snapshot").fetchone()[0])
+    ybs = next(item for item in content["determinations"] if item["rule_id"] == "AR-14")
+    assert ybs["effective_outcome"] == "not_applicable"
+
+
+@pytest.mark.spec("G-07", "AR-14", "DT-1")
+@pytest.mark.parametrize("outcome", ["indeterminate", None])
+def test_an_undecided_or_absent_ar14_blocks_booking(crt, outcome):
+    loan_id = _funded(crt)
+    if outcome is None:
+        crt.conn.execute("UPDATE determination SET superseded_at = 'x' WHERE rule_id = 'AR-14'")
+    else:
+        _determine(crt, "AR-14", REQUEST, outcome)
+    with pytest.raises(ControlError, match="G07_YBS_FLAGS_MISSING"):
+        book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
+    assert status_of(crt, APP) == "funded"
 
 
 @pytest.mark.spec("G-07")

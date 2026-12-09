@@ -33,12 +33,20 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: a review triage step gate names `scripts/check_review.py`.
 * [check_rule_reads.py](./check_rule_reads.py)
   Run me when: I wrote or changed a rule in `src/los/rules/`, or a gate names `scripts/check_rule_reads.py`.
+* [check_ste.py](./check_ste.py)
+  Run me when: I wrote or changed a job aid, a help text or another new document for people, or a word in
+* [check_terms.py](./check_terms.py)
+  Run me when: I wrote or changed a screen, a job aid, a help text or the glossary, or a term in
 * [controls-requirements.txt](./controls-requirements.txt)
   Run me when: I change the pinned version of the controls library.
 * [ctx_common.py](./ctx_common.py)
   Run me when: never directly. Other scripts in this folder import it.
 * [dev.py](./dev.py)
   Run me when: I must test, lint, format or start the project, or a step gate names `scripts/dev.py`.
+* [gen_api_docs.py](./gen_api_docs.py)
+  Run me when: I added or changed an operation, its path, its roles, its body fields or its summary.
+* [gen_data_dictionary.py](./gen_data_dictionary.py)
+  Run me when: I changed a catalog file (entities, attributes, code sets), a file in `src/los/db/schema/`, or
 * [install_hooks.sh](./install_hooks.sh)
   Run me when: I cloned a repository, or the hooks are missing (check with --check).
 * [prit-01-check.sh](./prit-01-check.sh)

@@ -1,0 +1,12 @@
+role,label,read_only,description,sort_order
+loan_officer,Loan Officer,N,Owns the relationship with the customer and the loan file.,1
+customer_service_rep,Customer Service Representative,N,"Enters the data, makes the documents and calls the customer for missing items.",2
+underwriter,Credit Analyst,N,Analyses the credit and writes the credit narrative.,3
+appraiser,Appraiser,N,Values the property.,4
+compliance,Compliance Specialist,N,Monitors compliance for the lender.,5
+examiner,Examiner,Y,Audits the work. This role reads and does not change data.,6
+approver,Approver,N,Decides credit requests within a delegated authority.,7
+closer,Closer,N,Prepares and records the loan closing.,8
+funding_authorizer,Funding Authorizer,N,Authorizes a disbursement.,9
+funding_releaser,Funding Releaser,N,Releases an authorized disbursement.,10
+administrator,Administrator,N,Manages the parameters and the settings of the demonstration.,11

@@ -33,15 +33,24 @@ def value_in_force(client) -> str:
 
 
 def propose(client, value="45", day="2027-04-01"):
-    return client.post(f"{BASE}/propose", data={"new_value": value, "effective_from": day})
+    data = {"new_value": value, "effective_from": day, "source": "Board decision 7"}
+    return client.post(f"{BASE}/propose", data=data)
 
 
 def change_id(client) -> str:
-    return client.get(BASE).text.split("/changes/", 1)[1].split("/approve", 1)[0]
+    """The ID of the proposed change. The page of the proposer has no button to approve it."""
+    conn = connect(client.app.state.db_path)
+    try:
+        row = conn.execute("SELECT change_id FROM parameter_change WHERE parameter = ?", (PARAMETER,)).fetchone()
+    finally:
+        conn.close()
+    return str(row["change_id"])
 
 
 def test_a_change_by_one_user_alone_is_refused(admin):
     assert propose(admin).status_code == 303
+    page = admin.get(BASE).text
+    assert "/changes/" not in page and "Another Administrator must approve." in page
     approve = admin.post(f"{BASE}/changes/{change_id(admin)}/approve")
     assert approve.status_code == 403
     assert 'role="alert"' in approve.text
@@ -53,13 +62,14 @@ def test_a_change_by_two_users_takes_effect_on_its_date(admin):
     assert propose(admin).status_code == 303
     cid = change_id(admin)
     sign_in(admin, ADMIN2)
+    assert f"/changes/{cid}/approve" in admin.get(BASE).text
     assert admin.post(f"{BASE}/changes/{cid}/approve").status_code == 303
     assert value_in_force(admin) == "30"
     sign_in(admin, ADMIN)
     assert admin.post("/admin/clock", data={"action": "set", "date": "2027-04-02", "time": "09:00"}).status_code == 303
     assert value_in_force(admin) == "45"
     history = admin.get(BASE).text
-    assert "approved" in history and ">30<" in history and ">45<" in history
+    assert ">Approved<" in history and ">30<" in history and ">45<" in history
 
 
 def test_a_bad_value_shows_the_message_at_the_same_page(admin):
@@ -88,7 +98,7 @@ def test_the_clock_needs_one_field(admin):
 def test_run_the_daily_job_shows_the_summary(admin):
     response = admin.post("/admin/jobs/daily")
     assert response.status_code == 200
-    assert "daily-summary" in response.text and "Missed deadlines" in response.text
+    assert "daily-summary" in response.text and "Missed legal deadlines" in response.text
 
 
 def test_delegations_and_users_pages(admin):

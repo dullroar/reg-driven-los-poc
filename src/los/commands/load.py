@@ -5,10 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from los.catalog import load_catalog
-from los.clock import default_clock
+from los.clock import FixedClock, default_clock
 from los.commands.init_db import DEFAULT_REFERENCE
 from los.db.connection import connect, default_path
-from los.db.loader import load_reference, load_seed
+from los.db.loader import load_reference, load_seed, seed_clock
 from los.db.schema import init_db
 from los.errors import LosError
 from los.facts import FactStore
@@ -24,6 +24,7 @@ def register(subparsers) -> None:
     parser.add_argument("--reference", default=str(DEFAULT_REFERENCE), help="folder of the reference files")
     parser.add_argument("--seed", default=str(DEFAULT_SEED), help="folder of the seed scenarios")
     parser.add_argument("--reset", action="store_true", help="delete the database file and build it again")
+    parser.add_argument("--no-clock", action="store_true", help="do not set the demonstration clock of the seed")
     parser.set_defaults(handler=run)
 
 
@@ -53,7 +54,10 @@ def run(args) -> int:
         discover()
         reference = load_reference(conn, args.reference)
         load_parameters(conn, args.reference)
-        seed = load_seed(conn, catalog, FactStore(conn, catalog, default_clock()), args.seed)
+        # The seed rows get the date of the demonstration, so that no row is in the future of the demonstration.
+        moment = None if args.no_clock else seed_clock(args.seed)
+        store = FactStore(conn, catalog, FixedClock(moment) if moment else default_clock())
+        seed = load_seed(conn, catalog, store, args.seed, settings=True, set_clock=not args.no_clock)
     except LosError as error:
         print(f"load failed: {error}")
         return 1

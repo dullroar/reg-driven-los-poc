@@ -1,0 +1,3 @@
+method,operation,roles
+GET,underwriting.scorecard,loan_officer underwriter approver compliance examiner
+POST,underwriting.record_narrative,underwriter

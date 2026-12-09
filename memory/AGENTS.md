@@ -15,6 +15,7 @@ Read the list. Open only the files whose "Read me when" line matches your task.
 
 <!-- BEGIN GENERATED INDEX -->
 
-<!-- Nothing to list yet. -->
+* [api-documents-stay-current.md](./api-documents-stay-current.md)
+  Read me when: you add or change an operation, its path, its roles, its body fields or its summary.
 
 <!-- END GENERATED INDEX -->

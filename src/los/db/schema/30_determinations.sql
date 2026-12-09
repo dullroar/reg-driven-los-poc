@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS determination_override (
     approved_by TEXT,
     authority TEXT,
     approved_at TEXT,
+    requested_at TEXT NOT NULL DEFAULT '',
     CHECK (approved_by IS NULL OR approved_by <> requested_by)
 ) STRICT;
 

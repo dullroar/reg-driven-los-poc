@@ -3,8 +3,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/applications.css">{% endblock %}
 {% block content %}
-<h1>{{ title }}</h1>
-{% if note %}<p class="help">{{ note }}</p>{% endif %}
+<h1>{{ title }}</h1>{% if note %}<p class="help">{{ note }}</p>{% endif %}
 {% if search %}
 <form method="get" action="/applications/{{ application_id }}/parties/new" class="search-form">
   <label for="q">Find a known party by name</label>
@@ -19,7 +18,7 @@
     <fieldset class="found-parties">
       <legend>Known parties</legend>
       {% for item in found %}
-      <label class="choice"><input type="radio" name="party_id" value="{{ item.party_id }}"{% if posted.party_id == item.party_id %} checked{% endif %}> {{ item.legal_name }} ({{ item.party_kind }})</label>
+      <label class="choice"><input type="radio" name="party_id" value="{{ item.party_id }}"{% if posted.party_id == item.party_id %} checked{% endif %}> {{ item.legal_name }} ({{ item.party_kind | label("party.party_kind") }})</label>
       {% endfor %}
     </fieldset>
     {% elif q %}
@@ -29,7 +28,7 @@
   {% for group in groups %}
   <fieldset class="group">
     <legend>{{ group.title }}</legend>
-    {% for f in group.fields %}{{ app_field(f, group.prefix ~ f.attribute, group.entity) }}{% endfor %}
+    {% for f in group.first %}{{ app_field(f, group.prefix ~ f.attribute, group.entity) }}{% endfor %}
   </fieldset>
   {% endfor %}
   {% if with_source %}{{ source_field(sources, posted) }}{% endif %}
@@ -38,6 +37,17 @@
     <label for="as_of_date">As-of date</label>
     <input type="date" id="as_of_date" name="as_of_date" value="{{ posted.as_of_date or '' }}">
   </div>
+  {% endif %}
+  {% if has_more %}
+  <details class="more-fields"{% if more_open %} open{% endif %}>
+    <summary>More fields</summary>
+    {% for group in groups if group.later %}
+    <fieldset class="group">
+      <legend>{{ group.title }}</legend>
+      {% for f in group.later %}{{ app_field(f, group.prefix ~ f.attribute, group.entity) }}{% endfor %}
+    </fieldset>
+    {% endfor %}
+  </details>
   {% endif %}
   {% if search %}
     <button type="submit" formaction="/applications/{{ application_id }}/parties/existing" name="use" value="existing">Add the selected known party</button>

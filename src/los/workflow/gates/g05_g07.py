@@ -3,7 +3,7 @@
 Blocker codes (the part before `{n}` is fixed; a determination or a condition adds its own code):
 
 - G-05: `G05_INDETERMINATE_DETERMINATION`, `G05_BEFORE_EARLIEST_CONSUMMATION_DATE`, `DL-13_NOT_MET` to
-  `DL-29_NOT_MET` (the condition deadlines of `CONDITION_RULES`), `G05_AT_RISK_DISCLOSURE_MISSING`,
+  `DL-34_NOT_MET` (the condition deadlines of `CONDITION_RULES`), `G05_AT_RISK_DISCLOSURE_MISSING`,
   `G05_JOINT_INTENT_EVIDENCE_MISSING`, `G05_SIGNING_AUTHORITY_MISSING`, `G05_TERMS_MISSING`, `G05_TERMS_DIFFER`,
   `G05_FLOOD_COVERAGE_SHORT`.
 - G-06: `G06_DISBURSEMENT_UNKNOWN`, `G06_STATUS`, `G06_LIEN_POSITION_NOT_CONFIRMED`,
@@ -23,6 +23,7 @@ from decimal import Decimal
 from typing import Any
 
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
+from los.deadlines.conditions import condition_state
 from los.deadlines.engine import _rules, applies, deadlines_of, earliest_consummation_date
 from los.errors import ControlError, WorkflowError
 from los.rules import determinations
@@ -44,6 +45,11 @@ CONDITION_RULES = (
     "DL-27",
     "DL-28",
     "DL-29",
+    # DL-30 also covers the row "DL-30 score". AR-18 decides which of the two rows applies.
+    "DL-30",
+    # b03-deadlines-final-status: both duties must be complete before credit is extended.
+    "DL-33",
+    "DL-34",
 )
 APPLICANT_ROLES = ("applicant", "co_applicant", "borrower", "co_borrower")
 NOT_AN_ENTITY = "sole_proprietorship"
@@ -185,14 +191,26 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
 def _duty_blocker(rt: Runtime, application_id: str, rule_id: str) -> Blocker | None:
     """`condition_blocker` for any deadline rule of the list, also a rule with a day count.
 
+    A condition that `condition_state` calls `open` blocks also when its rows say that it passes. Thus the list
+    of conditions and the gate agree.
+
     `condition_blocker` reads the deadline rows. With no row it asks `condition_state`, which knows only the
     rules with the method `condition` or `function`. For a rule with a day count and no row, the duty is open
     when the rule applies (an absent or `indeterminate` determination counts as applies, DT-1).
     """
     family = [r for r in _rules(rt) if r.spec_id == rule_id or r.spec_id.startswith(rule_id + " ")]
     has_row = any(d.deadline_rule_id == rule_id for d in deadlines_of(rt, application_id))
-    if has_row or not family or all(r.method in ("condition", "function") for r in family):
-        return condition_blocker(rt, application_id, rule_id)
+    is_condition = bool(family) and all(r.method in ("condition", "function") for r in family)
+    # A rule with a second row ID ("DL-30 score") can be met with no row under its own ID. `condition_blocker`
+    # reads only the own ID, so `condition_state`, which reads each row of the rule, decides here.
+    if is_condition and not has_row and len(family) > 1 and condition_state(rt, application_id, rule_id) == "met":
+        return None
+    if has_row or not family or is_condition:
+        found = condition_blocker(rt, application_id, rule_id)
+        if found is None and is_condition and condition_state(rt, application_id, rule_id) == "open":
+            text = f"The condition {rule_id} is not satisfied. No record of it is on file."
+            found = Blocker(f"{rule_id}_NOT_MET", text, rule_id)
+        return found
     if any(applies(rt, application_id, r) for r in family if r.spec_id == rule_id):
         return Blocker(
             f"{rule_id}_NOT_MET", f"The condition {rule_id} is not satisfied. No record of it is on file.", rule_id
@@ -457,7 +475,9 @@ def booking_gate(rt: Runtime, application_id: str, *, loan_id: str, **context: A
     for attribute, code, label in BOOKED_FACTS:
         if not _present(fact_value(rt, "loan", loan_id, attribute)):
             blockers.append(Blocker(code, f"The {label} of the loan '{loan_id}' is not set.", "G-07"))
-    missing = [name for name in YBS_FLAGS if fact_value(rt, "loan", loan_id, name) is None]
+    # AR-14 `not_applicable` (a consumer loan) has no flags. An absent or `indeterminate` result still needs them.
+    ybs_applies = determinations.effective_outcome(rt.conn, "AR-14", found[0]) != "not_applicable"
+    missing = [name for name in YBS_FLAGS if ybs_applies and fact_value(rt, "loan", loan_id, name) is None]
     if missing:
         blockers.append(Blocker("G07_YBS_FLAGS_MISSING", f"The YBS flags are not set: {', '.join(missing)}.", "G-07"))
     if rt.conn.execute("SELECT 1 FROM origination_snapshot WHERE loan_id = ?", (loan_id,)).fetchone() is not None:

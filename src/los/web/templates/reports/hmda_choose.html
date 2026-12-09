@@ -3,9 +3,64 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
 <h1>HMDA register</h1>
+{% if can("hmda.quarter") %}
+{% if not can("hmda.build") %}<p>You can read a locked quarter. Only a Compliance Specialist can read an open quarter.</p>{% endif %}
 <form method="get" action="/reports/hmda" class="stack">
-  <label for="quarter">Quarter, for example 2027Q1</label>
+  <label for="quarter">Another quarter, for example 2026Q4</label>
   <input type="text" id="quarter" name="quarter" required>
   <button type="submit">Show the register</button>
 </form>
+{% for year in years %}
+<h2>{{ year.year }}</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Quarter</th><th>Status</th><th>Rows</th></tr></thead>
+  <tbody>
+  {% for item in year.quarters %}
+  <tr>
+    <td>{% if item.locked or can("hmda.build") %}<a href="/reports/hmda/{{ item.quarter }}">{{ item.quarter }}</a>{% else %}{{ item.quarter }}{% endif %}</td>
+    <td>{{ "Locked" if item.locked else "Open" }}</td>
+    <td>{{ item.row_count }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<h3>Register data file for {{ year.year }}</h3>
+{% if year.made %}
+{% if year.draft %}
+<p><a href="/reports/hmda/file/{{ year.year }}?draft=true">Download the register data file</a> as a draft. One quarter or more is open. The name of the draft has the word DRAFT.</p>
+{% else %}
+<p><a href="/reports/hmda/file/{{ year.year }}">Download the register data file</a>.</p>
+{% endif %}
+{% if year.gaps %}
+<p><strong>The data file has gaps. A data file with gaps cannot be filed.</strong> The field of a gap is empty.</p>
+<details>
+  <summary>Show the gaps ({{ year.gaps | length }})</summary>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Line</th><th>Field number</th><th>Field</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for gap in year.gaps %}
+    <tr>
+      <td>{{ "Transmittal sheet" if gap.record == 1 else "Register" }}</td>
+      <td>{{ gap.field_number }}</td>
+      <td>{{ gap.name }}</td>
+      <td>{% if gap.deferred %}The product does not build this field. <a href="/trace/{{ gap.requirement }}">Requirement {{ gap.requirement }}</a>{% else %}{{ gap.reason }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endif %}
+{% else %}
+<p>You can download the register data file when the four quarters are locked.</p>
+{% endif %}
+{% else %}
+<p>No quarter has a register row.</p>
+{% endfor %}
+{% else %}
+<p>Only a Compliance Specialist or an Examiner can read the HMDA register.</p>
+{% endif %}
 {% endblock %}

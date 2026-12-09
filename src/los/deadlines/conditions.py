@@ -5,17 +5,32 @@ The rows are in `data/reference/deadline_rules/c06-deadlines-conditions.csv`. Ga
 
 Where the rule is not a plain `AR-nn=value` test of the application or of a credit request, the row has `method`
 `function`. The function returns `Computed(None, note)` when the duty exists, else `None`.
+
+There are two readings of one condition. Gates call `condition_state`: it counts a duty that is not determined as a
+duty that applies (DT-1). A person reads `condition_status`: it says `not_determined` in that case, and says why.
 The expected closing date is the payload key `expected_closing_date` (a date) of the latest event that carries it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from los.calendars import add_days
 from los.db.connection import transaction
-from los.deadlines.engine import Computed, DeadlineRule, _rules, applies, deadline, event_day, parse_day, stop_events
+from los.deadlines.engine import (
+    Computed,
+    DeadlineRule,
+    _rules,
+    _subjects,
+    applies,
+    deadline,
+    deadlines_of,
+    event_day,
+    parse_day,
+    stop_events,
+)
 from los.errors import ControlError, FactError
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
@@ -25,6 +40,10 @@ from los.workflow.events import Event, events_of, record_event, register_event_t
 MET = "met"
 OPEN = "open"
 NOT_APPLICABLE = "not_applicable"
+NOT_DETERMINED = "not_determined"
+WAIVED = "waived"
+# The answer of a predicate when a determination says that the duty exists.
+APPLIES = "applies"
 
 WAIVER_EVENT = "waiting_period_waived"
 PREPRINTED_FORM = "preprinted_waiver_form"
@@ -50,8 +69,19 @@ for _name, _definition in PLAIN_EVENTS.items():
     register_event_type(_name, _definition)
 
 # {spec_id of a function row: does the duty exist for the application?}
-Predicate = Callable[[Runtime, str], bool]
+# The answer is `APPLIES`, `NOT_APPLICABLE` or `NOT_DETERMINED`. For the engine and the gates, only
+# `NOT_APPLICABLE` says that no duty exists (DT-1).
+Predicate = Callable[[Runtime, str], str]
 PREDICATES: dict[str, Predicate] = {}
+# The rule whose determination a predicate reads.
+PREDICATE_SOURCES = {"DL-26": "AR-16", "DL-27": "AR-16", "DL-28": "AR-16", "DL-29": "AR-16", "DL-33": "AR-12"}
+# Why a duty with no determination rule does or does not exist: (reason when it exists, reason when it does not).
+FIXED_REASONS = {
+    "DL-25": (
+        "the institution offers differential interest rates",
+        "the institution does not offer differential rates",
+    ),
+}
 
 
 def _links(rt: Runtime, application_id: str) -> list[str]:
@@ -63,19 +93,21 @@ def _links(rt: Runtime, application_id: str) -> list[str]:
     return [r["id"] for r in rows]
 
 
-def _flood(rt: Runtime, application_id: str, test: Callable[[str, dict], bool]) -> bool:
-    """True when `test(outcome, details)` holds for one link. No determination or `indeterminate`: True (DT-1).
+def _flood(rt: Runtime, application_id: str, test: Callable[[str, dict], bool]) -> str:
+    """`APPLIES` when `test(outcome, details)` holds for one link.
 
-    An application with no collateral link has no structure, so the flood duties do not apply.
+    Else `NOT_DETERMINED` when one link has no determination or an `indeterminate` one (DT-1). Else
+    `NOT_APPLICABLE`. An application with no collateral link has no structure, so the flood duties do not apply.
     """
+    result = NOT_APPLICABLE
     for link in _links(rt, application_id):
         determination = current(rt.conn, "AR-16", link)
         outcome = effective_outcome(rt.conn, "AR-16", link)
         if determination is None or outcome is None or outcome == "indeterminate":
-            return True
-        if test(outcome, determination.details):
-            return True
-    return False
+            result = NOT_DETERMINED
+        elif test(outcome, determination.details):
+            return APPLIES
+    return result
 
 
 def _predicate(rule_id: str) -> Callable[[Predicate], Predicate]:
@@ -87,44 +119,44 @@ def _predicate(rule_id: str) -> Callable[[Predicate], Predicate]:
 
 
 @_predicate("DL-03")
-def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> bool:
+def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> str:
     # f03-review-deadlines-shopping-evidence: a partial fee list does not prove that nobody may shop.
-    return True
+    return APPLIES
 
 
 @_predicate("DL-25")
-def _differential_rates(rt: Runtime, application_id: str) -> bool:
+def _differential_rates(rt: Runtime, application_id: str) -> str:
     found = rt.params.get(DIFFERENTIAL_RATES_PARAMETER, rt.clock.today())
-    return found is not None and str(found[0]).lower() == "true"
+    return APPLIES if found is not None and str(found[0]).lower() == "true" else NOT_APPLICABLE
 
 
 @_predicate("DL-26")
-def _structure_taken(rt: Runtime, application_id: str) -> bool:
+def _structure_taken(rt: Runtime, application_id: str) -> str:
     return _flood(rt, application_id, lambda outcome, details: outcome != "no_structure")
 
 
 @_predicate("DL-27")
-def _flood_notice(rt: Runtime, application_id: str) -> bool:
+def _flood_notice(rt: Runtime, application_id: str) -> str:
     return _flood(rt, application_id, lambda outcome, details: str(details.get("notice_required")).lower() == "true")
 
 
 @_predicate("DL-28")
-def _designated_loan(rt: Runtime, application_id: str) -> bool:
+def _designated_loan(rt: Runtime, application_id: str) -> str:
     return _flood(rt, application_id, lambda outcome, details: outcome == "designated_loan")
 
 
 @_predicate("DL-29")
-def _flood_escrow(rt: Runtime, application_id: str) -> bool:
+def _flood_escrow(rt: Runtime, application_id: str) -> str:
     return _flood(rt, application_id, lambda outcome, details: str(details.get("escrow_required")).lower() == "true")
 
 
 @_predicate("DL-33")
-def _outside_territory(rt: Runtime, application_id: str) -> bool:
+def _outside_territory(rt: Runtime, application_id: str) -> str:
     determination = current(rt.conn, "AR-12", application_id)
     outcome = effective_outcome(rt.conn, "AR-12", application_id)
     if determination is None or outcome is None or outcome == "indeterminate":
-        return True
-    return outcome != "in_territory"
+        return NOT_DETERMINED
+    return APPLIES if outcome != "in_territory" else NOT_APPLICABLE
 
 
 def expected_closing_date(rt: Runtime, application_id: str) -> date | None:
@@ -153,7 +185,7 @@ def _register_function_rows() -> None:
         @deadline(rule_id)
         @implements(rule_id)
         def condition_row(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
-            if not PREDICATES[rule_id](rt, application_id):
+            if PREDICATES[rule_id](rt, application_id) == NOT_APPLICABLE:
                 return None
             if rule_id == "DL-03":
                 return Computed(add_days(event_day(trigger), int(rule.days), rule.calendar, rt.calendars), rule.title)
@@ -177,7 +209,7 @@ def _rows_of(rt: Runtime, rule_id: str) -> list[DeadlineRule]:
 
 def _holds(rt: Runtime, application_id: str, rule: DeadlineRule) -> bool:
     return applies(rt, application_id, rule) and (
-        rule.method != "function" or PREDICATES[rule.spec_id](rt, application_id)
+        rule.method != "function" or PREDICATES[rule.spec_id](rt, application_id) != NOT_APPLICABLE
     )
 
 
@@ -195,6 +227,80 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     if any(stop_events(rt, application_id, r) for r in live):
         return MET
     return OPEN
+
+
+@dataclass(frozen=True)
+class ConditionStatus:
+    """The state of a condition for a person, and one sentence that says why."""
+
+    state: str
+    reason: str
+
+
+def _says_so(rt: Runtime, application_id: str, condition: str) -> bool:
+    """True when a determination that is not `indeterminate` satisfies one `applies_when` condition."""
+    left, _, expected = condition.partition("=")
+    rule_id, _, key = left.partition(".")
+    for subject in _subjects(rt, application_id):
+        determination = current(rt.conn, rule_id, subject)
+        outcome = effective_outcome(rt.conn, rule_id, subject)
+        if determination is None or outcome is None or outcome == "indeterminate":
+            continue
+        value = determination.details.get(key) if key else outcome
+        if value is not None and str(value).lower() == expected.lower():
+            return True
+    return False
+
+
+def _determined(rt: Runtime, application_id: str, rule: DeadlineRule) -> bool:
+    """True when the duty of a row that holds does not rest on a missing or `indeterminate` determination."""
+    if rule.method == "function" and PREDICATES[rule.spec_id](rt, application_id) != APPLIES:
+        return False
+    return all(_says_so(rt, application_id, c) for c in rule.applies_when)
+
+
+def _sources(rules: list[DeadlineRule]) -> str:
+    """The rules whose determinations decide if the condition applies, for example `AR-05`. Empty when none."""
+    found = {c.partition("=")[0].partition(".")[0] for r in rules for c in r.applies_when}
+    found |= {PREDICATE_SOURCES[r.spec_id] for r in rules if r.spec_id in PREDICATE_SOURCES}
+    return " and ".join(sorted(found))
+
+
+@implements("DT-1")
+def condition_status(rt: Runtime, application_id: str, rule_id: str) -> ConditionStatus:
+    """The state of one condition for a person: `not_applicable`, `not_determined`, `open`, `met` or `waived`.
+
+    The state agrees with `condition_state`, which the gates read. `not_determined` and `open` are the two parts of
+    its `open`: a gate blocks both (DT-1). A condition is `open` only when a determination says that the duty
+    applies, or when no determination rule controls the duty. `waived`: each unfinished deadline row is waived.
+    """
+    rules = _rows_of(rt, rule_id)
+    source = _sources(rules)
+    state = condition_state(rt, application_id, rule_id)
+    fixed = FIXED_REASONS.get(rule_id)
+    if state == NOT_APPLICABLE:
+        if source:
+            why = f"the determination {source} says that the duty does not apply"
+        else:
+            why = fixed[1] if fixed else "the duty does not apply to this application"
+        # The flood duties need collateral. With none, no AR-16 determination exists.
+        if source == "AR-16" and not _links(rt, application_id):
+            why = "the application has no collateral, so AR-16 has no subject"
+        return ConditionStatus(NOT_APPLICABLE, f"{rule_id} does not apply: {why}.")
+    if state == MET:
+        return ConditionStatus(MET, f"{rule_id} is met: the record of the act is on file.")
+    family = {r.spec_id for r in rules}
+    statuses = {d.status for d in deadlines_of(rt, application_id) if d.deadline_rule_id in family}
+    if WAIVED in statuses and not statuses & {"open", "missed"}:
+        return ConditionStatus(WAIVED, f"{rule_id} is waived: the deadline record shows a waiver.")
+    if not any(_determined(rt, application_id, r) for r in rules if _holds(rt, application_id, r)):
+        why = f"the determination {source} is missing or indeterminate"
+        return ConditionStatus(NOT_DETERMINED, f"{rule_id} is not determined: {why}.")
+    if source:
+        why = f"the determination {source} says that the duty applies"
+    else:
+        why = fixed[0] if fixed else "the duty applies to each application"
+    return ConditionStatus(OPEN, f"{rule_id} is open: {why}, and no record of the act is on file.")
 
 
 def _is_consumer(rt: Runtime, party_id: str) -> bool:

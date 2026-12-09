@@ -1,5 +1,7 @@
 """The application screens: work list, intake from the browser, overview, refusals."""
 
+import re
+
 import pytest
 
 import los.services.intake  # noqa: F401 - registers the loader of the event types before the fixture loads the data
@@ -88,15 +90,15 @@ def test_path_from_an_empty_application_to_underwriting(officer):
 
     _post_ok(officer, f"{base}/credit-requests/new", REQUEST)
     page = officer.get(base).text
-    assert "180000.00" in page
-    assert "170000.00" in page
+    assert "180,000.00 USD" in page
+    assert "170,000.00 USD" in page
     request_id = page.split("/e/credit_request/", 1)[1].split('"', 1)[0]
 
     _post_ok(officer, f"{base}/credit-requests/{request_id}/collateral/new", COLLATERAL)
-    assert "lien position 1" in officer.get(base).text
+    assert "first lien" in officer.get(base).text
     _post_ok(officer, f"{base}/add/party/{party_id}/address", ADDRESS)
     _post_ok(officer, f"{base}/credit-requests/{request_id}/pricing", PRICING)
-    assert "Note rate 6.500" in officer.get(base).text
+    assert "Note rate: 6.500 %" in officer.get(base).text
     _post_ok(officer, f"{base}/act/intent", {"method": "in_person", "who": "Casey Fieldstone"})
 
     assert "Mark complete" in officer.get(base).text
@@ -106,7 +108,7 @@ def test_path_from_an_empty_application_to_underwriting(officer):
     assert "act-complete" not in page  # the diagram allows no completion now
 
     listed = officer.get("/applications").text
-    assert application_id in listed
+    assert f'href="{base}"' in listed
     assert "Casey Fieldstone" in listed
 
 
@@ -132,7 +134,7 @@ def test_overview_of_seeded_application(officer):
     page = officer.get("/applications/s01-app-1")
     assert page.status_code == 200
     assert "Rowan Meadowbrook" in page.text
-    assert "250000.00" in page.text
+    assert "250,000.00 USD" in page.text
     assert "s01-cr-1" in page.text
     assert "s01-col-1" in page.text
 
@@ -185,14 +187,64 @@ def test_add_existing_party_by_search(officer):
     assert "Rowan Meadowbrook" in officer.get(base).text
 
 
-def test_valuation_order_and_rely_on(officer):
+def test_valuation_order_and_rely_on(officer, user_with):
     base = "/applications/s01-app-1/collateral/s01-col-1/valuations"
     assert "No valuation yet." in officer.get(base).text
-    _post_ok(officer, f"{base}/order", {"evaluator_party_id": "s01-party-1"})
+    _post_ok(officer, f"{base}/order", {"evaluator_party_id": "inst-party-appraiser"})
     page = officer.get(base).text
-    valuation_id = page.split("<h3>", 1)[1].split("</h3>", 1)[0]
+    valuation_id = page.split('id="valuation-', 1)[1].split('"', 1)[0]
+    assert "/rely-on" not in page  # a loan officer does not choose the value that the decision relies on
+    sign_in(officer, user_with("underwriter"))  # the user who analyses the credit chooses the value
     _post_ok(officer, f"{base}/{valuation_id}/rely-on", {})
-    assert valuation_id in officer.get(base).text
+    assert "the decision relies on this valuation" in officer.get(base).text
+
+
+def _parts(page: str) -> tuple[set[str], set[str]]:
+    """The names of the visible inputs of the entry form: before the part "More fields", and in it."""
+    form = page.split('class="entity-form"', 1)[1].split("</form>", 1)[0]
+    before, _, more = form.partition('<details class="more-fields"')
+    names = re.compile(r'<(?:input(?![^>]*type="hidden")|select|textarea)[^>]*?\sname="([^"]+)"')
+    return set(names.findall(before)), set(names.findall(more))
+
+
+@pytest.mark.parametrize("form", ["parties/new", "credit-requests/new"])
+def test_entry_form_shows_15_fields_or_fewer_at_first(officer, form):
+    page = officer.get(f"/applications/{_new_application(officer)}/{form}").text
+    before, more = _parts(page)
+    assert 0 < len(before) <= 15, sorted(before)
+    assert more
+    assert "<summary>More fields</summary>" in page
+    assert '<details class="more-fields">' in page  # closed when no field of it has a value
+
+
+def test_party_form_asks_for_no_id_and_for_no_value_that_it_cannot_save(officer):
+    before, more = _parts(officer.get(f"/applications/{_new_application(officer)}/parties/new").text)
+    assert {"v_legal_name", "v_party_kind", "a_role", "a_liability", "a_signs_note"} <= before
+    assert "v_contact_points" in more
+    assert not {"v_party_id", "a_signing_authority_evidence", "a_required_by_creditor"} & (before | more)
+
+
+def test_credit_request_form_puts_the_later_amounts_in_more_fields(officer):
+    before, more = _parts(officer.get(f"/applications/{_new_application(officer)}/credit-requests/new").text)
+    assert {"v_requested_amount", "p0_amount", "p2_use_of_proceeds"} <= before
+    assert {"v_approved_amount", "v_commitment_amount", "v_note_amount"} <= more
+    assert "v_credit_request_id" not in before | more
+
+
+def test_post_with_errors_keeps_the_values_and_opens_more_fields(officer):
+    base = f"/applications/{_new_application(officer)}"
+    data = {key: value for key, value in REQUEST.items() if not key.startswith("p1_")}
+    page = officer.post(f"{base}/credit-requests/new", data={**data, "v_prepayment_terms": "none after 5 years"})
+    assert page.status_code == 422
+    assert '<details class="more-fields" open>' in page.text
+    assert 'value="none after 5 years"' in page.text
+    assert 'value="180000.00"' in page.text
+
+
+def test_obligation_class_shows_in_words_on_a_yes_no_field(officer):
+    page = officer.get(f"/applications/{_new_application(officer)}/parties/new").text
+    field = page.split('id="f-v_owns_agricultural_land"', 1)[1].split('class="links"', 1)[0]
+    assert "Legal requirement" in field
 
 
 def test_unknown_application_is_404_and_needs_sign_in(officer, client):

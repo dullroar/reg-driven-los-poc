@@ -2,19 +2,21 @@
 {% block title %}Monitoring information{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
-<h1>Monitoring information of application {{ application_id }}</h1>
+<h1>Monitoring information of application {{ application_name }}</h1>
 <p><a href="/applications/{{ application_id }}">Back to the application</a>
- · <a href="/applications/{{ application_id }}/monitoring/record">Record</a>
- · <a href="/applications/{{ application_id }}/monitoring/access-log">Access log</a></p>
+ {% if can("monitoring.record") %}· <a href="/applications/{{ application_id }}/monitoring/record">Record</a>{% endif %}
+ {% if can("monitoring.access_log") %}· <a href="/applications/{{ application_id }}/monitoring/access-log">Access log</a>{% endif %}</p>
 <p>The values are restricted. Each view, and each refused attempt, is on the access log.</p>
+{% set reader = "compliance" in user.roles %}
+{% if not reader %}<p>Only a Compliance Specialist can read the values.</p>{% endif %}
 <ul>
-  {% for p in parties %}<li><a href="/applications/{{ application_id }}/monitoring?party_id={{ p.party_id }}">{{ p.legal_name or p.party_id }}</a> ({{ p.party_id }})</li>
+  {% for p in parties %}<li>{% if reader %}<a href="/applications/{{ application_id }}/monitoring?party_id={{ p.party_id }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</li>
   {% else %}<li>No party.</li>{% endfor %}
 </ul>
 {% if values is not none %}
-<h2>Values of {{ party_id }}</h2>
+<h2>Values of {{ party_name }}</h2>
 <dl class="facts">
-  {% for name, value in values.items() %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% else %}<dt>(none)</dt><dd></dd>{% endfor %}
+  {% for label, value in values %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% else %}<dt>Values</dt><dd>Not recorded</dd>{% endfor %}
 </dl>
 {% endif %}
 {% endblock %}

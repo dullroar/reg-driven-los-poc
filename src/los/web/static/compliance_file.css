@@ -1,0 +1,16 @@
+/* The compliance file of one application: the screen and the print form. */
+.regime { margin-top: 1.5rem; border-top: 2px solid var(--line); }
+.regime table { margin-bottom: .5rem; }
+.regime td { vertical-align: top; }
+
+@media print {
+  .skip, .site-header, .site-footer, .flash { display: none !important; }
+  body { font-size: 10pt; }
+  table { font-size: 8.5pt; }
+  /* Each regime starts with its mark. The mark stays with the text that follows it. */
+  h2, h3 { break-after: avoid; page-break-after: avoid; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  thead { display: table-header-group; }
+  /* A mark keeps its colour on paper. */
+  .mark svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

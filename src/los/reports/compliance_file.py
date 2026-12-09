@@ -1,0 +1,451 @@
+"""The compliance file of one application: each regime with its proof (step e03 of plan role-pilot).
+
+An examiner chooses a loan and asks for the proof: which rules applied and why, which notices went out and when,
+and who decided. The product holds each record. This module collects them in five parts: the head, the regimes,
+the decision, the people and the monitoring information.
+
+The module writes nothing. It never reads a value of the monitoring information (MI-2): it says only that the
+information was requested and recorded, and it counts the rows of the access log.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any
+
+from los import monitoring
+from los.controls import who_entered
+from los.deadlines.engine import deadlines_of, load_rules
+from los.notices.send import load_notices
+from los.reports import regimes
+from los.rules import determinations
+from los.rules.base import RULES
+from los.rules.engine import subjects
+from los.runtime import Runtime
+from los.workflow.events import events_of
+from los.workflow.states import status_of
+
+# The regimes in whose part a sent notice shows. A notice that is not in the list shows under "other notices".
+NOTICE_REGIMES = {
+    "N-01": ("ecoa", "fcra", "fca_borrower_rights"),
+    "N-02": ("ecoa",),
+    "N-03": ("ecoa", "hpml"),
+    "N-04": ("fca_borrower_rights",),
+    "N-05": ("fca_borrower_rights",),
+    "N-06": ("flood",),
+    "N-07": ("flood",),
+    "N-08-LE": ("reg_z_trid",),
+    "N-08-CD": ("reg_z_trid",),
+    "N-09": ("fca_borrower_rights",),
+    "N-10": ("ecoa", "hmda"),
+    "N-11": ("territory",),
+    "N-12": ("fcra",),
+    "N-13": ("fcra",),
+}
+MAIN_EVENTS = (
+    ("EV-01", "Application received"),
+    ("EV-04", "Application complete"),
+    ("EV-05", "Loan Estimate sent"),
+    ("EV-06", "Intent to proceed received"),
+    ("EV-10", "Credit decision made"),
+    ("EV-11", "Notice of action delivered"),
+    ("EV-12", "Application withdrawn"),
+    ("EV-14", "Closing Disclosure received"),
+    ("EV-16", "Consummation"),
+    ("EV-17", "Funds disbursed"),
+    ("EV-18", "Loan booked"),
+)
+AMOUNTS = ("requested_amount", "approved_amount", "commitment_amount", "note_amount")
+DECISION_FACTS = (
+    "decision",
+    "decided_at",
+    "decided_by",
+    "authority_basis",
+    "risk_rating",
+    "underwriting_standard_results",
+    "exceptions",
+    "adverse_reasons",
+    "counteroffer_terms",
+    "counteroffer_expires_at",
+    "reasons_reviewed_by",
+    "credit_narrative",
+    "decision_basis",
+)
+# A decision with no recorded basis is the decision of a person.
+BY_A_PERSON = "judgmental"
+MONITORING_NOTICE = "N-10"
+
+
+def _ids(rt: Runtime, sql: str, *args: str) -> list[str]:
+    return [row[0] for row in rt.conn.execute(sql, args).fetchall()]
+
+
+def _facts(rt: Runtime, entity: str, entity_id: str) -> dict[str, Any]:
+    return {name: fact.value for name, fact in rt.store.current(entity, entity_id).items()}
+
+
+def _user(rt: Runtime, user_id: str | None) -> dict[str, str] | None:
+    if not user_id:
+        return None
+    row = rt.conn.execute("SELECT display_name FROM app_user WHERE user_id = ?", (user_id,)).fetchone()
+    return {"user_id": user_id, "display_name": row["display_name"] if row else user_id}
+
+
+def _users(rt: Runtime, user_ids: Any) -> list[dict[str, str]]:
+    found = [_user(rt, user_id) for user_id in dict.fromkeys(user_ids or ())]
+    return sorted((item for item in found if item), key=lambda item: item["display_name"])
+
+
+def _party_name(rt: Runtime, party_id: str | None) -> str | None:
+    return _facts(rt, "party", party_id).get("legal_name") if party_id else None
+
+
+# ------------------------------------------------------------------------------------------------------ the head
+
+
+def _head(rt: Runtime, application_id: str) -> dict[str, Any]:
+    facts = _facts(rt, "application", application_id)
+    parties: dict[str, dict[str, Any]] = {}
+    links = rt.conn.execute(
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
+    ).fetchall()
+    for link in links:
+        item = parties.setdefault(
+            link["party_id"], {"party_id": link["party_id"], "name": _party_name(rt, link["party_id"]), "roles": []}
+        )
+        role = _facts(rt, "application_party", link["id"]).get("role")
+        if role and role not in item["roles"]:
+            item["roles"].append(role)
+    requests = []
+    for request_id in _ids(rt, "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", application_id):
+        request = _facts(rt, "credit_request", request_id)
+        sql = "SELECT id FROM purpose_allocation WHERE credit_request_id = ? ORDER BY rowid"
+        purposes = [_facts(rt, "purpose_allocation", item) for item in _ids(rt, sql, request_id)]
+        requests.append(
+            {
+                "credit_request_id": request_id,
+                "product_id": request.get("product_id"),
+                **{name: request.get(name) for name in AMOUNTS},
+                "purposes": [
+                    {name: purpose.get(name) for name in ("use_of_proceeds", "purpose_class", "amount")}
+                    for purpose in purposes
+                ],
+            }
+        )
+    main_events = []
+    for event_type, label in MAIN_EVENTS:
+        found = events_of(rt, application_id, event_type)
+        if found:
+            main_events.append({"event_type": event_type, "label": label, "occurred_at": found[0].occurred_at})
+    return {
+        "application_id": application_id,
+        "application_number": facts.get("application_number"),
+        "status": status_of(rt, application_id),
+        "assigned_officer": _user(rt, facts.get("assigned_officer_user_id")),
+        "parties": list(parties.values()),
+        "credit_requests": requests,
+        "main_events": main_events,
+    }
+
+
+# ---------------------------------------------------------------------------------------------------- the regimes
+
+
+def _subject_ref(rt: Runtime, entity: str, entity_id: str) -> str:
+    """A reference for `names.resolve`. A collateral link shows as its collateral."""
+    if entity == "collateral_link":
+        row = rt.conn.execute("SELECT collateral_id FROM collateral_link WHERE id = ?", (entity_id,)).fetchone()
+        return f"collateral:{row['collateral_id']}" if row else f"collateral:{entity_id}"
+    return f"{entity}:{entity_id}"
+
+
+def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) -> tuple[list[dict], list[dict]]:
+    """The current determinations of the rules of a regime, and each override of a determination of these rules."""
+    found: list[dict] = []
+    overrides: list[dict] = []
+    for rule_id in regime.rules:
+        entity = RULES[rule_id].subject
+        for subject_id in subjects(rt, application_id, entity):
+            subject_ref = _subject_ref(rt, entity, subject_id)
+            current = determinations.current(rt.conn, rule_id, subject_id)
+            if current is not None:
+                found.append(
+                    {
+                        "determination_id": current.determination_id,
+                        "rule_id": rule_id,
+                        "subject_ref": subject_ref,
+                        "outcome": current.outcome,
+                        "effective_outcome": determinations.effective_outcome(rt.conn, rule_id, subject_id),
+                        "rationale": current.rationale,
+                        "citations": list(current.cites),
+                        "evaluated_at": current.evaluated_at,
+                    }
+                )
+            rows = rt.conn.execute(
+                "SELECT o.*, d.outcome AS original_outcome FROM determination_override o"
+                " JOIN determination d USING (determination_id) WHERE d.rule_id = ? AND d.subject_id = ?"
+                " ORDER BY o.override_id",
+                (rule_id, subject_id),
+            ).fetchall()
+            overrides.extend(
+                {
+                    "override_id": row["override_id"],
+                    "determination_id": row["determination_id"],
+                    "rule_id": rule_id,
+                    "subject_ref": subject_ref,
+                    "original_outcome": row["original_outcome"],
+                    "outcome": row["outcome"],
+                    "reason": row["reason"],
+                    "requested_by": _user(rt, row["requested_by"]),
+                    "approved_by": _user(rt, row["approved_by"]),
+                    "authority": row["authority"],
+                    "approved_at": row["approved_at"],
+                }
+                for row in rows
+            )
+    return found, overrides
+
+
+def _event_label(definitions: dict[str, str], event_type: str) -> str:
+    """Words for an event type: its short name, its definition, or the words of its code."""
+    short = dict(MAIN_EVENTS).get(event_type) or definitions.get(event_type)
+    if short:
+        return short
+    kind, _, notice_id = event_type.partition(":")
+    words = kind.replace("_", " ").capitalize()
+    return f"{words} ({notice_id})" if notice_id else words
+
+
+def _deadlines(rt: Runtime, application_id: str, regime: regimes.Regime) -> list[dict]:
+    """The legal deadlines of a regime, with the event that met each one."""
+    rules = {rule.spec_id: rule for rule in load_rules(rt.reference_dir)}
+    events = {event.event_id: event for event in events_of(rt, application_id)}
+    definitions = dict(rt.conn.execute("SELECT event_type, definition FROM event_type").fetchall())
+    found = []
+    for item in deadlines_of(rt, application_id):
+        if item.cls != regimes.LEGAL or item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
+            continue
+        rule = rules.get(item.deadline_rule_id)
+        met = events.get(item.satisfied_by_event_id)
+        found.append(
+            {
+                "deadline_rule_id": item.deadline_rule_id,
+                "title": rule.title if rule else item.deadline_rule_id,
+                "citation": rule.cite if rule and rule.cite else regime.citation,
+                "due_at": item.due_at,
+                "status": item.status,
+                "met_by": None
+                if met is None
+                else {
+                    "event_type": met.event_type,
+                    "label": _event_label(definitions, met.event_type),
+                    "occurred_at": met.occurred_at,
+                    "recorded_by": _user(rt, met.recorded_by),
+                },
+            }
+        )
+    return found
+
+
+def _sent_notices(rt: Runtime, application_id: str) -> list[dict]:
+    templates = load_notices(rt)
+    rows = rt.conn.execute(
+        "SELECT communication_id, template_id, recipient_party_id, is_copy, method, sent_at FROM communication"
+        " WHERE application_id = ? ORDER BY sent_at, rowid",
+        (application_id,),
+    ).fetchall()
+    return [
+        {
+            "communication_id": row["communication_id"],
+            "notice_id": row["template_id"],
+            "title": templates.get(row["template_id"], {}).get("title", row["template_id"]),
+            "recipient": _party_name(rt, row["recipient_party_id"]),
+            "is_copy": bool(row["is_copy"]),
+            "method": row["method"],
+            "sent_at": row["sent_at"],
+        }
+        for row in rows
+    ]
+
+
+def _regimes(rt: Runtime, application_id: str, sent: list[dict]) -> list[dict]:
+    known = regimes.load_regimes(rt.reference_dir)
+    statuses = regimes.regime_statuses(rt, application_id, known)
+    parts = []
+    for regime, status in zip(known, statuses, strict=True):
+        found, overrides = _determinations(rt, application_id, regime)
+        parts.append(
+            {
+                "regime_id": regime.regime_id,
+                "label": regime.label,
+                "regulator": regime.regulator,
+                "citation": regime.citation,
+                "mark": status.mark,
+                "reasons": [
+                    {**asdict(reason), "subject_ref": _subject_ref(rt, reason.subject_entity, reason.subject_id)}
+                    for reason in status.reasons
+                ],
+                "determinations": found,
+                "overrides": overrides,
+                "deadlines": _deadlines(rt, application_id, regime),
+                "notices": [item for item in sent if regime.regime_id in NOTICE_REGIMES.get(item["notice_id"], ())],
+            }
+        )
+    return parts
+
+
+# --------------------------------------------------------------------------------------------------- the decision
+
+
+def _delegation(rt: Runtime, delegation_id: str | None) -> dict[str, Any] | None:
+    if not delegation_id:
+        return None
+    row = rt.conn.execute("SELECT * FROM delegation WHERE delegation_id = ?", (delegation_id,)).fetchone()
+    return {
+        "delegation_id": delegation_id,
+        "role": row["role"] if row else None,
+        "max_exposure": row["max_exposure"] if row else None,
+        "weakest_risk_rating": row["weakest_risk_rating"] if row else None,
+    }
+
+
+def _decisions(rt: Runtime, application_id: str) -> list[dict]:
+    """Each credit decision of the application, oldest first."""
+    sql = "SELECT id FROM credit_decision WHERE application_id = ? ORDER BY created_at, rowid"
+    found = []
+    for decision_id in _ids(rt, sql, application_id):
+        facts = _facts(rt, "credit_decision", decision_id)
+        value = {name: facts.get(name) for name in DECISION_FACTS}
+        if value["decision"] is None:
+            continue
+        found.append(
+            {
+                "decision_id": decision_id,
+                "decision": value["decision"],
+                "decided_at": value["decided_at"],
+                "decided_by": _users(rt, value["decided_by"]),
+                "basis": value["decision_basis"] or BY_A_PERSON,
+                "delegation": _delegation(rt, value["authority_basis"]),
+                "risk_rating": value["risk_rating"],
+                "standards": value["underwriting_standard_results"] or [],
+                "exceptions": value["exceptions"] or [],
+                "reasons": value["adverse_reasons"] or [],
+                "reasons_reviewed_by": _users(rt, value["reasons_reviewed_by"]),
+                "counteroffer_terms": value["counteroffer_terms"],
+                "counteroffer_expires_at": value["counteroffer_expires_at"],
+                "credit_narrative": value["credit_narrative"] or None,
+            }
+        )
+    return found
+
+
+def _exceptions_on_file(rt: Runtime, application_id: str) -> list[dict]:
+    """Each exception of the underwriting record. A denial does not copy them to the decision."""
+    sql = "SELECT id FROM underwriting_exception WHERE application_id = ? ORDER BY rowid"
+    found = []
+    for exception_id in _ids(rt, sql, application_id):
+        facts = _facts(rt, "underwriting_exception", exception_id)
+        if "standard" in facts:
+            found.append({name: facts.get(name) for name in ("standard", "compensating_factors")})
+    return found
+
+
+def _compensating_controls(rt: Runtime, application_id: str) -> list[dict]:
+    rows = rt.conn.execute(
+        "SELECT duty_pair, reason, approved_by, approved_at FROM compensating_control WHERE application_id = ?"
+        " ORDER BY approved_at, rowid",
+        (application_id,),
+    ).fetchall()
+    return [
+        {
+            "duty_pair": row["duty_pair"],
+            "reason": row["reason"],
+            "approved_by": _user(rt, row["approved_by"]),
+            "approved_at": row["approved_at"],
+        }
+        for row in rows
+    ]
+
+
+# ----------------------------------------------------------------------------------------------------- the people
+
+
+def _people(rt: Runtime, application_id: str, decisions: list[dict]) -> dict[str, list[dict]]:
+    statements = _ids(
+        rt,
+        "SELECT id FROM financial_statement WHERE party_id IN"
+        " (SELECT party_id FROM application_party WHERE application_id = ?)",
+        application_id,
+    )
+    lines = [
+        line
+        for statement_id in statements
+        for line in _ids(rt, "SELECT id FROM income_line WHERE financial_statement_id = ?", statement_id)
+    ]
+    entered = who_entered(rt, "financial_statement", statements) | who_entered(rt, "income_line", lines)
+    valuations = _ids(
+        rt,
+        "SELECT id FROM valuation WHERE collateral_id IN (SELECT collateral_id FROM collateral_link WHERE"
+        " credit_request_id IN (SELECT id FROM credit_request WHERE application_id = ?))",
+        application_id,
+    )
+    # The user who orders a valuation collects its first fact.
+    ordered = []
+    for valuation_id in valuations:
+        row = rt.conn.execute(
+            "SELECT collected_by FROM fact WHERE entity = 'valuation' AND entity_id = ? ORDER BY fact_id LIMIT 1",
+            (valuation_id,),
+        ).fetchone()
+        if row:
+            ordered.append(row["collected_by"])
+    disbursements = _ids(
+        rt,
+        "SELECT d.id FROM disbursement d JOIN loan l ON l.id = d.loan_id"
+        " JOIN credit_request c ON c.id = l.credit_request_id WHERE c.application_id = ? ORDER BY d.rowid",
+        application_id,
+    )
+    funds = [_facts(rt, "disbursement", item) for item in disbursements]
+    return {
+        "entered_financial_facts": _users(rt, entered),
+        "ordered_valuation": _users(rt, ordered),
+        "decided": _users(rt, [user["user_id"] for item in decisions for user in item["decided_by"]]),
+        "authorized_funds": _users(rt, [item["authorized_by"] for item in funds if item.get("authorized_by")]),
+        "released_funds": _users(rt, [item["released_by"] for item in funds if item.get("released_by")]),
+    }
+
+
+# ----------------------------------------------------------------------------------- the monitoring information
+
+
+def _monitoring(rt: Runtime, application_id: str, sent: list[dict]) -> dict[str, Any]:
+    """Facts about the collection only. This function reads no value of the monitoring information."""
+    notices = [item for item in sent if item["notice_id"] == MONITORING_NOTICE]
+    # Only the key columns of the restricted table: which parties have a record.
+    recorded = _ids(rt, "SELECT party_id FROM monitoring_information WHERE application_id = ?", application_id)
+    log = monitoring.access_log_of(rt, application_id)
+    return {
+        "required": monitoring.should_request(rt, application_id).requested,
+        "requested_at": notices[0]["sent_at"] if notices else None,
+        "recorded": bool(recorded),
+        "recorded_parties": len(recorded),
+        "access_log_count": len(log),
+        "refused_count": sum(1 for row in log if not row.allowed),
+    }
+
+
+def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
+    """The five parts of the compliance file of one application, in the order that an examiner reads them."""
+    sent = _sent_notices(rt, application_id)
+    decisions = _decisions(rt, application_id)
+    return {
+        "head": _head(rt, application_id),
+        "regimes": _regimes(rt, application_id, sent),
+        "other_notices": [item for item in sent if item["notice_id"] not in NOTICE_REGIMES],
+        "decision": {
+            "items": decisions,
+            "exceptions_on_file": _exceptions_on_file(rt, application_id),
+            "compensating_controls": _compensating_controls(rt, application_id),
+        },
+        "people": _people(rt, application_id, decisions),
+        "monitoring_information": _monitoring(rt, application_id, sent),
+    }

@@ -1,0 +1,13 @@
+/* The start page and the help pages. */
+.intro { font-size: 1.1rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1rem; }
+.tiles.one { grid-template-columns: minmax(0, 28rem); }
+.tile { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line);
+  border-top: 4px solid var(--accent); border-radius: 6px; padding: .5rem 1rem; }
+.tile h2 { margin: .25rem 0; font-size: 1.25rem; }
+.tile form { display: flex; flex-direction: column; gap: .5rem; margin-top: auto; }
+.tile button { font-size: 1.1rem; padding: .6rem 1rem; }
+.others { list-style: none; padding: 0; }
+.others li { margin-bottom: .4rem; }
+.job-aid { max-width: 48rem; }
+.job-aid img { max-width: 100%; height: auto; border: 1px solid var(--line); }

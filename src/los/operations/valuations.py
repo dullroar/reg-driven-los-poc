@@ -5,9 +5,32 @@ Specification Part II section 3.5 (`VALUATION`). An operation here reads the cal
 
 from __future__ import annotations
 
-from los.operations.applications import decode_values
+from los.errors import ControlError
+from los.operations.applications import current_values, decode_values
 from los.operations.registry import Call, NotFound, operation
+from los.reports.worklists import _address_text as address_text
 from los.services import valuation as valuation_service
+from los.spec import implements
+
+DATA_ENTRY_KINDS = valuation_service.DATA_ENTRY_KINDS
+# The facts of the collateral that the appraiser reads. No amount, price or term of the credit is here (D-1).
+DESK_COLLATERAL = ("legal_description", "acres", "construction_method", "residential_units")
+# The facts of a completed result that the appraiser reads back.
+DESK_RESULT = (
+    "valuation_kind",
+    "value",
+    "value_basis",
+    "effective_date",
+    "report_date",
+    "approaches_used",
+    "approaches_excluded_reason",
+    "credential",
+    "credential_state",
+    "credential_expiry",
+    "interior_inspection",
+    "independence_attestation",
+    "no_target_value_certification",
+)
 
 
 def _exists(call: Call, entity: str, entity_id: str) -> None:
@@ -15,16 +38,38 @@ def _exists(call: Call, entity: str, entity_id: str) -> None:
         raise NotFound(f"there is no {entity} {entity_id}")
 
 
+@implements("IC-2")
+def _check_completer(call: Call, valuation_id: str, facts: dict) -> None:
+    """Refuse a user who may not complete this valuation. The stored kind and the new kind both count."""
+    stored = current_values(call, "valuation", valuation_id)
+    kinds = {kind for kind in (stored.get("valuation_kind"), facts.get("valuation_kind")) if kind}
+    roles = set(call.user["roles"])
+    if kinds and kinds <= DATA_ENTRY_KINDS:
+        if roles & {"loan_officer", "customer_service_rep"}:
+            return
+        raise ControlError(
+            "A loan officer or a customer service representative completes this kind of valuation.",
+            spec_ids=("IC-2",),
+        )
+    evaluator = stored.get("evaluator_party_id")
+    is_evaluator = evaluator is not None and call.user["party_id"] == evaluator
+    if "appraiser" in roles and is_evaluator and facts.get("evaluator_party_id", evaluator) == evaluator:
+        return
+    raise ControlError("Only the appraiser who is the evaluator of the order completes it.", spec_ids=("IC-2",))
+
+
 @operation(
     "valuations.order",
     "POST",
     "/collateral/{collateral_id}/valuations",
     summary="Order a valuation of a collateral",
+    roles=("loan_officer", "customer_service_rep"),
     body={"evaluator_party_id": "Id"},
 )
 def order_valuation(call: Call) -> dict:
     """Result: `{"ok": true, "valuation_id"}`. 404 for an unknown collateral. 422 `invalid_fact` for a collateral
-    that no application holds or an evaluator that is not a party."""
+    that no application holds, or an evaluator that owns the collateral or has a role other than `evaluator` on the
+    application."""
     collateral_id = call.path["collateral_id"]
     _exists(call, "collateral", collateral_id)
     valuation_id = valuation_service.order_valuation(
@@ -38,17 +83,23 @@ def order_valuation(call: Call) -> dict:
     "POST",
     "/valuations/{valuation_id}/complete",
     summary="Store the result of a valuation",
+    roles=("appraiser", "loan_officer", "customer_service_rep"),
     body={"facts": "Object"},
 )
 def complete_valuation(call: Call) -> dict:
     """Result: `{"ok": true, "valuation_id"}`. `facts` has the attributes of `valuation` as text (for example
     `value`). `completed_at` is the clock time unless `facts` has it. 404 for an unknown valuation. 422
-    `invalid_fact` for a value that the catalog refuses."""
+    `invalid_fact` for a value that the catalog refuses. 403 `control`: only the appraiser who is the evaluator of
+    the order completes a valuation of the kind `appraisal` or `valuation`, or one with no kind. Only the loan officer
+    and the customer service representative complete the other kinds.
+
+    422 `invalid_fact` for a valuation of the kind `appraisal` or `valuation`, or with no kind, when `facts` does not
+    have `independence_attestation` true, `no_target_value_certification` true and a `credential`."""
     valuation_id = call.path["valuation_id"]
     _exists(call, "valuation", valuation_id)
-    valuation_service.complete_valuation(
-        call.rt, valuation_id, decode_values(call, "valuation", call.body["facts"]), by=call.user["user_id"]
-    )
+    facts = decode_values(call, "valuation", call.body["facts"])
+    _check_completer(call, valuation_id, facts)
+    valuation_service.complete_valuation(call.rt, valuation_id, facts, by=call.user["user_id"])
     return {"ok": True, "valuation_id": valuation_id}
 
 
@@ -57,6 +108,7 @@ def complete_valuation(call: Call) -> dict:
     "POST",
     "/valuations/{valuation_id}/rely-on",
     summary="Mark the valuation that the decision relies on",
+    roles=("underwriter", "approver"),
     body={},
 )
 def rely_on_valuation(call: Call) -> dict:
@@ -66,3 +118,75 @@ def rely_on_valuation(call: Call) -> dict:
     _exists(call, "valuation", valuation_id)
     valuation_service.mark_relied_on(call.rt, valuation_id, by=call.user["user_id"])
     return {"ok": True, "valuation_id": valuation_id}
+
+
+def _desk(call: Call) -> list:
+    """The valuation rows that are ordered from the evaluator party of the user."""
+    party_id = call.user["party_id"]
+    if not party_id:
+        return []
+    rows = call.rt.conn.execute(  # read model
+        "SELECT id, collateral_id, created_at, created_by FROM valuation ORDER BY created_at, id"
+    ).fetchall()
+    return [row for row in rows if current_values(call, "valuation", row["id"]).get("evaluator_party_id") == party_id]
+
+
+def _desk_row(call: Call, row) -> dict:
+    """One order of the desk: the order, the collateral and the property address."""
+    valuation = current_values(call, "valuation", row["id"])
+    collateral = current_values(call, "collateral", row["collateral_id"])
+    labels = {item.code: item.label for item in call.rt.catalog.codes("CollateralType")}
+    user = call.rt.conn.execute(  # read model
+        "SELECT display_name FROM app_user WHERE user_id = ?", (row["created_by"],)
+    ).fetchone()
+    complete = valuation.get("completed_at") is not None
+    return {
+        "valuation_id": row["id"],
+        "collateral": labels.get(collateral.get("collateral_type"), "Collateral"),
+        "property_address": address_text(collateral.get("address")),
+        "ordered_at": row["created_at"],
+        "ordered_by": user["display_name"] if user else None,
+        "complete": complete,
+        "completed_at": valuation.get("completed_at"),
+        "valuation_kind": valuation.get("valuation_kind"),
+        "value": valuation.get("value") if complete else None,
+    }
+
+
+@operation(
+    "valuations.mine",
+    "GET",
+    "/valuations/mine",
+    summary="List the valuations that are ordered from the evaluator party of the user",
+    roles=("appraiser",),
+)
+@implements("053")
+def my_valuations(call: Call) -> dict:
+    """Result: `{"items": [{"valuation_id", "collateral", "property_address", "ordered_at", "ordered_by", "complete",
+    "completed_at", "valuation_kind", "value"}]}`. The valuations that are not complete come first. `value` is null
+    until the valuation is complete. The result has no fact of the credit request."""
+    items = [_desk_row(call, row) for row in _desk(call)]
+    return {"items": sorted(items, key=lambda item: item["complete"])}
+
+
+@operation(
+    "valuations.desk_item",
+    "GET",
+    "/valuations/{valuation_id}/desk",
+    summary="Show one valuation order of the user, with the collateral",
+    roles=("appraiser",),
+)
+@implements("053")
+def desk_item(call: Call) -> dict:
+    """Result: a row of `valuations.mine`, with `collateral_facts` and `result` (the facts of the completed
+    valuation, or `{}`). 404 for a valuation that is not ordered from the party of the user."""
+    valuation_id = call.path["valuation_id"]
+    row = next((item for item in _desk(call) if item["id"] == valuation_id), None)
+    if row is None:
+        raise NotFound(f"there is no valuation {valuation_id} on your desk")
+    found = _desk_row(call, row)
+    collateral = current_values(call, "collateral", row["collateral_id"])
+    valuation = current_values(call, "valuation", valuation_id)
+    found["collateral_facts"] = {key: collateral[key] for key in DESK_COLLATERAL if collateral.get(key) is not None}
+    found["result"] = {key: valuation[key] for key in DESK_RESULT if key in valuation} if found["complete"] else {}
+    return found

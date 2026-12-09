@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "applications/macros.html" import app_field %}
+{% block title %}Credit reports{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/applications.css">{% endblock %}
+{% block content %}
+{% set base = "/applications/" ~ application_id %}
+<h1>Credit reports: {{ ("party:" ~ party.party_id) | name }}</h1>
+<p><a href="{{ base }}">Back to the application {{ ("application:" ~ application_id) | name }}</a></p>
+<p class="help">The bureau is a simulator: the last three digits of the tax ID are the score if from {{ score_min }} to {{ score_max }}, else a computed number.</p>
+
+{% if is_final %}
+<p class="help">This application has a final status. No act can change it.</p>
+{% else %}
+{% if party.party_kind == "individual" %}
+<section aria-label="Get a credit report">
+  <h2>Get a credit report</h2>
+  {% if can("credit_reports.pull") %}
+  <form method="post" action="{{ base }}/parties/{{ party.party_id }}/credit-reports" class="entity-form">
+    {% for group in groups %}{% for f in group.fields %}{{ app_field(f, group.prefix ~ f.attribute, group.entity) }}{% endfor %}{% endfor %}
+    <button type="submit">Get a credit report</button>
+  </form>
+  {% else %}
+  <p class="help">Only a {{ "loan_officer" | role_label }} or a {{ "customer_service_rep" | role_label }} can get a credit report.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% if can("applications.add_child") %}
+<p><a href="{{ base }}/add/party/{{ party.party_id }}/credit_report">Record a report by hand</a></p>
+{% endif %}
+{% endif %}
+
+<section aria-label="Credit reports">
+  <h2>Reports on record</h2>
+  {% for report in reports %}
+  <article class="card credit-report">
+    <h3>Report {{ loop.index }}</h3>
+    <dl>
+      <dt>Bureau</dt>
+      <dd>{{ report.cra_name | or_not_recorded }}{% if report.cra_name in simulator_names %} (fictional){% endif %}</dd>
+      <dt>Date</dt>
+      <dd>{{ report.pulled_at | date }}</dd>
+      <dt>Permissible purpose</dt>
+      <dd>{{ report.permissible_purpose | label("credit_report.permissible_purpose") }}</dd>
+      <dt>Used in a decision</dt>
+      <dd>{{ report.used_in_decision | yes_no }}</dd>
+      <dt>Used in the pricing</dt>
+      <dd>{{ report.used_in_pricing | yes_no }}</dd>
+    </dl>
+    {% for score in report.scores %}
+    <h4>{{ score.model_name | or_not_recorded }}{% if score.model_version %}, version {{ score.model_version }}{% endif %}</h4>
+    <p>Score: {{ score.score | or_not_recorded }} (range {{ score.range_low | or_not_recorded }} to {{ score.range_high | or_not_recorded }})</p>
+    <p>Key factors:</p>
+    <ul>
+      {% for factor in score.key_factors %}<li class="factor">{{ factor.text | plain }}</li>
+      {% else %}<li>Not recorded</li>{% endfor %}
+    </ul>
+    {% else %}<p>No score is on record for this report.</p>{% endfor %}
+  </article>
+  {% else %}<p>No credit report is on record.</p>{% endfor %}
+</section>
+{% endblock %}

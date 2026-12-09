@@ -1,0 +1,156 @@
+[
+  {
+    "title": "Start the product and choose your role",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Choose your job role." },
+      { "shot": "start", "caption": "The start page" },
+      { "start_as": "Examiner" },
+      { "expect": "Welcome, Ezra Elmwood" },
+      { "expect": "Your role: Examiner." },
+      { "shot": "home", "caption": "The home page of the Examiner" }
+    ]
+  },
+  {
+    "title": "Read the compliance dashboard and choose a sample",
+    "actions": [
+      { "click": "Compliance dashboard", "number": 1 },
+      { "expect": "Applications with a problem" },
+      { "expect": "A-2027-0016" },
+      { "shot": "dashboard", "caption": "The compliance dashboard, applications with a problem" },
+      { "click": "All applications" },
+      { "expect": "A-2027-0014" },
+      { "expect": "A-2027-0018" },
+      { "shot": "dashboard-all", "caption": "The compliance dashboard, all applications" }
+    ]
+  },
+  {
+    "title": "Read the compliance records of the booked loan",
+    "actions": [
+      { "click": "Applications", "number": 1 },
+      { "fill": "Application number or name", "value": "A-2027-0014" },
+      { "click": "Show" },
+      { "click": "A-2027-0014" },
+      { "expect": "Nora J. Fenmore" },
+      { "expect": "Booked" },
+      { "expect": "Deliver or mail Loan Estimate" },
+      { "shot": "booked", "caption": "The application page of the booked loan" },
+      { "click": "Events" },
+      { "expect": "Events of A-2027-0014 Nora J. Fenmore" },
+      { "expect": "Notice of action delivered" },
+      { "shot": "booked-events", "caption": "The events of the booked loan" },
+      { "click": "Back to the application" },
+      { "click": "Compliance file" },
+      { "expect": "Nora J. Fenmore" },
+      { "shot": "compliance-file", "caption": "The compliance file of the booked loan" }
+    ]
+  },
+  {
+    "title": "Follow one determination back to its facts and its requirement",
+    "actions": [
+      { "open": { "application": "A-2027-0014" } },
+      { "click": "AR-05" },
+      { "expect": "Determination: HPML" },
+      { "expect": "Facts that the rule read" },
+      { "expect": "Hpml spread first lien conforming" },
+      { "expect": "12 CFR 1026.35(a)(1)" },
+      { "shot": "determination", "caption": "The determination of the higher-priced mortgage loan rule" },
+      { "click": "History", "within": "Rate spread" },
+      { "expect": "Rate spread" },
+      { "shot": "fact-history", "caption": "The history of one fact" },
+      { "open": { "application": "A-2027-0014" } },
+      { "click": "AR-05" },
+      { "click": "Lineage" },
+      { "expect": "Lineage of determination" },
+      { "expect": "Derived by the system" },
+      { "expect": "HPML spread first lien conforming" },
+      { "shot": "lineage", "caption": "The lineage page" },
+      { "click": "AR-05" },
+      { "expect": "AR-05: HPML" },
+      { "expect": "Rule text" },
+      { "shot": "trace", "caption": "The trace page of the requirement AR-05" }
+    ]
+  },
+  {
+    "title": "Read the denied application",
+    "actions": [
+      { "click": "Applications", "number": 1 },
+      { "fill": "Application number or name", "value": "A-2027-0018" },
+      { "click": "Show" },
+      { "click": "A-2027-0018" },
+      { "expect": "Russell E. Quimby" },
+      { "expect": "Denied" },
+      { "expect": "Notify applicant of action taken (regime A)" },
+      { "shot": "denied", "caption": "The application page of the denied application" },
+      { "click": "Events" },
+      { "expect": "Credit decision made" },
+      { "expect": "Notice of action delivered" },
+      { "expect": "2027-02-25 16:00" },
+      { "shot": "denied-events", "caption": "The events of the denied application" },
+      { "click": "Back to the application" },
+      { "click": "Compliance file" },
+      { "expect": "Russell E. Quimby" },
+      { "shot": "denied-file", "caption": "The compliance file of the denied application" }
+    ]
+  },
+  {
+    "title": "Read the controls",
+    "actions": [
+      { "click": "Compliance", "number": 1 },
+      { "expect": "Reports of each regime" },
+      { "click": "Overrides and exceptions" },
+      { "expect": "Overrides and underwriting exceptions" },
+      { "expect": "Asked for by: Olivia Oakridge" },
+      { "shot": "overrides", "caption": "The overrides and underwriting exceptions" },
+      { "click": "Applications", "number": 1 },
+      { "fill": "Application number or name", "value": "A-2027-0014" },
+      { "click": "Show" },
+      { "click": "A-2027-0014" },
+      { "click": "Events" },
+      { "expect": "Avery Ashford" },
+      { "expect": "Credit decision made" },
+      { "expect": "Funds disbursed" },
+      { "expect": "Felix Fenwick" },
+      { "shot": "booked-users", "caption": "The users of the acts of the booked loan" }
+    ]
+  },
+  {
+    "title": "Read the access log of the monitoring information",
+    "actions": [
+      { "click": "Compliance", "number": 1 },
+      { "click": "Access log", "within": "A-2027-0014" },
+      { "expect": "Access log of the monitoring information" },
+      { "expect": "Colette Compton" },
+      { "shot": "access-log", "caption": "The access log of the monitoring information" },
+      { "click": "Back to the monitoring information" },
+      { "expect": "Only a Compliance Specialist can read the values." },
+      { "shot": "no-values", "caption": "The monitoring information with no values" }
+    ]
+  },
+  {
+    "title": "See that your role changes nothing",
+    "actions": [
+      { "click": "Applications", "number": 1 },
+      { "fill": "Application number or name", "value": "A-2027-0016" },
+      { "click": "Show" },
+      { "click": "A-2027-0016" },
+      { "expect": "Only a Loan Officer or a Customer Service Representative can do the intake acts." },
+      { "expect": "Only a Loan Officer can set the pricing." },
+      { "expect": "Only a Credit Analyst or an Approver can open the decision screen." },
+      { "expect": "Missed" },
+      { "shot": "no-acts", "caption": "An open application with no act" },
+      { "click": "AR-03" },
+      { "expect": "Your role cannot request an override." },
+      { "shot": "no-override", "caption": "A determination with no override act" },
+      { "click": "Back to the application" },
+      { "click": "Notices" },
+      { "expect": "Your role cannot send a notice." },
+      { "click": "Back to the application" },
+      { "click": "Tasks" },
+      { "expect": "Your role cannot close a task." },
+      { "click": "Back to the application" },
+      { "click": "Fees" },
+      { "expect": "Only a Loan Officer can charge a fee." }
+    ]
+  }
+]

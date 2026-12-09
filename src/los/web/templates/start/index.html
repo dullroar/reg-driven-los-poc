@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "start/macros.html" import tile, introduction %}
+{% block title %}Start{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/start.css">{% endblock %}
+{% block content %}
+<h1>{{ about.institution_name or "LOS" }}</h1>
+{{ introduction(about) }}
+<p>Choose your job role.</p>
+<div class="tiles">
+  {% for item in tiles %}{{ tile(item) }}{% endfor %}
+</div>
+
+<h2>Other roles</h2>
+<form method="post" action="/sign-in">
+  <ul class="others">
+    {% for u in others %}
+    <li><button type="submit" name="user_id" value="{{ u.user_id }}">Start as {{ u.display_name }}</button> {{ u.role_labels | join(", ") }}</li>
+    {% endfor %}
+  </ul>
+</form>
+<p><a href="/help">Read the job aids</a></p>
+{% endblock %}

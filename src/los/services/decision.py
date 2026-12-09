@@ -24,10 +24,10 @@ from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import ADVERSE_DECISIONS, notice_of_action_data
 from los.notices.send import send_notice
 from los.runtime import Runtime
-from los.services import underwriting
+from los.services import scorecard, underwriting
 from los.services.disclosures import recipients_of, record_receipt_of_notice
 from los.spec import implements
-from los.types import new_id
+from los.types import money, new_id
 from los.workflow import decision as workflow_decision
 from los.workflow.events import Event, last_event, record_event
 from los.workflow.gates import check
@@ -35,17 +35,104 @@ from los.workflow.states import status_of, transition
 from los.workflow.terms import record_terms
 
 NOTICE_OF_ACTION = "N-01"
+SCORED = "scored"
+JUDGMENTAL = "judgmental"
 COUNTEROFFER_NOTIFIED = "counteroffer_notified"
 COUNTEROFFER_ACCEPTED = "counteroffer_accepted"
+
+
+@implements("023", "173")
+def _follow_scorecard(rt: Runtime, application_id: str, decision: str, details: dict[str, Any]) -> None:
+    """Refuse a `scored` decision that the scorecard does not support. Add its reports and its denial reasons.
+
+    The decision is `approve` or `deny` and equal to the recommendation. A larger amount in the terms of the call
+    counts against the scorecard limit. A scored denial gives only reasons of the score.
+    """
+    amounts: dict[str, Any] = {}
+    for key in ("approved_terms", "counteroffer_terms"):
+        for credit_request_id, terms in (details.get(key) or {}).items():
+            if isinstance(terms, dict) and "amount" in terms:
+                amount = money(terms["amount"])
+                amounts[credit_request_id] = max(amount, amounts.get(credit_request_id, amount))
+    found = scorecard.evaluate(rt, application_id, amounts=amounts)
+    result = found.recommendation.result
+    expected = {scorecard.APPROVE: "approve", scorecard.DECLINE: "deny"}.get(result)
+    if decision != expected:
+        raise FactError(
+            f"The decision '{decision}' can not be scored. The scorecard gives '{result}': "
+            f"{found.recommendation.reason} Record a judgmental decision.",
+            field="decision_basis",
+        )
+    if decision == "deny":
+        given = list(details.get("adverse_reasons") or ())
+        other = [code for code in given if code not in found.denial_reasons]
+        if not found.denial_reasons or other:
+            raise FactError(
+                "A scored denial gives the reasons of the score only. "
+                f"The score gives: {', '.join(found.denial_reasons) or 'no reason'}. "
+                f"The call also gives: {', '.join(map(str, other)) or 'nothing'}.",
+                field="reasons",
+            )
+        details["adverse_reasons"] = given or list(found.denial_reasons)
+    read = [borrower.credit_report_id for borrower in found.borrowers]
+    named = list(details.get("credit_report_ids") or ())
+    details["credit_report_ids"] = [*named, *(report_id for report_id in read if report_id not in named)]
+
+
+# -- the credit narrative -----------------------------------------------------------------------------
+
+# The states that come before a credit decision.
+BEFORE_DECISION = ("inquiry", "received", "incomplete", "complete", "underwriting")
+
+
+def narrative(rt: Runtime, application_id: str) -> str | None:
+    """The credit narrative on file before the decision, or `None`."""
+    found = rt.store.get("application", application_id, "credit_narrative")
+    return None if found is None else found.value
+
+
+@implements("042")
+def record_narrative(rt: Runtime, application_id: str, text: str, *, by: str) -> None:
+    """Write or change the credit narrative before the decision. The history stays.
+
+    The catalog gives the attribute the class `D`, so that the generic fact operation can not write it. Thus the
+    source is `system_derived`. `collected_by` names the analyst.
+    """
+    if not text.strip():
+        raise FactError("The credit narrative has no text.", field="credit_narrative")
+    status = status_of(rt, application_id)
+    if status not in BEFORE_DECISION:
+        raise WorkflowError(f"The application is '{status}'. The narrative changes only before the decision.")
+    rt.store.set(
+        "application",
+        application_id,
+        "credit_narrative",
+        text.strip(),
+        source="system_derived",
+        collected_by=by,
+        change_reason="credit narrative changed",
+    )
 
 
 def decide(rt: Runtime, application_id: str, decision: str, *, by: str, **details: Any) -> str:
     """Record the credit decision and return its ID. `details` are the arguments of `record_decision`.
 
+    `credit_report_ids` in `details` are the credit reports that the decision used.
+
     The standard results on file (`underwriting.record_standards`) are used when the call gives no `standards`.
     For an offer of credit, the exceptions on file for a standard that is not met are added to the exceptions of
     the call. The user `by` approves them (CD-1). A denial approves no exception on file (specification 7.3).
+
+    `decision_basis` is `scored` or `judgmental` (the default). A `scored` decision is checked against the
+    scorecard. The decision keeps the `credit_narrative` of the call, or else the narrative on file.
     """
+    basis = details.get("decision_basis") or JUDGMENTAL
+    if basis not in (SCORED, JUDGMENTAL):
+        raise FactError(f"The decision basis is '{SCORED}' or '{JUDGMENTAL}'.", field="decision_basis")
+    details["decision_basis"] = basis
+    if basis == SCORED:
+        _follow_scorecard(rt, application_id, decision, details)
+    details["credit_narrative"] = (details.get("credit_narrative") or "").strip() or narrative(rt, application_id)
     on_file = underwriting.get(rt, application_id)
     standards = [dict(s) for s in details.get("standards") or on_file["standards"]]
     details["standards"] = standards

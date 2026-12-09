@@ -1,8 +1,13 @@
-{# Panel: the decision and the credit review. Shown only in the states where they apply. #}
+{# Panel: the decision and the credit review. Shown only in the statuses where they apply. #}
 {% if panel.show %}
 <section aria-label="Decision" class="decision">
   <h2>Decision</h2>
-  <p>Status: {{ panel.status }}.</p>
+  <p>Status: {{ panel.status | label("AppStatus") }}.</p>
+  {# The link shows for each role that has an act on the decision screen. #}
+  {% if can("decisions.record") or can("decisions.accept_commitment") or can("decisions.accept_counteroffer") or can("decisions.send_notice") %}
   <p class="panel-links"><a href="/applications/{{ panel.application_id }}/decision">Open the decision screen</a></p>
+  {% else %}
+  <p class="help">Only a {{ "underwriter" | role_label }} or an {{ "approver" | role_label }} can open the decision screen. The <a href="/applications/{{ panel.application_id }}/compliance-file">compliance file</a> shows the recorded decision.</p>
+  {% endif %}
 </section>
 {% endif %}

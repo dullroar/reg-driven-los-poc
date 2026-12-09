@@ -3,8 +3,18 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/forms.css">{% endblock %}
 {% block content %}
 <h1>Why is "{{ label }}" a field?</h1>
-<article class="why">{{ body_html | safe }}</article>
+<p>{{ kind_words }}. Class: {{ obligation_class | class_label }}.</p>
+{# The text below is the specification. It holds technical names by design. #}
+<article class="why" data-raw>{{ body_html | safe }}</article>
 {% if requirements %}
-<ul class="requirement-ids">{% for req in requirements %}<li id="{{ req.id }}">{{ req.id }}</li>{% endfor %}</ul>
+<ul class="requirement-ids">
+  {% for r in requirements %}<li id="{{ r.id }}">{% if r.number %}<a href="/trace/{{ r.id }}">Requirement {{ r.id }}</a>{% else %}{{ r.id | spec_ref }}{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if rule_citations %}
+<h2>Rules that read this fact, with their citations</h2>
+<ul class="rule-citations">
+  {% for r in rule_citations %}<li>{{ r.rule_id | spec_ref }}. Citations: {{ r.citations | join("; ") or "none recorded" }}</li>{% endfor %}
+</ul>
 {% endif %}
 {% endblock %}

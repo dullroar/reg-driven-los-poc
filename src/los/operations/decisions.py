@@ -30,6 +30,9 @@ ATTRIBUTES = (
     "counteroffer_terms",
     "counteroffer_expires_at",
     "reasons_reviewed_by",
+    "credit_reports_used",
+    "decision_basis",
+    "credit_narrative",
 )
 
 
@@ -60,20 +63,30 @@ def _decision_row(call: Call, decision_id: str) -> Any:
         "counteroffer_expires_at": "Date?",
         "applicant_requested_lower_amount": "Bool?",
         "approved_terms": "Object?",
+        "credit_report_ids": "List?",
+        "decision_basis": "Text?",
+        "credit_narrative": "Text?",
     },
 )
 def record_decision(call: Call) -> dict:
     """Result: `{"application_id", "status", "decision_id"}`. `decision` is `approve`, `approve_reduced`,
     `counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard
-    results and the exceptions on file are used (`underwriting.record_standards`). 404 for an unknown application.
+    results and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the
+    credit reports that the decision used (`credit_reports.list`). `decision_basis` is `scored` or `judgmental`
+    (the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of
+    `underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes
+    the reasons of the score. `credit_narrative` replaces the narrative on file for this decision.
+    404 for an unknown application.
     403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a
     duty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`
-    when the state does not allow the decision. 422 `invalid_fact` for a bad value."""
+    when the state does not allow the decision. 422 `invalid_fact` for a bad value, a credit report that is not
+    a report of a party of the application, or a `scored` decision that the scorecard does not support."""
     application_id = call.path["application_id"]
     require_application(call, application_id)
     body = call.body
     details: dict[str, Any] = {"risk_rating": body["risk_rating"], "adverse_reasons": body.get("reasons") or ()}
-    for key in ("counteroffer_terms", "counteroffer_expires_at", "applicant_requested_lower_amount", "approved_terms"):
+    optional = ("counteroffer_terms", "counteroffer_expires_at", "applicant_requested_lower_amount", "approved_terms")
+    for key in (*optional, "credit_report_ids", "decision_basis", "credit_narrative"):
         if key in body:
             details[key] = body[key]
     try:
@@ -96,10 +109,12 @@ def record_decision(call: Call) -> dict:
 def get_decision(call: Call) -> dict:
     """Result: `{"application_id", "status", "decision_id", "decision", "decided_at", "decided_by" (a list),
     "authority_basis", "risk_rating", "standards", "exceptions", "reasons" (a ranked list of `{"rank", "code"}`),
-    "counteroffer_terms", "counteroffer_expires_at", "reasons_reviewed_by" (a list), "notice",
-    "monitoring_information"}`. A value that is not on file is null. `notice` is `{"sent", "communication_ids",
-    "sent_at", "received_at", "receipt_basis"}` for the original of N-01. `monitoring_information` is the one line
-    `held apart from the credit file`. 404 for an unknown application or an application with no decision."""
+    "counteroffer_terms", "counteroffer_expires_at", "reasons_reviewed_by" (a list), "credit_reports_used" (a list
+    of `{"credit_report_id", "credit_score_ids"}`), "decision_basis", "credit_narrative", "notice",
+    "monitoring_information"}`. A value that is not on
+    file is null. `notice` is `{"sent", "communication_ids", "sent_at", "received_at", "receipt_basis"}` for the
+    original of N-01. `monitoring_information` is the one line `held apart from the credit file`. 404 for an
+    unknown application or an application with no decision."""
     application_id = call.path["application_id"]
     require_application(call, application_id)
     rt = call.rt
@@ -138,6 +153,9 @@ def get_decision(call: Call) -> dict:
         "counteroffer_terms": value["counteroffer_terms"],
         "counteroffer_expires_at": value["counteroffer_expires_at"],
         "reasons_reviewed_by": value["reasons_reviewed_by"] or [],
+        "credit_reports_used": value["credit_reports_used"] or [],
+        "decision_basis": value["decision_basis"],
+        "credit_narrative": value["credit_narrative"],
         "notice": notice,
         "monitoring_information": MONITORING_LINE,
     }
@@ -148,6 +166,17 @@ def get_decision(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/compensating-controls",
     summary="Ask for a compensating control for a duty pair that one user did",
+    roles=(
+        "loan_officer",
+        "customer_service_rep",
+        "underwriter",
+        "approver",
+        "closer",
+        "funding_authorizer",
+        "funding_releaser",
+        "compliance",
+        "administrator",
+    ),
     body={"pair": "Text", "reason": "Text", "first_users": "List", "second_user": "Text"},
 )
 def record_compensating_control(call: Call) -> dict:
@@ -174,6 +203,7 @@ def record_compensating_control(call: Call) -> dict:
     "POST",
     "/compensating-controls/{control_id}/approve",
     summary="Approve a request for a compensating control as another user",
+    roles=("compliance",),
 )
 def approve_compensating_control(call: Call) -> dict:
     """Result: `{"ok": true, "request_id", "control_id", "status"}`. `{control_id}` in the path is the ID of the
@@ -195,6 +225,7 @@ def approve_compensating_control(call: Call) -> dict:
     "POST",
     "/decisions/{decision_id}/confirm-reasons",
     summary="Confirm the adverse reasons of a decision against the file",
+    roles=("underwriter", "approver", "compliance"),
 )
 def confirm_reasons(call: Call) -> dict:
     """Result: `{"ok": true, "decision_id", "application_id"}`. The reviewer is the user of the call and must not be
@@ -211,6 +242,7 @@ def confirm_reasons(call: Call) -> dict:
     "POST",
     "/decisions/{decision_id}/notice",
     summary="Send the notice of action (N-01) for a decision",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"method": "Code"},
 )
 def send_notice(call: Call) -> dict:
@@ -237,6 +269,7 @@ def send_notice(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/decision/notice-receipt",
     summary="Record the day that the applicant received the notice of action",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"received_on": "Date"},
 )
 def record_notice_receipt(call: Call) -> dict:
@@ -268,6 +301,7 @@ def _answer(call: Call, act: Any) -> dict:
     "POST",
     "/applications/{application_id}/counteroffer/accept",
     summary="The applicant accepted the counteroffer",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def accept_counteroffer(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `approved`. 404 for an unknown
@@ -280,6 +314,7 @@ def accept_counteroffer(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/counteroffer/reject",
     summary="The applicant refused the counteroffer",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def reject_counteroffer(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `denied`. 404 for an unknown application.
@@ -292,6 +327,7 @@ def reject_counteroffer(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/commitment/accept",
     summary="The applicant accepted the commitment",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def accept_commitment(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `closing_prep`. 404 for an unknown
@@ -304,6 +340,7 @@ def accept_commitment(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/commitment/not-accepted",
     summary="The applicant did not accept the commitment in time",
+    roles=("loan_officer", "customer_service_rep"),
 )
 def commitment_not_accepted(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}`. The status is `approved_not_accepted`. 404 for an

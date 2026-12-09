@@ -200,6 +200,23 @@ def test_seeded_scenario_overview(api):
     assert api.get("/applications", UNDERWRITER, status="denied").json() == {"items": []}
 
 
+@pytest.mark.operation("applications.list")
+def test_list_finds_by_applicant_name_and_by_number(api):
+    number = api.get("/applications/s01-app-1", OFFICER).json()["application_number"]
+    searches = ["meadow", "MEADOWBROOK"] + ([number[-4:].lower()] if number else [])
+    for text in searches:
+        found = api.get("/applications", OFFICER, q=text).json()["items"]
+        assert [item["application_id"] for item in found] == ["s01-app-1"], text
+    assert api.get("/applications", OFFICER, q="no such name").json() == {"items": []}
+
+
+@pytest.mark.operation("applications.get")
+def test_get_says_when_the_status_is_final(api):
+    assert api.get("/applications/s01-app-1", OFFICER).json()["is_final"] is False
+    assert api.post("/applications/s01-app-1/withdraw", {}, OFFICER).status_code == 200
+    assert api.get("/applications/s01-app-1", OFFICER).json()["is_final"] is True
+
+
 @pytest.mark.operation("applications.get")
 def test_get_unknown_application_is_404(api):
     response = api.get("/applications/nothing", OFFICER)
@@ -326,3 +343,14 @@ def test_price_refusals(api):
     assert derived.status_code == 422
     assert derived.json()["error"]["code"] == "invalid_fact"
     assert api.post("/credit-requests/s01-cr-1/pricing", {"terms": {}}, UNDERWRITER).status_code == 403
+
+
+@pytest.mark.operation("applications.get", "applications.mark_incomplete")
+def test_the_overview_lists_the_missing_items(api):
+    created = api.post("/applications", {"channel": "telephone"}, "u-officer")
+    assert created.status_code == 200, created.text
+    path = f"/applications/{created.json()['application_id']}"
+    assert api.get(path, "u-officer").json()["missing_items"] == []
+    marked = api.post(f"{path}/incomplete", {"missing_items": ["tax return", "survey"]}, "u-officer")
+    assert marked.status_code == 200, marked.text
+    assert api.get(path, "u-officer").json()["missing_items"] == ["tax return", "survey"]

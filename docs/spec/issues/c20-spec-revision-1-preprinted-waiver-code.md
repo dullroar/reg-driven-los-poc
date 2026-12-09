@@ -2,7 +2,7 @@
 id: c20-spec-revision-1-preprinted-waiver-code
 spec_ids: ["DL-R3", "3.10", "4"]
 kind: improvement
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,4 +22,6 @@ Add `preprinted_waiver_form` to `document.document_type` in the reference data.
 
 ## Resolution
 
-Deferred. A later data step adds the code value. Raised by the issue `c06-deadlines-conditions-readings`.
+Applied. The data exists now. `data/reference/code_sets.csv` has the value `preprinted_waiver_form` ("Pre-printed waiver form") in the code set `document.document_type`. A user can select it when the user records a document. The waiver check in `src/los/deadlines/conditions.py` reads it. `tests/test_catalog.py` and `tests/deadlines/test_conditions.py` prove the two parts. The specification needed no change, because section 4 names the value already.
+
+Raised by the issue `c06-deadlines-conditions-readings`.

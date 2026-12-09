@@ -5,9 +5,9 @@
 <h1>Users</h1>
 <p><a href="/admin">Back to administration</a>. These are demonstration users.</p>
 <table>
-  <thead><tr><th>User</th><th>Name</th><th>Roles</th></tr></thead>
+  <thead><tr><th>Name</th><th>Roles</th></tr></thead>
   <tbody>
-  {% for u in items %}<tr><td>{{ u.user_id }}</td><td>{{ u.display_name }}</td><td>{{ u.roles | join(", ") }}</td></tr>{% endfor %}
+  {% for u in items %}<tr data-user="{{ u.user_id }}"><td>{{ u.display_name }}</td><td>{{ u.role_labels | join(", ") or "Not recorded" }}</td></tr>{% endfor %}
   </tbody>
 </table>
 {% endblock %}

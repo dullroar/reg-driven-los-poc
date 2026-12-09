@@ -61,8 +61,10 @@ def test_override_by_the_same_user_is_refused_and_by_a_second_user_works(client)
     base = f"{APP}/determinations/{determination_id}"
     asked = client.post(f"{base}/override", data={"outcome": "consumer", "reason": "The file shows it."})
     assert asked.status_code == 303
-    page = client.get(base).text
-    override_id = re.search(r"/overrides/(\d+)/approve", page).group(1)
+    assert "Only an Approver or a Compliance Specialist can approve." in client.get(base).text
+    sign_in(client, APPROVER)
+    override_id = re.search(r"/overrides/(\d+)/approve", client.get(base).text).group(1)
+    sign_in(client, OFFICER)
 
     same = client.post(f"{base}/overrides/{override_id}/approve", data={})
     assert same.status_code == 403

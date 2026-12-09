@@ -1,6 +1,7 @@
-"""The data that the notices N-02 and N-04 to N-11 print.
+"""The data that the notices N-02, N-04 to N-13 print.
 
-Specification Part II section 8. Each function reads facts, determinations and parameters, and returns the
+Specification Part II section 8. N-12 and N-13 are not IDs of the specification yet (issue file
+`d06-score-notices`). Each function reads facts, determinations and parameters, and returns the
 dictionary that `render` needs. A value that the notice prints and that is not on file is an error
 (`FactError`); no notice goes out with a blank. N-01 and N-03 are in `render.py`.
 
@@ -18,11 +19,12 @@ from zoneinfo import ZoneInfo
 
 from los.calendars import add_days
 from los.clock import INSTITUTION_ZONE
+from los.deadlines import conditions as _conditions  # noqa: F401  (registers the event that N-12 and N-13 record)
 from los.errors import ControlError, FactError
-from los.notices.render import _fact, _param, _ranked_reasons, incomplete_notice_data
+from los.notices.render import FREE_REPORT_DAYS, _fact, _fictional, _param, _ranked_reasons, incomplete_notice_data
 from los.notices.send import recipients_of
 from los.rules.ar16_flood import latest_determination_id
-from los.rules.determinations import current
+from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, last_event
@@ -32,6 +34,15 @@ SUMMARY_LINE = "Summary for the demonstration. This is not the regulatory form."
 _NOT_RECORDED = "not yet recorded"
 # The reason that `intake.mark_incomplete` writes on the state change: this prefix, then the items.
 _MISSING_PREFIX = "Missing items: "
+# The AR-18 outcome that each of the two notices needs.
+_PRICING_NOTICE_OUTCOMES = {"N-12": "notice_required", "N-13": "score_disclosure_exception"}
+# 12 CFR 1022.73(a)(1)(ix)(D): four key factors, or five when one of them is the number of inquiries. The
+# regulation sets the numbers, so they are not parameters.
+_KEY_FACTOR_LIMIT = 4
+_KEY_FACTOR_LIMIT_WITH_INQUIRIES = 5
+# 12 CFR 1022.74(d)(1)(ii)(E): six bars or more. The shares are invented, because the credit bureau is
+# fictional. They go from the lowest band of the score range to the highest band, in percent.
+_SCORE_SHARES = (4, 9, 15, 22, 31, 19)
 
 
 # -- N-02 --------------------------------------------------------------------------------------------
@@ -359,6 +370,140 @@ def n08_cd_data(rt: Runtime, application_id: str, credit_request_id: str | None 
             consummated = found.isoformat()
     data["consummation_date"] = consummated
     return data
+
+
+# -- N-12, N-13 --------------------------------------------------------------------------------------
+
+
+@implements("AR-18")
+def _used_for_pricing(
+    rt: Runtime, application_id: str, credit_request_id: str | None, notice_id: str
+) -> tuple[str, str]:
+    """Return `(report_id, score_id)` of the pricing, when AR-18 says that this notice is the one to give.
+
+    A missing or `indeterminate` determination refuses the notice (DT-1).
+    """
+    request_id = _credit_request(rt, application_id, credit_request_id)
+    outcome = effective_outcome(rt.conn, "AR-18", request_id)
+    needed = _PRICING_NOTICE_OUTCOMES[notice_id]
+    if outcome != needed:
+        raise ControlError(
+            f"{notice_id} does not apply: it needs the AR-18 outcome '{needed}', and the outcome is "
+            f"'{outcome or 'not determined'}'.",
+            spec_ids=("AR-18", "DL-30"),
+        )
+    terms_id = _pricing_terms(rt, request_id)
+    report_id = str(_fact(rt, "pricing_terms", terms_id, "used_credit_report_id"))
+    determination = current(rt.conn, "AR-18", request_id)
+    read = determination.details.get("credit_report_ids") if determination else None
+    if read and report_id not in read:
+        raise ControlError(
+            "The AR-18 determination does not read the credit report that the pricing terms name.",
+            spec_ids=("AR-18", "DT-1"),
+        )
+    score_id = str(_fact(rt, "pricing_terms", terms_id, "used_credit_score_id"))
+    if score_id not in _children(rt, "credit_score", "credit_report_id", report_id):
+        raise FactError(f"The credit score '{score_id}' is not a score of the credit report '{report_id}'.")
+    return report_id, score_id
+
+
+def _report_party(rt: Runtime, report_id: str) -> str:
+    row = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report_id,)).fetchone()
+    return str(row["party_id"])
+
+
+def score_notice_recipient(
+    rt: Runtime, application_id: str, notice_id: str, credit_request_id: str | None = None
+) -> str:
+    """The party who gets N-12 or N-13: the person whose credit score the notice prints.
+
+    No other party gets a copy, because the notice holds the credit score of this person.
+    """
+    report_id, _score_id = _used_for_pricing(rt, application_id, credit_request_id, notice_id)
+    return _report_party(rt, report_id)
+
+
+def _agency(rt: Runtime, report_id: str) -> dict[str, str]:
+    return {
+        "name": _fictional(_fact(rt, "credit_report", report_id, "cra_name")),
+        "address": str(_fact(rt, "credit_report", report_id, "cra_address")),
+        "phone": str(_fact(rt, "credit_report", report_id, "cra_phone")),
+    }
+
+
+def _key_factors(raw: Any) -> list[str]:
+    """The factors to print, in the order of the bureau, within the limit of the regulation."""
+    factors = [str(item) for item in (raw if isinstance(raw, list) else [raw])]
+    inquiries = next((item for item in factors if "inquir" in item.lower()), None)
+    if inquiries is None:
+        return factors[:_KEY_FACTOR_LIMIT]
+    chosen = factors[:_KEY_FACTOR_LIMIT_WITH_INQUIRIES]
+    return chosen if inquiries in chosen else [*factors[:_KEY_FACTOR_LIMIT], inquiries]
+
+
+def _score(rt: Runtime, report_id: str, score_id: str) -> dict[str, Any]:
+    return {
+        "person": _fact(rt, "party", _report_party(rt, report_id), "legal_name"),
+        "score": _fact(rt, "credit_score", score_id, "score"),
+        "range_low": _fact(rt, "credit_score", score_id, "range_low"),
+        "range_high": _fact(rt, "credit_score", score_id, "range_high"),
+        "score_date": _fact(rt, "credit_score", score_id, "score_date").isoformat(),
+        "source": _agency(rt, report_id)["name"],
+        "key_factors": _key_factors(_fact(rt, "credit_score", score_id, "key_factors")),
+    }
+
+
+def _score_bars(score: dict[str, Any]) -> list[dict[str, Any]]:
+    """The score range in equal bands, with the share of consumers in each band."""
+    low, high, value = int(score["range_low"]), int(score["range_high"]), int(score["score"])
+    width, count = high - low + 1, len(_SCORE_SHARES)
+    bars = []
+    for index, share in enumerate(_SCORE_SHARES):
+        start = low + width * index // count
+        end = low + width * (index + 1) // count - 1
+        bars.append(
+            {"low": start, "high": end, "share": share, "bar": "#" * (share // 2), "yours": start <= value <= end}
+        )
+    return bars
+
+
+def _decision_report_ids(rt: Runtime, application_id: str) -> list[str]:
+    """The credit reports that the latest credit decision names."""
+    row = rt.conn.execute(
+        "SELECT id FROM credit_decision WHERE application_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        (application_id,),
+    ).fetchone()
+    used = _optional(rt, "credit_decision", row["id"], "credit_reports_used") if row else None
+    return [item["credit_report_id"] for item in used or []]
+
+
+@implements("DL-30")
+def n12_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
+    """Build the data of N-12, the risk-based pricing notice (12 CFR 1022.73(a)(1)).
+
+    The notice names each agency whose report the decision or the pricing used, and the score of the pricing.
+    """
+    report_id, score_id = _used_for_pricing(rt, application_id, credit_request_id, "N-12")
+    report_ids = dict.fromkeys([report_id, *_decision_report_ids(rt, application_id)])
+    return {
+        "creditor_name": _param(rt, "institution_name"),
+        "agencies": [_agency(rt, found) for found in report_ids],
+        "free_report_days": FREE_REPORT_DAYS,
+        "scores": [_score(rt, report_id, score_id)],
+    }
+
+
+@implements("DL-30")
+def n13_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
+    """Build the data of N-13, the credit score disclosure (12 CFR 1022.74(d)(1)(ii))."""
+    report_id, score_id = _used_for_pricing(rt, application_id, credit_request_id, "N-13")
+    score = _score(rt, report_id, score_id)
+    return {
+        "creditor_name": _param(rt, "institution_name"),
+        "agency": _agency(rt, report_id),
+        "score": score,
+        "bars": _score_bars(score),
+    }
 
 
 # -- N-09, N-11 --------------------------------------------------------------------------------------

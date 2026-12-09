@@ -31,7 +31,7 @@ def test_a_change_of_a_threshold_keeps_the_version_of_earlier_determinations(crt
     assert before.outcome == "over_limit"
 
     # one user alone can not change the threshold
-    change_id = rt.params.propose_change(PARAMETER, format(NEW_BASE, "f"), today, "u-admin")
+    change_id = rt.params.propose_change(PARAMETER, format(NEW_BASE, "f"), today, "u-admin", source="Board decision 7")
     with pytest.raises(ControlError):
         rt.params.approve_change(change_id, "u-admin")
     assert rt.params.get(PARAMETER, today)[1] == old_version
@@ -66,7 +66,7 @@ def test_a_change_is_effective_dated_and_logged(crt):
     rt = crt
     today = rt.clock.today()
     later = today + timedelta(days=30)
-    change_id = rt.params.propose_change(PARAMETER, format(NEW_BASE, "f"), later, "u-admin")
+    change_id = rt.params.propose_change(PARAMETER, format(NEW_BASE, "f"), later, "u-admin", source="Board decision 7")
     new_version = rt.params.approve_change(change_id, "u-comp")
     assert rt.params.get(PARAMETER, today)[0] == OLD_BASE
     assert rt.params.get(PARAMETER, later) == (NEW_BASE, new_version)

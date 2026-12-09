@@ -1,17 +1,20 @@
-"""Report operations: young, beginning and small farmers, overrides, lineage, retention, board, batch control.
+"""Report operations: the catalog of reports, young, beginning and small farmers, overrides, lineage, retention,
+board, batch control.
 
 Specification Part II sections 9, 10 (IC-4 to IC-6) and 12. Each operation reads the call and calls one report
-function. The retention report deletes nothing.
+function. The catalog gives the rows of `regulatory_reports.csv`. The retention report deletes nothing.
 """
 
 from __future__ import annotations
 
+import csv
 from datetime import date
+from pathlib import Path
 
 from los import retention
 from los.errors import ControlError
 from los.operations.registry import BadRequest, Call, NotFound, operation
-from los.reports import board, interfaces, lineage, ybs
+from los.reports import board, interfaces, lineage, regimes, ybs
 
 
 def _day(call: Call, name: str) -> date:
@@ -27,6 +30,20 @@ def _period(call: Call) -> tuple[date, date]:
     if end < start:
         raise BadRequest("period_end is before period_start", {"period_end": "before period_start"})
     return start, end
+
+
+@operation("reports.catalog", "GET", "/reports/catalog", summary="List the reports of each regime and their receivers")
+def report_catalog(call: Call) -> dict:
+    """Result: `{"items": [{"regime_id", "regime_label", "report", "receiver", "when_due", "citation", "built",
+    "where"}]}`, in the order of `regulatory_reports.csv`. There is one item for each regime, then the items that
+    belong to no regime (`regime_id` and `regime_label` are empty). `built` is `yes`, `in part` or `no`. `where`
+    is the address of a page, or the reason why the product does not make the report. `to verify` means that the
+    specification does not say. The operation changes nothing."""
+    labels = {item.regime_id: item.label for item in regimes.load_regimes(call.rt.reference_dir)}
+    path = Path(call.rt.reference_dir) / "regulatory_reports.csv"
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    return {"items": [{**row, "regime_label": labels.get(row["regime_id"], "")} for row in rows]}
 
 
 @operation("reports.ybs", "GET", "/reports/ybs", summary="Report the young, beginning and small farmer loans")

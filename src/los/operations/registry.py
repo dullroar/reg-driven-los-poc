@@ -29,6 +29,15 @@ DEMO_NOW_KEY = "demo_now"
 OK = 200
 # Body types that are not decoded from text.
 PASS_THROUGH = ("Object", "List")
+# A user with only this role reads these groups and these operations, and no other `GET` operation. The monitoring
+# read stays here so that the store refuses it and writes the attempt to the access log (MI-2). A step that adds an
+# operation of the appraiser desk adds its name to `APPRAISER_READS`.
+APPRAISER = "appraiser"
+APPRAISER_GROUPS = ("users.", "system.", "catalog.")
+APPRAISER_READS = frozenset({"monitoring.get", "worklists.mine", "valuations.mine", "valuations.desk_item"})
+# The `POST` operations that a user with only read-only roles can call (the mark `read_only_allowed`). Such an
+# operation changes no data of a loan. The one operation records feedback about a page (decision D-1).
+READ_ONLY_POSTS = frozenset({"feedback.record"})
 
 
 class NotFound(Exception):
@@ -88,6 +97,7 @@ class Operation:
     public: bool
     body: dict[str, str]
     handler: Callable[[Call], Any]
+    read_only_allowed: bool = False
 
 
 # The registry. A test can add an operation and remove it again.
@@ -104,10 +114,15 @@ def operation(
     public: bool = False,
     body: dict[str, str] | None = None,
 ) -> Callable[[Callable[[Call], Any]], Callable[[Call], Any]]:
-    """Register a handler as an operation. Write each argument as plain text: a script reads the source."""
+    """Register a handler as an operation. Write each argument as plain text: a script reads the source.
+
+    A name in `READ_ONLY_POSTS` gets the mark `read_only_allowed`: a user with only read-only roles can call it.
+    """
 
     def register(handler: Callable[[Call], Any]) -> Callable[[Call], Any]:
-        REGISTRY[name] = Operation(name, method, path, summary, tuple(roles), public, dict(body or {}), handler)
+        REGISTRY[name] = Operation(
+            name, method, path, summary, tuple(roles), public, dict(body or {}), handler, name in READ_ONLY_POSTS
+        )
         return handler
 
     return register
@@ -250,13 +265,38 @@ def check_body(op: Operation, body: dict[str, Any]) -> tuple[dict[str, Any] | No
 
 
 def load_user(rt: Runtime, user_id: str | None) -> dict[str, Any] | None:
-    """Return `{"user_id", "display_name", "roles"}` for the user, or `None`."""
+    """Return `{"user_id", "display_name", "roles", "role_labels", "party_id"}` for the user, or `None`.
+
+    `role_labels` is in the order of `roles`.
+    """
     if not user_id:
         return None
-    row = rt.conn.execute("SELECT user_id, display_name, roles FROM app_user WHERE user_id = ?", (user_id,)).fetchone()
+    sql = "SELECT user_id, display_name, roles, party_id FROM app_user WHERE user_id = ?"
+    row = rt.conn.execute(sql, (user_id,)).fetchone()
     if row is None:
         return None
-    return {"user_id": row["user_id"], "display_name": row["display_name"], "roles": json.loads(row["roles"])}
+    roles = json.loads(row["roles"])
+    labels = {r["role"]: r["label"] for r in rt.conn.execute("SELECT role, label FROM app_role")}
+    return {
+        "user_id": row["user_id"],
+        "display_name": row["display_name"],
+        "roles": roles,
+        "role_labels": [labels.get(role, role) for role in roles],
+        "party_id": row["party_id"],
+    }
+
+
+def _reads_only(rt: Runtime, roles: list[str]) -> bool:
+    """True when each role of the user is read-only. A user with no role is read-only too."""
+    read_only = {r["role"] for r in rt.conn.execute("SELECT role FROM app_role WHERE read_only = 1")}
+    return set(roles) <= read_only
+
+
+def _outside_appraiser_reads(op: Operation, roles: list[str]) -> bool:
+    """True when a user with only the role appraiser asks for a read that this role does not have."""
+    if op.public or op.method != "GET" or set(roles) != {APPRAISER}:
+        return False
+    return not (op.name.startswith(APPRAISER_GROUPS) or op.name in APPRAISER_READS)
 
 
 def call_operation(
@@ -276,8 +316,12 @@ def call_operation(
     user = load_user(session, user_id)
     if user is None and not op.public:
         return error_outcome(401, "no_user", "name a known user in the header X-LOS-User")
+    if user is not None and op.method == "POST" and not op.read_only_allowed and _reads_only(session, user["roles"]):
+        return error_outcome(403, "role", f"{name} changes data. Your role can only read.")
     if user is not None and op.roles and not set(op.roles) & set(user["roles"]):
         return error_outcome(403, "role", f"{name} needs one of these roles: {', '.join(op.roles)}")
+    if user is not None and _outside_appraiser_reads(op, user["roles"]):
+        return error_outcome(403, "role", f"{name} is not part of the work of an appraiser.")
     decoded: dict[str, Any] = {}
     if op.method == "POST":
         decoded_body, refusal = check_body(op, body or {})

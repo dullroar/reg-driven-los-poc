@@ -85,8 +85,12 @@ CLASSIFICATION = {
 
 
 def meet_the_closing_conditions(rt, application_id: str, request_id: str) -> None:
-    """Send the FCA notices N-04 and N-05, and file the at-risk disclosure and the signing authority."""
-    for event_type in ("notice_sent:N-04", "notice_sent:N-05"):
+    """Send the FCA notices N-04 and N-05, and file the at-risk disclosure and the signing authority.
+
+    Record also the application and the check of the lending limit, which gate G-05 reads for DL-34. The AR-12
+    determination that DL-33 reads comes from the rules run of `prepare_for_decision`.
+    """
+    for event_type in ("notice_sent:N-04", "notice_sent:N-05", "EV-01", "lending_limit_checked"):
         record_event(rt, application_id, event_type, by="u-closer")
     for row in rt.conn.execute("SELECT id FROM stock_purchase WHERE credit_request_id = ?", (request_id,)):
         rt.store.set(

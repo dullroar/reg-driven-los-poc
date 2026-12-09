@@ -3,10 +3,11 @@
 {% block content %}
 <h1>Sign in</h1>
 <p>There is no real authentication: choose a demonstration user to act as that user.</p>
+<p><a href="/start">Choose by job role on the start page</a></p>
 <form method="post" action="/sign-in" class="grid">
   <label for="user_id">User</label>
   <select id="user_id" name="user_id">
-    {% for u in users %}<option value="{{ u.user_id }}">{{ u.display_name }} ({{ u.roles | join(", ") }})</option>{% endfor %}
+    {% for u in users %}<option value="{{ u.user_id }}">{{ u.display_name }} ({{ u.role_labels | join(", ") }})</option>{% endfor %}
   </select>
   <span></span>
   <button type="submit">Sign in</button>

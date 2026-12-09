@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Valuation{% endblock %}
+{% block content %}
+<h1>Valuation: {{ item.collateral }}</h1>
+<p><a href="/appraiser">Back to the appraiser desk</a></p>
+
+<section aria-label="Order and property">
+  <h2>Order and property</h2>
+  <dl>
+    <dt>Property</dt><dd>{{ item.collateral }}</dd>
+    <dt>Property address</dt><dd>{{ item.property_address | or_not_recorded }}</dd>
+    <dt>Legal description</dt><dd>{{ item.collateral_facts.get("legal_description") | or_not_recorded }}</dd>
+    <dt>Acres</dt><dd>{{ item.collateral_facts.get("acres") | or_not_recorded }}</dd>
+    <dt>Dwelling units</dt><dd>{{ item.collateral_facts.get("residential_units") | or_not_recorded }}</dd>
+    <dt>Construction method</dt>
+    <dd>{{ item.collateral_facts.get("construction_method") | label("collateral.construction_method") }}</dd>
+    <dt>Ordered</dt><dd>{{ item.ordered_at | datetime }}</dd>
+    <dt>Ordered by</dt><dd>{{ item.ordered_by | or_not_recorded }}</dd>
+  </dl>
+</section>
+
+{% if item.complete %}
+{% set r = item.result %}
+<section aria-label="Value and facts">
+  <h2>Value and facts</h2>
+  <dl>
+    <dt>Completed</dt><dd>{{ item.completed_at | datetime }}</dd>
+    <dt>Kind</dt><dd>{{ r.valuation_kind | label("valuation.valuation_kind") | plain }}</dd>
+    <dt>Value</dt><dd>{{ r.value | money }}</dd>
+    <dt>Value basis</dt><dd>{{ r.value_basis | label("valuation.value_basis") }}</dd>
+    <dt>Effective date</dt><dd>{{ r.effective_date | date }}</dd>
+    <dt>Report date</dt><dd>{{ r.report_date | date }}</dd>
+    <dt>Approaches used</dt>
+    <dd>{% for code in r.approaches_used or [] %}{{ approach_labels.get(code, "Another approach") }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</dd>
+    <dt>Reason for excluded approaches</dt><dd>{{ r.approaches_excluded_reason | or_not_recorded }}</dd>
+    <dt>Credential</dt><dd>{{ r.credential | label("valuation.credential") }}</dd>
+    <dt>Credential issuer</dt><dd>{{ r.get("credential_state") | or_not_recorded }}</dd>
+    <dt>Credential expiry date</dt><dd>{{ r.get("credential_expiry") | date }}</dd>
+    <dt>Interior inspection</dt><dd>{{ r.interior_inspection | yes_no }}</dd>
+    <dt>Evaluator confirmed independence</dt><dd>{{ r.independence_attestation | yes_no }}</dd>
+    <dt>No target value was given</dt><dd>{{ r.no_target_value_certification | yes_no }}</dd>
+  </dl>
+</section>
+{% else %}
+<section aria-label="Record the value">
+  <h2>Record the value</h2>
+  <form method="post" action="/appraiser/{{ item.valuation_id }}" class="entity-form">
+    {% macro choice(name, text, options) %}
+    <div class="field">
+      <label for="{{ name }}">{{ text }}</label>
+      <select id="{{ name }}" name="{{ name }}" required>
+        <option value="">Not recorded</option>
+        {% for code, label_text in options %}<option value="{{ code }}"{% if posted.get(name) == code %} selected{% endif %}>{{ label_text | plain }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endmacro %}
+    {% macro entry(name, text, kind, required=false) %}
+    <div class="field">
+      <label for="{{ name }}">{{ text }}</label>
+      <input type="{{ kind }}" id="{{ name }}" name="{{ name }}" value="{{ posted.get(name, '') }}"
+        {% if kind == "number" %}step="0.01"{% endif %}{% if required %} required{% endif %}>
+    </div>
+    {% endmacro %}
+    {{ choice("valuation_kind", "Kind", kinds) }}
+    {{ entry("value", "Value (USD)", "number", true) }}
+    {{ choice("value_basis", "Value basis", bases) }}
+    {{ entry("effective_date", "Effective date", "date", true) }}
+    {{ entry("report_date", "Report date", "date", true) }}
+    <fieldset>
+      <legend>Approaches used</legend>
+      {% for code, text in approaches %}
+      <label class="choice"><input type="checkbox" name="approaches" value="{{ code }}"{% if code in chosen %} checked{% endif %}> {{ text }}</label>
+      {% endfor %}
+    </fieldset>
+    {{ entry("approaches_excluded_reason", "Reason for each approach that you did not use", "text") }}
+    {{ choice("credential", "Credential", credentials) }}
+    {{ entry("credential_state", "Credential: abbreviation of the issuer, for example IA", "text") }}
+    {{ entry("credential_expiry", "Credential expiry date", "date") }}
+    <fieldset>
+      <legend>Interior inspection</legend>
+      {% for code, text in [("Y", "Yes"), ("N", "No"), ("Unknown", "Not known")] %}
+      <label class="choice"><input type="radio" name="interior_inspection" value="{{ code }}"{% if posted.get("interior_inspection") == code %} checked{% endif %}> {{ text }}</label>
+      {% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>Confirmations</legend>
+      <label class="choice"><input type="checkbox" name="independence_attestation" value="true"{% if posted.get("independence_attestation") %} checked{% endif %}>
+        I had no part in the credit decision. I have no interest in the property.</label>
+      <label class="choice"><input type="checkbox" name="no_target_value_certification" value="true"{% if posted.get("no_target_value_certification") %} checked{% endif %}>
+        I certify that no target value was given to me (12 CFR 614.4250(a)(7)).</label>
+    </fieldset>
+    <button type="submit">Record the value</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -8,19 +8,43 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+import re
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
 from los.web import routes as route_package
-from los.web.deps import UserDep, error_context, operate, redirect, render
-from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields
+from los.web.deps import TEMPLATES, UserDep, error_context, operate, redirect, render
+from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields, opens, split_fields
+from los.web.missing import facts_in_words
 
 router = APIRouter()
 
-NAV = [("Applications", "/applications", ())]
+# Each role but the appraiser: the registry does not let the appraiser read the applications.
+NAV = [
+    (
+        "Applications",
+        "/applications",
+        (
+            "loan_officer",
+            "customer_service_rep",
+            "underwriter",
+            "compliance",
+            "examiner",
+            "approver",
+            "closer",
+            "funding_authorizer",
+            "funding_releaser",
+            "administrator",
+        ),
+    )
+]
 
 PURPOSE_ROWS = 3
+LINK_FIELDS = ["role", "liability", "signs_note"]
+# The kinds of valuation that a loan officer or a customer service representative records.
+DATA_ENTRY_KINDS = ("applicant_estimate", "purchase_price", "avm")
 # The buttons of the overview: the act, the label and the transition (in `allowed_transitions`) that allows it.
 TRANSITION_ACTS = [
     ("incomplete", "Mark incomplete", "incomplete"),
@@ -33,7 +57,87 @@ PARTY_CHILDREN = [
     ("financial_statement", "Financial statement"),
     ("credit_report", "Credit report"),
 ]
-COLLATERAL_CHILDREN = [("structure", "Structure"), ("prior_lien", "Prior lien")]
+COLLATERAL_CHILDREN = [
+    ("structure", "Structure"),
+    ("prior_lien", "Prior lien"),
+    ("insurance_policy", "Insurance policy"),
+]
+
+
+# The outcomes of the rules that need more than "underscore to space".
+OUTCOME_WORDS = {
+    "hpml": "HPML",
+    "not_hpml": "Not HPML",
+    "ybs": "YBS",
+    "not_ybs": "Not YBS",
+    "hvcre": "HVCRE",
+    "not_hvcre": "Not HVCRE",
+    "in_sfha_no_nfip": "In a special flood hazard area, with no NFIP",
+    "not_in_sfha": "Not in a special flood hazard area",
+    "indeterminate": "Not determined",
+    "regime_a": "Regime A",
+    "regime_b": "Regime B",
+    "regime_c": "Regime C",
+}
+_ID = re.compile(r"\b[0-9a-fA-F]{32}\b")
+_DOTTED = re.compile(r"\b([a-z]+(?:_[a-z0-9]+)*)\.([a-z]+(?:_[a-z0-9]+)+)\b")
+_CODE = re.compile(r"\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b")
+_TIME = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}):\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?")
+_AMOUNT = re.compile(r"(?<![\d.,-])(?<!CFR )(?<!\u00a7 )\d{4,}\.\d{2}(?![\d(])")
+# Words of stored text and of the catalog that the glossary does not permit, with the words that the screen shows.
+# The order is important: a long phrase comes before a short one. `state` here is one of the United States.
+_TERMS = tuple(
+    (re.compile(pattern), text)
+    for pattern, text in (
+        (r"^None$", "Nothing"),
+        (r"\bdwelling 1 4\b", "dwelling for 1 to 4 families"),
+        (r"^State$", "One of the United States"),
+        (r"^US state$", "In the United States"),
+        (r"^Credential state$", "Credential: which of the United States"),
+        (r"The state that issued", "Which of the United States issued"),
+        (r"abbreviation of the state of the property", "abbreviation, for the property"),
+        (r"abbreviation of the state\.", "abbreviation, for the United States."),
+        (r"2 digits of the state and 3 of the county", "2 digits, then 3 digits, for state and county"),
+        (r"Property state, county and census tract", "Property: state and county, and census tract"),
+        (r"\bon file\b", "on record"),
+        (r"\bin the file\b", "in the application"),
+        (r"\bthe file documentation\b", "the documentation in the application"),
+        (r"\bthe result of\b", "the outcome of"),
+        (r"\bresult, date\b", "outcome, date"),
+        (r"\bRequest the demographic\b", "Ask for the demographic"),
+        (r"\bright to request\b", "right to ask for"),
+        (r"\brecent requests for the credit report\b", "recent inquiries about the credit report"),
+        (r"\bunderwriter's\b", "Credit Analyst's"),
+        (r"\bother evaluation\b", "of another kind"),
+        (r"\bevaluation date\b", "date of the check"),
+    )
+)
+
+
+def plain(text: Any, known: dict[str, str] | None = None) -> str:
+    """Stored text (a rationale, a task title) in the words of the screen: names for IDs, words for codes."""
+    out = str(text or "")
+    for key in sorted(known or {}, key=len, reverse=True):
+        out = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", lambda _m, k=key: known[k], out)
+    out = facts_in_words(out)
+    out = _ID.sub("(a record)", out)
+    out = _DOTTED.sub(r"\1 \2", out)
+    out = _CODE.sub(lambda m: m.group(0).replace("_", " "), out)
+    out = _TIME.sub(r"\1 \2", out)
+    out = _AMOUNT.sub(lambda m: f"{Decimal(m.group(0)):,.2f}", out)
+    for pattern, word in _TERMS:
+        out = pattern.sub(word, out)
+    return out
+
+
+def words(code: Any) -> str:
+    """A code that has no code set (an outcome, a status of a deadline) as words."""
+    if code is None or code == "":
+        return "Not recorded"
+    return OUTCOME_WORDS.get(str(code)) or str(code).replace("_", " ").capitalize()
+
+
+TEMPLATES.env.filters.update(plain=plain, words=words)
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -49,6 +153,27 @@ def _overview(request: Request, application_id: str) -> dict:
     if not outcome.ok:
         raise _fail(outcome)
     return outcome.data
+
+
+def _known_names(request: Request, data: dict) -> dict[str, str]:
+    """The name of each record of the application, by its ID. The panels use it for subjects and stored text."""
+    refs: dict[str, str] = {data["application_id"]: f"application:{data['application_id']}"}
+    for party in data["parties"]:
+        refs[party["party_id"]] = refs[party["application_party_id"]] = f"party:{party['party_id']}"
+    for item in data["credit_requests"]:
+        refs[item["credit_request_id"]] = f"credit_request:{item['credit_request_id']}"
+        for link in item["collateral"]:
+            reference = f"collateral:{link['collateral_id']}"
+            refs[link["collateral_id"]] = refs[link["collateral_link_id"]] = reference
+    outcome = operate(request, "names.resolve", query={"refs": ",".join(dict.fromkeys(refs.values()))})
+    names = {item["ref"]: item["text"] for item in outcome.data["items"]} if outcome.ok else {}
+    return {key: names[ref] for key, ref in refs.items() if ref in names}
+
+
+def _status_label(request: Request, status: str) -> str:
+    outcome = operate(request, "catalog.code_set", path={"code_set": "AppStatus"})
+    labels = {item["code"]: item["label"] for item in outcome.data["items"]} if outcome.ok else {}
+    return labels.get(status) or words(status)
 
 
 def _description(request: Request, entity: str) -> dict:
@@ -67,8 +192,10 @@ def _group(
     only: list[str] | None = None,
     posted: dict[str, str] | None = None,
 ) -> dict:
-    """One group of fields of a form: the editable fields of one entity, posted names with a prefix."""
-    fields = [f for f in fields_for(_description(request, entity), {}, only) if f.editable]
+    """One group of fields of a form: the editable fields of one entity, posted names with a prefix. A field
+    that the product sets (`system`) is not on a form."""
+    described = fields_for(_description(request, entity), {}, only)
+    fields = [f for f in described if f.editable and f.group != "system"]
     for item in fields:
         text = (posted or {}).get(prefix + item.attribute, "")
         if text:
@@ -122,6 +249,12 @@ def _form_page(
         error = error_context(outcome)
         status = outcome.status
         _place_errors(groups, error)
+    for group in groups:
+        group["first"], group["later"] = split_fields(group["fields"])
+        for item in group["fields"]:
+            if item.kind == "tri":  # `app_field` shows no class beside a yes or no field: put it in the label
+                item.label = f"{item.label} ({item.class_name})"
+    later = [item for group in groups for item in group["later"]]
     return render(
         request,
         "applications/form.html",
@@ -131,6 +264,8 @@ def _form_page(
         action=action,
         back=back,
         groups=groups,
+        has_more=bool(later),
+        more_open=opens(later),
         posted={"source": "applicant_stated", **(posted or {})},
         sources=SOURCE_CHOICES,
         with_source=with_source,
@@ -152,12 +287,21 @@ def _panels() -> dict[str, Any]:
 
 
 @router.get("/applications")
-async def list_page(request: Request, _user: UserDep, status: str = ""):
-    query = {"status": status} if status else None
-    outcome = operate(request, "applications.list", query=query)
+async def list_page(request: Request, _user: UserDep, status: str = "", mine: str = "", q: str = ""):
+    query = {"status": status, "assigned_to": "me" if mine else "", "q": q.strip()}
+    outcome = operate(request, "applications.list", query={key: text for key, text in query.items() if text})
     if not outcome.ok:
         raise _fail(outcome)
-    return render(request, "applications/list.html", items=outcome.data["items"], status=status)
+    statuses = operate(request, "catalog.code_set", path={"code_set": "AppStatus"})
+    return render(
+        request,
+        "applications/list.html",
+        items=outcome.data["items"],
+        statuses=statuses.data["items"] if statuses.ok else [],
+        status=status,
+        mine=bool(mine),
+        q=q.strip(),
+    )
 
 
 @router.get("/applications/new")
@@ -182,6 +326,11 @@ async def create(request: Request, _user: UserDep):
     )  # fmt: skip
 
 
+def _document_types(request: Request) -> list[dict]:
+    outcome = operate(request, "catalog.code_set", path={"code_set": "document.document_type"})
+    return outcome.data["items"] if outcome.ok else []
+
+
 def _overview_page(request: Request, application_id: str, *, error=None, status_code: int = 200, extra=None):
     data = _overview(request, application_id)
     allowed = set(data["allowed_transitions"])
@@ -197,10 +346,12 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         status_code=status_code,
         error=error,
         app=data,
+        known=_known_names(request, data),
         buttons=buttons,
         can_intent=data["status"] in ("inquiry", "received"),
         can_supply=data["status"] == "incomplete" and "received" in allowed,
         methods=methods,
+        document_types=_document_types(request),
         party_children=PARTY_CHILDREN,
         collateral_children=COLLATERAL_CHILDREN,
         panels=panels,
@@ -235,8 +386,57 @@ async def act(request: Request, application_id: str, act: str, _user: UserDep):
     else:
         raise HTTPException(status_code=404, detail="There is no such act.")
     if outcome.ok:
-        return redirect(f"/applications/{application_id}", flash=f"The application is now {outcome.data['status']}.")
-    return _overview_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
+        label = _status_label(request, outcome.data["status"])
+        return redirect(f"/applications/{application_id}", flash=f"The application is now {label}.")
+    error = error_context(outcome)
+    error["message"] = plain(error["message"])
+    return _overview_page(request, application_id, error=error, status_code=outcome.status)
+
+
+def _after(request: Request, application_id: str, outcome, flash: str):
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}", flash=flash)
+    error = error_context(outcome)
+    error["message"] = plain(error["message"])
+    return _overview_page(request, application_id, error=error, status_code=outcome.status)
+
+
+@router.post("/applications/{application_id}/conditions")
+async def record_condition(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {"condition": form.get("condition", ""), "note": form.get("note", "")}
+    outcome = operate(request, "deadlines.record_condition", path={"application_id": application_id}, body=body)
+    return _after(request, application_id, outcome, "The condition was recorded.")
+
+
+@router.post("/applications/{application_id}/notice-recipient")
+async def record_notice_recipient(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {
+        "values": {"notice_recipient_party_id": form.get("party_id", "")},
+        "source": "applicant_stated",
+        "change_reason": "The notice recipient was recorded on the application page.",
+    }
+    path = {"entity": "application", "entity_id": application_id}
+    outcome = operate(request, "facts.record", path=path, body=body)
+    return _after(request, application_id, outcome, "The notice recipient was recorded.")
+
+
+@router.post("/applications/{application_id}/documents")
+async def record_document(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {"document_type": form.get("document_type", ""), "source": form.get("source", "")}
+    outcome = operate(request, "documents.record", body=body)
+    return _after(request, application_id, outcome, "The document was recorded.")
+
+
+@router.post("/applications/{application_id}/verification-requests")
+async def request_verification(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    body = {"credit_request_id": form.get("credit_request_id", ""), "document_type": form.get("document_type", "")}
+    path = {"application_id": application_id}
+    outcome = operate(request, "documents.request_verification", path=path, body=body)
+    return _after(request, application_id, outcome, "The request for verification was recorded.")
 
 
 # ------------------------------------------------------------------------------------------------ parties
@@ -250,7 +450,8 @@ async def party_new_page(request: Request, application_id: str, _user: UserDep, 
 
 def _party_page(request: Request, application_id: str, *, q: str = "", posted=None, outcome=None):
     groups = [
-        _group(request, "application_party", "a_", "Role on the application", posted=posted),
+        # Only the fields that `applications.add_party` stores. The page of the facts records the others.
+        _group(request, "application_party", "a_", "Role on the application", only=LINK_FIELDS, posted=posted),
         _group(request, "party", "v_", "A new party", posted=posted),
     ]
     found = []
@@ -298,6 +499,75 @@ async def party_existing(request: Request, application_id: str, _user: UserDep):
     if outcome.ok:
         return redirect(f"/applications/{application_id}", flash="The party was added.")
     return _party_page(request, application_id, q=posted.get("q", ""), posted=posted, outcome=outcome)
+
+
+# ------------------------------------------------------------------------------------------------ credit reports
+
+
+def _parameter_values(request: Request, name: str) -> list[Any]:
+    """Each version of the value of one parameter, as `parameters.history` gives them."""
+    outcome = operate(request, "parameters.history", path={"name": name})
+    if not outcome.ok:
+        raise _fail(outcome)
+    return [version["value"] for version in outcome.data["versions"]]
+
+
+def _parameter_now(request: Request, name: str) -> Any:
+    outcome = operate(request, "parameters.list")
+    if not outcome.ok:
+        raise _fail(outcome)
+    return next((item["value"] for item in outcome.data["items"] if item["parameter"] == name), "Not recorded")
+
+
+def _credit_reports_page(request: Request, application_id: str, party_id: str, *, posted=None, outcome=None):
+    overview = _overview(request, application_id)
+    party = next((p for p in overview["parties"] if p["party_id"] == party_id), None)
+    if party is None:
+        raise HTTPException(status_code=404, detail="The party is not on the application.")
+    listed = operate(request, "credit_reports.list", path={"party_id": party_id})
+    if not listed.ok:
+        raise _fail(listed)
+    groups = [
+        _group(request, "credit_report", "v_", "The pull", only=["permissible_purpose"], posted=posted),
+    ]
+    error = None
+    status = 200
+    if outcome is not None:
+        error = error_context(outcome)
+        status = outcome.status
+        _place_errors(groups, error)
+    return render(
+        request,
+        "applications/credit_reports.html",
+        status_code=status,
+        error=error,
+        application_id=application_id,
+        party=party,
+        is_final=overview["is_final"],
+        reports=listed.data["items"],
+        simulator_names=_parameter_values(request, "credit_bureau_name"),
+        score_min=_parameter_now(request, "credit_bureau_score_min"),
+        score_max=_parameter_now(request, "credit_bureau_score_max"),
+        groups=groups,
+    )
+
+
+@router.get("/applications/{application_id}/parties/{party_id}/credit-reports")
+async def credit_reports_page(request: Request, application_id: str, party_id: str, _user: UserDep):
+    return _credit_reports_page(request, application_id, party_id)
+
+
+@router.post("/applications/{application_id}/parties/{party_id}/credit-reports")
+async def credit_report_pull(request: Request, application_id: str, party_id: str, _user: UserDep):
+    posted = _posted(await request.form())
+    body = {"permissible_purpose": posted.get("v_permissible_purpose", ""), "application_id": application_id}
+    outcome = operate(request, "credit_reports.pull", path={"party_id": party_id}, body=body)
+    if outcome.ok:
+        return redirect(
+            f"/applications/{application_id}/parties/{party_id}/credit-reports",
+            flash=f"The credit report was received. The score is {outcome.data['score']}.",
+        )
+    return _credit_reports_page(request, application_id, party_id, posted=posted, outcome=outcome)
 
 
 # ------------------------------------------------------------------------------------------------ credit requests
@@ -392,17 +662,29 @@ async def collateral_new(request: Request, application_id: str, request_id: str,
 # ------------------------------------------------------------------------------------------------ child entities
 
 
+def _default_source(child: str) -> str:
+    """The source that a child form has at first. A credit report does not come from the applicant."""
+    return "third_party" if child == "credit_report" else "applicant_stated"
+
+
+def _child_back(application_id: str, parent: str, parent_id: str, child: str) -> str:
+    if parent == "party" and child == "credit_report":
+        return f"/applications/{application_id}/parties/{parent_id}/credit-reports"
+    return f"/applications/{application_id}"
+
+
 def _child_page(
     request: Request, application_id: str, parent: str, parent_id: str, child: str, posted=None, outcome=None
 ):
     groups = [_group(request, child, "v_", child.replace("_", " ").capitalize(), posted=posted)]
+    by_hand = child == "credit_report"
     return _form_page(
         request,
-        title=f"Add: {child.replace('_', ' ')}",
+        title="Record a report by hand" if by_hand else f"Add: {child.replace('_', ' ')}",
         action=f"/applications/{application_id}/add/{parent}/{parent_id}/{child}",
-        back=f"/applications/{application_id}",
+        back=_child_back(application_id, parent, parent_id, child),
         groups=groups,
-        posted=posted,
+        posted={"source": _default_source(child), **(posted or {})},
         outcome=outcome,
         submit="Save",
         extra={"with_dates": True},
@@ -418,7 +700,7 @@ async def child_page(request: Request, application_id: str, parent: str, parent_
 @router.post("/applications/{application_id}/add/{parent}/{parent_id}/{child}")
 async def child_add(request: Request, application_id: str, parent: str, parent_id: str, child: str, _user: UserDep):
     posted = _posted(await request.form())
-    body: dict[str, Any] = {"values": _values(posted, "v_"), "source": posted.get("source") or "applicant_stated"}
+    body: dict[str, Any] = {"values": _values(posted, "v_"), "source": posted.get("source") or _default_source(child)}
     if posted.get("as_of_date"):
         body["as_of_date"] = posted["as_of_date"]
     path = {"entity": parent, "entity_id": parent_id, "child_entity": child}
@@ -430,7 +712,7 @@ async def child_add(request: Request, application_id: str, parent: str, parent_i
                 f"/applications/{application_id}/add/financial_statement/{new_id}/income_line",
                 flash="The financial statement was saved. Add its income lines.",
             )
-        return redirect(f"/applications/{application_id}", flash="The record was saved.")
+        return redirect(_child_back(application_id, parent, parent_id, child), flash="The record was saved.")
     return _child_page(request, application_id, parent, parent_id, child, posted, outcome)
 
 
@@ -466,7 +748,11 @@ async def pricing(request: Request, application_id: str, request_id: str, _user:
     outcome = operate(request, "applications.price", path={"credit_request_id": request_id}, body=body)
     if outcome.ok:
         data = outcome.data
-        shown = ", ".join(f"{label} {data[key]}" for key, label in (("apr", "APR"), ("eir", "EIR")) if data.get(key))
+        shown = ", ".join(
+            f"{label} {Decimal(str(data[key])):.3f} %"
+            for key, label in (("apr", "APR"), ("eir", "EIR"))
+            if data.get(key)
+        )
         return redirect(
             f"/applications/{application_id}", flash="The pricing was stored." + (f" {shown}." if shown else "")
         )
@@ -477,12 +763,18 @@ async def pricing(request: Request, application_id: str, request_id: str, _user:
 
 
 def _valuation_page(request: Request, application_id: str, collateral_id: str, *, posted=None, outcome=None):
-    _overview(request, application_id)
+    overview = _overview(request, application_id)
     listed = operate(request, "valuations.list", path={"collateral_id": collateral_id})
     if not listed.ok:
         raise _fail(listed)
-    parties = operate(request, "parties.search")
+    evaluators = operate(request, "valuations.evaluators", path={"collateral_id": collateral_id})
     groups = [_group(request, "valuation", "v_", "Result of the valuation", posted=posted)]
+    # The order sets the evaluator, and "Rely on this valuation" and the notices set the other two.
+    not_a_result = ("evaluator_party_id", "relied_on_for_decision", "copies_delivered")
+    groups[0]["fields"] = [item for item in groups[0]["fields"] if item.attribute not in not_a_result]
+    for item in groups[0]["fields"]:  # an appraiser records the other kinds on the appraiser desk
+        if item.attribute == "valuation_kind":
+            item.options = [pair for pair in item.options if pair[0] in DATA_ENTRY_KINDS]
     error = None
     status = 200
     if outcome is not None:
@@ -497,8 +789,10 @@ def _valuation_page(request: Request, application_id: str, collateral_id: str, *
         error=error,
         application_id=application_id,
         collateral_id=collateral_id,
+        is_final=overview["is_final"],
         valuations=listed.data["items"],
-        parties=parties.data["items"] if parties.ok else [],
+        evaluators=evaluators.data["items"] if evaluators.ok else [],
+        data_entry_kinds=DATA_ENTRY_KINDS,
         groups=groups,
         posted=posted or {},
     )

@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 
 from los.errors import FactError
-from los.workflow.tasks import close_task, close_tasks, open_task, tasks_of
+from los.workflow.tasks import RESOLVE_KIND, close_resolve_tasks, close_task, close_tasks, open_task, tasks_of
 
 pytestmark = pytest.mark.spec("021")
 
@@ -47,6 +47,35 @@ def test_close_tasks_by_kind_and_ref(app_rt):
     assert close_tasks(app_rt, APP, "k", "r1") == 1
     assert [t.ref for t in tasks_of(app_rt, APP)] == ["r2"]
     assert len(tasks_of(app_rt, APP, status=None)) == 2
+
+
+def test_close_tasks_writes_the_reason_in_the_task(app_rt):
+    open_task(app_rt, APP, "k", "Do the work.", ref="r")
+    close_tasks(app_rt, APP, "k", "r", reason="The work is not necessary.")
+    (done,) = tasks_of(app_rt, APP, status="done")
+    assert done.title == "Do the work. Closed: The work is not necessary."
+
+
+@pytest.mark.spec("F-3", "DT-1")
+def test_close_resolve_tasks_closes_the_task_of_one_rule_and_subject(app_rt):
+    app_rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details,"
+        " missing_facts, facts_read, params_read, outcomes_read, rationale, cites, evaluated_at)"
+        " VALUES ('AR-14', '2', 'credit_request', 'CR1', 'indeterminate', '{}', '[\"party:P1:date_of_birth\"]',"
+        " '{}', '{}', '{}', '', '[]', ?)",
+        (app_rt.clock.now().isoformat(),),
+    )
+    open_task(app_rt, APP, RESOLVE_KIND, "Resolve AR-14.", ref="AR-14:CR1")
+    open_task(app_rt, APP, RESOLVE_KIND, "Resolve AR-14.", ref="AR-14:CR2")
+
+    assert close_resolve_tasks(app_rt, "AR-14", "CR1", by="u2", reason="An override was approved.") == 1
+
+    assert [t.ref for t in tasks_of(app_rt, APP)] == ["AR-14:CR2"]
+    (done,) = tasks_of(app_rt, APP, status="done")
+    assert done.closed_by == "u2"
+    assert done.closed_at == app_rt.clock.now()
+    assert done.title == "Resolve AR-14. Closed: An override was approved."
+    assert done.fact_paths == ("party:P1:date_of_birth",)
 
 
 def test_unknown_application_is_an_error(app_rt):

@@ -1,0 +1,2 @@
+method,operation,roles
+POST,applications.assign,loan_officer customer_service_rep compliance

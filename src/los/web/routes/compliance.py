@@ -9,19 +9,14 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, error_context, operate, redirect, render
+from los.web.deps import UserDep, date_time, error_context, money, operate, rate, redirect, render, yes_no
+from los.web.routes.applications import _known_names, plain, words
 
 router = APIRouter()
 
-FEE_TYPES = [
-    ("origination", "Origination fee"),
-    ("application", "Application fee"),
-    ("appraisal", "Appraisal fee"),
-    ("credit_report", "Credit report fee"),
-    ("flood_determination", "Flood determination fee"),
-    ("title_insurance", "Title insurance"),
-    ("recording", "Recording fee"),
-]
+# An event type that has no name in a data file and whose code holds a word that the glossary does not permit.
+EVENT_WORDS = {"state_changed": "Status changed"}
+SYSTEM_USER = "system"
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -40,6 +35,111 @@ def _data(outcome) -> dict:
 
 def _posted(form: Any) -> dict[str, str]:
     return {key: text.strip() for key, text in form.items() if isinstance(text, str)}
+
+
+def _application(request: Request, application_id: str) -> tuple[dict, dict[str, str]]:
+    """The overview of the application and the name of each of its records, by ID."""
+    overview = _data(operate(request, "applications.get", path={"application_id": application_id}))
+    return overview, _known_names(request, overview)
+
+
+def _worded(error: dict | None, known: dict[str, str]) -> dict | None:
+    """An error of an operation in the words of the screen."""
+    if not error:
+        return error
+    blockers = [{**item, "text": plain(item.get("text"), known)} for item in error.get("blockers") or []]
+    message = plain(error["message"], known).replace("a gate blocks this act", "A gate stops this act.")
+    return {**error, "message": message, "blockers": blockers}
+
+
+def _entity(request: Request, entity: str) -> dict:
+    """The attributes of an entity, by name. Empty for a restricted entity: the screen shows none of its values."""
+    outcome = operate(request, "catalog.entity", path={"entity": entity})
+    if not outcome.ok or outcome.data.get("restricted"):
+        return {}
+    return {item["attribute"]: item for item in outcome.data["attributes"]}
+
+
+def _value(value: Any, attribute: dict, known: dict[str, str]) -> str:
+    """The value of a fact in the form of its type (screen standard, part 3)."""
+    if value is None or value == "":
+        return "Not recorded"
+    # The list of the reports of a decision holds only IDs. The screen gives the count.
+    if isinstance(value, list) and value and all(isinstance(i, dict) and "credit_report_id" in i for i in value):
+        return f"{len(value)} credit report{'' if len(value) == 1 else 's'}"
+    kind = attribute.get("type", "")
+    text = str(value)
+    if kind == "Code":
+        labels = {code["code"]: code["label"] for code in attribute.get("codes", [])}
+        return plain(labels.get(text) or words(text))
+    if kind == "Money":
+        return money(None, value)
+    if kind == "Rate":
+        return rate(None, value)
+    if kind in ("Bool", "Tri"):
+        return yes_no(None, value)
+    if kind == "Timestamp":
+        return date_time(None, value)
+    if kind == "Id":
+        return known.get(text, "A record")
+    return plain(text, known)
+
+
+def _fact(request: Request, key: str, fact_id: Any, known: dict[str, str]) -> dict:
+    """One fact that a rule read. `key` is `entity:id:attribute`; `fact_id` names the version that the rule read."""
+    entity, _, rest = key.partition(":")
+    entity_id, _, name = rest.rpartition(":")
+    attribute = _entity(request, entity).get(name)
+    record = words(entity)
+    if entity_id in known:
+        record = f"{record}: {known[entity_id]}"
+    item = {"record": record, "label": plain(attribute["label"]) if attribute else words(name), "history": ""}
+    if attribute is None:
+        return {**item, "value": "Not shown"}
+    outcome = operate(request, "facts.history", path={"entity": entity, "entity_id": entity_id, "attribute": name})
+    if not outcome.ok:
+        return {**item, "value": "Not shown"}
+    found = next((row["value"] for row in outcome.data["items"] if str(row["fact_id"]) == str(fact_id)), None)
+    item["history"] = f"/e/{entity}/{entity_id}/{name}/history"
+    return {**item, "value": _value(found, attribute, known)}
+
+
+def _parameter(request: Request, name: str, version_id: Any) -> dict:
+    """The value of the version of a parameter that a rule read."""
+    label = plain(words(name.replace(".", " ")))
+    if str(version_id).startswith("annual:"):
+        return {"label": label, "value": "See the annual tables"}
+    outcome = operate(request, "parameters.history", path={"name": name})
+    versions = outcome.data["versions"] if outcome.ok else []
+    found = next((item for item in versions if str(item["parameter_version_id"]) == str(version_id)), None)
+    if found is None:
+        return {"label": label, "value": ""}
+    unit = str(found.get("unit") or "")
+    value = str(found["value"])
+    if found.get("type") == "Money" or unit == "USD":
+        value = money(None, value)
+    elif value.lower() in ("true", "false"):
+        value = yes_no(None, value)
+    else:
+        value = plain(f"{value} {unit}".strip())
+    return {"label": label, "value": f"{value}, from {str(found['effective_from'])[:10]}"}
+
+
+def _outcomes_on_file(request: Request, item: dict) -> list[str]:
+    """The outcomes that are on file for the rule of a determination.
+
+    No operation gives the outcomes that a rule can give. Thus the form offers each outcome that a determination
+    of this rule has, on this and on each other application.
+    """
+    found = {item["outcome"], *(row["outcome"] for row in item["earlier_versions"])}
+    found.update(row["outcome"] for row in item["overrides"])
+    listed = operate(request, "applications.list")
+    for application in listed.data["items"] if listed.ok else []:
+        outcome = operate(request, "determinations.list", path={"application_id": application["application_id"]})
+        for row in outcome.data["items"] if outcome.ok else []:
+            if row["rule_id"] == item["rule_id"]:
+                found.update((row["outcome"], row["effective_outcome"]))
+    return sorted(found, key=words)
 
 
 # ------------------------------------------------------------------------------------------------ panels
@@ -63,6 +163,7 @@ def deadlines_panel(request: Request, application_id: str) -> dict:
             "internal_warnings": [],
             "earliest_consummation": {"date": None, "rows": []},
             "conditions": [],
+            "condition_events": [],
             "error": error_context(outcome)["message"],
         }
     return {"application_id": application_id, "error": "", **outcome.data}
@@ -76,12 +177,15 @@ PANELS = {"20_determinations.html": determinations_panel, "30_deadlines.html": d
 
 def _list_page(request: Request, application_id: str, *, error=None, status_code: int = 200):
     data = _data(operate(request, "determinations.list", path={"application_id": application_id}))
+    overview, known = _application(request, application_id)
     return render(
         request,
         "compliance/determinations.html",
         status_code=status_code,
-        error=error,
+        error=_worded(error, known),
         application_id=application_id,
+        app=overview,
+        known=known,
         items=data["items"],
     )
 
@@ -96,25 +200,47 @@ async def determinations_run(request: Request, application_id: str, _user: UserD
     outcome = operate(request, "determinations.run", path={"application_id": application_id}, body={})
     if outcome.ok:
         count = len(outcome.data["changes"])
-        return redirect(f"/applications/{application_id}", flash=f"The rules ran again. {count} result(s) changed.")
+        return redirect(f"/applications/{application_id}", flash=f"The rules ran again. Changed outcomes: {count}.")
     return _list_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
 
 
 def _detail_page(request: Request, application_id: str, determination_id: str, *, error=None, status_code=200):
     item = _data(operate(request, "determinations.get", path={"determination_id": determination_id}))
-    facts = []
-    for key, value in item["facts_read"].items():
+    overview, known = _application(request, application_id)
+    missing = []
+    for key in item["missing_facts"]:
         entity, _, rest = key.partition(":")
-        entity_id, _, attribute = rest.rpartition(":")
-        facts.append({"key": key, "entity": entity, "entity_id": entity_id, "attribute": attribute, "value": value})
+        name = rest.rpartition(":")[2]
+        if entity == "determination":  # `determination:<rule>:<subject>`: an earlier rule has no outcome
+            missing.append(f"The outcome of {rest.partition(':')[0]}")
+            continue
+        attribute = _entity(request, entity).get(name)
+        missing.append(plain(attribute["label"]) if attribute else plain(words(name or key), known))
+    others = []
+    for key, value in item["outcomes_read"].items():
+        rule_id, _, subject_id = key.partition(":")
+        others.append({"rule_id": rule_id, "subject": known.get(subject_id, ""), "outcome": value})
+    roles = operate(request, "system.roles")
+    role_names = {row["role"]: row["label"] for row in roles.data["items"]} if roles.ok else {}
+    overrides = [
+        {**row, "authority": ", ".join(role_names.get(part, part) for part in (row["authority"] or "").split(", "))}
+        for row in item["overrides"]
+    ]
     return render(
         request,
         "compliance/determination.html",
         status_code=status_code,
-        error=error,
+        error=_worded(error, known),
         application_id=application_id,
+        app=overview,
+        known=known,
         d=item,
-        facts=facts,
+        facts=[_fact(request, key, fact_id, known) for key, fact_id in item["facts_read"].items()],
+        missing=missing,
+        parameters=[_parameter(request, name, version) for name, version in item["params_read"].items()],
+        others=others,
+        overrides=overrides,
+        outcomes=[] if overview["is_final"] else _outcomes_on_file(request, item),
     )
 
 
@@ -159,21 +285,31 @@ async def override_approve(
 # ------------------------------------------------------------------------------------------------ events and tasks
 
 
+def _event(event: dict) -> dict:
+    """The name of the event type: a requirement ID, a notice that went out or came in, or words."""
+    kind, _, notice_id = event["event_type"].partition(":")
+    spec_id = kind if kind.startswith("EV-") else notice_id if notice_id.startswith("N-") else ""
+    text = "" if kind.startswith("EV-") else EVENT_WORDS.get(kind) or plain(words(kind))
+    return {**event, "spec_id": spec_id, "text": text, "by_system": event["recorded_by"] == SYSTEM_USER}
+
+
 @router.get("/applications/{application_id}/events")
 async def events_page(request: Request, application_id: str, _user: UserDep):
     data = _data(operate(request, "events.list", path={"application_id": application_id}))
-    return render(request, "compliance/events.html", application_id=application_id, items=data["items"])
+    items = [_event(item) for item in data["items"]]
+    return render(request, "compliance/events.html", application_id=application_id, items=items)
 
 
 def _tasks_page(request: Request, application_id: str, status: str, *, error=None, status_code: int = 200):
     data = _data(operate(request, "tasks.list", path={"application_id": application_id}, query={"status": status}))
+    _overview, known = _application(request, application_id)
     return render(
         request,
         "compliance/tasks.html",
         status_code=status_code,
-        error=error,
+        error=_worded(error, known),
         application_id=application_id,
-        items=data["items"],
+        items=[{**item, "title": plain(item["title"], known)} for item in data["items"]],
         status=status,
     )
 
@@ -195,15 +331,17 @@ async def task_close(request: Request, application_id: str, task_id: str, _user:
 
 
 def _fees_page(request: Request, application_id: str, *, posted=None, error=None, status_code: int = 200):
-    overview = _data(operate(request, "applications.get", path={"application_id": application_id}))
+    overview, known = _application(request, application_id)
+    types = _data(operate(request, "catalog.code_set", path={"code_set": "fee.fee_type"}))
     return render(
         request,
         "compliance/fees.html",
         status_code=status_code,
-        error=error,
+        error=_worded(error, known),
         application_id=application_id,
+        app=overview,
         requests=overview["credit_requests"],
-        fee_types=FEE_TYPES,
+        fee_types=[(item["code"], item["label"]) for item in types["items"]],
         posted=posted or {},
     )
 

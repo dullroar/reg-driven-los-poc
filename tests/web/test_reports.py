@@ -1,19 +1,24 @@
 """The compliance screens: restricted monitoring data, the access log, the HMDA register, reports and lineage."""
 
+import csv
 import json
 import re
+from pathlib import Path
 
 import pytest
 
 import los.services.valuation  # noqa: F401 - registers the loaders before the fixture loads the data
 from los.db.connection import connect
+from los.operations import call_operation, open_session
 from tests.web.conftest import sign_in
+from tests.web.screen_text import screen_problems
 
 OFFICER, UNDERWRITER, COMPLIANCE = "u-officer", "u-uw1", "u-comp"
 APP = "/applications/s01-app-1"
 PARTY = "s01-party-1"
 CR = "s01-cr-1"
 NOW = "2027-03-01T09:00:00-06:00"
+REGIMES = Path(__file__).resolve().parents[2] / "data" / "reference" / "regimes.csv"
 
 
 def determine(db_path, rule_id, outcome, **details):
@@ -55,10 +60,10 @@ def log_rows(client) -> int:
 def test_a_loan_officer_gets_403_on_the_monitoring_page_and_the_log_has_the_attempt(recorded):
     refused = recorded.get(f"{APP}/monitoring?party_id={PARTY}")
     assert refused.status_code == 403
-    assert "female" not in refused.text and "married" not in refused.text
+    assert "Female" not in refused.text and "Married" not in refused.text
     sign_in(recorded, COMPLIANCE)
     log = recorded.get(f"{APP}/monitoring/access-log").text
-    assert OFFICER in log and ">no<" in log
+    assert "Olivia" in log and ">No<" in log
 
 
 def test_a_compliance_user_sees_the_values_and_the_log_grows_by_one(recorded):
@@ -66,7 +71,7 @@ def test_a_compliance_user_sees_the_values_and_the_log_grows_by_one(recorded):
     before = log_rows(recorded)
     page = recorded.get(f"{APP}/monitoring?party_id={PARTY}")
     assert page.status_code == 200
-    assert "female" in page.text and "married" in page.text
+    assert "Female" in page.text and "Married" in page.text
     assert log_rows(recorded) == before + 1
 
 
@@ -101,6 +106,46 @@ def test_the_hmda_register_of_a_quarter(client):
     )
 
 
+def reportable_final_action(client, db_path):
+    withdrawn = client.post(f"/api/v1{APP}/withdraw", json={}, headers={"X-LOS-User": OFFICER})
+    assert withdrawn.status_code == 200, withdrawn.text
+    determine(db_path, "AR-08", "reportable", collect_demographics=True)
+
+
+def test_the_hmda_page_lists_the_quarters_and_gives_a_draft_file_with_its_gaps(client, db_path):
+    reportable_final_action(client, db_path)
+    sign_in(client, COMPLIANCE)
+    page = client.get("/reports/hmda").text
+    # A quarter of another year has no link, so the page also takes a typed quarter.
+    assert 'name="quarter"' in page
+    for number in range(1, 5):
+        assert f'href="/reports/hmda/2027Q{number}"' in page
+    assert 'href="/reports/hmda/file/2027?draft=true">Download the register data file</a>' in page
+    assert "A data file with gaps cannot be filed." in page and "Loan Type" in page
+    assert 'href="/trace/107">Requirement 107</a>' in page
+    assert screen_problems(page) == []
+    draft = client.get("/reports/hmda/file/2027?draft=true")
+    assert draft.status_code == 200
+    assert draft.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027-DRAFT.txt"'
+    assert draft.text.startswith("1|")
+    refused = client.get("/reports/hmda/file/2027")
+    assert refused.status_code == 409
+    assert "Lock the four quarters" in refused.text
+    assert screen_problems(refused.text) == []
+
+
+def test_the_examiner_downloads_the_file_of_a_locked_year(client, db_path):
+    sign_in(client, COMPLIANCE)
+    for number in range(1, 5):
+        assert client.post(f"/reports/hmda/2027Q{number}/lock").status_code == 303
+    sign_in(client, "u-exam")
+    assert "No quarter has a register row." in client.get("/reports/hmda").text
+    found = client.get("/reports/hmda/file/2027")
+    assert found.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027.txt"'
+    sign_in(client, OFFICER)
+    assert client.get("/reports/hmda/file/2027").status_code == 403
+
+
 def test_the_lock_button_shows_the_blockers_of_g08(client):
     sign_in(client, COMPLIANCE)
     client.get("/reports/hmda/2027Q1")
@@ -129,6 +174,27 @@ def test_a_period_with_the_end_before_the_start_shows_the_message(client):
     assert 'class="error"' in response.text
 
 
+@pytest.mark.parametrize("report", ["overrides", "board"])
+def test_a_report_of_overrides_names_the_application_of_each_item(client, db_path, report):
+    determine(db_path, "AR-07", "applies", monitoring_information_required=True)
+    with open_session(db_path) as session:
+        found = call_operation(session, OFFICER, "determinations.list", path={"application_id": "s01-app-1"})
+        item = next(i for i in found.data["items"] if i["rule_id"] == "AR-07" and i["subject_id"] == CR)
+        asked = call_operation(
+            session,
+            OFFICER,
+            "determinations.request_override",
+            path={"determination_id": str(item["determination_id"])},
+            body={"outcome": "does_not_apply", "reason": "A test of the report."},
+        )
+    assert asked.ok, asked.data
+    sign_in(client, COMPLIANCE)
+    page = client.get(f"/reports/{report}?period_start=2020-01-01&period_end=2040-12-31").text
+    assert "<th>Application</th>" in page
+    if report == "overrides":
+        assert f'href="{APP}"' in page
+
+
 def test_the_lineage_page_shows_facts_and_parameters(client, db_path):
     determine(db_path, "AR-07", "applies", monitoring_information_required=True)
     conn = connect(db_path)
@@ -149,3 +215,38 @@ def test_the_navigation_shows_compliance_only_to_compliance(client):
     assert 'href="/reports"' not in client.get("/spec").text
     sign_in(client, COMPLIANCE)
     assert 'href="/reports"' in client.get("/spec").text
+
+
+def report_rows(page: str) -> dict[str, str]:
+    return dict(re.findall(r'<tr data-regime="([a-z_]+)">(.*?)</tr>', page, flags=re.S))
+
+
+def test_the_reports_page_has_one_row_for_each_regime_with_its_receiver(client):
+    sign_in(client, COMPLIANCE)
+    page = client.get("/reports").text
+    assert "<h1>Reports</h1>" in page
+    with REGIMES.open(encoding="utf-8", newline="") as handle:
+        regimes = list(csv.DictReader(handle))
+    rows = report_rows(page)
+    assert list(rows) == [row["regime_id"] for row in regimes]
+    for regime in regimes:
+        row = rows[regime["regime_id"]]
+        cells = re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, flags=re.S)
+        assert len(cells) == 5
+        if regime["regime_id"] in ("hmda", "ybs"):
+            assert cells[1].strip() == "to verify"
+            assert f'href="/reports/{regime["regime_id"]}"' in cells[4]
+        else:
+            assert cells[1].strip() == regime["regulator"]
+            assert "No filed report." in cells[2]
+            assert f'href="/compliance/dashboard?show=all&amp;regime={regime["regime_id"]}"' in cells[4]
+    assert 'href="/reports/board"' in page and 'href="/reports/retention"' in page
+    assert 'href="/reports/overrides"' in page
+    assert "<h2>Monitoring information</h2>" in page
+
+
+def test_the_reports_page_gives_no_link_to_a_register_that_the_role_cannot_read(client):
+    sign_in(client, OFFICER)
+    page = client.get("/reports").text
+    assert 'href="/reports/hmda"' not in page
+    assert "Only a Compliance Specialist or an Examiner can read the HMDA register." in report_rows(page)["hmda"]

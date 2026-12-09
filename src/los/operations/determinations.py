@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from los.db.connection import transaction
 from los.operations.registry import Call, NotFound, operation
 from los.rules import RULES, determinations
 from los.rules.engine import run_rules, subjects
+from los.workflow.tasks import close_resolve_tasks
 
 
 def _application(call: Call) -> str:
@@ -124,6 +126,17 @@ def get_determination(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/determinations/run",
     summary="Evaluate the rules of an application again",
+    roles=(
+        "loan_officer",
+        "customer_service_rep",
+        "underwriter",
+        "approver",
+        "closer",
+        "funding_authorizer",
+        "funding_releaser",
+        "compliance",
+        "administrator",
+    ),
     body={},
 )
 def run_determinations(call: Call) -> dict:
@@ -146,6 +159,17 @@ def run_determinations(call: Call) -> dict:
     "POST",
     "/determinations/{determination_id}/override",
     summary="Ask to override a determination",
+    roles=(
+        "loan_officer",
+        "customer_service_rep",
+        "underwriter",
+        "approver",
+        "closer",
+        "funding_authorizer",
+        "funding_releaser",
+        "compliance",
+        "administrator",
+    ),
     body={"outcome": "Text", "reason": "Text"},
 )
 def request_override(call: Call) -> dict:
@@ -153,7 +177,12 @@ def request_override(call: Call) -> dict:
     404 for an unknown determination. 403 `control` for an empty outcome or reason."""
     item = _determination(call)
     override_id = determinations.request_override(
-        call.rt.conn, item.determination_id, call.body["outcome"], call.body["reason"], call.user["user_id"]
+        call.rt.conn,
+        item.determination_id,
+        call.body["outcome"],
+        call.body["reason"],
+        call.user["user_id"],
+        requested_at=call.rt.clock.now().isoformat(),
     )
     return {"ok": True, "override_id": override_id, "determination_id": item.determination_id, "approved": False}
 
@@ -169,7 +198,8 @@ def request_override(call: Call) -> dict:
 def approve_override(call: Call) -> dict:
     """Result: `{"ok": true, "override_id", "determination_id", "approved": true}`. `authority` names the basis
     of the approval; the default is the roles of the approver. 403 `control` when the approver is the requester
-    or the override is approved already. 404 for an unknown override."""
+    or the override is approved already. 404 for an unknown override. The approval closes the open task that asks
+    to resolve the rule for the subject, unless the effective outcome stays `indeterminate`."""
     raw = call.path["override_id"]
     row = call.rt.conn.execute(  # read model
         "SELECT determination_id FROM determination_override WHERE override_id = ?",
@@ -178,5 +208,27 @@ def approve_override(call: Call) -> dict:
     if row is None:
         raise NotFound(f"there is no override {raw}")
     authority = call.body.get("authority") or ", ".join(call.user["roles"])
-    determinations.approve_override(call.rt.conn, int(raw), call.user["user_id"], authority, call.rt.clock)
+    with transaction(call.rt.conn):
+        determinations.approve_override(call.rt.conn, int(raw), call.user["user_id"], authority, call.rt.clock)
+        _close_task(call, row["determination_id"])
     return {"ok": True, "override_id": int(raw), "determination_id": row["determination_id"], "approved": True}
+
+
+def _close_task(call: Call, determination_id: int) -> None:
+    """Close the task of a rule that an approved override decided. An old determination closes nothing."""
+    found = call.rt.conn.execute(  # read model
+        "SELECT rule_id, subject_id FROM determination WHERE determination_id = ? AND superseded_at IS NULL",
+        (determination_id,),
+    ).fetchone()
+    if found is None:
+        return
+    outcome = determinations.effective_outcome(call.rt.conn, found["rule_id"], found["subject_id"])
+    if determinations.is_blocking(outcome):
+        return
+    close_resolve_tasks(
+        call.rt,
+        found["rule_id"],
+        found["subject_id"],
+        by=call.user["user_id"],
+        reason=f"an override of {found['rule_id']} to {outcome} was approved.",
+    )

@@ -224,6 +224,14 @@ def test_monitoring_information_is_requested_only_when_should_request_is_true(ap
     assert len(events_of(app_rt, APP, "notice_sent:N-10")) == 1
 
 
+@pytest.mark.spec("DL-30")
+def test_the_credit_score_disclosure_refuses_an_oral_delivery(app_rt):
+    with pytest.raises(ControlError, match="written"):
+        disclosures.send_credit_score_disclosure(app_rt, APP, by=USER, method="oral")
+    assert communications(app_rt, "N-13") == []
+    assert events_of(app_rt, APP, "risk_based_pricing_notice_sent") == []
+
+
 @pytest.mark.spec("065")
 def test_a_valuation_copy_records_the_event_that_dl14_waits_for(app_rt):
     key(app_rt, "valuation", "VAL1", collateral_id="COL1")

@@ -29,6 +29,16 @@ def test_entity_gives_the_form_data(api):
     assert by_name["party_kind"]["code_set"] and by_name["party_kind"]["codes"]
 
 
+def test_entity_gives_the_form_group_of_each_attribute(api):
+    data = api.get("/catalog/entities/credit_request", "u-officer").json()
+    groups = {item["attribute"]: item["group"] for item in data["attributes"]}
+    assert groups["requested_amount"] == "first"
+    assert groups["note_amount"] == "later"
+    assert groups["credit_request_id"] == "system"
+    other = api.get("/catalog/entities/address", "u-officer").json()
+    assert {item["group"] for item in other["attributes"]} == {"later"}
+
+
 def test_tri_attribute_has_no_code_set(api):
     data = api.get("/catalog/entities/party", "u-officer").json()
     closely = next(item for item in data["attributes"] if item["attribute"] == "closely_held")

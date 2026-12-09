@@ -1,0 +1,183 @@
+[
+  {
+    "title": "Start the product and choose your role",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Colette Compton" },
+      { "shot": "start", "caption": "The start page" },
+      { "start_as": "Colette Compton" },
+      { "expect": "Welcome, Colette Compton" },
+      { "shot": "home", "caption": "The home page of the Compliance Specialist" }
+    ]
+  },
+  {
+    "title": "Read the compliance dashboard",
+    "actions": [
+      { "click": "Compliance dashboard", "number": 1 },
+      { "expect": "Applications with a problem" },
+      { "shot": "dashboard", "caption": "The compliance dashboard" },
+      { "click": "All applications" },
+      { "expect": "A-2027-0014" },
+      { "click": "Applications with a problem" },
+      { "expect": "Reasons" }
+    ]
+  },
+  {
+    "title": "Read why an application is out of compliance",
+    "actions": [
+      { "click": "Out of compliance", "within": "A-2027-0010", "number": 1 },
+      { "expect": "A legal deadline is missed: FCA written notice of decision." },
+      { "shot": "reasons", "caption": "The reasons on the compliance dashboard" },
+      { "click": "A-2027-0010", "number": 1 },
+      { "click": "AR-06" },
+      { "expect": "Facts that the rule read" },
+      { "expect": "Gross revenue of prior fiscal year" },
+      { "shot": "determination", "caption": "A determination with its facts and citations" }
+    ]
+  },
+  {
+    "title": "Open the compliance file of one application and print it",
+    "actions": [
+      { "click": "Compliance dashboard", "number": 1 },
+      { "click": "A-2027-0016", "number": 1 },
+      { "expect": "Application A-2027-0016 Harriet V. Osgood" },
+      { "shot": "application", "caption": "The application page" },
+      { "click": "Compliance file" },
+      { "expect": "Harriet V. Osgood" },
+      { "shot": "compliance-file", "caption": "The compliance file" },
+      { "click": "Lineage", "number": 1 },
+      { "expect": "Lineage of determination" },
+      { "shot": "lineage", "caption": "The lineage of one determination" }
+    ]
+  },
+  {
+    "title": "Approve an override that another user asked for",
+    "actions": [
+      { "click": "Compliance dashboard", "number": 1 },
+      { "click": "A-2027-0025", "number": 1 },
+      { "click": "AR-11" },
+      { "expect": "Waits for approval" },
+      { "fill": "Authority", "value": "Compliance policy" },
+      { "click": "Approve the override" },
+      { "expect": "The override was approved." },
+      { "expect": "Outcome after the override" },
+      { "shot": "override-approved", "caption": "An approved override" },
+      { "click": "Compliance dashboard", "number": 1 },
+      { "click": "A-2027-0016", "number": 1 },
+      { "click": "AR-05" },
+      { "select": "New outcome", "value": "HPML" },
+      { "fill": "Reason", "value": "Practice entry for the job aid." },
+      { "click": "Request an override" },
+      { "expect": "Another user must approve your override." },
+      { "shot": "own-override", "caption": "You cannot approve your own override" }
+    ]
+  },
+  {
+    "title": "Record the monitoring information and read its access log",
+    "actions": [
+      { "click": "Compliance", "number": 1 },
+      { "click": "Record", "within": "A-2027-0015" },
+      { "expect": "Must the lender ask? Yes." },
+      { "select": "Party", "value": "Dominic A. Ferreira-Lund" },
+      { "select": "Sex", "value": "Female" },
+      { "select": "Marital status", "value": "Married" },
+      { "check": "Not Hispanic or Latino" },
+      { "check": "White" },
+      { "shot": "monitoring-record", "caption": "The form of the monitoring information" },
+      { "click": "Record" },
+      { "expect": "The monitoring information was recorded." },
+      { "click": "Compliance", "number": 1 },
+      { "click": "Parties", "within": "A-2027-0015" },
+      { "click": "Dominic A. Ferreira-Lund" },
+      { "expect": "Values of Dominic A. Ferreira-Lund" },
+      { "expect": "Female" },
+      { "expect": "Married" },
+      { "expect": "Not Hispanic or Latino" },
+      { "expect": "White" },
+      { "expect_not": "not_hispanic_or_latino" },
+      { "shot": "monitoring-values", "caption": "The monitoring information of one party" },
+      { "click": "Access log" },
+      { "expect": "Colette Compton" },
+      { "shot": "access-log", "caption": "The access log" }
+    ]
+  },
+  {
+    "title": "Keep the HMDA register",
+    "actions": [
+      { "click": "Compliance", "number": 1 },
+      { "click": "HMDA register" },
+      { "click": "2027Q1" },
+      { "click": "Store register rows" },
+      { "expect": "The register rows were stored." },
+      { "shot": "hmda-register", "caption": "The HMDA register of a quarter" },
+      { "select": "Credit request", "value": "Rural home loan, 139,000.00 USD" },
+      { "fill": "Reason", "value": "Practice entry for the job aid." },
+      { "click": "Document the exclusion" },
+      { "expect": "The exclusion is documented." },
+      { "shot": "hmda-exclusion", "caption": "The register after an exclusion" },
+      { "click": "Lock the register" },
+      { "expect": "A gate stops this act." },
+      { "shot": "hmda-lock-stopped", "caption": "A gate stops the lock" },
+      { "click": "Choose another quarter, or download the register data file" },
+      { "expect": "Download the register data file" },
+      { "shot": "hmda-download", "caption": "The quarters and the register data file" },
+      { "fill": "Another quarter, for example 2026Q4", "value": "2026Q4" },
+      { "click": "Show the register" },
+      { "click": "Lock the register" },
+      { "expect": "The register is locked." },
+      { "shot": "hmda-locked", "caption": "A locked quarter" }
+    ]
+  },
+  {
+    "title": "Read the other reports",
+    "actions": [
+      { "click": "Compliance", "number": 1 },
+      { "expect": "Reports of each regime" },
+      { "shot": "reports", "caption": "The reports page" },
+      { "click": "Young, beginning and small farmers" },
+      { "expect": "One flag or more" },
+      { "shot": "ybs", "caption": "The report on young, beginning and small farmers" },
+      { "click": "Compliance", "number": 1 },
+      { "click": "Overrides and exceptions" },
+      { "expect": "Overrides and underwriting exceptions" },
+      { "expect": "Colette Compton" },
+      { "shot": "overrides", "caption": "The report of overrides and exceptions" },
+      { "click": "Compliance", "number": 1 },
+      { "click": "Report to the board" },
+      { "expect": "Overrides, underwriting exceptions and compensating controls." },
+      { "shot": "board", "caption": "The report to the board" },
+      { "click": "Compliance", "number": 1 },
+      { "click": "Retention" },
+      { "expect_not": "The report cannot be made." },
+      { "shot": "retention", "caption": "The retention report" }
+    ]
+  },
+  {
+    "title": "See how a change of a regulation enters the product",
+    "actions": [
+      { "click": "Compliance", "number": 1 },
+      { "click": "Read the parameters and their sources" },
+      { "click": "Flood notice lead days" },
+      { "expect": "Only an Administrator can propose a change." },
+      { "shot": "parameter", "caption": "A parameter as the Compliance Specialist sees it" },
+      { "start_as": "Adrian Aldridge" },
+      { "click": "Administration", "number": 1 },
+      { "click": "Parameters" },
+      { "click": "Flood notice lead days" },
+      { "fill": "New value", "value": "12" },
+      { "fill": "Effective from", "value": "2027-04-01" },
+      { "fill": "Source (a citation or a decision of the institution)", "value": "Decision of the board of 2027-03-01" },
+      { "click": "Propose" },
+      { "expect": "The change was proposed. A second administrator must approve it." },
+      { "expect": "Another Administrator must approve." },
+      { "shot": "parameter-proposed", "caption": "A proposed change that waits for a second user" },
+      { "start_as": "Ainsley Ashgrove" },
+      { "click": "Administration", "number": 1 },
+      { "click": "Parameters" },
+      { "click": "Flood notice lead days" },
+      { "click": "Approve" },
+      { "expect": "The change was approved." },
+      { "shot": "parameter-approved", "caption": "An approved change" }
+    ]
+  }
+]

@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Compliance file{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance_file.css">{% endblock %}
+
+{% macro people(users) %}{{ users | map(attribute="display_name") | join(", ") if users else "Not recorded" }}{% endmacro %}
+{% set methods = {"in_person": "In person", "us_mail": "US mail", "courier": "Courier", "electronic": "Electronic", "oral": "Oral"} %}
+{% set statuses = {"open": "Open", "met": "Met", "missed": "Missed", "waived": "Waived", "not_applicable": "Does not apply"} %}
+{% set bases = {"scored": "Scored decision", "judgmental": "Decision by a person"} %}
+{% set pairs = {
+  "enter_facts_vs_approve": "One user entered the financial facts and approved",
+  "order_valuation_vs_decide": "One user ordered the valuation and decided",
+  "authorize_vs_release": "One user authorized and released the funds",
+  "change_payee_vs_release": "One user changed the payee and released the funds"} %}
+
+{% macro notice_table(items) %}
+<table>
+  <tr><th>Notice</th><th>Recipient</th><th>Sent</th><th>Method</th><th>Copy of the notice</th></tr>
+  {% for n in items %}
+  <tr>
+    <td>{{ n.title }} (<a href="/trace/{{ n.notice_id }}">{{ n.notice_id }}</a>)</td>
+    <td>{{ n.recipient | or_not_recorded }}{% if n.is_copy %} (copy){% endif %}</td>
+    <td>{{ n.sent_at | datetime }}</td>
+    <td>{{ methods.get(n.method, n.method) }}</td>
+    <td><a href="/communications/{{ n.communication_id }}">Open the copy</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endmacro %}
+
+{% block content %}
+{% set head = found.head %}
+<h1>Compliance file: {{ ("application:" ~ application_id) | name }}</h1>
+<p class="note">This page shows the records of one application. The data is fictional. Nothing here is legal advice.</p>
+
+<section>
+  <h2>Application</h2>
+  <dl>
+    <dt>Application number</dt><dd>{{ head.application_number | or_not_recorded }}</dd>
+    <dt>Status</dt><dd>{{ head.status | label("AppStatus") }}</dd>
+    <dt>Loan Officer</dt><dd>{{ head.assigned_officer.display_name if head.assigned_officer else "Not recorded" }}</dd>
+  </dl>
+  <table>
+    <tr><th>Party</th><th>Roles on the application</th></tr>
+    {% for p in head.parties %}
+    <tr><td>{{ p.name | or_not_recorded }}</td>
+      <td>{% for r in p.roles %}{{ r | label("PartyRole") }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+  <table>
+    <tr><th>Credit request</th><th>Amount asked</th><th>Amount approved</th><th>Amount of the note</th><th>Purpose</th></tr>
+    {% for c in head.credit_requests %}
+    <tr>
+      <td>{{ c.product_id | label("credit_request.product_id") }}</td>
+      <td>{{ c.requested_amount | money }}</td>
+      <td>{{ c.approved_amount | money }}</td>
+      <td>{{ c.note_amount | money }}</td>
+      <td>{% for u in c.purposes %}{{ u.use_of_proceeds | label("UseOfProceeds") }}: {{ u.amount | money }}{{ "; " if not loop.last }}{% else %}Not recorded{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <table>
+    <tr><th>Main event</th><th>Time</th></tr>
+    {% for e in head.main_events %}<tr><td>{{ e.label }}</td><td>{{ e.occurred_at | datetime }}</td></tr>{% endfor %}
+  </table>
+</section>
+
+{% for part in found.regimes %}
+<section class="regime" id="{{ part.regime_id | replace('_', '-') }}">
+  <h2>{{ compliance_mark(part.mark) }} {{ part.label }}</h2>
+  <p>Citation: {{ part.citation }}. Regulator: {{ part.regulator }}.</p>
+  <ul>
+    {% for r in part.reasons %}
+    <li>{{ r.text }} Subject: {{ r.subject_ref | name }}. Rule: <a href="/trace/{{ r.rule.split(' ')[0] }}">{{ r.rule }}</a>. Citation: {{ r.citation }}.</li>
+    {% endfor %}
+  </ul>
+
+  <h3>Determinations</h3>
+  {% if part.determinations %}
+  <table>
+    <tr><th>Rule</th><th>Subject</th><th>Outcome</th><th>Why</th><th>Citation</th><th>Date</th><th>Facts</th></tr>
+    {% for d in part.determinations %}
+    <tr>
+      <td>{{ d.rule_id | spec_ref }}</td>
+      <td>{{ d.subject_ref | name }}</td>
+      <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
+      <td>{{ d.rationale | or_not_recorded }}</td>
+      <td>{{ d.citations | join("; ") if d.citations else "Not recorded" }}</td>
+      <td>{{ d.evaluated_at | date }}</td>
+      <td><a href="/lineage/{{ d.determination_id }}">Lineage</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No determination is on record.</p>{% endif %}
+
+  <h3>Overrides</h3>
+  {% if part.overrides %}
+  <table>
+    <tr><th>Rule</th><th>From</th><th>To</th><th>Why</th><th>Asked by</th><th>Approved by</th><th>Date of approval</th></tr>
+    {% for o in part.overrides %}
+    <tr>
+      <td>{{ o.rule_id | spec_ref }}</td>
+      <td>{{ o.original_outcome | words }}</td>
+      <td>{{ o.outcome | words }}</td>
+      <td>{{ o.reason }}</td>
+      <td>{{ o.requested_by.display_name if o.requested_by else "Not recorded" }}</td>
+      <td>{{ o.approved_by.display_name if o.approved_by else "Waits for approval" }}</td>
+      <td>{{ o.approved_at | date }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No override is on record.</p>{% endif %}
+
+  <h3>Legal deadlines</h3>
+  {% if part.deadlines %}
+  <table>
+    <tr><th>Legal deadline</th><th>Citation</th><th>Due</th><th>Status</th><th>Met by</th></tr>
+    {% for d in part.deadlines %}
+    <tr>
+      <td>{{ d.title }} (<a href="/trace/{{ d.deadline_rule_id.split(' ')[0] }}">{{ d.deadline_rule_id }}</a>)</td>
+      <td>{{ d.citation }}</td>
+      <td>{{ d.due_at | date }}</td>
+      <td>{{ statuses.get(d.status, d.status) }}</td>
+      <td>{% if d.met_by %}{{ d.met_by.label }}, {{ d.met_by.occurred_at | datetime }}{% else %}No event{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No legal deadline is on record.</p>{% endif %}
+
+  <h3>Sent notices</h3>
+  {% if part.notices %}{{ notice_table(part.notices) }}{% else %}<p>No sent notice is on record.</p>{% endif %}
+</section>
+{% endfor %}
+
+{% if found.other_notices %}
+<section>
+  <h2>Other sent notices</h2>
+  {{ notice_table(found.other_notices) }}
+</section>
+{% endif %}
+
+<section>
+  <h2>Credit decision</h2>
+  {% for d in found.decision["items"] %}
+  <dl>
+    <dt>Decision</dt><dd>{{ d.decision | label("credit_decision.decision") }}</dd>
+    <dt>Date</dt><dd>{{ d.decided_at | datetime }}</dd>
+    <dt>Basis</dt><dd>{{ bases.get(d.basis, d.basis) }}</dd>
+    <dt>Decided by</dt><dd>{{ people(d.decided_by) }}</dd>
+    <dt>Delegated authority</dt>
+    <dd>{% if d.delegation %}{{ d.delegation.role | role_label }}, up to {{ d.delegation.max_exposure | money }}, weakest risk rating {{ d.delegation.weakest_risk_rating | or_not_recorded }}{% else %}Not recorded{% endif %}</dd>
+    <dt>Risk rating</dt><dd>{{ d.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    <dt>Reasons</dt>
+    <dd>{% for r in d.reasons %}{{ r.rank }}. {{ r.code | label("DenialReason") }}{{ "; " if not loop.last }}{% else %}No adverse reason applies.{% endfor %}</dd>
+    {% if d.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{{ people(d.reasons_reviewed_by) }}</dd>{% endif %}
+    <dt>Credit narrative</dt><dd>{{ d.credit_narrative if d.credit_narrative else "No credit narrative is on record." }}</dd>
+  </dl>
+  {% if d.standards %}
+  <table>
+    <tr><th>Standard</th><th>Measured</th><th>Limit</th><th>Met</th></tr>
+    {% for s in d.standards %}
+    <tr><td>{{ s.standard | words }}</td><td>{{ s.measured | or_not_recorded }}</td><td>{{ s.threshold | or_not_recorded }}</td><td>{{ s.met | yes_no }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% else %}<p>No credit decision is on record.</p>{% endfor %}
+
+  <h3>Exceptions</h3>
+  {% if found.decision.exceptions_on_file %}
+  <table>
+    <tr><th>Standard that is not met</th><th>Compensating factors</th></tr>
+    {% for e in found.decision.exceptions_on_file %}
+    <tr><td>{{ e.standard | words }}</td><td>{{ e.compensating_factors | or_not_recorded }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No exception is on record.</p>{% endif %}
+
+  <h3>Compensating controls</h3>
+  {% if found.decision.compensating_controls %}
+  <table>
+    <tr><th>Duties</th><th>Why</th><th>Approved by</th><th>Date</th></tr>
+    {% for c in found.decision.compensating_controls %}
+    <tr><td>{{ pairs.get(c.duty_pair, c.duty_pair) }}</td><td>{{ c.reason }}</td>
+      <td>{{ c.approved_by.display_name if c.approved_by else "Not recorded" }}</td><td>{{ c.approved_at | date }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No compensating control is on record.</p>{% endif %}
+</section>
+
+<section>
+  <h2>People</h2>
+  <table>
+    <tr><th>Act</th><th>User</th></tr>
+    <tr><td>Entered the financial facts</td><td>{{ people(found.people.entered_financial_facts) }}</td></tr>
+    <tr><td>Ordered the valuation</td><td>{{ people(found.people.ordered_valuation) }}</td></tr>
+    <tr><td>Decided</td><td>{{ people(found.people.decided) }}</td></tr>
+    <tr><td>Authorized the funds</td><td>{{ people(found.people.authorized_funds) }}</td></tr>
+    <tr><td>Released the funds</td><td>{{ people(found.people.released_funds) }}</td></tr>
+  </table>
+</section>
+
+{% set m = found.monitoring_information %}
+<section>
+  <h2>Monitoring information</h2>
+  <p>The product holds this information apart from the credit decision. This page never shows its values.</p>
+  <dl>
+    <dt>A rule makes the lender ask for it</dt><dd>{{ m.required | yes_no }}</dd>
+    <dt>Notice that asks for it, sent</dt><dd>{{ m.requested_at | datetime }}</dd>
+    <dt>Recorded</dt><dd>{{ m.recorded | yes_no }}</dd>
+    <dt>Parties with a record</dt><dd>{{ m.recorded_parties }}</dd>
+    <dt>Rows in the access log</dt><dd>{{ m.access_log_count }}</dd>
+    <dt>Refused attempts</dt><dd>{{ m.refused_count }}</dd>
+  </dl>
+</section>
+{% endblock %}

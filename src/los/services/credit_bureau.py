@@ -1,0 +1,148 @@
+"""The simulated credit bureau: a score from a tax ID, and one credit report with one score for a party.
+
+Specification Part II section 3.6 (`CREDIT_REPORT`), requirements 020, 171 and 172. Decisions D-3 and P-14: the
+bureau is fictional. This module makes no network call. The tester chooses the score with the tax ID.
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from los.db.connection import transaction
+from los.errors import FactError
+from los.rules.engine import run_rules
+from los.runtime import Runtime
+from los.services.facts import application_of, create_row, record_facts
+from los.spec import implements
+from los.types import UNKNOWN
+
+FACTORS_FILE = "credit_bureau_factors.csv"
+SOURCE = "third_party"
+INDIVIDUAL = "individual"
+# The score range of decision D-3. The parameters `credit_bureau_score_min` and `..._max` hold the same values.
+SCORE_MIN = 300
+SCORE_MAX = 850
+MIN_DIGITS = 4
+
+
+@dataclass(frozen=True)
+class Factor:
+    """One key factor of a score band. `rank` 1 is the most important."""
+
+    band_min: int
+    band_max: int
+    rank: int
+    code: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Score:
+    """The score of a tax ID and its key factors, the most important first."""
+
+    score: int
+    factors: tuple[Factor, ...]
+
+
+@dataclass(frozen=True)
+class PulledReport:
+    """The rows that one pull made."""
+
+    credit_report_id: str
+    credit_score_id: str
+    score: int
+
+
+def load_factors(reference_dir: str | Path) -> list[Factor]:
+    """Read the table of key factors by score band."""
+    with (Path(reference_dir) / FACTORS_FILE).open(encoding="utf-8", newline="") as handle:
+        return [
+            Factor(int(r["band_min"]), int(r["band_max"]), int(r["rank"]), r["code"], r["text"])
+            for r in csv.DictReader(handle)
+        ]
+
+
+def factors_for(score: int, factors: list[Factor]) -> tuple[Factor, ...]:
+    """Return the key factors of the band that holds the score, in rank order."""
+    return tuple(sorted((f for f in factors if f.band_min <= score <= f.band_max), key=lambda f: f.rank))
+
+
+@implements("172")
+def score_tax_id(tax_id: str, reference_dir: str | Path, *, low: int = SCORE_MIN, high: int = SCORE_MAX) -> Score:
+    """Give the score and the key factors of a tax ID. The same tax ID always gives the same result.
+
+    The last three digits are the score when they are in the range. If not, the score is `low` plus the last
+    four digits modulo the number of scores in the range. The error does not show the tax ID.
+    """
+    digits = re.sub(r"[^0-9]", "", tax_id)
+    if len(digits) < MIN_DIGITS:
+        raise FactError("The tax ID of the party does not have enough digits for a credit report.")
+    last_three = int(digits[-3:])
+    score = last_three if low <= last_three <= high else low + int(digits[-4:]) % (high - low + 1)
+    return Score(score, factors_for(score, load_factors(reference_dir)))
+
+
+def _parameter(rt: Runtime, name: str):
+    found = rt.params.get(name, rt.clock.today())
+    if found is None:
+        raise FactError(f"The parameter '{name}' has no value for today.")
+    return found[0]
+
+
+def _subject(rt: Runtime, party_id: str, application_id: str) -> str:
+    """Return the tax ID of the party. Refuse a party that the bureau does not report on."""
+    on_application = rt.conn.execute(
+        "SELECT 1 FROM application_party WHERE application_id = ? AND party_id = ?", (application_id, party_id)
+    ).fetchone()
+    if on_application is None:
+        raise FactError("The party is not on the application.")
+    kind = rt.store.get("party", party_id, "party_kind")
+    if kind is None or kind.value != INDIVIDUAL:
+        raise FactError("The credit bureau gives a report only for a person, not for a legal entity.")
+    tax_id = rt.store.get("party", party_id, "tax_id")
+    if tax_id is None or tax_id.value == UNKNOWN:
+        raise FactError("The party has no tax ID. Record the tax ID before you get a credit report.")
+    return tax_id.value
+
+
+@implements("020", "171", "172")
+def pull_report(rt: Runtime, party_id: str, *, application_id: str, permissible_purpose: str, by: str) -> PulledReport:
+    """Record one `credit_report` and one `credit_score` for a party of an application.
+
+    The facts `used_in_decision` and `used_in_pricing` are `Unknown`: no decision or pricing used the report yet.
+    """
+    tax_id = _subject(rt, party_id, application_id)
+    low = _parameter(rt, "credit_bureau_score_min")
+    high = _parameter(rt, "credit_bureau_score_max")
+    result = score_tax_id(tax_id, rt.reference_dir, low=low, high=high)
+    report = {
+        "cra_name": _parameter(rt, "credit_bureau_name"),
+        "cra_address": _parameter(rt, "credit_bureau_address"),
+        "cra_phone": _parameter(rt, "credit_bureau_phone"),
+        "pulled_at": rt.clock.now(),
+        "permissible_purpose": permissible_purpose,
+        "used_in_decision": UNKNOWN,
+        "used_in_pricing": UNKNOWN,
+    }
+    score = {
+        "score": result.score,
+        "model_name": _parameter(rt, "credit_bureau_score_name"),
+        "model_version": _parameter(rt, "credit_bureau_score_version"),
+        "score_date": rt.clock.today(),
+        "range_low": low,
+        "range_high": high,
+        # The notice prints each factor as it is stored, so the fact holds the text and not the code.
+        "key_factors": [factor.text for factor in result.factors],
+    }
+    today = rt.clock.today()
+    with transaction(rt.conn):
+        report_id = create_row(rt, "credit_report", by=by, parents={"party_id": party_id})
+        record_facts(rt, "credit_report", report_id, report, by=by, source=SOURCE, as_of_date=today)
+        score_id = create_row(rt, "credit_score", by=by, parents={"credit_report_id": report_id})
+        record_facts(rt, "credit_score", score_id, score, by=by, source=SOURCE, as_of_date=today)
+        for found in application_of(rt, "party", party_id):
+            run_rules(rt, found, by=by)
+    return PulledReport(report_id, score_id, result.score)

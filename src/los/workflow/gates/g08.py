@@ -12,6 +12,7 @@ The gate registers when this module is imported. `los.runtime.discover` imports 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from los.db.connection import transaction
@@ -49,9 +50,11 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
     if hmda.is_locked(rt, quarter):
         blockers.append(Blocker("G08_ALREADY_LOCKED", f"The quarter {quarter} is locked already.", "G-08"))
     reportable = set()
-    for _application_id, credit_request_id in _request_ids_with_final_action(rt, quarter):
+    for owner, credit_request_id in _request_ids_with_final_action(rt, quarter):
+        number = hmda.fact_value(rt, "application", owner, "application_number") or owner
         found = determination_blockers(rt, credit_request_id, ["AR-08"])
-        blockers.extend(found)
+        # The message names the application, so that the reader can go to the record to correct.
+        blockers.extend(replace(item, text=f"Application {number}: {item.text}") for item in found)
         if found or determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) != hmda.REPORTABLE:
             continue
         if hmda.is_excluded(rt, credit_request_id):
@@ -65,7 +68,8 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
             blockers.append(
                 Blocker(
                     "G08_ROW_MISSING",
-                    f"The credit request '{credit_request_id}' has a final action in {quarter} and no register row.",
+                    f"Application {number}: the credit request '{credit_request_id}' has a final action in {quarter}"
+                    " and no register row.",
                     "G-08",
                 )
             )
@@ -74,7 +78,7 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
             blockers.append(
                 Blocker(
                     "G08_ROW_NOT_VALID",
-                    f"The register row of '{credit_request_id}' is not valid: {problems}.",
+                    f"Application {number}: the register row of '{credit_request_id}' is not valid: {problems}.",
                     "G-08",
                 )
             )

@@ -42,7 +42,47 @@ def test_create_application_holds_no_applicant_data(rt):
     assert status_of(rt, app) == "received"
     assert [e.event_type for e in events_of(rt, app, "EV-01")] == ["EV-01"]
     facts = rt.store.current("application", app)
-    assert set(facts) == {"channel", "received_at", "status"}
+    assert set(facts) == {"application_number", "channel", "received_at", "status"}
+
+
+@pytest.mark.spec("001")
+def test_each_application_gets_the_next_number_of_the_year(rt):
+    year = rt.clock.today().year
+    made = [new_application(rt) for _ in range(3)]
+    numbers = [rt.store.get("application", app, "application_number") for app in made]
+    assert [fact.value for fact in numbers] == [f"A-{year}-{n:04d}" for n in (1, 2, 3)]
+    assert {fact.source for fact in numbers} == {"system_derived"}
+
+
+@pytest.mark.spec("001")
+def test_an_application_with_no_number_gets_one_once(rt):
+    year = rt.clock.today().year
+    for app in ("app-b", "app-a"):
+        rt.conn.execute(
+            "INSERT INTO application (id, created_at, created_by) VALUES (?, ?, 'seed')",
+            (app, rt.clock.now().isoformat()),
+        )
+    intake.number_applications(rt.conn, rt.store)
+    intake.number_applications(rt.conn, rt.store)
+    found = [rt.store.history("application", app, "application_number") for app in ("app-a", "app-b")]
+    assert [[fact.value for fact in versions] for versions in found] == [[f"A-{year}-0001"], [f"A-{year}-0002"]]
+
+
+@pytest.mark.spec("028")
+@pytest.mark.parametrize(
+    ("roles", "attribute"),
+    [
+        ('["loan_officer"]', "assigned_officer_user_id"),
+        ('["customer_service_rep"]', "assigned_csr_user_id"),
+        ('["customer_service_rep", "loan_officer"]', "assigned_officer_user_id"),
+    ],
+)
+def test_the_user_who_takes_an_application_is_assigned_by_role(rt, roles, attribute):
+    rt.conn.execute(
+        "INSERT OR REPLACE INTO app_user (user_id, display_name, roles) VALUES (?, 'Example User', ?)", (USER, roles)
+    )
+    facts = rt.store.current("application", new_application(rt))
+    assert {name: fact.value for name, fact in facts.items() if name.startswith("assigned_")} == {attribute: USER}
 
 
 @pytest.mark.spec("001")

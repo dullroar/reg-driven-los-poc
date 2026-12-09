@@ -1,37 +1,48 @@
 {% extends "base.html" %}
-{% from "decision/macros.html" import blockers %}
-{% block title %}Booking of {{ application_id }}{% endblock %}
+{% from "closing/macros.html" import open_points, term, term_input %}
+{% set heading = ("application:" ~ application_id) | name %}
+{% block title %}Booking of application {{ heading }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
 {% block content %}
 {% set aid = application_id %}
-<h1>Booking for application {{ aid }}</h1>
-<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: {{ status }} · <a href="/applications/{{ aid }}/disbursements">Disbursement</a></p>
+<h1>Booking for application {{ ("application:" ~ aid) | name }}</h1>
+<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: {{ status | label("AppStatus") }}
+  {% if can("closing.consummate") %}· <a href="/applications/{{ aid }}/closing">Closing</a>{% endif %}
+  {% if can("disbursements.authorize") or can("disbursements.release") %}· <a href="/applications/{{ aid }}/disbursements">Disbursement</a>{% endif %}</p>
 
 {% for loan in loans if loan.loan_id %}
 <section class="decision-section card" aria-label="Loan {{ loan.loan_id }}">
-  <h2>Loan {{ loan.loan_id }} ({{ loan.credit_request_id }})</h2>
-  <h3>Gate G-07: before the booking</h3>
-  {{ blockers(loan.blockers) }}
+  <h2>{{ known.get(loan.loan_id) or ("loan:" ~ loan.loan_id) | name }}</h2>
+  {% set can_book = not loan.booked and booking_open and can("loans.book") %}
   {% if loan.booked %}
-  <p><span class="badge badge-ok">booked</span> <a href="/applications/{{ aid }}/loans/{{ loan.loan_id }}/snapshot">Origination snapshot (JSON)</a></p>
+  <p><span class="badge badge-ok">Booked</span> <a href="/applications/{{ aid }}/loans/{{ loan.loan_id }}/snapshot">Origination snapshot</a></p>
+  {% else %}
+  <h3>Gate before the booking: {{ "G-07" | spec_ref }}</h3>
+  {{ open_points(loan.points) }}
+  {% if not can("loans.book") %}<p class="help">Only a {{ "closer" | role_label }} can book a loan.</p>
+  {% elif can_book %}<p class="help">Enter the booked terms and the classification. The product checks this gate again when you book the loan.</p>
+  {% elif not booking_open %}<p class="help">A loan can be booked in the status {{ "funded" | label("AppStatus") }}. Release a disbursement first.</p>{% endif %}
   {% endif %}
   {% if loan.differs %}
-  <p class="error" role="alert">The booked terms differ from the executed terms in: {{ loan.differs | join(", ") }}.</p>
+  <p class="error" role="alert">The booked terms differ from the executed terms in: {% for field in loan.differs %}{{ term_labels[field] }}{{ ", " if not loop.last }}{% endfor %}.</p>
   {% endif %}
-  {% if not loan.booked and status == "funded" %}
-  <form method="post" action="/applications/{{ aid }}/booking/{{ loan.loan_id }}" class="stack">
+  {% if can_book %}<form method="post" action="/applications/{{ aid }}/booking/{{ loan.loan_id }}" class="stack">{% endif %}
     <table class="terms">
       <thead><tr><th>Field</th><th>Executed</th><th>Booked</th></tr></thead>
       <tbody>
       {% for name, label in term_fields %}
       <tr>
-        <th scope="row"><label for="{{ loan.loan_id }}_{{ name }}">{{ label }}</label></th>
-        <td>{{ (loan.executed or {}).get(name, "") }}</td>
-        <td class="{{ 'differs' if name in loan.differs }}"><input type="text" id="{{ loan.loan_id }}_{{ name }}" name="term_{{ name }}" value="{{ loan.shown.get(name, '') }}"></td>
+        <th scope="row">{% if can_book %}<label for="{{ loan.loan_id }}_{{ name }}">{{ label }}</label>{% else %}{{ label }}{% endif %}</th>
+        <td>{{ term(name, (loan.executed or {}).get(name)) }}</td>
+        <td class="{{ 'differs' if name in loan.differs }}">
+          {% if can_book %}{{ term_input(loan.loan_id ~ "_" ~ name, "term_" ~ name, name, loan.shown.get(name), choices) }}
+          {% else %}{{ term(name, (loan.booked or {}).get(name)) }}{% endif %}
+        </td>
       </tr>
       {% endfor %}
       </tbody>
     </table>
+  {% if can_book %}
     <fieldset>
       <legend>Classification</legend>
       <label for="{{ loan.loan_id }}_gl">General ledger account of the loan</label>
@@ -45,5 +56,5 @@
   </form>
   {% endif %}
 </section>
-{% else %}<p>No loan yet. Consummate the loans first.</p>{% endfor %}
+{% else %}<p>No loan yet. A Closer must consummate the loans first.</p>{% endfor %}
 {% endblock %}

@@ -44,7 +44,10 @@ def test_a_decision_with_no_reasons_is_refused(drt):  # noqa: F811
 
 
 def request(rt):
-    rt.conn.execute("INSERT OR IGNORE INTO app_user VALUES (?, ?, '[\"approver\"]')", (USER_C, USER_C))
+    rt.conn.execute(
+        "INSERT OR IGNORE INTO app_user (user_id, display_name, roles) VALUES (?, ?, '[\"approver\"]')",
+        (USER_C, USER_C),
+    )
     return service.request_compensating_control(
         rt,
         APP,

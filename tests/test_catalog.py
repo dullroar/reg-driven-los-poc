@@ -35,6 +35,49 @@ def test_real_catalog_loads():
     assert {a.attribute for a in catalog.attributes("address")} >= {"address_type", "line1", "county_fips"}
 
 
+@pytest.mark.spec("028")
+def test_application_has_the_two_assigned_users(catalog):
+    for name in ("assigned_officer_user_id", "assigned_csr_user_id"):
+        attribute = catalog.attribute("application", name)
+        assert (attribute.type, attribute.spec_ids) == ("Id", ("028",))
+        assert attribute.label and attribute.help
+
+
+@pytest.mark.spec("001")
+def test_application_number_is_a_derived_attribute(catalog):
+    attribute = catalog.attribute("application", "application_number")
+    assert (attribute.type, attribute.obligation_class, attribute.spec_ids) == ("Text", "D", ("001",))
+    assert attribute.label and attribute.help
+
+
+@pytest.mark.spec("173", "174")
+def test_decision_and_pricing_record_the_report_that_they_used(catalog):
+    expected = {
+        ("credit_decision", "credit_reports_used"): ("Record", ("173",)),
+        ("pricing_terms", "used_credit_report_id"): ("Id", ("174",)),
+        ("pricing_terms", "used_credit_score_id"): ("Id", ("174",)),
+    }
+    for (entity, name), (type_name, spec_ids) in expected.items():
+        attribute = catalog.attribute(entity, name)
+        assert (attribute.type, attribute.spec_ids) == (type_name, spec_ids)
+        assert attribute.label and attribute.help
+
+
+@pytest.mark.spec("042")
+def test_decision_has_a_basis_and_a_narrative(catalog):
+    expected = {
+        ("credit_decision", "decision_basis"): ("Code", "M"),
+        ("credit_decision", "credit_narrative"): ("Text", "M"),
+        # The draft before the decision. Class D keeps `facts.record` from writing it.
+        ("application", "credit_narrative"): ("Text", "D"),
+    }
+    for (entity, name), (type_name, obligation_class) in expected.items():
+        attribute = catalog.attribute(entity, name)
+        assert (attribute.type, attribute.obligation_class) == (type_name, obligation_class)
+        assert "042" in attribute.spec_ids and attribute.label and attribute.help
+    assert [v.code for v in catalog.codes("credit_decision.decision_basis")] == ["scored", "judgmental"]
+
+
 @pytest.mark.spec("DL-R3")
 def test_preprinted_waiver_is_a_catalog_code(catalog):
     assert catalog.has_code("document.document_type", "preprinted_waiver_form")
@@ -137,6 +180,53 @@ def test_extra_folders_are_read(tmp_path):
     catalog = load_catalog(tmp_path)
     assert catalog.has_code("Extra", "z")
     assert catalog.attribute("party", "extra").obligation_class == "O"
+
+
+GROUPS = "entity,attribute,group\n"
+
+
+def test_attribute_with_no_group_row_is_later(tmp_path):
+    make(tmp_path, "party,name,Text,,M,,3.1,Name,Help\nparty,other,Text,,M,,3.1,Other,Help\n")
+    assert load_catalog(tmp_path).attribute("party", "name").group == "later"
+    (tmp_path / "form_groups.csv").write_text(GROUPS + "party,name,first\n", encoding="utf-8")
+    catalog = load_catalog(tmp_path)
+    assert catalog.attribute("party", "name").group == "first"
+    assert catalog.attribute("party", "other").group == "later"
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ("party,ghost,first\n", "unknown attribute"),
+        ("party,name,soon\n", "the group must be first, later or system"),
+        ("party,name,first\nparty,name,later\n", "defined two times"),
+    ],
+)
+def test_bad_group_row_fails(tmp_path, rows, message):
+    make(tmp_path, "party,name,Text,,M,,3.1,Name,Help\n")
+    (tmp_path / "form_groups.csv").write_text(GROUPS + rows, encoding="utf-8")
+    with pytest.raises(CatalogError, match=message):
+        load_catalog(tmp_path)
+
+
+def test_real_form_groups(catalog):
+    for entity, name in (("party", "party_id"), ("credit_request", "credit_request_id")):
+        assert catalog.attribute(entity, name).group == "system"
+    assert catalog.attribute("collateral", "collateral_id").group == "system"
+    for name in ("approved_amount", "commitment_amount", "note_amount"):
+        assert catalog.attribute("credit_request", name).group == "later"
+    first = {
+        ("party", "party_kind"),
+        ("party", "citizenship_status"),
+        ("party", "owns_agricultural_land"),
+        ("application_party", "role"),
+        ("credit_request", "requested_amount"),
+        ("purpose_allocation", "amount"),
+        ("collateral", "collateral_type"),
+        ("collateral_link", "lien_position"),
+    }
+    for entity, name in first:
+        assert catalog.attribute(entity, name).group == "first", f"{entity}.{name}"
 
 
 def test_duplicate_across_folder_fails(tmp_path):

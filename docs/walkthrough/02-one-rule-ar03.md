@@ -149,34 +149,35 @@ Source: `src/los/rules/engine.py`
 The function `store` in `src/los/rules/determinations.py` writes the outcome, the rule version, the rationale, the cites and the record of what the rule read (facts, parameters and outcomes of other rules). It closes the earlier row with `superseded_at`. It deletes nothing. When a fact changes, the engine finds the determinations that read it and runs the rules again (F-4). An override is a separate record that a second user approves. It never edits the determination (F-3).
 
 7. **The screen shows the determination and why (section 3.9).**
-The screens reach the product only through operations. The module `src/los/operations/determinations.py` gives the operations determinations.list, determinations.get and determinations.run, and the override operations. The route for one determination calls determinations.get and splits each key of the facts that the rule read into entity, ID and attribute.
+The screens reach the product only through operations. The module `src/los/operations/determinations.py` gives the operations determinations.list, determinations.get and determinations.run, and the override operations. The route for one determination calls determinations.get. For each fact that the rule read, the function `_fact` splits the key into entity, ID and attribute. It calls facts.history and shows the value of the version that the rule read, with a label and a link to the history. When the user may not read the value, the screen shows "Not shown".
 
 Source: `src/los/web/routes/compliance.py`
 
 ```python
-def _detail_page(request: Request, application_id: str, determination_id: str, *, error=None, status_code=200):
-    item = _data(operate(request, "determinations.get", path={"determination_id": determination_id}))
-    facts = []
-    for key, value in item["facts_read"].items():
-        entity, _, rest = key.partition(":")
-        entity_id, _, attribute = rest.rpartition(":")
-        facts.append({"key": key, "entity": entity, "entity_id": entity_id, "attribute": attribute, "value": value})
-    return render(
-        request,
-        "compliance/determination.html",
-        status_code=status_code,
-        error=error,
-        application_id=application_id,
-        d=item,
-        facts=facts,
-    )
+def _fact(request: Request, key: str, fact_id: Any, known: dict[str, str]) -> dict:
+    """One fact that a rule read. `key` is `entity:id:attribute`; `fact_id` names the version that the rule read."""
+    entity, _, rest = key.partition(":")
+    entity_id, _, name = rest.rpartition(":")
+    attribute = _entity(request, entity).get(name)
+    record = words(entity)
+    if entity_id in known:
+        record = f"{record}: {known[entity_id]}"
+    item = {"record": record, "label": plain(attribute["label"]) if attribute else words(name), "history": ""}
+    if attribute is None:
+        return {**item, "value": "Not shown"}
+    outcome = operate(request, "facts.history", path={"entity": entity, "entity_id": entity_id, "attribute": name})
+    if not outcome.ok:
+        return {**item, "value": "Not shown"}
+    found = next((row["value"] for row in outcome.data["items"] if str(row["fact_id"]) == str(fact_id)), None)
+    item["history"] = f"/e/{entity}/{entity_id}/{name}/history"
+    return {**item, "value": _value(found, attribute, known)}
 ```
 
 The same data is available with no screen. An API client calls GET /api/v1/determinations/{determination_id} and gets the same result as JSON. The screen can do nothing that the API cannot do.
 
 ## What the proof of concept does not do
 
-Section 1026.3 has more exemptions than the two in the table. The specification names two, and the rule builds only those two. The result of AR-03 depends on AR-01, and the AR-01 method for a mixed-purpose loan is a working assumption (OI-07), not a legal answer. The determination stores the version ID of each fact that the rule read, not a copy of the value; the screen shows what the operation gives. No lawyer reviewed the rule, the table or the tests.
+Section 1026.3 has more exemptions than the two in the table. The specification names two, and the rule builds only those two. The result of AR-03 depends on AR-01, and the AR-01 method for a mixed-purpose loan is a working assumption (OI-07), not a legal answer. The determination stores the version ID of each fact that the rule read, not a copy of the value; the screen reads each value from the history of the fact. No lawyer reviewed the rule, the table or the tests.
 
 ## Exercise
 

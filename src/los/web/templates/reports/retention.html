@@ -4,13 +4,16 @@
 {% block content %}
 <h1>Records that can be disposed of</h1>
 <p>This report deletes nothing. It lists the records whose disposal date is on or before the date of the clock.</p>
+{% if made %}
 <table>
-  <thead><tr><th>Record</th><th>Kind</th><th>Application</th><th>Disposal date</th><th>Classes</th></tr></thead>
+  <thead><tr><th>Record</th><th>Kind</th><th>Application</th><th>Disposal date</th><th>Retention classes</th></tr></thead>
   <tbody>
   {% for r in items %}
-  <tr><td>{{ r.record_id }}</td><td>{{ r.kind }}</td><td>{{ r.application_id or "" }}</td><td>{{ r.disposal_date }}</td>
-    <td>{% if r.classes is string %}{{ r.classes }}{% else %}{{ r.classes | join(", ") }}{% endif %}</td></tr>
+  <tr><td>{% if r.spec_id %}{{ r.spec_id | spec_ref }}{% else %}{{ r.what }}{% endif %}</td><td>{{ r.kind }}</td>
+    <td>{% if r.application_id %}<a href="/applications/{{ r.application_id }}">{{ r.application }}</a>{% else %}{{ r.application }}{% endif %}</td>
+    <td>{{ r.disposal_date | date }}</td><td>{{ r.classes | or_not_recorded }}</td></tr>
   {% else %}<tr><td colspan="5">No record can be disposed of.</td></tr>{% endfor %}
   </tbody>
 </table>
+{% endif %}
 {% endblock %}

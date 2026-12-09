@@ -44,7 +44,7 @@ def _ranked_reasons(rt: Runtime, raw: Any) -> list[dict[str, Any]]:
     return [{"rank": rank, "code": code, "label": labels[code]} for rank, _position, code in sorted(entries)]
 ```
 
-3. **One function builds all the data of the notice (N-01, N-R1).** `notice_of_action_data` takes the application ID and the decision ID, and nothing else. Each value comes from a fact, a parameter or a determination. The creditor name and address come from the parameters `institution_name` and `institution_address`. The specification marks `institution_address` **[P]**, an institution choice, and says: "If it is not set, no N-01 is produced." The function stops with `ControlError` in that case. The AR-17 content comes from the AR-17 determination. An absent or `indeterminate` AR-17 determination stops the notice (DT-1).
+3. **One function builds all the data of the notice (N-01, N-R1).** `notice_of_action_data` takes the application ID and the decision ID, and nothing else. Each value comes from a fact, a parameter or a determination. The creditor name and address come from the parameters `institution_name` and `institution_address`. The specification marks `institution_address` **[P]**, an institution choice, and says: "If it is not set, no N-01 is produced." The function stops with `ControlError` in that case. The AR-17 content comes from the AR-17 determination. An absent or `indeterminate` AR-17 determination stops the notice (DT-1). The decision ID also selects the credit reports and the scores that the notice prints.
 
 Source: `src/los/notices/render.py`
 
@@ -72,7 +72,7 @@ def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) ->
         "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
         "review_request_days": _param(rt, "review_request_days"),
         "reasons": reasons,
-        "consumer_report": _consumer_report_content(rt, application_id),
+        "consumer_report": _consumer_report_content(rt, application_id, decision_id),
     }
 ```
 

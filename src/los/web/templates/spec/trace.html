@@ -3,11 +3,11 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% block content %}
 <h1>Traceability</h1>
-<p><a href="/spec">Specification</a>. Each ID with its state, the code that carries it out and the tests that prove it.</p>
+<p><a href="/spec">Specification</a>. Each ID with its status, the code that carries it out and the tests that prove it.</p>
 <div class="table-wrap">
 <table>
-  <thead><tr><th>ID</th><th>Title</th><th>State</th><th>Code</th><th>Tests</th></tr></thead>
-  <tbody>
+  <thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Code</th><th>Tests</th></tr></thead>
+  <tbody data-raw>
   {% for i in items %}
   <tr><td><a href="/trace/{{ i.spec_id }}">{{ i.spec_id }}</a></td><td>{{ i.title }}</td><td>{{ i.state }}</td>
     <td>{% for f in i.code %}{{ f }}<br>{% endfor %}</td><td>{% for f in i.tests %}{{ f }}<br>{% endfor %}</td></tr>

@@ -1,0 +1,10 @@
+[
+  {
+    "title": "Open the start page",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Choose your job role." },
+      { "shot": "start", "caption": "The start page" }
+    ]
+  }
+]

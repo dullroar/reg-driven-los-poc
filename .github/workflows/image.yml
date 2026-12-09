@@ -1,0 +1,47 @@
+# Build the image of the demonstration, test that it answers, then publish it.
+# The owner starts it: push a tag `v*`, or run the workflow by hand.
+name: image
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/dullroar/reg-driven-los-poc
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build the image
+        run: docker build -f Dockerfile.demo -t "$IMAGE:latest" .
+      - name: Start the container
+        run: docker run -d --name los-demo -p 127.0.0.1:8000:8000 "$IMAGE:latest"
+      - name: Wait for the health check
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 2 -o /dev/null http://localhost:8000/healthz; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs los-demo
+          exit 1
+      - name: Read the start page
+        run: curl -fsS --max-time 20 -o /dev/null http://localhost:8000/start
+      - name: Publish the image
+        env:
+          REGISTRY_LOGIN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="$GITHUB_REF_NAME"
+          else
+            version="sha-${GITHUB_SHA:0:12}"
+          fi
+          printf '%s' "$REGISTRY_LOGIN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE:latest" "$IMAGE:$version"
+          docker push "$IMAGE:$version"
+          docker push "$IMAGE:latest"

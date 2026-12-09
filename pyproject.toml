@@ -26,6 +26,10 @@ dev = [
 batch = [
     "anthropic>=0.75",
 ]
+# The browser tool for the job aid walks (tools/capture_screens.py). No test of `dev.py check` starts a browser.
+shots = [
+    "playwright>=1.49",
+]
 
 [build-system]
 requires = ["uv_build>=0.11.7,<0.12"]
@@ -36,7 +40,7 @@ module-name = "los"
 module-root = "src"
 
 [tool.uv]
-default-groups = ["dev", "batch"]
+default-groups = ["dev", "batch", "shots"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

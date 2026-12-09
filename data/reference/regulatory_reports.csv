@@ -1,0 +1,16 @@
+regime_id,report,receiver,when_due,citation,built,where
+reg_z_trid,No filed report. The examiner reads the loan files.,to verify,No report is due.,"12 CFR 1026.3; 12 CFR 1026.19",yes,/compliance/dashboard?show=all&regime=reg_z_trid
+hpml,No filed report. The examiner reads the loan files.,to verify,No report is due.,12 CFR 1026.35,yes,/compliance/dashboard?show=all&regime=hpml
+ecoa,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,"12 CFR 1002.9; 12 CFR 1002.13; 12 CFR 1002.14",yes,/compliance/dashboard?show=all&regime=ecoa
+hmda,HMDA loan/application register,to verify,"Each year by March 1 for the year before (DL-32). Record each final action within 30 calendar days after the end of its quarter (DL-31).","12 CFR 1003.4(f); 12 CFR 1003.5(a)(1)",in part,/reports/hmda
+fcra,No filed report. The examiner reads the loan files.,to verify,No report is due.,"15 U.S.C. 1681m; 12 CFR 1022.72 to 1022.74",yes,/compliance/dashboard?show=all&regime=fcra
+flood,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR 614.4925 to 614.4955,yes,/compliance/dashboard?show=all&regime=flood
+fca_borrower_rights,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR part 617,yes,/compliance/dashboard?show=all&regime=fca_borrower_rights
+fca_eligibility,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR part 613,yes,/compliance/dashboard?show=all&regime=fca_eligibility
+territory,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR 614.4070,yes,/compliance/dashboard?show=all&regime=territory
+collateral_evaluation,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,"12 CFR 614.4260; 12 CFR 614.4265",yes,/compliance/dashboard?show=all&regime=collateral_evaluation
+lending_limit,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR 614.4350 to 614.4359,yes,/compliance/dashboard?show=all&regime=lending_limit
+ybs,"Report on young, beginning and small farmers: counts and amounts of loans",to verify,"For each reporting period. The date is to verify.",12 CFR 614.4165,yes,/reports/ybs
+hvcre,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR part 628,yes,/compliance/dashboard?show=all&regime=hvcre
+,Report to the board: overrides and exceptions,The board of the institution,At the frequency that the policy of the institution sets.,12 CFR 614.4150(e),yes,/reports/board
+,"Retention list: records that are past their disposal date",No receiver. The institution uses the list.,No report is due.,"12 CFR 1002.12(b); 12 CFR 1003.5(a)(1)(i); 12 CFR 1026.25",yes,/reports/retention

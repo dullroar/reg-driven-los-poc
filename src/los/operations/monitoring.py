@@ -73,6 +73,7 @@ def get_monitoring(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/monitoring",
     summary="Record the monitoring information of one party",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"party_id": "Id", "values": "Object"},
 )
 def record_monitoring(call: Call) -> dict:
@@ -82,6 +83,8 @@ def record_monitoring(call: Call) -> dict:
     for a value that the catalog refuses."""
     application_id = _application(call)
     party_id = _party(call, application_id, call.body["party_id"])
+    if not call.body["values"]:
+        raise BadRequest("give one or more answers", {"values": "required"})
     values = decode_values(call, monitoring.ENTITY, call.body["values"])
     stored = monitoring.record(
         call.rt, application_id, party_id, values, by=call.user["user_id"], user_roles=call.user["roles"]
@@ -94,7 +97,7 @@ def record_monitoring(call: Call) -> dict:
     "GET",
     "/applications/{application_id}/monitoring/access-log",
     summary="Read the access log of the monitoring information of an application",
-    roles=("compliance",),
+    roles=("compliance", "examiner"),
 )
 def access_log(call: Call) -> dict:
     """Result: `{"items": [{"log_id", "at", "user_id", "roles", "action", "entity", "application_id", "party_id",

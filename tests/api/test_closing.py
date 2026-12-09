@@ -62,7 +62,7 @@ def closing(db_path, api):
     rt = open_runtime(db_path, clock=FixedClock(NOW), reference_dir=REFERENCE_DIR)
     try:
         rt.conn.execute(
-            "INSERT INTO app_user VALUES (?, ?, ?)",
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
             (BOTH, BOTH, json.dumps(["funding_authorizer", "funding_releaser"])),
         )
         _row(rt, "party", "P1")
@@ -80,11 +80,15 @@ def closing(db_path, api):
         _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
         _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
         _determine(rt, "AR-09", REQUEST, "not_required")
+        _determine(rt, "AR-12", APP, "in_territory")
         _determine(rt, "AR-16", "CL1", "no_structure")
+        _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
         _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
         _determine(rt, "AR-14", REQUEST, "ybs", young=True, beginning=False, small=True)
         record_event(rt, APP, "determinations_changed", by="setup")
         record_event(rt, APP, "notice_sent:N-05", by="setup")
+        record_event(rt, APP, "EV-01", by="setup")
+        record_event(rt, APP, "lending_limit_checked", by="setup")
         record_terms(rt, REQUEST, "approved", TERMS, by="u-appr1")
         record_executed_terms(rt, REQUEST, TERMS, by=CLOSER)
         rt.conn.commit()
@@ -317,7 +321,7 @@ def test_a_booked_rate_that_differs_from_the_executed_rate_is_gate_blocked(closi
     response = closing.post(
         f"/loans/{loan_id}/book",
         {"booked_terms": {**TERMS, "rate": "5.260"}, "classification": CLASSIFICATION},
-        OFFICER,
+        CLOSER,
     )
     assert response.status_code == 409
     error = response.json()["error"]
@@ -330,18 +334,18 @@ def test_a_booked_rate_that_differs_from_the_executed_rate_is_gate_blocked(closi
 @pytest.mark.operation("loans.book")
 def test_book_refusals(closing):
     body = {"booked_terms": TERMS, "classification": CLASSIFICATION}
-    assert closing.post("/loans/nothing/book", body, OFFICER).status_code == 404
+    assert closing.post("/loans/nothing/book", body, CLOSER).status_code == 404
     loan_id = consummate(closing)
-    early = closing.post(f"/loans/{loan_id}/book", body, OFFICER)
+    early = closing.post(f"/loans/{loan_id}/book", body, CLOSER)
     assert early.status_code == 409
     assert early.json()["error"]["code"] == "workflow"
-    assert closing.post(f"/loans/{loan_id}/book", {"classification": {}}, OFFICER).status_code == 400
+    assert closing.post(f"/loans/{loan_id}/book", {"classification": {}}, CLOSER).status_code == 400
 
 
 @pytest.mark.operation("loans.book", "loans.snapshot")
 def test_booking_stores_a_snapshot_that_reads_the_same_twice(closing):
     loan_id = funded(closing)
-    booked = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, OFFICER)
+    booked = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, CLOSER)
     assert booked.status_code == 200, booked.text
     assert booked.json()["status"] == "booked"
     first = closing.get(f"/loans/{loan_id}/snapshot", OFFICER)
@@ -351,8 +355,8 @@ def test_booking_stores_a_snapshot_that_reads_the_same_twice(closing):
     content = first.json()["content"]
     assert content["terms"][REQUEST]["booked"]["rate"] == "5.250"
     assert content["terms"][REQUEST]["approved"]["amount"] == "400000.00"
-    assert first.json()["written_by"] == OFFICER
-    again = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, OFFICER)
+    assert first.json()["written_by"] == CLOSER
+    again = closing.post(f"/loans/{loan_id}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, CLOSER)
     assert again.status_code == 409
 
 

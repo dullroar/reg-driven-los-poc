@@ -11,7 +11,26 @@ from los.web.markdown import to_html
 from los.web.routes.compliance import _data
 
 router = APIRouter()
-NAV = [("Specification", "/spec", [], "The specification, the traceability table, the decisions and the API.")]
+# Each role but the appraiser: the registry does not let the appraiser read the specification.
+NAV = [
+    (
+        "Specification",
+        "/spec",
+        (
+            "loan_officer",
+            "customer_service_rep",
+            "underwriter",
+            "compliance",
+            "examiner",
+            "approver",
+            "closer",
+            "funding_authorizer",
+            "funding_releaser",
+            "administrator",
+        ),
+        "The specification, the traceability table, the decisions and the API.",
+    )
+]
 
 _HEADING_TAG = re.compile(r"<h([1-6])>")
 

@@ -1,0 +1,142 @@
+[
+  {
+    "title": "Start the product and choose your role",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Choose your job role." },
+      { "shot": "start", "caption": "The start page" },
+      { "click": "Start as Ulysses Underhill" },
+      { "expect": "Welcome, Ulysses Underhill" },
+      { "expect": "Applications to analyse" },
+      { "shot": "home", "caption": "The home page of the Credit Analyst" }
+    ]
+  },
+  {
+    "title": "Read the applications to analyse",
+    "actions": [
+      { "click": "Home", "number": 1 },
+      { "expect": "These applications are complete and have no credit decision." },
+      { "click": "A-2027-0021" },
+      { "expect": "Application A-2027-0021 Lyle B. Marchetti" },
+      { "click": "AR-06" },
+      { "click": "All determinations" },
+      { "expect": "Regulation B notice regime" },
+      { "shot": "determinations", "caption": "The determinations of an application" }
+    ]
+  },
+  {
+    "title": "Read a scored credit request",
+    "actions": [
+      { "open": { "application": "A-2027-0022" } },
+      { "click": "Open the decision screen" },
+      { "expect": "The lowest score, 760, is 720 or more." },
+      { "shot": "scorecard", "caption": "The decision screen with the scorecard" },
+      { "fill": "Risk rating of the scored decision", "value": "3" },
+      { "fill": "Payment amount", "value": "871.05", "number": 1 },
+      { "click": "Decide as the scorecard recommends" },
+      { "expect": "The scored decision was recorded." },
+      { "shot": "scored-decided", "caption": "A recorded scored decision" }
+    ]
+  },
+  {
+    "title": "Analyse a credit request that is not scored",
+    "actions": [
+      { "open": { "application": "A-2027-0013" } },
+      { "click": "Open the decision screen" },
+      { "expect": "Underwriting standards" },
+      { "expect": "1.39" },
+      { "shot": "standards", "caption": "The underwriting standards of an application" },
+      { "open": { "application": "A-2027-0016" } },
+      { "click": "Valuations" },
+      { "click": "Rely on this valuation" },
+      { "expect": "The decision now relies on this valuation." },
+      { "shot": "valuation", "caption": "The valuation page" },
+      { "open": { "application": "A-2027-0016" } },
+      { "click": "Open the decision screen" },
+      { "expect": "Not scored" },
+      { "fill": "Text of the credit narrative", "value": "Wage income is stable and covers the payment. The appraised value supports the amount." },
+      { "click": "Save the credit narrative" },
+      { "expect": "The credit narrative was saved." },
+      { "shot": "narrative", "caption": "The credit narrative" },
+      { "fill": "Name of the standard", "value": "ltv" },
+      { "fill": "Measured value", "value": "80" },
+      { "fill": "Threshold of the standard", "value": "85" },
+      { "select": "Is the standard met?", "value": "Yes" },
+      { "click": "Record the standard" },
+      { "expect": "The standard was recorded." },
+      { "shot": "standard-recorded", "caption": "A recorded underwriting standard" }
+    ]
+  },
+  {
+    "title": "Record a decision",
+    "actions": [
+      { "open": { "application": "A-2027-0023" } },
+      { "click": "Open the decision screen" },
+      { "expect": "The check passes now." },
+      { "fill": "Text of the credit narrative", "value": "The farm income covers the operating line with a margin." },
+      { "click": "Save the credit narrative" },
+      { "select": "Decision", "value": "Approve" },
+      { "fill": "Risk rating", "value": "3" },
+      { "click": "Record the decision" },
+      { "expect": "miss: payment amount" },
+      { "fill": "Payment amount", "value": "105105.00" },
+      { "click": "Record the decision" },
+      { "expect": "The decision was recorded." },
+      { "expect": "Grade 3" },
+      { "shot": "approved", "caption": "A recorded approval" },
+      { "open": { "application": "A-2027-0020" } },
+      { "click": "Open the decision screen" },
+      { "expect": "has no valuation that the decision relies on" },
+      { "shot": "check-stops", "caption": "The check before the decision names what is missing" },
+      { "open": { "application": "A-2027-0016" } },
+      { "click": "Open the decision screen" },
+      { "select": "Decision", "value": "Approve" },
+      { "fill": "Risk rating", "value": "3" },
+      { "click": "Record the decision" },
+      { "expect": "did both duties of the pair" },
+      { "shot": "two-duties", "caption": "The rule of two duties stops the decision" }
+    ]
+  },
+  {
+    "title": "Deny a credit request with specific reasons",
+    "actions": [
+      { "open": { "application": "A-2027-0025" } },
+      { "click": "Open the decision screen" },
+      { "select": "Decision", "value": "Deny" },
+      { "fill": "Risk rating", "value": "7" },
+      { "click": "Record the decision" },
+      { "expect": "A denial or a counteroffer needs one or more reasons." },
+      { "select": "Reason 1", "value": "Repayment capacity" },
+      { "click": "Record the decision" },
+      { "expect": "The decision was recorded." },
+      { "expect": "A person who did not make the decision must confirm the reasons." },
+      { "shot": "denied", "caption": "A recorded denial and the check before the notice of action" },
+      { "click": "Sign out" },
+      { "click": "Start as Una Underwood" },
+      { "open": { "application": "A-2027-0025" } },
+      { "click": "Open the decision screen" },
+      { "click": "Confirm the reasons for the decision" },
+      { "expect": "The check passes. The notice can go out." },
+      { "click": "Sign out" },
+      { "click": "Start as Ulysses Underhill" },
+      { "open": { "application": "A-2027-0025" } },
+      { "click": "Notices" },
+      { "click": "Preview", "number": 1 },
+      { "expect": "PRINCIPAL REASONS FOR THIS ACTION" },
+      { "expect": "Repayment capacity" },
+      { "shot": "notice", "caption": "The preview of the notice of action" }
+    ]
+  },
+  {
+    "title": "See the limit of your authority",
+    "actions": [
+      { "open": { "application": "A-2027-0021" } },
+      { "click": "Open the decision screen" },
+      { "select": "Decision", "value": "Approve" },
+      { "fill": "Risk rating", "value": "9" },
+      { "click": "Record the decision" },
+      { "expect": "has no delegated authority" },
+      { "shot": "authority", "caption": "A decision over the limit of your authority" }
+    ]
+  }
+]

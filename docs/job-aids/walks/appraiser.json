@@ -1,0 +1,88 @@
+[
+  {
+    "title": "Start the product and choose your role",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Choose your job role." },
+      { "shot": "start", "caption": "The start page" },
+      { "start_as": "Appraiser" },
+      { "expect": "Welcome, Vera Valmont" },
+      { "expect": "Valuations to complete" },
+      { "shot": "home", "caption": "The home page of the Appraiser" }
+    ]
+  },
+  {
+    "title": "Read the valuations to complete",
+    "actions": [
+      { "click": "Appraiser desk", "number": 1 },
+      { "expect": "Valuations to complete" },
+      { "expect": "Farm real estate" },
+      { "expect": "Complete valuations" },
+      { "shot": "desk", "caption": "The appraiser desk" }
+    ]
+  },
+  {
+    "title": "Open one order",
+    "actions": [
+      { "click": "Record the value", "within": "Farm real estate" },
+      { "expect": "Valuation: Farm real estate" },
+      { "expect": "Order and property" },
+      { "expect": "Olivia Oakridge" },
+      { "shot": "order", "caption": "The order page" }
+    ]
+  },
+  {
+    "title": "Record the value and your credential",
+    "actions": [
+      { "select": "Kind", "value": "Appraisal (USPAP)" },
+      { "fill": "Value (USD)", "value": "615000" },
+      { "select": "Value basis", "value": "As is" },
+      { "fill": "Effective date", "value": "2027-03-03" },
+      { "fill": "Report date", "value": "2027-03-03" },
+      { "check": "Income" },
+      { "check": "Sales comparison" },
+      { "fill": "Reason for each approach that you did not use", "value": "The property has no building." },
+      { "select": "Credential", "value": "State certified" },
+      { "fill": "Credential: abbreviation of the issuer, for example IA", "value": "IA" },
+      { "fill": "Credential expiry date", "value": "2028-12-31" },
+      { "check": "No" },
+      { "shot": "result-form", "caption": "The form with the data" }
+    ]
+  },
+  {
+    "title": "Confirm your independence",
+    "actions": [
+      { "click": "Record the value" },
+      { "expect": "Confirm that you had no part in the credit decision and have no interest in the property (12 CFR 614.4255)." },
+      { "expect": "Certify that no target value was given (12 CFR 614.4250(a)(7))." },
+      { "shot": "confirmations-missing", "caption": "The product stops the result with no confirmation" },
+      { "check": "I had no part in the credit decision. I have no interest in the property." },
+      { "check": "I certify that no target value was given to me (12 CFR 614.4250(a)(7))." },
+      { "click": "Record the value" },
+      { "expect": "The value was recorded." },
+      { "expect": "Value and facts" },
+      { "expect": "615,000.00 USD" },
+      { "shot": "recorded", "caption": "The order page after the product recorded the value" }
+    ]
+  },
+  {
+    "title": "See the completed valuation in your list",
+    "actions": [
+      { "click": "Back to the appraiser desk" },
+      { "expect": "You have no valuation to complete." },
+      { "expect": "615,000.00 USD" },
+      { "shot": "desk-complete", "caption": "The appraiser desk with the completed valuation" }
+    ]
+  },
+  {
+    "title": "See what you cannot do",
+    "actions": [
+      { "click": "Home" },
+      { "expect": "Welcome, Vera Valmont" },
+      { "expect": "You have no valuation to complete." },
+      { "expect_not": "Applications" },
+      { "expect_not": "520,000.00" },
+      { "shot": "home-limits", "caption": "The home page has no link to the applications" }
+    ]
+  }
+]

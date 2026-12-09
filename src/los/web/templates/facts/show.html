@@ -1,24 +1,30 @@
 {% extends "base.html" %}
-{% block title %}{{ entity }} {{ entity_id }}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/forms.css">{% endblock %}
 {% block content %}
-<h1>{{ entity }} <code>{{ entity_id }}</code></h1>
-<p><a href="/e/{{ entity }}/{{ entity_id }}/edit">Edit the facts</a></p>
+<h1>{{ title }}</h1>
+{% if closed %}<p>The application has a final status. You cannot change these facts.</p>
+{% elif not act %}<p>These facts change only with their own screens.</p>
+{% elif can("facts.record") %}<p><a href="/e/{{ kind }}/{{ entity_id }}/edit">Edit the facts</a></p>
+{% else %}<p>Your role cannot change these facts.</p>{% endif %}
+<div class="table-wrap">
 <table class="facts">
-  <thead><tr><th>Field</th><th>Class</th><th>Value</th><th>Source</th><th>As of</th><th>Verification</th><th>Collected by</th><th></th></tr></thead>
+  <thead><tr><th>Field</th><th>Class</th><th>Requirements</th><th>Value</th><th>Source</th><th>As of</th><th>Verification</th><th>Collected by</th><th>More</th></tr></thead>
   <tbody>
-  {% for f in fields %}
+  {% for f in rows %}
     <tr>
       <th scope="row">{{ f.label }}</th>
-      <td><span class="badge badge-class badge-{{ f.obligation_class }}" title="{{ f.class_name }}">{{ f.obligation_class }}</span></td>
-      <td>{{ f.value if f.provenance else "(not set)" }}</td>
-      <td>{{ f.provenance.source if f.provenance else "" }}</td>
-      <td>{{ (f.provenance.as_of_date or "") if f.provenance else "" }}</td>
-      <td>{{ f.provenance.verification_status if f.provenance else "" }}</td>
-      <td>{{ f.provenance.collected_by if f.provenance else "" }}</td>
-      <td><a href="/why/{{ entity }}/{{ f.attribute }}">Why</a> <a href="/e/{{ entity }}/{{ entity_id }}/{{ f.attribute }}/history">History</a></td>
+      <td><span class="badge badge-class badge-{{ f.obligation_class }}">{{ f.obligation_class | class_label }}</span></td>
+      <td>{% for r in f.requirements %}{% if r.number %}<a href="/trace/{{ r.id }}">Requirement {{ r.id }}</a>{% else %}{{ r.id | spec_ref }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}No requirement{% endfor %}</td>
+      <td{% if f.stored %} data-value="{{ f.stored }}"{% endif %}>{{ f.value }}</td>
+      <td>{{ f.source | or_not_recorded }}</td>
+      <td>{{ f.as_of | date }}</td>
+      <td>{{ f.verification | or_not_recorded }}</td>
+      <td>{{ f.collected_by | or_not_recorded }}</td>
+      <td><a href="/why/{{ kind }}/{{ f.attribute }}">Why</a> <a href="/e/{{ kind }}/{{ entity_id }}/{{ f.attribute }}/history">History</a></td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}

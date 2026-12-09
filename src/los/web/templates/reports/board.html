@@ -5,13 +5,13 @@
 <h1>Report to the board</h1>
 <p>Overrides, underwriting exceptions and compensating controls.</p>
 {% include "reports/period.html" %}
-<table>
-  <thead><tr><th>Date</th><th>Kind</th><th>Subject</th><th>Details</th></tr></thead>
-  <tbody>
-  {% for i in items %}
-  <tr><td>{{ i.date }}</td><td>{{ i.kind }}</td><td>{{ i.subject }}</td>
-    <td>{% for key, value in i.details.items() %}{{ key }}: {{ value }}{% if not loop.last %}; {% endif %}{% endfor %}</td></tr>
-  {% else %}<tr><td colspan="4">No item in this period.</td></tr>{% endfor %}
-  </tbody>
-</table>
+{% set all_items = items %}
+{% for code, heading, absent in [
+  ("determination_override", "Overrides of determinations", "No override is on record in this period."),
+  ("decision_exception", "Underwriting exceptions", "No underwriting exception is on record in this period."),
+  ("compensating_control", "Compensating controls", "No compensating control is on record in this period.")] %}
+<h2>{{ heading }}</h2>
+{% set items = all_items | selectattr("code", "equalto", code) | list %}
+{% if items %}{% include "reports/items.html" %}{% else %}<p>{{ absent }}</p>{% endif %}
+{% endfor %}
 {% endblock %}

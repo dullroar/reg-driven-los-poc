@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -110,7 +111,34 @@ def _ranked_reasons(rt: Runtime, raw: Any) -> list[dict[str, Any]]:
     return [{"rank": rank, "code": code, "label": labels[code]} for rank, _position, code in sorted(entries)]
 
 
-def _consumer_report_content(rt: Runtime, application_id: str) -> dict[str, Any] | None:
+def _used_for_notice(rt: Runtime, decision_id: str | None, details: Mapping[str, Any]) -> dict[str, list[str]]:
+    """Return `{credit report ID: score IDs}` to print.
+
+    The decision of the notice decides when it names its reports. If it names none, the AR-17 details decide.
+    Details that come from another decision stop the notice: they can miss a report of this one.
+    """
+    if decision_id is not None:
+        named = rt.store.get("credit_decision", decision_id, "credit_reports_used")
+        if named is not None and named.value:
+            return {item["credit_report_id"]: item["credit_score_ids"] for item in named.value}
+        if details.get("decision_ids") and decision_id not in details["decision_ids"]:
+            raise ControlError(
+                "The AR-17 determination reads the credit reports of another decision. "
+                "Send the notice of action of the latest decision.",
+                spec_ids=("AR-17", "DT-1"),
+            )
+    score_ids = details.get("score_disclosure_ids", [])
+    return {report_id: score_ids for report_id in details.get("credit_report_ids", [])}
+
+
+def _fictional(name: Any) -> str:
+    """The name of the credit bureau as a notice prints it (decision D-3, P-14)."""
+    text = str(name)
+    return text if "(fictional)" in text else f"{text} (fictional)"
+
+
+@implements("173")
+def _consumer_report_content(rt: Runtime, application_id: str, decision_id: str | None = None) -> dict[str, Any] | None:
     """Return the AR-17 content, or `None` when the determination says it is not required (DT-1: else stop)."""
     outcome = determinations.effective_outcome(rt.conn, "AR-17", application_id)
     if determinations.is_blocking(outcome):
@@ -123,12 +151,12 @@ def _consumer_report_content(rt: Runtime, application_id: str) -> dict[str, Any]
     current = determinations.current(rt.conn, "AR-17", application_id)
     assert current is not None  # effective_outcome found a row
     reports = []
-    for report_id in current.details.get("credit_report_ids", []):
+    for report_id, score_ids in _used_for_notice(rt, decision_id, current.details).items():
         scores = []
         for score_id in rt.conn.execute(
             "SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,)
         ).fetchall():
-            if score_id["id"] not in current.details.get("score_disclosure_ids", []):
+            if score_id["id"] not in score_ids:
                 continue
             sid = score_id["id"]
             factors = _fact(rt, "credit_score", sid, "key_factors")
@@ -144,7 +172,7 @@ def _consumer_report_content(rt: Runtime, application_id: str) -> dict[str, Any]
             )
         reports.append(
             {
-                "agency_name": _fact(rt, "credit_report", report_id, "cra_name"),
+                "agency_name": _fictional(_fact(rt, "credit_report", report_id, "cra_name")),
                 "agency_address": _fact(rt, "credit_report", report_id, "cra_address"),
                 "agency_phone": _fact(rt, "credit_report", report_id, "cra_phone"),
                 "scores": scores,
@@ -176,7 +204,7 @@ def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) ->
         "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
         "review_request_days": _param(rt, "review_request_days"),
         "reasons": reasons,
-        "consumer_report": _consumer_report_content(rt, application_id),
+        "consumer_report": _consumer_report_content(rt, application_id, decision_id),
     }
 
 

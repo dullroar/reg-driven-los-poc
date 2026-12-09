@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Appraiser desk{% endblock %}
+{% block content %}
+<h1>Appraiser desk</h1>
+
+{% macro orders(rows, with_value) %}
+<table>
+  <thead>
+    <tr><th>Property</th><th>Address</th><th>Ordered</th><th>Ordered by</th>
+      {% if with_value %}<th>Completed</th><th>Value</th>{% endif %}<th>Open</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.collateral }}</td>
+      <td>{{ row.property_address | or_not_recorded }}</td>
+      <td>{{ row.ordered_at | datetime }}</td>
+      <td>{{ row.ordered_by | or_not_recorded }}</td>
+      {% if with_value %}<td>{{ row.completed_at | datetime }}</td><td>{{ row.value | money }}</td>{% endif %}
+      <td><a href="/appraiser/{{ row.valuation_id }}">{{ "Show the value" if with_value else "Record the value" }}</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+<section aria-label="Valuations to complete">
+  <h2>Valuations to complete</h2>
+  {% if waiting %}{{ orders(waiting, false) }}{% else %}<p>You have no valuation to complete.</p>{% endif %}
+</section>
+<section aria-label="Complete valuations">
+  <h2>Complete valuations</h2>
+  {% if done %}{{ orders(done, true) }}{% else %}<p>You have no complete valuation.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,5 +1,9 @@
 .decision-section { margin: 1.25rem 0; }
 .decision-section form.stack { max-width: 36rem; }
+/* One item on each line: a label is above its box, not after the box before it. */
+form.stack, form.stack fieldset, .terms-block { display: grid; gap: .25rem; justify-items: start; }
+form.stack input, form.stack select, form.stack textarea { max-width: 100%; }
+form.stack textarea { justify-self: stretch; }
 .blockers { list-style: none; padding: 0; display: grid; gap: .35rem; }
 .blockers code { color: var(--muted, #555); font-size: .85em; }
 .diff-row td { background: #fff4e5; font-weight: 600; }

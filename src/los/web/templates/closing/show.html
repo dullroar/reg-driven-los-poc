@@ -1,63 +1,75 @@
 {% extends "base.html" %}
-{% from "decision/macros.html" import blockers %}
-{% block title %}Closing of {{ application_id }}{% endblock %}
+{% from "closing/macros.html" import open_points, term, term_input %}
+{% set heading = ("application:" ~ application_id) | name %}
+{% block title %}Closing of application {{ heading }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
 {% block content %}
 {% set aid = application_id %}
-<h1>Closing of application {{ aid }}</h1>
-<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: <span class="status status-{{ data.status }}">{{ data.status }}</span>
-  · <a href="/applications/{{ aid }}/disbursements">Disbursement</a> · <a href="/applications/{{ aid }}/booking">Booking</a></p>
+<h1>Closing of application {{ ("application:" ~ aid) | name }}</h1>
+<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: <span class="status status-{{ status }}">{{ status | label("AppStatus") }}</span>
+  {% if can("disbursements.authorize") or can("disbursements.release") %}· <a href="/applications/{{ aid }}/disbursements">Disbursement</a>{% endif %}
+  · <a href="/applications/{{ aid }}/booking">Booking</a></p>
 
 <section class="decision-section" aria-label="Gate G-05">
-  <h2>Gate G-05: before consummation (date {{ data.consummation_date }})</h2>
-  {% if data.passed %}<p><span class="badge badge-ok">ok</span> No blocker. The loans can be consummated.</p>
+  <h2>Gate before consummation: {{ "G-05" | spec_ref }}</h2>
+  {% if consummated %}<p>The loans were consummated. This gate has no more work.</p>
+  {% elif is_final %}<p>This application has a final status. No loan can be consummated.</p>
   {% else %}
-  {% for key, label in group_labels %}
-    {% set items = data.groups.get(key) %}
-    {% if items %}
+  <p>Consummation date of this check: {{ data.consummation_date | date }}.</p>
+  {% if data.passed %}<p>The gate passes now.</p>
+  {% else %}
+  {% for label, items in point_groups %}
     <h3>{{ label }}</h3>
-    {{ blockers(items) }}
-    {% endif %}
+    {{ open_points(items) }}
   {% endfor %}
+  {% endif %}
   {% endif %}
 </section>
 
+{% set can_record = terms_open and can("closing.record_executed_terms") %}
 <section class="decision-section" aria-label="Terms">
   <h2>Approved terms and executed terms</h2>
+  {% if not terms_open %}<p class="help">The executed terms can be recorded in the status {{ "approved" | label("AppStatus") }} or {{ "closing_prep" | label("AppStatus") }}.</p>{% endif %}
   {% for t in data.terms %}
   {% set approved = t.approved or {} %}
   {% set executed = t.executed or {} %}
   {% set differing = t.differences | map(attribute="field") | list if t.differences is not none else [] %}
   <article class="card">
-    <h3>{{ t.credit_request_id }}</h3>
+    <h3>{{ ("credit_request:" ~ t.credit_request_id) | name }}</h3>
     {% if t.differences is none %}<p>The approved terms or the executed terms are not recorded yet.</p>
-    {% elif differing %}<p class="error" role="alert">The executed terms differ from the approved terms in: {{ differing | join(", ") }}.</p>
-    {% else %}<p><span class="badge badge-ok">ok</span> The executed terms equal the approved terms.</p>{% endif %}
-    <form method="post" action="/applications/{{ aid }}/closing/executed-terms/{{ t.credit_request_id }}" class="stack">
+    {% elif differing %}<p class="error" role="alert">The executed terms differ from the approved terms in: {% for field in differing %}{{ term_labels[field] }}{{ ", " if not loop.last }}{% endfor %}.</p>
+    {% else %}<p>The executed terms equal the approved terms.</p>{% endif %}
+    {% if can_record %}<form method="post" action="/applications/{{ aid }}/closing/executed-terms/{{ t.credit_request_id }}" class="stack">{% endif %}
       <table class="terms">
         <thead><tr><th>Field</th><th>Approved</th><th>Executed</th></tr></thead>
         <tbody>
         {% for name, label in term_fields %}
         <tr>
-          <th scope="row"><label for="{{ t.credit_request_id }}_{{ name }}">{{ label }}</label></th>
-          <td class="{{ 'differs' if name in differing }}">{{ approved.get(name, "") }}</td>
-          <td class="{{ 'differs' if name in differing }}"><input type="text" id="{{ t.credit_request_id }}_{{ name }}" name="{{ name }}" value="{{ posted.get(name, executed.get(name, approved.get(name, ''))) }}"></td>
+          <th scope="row">{% if can_record %}<label for="{{ t.credit_request_id }}_{{ name }}">{{ label }}</label>{% else %}{{ label }}{% endif %}</th>
+          <td class="{{ 'differs' if name in differing }}">{{ term(name, approved.get(name)) }}</td>
+          <td class="{{ 'differs' if name in differing }}">
+            {% if can_record %}{{ term_input(t.credit_request_id ~ "_" ~ name, name, name, posted.get(name, executed.get(name, approved.get(name))), choices) }}
+            {% else %}{{ term(name, executed.get(name)) }}{% endif %}
+          </td>
         </tr>
         {% endfor %}
         </tbody>
       </table>
-      <button type="submit">Record the executed terms</button>
-    </form>
+    {% if can_record %}<button type="submit">Record the executed terms</button>
+    </form>{% endif %}
   </article>
   {% else %}<p>No credit request.</p>{% endfor %}
 </section>
 
 <section class="decision-section" aria-label="Consummation">
   <h2>Consummation</h2>
+  {% if consummation_open and can("closing.consummate") %}
   <form method="post" action="/applications/{{ aid }}/closing/consummate" class="stack">
     <label for="consummation_date">Consummation date</label>
     <input type="date" id="consummation_date" name="consummation_date" value="{{ posted.get('consummation_date', data.consummation_date) }}">
     <button type="submit">Consummate the loans</button>
   </form>
+  {% elif consummated %}<p>The loans were consummated.</p>
+  {% else %}<p class="help">Consummation needs the status {{ "closing_prep" | label("AppStatus") }}. The applicant must accept the commitment first.</p>{% endif %}
 </section>
 {% endblock %}

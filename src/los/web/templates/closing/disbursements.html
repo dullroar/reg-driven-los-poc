@@ -1,28 +1,34 @@
 {% extends "base.html" %}
-{% from "decision/macros.html" import blockers %}
-{% block title %}Disbursement of {{ application_id }}{% endblock %}
+{% from "closing/macros.html" import open_points %}
+{% set heading = ("application:" ~ application_id) | name %}
+{% block title %}Disbursement of application {{ heading }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
 {% block content %}
 {% set aid = application_id %}
-{% set roles = user.roles %}
-<h1>Disbursement for application {{ aid }}</h1>
-<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: {{ status }} · <a href="/applications/{{ aid }}/booking">Booking</a></p>
+<h1>Disbursement for application {{ ("application:" ~ aid) | name }}</h1>
+<p><a href="/applications/{{ aid }}">Back to the application</a> · Status: {{ status | label("AppStatus") }}
+  {% if can("closing.consummate") %}· <a href="/applications/{{ aid }}/closing">Closing</a>{% endif %}
+  · <a href="/applications/{{ aid }}/booking">Booking</a></p>
+<p>One user cannot authorize and release the same disbursement. The user who sets the payee also cannot release it, without an approved compensating control. This is part of the gate before a release: {{ "G-06" | spec_ref }}.</p>
+{% if not acts_open %}<p class="help">A disbursement needs the status {{ "consummated" | label("AppStatus") }} or {{ "funded" | label("AppStatus") }}.</p>{% endif %}
 
 {% for item in items %}
 <section class="decision-section card" aria-label="Disbursement {{ item.disbursement_id }}">
-  <h2>{{ item.disbursement_id }}: {{ item.amount }} to {{ item.payee }}</h2>
+  <h2>{{ item.amount | money }} to {{ item.payee | or_not_recorded }}</h2>
   <dl class="facts">
-    <dt>State</dt><dd>{{ item.state }}</dd>
-    <dt>Loan</dt><dd>{{ item.loan_id }}</dd>
-    <dt>Payee verification</dt><dd>{{ item.payee_verification or "none" }}</dd>
-    <dt>Authorized by</dt><dd>{{ item.authorized_by }}</dd>
-    {% if item.payee_changed_by %}<dt>Payee set by</dt><dd>{{ item.payee_changed_by }}</dd>{% endif %}
-    {% if item.released_by %}<dt>Released by</dt><dd>{{ item.released_by }} at {{ item.released_at }}</dd>{% endif %}
+    <dt>Status</dt><dd>{{ item.status_label }}</dd>
+    <dt>Loan</dt><dd>{{ known.get(item.loan_id) or ("loan:" ~ item.loan_id) | name }}</dd>
+    <dt>Payee verification</dt><dd>{{ item.payee_verification | or_not_recorded }}</dd>
+    <dt>Authorized by</dt><dd>{{ item.authorized_by | user_name }}</dd>
+    {% if item.payee_changed_by %}<dt>Payee set by</dt><dd>{{ item.payee_changed_by | user_name }}</dd>{% endif %}
+    <dt>Released by</dt><dd>{{ item.released_by | user_name }}</dd>
+    {% if item.released_by %}<dt>Released at</dt><dd>{{ item.released_at | datetime }}</dd>{% endif %}
   </dl>
   {% if item.state != "released" %}
-  <h3>Gate G-06: before the release</h3>
-  {{ blockers(item.blockers) }}
-  {% if "funding_authorizer" in roles %}
+  <h3>Gate before the release: {{ "G-06" | spec_ref }}</h3>
+  {{ open_points(item.points) }}
+  {% if acts_open %}
+  {% if can("disbursements.change_payee") %}
   <form method="post" action="/applications/{{ aid }}/disbursements/{{ item.disbursement_id }}/payee" class="stack">
     <label for="payee_{{ item.disbursement_id }}">New payee</label>
     <input type="text" id="payee_{{ item.disbursement_id }}" name="payee">
@@ -32,22 +38,25 @@
     <input type="text" id="why_{{ item.disbursement_id }}" name="reason">
     <button type="submit">Change the payee</button>
   </form>
-  {% endif %}
-  {% if "funding_releaser" in roles %}
+  {% else %}<p class="help">Only a {{ "funding_authorizer" | role_label }} can change the payee.</p>{% endif %}
+  {% if can("disbursements.release") %}
   <form method="post" action="/applications/{{ aid }}/disbursements/{{ item.disbursement_id }}/release" class="inline-form">
     <button type="submit">Release</button>
   </form>
+  {% else %}<p class="help">Only a {{ "funding_releaser" | role_label }} can release a disbursement.</p>{% endif %}
   {% endif %}
   {% endif %}
 </section>
 {% else %}<p>No disbursement yet.</p>{% endfor %}
 
-{% if "funding_authorizer" in roles %}
 <section class="decision-section" aria-label="Authorize">
   <h2>Authorize a disbursement</h2>
+  {% if not can("disbursements.authorize") %}<p class="help">Only a {{ "funding_authorizer" | role_label }} can authorize a disbursement.</p>
+  {% elif not acts_open or not loans %}<p class="help">No disbursement can be authorized in this status.</p>
+  {% else %}
   <form method="post" action="/applications/{{ aid }}/disbursements" class="stack">
     <label for="loan_id">Loan</label>
-    <select id="loan_id" name="loan_id">{% for l in loans %}<option value="{{ l.loan_id }}">{{ l.loan_id }} ({{ l.credit_request_id }})</option>{% endfor %}</select>
+    <select id="loan_id" name="loan_id">{% for l in loans %}<option value="{{ l.loan_id }}">{{ known.get(l.loan_id) or ("loan:" ~ l.loan_id) | name }}</option>{% endfor %}</select>
     <label for="amount">Amount</label>
     <input type="text" id="amount" name="amount" value="{{ posted.get('amount', '') }}">
     <label for="payee">Payee</label>
@@ -56,6 +65,6 @@
     <input type="text" id="payee_verification" name="payee_verification" value="{{ posted.get('payee_verification', '') }}">
     <button type="submit">Authorize</button>
   </form>
+  {% endif %}
 </section>
-{% endif %}
 {% endblock %}

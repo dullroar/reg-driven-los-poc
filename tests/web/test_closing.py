@@ -40,7 +40,7 @@ def approved(db_path):
     rt = open_runtime(db_path, clock=FixedClock(NOW), reference_dir=REFERENCE_DIR)
     try:
         rt.conn.execute(
-            "INSERT INTO app_user VALUES (?, ?, ?)",
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
             (BOTH, BOTH, json.dumps(["funding_authorizer", "funding_releaser"])),
         )
         _row(rt, "party", "P1")
@@ -58,11 +58,15 @@ def approved(db_path):
         _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
         _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
         _determine(rt, "AR-09", REQUEST, "not_required")
+        _determine(rt, "AR-12", APP, "in_territory")
         _determine(rt, "AR-16", "CL1", "no_structure")
+        _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
         _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
         _determine(rt, "AR-14", REQUEST, "ybs", young=True, beginning=False, small=True)
         record_event(rt, APP, "determinations_changed", by="setup")
         record_event(rt, APP, "notice_sent:N-05", by="setup")
+        record_event(rt, APP, "EV-01", by="setup")
+        record_event(rt, APP, "lending_limit_checked", by="setup")
         record_terms(rt, REQUEST, "approved", TERMS, by="u-appr1")
         record_executed_terms(rt, REQUEST, TERMS, by=CLOSER)
         rt.conn.commit()
@@ -97,7 +101,8 @@ def test_the_closer_sees_the_g05_blockers_in_groups(client):
     sign_in(client, CLOSER)
     page = client.get("/applications/s01-app-1/closing")
     assert page.status_code == 200
-    assert "Gate G-05" in page.text and "G05_TERMS_MISSING" in page.text
+    assert "/trace/G-05" in page.text and "terms of Rural home loan" in page.text
+    assert "G05_TERMS_MISSING" not in page.text
     assert "<h3>Terms</h3>" in page.text
 
 
@@ -113,7 +118,7 @@ def test_executed_terms_beside_approved_terms_with_differences_marked(client, ap
     saved = client.post(f"{CLOSING}/executed-terms/{REQUEST}", data=fields)
     assert saved.status_code == 303
     page = client.get(CLOSING)
-    assert "differ from the approved terms in: rate" in page.text
+    assert "differ from the approved terms in: Rate." in page.text
     assert 'class="differs"' in page.text
 
 
@@ -125,7 +130,7 @@ def test_one_user_can_not_authorize_and_release_the_same_disbursement(client, ap
     refused = client.post(f"{DISBURSEMENTS}/{did}/release")
     assert refused.status_code == 403
     assert 'role="alert"' in refused.text
-    assert "released" not in client.get(DISBURSEMENTS).text.split("State</dt><dd>")[1][:12]
+    assert "<dt>Status</dt><dd>Authorized</dd>" in client.get(DISBURSEMENTS).text
     sign_in(client, REL)
     assert client.post(f"{DISBURSEMENTS}/{did}/release").status_code == 303
 
@@ -137,16 +142,17 @@ def test_a_booked_rate_that_differs_shows_the_difference_and_blocks(client, appr
     sign_in(client, REL)
     assert client.post(f"{DISBURSEMENTS}/{disbursement_id(client)}/release").status_code == 303
     fields = {f"term_{name}": value for name, value in TERMS.items()} | CLASSIFICATION
+    sign_in(client, "u-closer")  # only the closer books a loan
     wrong = client.post(f"{BOOKING}/{loan_id}", data=dict(fields, term_rate="5.500"))
     assert wrong.status_code == 409
     assert 'class="blockers"' in wrong.text and "G-07" in wrong.text
-    assert "differ from the executed terms in: rate" in wrong.text
+    assert "differ from the executed terms in: Rate." in wrong.text
     booked = client.post(f"{BOOKING}/{loan_id}", data=fields)
     assert booked.status_code == 303, booked.text
     page = client.get(BOOKING)
     assert f"/loans/{loan_id}/snapshot" in page.text
     snapshot = client.get(f"/applications/{APP}/loans/{loan_id}/snapshot")
-    assert snapshot.status_code == 200 and '<pre class="snapshot">' in snapshot.text
+    assert snapshot.status_code == 200 and "Origination snapshot" in snapshot.text
 
 
 def test_the_overview_shows_the_panels_only_where_they_apply(client, approved):

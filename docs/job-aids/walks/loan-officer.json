@@ -1,0 +1,191 @@
+[
+  {
+    "title": "Start the product and choose your role",
+    "actions": [
+      { "open": "/start" },
+      { "expect": "Demonstration date: 2027-03-03" },
+      { "shot": "start", "caption": "The start page" },
+      { "click": "Start as Olivia Oakridge" },
+      { "expect": "Welcome, Olivia Oakridge" },
+      { "expect": "Your role: Loan Officer" }
+    ]
+  },
+  {
+    "title": "Read your open applications and their compliance marks",
+    "actions": [
+      { "expect": "My open applications" },
+      { "expect": "Out of compliance" },
+      { "expect": "Attention" },
+      { "shot": "home", "caption": "The home page of the Loan Officer" },
+      { "click": "Applications", "number": 1 },
+      { "check": "My applications" },
+      { "click": "Show" },
+      { "expect": "A-2027-0027" },
+      { "expect_not": "A-2027-0026" },
+      { "shot": "list", "caption": "The list of your applications" }
+    ]
+  },
+  {
+    "title": "Take a new application for a consumer home loan",
+    "actions": [
+      { "click": "Take a new application" },
+      { "select": "Channel", "value": "In person" },
+      { "click": "Take the application" },
+      { "expect": "The application was taken." },
+      { "expect": "A-2027-0028" },
+      { "click": "Add a party" },
+      { "select": "Role", "value": "Applicant" },
+      { "select": "Liability", "value": "Primary" },
+      { "select": "Signs the note", "value": "Yes" },
+      { "select": "Party kind", "value": "Individual" },
+      { "fill": "Legal name", "value": "Marisol T. Ashby" },
+      { "fill": "Tax ID", "value": "900-11-2233" },
+      { "select": "Tax ID type", "value": "SSN" },
+      { "fill": "Date of birth", "value": "1988-05-14" },
+      { "select": "Citizenship status", "value": "US citizen" },
+      { "shot": "party-form", "caption": "The form for a party" },
+      { "click": "Add the new party" },
+      { "expect": "The party was added." },
+      { "click": "Add a credit request" },
+      { "fill": "Requested amount", "value": "150000" },
+      { "select": "Credit form", "value": "Closed end" },
+      { "select": "Product", "value": "Rural home loan" },
+      { "fill": "Term in months", "value": "360" },
+      { "select": "Payment frequency", "value": "Monthly" },
+      { "select": "Use of proceeds", "value": "Purchase dwelling", "number": 1 },
+      { "fill": "Amount", "value": "150000", "number": 1 },
+      { "select": "Purpose class", "value": "Personal; family or household", "number": 1 },
+      { "shot": "credit-request-form", "caption": "The form for a credit request" },
+      { "click": "Add the credit request" },
+      { "expect": "The credit request was added." },
+      { "click": "Add a collateral" },
+      { "select": "Collateral type", "value": "Dwelling for 1 to 4 families" },
+      { "fill": "One of the United States", "value": "IA" },
+      { "fill": "County FIPS code", "value": "19049" },
+      { "check": "Yes", "within": "Has a structure" },
+      { "fill": "Residential units", "value": "1" },
+      { "select": "Construction method", "value": "Site built" },
+      { "check": "Yes", "within": "Attached to real property" },
+      { "select": "Occupancy", "value": "Principal residence" },
+      { "fill": "Lien position", "value": "1" },
+      { "shot": "collateral-form", "caption": "The form for a collateral" },
+      { "click": "Add the collateral" },
+      { "expect": "The collateral was added." },
+      { "expect": "Dwelling for 1 to 4 families, first lien" },
+      { "shot": "application", "caption": "The application page" }
+    ]
+  },
+  {
+    "title": "Price the credit request and read what the rules decided",
+    "actions": [
+      { "click": "Set the pricing" },
+      { "fill": "Note rate", "value": "6.375" },
+      { "select": "Rate type", "value": "Fixed" },
+      { "fill": "Rate set date", "value": "2027-03-03" },
+      { "select": "Accrual basis", "value": "Actual over 365" },
+      { "shot": "pricing-form", "caption": "The pricing form" },
+      { "click": "Store the pricing" },
+      { "expect": "The pricing was stored. APR 6.375 %." },
+      { "expect": "Not HPML" },
+      { "shot": "pricing-result", "caption": "The application page after the pricing" },
+      { "click": "AR-05" },
+      { "expect": "Facts that the rule read" },
+      { "expect": "12 CFR 1026.35(a)(1)" },
+      { "shot": "determination", "caption": "The page of one determination" }
+    ]
+  },
+  {
+    "title": "Give the Loan Estimate, record the intent to proceed, then charge a fee",
+    "actions": [
+      { "open": { "application": "A-2027-0026" } },
+      { "click": "Fees" },
+      { "select": "Fee type", "value": "Appraisal fee" },
+      { "fill": "Amount (USD)", "value": "500" },
+      { "click": "Charge the fee" },
+      { "expect": "A gate stops this act." },
+      { "expect": "is not allowed before the consumer receives the Loan Estimate" },
+      { "expect": "needs intent to proceed" },
+      { "shot": "fee-stopped", "caption": "The fees page when the product stops a fee" },
+      { "click": "Back to the application" },
+      { "click": "Notices" },
+      { "select": "Recipient", "value": "Tobias N. Harkness", "within": "Loan Estimate (summary sheet)" },
+      { "select": "Method", "value": "In person", "within": "Loan Estimate (summary sheet)" },
+      { "shot": "notices", "caption": "The notices page" },
+      { "click": "Send", "within": "Loan Estimate (summary sheet)" },
+      { "expect": "was sent." },
+      { "fill": "Received on", "value": "2027-03-03" },
+      { "fill": "Evidence of actual receipt", "value": "The applicant signed for the copy." },
+      { "select": "Basis", "value": "Actual" },
+      { "click": "Record the receipt" },
+      { "expect": "The receipt was recorded." },
+      { "shot": "loan-estimate-received", "caption": "The sent Loan Estimate with its receipt" },
+      { "open": { "application": "A-2027-0026" } },
+      { "select": "Intent to proceed: method", "value": "In person" },
+      { "fill": "Who", "value": "Tobias N. Harkness" },
+      { "click": "Record intent to proceed" },
+      { "expect": "The application is now Received." },
+      { "shot": "intent", "caption": "The application page after the intent to proceed" },
+      { "click": "Fees" },
+      { "select": "Fee type", "value": "Appraisal fee" },
+      { "fill": "Amount (USD)", "value": "500" },
+      { "click": "Charge the fee" },
+      { "expect_not": "A gate stops this act." },
+      { "shot": "fee-charged", "caption": "The fees page after the fee" }
+    ]
+  },
+  {
+    "title": "Order a valuation",
+    "actions": [
+      { "open": { "application": "A-2027-0028" } },
+      { "click": "Valuations" },
+      { "expect": "No valuation yet." },
+      { "select": "Evaluator", "value": "Prairie Benchmark Appraisal LLC" },
+      { "click": "Order" },
+      { "expect_not": "No valuation yet." },
+      { "expect": "Valuation 1" },
+      { "shot": "valuation", "caption": "The valuation page after the order" }
+    ]
+  },
+  {
+    "title": "Mark the application complete",
+    "actions": [
+      { "open": { "application": "A-2027-0026" } },
+      { "expect": "No open task." },
+      { "click": "Mark complete and start underwriting" },
+      { "expect": "The application is now Underwriting." },
+      { "shot": "complete", "caption": "The application page in underwriting" }
+    ]
+  },
+  {
+    "title": "Read the conditions before closing",
+    "actions": [
+      { "open": { "application": "A-2027-0017" } },
+      { "expect": "Closing preparation" },
+      { "expect": "Conditions before closing" },
+      { "shot": "conditions", "caption": "The conditions before closing" },
+      { "select": "Condition that is met", "value": "Flood insurance is in force" },
+      { "fill": "Evidence of the condition", "value": "Practice entry: the policy is in the record." },
+      { "click": "Record the condition" },
+      { "expect": "The condition was recorded." }
+    ]
+  },
+  {
+    "title": "Find why a field is on a form",
+    "actions": [
+      { "open": { "application": "A-2027-0017" } },
+      { "click": "Add a collateral" },
+      { "click": "151" },
+      { "expect": "Why is \"Has a structure\" a field?" },
+      { "expect": "AR-16" },
+      { "expect": "Rules that read this fact, with their citations" },
+      { "shot": "why", "caption": "The page that says why a field exists" },
+      { "open": { "application": "A-2027-0017" } },
+      { "click": "AR-16" },
+      { "expect": "12 CFR 614.4930" },
+      { "shot": "flood-determination", "caption": "The flood determination with its citations" },
+      { "click": "AR-16" },
+      { "expect": "Rule text" },
+      { "shot": "requirement", "caption": "The requirement of the specification" }
+    ]
+  }
+]

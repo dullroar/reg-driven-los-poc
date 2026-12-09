@@ -1,0 +1,51 @@
+# The image of the demonstration: ghcr.io/dullroar/reg-driven-los-poc
+# All data is fictional. The product has no authentication. Publish the port to 127.0.0.1 only.
+# `Dockerfile` is a different file: it is the development environment.
+#
+# Build: docker build -f Dockerfile.demo -t los-demo:local .
+# Run:   set LOS_DEMO_IMAGE=los-demo:local and start a launcher of `launch/`.
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
+
+# Use the Python of the base image. `uv` must not get another one.
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /app
+
+# The dependencies first, so that a change of the code does not install them again.
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-default-groups --no-install-project --no-cache
+
+# The product reads `data/`, and also the specification and the institution decisions in `docs/`.
+COPY src/ src/
+COPY data/ data/
+COPY docs/ docs/
+# The specification pages and the rule titles use `scripts/trace.py`. It reads the markers in `src/`, `data/` and
+# `tests/`. The tests are text here: the image has no test dependency and runs no test.
+COPY scripts/trace.py scripts/trace.py
+COPY tests/ tests/
+RUN uv sync --locked --no-default-groups --no-cache
+
+# The user of the product is not root. A new named volume gets the owner of `/data`.
+RUN useradd --system --uid 10001 --create-home los \
+    && mkdir /data \
+    && chown los:los /data
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    LOS_DB=/data/los.sqlite3 \
+    LOS_DOCS_DIR=/app/docs/job-aids
+
+USER los
+VOLUME /data
+EXPOSE 8000
+
+# The first start makes the demonstration database before the server answers.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
+
+# Inside the container the product listens on each interface. The launcher limits the port on the computer.
+CMD ["los", "demo", "--host", "0.0.0.0", "--port", "8000"]

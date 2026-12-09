@@ -24,7 +24,24 @@ a { color: var(--accent); }
 .brand { font-weight: 700; }
 .site-header nav ul { display: flex; flex-wrap: wrap; gap: .75rem; list-style: none; margin: 0; padding: 0; }
 .who { margin-left: auto; display: flex; gap: .75rem; align-items: center; color: var(--muted); font-size: .9rem; }
+/* A wide window keeps the header on one line. The institution name and the user text are cut when space is short. */
+@media (min-width: 64rem) {
+  .site-header { flex-wrap: nowrap; gap: .75rem; font-size: .85rem; }
+  .site-header nav, .site-header nav ul { flex: none; flex-wrap: nowrap; gap: .6rem; white-space: nowrap; }
+  .brand, .who .user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .brand { flex: 0 4 auto; }
+  .who { flex: 0 1 auto; min-width: 0; gap: .6rem; font-size: inherit; }
+  .who .date, .who form { flex: none; white-space: nowrap; }
+}
 form.inline { display: inline; }
+/* Compliance marks (screen standard, part 5): a shape, a colour and a text. */
+.mark { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.mark svg { fill: currentColor; stroke: currentColor; }
+.mark-out-of-compliance svg { color: #c0262c; }
+.mark-attention svg { color: #d9a400; }
+.mark-in-compliance svg { color: #2e8b47; }
+.mark-not-applicable svg { color: #8a929b; }
+.blockers .rule, .blockers .citation { display: inline-block; margin-left: .35rem; font-size: .9rem; }
 main { max-width: 72rem; margin: 1rem auto; padding: 0 1rem; }
 .site-footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 1rem; }
 table { border-collapse: collapse; width: 100%; font-size: .92rem; }

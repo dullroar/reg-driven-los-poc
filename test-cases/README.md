@@ -133,6 +133,22 @@ Do not add real personal data. The repository check `security.personal-data` sca
 
 EC-18 (withdrawal) is a part of EC-10.
 
+### Role cases
+
+RC is a case of the job roles, the credit bureau, the scored decision or the compliance marks. The expected results come from the specification, the institution decisions P-13 to P-16 (`docs/institution/decisions.md`) and the role matrix (`plans/archive/role-pilot/reference/role-matrix.md`).
+
+| ID | Title | Spec | Expected result |
+| --- | --- | --- | --- |
+| RC-01 | The customer service representative enters an application | P-13 | The product refuses the representative for pricing, "mark complete" and a condition event. The loan officer prices and completes. |
+| RC-02 | The appraiser and the appraisal order | P-13, 12 CFR 614.4250(a)(7) | The appraiser completes the appraisal for the evaluator of the order. A user with no link to the evaluator is refused. The appraiser can not complete the order of another evaluator, and is refused on the credit request, the scorecard and the decision. The order shows no loan amount. |
+| RC-03 | The examiner | P-13, MI-2 | Each `POST` operation of `GET /operations` refuses the examiner, but `feedback.record`. The reads pass. The monitoring values are refused, and the access log holds the attempt. |
+| RC-04 | A scored approval | AR-18, DL-30, P-14, P-15 | The bureau report has the source `third_party`. The scorecard recommends `approve`. A user with authority records a scored approval. AR-18 gives the credit score disclosure. G-05 blocks for DL-30 until the disclosure goes out. The loan is booked. |
+| RC-05 | A scored denial | AR-17, 3.11, P-14, P-15 | The reasons are specific. The notice of action holds the score, its range, the key factors and the bureau, marked "(fictional)". AR-17 gives `content_required`. |
+| RC-06 | The compliance marks | DT-1, DL-01, P-16 | A missed Loan Estimate gives "out of compliance". An `indeterminate` rule gives "attention", then "in compliance" after the fact arrives. For an agricultural loan, Truth in Lending "does not apply". |
+| RC-07 | The work lists and the application number | 001, P-13 | Each of two loan officers sees only their own applications. Each application number is unique and has the form `A-<year>-<four digits>`. |
+
+The personas of the role cases are in `data.py`: `THORSEN`, `MEIER`, `SORENSEN` (score 765), `VOSS` (score 540), `HAUGEN` and `BAKKE`. Each one buys a small house in Slater for 198,500. The last three digits of the tax ID choose the score of the fictional credit bureau.
+
 ## Entry and exit criteria
 
 - Entry: `python3 scripts/dev.py check` passes on the branch under test.

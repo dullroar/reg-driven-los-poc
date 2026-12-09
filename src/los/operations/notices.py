@@ -19,7 +19,7 @@ from los.deadlines.engine import deadlines_of, load_rules
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
-from los.notices.send import check_applies, load_notices, territory_recipients
+from los.notices.send import APPLICABILITY_ROWS, check_applies, load_notices, territory_recipients
 from los.notices.send import record_receipt as record_communication_receipt
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.rules.determinations import current, effective_outcome
@@ -48,7 +48,7 @@ def _decision_of(rt: Runtime, application_id: str) -> str:
         (application_id,),
     ).fetchone()  # read model
     if row is None:
-        raise BadRequest(f"the application {application_id} has no credit decision for N-01")
+        raise BadRequest("This notice needs a credit decision. The application has none yet.")
     return str(row["id"])
 
 
@@ -80,7 +80,13 @@ NOTICES: dict[str, NoticeKind] = {
     "N-08-CD": NoticeKind(content.n08_cd_data, disclosures.send_closing_disclosure, ("EV-14",)),
     "N-10": NoticeKind(content.n10_data, disclosures.request_monitoring_information, ("notice_sent:N-10",)),
     "N-11": NoticeKind(content.n11_data, disclosures.send_territory_notice, ("notice_sent:N-11",)),
+    "N-12": NoticeKind(
+        content.n12_data, disclosures.send_risk_based_pricing_notice, ("risk_based_pricing_notice_sent",)
+    ),
+    "N-13": NoticeKind(content.n13_data, disclosures.send_credit_score_disclosure, ("risk_based_pricing_notice_sent",)),
 }
+# The notices that print the credit score of one person. Only that person gets them.
+SCORE_NOTICES = ("N-12", "N-13")
 
 
 def _application(call: Call) -> str:
@@ -108,8 +114,11 @@ def _kind(call: Call) -> tuple[str, NoticeKind]:
 )
 def applicable_notices(call: Call) -> dict:
     """Result: `{"items": [{"notice_id", "title", "citation", "deadline_rule_id", "due_at" (a date or null),
-    "status", "sent_count"}]}`. A notice applies when a deadline row that it meets is open (the rows come from the
-    determinations), or a condition that it meets is open. `sent_count` is how many communications of the notice
+    "status", "sent_count"}], "sent": [{"communication_id", "notice_id", "title", "recipient_party_id",
+    "recipient_name", "is_copy", "method", "sent_at", "received_at"}]}`. `sent` holds each stored communication of
+    the application, the oldest first.
+    A notice applies when a deadline row that it meets is open (the rows come from the determinations),
+    or a condition that it meets is open. `sent_count` is how many communications of the notice
     are stored. 404 for an unknown application."""
     application_id = _application(call)
     rt = call.rt
@@ -146,6 +155,9 @@ def applicable_notices(call: Call) -> dict:
         for rule in rules:
             if rule.stops_on not in kind.stops:
                 continue
+            # N-12 and N-13 stop on one event. Each one meets only its own row.
+            if notice_id in SCORE_NOTICES and rule.spec_id != APPLICABILITY_ROWS[notice_id]:
+                continue
             base = rule.spec_id.split(" ")[0]
             if rule.method == "condition" or base in PREDICATES:
                 if condition_state(rt, application_id, base) == "open":
@@ -155,7 +167,32 @@ def applicable_notices(call: Call) -> dict:
                 if row.deadline_rule_id == rule.spec_id:
                     due = row.due_at.isoformat() if row.due_at else None
                     items.append(_item(notice_id, notices, rule.spec_id, due, row.status, sent))
-    return {"items": items}
+    return {"items": items, "sent": _sent(call, application_id, notices)}
+
+
+def _sent(call: Call, application_id: str, notices: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
+    rows = call.rt.conn.execute(  # read model
+        "SELECT communication_id, template_id, recipient_party_id, is_copy, method, sent_at, received_at"
+        " FROM communication WHERE application_id = ? ORDER BY sent_at, communication_id",
+        (application_id,),
+    ).fetchall()
+    found = []
+    for row in rows:
+        name = call.rt.store.current("party", row["recipient_party_id"]).get("legal_name")
+        found.append(
+            {
+                "communication_id": row["communication_id"],
+                "notice_id": row["template_id"],
+                "title": notices.get(row["template_id"], {}).get("title", "Notice"),
+                "recipient_party_id": row["recipient_party_id"],
+                "recipient_name": name.value if name else None,
+                "is_copy": bool(row["is_copy"]),
+                "method": row["method"],
+                "sent_at": row["sent_at"],
+                "received_at": row["received_at"],
+            }
+        )
+    return found
 
 
 def _item(
@@ -199,11 +236,15 @@ def preview_notice(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/notices/{notice_id}/send",
     summary="Send one notice and store the text as sent",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"recipient_party_id": "Id", "method": "Code", "valuation_id": "Id?"},
 )
 def send_notice(call: Call) -> dict:
     """Result: `{"ok": true, "notice_id", "communication_ids"}`: the original first, then the copies (N-R2).
     Select an identified territory institution for N-11. All identified institutions receive it.
+    For N-12 and N-13, select the person whose credit score the notice prints. No other party gets a copy.
+    N-13 refuses the method `oral` (403 `control`). N-12 and N-13 give 409 `workflow` when AR-18 rules the notice
+    out, 403 `control` when AR-18 is not decided, and 422 `invalid_fact` when the pricing names no credit report.
     Select the designated recipient for other notices. `valuation_id` is allowed for N-03
     only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
     consent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does
@@ -216,12 +257,20 @@ def send_notice(call: Call) -> dict:
     if notice_id == "N-11":
         if body["recipient_party_id"] not in territory_recipients(call.rt, application_id):
             raise BadRequest("Select an FCS institution identified for this territory notice.")
+    elif notice_id in SCORE_NOTICES:
+        check_applies(call.rt, application_id, notice_id)
+        person = content.score_notice_recipient(call.rt, application_id, notice_id)
+        if body["recipient_party_id"] != person:
+            raise BadRequest(
+                "Select the person whose credit score the notice prints.",
+                {"recipient_party_id": "not the person of the credit score"},
+            )
     else:
         designated = disclosures.recipients_of(call.rt, application_id)[0]
         if body["recipient_party_id"] != designated:
             raise BadRequest(
-                f"the designated recipient of this application is {designated}",
-                {"recipient_party_id": "not the recipient"},
+                f"The notice recipient of this application is {designated}.",
+                {"recipient_party_id": "Select the notice recipient of the application."},
             )
     valuation_id = body.get("valuation_id")
     if valuation_id and notice_id != "N-03":
@@ -283,11 +332,13 @@ def get_communication(call: Call) -> dict:
     "POST",
     "/communications/{communication_id}/receipt",
     summary="Record that the recipient received a communication",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
     body={"received_on": "Date", "evidence": "Text?", "receipt_note": "Text?"},
 )
 def record_receipt(call: Call) -> dict:
     """Result: `{"ok": true, "communication_id", "received_at"}`. The time is noon in the institution zone: only
-    the day counts. `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
+    the day counts. For a receipt on the current day, the time is not later than the clock.
+    `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
     `receipt_note` that describes the evidence. The receipt records
     the event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when
     the receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an
@@ -300,6 +351,8 @@ def record_receipt(call: Call) -> dict:
     if row["received_at"] is None and basis == "actual" and not note:
         raise FactError("Describe the evidence of actual receipt.", field="receipt_note", spec_ids=("CAL-2",))
     received_at = datetime.combine(call.body["received_on"], time(12, 0), tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    if call.body["received_on"] == call.rt.clock.today():
+        received_at = min(received_at, call.rt.clock.now().astimezone(ZoneInfo(INSTITUTION_ZONE)))
     record_communication_receipt(
         call.rt,
         row["communication_id"],

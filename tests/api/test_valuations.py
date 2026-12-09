@@ -9,7 +9,7 @@ OFFICER = "u-officer"
 COLLATERAL = "/collateral/s01-col-1/valuations"
 
 
-def order(api, evaluator: str = "s01-party-1") -> str:
+def order(api, evaluator: str = "inst-party-appraiser") -> str:
     response = api.post(COLLATERAL, {"evaluator_party_id": evaluator}, OFFICER)
     assert response.status_code == 200, response.text
     return response.json()["valuation_id"]
@@ -19,18 +19,22 @@ def order(api, evaluator: str = "s01-party-1") -> str:
 def test_order_complete_and_rely_on(api):
     first = order(api)
     second = order(api)
-    done = api.post(
-        f"/valuations/{first}/complete",
-        {"facts": {"value": "275000.00", "valuation_kind": "appraisal", "report_date": "2027-03-01"}},
-        OFFICER,
-    )
+    facts = {
+        "value": "275000.00",
+        "valuation_kind": "appraisal",
+        "report_date": "2027-03-01",
+        "credential": "state_certified",
+        "independence_attestation": "true",
+        "no_target_value_certification": "true",
+    }
+    done = api.post(f"/valuations/{first}/complete", {"facts": facts}, "u-appraiser")
     assert done.status_code == 200, done.text
     facts = api.get(f"/entities/valuation/{first}/facts", OFFICER).json()["facts"]
     assert facts["value"]["value"] == "275000.00"
     assert facts["completed_at"]["value"]
 
-    assert api.post(f"/valuations/{first}/rely-on", {}, OFFICER).status_code == 200
-    assert api.post(f"/valuations/{second}/rely-on", {}, OFFICER).status_code == 200
+    assert api.post(f"/valuations/{first}/rely-on", {}, "u-uw1").status_code == 200
+    assert api.post(f"/valuations/{second}/rely-on", {}, "u-uw1").status_code == 200
     relied = api.get(f"/entities/valuation/{first}/facts", OFFICER).json()["facts"]["relied_on_for_decision"]
     assert relied["value"] is False
     latest = api.get(f"/entities/valuation/{second}/facts", OFFICER).json()["facts"]["relied_on_for_decision"]
@@ -55,6 +59,6 @@ def test_complete_refusals(api):
 
 @pytest.mark.operation("valuations.rely_on")
 def test_rely_on_unknown_is_404(api):
-    response = api.post("/valuations/nothing/rely-on", {}, OFFICER)
+    response = api.post("/valuations/nothing/rely-on", {}, "u-uw1")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"

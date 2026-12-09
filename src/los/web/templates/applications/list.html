@@ -3,24 +3,41 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/applications.css">{% endblock %}
 {% block content %}
 <h1>Applications</h1>
-<p><a class="button" href="/applications/new">Take a new application</a></p>
+{% if can("applications.create") %}<p><a class="button" href="/applications/new">Take a new application</a></p>{% endif %}
+<form method="get" action="/applications" class="inline-form list-filter">
+  <label for="status">Status</label>
+  <select id="status" name="status">
+    <option value="">All</option>
+    {% for item in statuses %}<option value="{{ item.code }}"{% if status == item.code %} selected{% endif %}>{{ item.label }}</option>{% endfor %}
+  </select>
+  <label class="choice"><input type="checkbox" id="mine" name="mine" value="true"{% if mine %} checked{% endif %}> My applications</label>
+  <label for="q">Application number or name</label>
+  <input type="search" id="q" name="q" value="{{ q }}">
+  <button type="submit">Show</button>
+</form>
 {% if items %}
 <table class="work-list">
-  <thead><tr><th>Application</th><th>Status</th><th>Principal applicant</th><th>Amount</th><th>Next legal deadline</th><th>Open tasks</th></tr></thead>
+  <thead><tr><th>Application number</th><th>Principal applicant</th><th>Status</th><th class="num">Amount</th><th>Loan Officer</th><th>Next legal deadline</th><th class="num">Open tasks</th></tr></thead>
   <tbody>
   {% for item in items %}
   <tr>
-    <td><a href="/applications/{{ item.application_id }}">{{ item.application_id }}</a></td>
-    <td><span class="status status-{{ item.status }}">{{ item.status }}</span></td>
-    <td>{{ item.principal_applicant or "(none yet)" }}</td>
-    <td class="num">{{ item.requested_amount or "" }}</td>
-    <td>{% if item.next_deadline %}{{ item.next_deadline.due_at }} <span class="badge">{{ item.next_deadline.deadline_rule_id }}</span>{% endif %}</td>
+    <td><a href="/applications/{{ item.application_id }}">{{ item.application_number or "No number" }}</a></td>
+    <td>{{ item.principal_applicant | or_not_recorded }}</td>
+    <td><span class="status status-{{ item.status }}">{{ item.status | label("AppStatus") }}</span></td>
+    <td class="num">{{ item.requested_amount | money }}</td>
+    <td>{{ item.assigned_officer_name | or_not_recorded }}</td>
+    <td>
+      {% set next = item.next_deadline %}
+      {% if next %}{% set base = next.deadline_rule_id.split(" ")[0] %}
+      {{ next.title | plain }} (<a href="/trace/{{ base }}">{{ next.deadline_rule_id }}</a>): {{ next.due_at | date }}
+      {% else %}No legal deadline is open{% endif %}
+    </td>
     <td class="num">{{ item.open_tasks }}</td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
 {% else %}
-<p>There are no applications{% if status %} with the status {{ status }}{% endif %}.</p>
+<p>No application agrees with this selection.</p>
 {% endif %}
 {% endblock %}

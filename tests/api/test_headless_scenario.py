@@ -318,11 +318,12 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     # Stage 2. The valuation gives the sixth TRID element (the estimated value). Then the six elements are
     # on file, the Loan Estimate deadline exists, and the Loan Estimate goes out.
     # ------------------------------------------------------------------------------------------------
+    # The evaluator is the party of the institution that the user of the appraiser is linked to.
     evaluator = ok(
         api.post(
             f"/applications/{app}/parties",
             {
-                "party": {"party_kind": "legal_entity", "legal_name": "Example Appraisal Co"},
+                "party_id": "inst-party-appraiser",
                 "role": "evaluator",
                 "liability": "none",
                 "signs_note": False,
@@ -344,9 +345,11 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
                     "effective_date": day_one,
                     "report_date": day_one,
                     "credential": "state_certified",
+                    "independence_attestation": "true",
+                    "no_target_value_certification": "true",
                 }
             },
-            officer,
+            user_with("appraiser"),
         )
     )
     assert api.get(f"/collateral/{collateral}/valuation-list", officer).json()["items"][0]["value"] == "310000.00"
@@ -356,7 +359,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     assert "DL-01" in [row["deadline_rule_id"] for row in deadlines["legal"]]  # the Loan Estimate deadline
 
     # The valuation is relied on, and its copy goes to the applicant with the notice N-03.
-    ok(api.post(f"/valuations/{valuation}/rely-on", {}, officer))
+    ok(api.post(f"/valuations/{valuation}/rely-on", {}, underwriter))
     notice_body = {"recipient_party_id": party, "method": "in_person"}
     ok(api.post(f"/applications/{app}/notices/N-03/send", {**notice_body, "valuation_id": valuation}, officer))
 
@@ -415,7 +418,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     assert decision["decided_by"] == [approver]
     assert decision["reasons"] == []  # an approval has no adverse reasons, so no second user confirms any
     # The notice of action (N-01) prints the address of the institution, from the reference data.
-    ok(api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, approver))
+    ok(api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, officer))
     accepted = ok(api.post(f"/applications/{app}/commitment/accept", {}, officer))
     assert accepted["status"] == "closing_prep"
 
@@ -520,7 +523,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
         pytest.fail(f"gate G-06 still has blockers: {listed[0]['blockers']}")
     released = ok(api.post(f"/disbursements/{authorized['disbursement_id']}/release", {}, releaser))
     assert released["status"] == "funded"
-    booked = ok(api.post(f"/loans/{loan}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, officer))
+    booked = ok(api.post(f"/loans/{loan}/book", {"booked_terms": TERMS, "classification": CLASSIFICATION}, closer))
     assert booked["status"] == "booked"
 
     # ------------------------------------------------------------------------------------------------

@@ -307,3 +307,99 @@ This institution is fictional. Never present it as a real one.
 - Question: What is the legal entity identifier?
 - Answer: An invented text, `DEMO00FARMCREDIT0000`. It is not a valid identifier.
 - Basis: A real identifier belongs to a real institution. No published example applies.
+
+## P-13: Job roles and system roles
+
+- Question: Which job roles use the product, and who may call which operation?
+- Answer: A system role is the code that an operation checks. The codes that existed do not change. `data/reference/roles.csv` holds each role, its label and its read-only mark.
+
+| Job role | System role | Label on screens |
+| --- | --- | --- |
+| Financial Services Officer: owns the relationship with the customer | `loan_officer` | Loan Officer |
+| Customer Service Representative: enters data, makes documents, calls the customer for missing items | `customer_service_rep` | Customer Service Representative |
+| Credit Analyst: analyses the credit and writes the credit narrative | `underwriter` | Credit Analyst |
+| Appraiser: values the property | `appraiser` | Appraiser |
+| Compliance Specialist: monitors compliance for the lender | `compliance` | Compliance Specialist |
+| Examiner: audits | `examiner` (reads only) | Examiner |
+| Approver | `approver` | Approver |
+| Closer | `closer` | Closer |
+| Funding Authorizer | `funding_authorizer` | Funding Authorizer |
+| Funding Releaser | `funding_releaser` | Funding Releaser |
+| Administrator | `administrator` | Administrator |
+
+- Rules:
+  - Each operation that changes data refuses the examiner. The one exception is a later feedback operation.
+  - The examiner does not read the values of the monitoring information (MI-2). The examiner reads the access log.
+  - The appraiser reads the collateral, the property address and the valuation order. The appraiser does not read the amount of the credit request, the pricing or the decision (12 CFR 614.4250(a)(7)).
+  - Each operation that changes data names its roles. The roles of specification section 7.4 stay. The customer service representative is added to the acts of data entry and of notice delivery.
+  - Only the loan officer prices a credit request, marks an application complete and records a condition event.
+- Basis: The owner chose it for the demonstration. No published example applies.
+
+## P-14: Credit bureau of the demonstration
+
+- Question: Where does a credit report come from?
+- Answer: A simulator in the product. The product has no connection to a real consumer reporting agency.
+  - Name: Dewey, Scorem & Howe Credit Bureau. Address: `1 Algorithm Way, Nowhere, IA 50000`. Telephone: `515-555-0100`. Each one is a parameter. The name is fictional. Each screen and notice that prints it adds "(fictional)".
+  - Score name: `DSH Score`, model version `1.0`. Range: 300 to 850.
+  - The score comes from the tax ID of the party. If the last three digits are a number from 300 to 850, that number is the score. If not, the score is 300 plus the remainder of the last four digits divided by 551.
+  - The key factors come from a fixed table by score band: four factors for a score below 740, two for 740 or more.
+  - The simulator gives a report only for an individual with a tax ID. It refuses a legal entity.
+  - The user gives the permissible purpose. The report has the source `third_party`.
+- Basis: The owner chose it for the demonstration. No published example applies.
+
+## P-15: Scored decision
+
+- Question: Which loans does the institution score, and who decides?
+- Answer: The institution scores small loans. An analyst analyses each other loan.
+
+| Parameter | Value |
+| --- | --- |
+| `scorecard_enabled` | `true` |
+| `scorecard_max_amount` | `250000.00` |
+| `scorecard_approve_min_score` | `720` |
+| `scorecard_refer_min_score` | `660` |
+
+- Rules:
+  - A request over the maximum amount is not scored. A score of 720 or more recommends `approve`. A score from 660 to 719 gives `refer`. A lower score gives `decline`.
+  - The scorecard gives only a recommendation. A user with delegated authority records the decision (IC-1).
+  - A decision has the basis `scored` or `judgmental`. A `scored` decision is equal to the recommendation, and each borrower who is an individual has a score. Each other decision is `judgmental`.
+  - The result `refer` sends the request to the analyst.
+  - A `scored` decision uses the credit report (AR-17, AR-18).
+  - The reasons of a scored denial are the key factors of the score, as codes of `DenialReason` (specification section 3.11).
+  - A `judgmental` decision has a credit narrative (requirement 042). The screens show when it is absent. It is not a gate.
+- Basis: The owner chose it for the demonstration. No published example applies.
+
+## P-16: Compliance marks
+
+- Question: How does the dashboard show the state of each regime of an application?
+- Answer: One mark for each regime. A regime is a group of rules of one regulation. A mark has a shape, a color and a text.
+
+| Mark | Shape and color | Text | When |
+| --- | --- | --- | --- |
+| `out_of_compliance` | red square | Out of compliance | A legal deadline (class M) of the regime is `missed`, or the application went past the milestone of a gate while a condition of the regime was not met. |
+| `attention` | yellow triangle | Attention | No mark above applies, and a rule has no determination or is `indeterminate`, or an open legal deadline is due in `deadline_warning_lead_days` days or less, or an override waits for approval. |
+| `in_compliance` | green circle | In compliance | The regime applies, and no mark above applies. |
+| `not_applicable` | grey dash | Does not apply | Each rule of the regime says that the regime does not apply. |
+
+| Regime ID | Label | Rules | Deadlines |
+| --- | --- | --- | --- |
+| `reg_z_trid` | Truth in Lending and TRID (Regulation Z) | AR-03, AR-04 | DL-01 to DL-07b |
+| `hpml` | Higher-priced mortgage loan | AR-05 | DL-15, DL-16, DL-17 |
+| `ecoa` | Equal credit opportunity (Regulation B) | AR-06, AR-07 | DL-08 to DL-14b |
+| `hmda` | Home mortgage disclosure (Regulation C) | AR-08 | DL-31, DL-32 |
+| `fcra` | Fair credit reporting | AR-17, AR-18 | DL-30 |
+| `flood` | Flood insurance | AR-16 | DL-26 to DL-29 |
+| `fca_borrower_rights` | FCA disclosure and borrower rights | AR-09 | DL-18 to DL-25 |
+| `fca_eligibility` | Eligibility and scope of financing | AR-10, AR-11 | none |
+| `territory` | Chartered territory | AR-12 | DL-33 |
+| `collateral_evaluation` | Collateral evaluation | AR-13 | none |
+| `lending_limit` | Lending limit | AR-15 | DL-34 |
+| `ybs` | Young, beginning and small farmers | AR-14 | none |
+| `hvcre` | High volatility commercial real estate | AR-19 | none |
+
+- Rules:
+  - The worst mark wins: red, then yellow, then green.
+  - An `indeterminate` outcome is never green and never "Does not apply" (DT-1).
+  - Each mark has its reasons, with the rule or the deadline and the citation.
+  - AR-01 and AR-02 have no column. Each other rule reads them.
+- Basis: The owner chose it for the demonstration. No published example applies.

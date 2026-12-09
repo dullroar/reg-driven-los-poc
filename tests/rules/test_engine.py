@@ -138,7 +138,10 @@ def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(
     assert _outcome(app_rt, "AR-01") == "indeterminate"
     (task,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-01:{CR}"]
     assert task.kind == "resolve_determination" and task.ref == f"AR-01:{CR}"
-    assert f"credit_request:{CR}:primary_purpose_analysis" in task.title
+    label = app_rt.catalog.attribute("credit_request", "primary_purpose_analysis").label
+    assert label in task.title
+    assert "credit_request:" not in task.title and CR not in task.title
+    assert f"credit_request:{CR}:primary_purpose_analysis" in task.fact_paths
     # A second run opens no second task.
     run_rules(app_rt, APP)
     assert len([t for t in tasks_of(app_rt, APP) if t.ref == f"AR-01:{CR}"]) == 1
@@ -152,8 +155,46 @@ def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(
     )
     assert _outcome(app_rt, "AR-01") == "agricultural"
     assert all(t.ref != f"AR-01:{CR}" for t in tasks_of(app_rt, APP))
-    assert any(t.ref == f"AR-01:{CR}" and t.status == "done" for t in tasks_of(app_rt, APP, None))
+    (done,) = [t for t in tasks_of(app_rt, APP, None) if t.ref == f"AR-01:{CR}"]
+    assert done.status == "done"
+    assert "Closed: AR-01 has the outcome agricultural." in done.title
+    assert f"credit_request:{CR}:primary_purpose_analysis" in done.fact_paths
     assert events_of(app_rt, APP, "EV-19") == []
+
+
+@pytest.mark.spec("AR-14", "DT-1")
+def test_the_task_names_the_party_and_the_attribute_and_closes_for_a_consumer_loan(app_rt):
+    _set(app_rt, "party", "P1", "legal_name", "Pat Example")
+    _set(app_rt, "application_party", "AP1", "signs_note", True)
+    _set(app_rt, "application_party", "AP1", "liability", "primary")
+    run_rules(app_rt, APP)
+    (task,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
+    label = app_rt.catalog.attribute("party", "date_of_birth").label
+    assert f"{label} of Pat Example" in task.title
+    assert "party:P1" not in task.title
+    assert task.fact_paths == ("party:P1:date_of_birth",)
+
+    _set(app_rt, "purpose_allocation", "PA1", "purpose_class", "personal_family_household", reason="corrected")
+
+    assert _outcome(app_rt, "AR-14") == "not_applicable"
+    assert all(t.ref != f"AR-14:{CR}" for t in tasks_of(app_rt, APP))
+
+
+@pytest.mark.spec("DT-1")
+def test_an_open_task_names_the_fact_that_is_missing_now(app_rt):
+    _set(app_rt, "party", "P1", "legal_name", "Pat Example")
+    _set(app_rt, "application_party", "AP1", "signs_note", True)
+    _set(app_rt, "application_party", "AP1", "liability", "primary")
+    run_rules(app_rt, APP)
+    (first,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
+    label = app_rt.catalog.attribute("party", "date_of_birth").label
+    assert f"{label} of Pat Example" in first.title
+
+    _set(app_rt, "party", "P1", "date_of_birth", date(1980, 1, 1))
+    run_rules(app_rt, APP)
+
+    found = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
+    assert all(f"{label} of Pat Example" not in t.title for t in found)
 
 
 def _flood_link(rt, link_id, request_id):

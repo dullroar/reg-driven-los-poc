@@ -59,7 +59,9 @@ def test_set_parameter_gives_counties(params):
 
 
 def test_change_by_one_user_alone_is_refused(params):
-    change_id = params.propose_change("prompt_decision_notice_days", "25", date(2027, 4, 1), "user-a")
+    change_id = params.propose_change(
+        "prompt_decision_notice_days", "25", date(2027, 4, 1), "user-a", source="Board decision 7"
+    )
     with pytest.raises(ControlError):
         params.approve_change(change_id, "user-a")
     assert params.get("prompt_decision_notice_days", date(2027, 5, 1))[0] == 30
@@ -67,7 +69,9 @@ def test_change_by_one_user_alone_is_refused(params):
 
 def test_approved_change_keeps_old_version_for_earlier_dates(params, conn):
     old_value, old_version = params.get("prompt_decision_notice_days", date(2027, 3, 1))
-    change_id = params.propose_change("prompt_decision_notice_days", "25", date(2027, 4, 1), "user-a")
+    change_id = params.propose_change(
+        "prompt_decision_notice_days", "25", date(2027, 4, 1), "user-a", source="Board decision 7"
+    )
     new_version = params.approve_change(change_id, "user-b")
     assert params.get("prompt_decision_notice_days", date(2027, 3, 31)) == (old_value, old_version)
     assert params.get("prompt_decision_notice_days", date(2027, 4, 1)) == (25, new_version)
@@ -83,7 +87,9 @@ def test_approved_change_keeps_old_version_for_earlier_dates(params, conn):
 
 
 def test_second_approval_is_refused(params):
-    change_id = params.propose_change("prompt_decision_notice_days", "25", date(2027, 4, 1), "user-a")
+    change_id = params.propose_change(
+        "prompt_decision_notice_days", "25", date(2027, 4, 1), "user-a", source="Board decision 7"
+    )
     params.approve_change(change_id, "user-b")
     with pytest.raises(ControlError):
         params.approve_change(change_id, "user-c")
@@ -92,7 +98,7 @@ def test_second_approval_is_refused(params):
 def test_approved_change_does_not_extend_an_expired_version(params, conn):
     parameter = "prompt_decision_notice_days"
     conn.execute("UPDATE parameter SET effective_to = '2027-03-31' WHERE parameter = ?", (parameter,))
-    change = params.propose_change(parameter, "25", date(2027, 5, 1), "user-a")
+    change = params.propose_change(parameter, "25", date(2027, 5, 1), "user-a", source="Board decision 7")
     params.approve_change(change, "user-b")
     assert params.get(parameter, date(2027, 3, 31))[0] == 30
     assert params.get(parameter, date(2027, 4, 1)) is None

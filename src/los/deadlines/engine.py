@@ -28,6 +28,15 @@ METHODS = ("days_after", "not_before", "condition", "function")
 STATUSES = ("open", "met", "missed", "waived", "not_applicable")
 REG_B = "REG-B"
 NOT_BEFORE = "not_before"
+STATE_TRIGGER = "determinations_changed"
+CONSUMMATION = "EV-16"
+VALUATION_COMPLETED = "EV-08"
+COPY_DELIVERED = "appraisal_copy_delivered"
+WAIVER_OF_TIMING = "DL-14a"
+# The loan will not close. The duty ends when the copy of each completed valuation went out.
+ALL_COPIES_RULES = ("DL-14b", "DL-16 not closed")
+# The act has no value after consummation. A row that is open then is missed.
+ENDS_AT_CONSUMMATION = ("DL-30", "DL-30 score", WAIVER_OF_TIMING)
 DATED_NOTICES = {"DL-01", "DL-03", "DL-04", "DL-08", "DL-08 regime b", "DL-09", "DL-10", "DL-12", "DL-18"}
 WITHDRAWABLE = {
     "DL-01",
@@ -253,13 +262,17 @@ def deadlines_of(rt: Runtime, application_id: str, status: str | None = None) ->
     return [_row_of(r) for r in rt.conn.execute(sql + " ORDER BY deadline_id", args).fetchall()]
 
 
-@implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-R2")
+@implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
 def sync(rt: Runtime, application_id: str) -> None:
     """Bring the deadline rows of an application up to date from its events. It records no event.
 
     For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
     from the time of the trigger event, also for an old event); set an open row to `met` when a stop event
-    follows; set an open row to `not_applicable` when the row no longer applies; open it again when it applies again.
+    follows (consummation ends a `not_before` row, see `stop_events`); set an open row to
+    `not_applicable` when the row no longer applies; open it again when it applies again.
+
+    The trigger `determinations_changed` is different. It says that the state of the application changed, not that
+    a new duty started. Such a rule has one row for each subject. The latest event updates that row.
     """
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
 
@@ -267,8 +280,20 @@ def sync(rt: Runtime, application_id: str) -> None:
     now = rt.clock.now().isoformat()
     with transaction(rt.conn):
         for rule in rules:
-            for trigger in events_of(rt, application_id, rule.trigger):
-                _sync_one(rt, application_id, rule, trigger, now)
+            triggers = events_of(rt, application_id, rule.trigger)
+            if rule.trigger != STATE_TRIGGER:
+                for trigger in triggers:
+                    _sync_one(rt, application_id, rule, trigger, now)
+                continue
+            by_subject: dict[str, list[Event]] = {}
+            for trigger in triggers:
+                by_subject.setdefault(_subject_of(application_id, trigger), []).append(trigger)
+            for found in by_subject.values():
+                _sync_one(rt, application_id, rule, found[-1], now, first=found[0])
+
+
+def _subject_of(application_id: str, trigger: Event) -> str:
+    return str(trigger.payload.get("subject_id") or application_id)
 
 
 def event_order(event: Event) -> tuple[datetime, int]:
@@ -277,7 +302,20 @@ def event_order(event: Event) -> tuple[datetime, int]:
 
 
 def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Event]:
-    """Return the events that can satisfy the rule, in occurrence order."""
+    """Return the events that can satisfy the rule, in occurrence order.
+
+    A `not_before` row ends at consummation. DL-14a ends at consummation when each copy went out by that day.
+    The rules of `ALL_COPIES_RULES` end with the delivery that completes the set of copies.
+    """
+    if rule.method == NOT_BEFORE:
+        return sorted(events_of(rt, application_id, CONSUMMATION), key=event_order)
+    if rule.spec_id in ALL_COPIES_RULES:
+        complete = _last_copy(rt, application_id)
+        return [complete] if complete else []
+    if rule.spec_id == WAIVER_OF_TIMING:
+        closed = _consummation(rt, application_id)
+        last = _last_copy(rt, application_id)
+        return [closed] if closed and last and event_day(last) <= event_day(closed) else []
     stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
     if rule.spec_id in ("DL-09", "DL-08", "DL-08 regime b", "DL-12", "DL-18"):
         stops = [e for e in stops if e.event_type != "EV-11" or not e.payload.get("received_at")]
@@ -305,8 +343,30 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
     return sorted(stops, key=event_order)
 
 
+def _consummation(rt: Runtime, application_id: str) -> Event | None:
+    return min(events_of(rt, application_id, CONSUMMATION), key=event_order, default=None)
+
+
+def _last_copy(rt: Runtime, application_id: str) -> Event | None:
+    """The delivery that completes the copies of all completed valuations, or `None` while one copy is missing.
+
+    With no completed valuation on file, nothing proves that the copies went out: the answer is `None`.
+    """
+    wanted = {e.payload.get("valuation_id") for e in events_of(rt, application_id, VALUATION_COMPLETED)}
+    firsts: dict[object, Event] = {}
+    for event in sorted(events_of(rt, application_id, COPY_DELIVERED), key=event_order):
+        firsts.setdefault(event.payload.get("valuation_id"), event)
+    if not wanted or not wanted <= firsts.keys():
+        return None
+    return max((firsts[v] for v in wanted), key=event_order)
+
+
 def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Event | None:
+    # These ends are facts about the whole file. The order against the trigger does not matter.
+    whole_file = rule.method == NOT_BEFORE or rule.spec_id in (*ALL_COPIES_RULES, WAIVER_OF_TIMING)
     for event in stop_events(rt, application_id, rule):
+        if whole_file:
+            return event
         if rule.spec_id == "DL-19":
             receipt = parse_day(trigger.payload.get("received_at"))
             if receipt is not None and event_day(event) >= receipt:
@@ -322,26 +382,41 @@ def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: E
             and (event.payload.get("decision_id") != trigger.payload.get("decision_id"))
         ):
             continue
-        if rule.trigger == "determinations_changed" or event_order(event) > event_order(trigger):
+        if rule.trigger == STATE_TRIGGER or event_order(event) > event_order(trigger):
             return event
     return None
 
 
-def _sync_one(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event, now: str) -> None:
+def _sync_one(
+    rt: Runtime,
+    application_id: str,
+    rule: DeadlineRule,
+    trigger: Event,
+    now: str,
+    *,
+    first: Event | None = None,
+) -> None:
+    """Bring one row up to date. `first` is the oldest trigger event of a state rule (see `sync`)."""
     holds = applies(rt, application_id, rule)
+    state_rule = rule.trigger == STATE_TRIGGER
+    column, value = (
+        ("subject_id", _subject_of(application_id, trigger)) if state_rule else ("trigger_event_id", trigger.event_id)
+    )
     existing = rt.conn.execute(
         "SELECT deadline_id, status, due_at, satisfied_by_event_id FROM deadline"
         " WHERE application_id = ? AND deadline_rule_id = ?"
-        " AND trigger_event_id = ? AND class = ?",
-        (application_id, rule.spec_id, trigger.event_id, rule.obligation_class),
+        f" AND {column} = ? AND class = ? ORDER BY deadline_id DESC LIMIT 1",
+        (application_id, rule.spec_id, value, rule.obligation_class),
     ).fetchone()
     stop = _stop_event(rt, application_id, rule, trigger)
+    # A withdrawal after the oldest trigger event ends the duty. A later run of the rules does not start it again.
+    start = first or trigger
     withdrawal = (
-        next((e for e in events_of(rt, application_id, "EV-12") if event_order(e) > event_order(trigger)), None)
+        next((e for e in events_of(rt, application_id, "EV-12") if event_order(e) > event_order(start)), None)
         if rule.spec_id in WITHDRAWABLE
         else None
     )
-    refresh = rule.trigger == "determinations_changed" or rule.spec_id in ("DL-04", "DL-04 receipt")
+    refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
     can_invalidate = rule.spec_id in ("DL-04", "DL-30", "DL-30 score")
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None
@@ -353,9 +428,21 @@ def _sync_one(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Eve
     cutoff_missed = (
         result is not None and result.cutoff is not None and (stop is None or event_day(stop) >= result.cutoff)
     )
-    late = rule.spec_id in DATED_NOTICES and stop is not None and due is not None and event_day(stop) > due
-    missed = cutoff_missed or late
-    satisfied = stop.event_id if stop and not cutoff_missed and not withdrawn else None
+    dated = rule.spec_id in DATED_NOTICES or rule.spec_id in ALL_COPIES_RULES
+    late = dated and stop is not None and due is not None and event_day(stop) > due
+    # Consummation before the date of a waiting row. G-05 refuses it, so this shows an act that went around the gate.
+    early = rule.method == NOT_BEFORE and stop is not None and due is not None and event_day(stop) < due
+    closed = _consummation(rt, application_id)
+    ended = (
+        stop is None
+        and closed is not None
+        and (
+            rule.spec_id in ENDS_AT_CONSUMMATION
+            or (rule.spec_id == "DL-03" and due is not None and due < event_day(closed))
+        )
+    )
+    missed = cutoff_missed or late or early or ended
+    satisfied = stop.event_id if stop and not cutoff_missed and not early and not withdrawn else None
     if existing is not None:
         status = existing["status"]
         new = status
@@ -393,7 +480,7 @@ def _sync_one(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Eve
             application_id,
             rule.spec_id,
             trigger.event_id,
-            str(trigger.payload.get("subject_id") or application_id),
+            _subject_of(application_id, trigger),
             result.due_at.isoformat() if result.due_at else None,
             status,
             satisfied,
@@ -412,7 +499,8 @@ def _sync_on_event(rt: Runtime, event: Event) -> None:
 def mark_missed(rt: Runtime, today: date) -> int:
     """Set open rows whose `due_at` is before `today` to `missed`. Return the count.
 
-    A `not_before` row is the earliest date of an act, not a date that can be missed; it is never marked.
+    A `not_before` row is the earliest date of an act, not a date that can pass unmet; this function never marks it.
+    Only `sync` ends such a row, at consummation.
     """
     waiting = {r.spec_id for r in _rules(rt) if r.method == NOT_BEFORE}
     count = 0

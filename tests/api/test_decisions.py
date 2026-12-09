@@ -1,6 +1,8 @@
 """The underwriting, decision and notice operations over HTTP, with no screen."""
 
+import csv
 import json
+from pathlib import Path
 
 import pytest
 
@@ -85,11 +87,11 @@ def deny(api, user=UW1, reasons=("repayment_capacity",)):
     )
 
 
-def ready_for_notice(api, db_path):
+def ready_for_notice(api, db_path, decider=UW1):
     """An application that is denied, with its reasons confirmed by a second user and AR-17 decided."""
     set_status(db_path, "underwriting")
     prepare(db_path)
-    decided = deny(api)
+    decided = deny(api, decider)
     assert decided.status_code == 200, decided.text
     decision_id = decided.json()["decision_id"]
     confirmed = api.post(f"/decisions/{decision_id}/confirm-reasons", {}, UW2)
@@ -97,9 +99,9 @@ def ready_for_notice(api, db_path):
     return decision_id
 
 
-def notice_sent(api, db_path):
-    decision_id = ready_for_notice(api, db_path)
-    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, UW1)
+def notice_sent(api, db_path, decider=UW1):
+    decision_id = ready_for_notice(api, db_path, decider)
+    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
     assert sent.status_code == 200, sent.text
     return decision_id
 
@@ -185,6 +187,53 @@ def test_a_denial_is_recorded_and_read_back(api, db_path):
     assert body["reasons_reviewed_by"] == []
     assert body["notice"]["sent"] is False
     assert body["monitoring_information"] == "held apart from the credit file"
+
+
+def pulled_report(api, tax_id):
+    """Add a person to the application and get a report of the fictional bureau. Return the report and score IDs."""
+    body = {
+        "party": {"party_kind": "individual", "legal_name": "Casey Testfield", "tax_id": tax_id},
+        "role": "co_applicant",
+        "liability": "primary",
+        "signs_note": True,
+    }
+    added = api.post(f"/applications/{APP}/parties", body, OFFICER)
+    assert added.status_code == 200, added.text
+    pull = {"permissible_purpose": "credit_transaction", "application_id": APP}
+    pulled = api.post(f"/parties/{added.json()['party_id']}/credit-reports/pull", pull, OFFICER)
+    assert pulled.status_code == 200, pulled.text
+    return pulled.json()["credit_report_id"], pulled.json()["credit_score_id"]
+
+
+@pytest.mark.operation("decisions.record", "decisions.get")
+@pytest.mark.spec("173", "AR-17")
+def test_a_decision_records_the_credit_reports_that_it_used(api, db_path):
+    pulled_report(api, "000-00-0720")
+    report_id, score_id = pulled_report(api, "000-00-0655")
+    set_status(db_path, "underwriting")
+    body = {"decision": "deny", "risk_rating": 7, "reasons": ["credit_history"]}
+    unknown = api.post(f"/applications/{APP}/decision", {**body, "credit_report_ids": ["nothing"]}, UW1)
+    assert (unknown.status_code, unknown.json()["error"]["code"]) == (422, "invalid_fact")
+    decided = api.post(f"/applications/{APP}/decision", {**body, "credit_report_ids": [report_id]}, UW1)
+    assert decided.status_code == 200, decided.text
+    found = api.get(f"/applications/{APP}/decision", UW1).json()
+    assert found["credit_reports_used"] == [{"credit_report_id": report_id, "credit_score_ids": [score_id]}]
+
+
+@pytest.mark.operation("applications.price")
+@pytest.mark.spec("174")
+def test_the_pricing_operation_carries_the_report_that_it_used(api, db_path):
+    report_id, score_id = pulled_report(api, "000-00-0720")
+    terms = {"note_rate": "5.250", "used_credit_report_id": report_id}
+    priced = api.post(f"/credit-requests/{REQUEST}/pricing", {"terms": terms, "change_reason": "test"}, OFFICER)
+    assert priced.status_code == 200, priced.text
+    rt = runtime(db_path)
+    try:
+        facts = rt.store.current("pricing_terms", priced.json()["pricing_terms_id"])
+        assert facts["used_credit_report_id"].value == report_id
+        assert facts["used_credit_score_id"].value == score_id
+    finally:
+        close_runtime(rt)
 
 
 @pytest.mark.operation("decisions.record")
@@ -282,23 +331,23 @@ def test_one_user_can_not_decide_and_confirm_the_reasons(api, db_path):
 def test_the_notice_is_stopped_by_gate_g04_until_the_reasons_are_confirmed(api, db_path):
     set_status(db_path, "underwriting")
     decision_id = deny(api, UW1).json()["decision_id"]
-    blocked = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, UW1)
+    blocked = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
     assert blocked.status_code == 409
     error = blocked.json()["error"]
     assert error["code"] == "gate_blocked"
     assert "G04_REASONS_NOT_REVIEWED" in {blocker["code"] for blocker in error["blockers"]}
     general = api.post(
-        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": PARTY}, UW1
+        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": PARTY}, COMP
     )
     assert general.status_code == 409
     assert general.json()["error"]["blockers"] == error["blockers"]
-    assert api.post("/decisions/nothing/notice", {"method": "us_mail"}, UW1).status_code == 404
+    assert api.post("/decisions/nothing/notice", {"method": "us_mail"}, COMP).status_code == 404
 
 
 @pytest.mark.operation("decisions.send_notice", "decisions.get", "notices.communication")
 def test_the_notice_of_action_is_stored(api, db_path):
     decision_id = ready_for_notice(api, db_path)
-    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, UW1)
+    sent = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
     assert sent.status_code == 200, sent.text
     ids = sent.json()["communication_ids"]
     assert len(ids) == 1
@@ -314,7 +363,7 @@ def test_the_notice_of_action_is_stored(api, db_path):
 @pytest.mark.operation("decisions.send_notice")
 def test_a_bad_method_is_refused(api, db_path):
     decision_id = ready_for_notice(api, db_path)
-    refused = api.post(f"/decisions/{decision_id}/notice", {"method": "carrier_pigeon"}, UW1)
+    refused = api.post(f"/decisions/{decision_id}/notice", {"method": "carrier_pigeon"}, COMP)
     assert refused.status_code in (403, 422)
     assert refused.json()["error"]["code"] in ("invalid_fact", "control")
 
@@ -433,29 +482,32 @@ def test_the_commitment_answer(api, db_path, act, status):
 
 @pytest.mark.operation("decisions.record_compensating_control", "decisions.approve_compensating_control")
 def test_a_control_needs_the_approval_of_another_user(api):
-    asked = api.post(
-        f"/applications/{APP}/compensating-controls",
-        {
-            "pair": "enter_facts_vs_approve",
-            "reason": "Only one staff member was on duty.",
-            "first_users": [UW2],
-            "second_user": UW1,
-        },
-        OFFICER,
-    )
-    assert asked.status_code == 200, asked.text
-    assert asked.json()["status"] == "pending"
-    request_id = asked.json()["request_id"]
-    path = f"/compensating-controls/{request_id}/approve"
-    for user in (OFFICER, UW1, UW2):  # the requester and the two users of the pair
-        refused = api.post(path, {}, user)
+    def ask(requester, first, second):
+        asked = api.post(
+            f"/applications/{APP}/compensating-controls",
+            {
+                "pair": "enter_facts_vs_approve",
+                "reason": "Only one staff member was on duty.",
+                "first_users": [first],
+                "second_user": second,
+            },
+            requester,
+        )
+        assert asked.status_code == 200, asked.text
+        assert asked.json()["status"] == "pending"
+        return f"/compensating-controls/{asked.json()['request_id']}/approve"
+
+    # Only the compliance role approves. It is refused as the requester and as each user of the pair.
+    for parties in ((COMP, UW2, UW1), (OFFICER, COMP, UW1), (OFFICER, UW2, COMP)):
+        refused = api.post(ask(*parties), {}, COMP)
         assert refused.status_code == 403
         assert refused.json()["error"]["code"] == "control"
         assert "IC-2" in refused.json()["error"]["spec_ids"]
-    approved = api.post(path, {}, APPR1)
+    path = ask(OFFICER, UW2, UW1)
+    approved = api.post(path, {}, COMP)
     assert approved.status_code == 200, approved.text
     assert approved.json()["control_id"]
-    again = api.post(path, {}, "u-appr2")
+    again = api.post(path, {}, COMP)
     assert again.status_code == 403
     assert again.json()["error"]["code"] == "control"
 
@@ -468,7 +520,7 @@ def test_a_control_request_refusals(api):
     assert refused.status_code == 403
     assert refused.json()["error"]["code"] == "control"
     assert api.post("/applications/nothing/compensating-controls", body, OFFICER).status_code == 404
-    assert api.post("/compensating-controls/nothing/approve", {}, APPR1).status_code == 404
+    assert api.post("/compensating-controls/nothing/approve", {}, COMP).status_code == 404
 
 
 # -- no restricted value -----------------------------------------------------------------------------
@@ -495,3 +547,13 @@ def test_no_result_holds_a_value_of_the_restricted_store(api, db_path):
         assert "held apart from the credit file" in text
         assert "female" not in text
         assert "married" not in text
+
+
+def test_each_risk_grade_of_the_delegations_has_a_label():
+    """Walk finding: a saved grade of 6 or more showed "Not recorded"."""
+    reference = Path(__file__).resolve().parents[2] / "data" / "reference"
+    with (reference / "code_sets.csv").open() as handle:
+        grades = {r[1] for r in csv.reader(handle) if r[0] == "credit_decision.risk_rating"}
+    with (reference / "delegations.csv").open() as handle:
+        used = {r["weakest_risk_rating"] for r in csv.DictReader(handle) if r["weakest_risk_rating"]}
+    assert used <= grades
