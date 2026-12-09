@@ -19,7 +19,7 @@ Blocker codes (the part before `{n}` is fixed; a determination or a condition ad
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
@@ -125,38 +125,149 @@ def _active_policy(rt: Runtime, policy_id: str, coverage_type: str, day: date) -
     return start is not None and end is not None and start <= day <= end
 
 
-@implements("AR-16")
-def _flood_coverage_blockers(rt: Runtime, links: list[dict[str, str]], day: date, gate_id: str) -> list[Blocker]:
-    """One blocker for each designated loan link whose flood policies in force on `day` are short.
+def _flood_money(value: Any) -> Decimal | None:
+    """Accept only nonnegative, finite money with no fraction of a cent."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, Decimal)):
+        return None
+    try:
+        amount = Decimal(value)
+        if not amount.is_finite() or amount < 0 or amount != amount.quantize(Decimal("0.01")):
+            return None
+        return amount
+    except (InvalidOperation, ValueError):
+        return None
 
-    The building coverage of the flood policies on the collateral must be at least the `required_coverage` of the
-    current AR-16 determination of the link. A designated loan with no required amount blocks (DT-1).
-    See the issue file `systest-s02-flood-coverage`.
-    """
+
+def _other_live_flood_exposure(rt: Runtime, request_id: str, designated: dict[str, dict[str, Any]]) -> bool:
+    """Find another known live request secured by a covered physical building."""
+    collateral_ids = set().union(*(item["collaterals"] for item in designated.values()))
+    for other in rt.conn.execute("SELECT id FROM credit_request WHERE id != ? ORDER BY id", (request_id,)):
+        other_id = other["id"]
+        has_loan = rt.conn.execute("SELECT 1 FROM loan WHERE credit_request_id = ? LIMIT 1", (other_id,)).fetchone()
+        live_amounts = (
+            _flood_money(fact_value(rt, "credit_request", other_id, field))
+            for field in ("commitment_amount", "outstanding_principal_balance")
+        )
+        if not has_loan and not any(value is not None and value > 0 for value in live_amounts):
+            continue
+        for link in links_of(rt, other_id):
+            rows = rt.conn.execute(
+                "SELECT id FROM structure WHERE collateral_id = ?", (link["collateral_id"],)
+            ).fetchall()
+            if not rows and link["collateral_id"] in collateral_ids:
+                return True
+            for row in rows:
+                identity = fact_value(rt, "structure", row["id"], "physical_building_id") or row["id"]
+                if identity in designated:
+                    return True
+    return False
+
+
+@implements("AR-16")
+def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: str) -> list[Blocker]:
+    """Check the loan-wide minimum and the coverage evidence of every designated building."""
     code = f"{gate_id.replace('-', '')}_FLOOD_COVERAGE_SHORT"
-    blockers: list[Blocker] = []
+
+    def blocked(reason: str) -> list[Blocker]:
+        return [Blocker(code, f"Review flood coverage of credit request '{request_id}': {reason}", "AR-16")]
+
+    links = links_of(rt, request_id)
+    collateral_by_link = {link["id"]: link["collateral_id"] for link in links}
+    buildings: dict[str, dict[str, Any]] = {}
+    required: set[Decimal] = set()
     for link in links:
-        if determinations.effective_outcome(rt.conn, "AR-16", link["id"]) != DESIGNATED:
+        current = determinations.current(rt.conn, "AR-16", link["id"])
+        outcome = determinations.effective_outcome(rt.conn, "AR-16", link["id"])
+        if current is None or outcome in (None, "indeterminate", "determination_required"):
+            return blocked("a flood determination is missing or needs review.")
+        entries = current.details.get("buildings")
+        if outcome == DESIGNATED:
+            total = _flood_money(current.details.get("required_coverage"))
+            if total is None or not isinstance(entries, list) or not entries:
+                return blocked("the loan minimum or building details are not decided.")
+            required.add(total)
+        elif not entries:
             continue
-        collateral_id = link["collateral_id"]
-        amounts = (
-            fact_value(rt, "insurance_policy", policy_id, "building_coverage")
-            for policy_id in _policies_of(rt, collateral_id)
-            if _active_policy(rt, policy_id, "flood", day)
-        )
-        present = sum((amount for amount in amounts if amount is not None), Decimal("0.00"))
-        required = determinations.current(rt.conn, "AR-16", link["id"]).details.get("required_coverage")
-        if required and present >= Decimal(str(required)):
+        if not isinstance(entries, list):
+            return blocked("building details need review.")
+        for building in entries:
+            if not isinstance(building, dict) or not isinstance(building.get("building_id"), str):
+                return blocked("a building identity is missing.")
+            building_id = building["building_id"]
+            status = building.get("status")
+            if not building_id or status not in {DESIGNATED, "exempt", "not_in_sfha", "in_sfha_no_nfip"}:
+                return blocked("a building determination needs review.")
+            cap = _flood_money(building.get("cap")) if status == DESIGNATED else None
+            if status == DESIGNATED and (cap is None or cap <= 0):
+                return blocked("a designated building has no insurable limit.")
+            existing = buildings.get(building_id)
+            if existing and (existing["status"], existing["cap"]) != (status, cap):
+                return blocked("the same building has conflicting determinations.")
+            if existing is None:
+                existing = buildings[building_id] = {"status": status, "cap": cap, "collaterals": set()}
+            collateral = building.get("collateral_id")
+            if collateral not in collateral_by_link.values():
+                return blocked("a building is not linked to this credit request.")
+            existing["collaterals"].add(collateral)
+            linked_ids = building.get("link_ids", [])
+            if not isinstance(linked_ids, list) or any(item not in collateral_by_link for item in linked_ids):
+                return blocked("a building link is not part of this credit request.")
+            existing["collaterals"].update(collateral_by_link[item] for item in linked_ids)
+    if not required:
+        return []
+    if len(required) != 1:
+        return blocked("the loan minimum differs between determinations.")
+    minimum = next(iter(required))
+    if minimum == 0:
+        return blocked("the zero balance does not establish coverage for the prospective extension.")
+    designated = {key: value for key, value in buildings.items() if value["status"] == DESIGNATED}
+    if not designated:
+        return blocked("no designated building is identified.")
+    if _other_live_flood_exposure(rt, request_id, designated):
+        return blocked("another live loan or commitment shares a covered building; review the combined exposure.")
+    coverage = dict.fromkeys(designated, Decimal("0"))
+    policies = {policy for link in links for policy in _policies_of(rt, link["collateral_id"])}
+    identities: dict[tuple[str, str], tuple[Decimal, Any]] = {}
+    for policy in sorted(policies):
+        if not _active_policy(rt, policy, "flood", day):
             continue
-        blockers.append(
-            Blocker(
-                code,
-                f"The flood insurance of the collateral '{collateral_id}' is short on {day.isoformat()}. "
-                f"Required building coverage: {required or 'not decided'}. In force: {present:.2f}.",
-                "AR-16",
-            )
-        )
-    return blockers
+        allocation = fact_value(rt, "insurance_policy", policy, "building_allocations")
+        collateral = rt.conn.execute("SELECT collateral_id FROM insurance_policy WHERE id = ?", (policy,)).fetchone()[0]
+        eligible = [key for key, value in designated.items() if collateral in value["collaterals"]]
+        if not eligible and not (isinstance(allocation, dict) and set(allocation) & designated.keys()):
+            continue
+        limit = _flood_money(fact_value(rt, "insurance_policy", policy, "building_coverage"))
+        if limit is None:
+            return blocked("an active flood policy has no valid building coverage amount.")
+        if allocation is None:
+            if len(eligible) != 1 or sum(collateral in item["collaterals"] for item in buildings.values()) != 1:
+                return blocked("the policy does not identify coverage for each building.")
+            allocations = {eligible[0]: limit}
+        elif isinstance(allocation, dict) and allocation:
+            allocations = {key: _flood_money(value) for key, value in allocation.items()}
+            if any(not isinstance(key, str) or not key or value is None for key, value in allocations.items()):
+                return blocked("the building allocation is malformed.")
+            if sum(allocations.values(), Decimal("0")) > limit:
+                return blocked("the building allocation exceeds the policy limit.")
+        else:
+            return blocked("the building allocation is missing or malformed.")
+        carrier = fact_value(rt, "insurance_policy", policy, "carrier")
+        number = fact_value(rt, "insurance_policy", policy, "policy_number")
+        if carrier and number:
+            identity = (str(carrier).strip().casefold(), str(number).strip().casefold())
+            previous = identities.get(identity)
+            if previous is not None:
+                if previous != (limit, allocations):
+                    return blocked("duplicate policy identity has conflicting coverage.")
+                continue
+            identities[identity] = (limit, allocations)
+        for building_id, amount in allocations.items():
+            if building_id in coverage:
+                coverage[building_id] += amount
+    credited = sum((min(coverage[key], value["cap"]) for key, value in designated.items()), Decimal("0"))
+    if any(value <= 0 for value in coverage.values()) or credited < minimum:
+        return blocked(f"required building coverage is {minimum:.2f}; supported coverage is {credited:.2f}.")
+    return []
 
 
 # -- G-05 -----------------------------------------------------------------------------------------
@@ -349,8 +460,8 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
-    links = [link for credit_request_id in ids for link in links_of(rt, credit_request_id)]
-    blockers.extend(_flood_coverage_blockers(rt, links, consummation_date, "G-05"))
+    for credit_request_id in ids:
+        blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
     blockers.extend(_party_blockers(rt, application_id))
     blockers.extend(_terms_blockers(rt, ids, "approved", "executed", "G05_TERMS_DIFFER", "G-05"))
@@ -362,6 +473,11 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
 
 def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, str]]):
     blockers: list[Blocker] = []
+    flood_in_force = any(
+        _active_policy(rt, policy, "flood", rt.clock.today())
+        for link in links
+        for policy in _policies_of(rt, link["collateral_id"])
+    )
     for link in links:
         collateral_id = link["collateral_id"]
         policies = _policies_of(rt, collateral_id)
@@ -370,7 +486,7 @@ def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, 
         blockers.extend(found)
         if not found and determinations.effective_outcome(rt.conn, "AR-16", link["id"]) == DESIGNATED:
             unmet = condition_blocker(rt, application_id, FLOOD_CONDITION)
-            if unmet is not None or not any(_active_policy(rt, policy_id, "flood", today) for policy_id in policies):
+            if unmet is not None or not flood_in_force:
                 blockers.append(
                     Blocker(
                         "G06_FLOOD_POLICY_NOT_IN_FORCE",
@@ -472,7 +588,7 @@ def disbursement_gate(rt: Runtime, application_id: str, *, disbursement_id: str,
                 )
             )
     blockers.extend(_insurance_blockers(rt, application_id, links))
-    blockers.extend(_flood_coverage_blockers(rt, links, rt.clock.today(), "G-06"))
+    blockers.extend(_flood_coverage_blockers(rt, credit_request_id, rt.clock.today(), "G-06"))
     blockers.extend(_capital_blockers(rt, disbursement_id, credit_request_id))
     payee = fact_value(rt, "disbursement", disbursement_id, "payee")
     if not _present(payee) or not _present(fact_value(rt, "disbursement", disbursement_id, "payee_verification")):

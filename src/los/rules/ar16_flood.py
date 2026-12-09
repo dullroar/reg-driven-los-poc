@@ -11,8 +11,8 @@
 Exemptions (first match): state-owned property under approved self-insurance; a small loan (amount and term at or
 below the parameters); each structure is detached from the primary residence and is not residential.
 
-Required coverage: sum the NFIP limits of the buildings that need coverage, up to the loan amount.
-When the institution caps coverage at insurable value (OI-05), apply the cap to each building.
+Required coverage: add the lesser of the NFIP limit and insurable value of each
+unique covered building, then apply the outstanding principal cap once per loan.
 
 Escrow of premiums: required for a designated loan on residential improved real estate (AR-02) or on a manufactured
 home, unless (first match): business or agricultural purpose (AR-01); a subordinate lien with adequate senior
@@ -32,7 +32,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from los.rules.base import INDETERMINATE, Result, RuleContext, rule
+from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
 from los.spec import implements
 
 NO_STRUCTURE = "no_structure"
@@ -67,6 +67,9 @@ def _details(**values: Any) -> dict[str, Any]:
         "exemption": "",
         "nfip_limit_key": "",
         "flood_determination_id": "",
+        "buildings": [],
+        "local_buildings": [],
+        "balance_basis": "",
     }
     details.update(values)
     return details
@@ -116,12 +119,14 @@ def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
 def _detached_non_residential(ctx: RuleContext, structure_id: str) -> bool:
     if ctx.fact("structure", structure_id, "residential_use") != "N":
         return False
-    return ctx.fact("structure", structure_id, "detached_from_primary_residence") == "Y"
+    if ctx.fact("structure", structure_id, "detached_from_primary_residence", default=None) != "Y":
+        return False
+    return ctx.fact("structure", structure_id, "flood_detached_personal_use", default=None) == "Y"
 
 
 def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str, loan_amount: Decimal) -> str:
     """Return the name of the first exemption that applies (12 CFR 614.4932), or an empty text."""
-    if ctx.fact("collateral", collateral_id, "state_owned_self_insured", default=False):
+    if ctx.fact("collateral", collateral_id, "state_owned_self_insured", default=False) is True:
         return "state_owned_self_insured"
     if loan_amount <= ctx.param("flood_small_loan_amount"):
         term_months = ctx.fact("credit_request", credit_request_id, "term_months")
@@ -139,28 +144,139 @@ def _nfip_limit_key(units: int) -> str:
     return NON_RESIDENTIAL_BUILDING
 
 
-def _building_coverage(ctx: RuleContext, collateral_id: str, loan_amount: Decimal) -> tuple[Decimal, str]:
-    """Return coverage for one collateral link and the distinct NFIP property types."""
-    # Structure rows share the collateral's units and determination (f02-review-rules-fca-flood-building-data).
-    units = ctx.fact("collateral", collateral_id, "residential_units")
-    structure_ids = ctx.children("collateral", collateral_id, "structure")
-    covered = [sid for sid in structure_ids if units == 0 or not _detached_non_residential(ctx, sid)]
-    if structure_ids and not covered:
-        return Decimal(0), ""
-    cap = ctx.param("flood_cap_at_insurable_value")
-    total = Decimal(0)
-    keys: set[str] = set()
-    # With no structure records, use the property type without an insurable value cap.
-    for sid in covered or [None]:
-        key = _nfip_limit_key(units)
-        if sid is not None and ctx.fact("structure", sid, "residential_use") == "N":
-            key = NON_RESIDENTIAL_BUILDING
-        keys.add(key)
-        limit = ctx.param(f"nfip_limit.{ctx.as_of.year}.{key}")  # check_rule_reads: ignore (annual table)
-        if cap and sid is not None:
-            limit = min(limit, ctx.fact("structure", sid, "insurable_value"))
-        total += limit
-    return min(total, loan_amount), ",".join(sorted(keys))
+def _coverage_balance(ctx: RuleContext, request_id: str) -> tuple[Decimal, str]:
+    """Use observed outstanding principal, or an origination amount with its basis."""
+    for name, amount in (
+        (
+            "outstanding_principal_balance",
+            ctx.fact("credit_request", request_id, "outstanding_principal_balance", default=None),
+        ),
+        ("note_amount", ctx.fact("credit_request", request_id, "note_amount", default=None)),
+        ("commitment_amount", ctx.fact("credit_request", request_id, "commitment_amount", default=None)),
+        ("approved_amount", ctx.fact("credit_request", request_id, "approved_amount", default=None)),
+        ("requested_amount", ctx.fact("credit_request", request_id, "requested_amount", default=None)),
+    ):
+        if amount is not None:
+            if not isinstance(amount, Decimal) or amount < 0:
+                raise MissingFact("credit_request", request_id, name)
+            return amount, name
+    raise MissingFact("credit_request", request_id, "outstanding_principal_balance")
+
+
+def _structure_form(ctx: RuleContext, collateral_id: str, structure_id: str, single: bool) -> str | None:
+    """Select the latest form for this structure, with a single-structure legacy bridge."""
+    forms = ctx.children("collateral", collateral_id, "flood_determination")
+    scoped, unscoped = [], []
+    for form in forms:
+        target = ctx.fact("flood_determination", form, "structure_id", default=None)
+        if target == structure_id:
+            scoped.append(form)
+        elif target is None:
+            unscoped.append(form)
+    candidates = scoped or (unscoped if single else [])
+    if not candidates:
+        return None
+    if len(candidates) == 1:
+        return candidates[0]
+    return latest_determination_id(
+        [(form, ctx.fact("flood_determination", form, "determination_date")) for form in candidates]
+    )
+
+
+def _known_local_notice(ctx: RuleContext, collateral_id: str) -> bool:
+    """Keep a known SFHA notice visible when another required fact is missing."""
+    structures = [
+        item
+        for item in ctx.children("collateral", collateral_id, "structure")
+        if ctx.fact("structure", item, "structure_kind", default=None) != "other"
+    ]
+    for form in ctx.children("collateral", collateral_id, "flood_determination"):
+        target = ctx.fact("flood_determination", form, "structure_id", default=None)
+        scoped = target in structures if target else len(structures) == 1
+        if scoped and ctx.fact("flood_determination", form, "in_sfha", default=None) == "Y":
+            return True
+    return False
+
+
+def _request_buildings(
+    ctx: RuleContext, request_id: str, link_id: str
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Classify each unique building and retain its evidence for the loan total."""
+    links = ctx.children("credit_request", request_id, "collateral_link") or [link_id]
+    found: dict[str, dict[str, Any]] = {}
+    local: list[dict[str, Any]] = []
+    for current_link in sorted(set(links)):
+        collateral_id = ctx.parent("collateral_link", current_link, "collateral")
+        structures = [
+            item
+            for item in ctx.children("collateral", collateral_id, "structure")
+            if ctx.fact("structure", item, "structure_kind", default=None) != "other"
+        ]
+        has_structure = ctx.fact("collateral", collateral_id, "has_structure")
+        if has_structure == "N":
+            if structures:
+                raise MissingFact("collateral", collateral_id, "has_structure")
+            continue
+        if not structures:
+            raise MissingFact("collateral", collateral_id, "child:structure")
+        for structure_id in sorted(structures):
+            building_id = ctx.fact("structure", structure_id, "physical_building_id", default=None) or structure_id
+            units = ctx.fact("structure", structure_id, "residential_units", default=None)
+            if units is None and len(structures) == 1:
+                units = ctx.fact("collateral", collateral_id, "residential_units", default=None)
+            form = _structure_form(ctx, collateral_id, structure_id, len(structures) == 1)
+            status, cap, key, exemption = DETERMINATION_REQUIRED, None, "", ""
+            if form:
+                sfha = ctx.fact("flood_determination", form, "in_sfha")
+                if sfha == "N":
+                    status = NOT_IN_SFHA
+                elif ctx.fact("flood_determination", form, "community_participates") == "N":
+                    status = IN_SFHA_NO_NFIP
+                else:
+                    exemption = _exemption(ctx, collateral_id, request_id, _loan_amount(ctx, request_id))
+                    if not exemption and _detached_non_residential(ctx, structure_id):
+                        exemption = "detached_non_residential_structure"
+                    if exemption:
+                        status = EXEMPT
+                    else:
+                        if type(units) is not int or units < 0:
+                            raise MissingFact("structure", structure_id, "residential_units")
+                        residential = ctx.fact("structure", structure_id, "residential_use")
+                        key = _nfip_limit_key(units) if residential == "Y" else NON_RESIDENTIAL_BUILDING
+                        parameter = f"nfip_limit.{ctx.as_of.year}.{key}"
+                        limit = ctx.param(parameter)  # check_rule_reads: ignore (annual table)
+                        value = ctx.fact("structure", structure_id, "insurable_value")
+                        if value <= 0:
+                            raise MissingFact("structure", structure_id, "insurable_value")
+                        cap = str(min(limit, value).quantize(CENT))
+                        status = DESIGNATED_LOAN
+            item = {
+                "building_id": building_id,
+                "structure_id": structure_id,
+                "collateral_id": collateral_id,
+                "determination_id": form,
+                "residential_units": units,
+                "status": status,
+                "cap": cap,
+                "nfip_limit_key": key,
+                "exemption": exemption,
+                "link_id": current_link,
+                "link_ids": [current_link],
+            }
+            if current_link == link_id:
+                local.append(dict(item))
+            previous = found.get(building_id)
+            if previous is not None:
+                if any(
+                    previous[k] != item[k]
+                    for k in ("residential_units", "status", "cap", "nfip_limit_key", "exemption")
+                ):
+                    raise MissingFact("structure", structure_id, "physical_building_id")
+                if current_link not in previous["link_ids"]:
+                    previous["link_ids"].append(current_link)
+                continue
+            found[building_id] = item
+    return [found[key] for key in sorted(found)], local
 
 
 def _residential_or_mobile_home(ctx: RuleContext, collateral_id: str) -> bool | None:
@@ -207,75 +323,105 @@ def _escrow(
     return True, "", ""
 
 
-@rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
+@rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES, version="2")
 @implements("AR-16", "151", "156", "157", "159", "160", "164")
 def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     collateral_id = ctx.parent("collateral_link", collateral_link_id, "collateral")
-
-    # 1. Each building or mobile home needs a completed determination form, wherever the property is.
-    if ctx.fact("collateral", collateral_id, "has_structure") == "N":
+    request_id = ctx.parent("collateral_link", collateral_link_id, "credit_request")
+    try:
+        buildings, local = _request_buildings(ctx, request_id, collateral_link_id)
+    except MissingFact as missing:
+        return Result(
+            INDETERMINATE,
+            details=_details(notice_required=_known_local_notice(ctx, collateral_id)),
+            rationale=f"The flood coverage needs review: {missing.reference} is not known.",
+            cites=CITES,
+            missing_facts=(missing.reference,),
+        )
+    if not local and ctx.fact("collateral", collateral_id, "has_structure") == "N":
         return Result(
             NO_STRUCTURE,
-            details=_details(),
+            details=_details(buildings=buildings, local_buildings=local),
             rationale="The collateral has no building and no mobile home, so the flood rules do not apply.",
             cites=CITES,
         )
-    determination_id = _latest_determination(ctx, collateral_id)
-    if determination_id is None:
+    if any(item["status"] == DETERMINATION_REQUIRED for item in buildings):
         return Result(
             DETERMINATION_REQUIRED,
-            details=_details(),
-            rationale="The collateral has a structure and no flood determination is on file. "
-            "Get a completed Standard Flood Hazard Determination Form before the loan is made.",
+            details=_details(
+                buildings=buildings,
+                local_buildings=local,
+                notice_required=any(item["status"] in {IN_SFHA_NO_NFIP, EXEMPT, DESIGNATED_LOAN} for item in local),
+            ),
+            rationale="A building needs a matching flood determination before the loan is made.",
             cites=CITES,
         )
-
-    # 2. A designated loan: the structure is in an SFHA and the community takes part in the NFIP.
-    if ctx.fact("flood_determination", determination_id, "in_sfha") == "N":
+    designated = [item for item in local if item["status"] == DESIGNATED_LOAN]
+    notice = any(item["status"] in {IN_SFHA_NO_NFIP, EXEMPT, DESIGNATED_LOAN} for item in local)
+    first = local[0] if local else None
+    if not designated and not notice:
         return Result(
             NOT_IN_SFHA,
-            details=_details(flood_determination_id=determination_id),
+            details=_details(
+                buildings=buildings,
+                local_buildings=local,
+                flood_determination_id=first["determination_id"] if first else "",
+            ),
             rationale="The structure is not in a special flood hazard area, so flood insurance is not required.",
             cites=CITES,
         )
-    if ctx.fact("flood_determination", determination_id, "community_participates") == "N":
+    if not designated and any(item["status"] == IN_SFHA_NO_NFIP for item in local):
         return Result(
             IN_SFHA_NO_NFIP,
-            details=_details(notice_required=True, flood_determination_id=determination_id),
+            details=_details(
+                buildings=buildings,
+                local_buildings=local,
+                notice_required=True,
+                flood_determination_id=first["determination_id"],
+            ),
             rationale="The structure is in a special flood hazard area, but the community does not take part in "
             "the NFIP. Send the flood notice; no insurance is required.",
             cites=CITES,
         )
-
-    # 3. Exemptions from the insurance requirement.
-    credit_request_id = ctx.parent("collateral_link", collateral_link_id, "credit_request")
-    loan_amount = _loan_amount(ctx, credit_request_id)
-    exemption = _exemption(ctx, collateral_id, credit_request_id, loan_amount)
-    if not exemption:
-        required, limit_key = _building_coverage(ctx, collateral_id, loan_amount)
-        if not limit_key:
-            exemption = "detached_non_residential_structure"
-    if exemption:
+    if not designated:
+        exemption = next(item["exemption"] for item in local if item["status"] == EXEMPT)
         return Result(
             EXEMPT,
-            details=_details(notice_required=True, exemption=exemption, flood_determination_id=determination_id),
+            details=_details(
+                buildings=buildings,
+                local_buildings=local,
+                notice_required=True,
+                exemption=exemption,
+                flood_determination_id=first["determination_id"],
+            ),
             rationale=f"The structure is in a special flood hazard area, but the exemption {exemption} applies. "
             "Send the flood notice; no insurance is required.",
             cites=CITES,
         )
-
-    # 4. Each covered building contributes its own limit.
-    required_text = str(required.quantize(CENT))
-
-    # 7. Escrow of the flood premiums.
-    escrow_required, escrow_exception, missing = _escrow(ctx, collateral_link_id, collateral_id, credit_request_id)
+    try:
+        balance, balance_basis = _coverage_balance(ctx, request_id)
+    except MissingFact as missing:
+        return Result(
+            INDETERMINATE,
+            details=_details(buildings=buildings, local_buildings=local, notice_required=True),
+            rationale=f"The flood coverage needs review: {missing.reference} is not known.",
+            cites=CITES,
+            missing_facts=(missing.reference,),
+        )
+    total = sum((Decimal(item["cap"]) for item in buildings if item["status"] == DESIGNATED_LOAN), Decimal(0))
+    required_text = str(min(balance, total).quantize(CENT))
+    limit_key = ",".join(sorted({item["nfip_limit_key"] for item in designated}))
+    escrow_required, escrow_exception, missing = _escrow(ctx, collateral_link_id, collateral_id, request_id)
     details = _details(
         required_coverage=required_text,
+        balance_basis=balance_basis,
+        buildings=buildings,
+        local_buildings=local,
         notice_required=True,
         escrow_required=escrow_required,
         escrow_exception=escrow_exception,
         nfip_limit_key=limit_key,
-        flood_determination_id=determination_id,
+        flood_determination_id=designated[0]["determination_id"],
     )
     if missing:
         # Escrow stays required (the more restrictive reading) until the earlier rule decides.

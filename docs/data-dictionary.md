@@ -294,6 +294,7 @@ One request for a credit facility inside an application.
 | `maturity_date` | Maturity date | Date | - | Legal requirement | 024 | The date that the credit matures. |
 | `negative_amortization` | Negative amortization | Bool | - | Legal requirement | 047 | The balance can grow because the payment is below the interest. |
 | `note_amount` | Note amount | Money | - | Legal requirement | 011 | The amount of the note. Record the date and the approver. |
+| `outstanding_principal_balance` | Outstanding principal balance | Money | - | Legal requirement | AR-16 | The current measured principal balance used for flood coverage. It is not total borrower exposure. |
 | `pace_financing` | PACE financing | Bool | - | Legal requirement | 131 | Property Assessed Clean Energy financing. |
 | `payment_frequency` | Payment frequency | Code | `credit_request.payment_frequency` | Legal requirement | 024 | How often payments are due. |
 | `prepayment_penalty_months` | Prepayment penalty months | Int | - | Legal requirement | 048 | The number of months that a prepayment penalty applies. |
@@ -447,6 +448,7 @@ The standard flood hazard determination of a collateral.
 | `panel_effective_date` | Panel effective date | Date | - | Legal requirement | 153 | The effective date of the flood map panel. |
 | `required_coverage` | Required coverage | Money | - | Derived | 160 | Set by AR-16. |
 | `sfhdf_document_id` | SFHDF document | Id | - | Legal requirement | 152 | The completed Standard Flood Hazard Determination Form. |
+| `structure_id` | Determined structure | Id | - | Legal requirement | AR-16 | The structure on the same collateral that this determination covers. |
 | `vendor` | Vendor | Text | - | Legal requirement | 152, 165 | The vendor that made the determination. |
 
 ### Entity `income_line`
@@ -480,6 +482,7 @@ A flood insurance policy on a collateral.
 
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
+| `building_allocations` | Building coverage schedule | Record | - | Legal requirement | AR-16 | A map of physical building IDs to coverage amounts as decimal money text. |
 | `building_coverage` | Building coverage | Money | - | Legal requirement | 161 | The building coverage of the policy. |
 | `carrier` | Carrier | Text | - | Legal requirement | 161 | The insurance carrier. |
 | `contents_coverage` | Contents coverage | Money | - | Legal requirement | 161 | The contents coverage of the policy. |
@@ -731,7 +734,10 @@ A building or a mobile home on a collateral property.
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `detached_from_primary_residence` | Detached from primary residence | Tri | - | Legal requirement | 151, 158 | The structure is detached from the primary residence. |
+| `flood_detached_personal_use` | Personal use of detached structure | Tri | - | Legal requirement | AR-16 | Whether this structure is used primarily for personal family or household purposes. This is separate from loan purpose and residential use. |
 | `insurable_value` | Insurable value | Money | - | Legal requirement | 151, 158 | The insurable value of the structure. |
+| `physical_building_id` | Physical building ID | Id | - | Legal requirement | AR-16 | The explicit stable identity shared by records of the same physical building. |
+| `residential_units` | Residential units of the structure | Int | - | Legal requirement | AR-16 | The number of residential units in this structure. Zero means nonresidential. |
 | `residential_use` | Residential use | Tri | - | Legal requirement | 151, 158 | The structure is used as a residence. |
 | `structure_kind` | Structure kind | Code | `structure.structure_kind` | Legal requirement | 151, 158 | A building, a mobile home on a permanent foundation, or other. |
 

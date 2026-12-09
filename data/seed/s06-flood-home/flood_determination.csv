@@ -1,2 +1,2 @@
-id,collateral_id,determination_date,vendor,flood_zone,in_sfha,community_participates
-s06-fd-1,s06-col-1,2027-02-22,Example Flood Vendor,ae,Y,Y
+id,collateral_id,structure_id,determination_date,vendor,flood_zone,in_sfha,community_participates
+s06-fd-1,s06-col-1,s06-building-1,2027-02-22,Example Flood Vendor,ae,Y,Y

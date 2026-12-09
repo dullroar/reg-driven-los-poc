@@ -37,6 +37,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime
+from decimal import InvalidOperation
 from pathlib import Path
 
 from los.catalog import Catalog, load_catalog
@@ -265,7 +266,7 @@ def _load_entity_file(
                     as_of_date=row.get("_as_of_date") or None,
                     verification_status=row.get("_verification_status") or "unverified",
                 )
-            except (FactError, ValueError) as error:
+            except (FactError, ValueError, InvalidOperation) as error:
                 reason = error.message if isinstance(error, FactError) else str(error)
                 raise LoadError(f"{where}: {reason}") from None
     return len(rows)

@@ -16,6 +16,7 @@ from los.db.connection import transaction
 from los.db.schema import parent_table
 from los.deadlines.engine import deadlines_of, load_rules
 from los.errors import FactError
+from los.flood_facts import validate_flood_fact
 from los.operations.registry import BadRequest, Call, NotFound, operation
 from los.rules.engine import run_rules
 from los.services import intake
@@ -86,6 +87,8 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
         if _changes_assignment(call, entity, attribute, text):
             raise FactError(f"{where}: use the operation applications.assign to set this user.", field=where)
         try:
+            if (entity, attribute) == ("credit_request", "outstanding_principal_balance"):
+                validate_flood_fact(call.rt.conn, entity, "", attribute, text)
             if text == "Unknown" and attr.type not in ("Tri", "Text"):
                 raise FactError(f"{attr.type} does not accept Unknown.")
             if attribute == "address" and attr.type == "Record" and not text.lstrip().startswith("{"):
