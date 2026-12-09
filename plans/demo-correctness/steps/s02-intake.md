@@ -1,6 +1,6 @@
 ---
 id: s02-intake
-status: pending
+status: done
 depends_on: [a02-spec-followups]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api/test_applications.py tests/services tests/web -k 'complete or completeness' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-09T19:13:11Z"
+evidence: gate passed 2026-12-09 (driver-verified)
 ---
 
 # Stop an empty file from entering underwriting
@@ -43,6 +43,9 @@ The API and the screen refuse the same empty file. The user sees which fact to a
 ## Record
 
 Run the gate. Record the command, date and result in `evidence`. If work stops, record the next action below.
+
+- On 2026-12-09, repeated the baseline HTTP probe with the same test fixtures at candidate `07323da`. The same completion request now returned `409`, with "Add a linked party and a credit request before marking the application complete." The file stayed `received`. Snapshots of facts, events and deadlines were equal before and after the refusal.
+- The worker's focused tests passed, including two tests of the independent TRID clock. The full driver gate also checks the API and screen results before it marks the step done.
 
 ## Resume notes
 

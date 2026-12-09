@@ -5,6 +5,7 @@ import pytest
 from los.operations import open_session
 from los.workflow.events import record_event
 from los.workflow.states import transition
+from tests.api.test_applications import add_minimum
 
 OFFICER = "u-officer"
 APPRAISER = "u-appraiser"
@@ -73,6 +74,7 @@ def test_the_officer_and_the_representative_see_their_own_work(api):
 @pytest.mark.operation("worklists.mine")
 def test_an_application_in_underwriting_goes_to_the_analyst_and_then_the_approver(api):
     application_id = new_application(api)
+    add_minimum(api, application_id)
     done = api.post(f"/applications/{application_id}/complete", {}, OFFICER)
     assert done.status_code == 200, done.text
     analyst = sections(api, "u-uw1")["analyst"]
@@ -118,6 +120,7 @@ def test_the_operation_needs_a_user(api):
 def test_a_notice_that_is_due_stays_on_the_list_of_a_denied_application(api):
     application_id = new_application(api)
     api.post(f"/applications/{application_id}/assignment", {"assigned_csr_user_id": "u-csr"}, OFFICER)
+    add_minimum(api, application_id)
     assert api.post(f"/applications/{application_id}/complete", {}, OFFICER).status_code == 200
     with open_session(api.db) as rt:
         transition(rt, application_id, "denied", by=OFFICER)

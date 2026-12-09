@@ -43,6 +43,9 @@ def work(client, db_path):
     post(client, OFFICER, f"/applications/{mine}/assignment", {"assigned_csr_user_id": CSR})
     post(client, CSR, f"/applications/{mine}/incomplete", {"missing_items": ["tax return"]})
     complete = post(client, OFFICER, "/applications", {"channel": "in_person"})["application_id"]
+    from tests.web.test_walk_repairs import add_minimum
+
+    add_minimum(db_path, complete)
     post(client, OFFICER, f"/applications/{complete}/complete", {})
     post(client, OFFICER, "/collateral/s01-col-1/valuations", {"evaluator_party_id": APPRAISER_PARTY})
     post(client, OFFICER, f"/applications/{SEEDED}/determinations/run", {})

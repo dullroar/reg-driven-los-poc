@@ -88,6 +88,16 @@ def add_request(api, application_id: str) -> str:
     return response.json()["credit_request_id"]
 
 
+def add_minimum(api, app):
+    party = api.post(
+        f"/applications/{app}/parties",
+        {"party_id": "s01-party-1", "role": "applicant", "liability": "primary", "signs_note": True},
+        OFFICER,
+    )
+    assert party.status_code == 200, party.text
+    add_request(api, app)
+
+
 @pytest.mark.operation(
     "applications.create",
     "applications.get",
@@ -259,7 +269,9 @@ def test_incomplete_and_back(api):
 
 @pytest.mark.operation("applications.mark_complete")
 def test_mark_complete_twice_is_409(api):
-    path = f"/applications/{make_application(api)}/complete"
+    app = make_application(api)
+    add_minimum(api, app)
+    path = f"/applications/{app}/complete"
     assert api.post(path, {}, OFFICER).status_code == 200
     second = api.post(path, {}, OFFICER)
     assert second.status_code == 409
@@ -354,3 +366,41 @@ def test_the_overview_lists_the_missing_items(api):
     marked = api.post(f"{path}/incomplete", {"missing_items": ["tax return", "survey"]}, "u-officer")
     assert marked.status_code == 200, marked.text
     assert api.get(path, "u-officer").json()["missing_items"] == ["tax return", "survey"]
+
+
+@pytest.mark.spec("059")
+@pytest.mark.operation("applications.mark_complete")
+@pytest.mark.parametrize("party,has_request", [(False, False), (True, False), (False, True), (True, True)])
+def test_complete_requires_party_and_request_without_writes(api, party, has_request):
+    import sqlite3
+
+    app = make_application(api)
+    if party:
+        added = api.post(
+            f"/applications/{app}/parties",
+            {"party_id": "s01-party-1", "role": "applicant", "liability": "primary", "signs_note": True},
+            OFFICER,
+        )
+        assert added.status_code == 200, added.text
+    if has_request:
+        add_request(api, app)
+
+    def snapshot():
+        with sqlite3.connect(api.db) as conn:
+            return {
+                table: conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+                for table in ("fact", "event", "deadline")
+            }
+
+    before = snapshot()
+    response = api.post(f"/applications/{app}/complete", {}, OFFICER)
+    if party and has_request:
+        assert response.status_code == 200, response.text
+        assert response.json()["status"] == "underwriting"
+    else:
+        assert response.status_code == 409, response.text
+        message = response.json()["error"]["message"]
+        assert ("a linked party" in message) == (not party)
+        assert ("a credit request" in message) == (not has_request)
+        assert snapshot() == before
+        assert api.get(f"/applications/{app}", OFFICER).json()["status"] == "received"

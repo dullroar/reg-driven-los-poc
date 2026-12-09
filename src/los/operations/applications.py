@@ -611,7 +611,7 @@ def items_supplied(call: Call) -> dict:
 )
 def mark_complete(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}` (status `underwriting`). 409 `workflow` when the
-    application is not `received`. 404 for an unknown application."""
+    application is not `received` or lacks a linked party or credit request. 404 for an unknown application."""
     application_id = _application(call)
     intake.mark_complete(call.rt, application_id, by=call.user["user_id"])
     return _status_result(call, application_id)
