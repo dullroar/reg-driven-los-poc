@@ -206,7 +206,10 @@ def test_consummate_while_a_waiting_period_runs_is_gate_blocked(closing, db_path
             "UPDATE determination SET superseded_at = 'x' WHERE rule_id = 'AR-07' AND subject_id = ?", (REQUEST,)
         )
         _determine(rt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
-        record_event(rt, APP, "appraisal_copy_delivered", by="setup")
+        record_event(rt, APP, "EV-08", by="setup", payload={"valuation_id": "V1"})
+        record_event(
+            rt, APP, "appraisal_copy_delivered", by="setup", payload={"valuation_id": "V1", "method": "in_person"}
+        )
         rt.conn.commit()
     finally:
         close_runtime(rt)

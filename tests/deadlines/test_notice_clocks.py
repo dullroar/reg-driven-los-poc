@@ -206,7 +206,7 @@ def test_dl13_needs_the_appraisal_copy_rule(app_rt):
 def test_dl14_due_on_completion_and_waiting_row(app_rt):
     record(app_rt, "EV-08", at(2027, 3, 1))
     assert rows(app_rt, "DL-14", "O")[0].due_at == date(2027, 3, 1)
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1), method="in_person")
     (waiting,) = rows(app_rt, "DL-14 waiting")
     assert waiting.due_at == date(2027, 3, 4)
     assert earliest_consummation_date(app_rt, APP) == date(2027, 3, 4)
@@ -214,7 +214,7 @@ def test_dl14_due_on_completion_and_waiting_row(app_rt):
 
 @pytest.mark.spec("DL-14a")
 def test_dl14a_unsupported_waiver_does_not_close_waiting_row(app_rt):
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1), method="in_person")
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 2))
     assert rows(app_rt, "DL-14 waiting")[0].status == "open"
     assert rows(app_rt, "DL-14a")[0].due_at is None
@@ -223,7 +223,7 @@ def test_dl14a_unsupported_waiver_does_not_close_waiting_row(app_rt):
 @pytest.mark.spec("DL-14a")
 def test_dl14a_unsupported_waiver_before_copy_does_not_remove_wait(app_rt):
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 1))
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2))
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), method="in_person")
     assert rows(app_rt, "DL-14 waiting")[0].status == "open"
 
 
@@ -534,3 +534,20 @@ def test_secondary_applicant_waiver_does_not_start_no_closing_deadline(app_rt):
     )
     record(app_rt, "will_not_consummate", at(2027, 3, 1))
     assert rows(app_rt, "DL-14b") == []
+
+
+@pytest.mark.spec("DL-14")
+def test_reg_b_wait_uses_effective_receipt_not_dispatch(app_rt):
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="electronic")
+    assert not rows(app_rt, "DL-14 waiting")
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="us_mail")
+    assert rows(app_rt, "DL-14 waiting")[0].due_at == date(2027, 3, 15)
+    record(
+        app_rt,
+        "appraisal_copy_delivered",
+        at(2027, 3, 5),
+        method="us_mail",
+        received_at="2027-03-06",
+        receipt_evidence="signed receipt",
+    )
+    assert rows(app_rt, "DL-14 waiting")[1].due_at == date(2027, 3, 10)

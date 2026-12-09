@@ -30,7 +30,7 @@ from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.gates import Blocker, GateResult, condition_blocker, determination_blockers, gate, result_of
-from los.workflow.gates.valuation_copy import valuation_copy_status
+from los.workflow.gates.valuation_copy import valuation_copy_assessment
 from los.workflow.states import status_of
 from los.workflow.terms import reconcile
 
@@ -325,6 +325,16 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         ),
         default=None,
     )
+    for spec_id, hpml in (("DL-14", False), ("DL-16", True)):
+        rule = next((r for r in _rules(rt) if r.spec_id == spec_id), None)
+        if rule and applies(rt, application_id, rule):
+            valid, reason, copy_wait = valuation_copy_assessment(rt, application_id, consummation_date, hpml=hpml)
+            if copy_wait is not None:
+                earliest = max(earliest, copy_wait) if earliest else copy_wait
+                if hpml:
+                    blockers.append(Blocker(f"{spec_id}_NOT_MET", reason, spec_id))
+            elif not valid:
+                blockers.append(Blocker(f"{spec_id}_NOT_MET", reason, spec_id))
     if earliest is not None and consummation_date < earliest:
         blockers.append(
             Blocker(
@@ -333,16 +343,6 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
                 "DL-R2",
             )
         )
-    reg_b_rule = next((r for r in _rules(rt) if r.spec_id == "DL-14"), None)
-    if reg_b_rule and applies(rt, application_id, reg_b_rule):
-        valid, reason = valuation_copy_status(rt, application_id, consummation_date)
-        if not valid:
-            blockers.append(Blocker("DL-14_NOT_MET", reason, "DL-14"))
-    hpml_rule = next((r for r in _rules(rt) if r.spec_id == "DL-16"), None)
-    if hpml_rule and applies(rt, application_id, hpml_rule):
-        valid, reason = valuation_copy_status(rt, application_id, consummation_date, hpml=True)
-        if not valid:
-            blockers.append(Blocker("DL-16_NOT_MET", reason, "DL-16"))
     for rule_id in CONDITION_RULES:
         if rule_id in ("DL-14", "DL-16"):
             continue

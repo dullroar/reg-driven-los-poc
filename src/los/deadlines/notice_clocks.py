@@ -86,7 +86,10 @@ def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, tri
 @implements("DL-14")
 def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """Consummation not before 3 REG-B business days after the copy is delivered."""
-    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+    received = copy_receipt_day(rt, trigger, hpml=False)
+    if received is None:
+        return None
+    due = reg_b_business_days(received, APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
     return Computed(due, "DL-14 waiting")
 
 

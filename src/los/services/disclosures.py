@@ -302,7 +302,7 @@ def record_appraisal_waiver(
             "form": form,
             "evidence": evidence,
             "affirmative": True,
-            "version_event_id": version_event_id,
+            **({"version_event_id": version_event_id} if version_event_id is not None else {}),
         },
     )
 

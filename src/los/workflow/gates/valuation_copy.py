@@ -9,12 +9,14 @@ from los.runtime import Runtime
 from los.workflow.events import events_of
 
 
-def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hpml: bool = False) -> tuple[bool, str]:
-    """Return whether each current valuation copy meets its timing duty, and the reason if not."""
+def valuation_copy_assessment(
+    rt: Runtime, application_id: str, closing: date, *, hpml: bool = False
+) -> tuple[bool, str, date | None]:
+    """Return legal status, reason, and a receipt-based date when a wait alone remains."""
     eligible = eligible_valuation_applicants(rt, application_id)
     versions = [e for e in events_of(rt, application_id, "EV-08") if event_day(e) <= closing]
     if not versions:
-        return False, "No completed valuation is on file for the proposed closing date."
+        return False, "No completed valuation is on file for the proposed closing date.", None
     copies = events_of(rt, application_id, "appraisal_copy_delivered")
     waivers = events_of(rt, application_id, "appraisal_copy_waiver")
     grouped = {}
@@ -36,21 +38,26 @@ def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hp
             and (copy.occurred_at, copy.event_id) >= (version.occurred_at, version.event_id)
         )
 
+    def wait_until(day):
+        return add_days(day, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(day, 3, WAITING, rt.calendars)
+
     def timely(day):
-        return (
-            add_days(day, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(day, 3, WAITING, rt.calendars)
-        ) <= closing
+        return wait_until(day) <= closing
+
+    pending = []
 
     for all_versions in grouped.values():
         current = max(all_versions, key=lambda e: (e.occurred_at, e.event_id))
         satisfied = False
+        dates = []
         for party in eligible:
             for copy in copies:
                 if not matches(copy, current, all_versions, party):
                     continue
                 received = receipt(copy)
-                if received is None or received > closing:
+                if received is None or event_day(copy) > closing:
                     continue
+                dates.append(wait_until(received))
                 if timely(received):
                     satisfied = True
                     break
@@ -68,7 +75,10 @@ def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hp
                     ):
                         continue
                     if timely(event_day(waiver)):
-                        satisfied = True
+                        if received <= closing:
+                            satisfied = True
+                        else:
+                            dates.append(received)
                         break
                     prior_id = copy.payload.get("prior_version_event_id")
                     prior = next((v for v in all_versions if v.event_id == prior_id), None)
@@ -84,16 +94,31 @@ def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hp
                             for c in copies
                         )
                     ):
-                        satisfied = True
+                        if received <= closing:
+                            satisfied = True
+                        else:
+                            dates.append(received)
                         break
                 if satisfied:
                     break
             if satisfied:
                 break
         if not satisfied:
-            return (
-                False,
-                "Provide the current valuation to an eligible applicant with receipt evidence and the required lead "
-                "time, or a valid documented waiver.",
-            )
-    return True, "Valuation copy timing is satisfied."
+            if dates:
+                pending.append(min(dates))
+            else:
+                return (
+                    False,
+                    "Provide the current valuation to an eligible applicant with receipt evidence and the "
+                    "required lead time, or a valid documented waiver.",
+                    None,
+                )
+    if pending:
+        return False, "The valuation copy waiting period has not ended.", max(pending)
+    return True, "Valuation copy timing is satisfied.", None
+
+
+def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hpml: bool = False) -> tuple[bool, str]:
+    """Return whether each current copy meets its timing duty and the reason."""
+    valid, reason, _ = valuation_copy_assessment(rt, application_id, closing, hpml=hpml)
+    return valid, reason

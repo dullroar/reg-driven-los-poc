@@ -791,3 +791,42 @@ def test_valuation_primary_overrides_designated_secondary(grt):
         },
     )
     assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_wait_blocker_uses_receipt_and_waiver_can_clear_it(grt):
+    from datetime import datetime
+
+    _determine(grt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
+    record_event(grt, APP, "determinations_changed", by="setup")
+    version = record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 1, 12, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 3, 5, 12, tzinfo=UTC),
+        payload={
+            "valuation_id": "V1",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P1",
+            "method": "us_mail",
+        },
+    )
+    result = check(grt, "G-05", APP, consummation_date=date(2027, 3, 10))
+    waits = [b for b in result.blockers if b.code == "G05_BEFORE_EARLIEST_CONSUMMATION_DATE"]
+    assert len(waits) == 1 and "2027-03-15" in waits[0].text
+    assert "DL-14_NOT_MET" not in _codes(result)
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_waiver",
+        by="setup",
+        occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC),
+        payload={"applicant_party_id": "P1", "form": "written", "affirmative": True, "evidence": "signed"},
+    )
+    assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" not in _codes(
+        check(grt, "G-05", APP, consummation_date=date(2027, 3, 10))
+    )
