@@ -369,7 +369,7 @@ def accept_counteroffer(rt: Runtime, application_id: str, *, by: str, accepted_a
             COUNTEROFFER_ACCEPTED,
             by=by,
             occurred_at=when,
-            payload={"decision_id": decision_id},
+            payload={"decision_id": decision_id, "approved_request_ids": sorted(terms_of)},
         )
         transition(
             rt, application_id, "approved", by=by, occurred_at=event.occurred_at, reason="Counteroffer accepted."

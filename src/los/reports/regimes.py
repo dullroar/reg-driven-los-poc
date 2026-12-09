@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from los.deadlines.conditions import condition_state
-from los.deadlines.engine import deadlines_of, event_day, load_rules
+from los.deadlines.engine import SCORE_RULES, deadlines_of, event_day, load_rules
 from los.rules import determinations
 from los.rules.base import INDETERMINATE, RULES
 from los.rules.engine import _describe, subjects
@@ -227,6 +227,9 @@ class _Application:
             if item.status == "missed":
                 mark = OUT_OF_COMPLIANCE
                 text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
+            elif item.status == "open" and item.deadline_rule_id in SCORE_RULES.values():
+                mark = ATTENTION
+                text = f"The required notice is not on file: {title}. {item.note}"
             elif (
                 item.status == "open"
                 and item.due_at is not None

@@ -45,6 +45,9 @@ Two consumers on one request and a second request on the same application have i
 
 Run the gate. Record the command, date and result in `evidence`. If work stops, record the next action below.
 
+- 2026-12-09: A failing regression reproduced an unscoped event meeting DL-30. The repair binds each deadline to a request, consumer, notice kind and trigger event. It keeps an earlier completed duty when a material change opens a new one. An old communication can meet an unambiguous duty, but an event with no matching communication cannot. The application-to-party modeling limit and pricing basis are in [the issue record](../../../docs/spec/issues/s06-score-duty-basis.md).
+- The integrated focused run passed 375 tests across deadline, notice, decision, regime, closing and headless API paths. The unchanged 30-case system test passed, including scored approval and booking. The regressions check that one approval or send does not meet another request's duty and that an unchanged pricing row does not reopen the duty. The driver records the unchanged full gate separately.
+
 ## Resume notes
 
 - Both `deadlines/conditions.py` and `deadlines/engine.py` can currently treat one application-wide send as proof. Fix the shared condition result as well as the stored rows. G-05, regimes and work lists must see the same aggregate.

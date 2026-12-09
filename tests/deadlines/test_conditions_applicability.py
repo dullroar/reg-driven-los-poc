@@ -100,6 +100,15 @@ CASES = [
 def test_state_follows_the_determination(app_rt, case):
     rule_id, source, entity, subject, yes, yes_details, no, no_details = case
     add_link(app_rt)
+    if rule_id == "DL-30":
+        app_rt.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (NOW,))
+        app_rt.conn.execute(
+            "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+            " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+            (APP, NOW),
+        )
+        app_rt.store.set("party", "P1", "party_kind", "individual", source="seed", collected_by="u1")
+        app_rt.store.set("application_party", "AP1", "role", "applicant", source="seed", collected_by="u1")
 
     def check(state):
         status = condition_status(app_rt, APP, rule_id)

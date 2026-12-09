@@ -10,6 +10,7 @@ import json
 from dataclasses import dataclass
 from decimal import Decimal
 
+from los.db.connection import transaction
 from los.errors import ControlError
 from los.rules.ar18_risk_based_pricing import BORROWER_ROLES
 from los.rules.determinations import effective_outcome
@@ -41,7 +42,15 @@ _PRICING = (
     "materially_less_favorable_terms",
 )
 _COLLATERAL = ("collateral_type", "residential_units", "attached_to_real_property")
-_running: set[tuple[int, str]] = set()
+_REQUEST = (
+    "requested_amount",
+    "approved_amount",
+    "term_months",
+    "amortization_months",
+    "payment_frequency",
+    "credit_form",
+)
+_SCORE = ("score", "model_name", "model_version")
 
 
 @dataclass(frozen=True)
@@ -89,7 +98,8 @@ def _fingerprint(rt: Runtime, request_id: str) -> str:
     )
     pricing = {name: _value(rt, "pricing_terms", terms["id"], name) for name in _PRICING} if terms else {}
     links = rt.conn.execute(
-        "SELECT collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY collateral_id", (request_id,)
+        "SELECT DISTINCT collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY collateral_id",
+        (request_id,),
     ).fetchall()
     collateral = [
         {
@@ -99,22 +109,11 @@ def _fingerprint(rt: Runtime, request_id: str) -> str:
         for row in links
     ]
     score_id = pricing.get("used_credit_score_id")
-    score = (
-        {name: _value(rt, "credit_score", str(score_id), name) for name in ("score", "model_name", "model_version")}
-        if score_id
-        else {}
-    )
-    request = {
-        name: _value(rt, "credit_request", request_id, name)
-        for name in (
-            "note_amount",
-            "approved_amount",
-            "term_months",
-            "amortization_months",
-            "payment_frequency",
-            "credit_form",
-        )
-    }
+    score = {name: _value(rt, "credit_score", str(score_id), name) for name in _SCORE} if score_id else {}
+    request = {name: _value(rt, "credit_request", request_id, name) for name in _REQUEST}
+    approved = request.pop("approved_amount")
+    proposed = request.pop("requested_amount")
+    request["amount"] = approved if approved is not None else proposed
     return _digest({"pricing": pricing, "score": score, "request": request, "collateral": collateral})
 
 
@@ -159,11 +158,6 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, str]],
     return duties, unresolved
 
 
-def assessment_unresolved(rt: Runtime, application_id: str) -> bool:
-    """Return whether the current assessment lacks facts needed to close the aggregate."""
-    return _assessment(rt, application_id)[1]
-
-
 def _duty(event: Event) -> ScoreDuty:
     payload = event.payload
     return ScoreDuty(event, payload["request_id"], payload["party_id"], payload["notice_id"], payload["fingerprint"])
@@ -176,15 +170,13 @@ def registered_duties(rt: Runtime, application_id: str) -> list[ScoreDuty]:
 
 def register_duties(rt: Runtime, application_id: str) -> None:
     """Persist current duties once per uninterrupted assessment; safe to call repeatedly."""
-    key = (id(rt.conn), application_id)
-    if key in _running:
-        return
-    _running.add(key)
-    try:
+    with transaction(rt.conn):
         duties, unresolved = _assessment(rt, application_id)
         signature = _digest({"duties": duties, "unresolved": unresolved})
         markers = events_of(rt, application_id, ASSESSED)
         marker = max(markers, key=lambda event: event.event_id) if markers else None
+        if marker is None and not duties:
+            return
         if marker is None or marker.payload.get("signature") != signature:
             previous = _active_for_marker(rt, application_id, marker) if marker else []
             wanted = {_digest(duty) for duty in duties}
@@ -210,8 +202,6 @@ def register_duties(rt: Runtime, application_id: str) -> None:
                     by="score-duty-registry",
                     payload={**duty, "assessment_id": marker.event_id},
                 )
-    finally:
-        _running.remove(key)
 
 
 def _identity(duty: ScoreDuty) -> dict[str, str]:
@@ -232,20 +222,30 @@ def _active_for_marker(rt: Runtime, application_id: str, marker: Event) -> list[
     ]
 
 
-def active_duties(rt: Runtime, application_id: str) -> list[ScoreDuty]:
-    """Return current registered duties; never create events on a read."""
+def current_assessment(rt: Runtime, application_id: str) -> tuple[bool, set[str], list[ScoreDuty]]:
+    """Return missing-evidence flag, applicable kinds and their current registered occurrences."""
     duties, unresolved = _assessment(rt, application_id)
+    kinds = {duty["notice_id"] for duty in duties}
     markers = events_of(rt, application_id, ASSESSED)
     if not markers:
-        return []
+        return unresolved, kinds, []
     marker = max(markers, key=lambda event: event.event_id)
     if marker.payload.get("signature") != _digest({"duties": duties, "unresolved": unresolved}):
-        return []
-    return _active_for_marker(rt, application_id, marker)
+        return unresolved, kinds, []
+    active = _active_for_marker(rt, application_id, marker)
+    if {_digest(_identity(d)) for d in active} != {_digest(d) for d in duties} or len(active) != len(duties):
+        return unresolved, kinds, []
+    return unresolved, kinds, active
+
+
+def active_duties(rt: Runtime, application_id: str) -> list[ScoreDuty]:
+    """Return current registered duties; never create events on a read."""
+    return current_assessment(rt, application_id)[2]
 
 
 def current_duty_id(rt: Runtime, application_id: str, credit_request_id: str, party_id: str, notice_id: str) -> int:
     """Return the exact current trigger or refuse to attach proof to another duty."""
+    register_duties(rt, application_id)
     matches = [
         duty.trigger.event_id
         for duty in active_duties(rt, application_id)

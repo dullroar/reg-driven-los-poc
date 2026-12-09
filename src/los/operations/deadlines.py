@@ -20,7 +20,7 @@ NOT_BEFORE = "not_before"
 CONDITION = "condition"
 
 
-def _row(item: Deadline, rule: DeadlineRule | None) -> dict[str, Any]:
+def _row(item: Deadline, rule: DeadlineRule | None, trigger_type: str) -> dict[str, Any]:
     return {
         "deadline_id": item.deadline_id,
         "deadline_rule_id": item.deadline_rule_id,
@@ -30,7 +30,7 @@ def _row(item: Deadline, rule: DeadlineRule | None) -> dict[str, Any]:
         "class": item.cls,
         "method": rule.method if rule else "",
         "trigger_event_id": item.trigger_event_id,
-        "trigger_event": rule.trigger if rule else "",
+        "trigger_event": trigger_type,
         "satisfied_by_event_id": item.satisfied_by_event_id,
         "subject_id": item.subject_id,
         "calendar": rule.calendar if rule else "",
@@ -73,7 +73,16 @@ def list_deadlines(call: Call) -> dict:
         raise NotFound(f"there is no application {application_id}")  # read model
     rules = load_rules(call.rt.reference_dir)
     by_id = {rule.spec_id: rule for rule in rules}
-    rows = [_row(item, by_id.get(item.deadline_rule_id)) for item in deadlines_of(call.rt, application_id)]
+    event_types = {
+        r["event_id"]: r["event_type"]
+        for r in call.rt.conn.execute(
+            "SELECT event_id, event_type FROM event WHERE application_id = ?", (application_id,)
+        )
+    }
+    rows = [
+        _row(item, by_id.get(item.deadline_rule_id), event_types.get(item.trigger_event_id, ""))
+        for item in deadlines_of(call.rt, application_id)
+    ]
     earliest = earliest_consummation_date(call.rt, application_id)
     giving = [
         row

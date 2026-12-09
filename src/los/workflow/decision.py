@@ -494,6 +494,7 @@ def record_decision(
             "exposure": format(exposure, "f"),
             "authority_basis": basis["delegation_id"],
             "exceptions": bool(exception_list),
+            "approved_request_ids": sorted(terms_by_request),
         },
     )
     transition(rt, application_id, state, by=by, reason=f"credit decision {decision_id}: {decision}")
