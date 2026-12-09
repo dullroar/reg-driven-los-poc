@@ -45,10 +45,13 @@ def hmda_quarters(call: Call) -> dict:
     roles=("compliance", "examiner"),
 )
 def hmda_lar_file(call: Call) -> dict:
-    """Result: `{"year", "draft": bool, "file_name", "content", "line_count", "gaps": [{"record", "field_number",
+    """Result: `{"year", "draft": bool, "locked": bool, "redacted": bool, "guide", "filing_review",
+    "file_name", "content", "line_count", "gaps": [{"record", "field_number",
     "name", "requirement", "deferred": bool, "reason"}]}`. `content` is a text with the separator `|`. Its first
     line is the transmittal sheet. A file with gaps cannot be filed. 409 `workflow` when a quarter of the year is not
-    locked, unless the query has `draft=true`; the name of a draft file has the word DRAFT. 422 `invalid_fact` for a
+    locked, unless the query has `draft=true`. All exports are drafts pending filing edit review; `locked` describes
+    quarter status separately. `redacted` identifies withheld monitoring data. `guide` identifies the applicable
+    guide or is null, and `filing_review` is `edits_pending` or `unsupported_year`. 422 `invalid_fact` for a
     text that is not a year. A user without the role compliance gets no monitoring value, and cannot make a draft of
     an open quarter that has rows (403, on the access log)."""
     return hmda.lar_file(

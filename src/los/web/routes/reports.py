@@ -492,7 +492,9 @@ def _register_years(request: Request, user: dict) -> list[dict]:
         if not draft or "compliance" in user["roles"]:
             made = operate(request, "hmda.lar_file", path={"year": year}, query={"draft": "true"} if draft else {})
             if made.ok:
-                entry = {**entry, "made": True, "gaps": [_gap(item) for item in made.data["gaps"]]}
+                entry = {**entry, "made": True, "gaps": [_gap(item) for item in made.data["gaps"]],
+                         "redacted": made.data["redacted"], "guide": made.data["guide"],
+                         "filing_review": made.data["filing_review"]}
         found.append(entry)
     return found
 

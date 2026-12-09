@@ -53,7 +53,9 @@ def test_a_locked_year_gives_the_file_to_compliance_and_to_the_examiner(api):
     lock_the_year(api)
     for user in (COMPLIANCE, EXAMINER):
         body = api.get(FILE, user).json()
-        assert (body["file_name"], body["draft"], body["line_count"]) == ("hmda-lar-2027.txt", False, 1)
+        assert (body["file_name"], body["draft"], body["line_count"]) == ("hmda-lar-2027-DRAFT.txt", True, 1)
+        assert body["locked"] and body["redacted"] == (user == EXAMINER)
+        assert body["guide"]["year"] == 2027 and body["filing_review"] == "edits_pending"
         assert body["content"].startswith("1|")
         assert body["gaps"]
 

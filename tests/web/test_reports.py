@@ -141,7 +141,7 @@ def test_the_examiner_downloads_the_file_of_a_locked_year(client, db_path):
     sign_in(client, "u-exam")
     assert "No quarter has a register row." in client.get("/reports/hmda").text
     found = client.get("/reports/hmda/file/2027")
-    assert found.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027.txt"'
+    assert found.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027-DRAFT.txt"'
     sign_in(client, OFFICER)
     assert client.get("/reports/hmda/file/2027").status_code == 403
 

@@ -60,3 +60,12 @@ rural_home_portfolio_cap_pct,regulatory,15,Decimal,percent of outstanding loans,
 review_request_days,regulatory,30,Int,days,2026-01-01,,V,12 CFR 617.7305; FCA borrower rights FAQ 33,P-7
 committee_meeting_notice_days,regulatory,15,Int,days,2026-01-01,,V,12 CFR 617.7310,P-7
 committee_decision_days,regulatory,30,Int,days after the meeting,2026-01-01,,V,Specification requirement 079 (12 CFR 617.7310),
+hmda_contact_name,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_contact_phone,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_contact_email,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_contact_street,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_contact_city,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_contact_state,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_contact_zip,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_federal_agency,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hmda_tax_id,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
