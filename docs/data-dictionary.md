@@ -1040,6 +1040,7 @@ SQL file: `src/los/db/schema/30_determinations.sql`. It is a `STRICT` table.
 | `approved_by` | TEXT | - | The second user who approved the override, or null. |
 | `authority` | TEXT | - | The authority under which the approver acted. |
 | `approved_at` | TEXT | - | The moment of the approval, or null. |
+| `requested_at` | TEXT | `NOT NULL DEFAULT ''` | The time of the request of the override. |
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> requested_by)`
 - Trigger `determination_override_refuse_delete` (delete): override rows are never deleted (F-3)
@@ -1252,6 +1253,7 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `proposed_at` | TEXT | `NOT NULL CHECK (proposed_at <> '')` | The moment of the proposal. |
 | `approved_by` | TEXT | - | The second user who approved the change, or null. |
 | `approved_at` | TEXT | - | The moment of the approval, or null. |
+| `source` | TEXT | `NOT NULL DEFAULT ''` | The citation or the decision of the institution that supports the new value (section 1.2). |
 | `status` | TEXT | `NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'approved'))` | The status of the change: proposed or approved. |
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> proposed_by)`
