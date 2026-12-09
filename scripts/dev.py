@@ -8,13 +8,16 @@ Usage:
   python3 scripts/dev.py test [PYTEST ARGS]   run pytest (all tests, or the paths and options given)
   python3 scripts/dev.py lint                 ruff check and ruff format --check (changes nothing)
   python3 scripts/dev.py fmt                  ruff format and ruff check --fix (changes files)
-  python3 scripts/dev.py check                lint, then all tests
+  python3 scripts/dev.py check                lint, then all tests in parallel
   python3 scripts/dev.py los [ARGS]           run the `los` command of this project
   python3 scripts/dev.py run -- CMD [ARGS]    run any command in the project environment
 
 Why this script exists: a plan step runs in its own Git worktree, and agents may run only a short list of
 commands. `python3 scripts/dev.py ...` is on that list. The script calls `uv run --frozen`, which makes the
 `.venv` of the worktree from `uv.lock` when it is absent. Nothing is installed outside `.venv`.
+
+`check` uses `LOS_TEST_PROCESSES` to set the number of test processes (default: `auto`).
+Set it to `1` for a serial run. `test` takes pytest arguments as given.
 
 Standard library only. It never changes `pyproject.toml` or `uv.lock`: a new dependency is an operator action.
 """
@@ -69,7 +72,9 @@ def main(argv: list[str]) -> int:
     if task == "fmt":
         return uv_run(["ruff", "format", "."]) or uv_run(["ruff", "check", "--fix", "."])
     if task == "check":
-        return lint() or uv_run(["pytest"])
+        processes = os.environ.get("LOS_TEST_PROCESSES", "auto")
+        parallel = [] if processes == "1" else ["-n", processes]
+        return lint() or uv_run(["pytest", *parallel])
     if task == "los":
         return uv_run(["los", *rest])
     if task == "run":

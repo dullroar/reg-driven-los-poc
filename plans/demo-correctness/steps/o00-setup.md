@@ -1,6 +1,6 @@
 ---
 id: o00-setup
-status: pending
+status: done
 depends_on: []
 touches:
   - pyproject.toml
@@ -11,9 +11,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py run -- python -c 'import xdist' && python3 scripts/dev.py check
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-09T18:16:48Z"
+evidence: 2026-12-09, exact gate passed twice on 10 processes (3172 tests and 23 subtests each run)
 ---
 
 # Add a parallel test runner (operator)
@@ -44,6 +44,9 @@ The gate of each step runs all tests. On 2026-12-09 `python3 scripts/dev.py chec
 ## Record
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+- On 2026-12-09, ran `python3 scripts/dev.py run -- python -c 'import xdist' && python3 scripts/dev.py check` twice with `LOS_TEST_PROCESSES=10` and the test scratch files on a memory file system. Both runs passed lint, format, 3,172 tests and 23 subtests. The whole command took 4 minutes 40 seconds and 5 minutes 38 seconds. The planning record measured the earlier serial check at 16 minutes 53 seconds.
+- The lock adds `pytest-xdist` 3.8.0 and `execnet` 2.1.2. It changes no existing package version. Checked the default `auto`, the count override, the serial setting, the `test` argument passthrough and the stop on lint failure.
 
 ## Resume notes
 
