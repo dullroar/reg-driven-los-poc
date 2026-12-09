@@ -59,6 +59,18 @@ def test_mixed_request_cannot_borrow_its_siblings_authority(home):
     assert marks(home)["fca_borrower_rights"].mark == regimes.ATTENTION
 
 
+@pytest.mark.spec("DL-19", "DL-23")
+@pytest.mark.parametrize("rule_id", ["DL-19", "DL-23"])
+@pytest.mark.parametrize(("status", "due"), [("missed", "2027-02-01"), ("open", "2027-03-02")])
+def test_an_applicant_action_window_is_not_a_lender_breach(home, rule_id, status, due):
+    _determine(home, "AR-10", APP, "farmer_rancher_aquatic")
+    authority(home, "producer")
+    _deadline(home, rule_id, status, due)
+    assert marks(home)["fca_borrower_rights"].mark == regimes.IN_COMPLIANCE
+    row = home.conn.execute("SELECT status FROM deadline WHERE deadline_rule_id = ?", (rule_id,)).fetchone()
+    assert row["status"] == status
+
+
 @pytest.mark.spec("094", "DL-19")
 def test_adverse_notice_without_actual_receipt_needs_attention(home, monkeypatch):
     from los.deadlines import fca_notice_evidence

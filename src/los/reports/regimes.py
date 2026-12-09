@@ -222,6 +222,9 @@ class _Application:
         for item in self.deadlines:
             if item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
                 continue
+            if regime.regime_id == "fca_borrower_rights" and item.deadline_rule_id in {"DL-19", "DL-23"}:
+                # These are applicant action windows, not lender completion duties.
+                continue
             rule = self.rules.get(item.deadline_rule_id)
             title = rule.title if rule else item.deadline_rule_id
             due = item.due_at.isoformat() if item.due_at else ""
