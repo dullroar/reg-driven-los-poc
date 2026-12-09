@@ -124,9 +124,42 @@ def test_each_consumer_and_request_needs_its_own_send_and_approval(rt):
     _setup(rt, requests=("R1", "R2"))
     duties = {(d.request_id, d.party_id): d for d in active_duties(rt, "A")}
     (r1p1, r1p2, r2p1, r2p2) = (duties[key] for key in (("R1", "P1"), ("R1", "P2"), ("R2", "P1"), ("R2", "P2")))
-    record_event(rt, "A", "EV-11", by="u", payload={"decision": "approve", "credit_request_id": "R1"})
+
+    def approval(decision_id, request, recipients):
+        record_event(
+            rt,
+            "A",
+            "EV-10",
+            by="u",
+            payload={
+                "decision_id": decision_id,
+                "decision": "approve",
+                "approved_request_ids": [request],
+            },
+        )
+        send_notice(
+            rt,
+            "A",
+            "N-01",
+            recipient_party_ids=recipients,
+            method="us_mail",
+            by="u",
+            data={
+                "creditor_name": "Example lender",
+                "creditor_address": "1 Main St",
+                "action_statement": "Approved.",
+                "reasons": [],
+                "ecoa_agency_name_address": "Agency",
+                "review_request_days": 30,
+                "consumer_report": None,
+            },
+            event_details={"decision_id": decision_id, "decision": "approve"},
+        )
+
+    approval("D1", "R1", ["P1"])
     _deliver(rt, r2p1)  # An approval of R1 is not the approval of R2.
     proof = _deliver(rt, r1p1)
+    _deliver(rt, r1p2)  # P1's approval communication does not establish approval for P2.
     _deliver(rt, r1p1)
     record_event(
         rt,
@@ -150,7 +183,8 @@ def test_each_consumer_and_request_needs_its_own_send_and_approval(rt):
     record_event(rt, "A", "determinations_changed", by="u")
     sync(rt, "A")
     assert _rows(rt) == original
-    record_event(rt, "A", "EV-11", by="u", payload={"decision": "approve", "credit_request_id": "R2"})
+    approval("D2", "R1", ["P2"])
+    approval("D3", "R2", ["P1", "P2"])
     for duty in (r1p2, r2p1, r2p2):
         _deliver(rt, duty)
     assert all(_rows(rt)[d.trigger.event_id].status == "met" for d in active_duties(rt, "A"))

@@ -9,6 +9,7 @@ import pytest
 from los.clock import FixedClock
 from los.db.connection import connect
 from los.monitoring import record as record_monitoring
+from los.notices.send import recipients_of
 from los.runtime import close_runtime, open_runtime
 from tests.api.conftest import NOW, REFERENCE_DIR
 
@@ -270,15 +271,20 @@ def test_adverse_notice_previews_and_receipts_follow_each_consumer(api, db_path)
     assert all(result.status_code == 200 for result in previews), [result.text for result in previews]
     assert "Credit score: 720" in previews[0].json()["text"] and "Credit score: 655" not in previews[0].json()["text"]
     assert "Credit score: 655" in previews[1].json()["text"] and "Credit score: 720" not in previews[1].json()["text"]
+    rt = runtime(db_path)
+    try:
+        designated = recipients_of(rt, APP)[0]
+    finally:
+        close_runtime(rt)
     sent = api.post(
-        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": PARTY}, OFFICER
+        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": designated}, OFFICER
     )
     assert sent.status_code == 200, sent.text
     rows = [api.get(f"/communications/{item}", OFFICER).json() for item in sent.json()["communication_ids"]]
     for owner, preview in zip(owners, previews, strict=True):
         row = next(item for item in rows if item["recipient_party_id"] == owner)
         assert row["content"] == preview.json()["text"]
-        assert row["is_copy"] is True
+        assert row["is_copy"] is (owner != designated)
         receipt = api.post(
             f"/communications/{row['communication_id']}/receipt",
             {"received_on": "2027-03-01", "receipt_note": "Received by the consumer."},
