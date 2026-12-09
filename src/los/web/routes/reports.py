@@ -481,6 +481,14 @@ def _gap(item: dict) -> dict:
     return {**item, "name": name, "reason": reason}
 
 
+def _hmda_validation(review: dict) -> dict:
+    """Group edits outside the local review by the reason why they did not run."""
+    not_run: dict[str, list[str]] = {}
+    for entry in review["not_run"]:
+        not_run.setdefault(entry["reason"], []).append(entry["edit"])
+    return {**review, "not_run_groups": not_run}
+
+
 def _register_years(request: Request, user: dict) -> list[dict]:
     """Each year that has register rows: its quarters and, when the user can make the file, the gaps of the file."""
     outcome = operate(request, "hmda.quarters")
@@ -502,7 +510,9 @@ def _register_years(request: Request, user: dict) -> list[dict]:
                     "gaps": [_gap(item) for item in made.data["gaps"]],
                     "redacted": made.data["redacted"],
                     "guide": made.data["guide"],
+                    "is_draft": made.data["draft"],
                     "filing_review": made.data["filing_review"],
+                    "validation": _hmda_validation(made.data["validation"]),
                 }
         found.append(entry)
     return found

@@ -56,7 +56,7 @@ def test_fig_monitoring_unobserved_remote_refusal_is_not_in_person_refusal_or_un
     phone = role_cells(values, channel="telephone", co=False)
     assert [phone[n][0] for n in (19, 33, 51)] == ["3", "6", "3"]
     assert phone[31][0] == "" and phone[31][1]
-    for channel in ("", "in_person"):
+    for channel in ("", "in_person", "online"):
         unknown = role_cells(values, channel=channel, co=False)
         assert all(not unknown[n][0] and unknown[n][1] for n in (19, 33, 51))
 

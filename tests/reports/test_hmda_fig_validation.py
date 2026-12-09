@@ -92,6 +92,17 @@ def test_bad_layout_does_not_claim_edits_ran():
     assert result["findings"][0]["edit"] == "layout"
 
 
+def test_transmittal_postal_codes_and_unquoted_pipe_parsing():
+    ts, lar = fixture()
+    ts[1] = 'Example "Quoted" Name'
+    for code in ("IA", "FM", "MH", "PW"):
+        ts[9] = code
+        result = validate_fig("\r\n".join(("|".join(ts), "|".join(lar))) + "\r\n", load_guide(REFERENCE, 2027))
+        assert not [finding for finding in result["findings"] if finding["edit"] in {"V604", "layout"}]
+    ts[9] = "ZZ"
+    assert any(finding["edit"] == "V604" and finding["fields"] == [10] for finding in validate(ts, lar)["findings"])
+
+
 def test_ordinary_ages_scores_and_amount_are_not_enum_or_exemption_codes():
     ts, lar = fixture()
     for pos, value in {10: "1111", 55: "38", 56: "41", 62: "740", 63: "690", 64: "1", 66: "2"}.items():

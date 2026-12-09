@@ -32,6 +32,7 @@ from los.reports import hmda_fig_property_values, hmda_fig_rows, hmda_fig_term_v
 from los.reports.hmda_fig_format import render_guide
 from los.reports.hmda_fig_layout import Guide, load_guide
 from los.reports.hmda_fig_monitoring import WITHHELD as WITHHELD
+from los.reports.hmda_fig_validation import validate_fig
 from los.rules import determinations
 from los.rules.ar03_reg_z_coverage import COVERED, EXEMPT_NOT_NATURAL_PERSON, EXEMPT_PURPOSE
 from los.rules.base import INDETERMINATE
@@ -547,14 +548,28 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
             rows.append(row)
     guide = load_guide(rt.reference_dir, year)
     content, gaps = _render(rt, guide, rows, withheld=not allowed)
+    # The configured transmittal LEI is not independent filing registration evidence.
+    # The Farm Credit demonstration has no independently established exemption election.
+    validation = (
+        validate_fig(content, guide, reference_dir=rt.reference_dir)
+        if guide
+        else {"ran": [], "findings": [], "not_run": []}
+    )
+    pending = bool(validation["not_run"])
+    rejected = bool(gaps or validation["findings"])
+    is_draft = bool(draft or open_quarters or not allowed or not guide or pending or rejected)
+    review = (
+        "unsupported_year" if not guide else "edits_pending" if pending else "checks_failed" if rejected else "checked"
+    )
     return {
         "year": year,
-        "draft": True,
+        "draft": is_draft,
         "locked": not open_quarters,
         "redacted": not allowed,
         "guide": {"year": guide.year, "version": guide.version, "url": guide.url} if guide else None,
-        "filing_review": "edits_pending" if guide else "unsupported_year",
-        "file_name": f"hmda-lar-{year}-DRAFT.txt",
+        "filing_review": review,
+        "validation": validation,
+        "file_name": f"hmda-lar-{year}{'-DRAFT' if is_draft else ''}.txt",
         "content": content,
         "line_count": len(rows) + 1 if guide else 0,
         "gaps": gaps,

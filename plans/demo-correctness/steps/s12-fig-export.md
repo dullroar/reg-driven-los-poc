@@ -45,6 +45,10 @@ An independent parser verifies the text file against the guide. A complete synth
 
 Record the gate, result and date. If work stops, record the remaining work below.
 
+- Use the published 2026 or 2027 v1.0 edit index for the year of the action. The local review names each check it runs and each published syntactical or validity edit it does not run. A missing fact, an invalid value, withheld data or an unrun edit keeps the output in draft. No live filing or platform certification is part of this step.
+- The distinct fictional credit union establishes its simulated closed-end origination and insurance evidence before it elects the paired cost exemption. This example does not establish an exemption for the demonstration Farm Credit institution. The independent positional tests do not depend on the product formatter.
+- The remaining application data gaps from the layout step are fields 73 through 77 (t10-hmda-cost-fields), field 80 (t11-dti) and field 95 (b03-organization), when the field applies. The independent local check and the quarter lock do not supply this data.
+
 ## Resume notes
 
 - Read the [filing source audit](../records/hmda-filing-source-audit.md). The lawful exemption fixture needs separate evidence of institution eligibility. A valid code alone is not evidence.

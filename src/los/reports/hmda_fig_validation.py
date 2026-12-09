@@ -48,8 +48,8 @@ _IMPLEMENTED = {
 }
 _STATES = set(
     (
-        "AL AK AS AZ AR CA CO CT DE DC FL GA GU HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ "
-        "NM NY NC ND MP OH OK OR PA PR RI SC SD TN TX UT VT VI VA WA WV WI WY"
+        "AL AK AS AZ AR CA CO CT DE DC FL FM GA GU HI ID IL IN IA KS KY LA ME MD MA MH MI MN MS MO MP MT NE NV NH NJ "
+        "NM NY NC ND OH OK OR PA PR PW RI SC SD TN TX UT VT VI VA WA WV WI WY"
     ).split()
 )
 
@@ -90,16 +90,16 @@ def validate_fig(
     def fail(edit: str, line: int, fields: list[int], reason: str) -> None:
         findings.append({"edit": edit, "line": line, "fields": fields, "reason": reason})
 
-    lines = text.splitlines()
-    rows = [line.split("|") for line in lines]
+    lines = text.removesuffix("\n").split("\n") if text else []
+    rows = [line.removesuffix("\r").split("|") for line in lines]
     if not rows:
         fail("layout", 1, [], "The transmittal row is missing.")
     for line, row in enumerate(rows, 1):
         expected = 15 if line == 1 else 110
         if len(row) != expected:
             fail("layout", line, [], f"Expected {expected} fields; found {len(row)}.")
-        if any('"' in value or "\r" in value for value in row):
-            fail("layout", line, [], "Quoted or control characters are not accepted.")
+        if any("\r" in value or "\0" in value for value in row):
+            fail("layout", line, [], "A field contains an embedded return or null character.")
     if not rows or any(len(row) != (15 if i == 1 else 110) for i, row in enumerate(rows, 1)):
         return {
             "ran": [],
@@ -158,7 +158,7 @@ def validate_fig(
         [6],
         "Use the telephone format 999-999-9999.",
     )
-    check(ts[9] in _STATES, "V604", 1, [10], "Use a valid two-letter state or territory code.")
+    check(ts[9] in _STATES, "V604", 1, [10], "Use a supported two-letter postal abbreviation.")
     check(bool(re.fullmatch(r"[0-9]{5}(?:-[0-9]{4})?", ts[10])), "V605", 1, [11], "Use a five-digit or ZIP+4 code.")
     check(count_valid and normalized_count != "0", "V606", 1, [13], "The entry count must be a positive integer.")
     check(bool(re.fullmatch(r"[0-9]{2}-[0-9]{7}", ts[13])), "V607", 1, [14], "Use the tax ID format 99-9999999.")

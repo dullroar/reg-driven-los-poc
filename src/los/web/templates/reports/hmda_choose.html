@@ -29,10 +29,33 @@
 <h3>Register data file for {{ year.year }}</h3>
 {% if year.made %}
 {% if year.guide %}
-<p><a href="/reports/hmda/file/{{ year.year }}{% if year.draft %}?draft=true{% endif %}">Download the register data file</a> as a draft. {% if year.draft %}One quarter or more is open.{% else %}All four quarters are locked.{% endif %} The name of the draft has the word DRAFT.</p>
+<p><a href="/reports/hmda/file/{{ year.year }}{% if year.draft %}?draft=true{% endif %}">Download the register data file</a>{% if year.is_draft %} as a draft{% endif %}. {% if year.draft %}One quarter or more is open.{% else %}All four quarters are locked.{% endif %}{% if year.is_draft %} The name of the draft has the word DRAFT.{% endif %}</p>
 {% endif %}
 {% if year.redacted %}<p>Monitoring information is withheld for your role.</p>{% endif %}
-{% if year.guide %}<p><a href="{{ year.guide.url }}">{{ year.guide.year }} Filing Instructions Guide (version {{ year.guide.version }})</a>. The data file needs a filing edit review before submission.</p>{% else %}<p>No supported filing guide is available for this year. This data file is not ready for submission.</p>{% endif %}
+{% if year.guide %}
+<p><a href="{{ year.guide.url }}">{{ year.guide.year }} Filing Instructions Guide (version {{ year.guide.version }})</a>. {% if year.is_draft %}The data file is not ready for submission.{% else %}The listed local checks passed. They do not validate a platform submission.{% endif %}</p>
+<details>
+  <summary>Show local filing checks ({{ year.validation.ran | length }} checked, {{ year.validation.not_run | length }} not run)</summary>
+  <p>The local review does not run quality or macro quality edits or contact the filing platform.</p>
+  {% if year.validation.ran %}<p>Checks run. {{ year.validation.ran | join(", ") }}.</p>{% endif %}
+  {% if year.validation.findings %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Check</th><th>Line</th><th>Field numbers</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for issue in year.validation.findings %}
+    <tr><td>{{ issue.edit }}</td><td>{{ issue.line or "Whole data file" }}</td><td>{{ issue.fields | join(", ") or "None" }}</td><td>{{ issue.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if year.validation.not_run_groups %}
+  <p>Checks not run.</p>
+  <ul>{% for reason, edits in year.validation.not_run_groups.items() %}<li>{{ reason }} {{ edits | join(", ") }}.</li>{% endfor %}</ul>
+  {% endif %}
+</details>
+{% else %}<p>No supported filing guide is available for this year. This data file is not ready for submission.</p>{% endif %}
 {% if year.gaps %}
 <p><strong>The data file has gaps. A data file with gaps cannot be filed.</strong> The field of a gap is empty.</p>
 <details>

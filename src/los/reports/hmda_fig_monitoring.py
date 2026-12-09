@@ -7,7 +7,9 @@ Cell = tuple[str, str]
 BLANK: Cell = ("", "")
 WITHHELD = "Your role does not read the monitoring information."
 PARTY_ORDER = "The stored register row does not identify which party belongs in this reporting role."
-REMOTE_CHANNELS = frozenset({"mail", "internet", "online", "telephone"})
+# Appendix B treats electronic applications with video as in-person. The catalog's
+# online channel does not distinguish them from electronic applications without video.
+REMOTE_CHANNELS = frozenset({"mail", "telephone"})
 ETHNICITY = {
     "hispanic_or_latino": "1",
     "mexican": "11",
