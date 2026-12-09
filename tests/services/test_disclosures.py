@@ -240,3 +240,93 @@ def test_a_valuation_copy_records_the_event_that_dl14_waits_for(app_rt):
     assert event.payload["valuation_id"] == "VAL1"
     with pytest.raises(FactError):
         disclosures.deliver_valuation_copy(app_rt, APP, "other", by=USER, method=METHOD)
+
+
+def test_valuation_evidence_records_versions_and_requires_affirmative_evidence(app_rt):
+    from los.workflow.events import record_event
+
+    put(app_rt, "application_party", "AP1", "role", "applicant")
+    key(app_rt, "valuation", "VAL1", collateral_id="COL1")
+    first = record_event(app_rt, APP, "EV-08", by=USER, occurred_at=at(2027, 3, 10), payload={"valuation_id": "VAL1"})
+    second = record_event(app_rt, APP, "EV-08", by=USER, occurred_at=at(2027, 3, 17), payload={"valuation_id": "VAL1"})
+    waiver = disclosures.record_appraisal_waiver(
+        app_rt,
+        APP,
+        by=USER,
+        applicant_party_id="P1",
+        waived_at=at(2027, 3, 18),
+        form="oral",
+        evidence="Call note",
+        affirmative=True,
+    )
+    assert waiver.occurred_at == at(2027, 3, 18)
+    assert waiver.payload == {"applicant_party_id": "P1", "form": "oral", "evidence": "Call note", "affirmative": True}
+    original = disclosures.record_valuation_copy(
+        app_rt,
+        APP,
+        by=USER,
+        valuation_id="VAL1",
+        version_event_id=first.event_id,
+        recipient_party_id="P1",
+        method="us_mail",
+        delivered_at=at(2027, 3, 12),
+    )
+    assert original.payload["received_at"] is None
+    revised = disclosures.record_valuation_copy(
+        app_rt,
+        APP,
+        by=USER,
+        valuation_id="VAL1",
+        version_event_id=second.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+        delivered_at=at(2027, 3, 19),
+        received_at=at(2027, 3, 19),
+        receipt_evidence="Signed receipt",
+        prior_version_event_id=first.event_id,
+        revision_description="Corrected spelling",
+        no_value_calculation_method_impact=True,
+    )
+    assert revised.payload["prior_version_event_id"] == first.event_id
+    assert revised.payload["receipt_evidence"] == "Signed receipt"
+    for changes in (
+        {"version_event_id": 9999},
+        {"method": "oral"},
+        {"delivered_at": at(2027, 3, 16)},
+        {"recipient_party_id": "P3"},
+        {"received_at": at(2027, 3, 19)},
+        {"prior_version_event_id": first.event_id},
+    ):
+        args = dict(
+            by=USER,
+            valuation_id="VAL1",
+            version_event_id=second.event_id,
+            recipient_party_id="P1",
+            method="us_mail",
+            delivered_at=at(2027, 3, 19),
+        )
+        args.update(changes)
+        with pytest.raises(FactError):
+            disclosures.record_valuation_copy(app_rt, APP, **args)
+    with pytest.raises(FactError):
+        disclosures.record_appraisal_waiver(
+            app_rt,
+            APP,
+            by=USER,
+            applicant_party_id="P1",
+            waived_at=at(2027, 3, 18),
+            form="oral",
+            evidence="Call note",
+            affirmative=False,
+        )
+    with pytest.raises(FactError):
+        disclosures.record_appraisal_waiver(
+            app_rt,
+            APP,
+            by=USER,
+            applicant_party_id="P1",
+            waived_at=at(2027, 3, 18),
+            form="oral",
+            evidence=" ",
+            affirmative=True,
+        )

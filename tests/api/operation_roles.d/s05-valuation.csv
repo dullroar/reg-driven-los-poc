@@ -1,0 +1,3 @@
+method,operation,roles
+POST,valuations.record_waiver,loan_officer customer_service_rep compliance
+POST,valuations.record_copy,loan_officer customer_service_rep compliance
