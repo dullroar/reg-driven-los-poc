@@ -74,8 +74,11 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
 @deadline("DL-14")
 @implements("DL-14")
 def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """The copy is due promptly on completion: the completion date. No consummation date is known here."""
-    return Computed(event_day(trigger), "appraisal copy due promptly")
+    """Apply the institutional prompt-copy target effective on completion."""
+    completed = event_day(trigger)
+    found = rt.params.get("valuation_copy_prompt_days", completed)
+    days = int(found[0]) if found is not None else 0
+    return Computed(add_days(completed, days, CD, rt.calendars), "institution prompt-copy target, not a legal deadline")
 
 
 @deadline("DL-14 waiting")

@@ -9,7 +9,7 @@ DL-11,Statement of reasons on request,statement_of_reasons_requested,,,function,
 DL-12,Regime C: notify of action,EV-10,EV-11,AR-06=regime_c,days_after,regime_c_notice_days,CD,M,§ 1002.9(a)(3)(ii),061
 DL-13,Notice of right to receive appraisal copies (application),EV-01,appraisal_notice_sent,AR-07.appraisal_copies_required=true,days_after,3,REG-B,M,§ 1002.14(a)(2),064
 DL-13,Notice of right to receive appraisal copies (first lien found),EV-15,appraisal_notice_sent,AR-07.appraisal_copies_required=true,days_after,3,REG-B,M,§ 1002.14(a)(2),064
-DL-14,Copy of each appraisal and written valuation,EV-08,appraisal_copy_delivered,AR-07.appraisal_copies_required=true,function,,,M,§ 1002.14(a)(1),065
+DL-14,Copy of each appraisal and written valuation,EV-08,appraisal_copy_delivered,AR-07.appraisal_copies_required=true,function,,,O,§ 1002.14(a)(1),065
 DL-14 waiting,Consummation not before 3 business days after the appraisal copy,appraisal_copy_delivered,,AR-07.appraisal_copies_required=true,not_before,,REG-B,M,§ 1002.14(a)(1),065
 DL-14a,Waiver of the DL-14 timing,appraisal_copy_waiver,,AR-07.appraisal_copies_required=true,condition,,,M,§ 1002.14(a)(1),065
 DL-14b,Copies when the loan will not close,will_not_consummate,,AR-07.appraisal_copies_required=true,days_after,30,CD,M,§ 1002.14(a)(1),065

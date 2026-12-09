@@ -5887,6 +5887,7 @@
                 "applicant_party_id": "example-id",
                 "evidence": "Example text",
                 "form": "example_code",
+                "version_event_id": 12,
                 "waived_at": "2027-03-01T09:30:00-06:00"
               },
               "schema": {
@@ -5907,6 +5908,10 @@
                   "form": {
                     "description": "A code of a code set, as text.",
                     "type": "string"
+                  },
+                  "version_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
                   },
                   "waived_at": {
                     "description": "An ISO time with an offset.",

@@ -194,7 +194,7 @@ def test_dl13_needs_the_appraisal_copy_rule(app_rt):
 @pytest.mark.spec("DL-14")
 def test_dl14_due_on_completion_and_waiting_row(app_rt):
     record(app_rt, "EV-08", at(2027, 3, 1))
-    assert rows(app_rt, "DL-14")[0].due_at == date(2027, 3, 1)
+    assert rows(app_rt, "DL-14", "O")[0].due_at == date(2027, 3, 1)
     record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
     (waiting,) = rows(app_rt, "DL-14 waiting")
     assert waiting.due_at == date(2027, 3, 4)
@@ -307,7 +307,7 @@ def test_appraisal_delivery_only_meets_its_own_copy_deadline(app_rt):
     second = record(app_rt, "EV-08", at(2027, 3, 2), valuation_id="VAL2")
     delivered = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), valuation_id="VAL2")
     for rule_id in ("DL-14", "DL-16"):
-        first_row, second_row = rows(app_rt, rule_id)
+        first_row, second_row = rows(app_rt, rule_id, "O" if rule_id == "DL-14" else "M")
         assert first_row.status == "open"
         assert second_row.trigger_event_id == second.event_id
         assert second_row.satisfied_by_event_id == delivered.event_id
@@ -408,3 +408,23 @@ def test_dl15_no_row_before_the_first_ar05_determination(app_rt):
     determine(app_rt, "AR-05", "hpml")
     record(app_rt, "EV-05", at(2027, 3, 2))
     assert rows(app_rt, "DL-15")[0].due_at == date(2027, 3, 4)
+
+
+@pytest.mark.spec("DL-14")
+def test_valuation_prompt_policy_uses_completion_date_and_keeps_late_evidence(app_rt):
+    change = app_rt.params.propose_change(
+        "valuation_copy_prompt_days", "2", date(2027, 3, 2), "user-a", source="Policy decision"
+    )
+    app_rt.params.approve_change(change, "user-b")
+    record(app_rt, "EV-08", at(2027, 3, 1), valuation_id="VAL1")
+    record(app_rt, "EV-08", at(2027, 3, 2), valuation_id="VAL2")
+    first, second = rows(app_rt, "DL-14", "O")
+    assert first.due_at == date(2027, 3, 1)
+    assert second.due_at == date(2027, 3, 4)
+    mark_missed(app_rt, date(2027, 3, 5))
+    sent = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), valuation_id="VAL2")
+    second = rows(app_rt, "DL-14", "O")[1]
+    assert second.status == "missed"
+    assert second.satisfied_by_event_id == sent.event_id
+    assert "not a legal deadline" in second.note
+    assert rows(app_rt, "DL-14") == []

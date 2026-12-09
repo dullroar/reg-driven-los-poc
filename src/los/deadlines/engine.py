@@ -428,7 +428,7 @@ def _sync_one(
     cutoff_missed = (
         result is not None and result.cutoff is not None and (stop is None or event_day(stop) >= result.cutoff)
     )
-    dated = rule.spec_id in DATED_NOTICES or rule.spec_id in ALL_COPIES_RULES
+    dated = rule.spec_id in DATED_NOTICES or rule.spec_id in (*ALL_COPIES_RULES, "DL-14")
     late = dated and stop is not None and due is not None and event_day(stop) > due
     # Consummation before the date of a waiting row. G-05 refuses it, so this shows an act that went around the gate.
     early = rule.method == NOT_BEFORE and stop is not None and due is not None and event_day(stop) < due
@@ -449,7 +449,7 @@ def _sync_one(
         if (
             status in ("open", "not_applicable")
             or (can_invalidate and status == "met")
-            or (status == "missed" and rule.spec_id in DATED_NOTICES and satisfied is not None and holds)
+            or (status == "missed" and rule.spec_id in (*DATED_NOTICES, "DL-14") and satisfied is not None and holds)
         ):
             if not holds or withdrawn or (refresh and result is None):
                 new = "not_applicable"
