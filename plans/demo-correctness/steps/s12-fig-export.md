@@ -47,4 +47,4 @@ Record the gate, result and date. If work stops, record the remaining work below
 
 ## Resume notes
 
-(none)
+- Read the [filing source audit](../records/hmda-filing-source-audit.md). The lawful exemption fixture needs separate evidence of institution eligibility. A valid code alone is not evidence.

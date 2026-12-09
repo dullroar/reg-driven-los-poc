@@ -61,4 +61,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read the [primary source check for guarantees and HVCRE](../records/b01-source-audit.md). Correct the abbreviated readings on borrower signatures, attribution and reclassification before setting the acceptance cases.

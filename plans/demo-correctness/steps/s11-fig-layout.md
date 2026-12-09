@@ -53,4 +53,4 @@ Record the gate, result and date. If work stops, record the remaining work below
 
 ## Resume notes
 
-(none)
+- Read the [filing source audit](../records/hmda-filing-source-audit.md). Check the exact reporting-year edits and keep parser claims separate from the official guide.
