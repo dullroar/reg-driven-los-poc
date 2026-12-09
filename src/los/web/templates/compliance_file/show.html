@@ -85,7 +85,7 @@
       <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
       <td>{{ d.rationale | or_not_recorded }}</td>
       <td>{{ d.citations | join("; ") if d.citations else "Not recorded" }}</td>
-      <td>{{ d.evaluated_at | date }}</td>
+      <td>{{ d.evaluated_at | datetime }}</td>
       <td><a href="/lineage/{{ d.determination_id }}">Lineage</a></td>
     </tr>
     {% endfor %}
@@ -104,7 +104,7 @@
       <td>{{ o.reason }}</td>
       <td>{{ o.requested_by.display_name if o.requested_by else "Not recorded" }}</td>
       <td>{{ o.approved_by.display_name if o.approved_by else "Waits for approval" }}</td>
-      <td>{{ o.approved_at | date }}</td>
+      <td>{{ o.approved_at | datetime }}</td>
     </tr>
     {% endfor %}
   </table>
@@ -180,7 +180,7 @@
     <tr><th>Duties</th><th>Why</th><th>Approved by</th><th>Date</th></tr>
     {% for c in found.decision.compensating_controls %}
     <tr><td>{{ pairs.get(c.duty_pair, c.duty_pair) }}</td><td>{{ c.reason }}</td>
-      <td>{{ c.approved_by.display_name if c.approved_by else "Not recorded" }}</td><td>{{ c.approved_at | date }}</td></tr>
+      <td>{{ c.approved_by.display_name if c.approved_by else "Not recorded" }}</td><td>{{ c.approved_at | datetime }}</td></tr>
     {% endfor %}
   </table>
   {% else %}<p>No compensating control is on record.</p>{% endif %}

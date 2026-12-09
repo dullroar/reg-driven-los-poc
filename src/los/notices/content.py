@@ -665,7 +665,7 @@ def committee_notice_data(rt: Runtime, event: Event) -> dict[str, Any]:
     return {
         "creditor_name": _param(rt, "institution_name"),
         "decision": "Denial upheld" if upheld else "Denial reversed",
-        "decided_on": event.occurred_at.date().isoformat(),
+        "decided_on": event.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat(),
         "reasons": reasons,
     }
 

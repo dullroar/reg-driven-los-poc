@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from los.operations.local_time import local_instant
 from los.web.deps import UserDep, error_context, operate, redirect, render
 from los.web.forms import (
     SOURCE_CHOICES,
@@ -298,6 +299,16 @@ async def save(request: Request, entity: str, entity_id: str, _user: UserDep):
     description, facts = _load(request, entity, entity_id)
     form = await request.form()
     values = form_values(form)
+    current = facts.get("facts", facts)
+    for attribute in description.get("attributes", []):
+        key = attribute["attribute"]
+        if attribute.get("type") != "Timestamp" or key not in values:
+            continue
+        prior = current.get(key) or {}
+        old_value = prior.get("value") if isinstance(prior, dict) else None
+        new_instant, old_instant = local_instant(values[key]), local_instant(old_value)
+        if new_instant is not None and old_instant is not None and new_instant.isoformat() == old_instant.isoformat():
+            values[key] = old_value
     posted = {
         key: str(form.get(key) or "").strip()
         for key in ("source", "as_of_date", "verification_status", "supporting_document_id", "change_reason")

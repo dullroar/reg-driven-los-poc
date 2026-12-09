@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 
+from los.operations.local_time import local_date
 from los.web.deps import UserDep, error_context, money, operate, rate, redirect, render, yes_no
 from los.web.routes.applications import words
 from los.web.routes.compliance import _data, _posted, _worded
@@ -113,7 +114,7 @@ RETENTION_WORDS = {
 def _period(request: Request, start: str, end: str) -> dict[str, str]:
     """The period of a report. The default is the year of the clock date up to the clock date."""
     about = operate(request, "system.about")
-    today = about.data["now"][:10] if about.ok else ""
+    today = (local_date(about.data["now"]) or "") if about.ok else ""
     return {"period_start": start or (today[:4] + "-01-01" if today else ""), "period_end": end or today}
 
 

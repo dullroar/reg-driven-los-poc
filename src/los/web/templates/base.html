@@ -17,7 +17,7 @@
     </ul>
   </nav>
   <div class="who">
-    {% if about.now %}<span class="date">{% if about.clock_is_fixed %}demonstration date{% else %}date{% endif %}: {{ about.now[:10] }}</span>{% endif %}
+    {% if about.now %}<span class="date">{% if about.clock_is_fixed %}demonstration date{% else %}date{% endif %}: {{ about.now | datetime }}</span>{% endif %}
     {% if user %}
       {% set who = user.display_name ~ " (" ~ user.role_labels | join(", ") ~ ")" %}
       <span class="user" title="{{ who }}">{{ who }}</span>

@@ -28,6 +28,7 @@ from jinja2 import pass_context
 from markupsafe import Markup
 
 from los.operations import Outcome, call_operation, open_session
+from los.operations.local_time import local_date, local_display
 from los.operations.registry import _outside_appraiser_reads
 from los.web.forms import CLASS_NAMES, input_kind, plain_message
 
@@ -303,13 +304,13 @@ def rate(_context, value: Any) -> str:
 
 @pass_context
 def date(_context, value: Any) -> str:
-    return NOT_RECORDED if _absent(value) else str(value)[:10]
+    return NOT_RECORDED if _absent(value) else local_date(value) or "Time zone or date not recorded"
 
 
 @pass_context
 def date_time(_context, value: Any) -> str:
-    """The date, hour and minute, as the value gives them. A value with no time gives the date."""
-    return NOT_RECORDED if _absent(value) else str(value)[:16].replace("T", " ")
+    """Show an instant in the institution zone, or a date without conversion."""
+    return NOT_RECORDED if _absent(value) else local_display(value) or "Time zone or date not recorded"
 
 
 @pass_context

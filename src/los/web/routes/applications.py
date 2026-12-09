@@ -14,6 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from los.operations.local_time import local_display
 from los.web import routes as route_package
 from los.web.deps import TEMPLATES, UserDep, error_context, operate, redirect, render
 from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields, opens, split_fields
@@ -123,7 +124,7 @@ def plain(text: Any, known: dict[str, str] | None = None) -> str:
     out = _ID.sub("(a record)", out)
     out = _DOTTED.sub(r"\1 \2", out)
     out = _CODE.sub(lambda m: m.group(0).replace("_", " "), out)
-    out = _TIME.sub(r"\1 \2", out)
+    out = _TIME.sub(lambda match: local_display(match.group(0)) or "Time zone or date not recorded", out)
     out = _AMOUNT.sub(lambda m: f"{Decimal(m.group(0)):,.2f}", out)
     for pattern, word in _TERMS:
         out = pattern.sub(word, out)
