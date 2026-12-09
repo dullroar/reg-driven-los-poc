@@ -205,6 +205,7 @@ def desk_item(call: Call) -> dict:
         "form": "Code",
         "evidence": "Text",
         "affirmative": "Bool",
+        "version_event_id": "Int?",
     },
 )
 def record_waiver(call: Call) -> dict:

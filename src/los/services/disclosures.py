@@ -281,18 +281,29 @@ def record_appraisal_waiver(
     form: str,
     evidence: str,
     affirmative: bool,
+    version_event_id: int | None = None,
 ) -> Event:
     """Record an affirmative oral or written election and its evidence; do not decide its legal effect."""
     _applicant(rt, application_id, applicant_party_id)
     if affirmative is not True or form not in ("oral", "written") or not evidence.strip():
         raise FactError("Select oral or written and describe the affirmative waiver evidence.")
+    if version_event_id is not None and not any(
+        event.event_id == version_event_id for event in events_of(rt, application_id, "EV-08")
+    ):
+        raise FactError("Select a completed valuation version on this application.")
     return record_event(
         rt,
         application_id,
         "appraisal_copy_waiver",
         by=by,
         occurred_at=waived_at,
-        payload={"applicant_party_id": applicant_party_id, "form": form, "evidence": evidence, "affirmative": True},
+        payload={
+            "applicant_party_id": applicant_party_id,
+            "form": form,
+            "evidence": evidence,
+            "affirmative": True,
+            "version_event_id": version_event_id,
+        },
     )
 
 

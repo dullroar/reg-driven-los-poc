@@ -24,12 +24,13 @@ from typing import Any
 
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
 from los.deadlines.conditions import condition_state
-from los.deadlines.engine import _rules, applies, deadlines_of, earliest_consummation_date
+from los.deadlines.engine import _rules, applies, deadlines_of
 from los.errors import ControlError, WorkflowError
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.gates import Blocker, GateResult, condition_blocker, determination_blockers, gate, result_of
+from los.workflow.gates.valuation_copy import valuation_copy_status
 from los.workflow.states import status_of
 from los.workflow.terms import reconcile
 
@@ -312,7 +313,18 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             blockers.append(
                 Blocker(f"{rule.spec_id}_NOT_MET", f"The event for {rule.spec_id} is not on file.", rule.spec_id)
             )
-    earliest = earliest_consummation_date(rt, application_id)
+    earliest = max(
+        (
+            d.due_at
+            for d in deadlines_of(rt, application_id)
+            if d.deadline_rule_id != "DL-14 waiting"
+            and d.status in ("open", "met")
+            and d.cls == "M"
+            and d.due_at is not None
+            and any(r.spec_id == d.deadline_rule_id and r.method == "not_before" for r in _rules(rt))
+        ),
+        default=None,
+    )
     if earliest is not None and consummation_date < earliest:
         blockers.append(
             Blocker(
@@ -321,7 +333,14 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
                 "DL-R2",
             )
         )
+    reg_b_rule = next((r for r in _rules(rt) if r.spec_id == "DL-14"), None)
+    if reg_b_rule and applies(rt, application_id, reg_b_rule):
+        valid, reason = valuation_copy_status(rt, application_id, consummation_date)
+        if not valid:
+            blockers.append(Blocker("DL-14_NOT_MET", reason, "DL-14"))
     for rule_id in CONDITION_RULES:
+        if rule_id == "DL-14":
+            continue
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
