@@ -49,6 +49,10 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-09: The seven rows use the same final-action policy as s08. A canceled future duty leaves the active work list and does not count as a present breach. A prior met or missed row stays on file. Proof of a loan, an advance or a possible binding commitment keeps the duty under review instead of assuming no extension from the application state.
+- After a reversal, prior evidence remains on file but cannot meet a fresh occurrence without a supported match. A fresh documented act can meet the current duty. The [prior flood evidence issue](../../../docs/spec/issues/a03-prior-flood-proof.md) records what the existing records do not prove. The [federal statute](https://www.govinfo.gov/content/pkg/USCODE-2024-title42/html/USCODE-2024-title42-chap50-subchapIII-sec4104b.htm) and [interagency Q&A](https://www.govinfo.gov/content/pkg/FR-2022-05-31/html/2022-10414.htm) limit reuse of a prior flood determination. A recent date alone is not proof.
+- The exact focused gate selected and passed 72 tests. They cover all seven rows after denial, withdrawal and reversal, a preserved lending-limit duty, retained evidence, and the work list and dashboard. All 30 system cases passed. The driver records the full gate separately.
+
 ## Resume notes
 
 (none)
