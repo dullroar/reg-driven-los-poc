@@ -65,13 +65,15 @@ With `los serve` or `los demo`, the Swagger page at <http://127.0.0.1:8000/api/d
 ## Tests and checks
 
 ```bash
-python3 scripts/dev.py check       # lint and all tests (needs uv)
+python3 scripts/dev.py check       # lint and all tests in parallel (needs uv)
 python3 scripts/dev.py test tests/rules   # the tests of one folder
 python3 scripts/check_context.py   # the repository controls
 python3 scripts/trace.py coverage  # which specification IDs have code and tests
 python3 scripts/spec_sync.py check # the specification is equal to its last copy to or from the gist
 python3 test-cases/run.py          # the system test: whole loan files through the API (see test-cases/README.md)
 ```
+
+`check` selects the number of test processes automatically. Set `LOS_TEST_PROCESSES` to a number to choose the count, or to `1` to run in one process. `test` uses the arguments that you give it.
 
 ## Map of the repository
 
