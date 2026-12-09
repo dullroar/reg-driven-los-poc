@@ -19,6 +19,7 @@ from datetime import date, timedelta
 
 from los.calendars import add_days
 from los.db.connection import transaction
+from los.deadlines.ended_duties import closing_duty_ended, lifecycle
 from los.deadlines.engine import (
     Computed,
     DeadlineRule,
@@ -227,6 +228,8 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     if rule_id in ("DL-30", "DL-30 score"):
         state, _ = score_condition(rt, application_id, rule_id)
         return OPEN if state == NOT_DETERMINED else state
+    if closing_duty_ended(rt, application_id, rule_id):
+        return NOT_APPLICABLE
     live = [r for r in _rows_of(rt, rule_id) if _holds(rt, application_id, r)]
     if not live:
         return NOT_APPLICABLE
@@ -288,6 +291,11 @@ def condition_status(rt: Runtime, application_id: str, rule_id: str) -> Conditio
     state = condition_state(rt, application_id, rule_id)
     fixed = FIXED_REASONS.get(rule_id)
     if state == NOT_APPLICABLE:
+        if closing_duty_ended(rt, application_id, rule_id):
+            return ConditionStatus(
+                NOT_APPLICABLE,
+                f"{rule_id} does not apply: the application was {lifecycle(rt, application_id).terminal}.",
+            )
         if source:
             why = f"the determination {source} says that the duty does not apply"
         else:

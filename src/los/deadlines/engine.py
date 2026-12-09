@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from los.calendars import BD_G, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
+from los.deadlines.ended_duties import CLOSING_ONLY, Lifecycle, closing_duty_ended, lifecycle
 from los.errors import FactError
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
@@ -380,6 +381,7 @@ def sync(rt: Runtime, application_id: str) -> None:
 
     rules = _rules(rt)
     now = rt.clock.now().isoformat()
+    file_lifecycle = lifecycle(rt, application_id)
     with transaction(rt.conn):
         for rule in rules:
             if rule.spec_id in SCORE_RULES.values():
@@ -387,13 +389,13 @@ def sync(rt: Runtime, application_id: str) -> None:
             triggers = events_of(rt, application_id, rule.trigger)
             if rule.trigger != STATE_TRIGGER:
                 for trigger in triggers:
-                    _sync_one(rt, application_id, rule, trigger, now)
+                    _sync_one(rt, application_id, rule, trigger, now, file_lifecycle=file_lifecycle)
                 continue
             by_subject: dict[str, list[Event]] = {}
             for trigger in triggers:
                 by_subject.setdefault(_subject_of(application_id, trigger), []).append(trigger)
             for found in by_subject.values():
-                _sync_one(rt, application_id, rule, found[-1], now, first=found[0])
+                _sync_one(rt, application_id, rule, found[-1], now, first=found[0], file_lifecycle=file_lifecycle)
         _sync_score_duties(rt, application_id, rules, now)
 
 
@@ -521,6 +523,7 @@ def _sync_one(
     now: str,
     *,
     first: Event | None = None,
+    file_lifecycle: Lifecycle | None = None,
 ) -> None:
     """Bring one row up to date. `first` is the oldest trigger event of a state rule (see `sync`)."""
     holds = applies(rt, application_id, rule)
@@ -539,14 +542,14 @@ def _sync_one(
     start = first or trigger
     withdrawal = (
         next((e for e in events_of(rt, application_id, "EV-12") if event_order(e) > event_order(start)), None)
-        if rule.spec_id in WITHDRAWABLE
+        if rule.spec_id in WITHDRAWABLE and rule.spec_id not in CLOSING_ONLY
         else None
     )
     refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
     can_invalidate = rule.spec_id == "DL-04"
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None
-    withdrawn = (
+    withdrawn = closing_duty_ended(rt, application_id, rule.spec_id, state=file_lifecycle) or (
         withdrawal is not None
         and (stop is None or event_order(withdrawal) < event_order(stop))
         and (due is None or rule.method == NOT_BEFORE or event_day(withdrawal) <= due)
@@ -574,6 +577,8 @@ def _sync_one(
     satisfied = stop.event_id if stop and not cutoff_missed and not early and not withdrawn else None
     if existing is not None:
         status = existing["status"]
+        if rule.spec_id in CLOSING_ONLY and status in ("met", "missed"):
+            return  # The terminal act cannot erase an earlier completed or missed occurrence.
         new = status
         if (
             status in ("open", "not_applicable")
