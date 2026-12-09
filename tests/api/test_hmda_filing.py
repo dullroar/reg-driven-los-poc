@@ -44,4 +44,7 @@ def test_hmda_filing_build_lock_download_and_validation(api, catalog):
     assert all({"edit", "reason"} <= item.keys() for item in body["validation"]["not_run"])
     examiner = api.get(FILE, EXAMINER)
     assert examiner.status_code == 200 and examiner.json()["redacted"] and examiner.json()["draft"]
+    compliance_row = body["content"].splitlines()[1].split("|")
+    examiner_row = examiner.json()["content"].splitlines()[1].split("|")
+    assert compliance_row[50] == "2" and examiner_row[50] == ""
     assert api.get(FILE, OFFICER).status_code == 403
