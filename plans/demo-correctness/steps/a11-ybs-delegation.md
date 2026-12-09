@@ -51,4 +51,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Follow the scope that a02 writes after its [primary source check](../records/a02-source-audit.md). A consumer-purpose flag alone does not establish YBS reporting eligibility. Preserve the non-farm consumer demo result and test the distinction.

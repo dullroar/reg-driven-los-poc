@@ -68,4 +68,5 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read the [primary source check](../records/a02-source-audit.md). The FCA note does not support a blanket YBS exclusion based on Regulation Z purpose. Record the limits of the demo rule.
+- For the claims sweep, check 077, 152, 162, 165, 168 and 207 as catalog-only candidates. Decide their disposition from the full requirement, not a word match. Include 177 separately because D-1 names it.
