@@ -15,8 +15,9 @@ import los.rules  # noqa: F401 - the import registers the rule modules in RULES
 from los.errors import FactError
 from los.facts import Fact
 from los.rules import determinations
-from los.rules.ar16_flood import DESIGNATED_LOAN, latest_determination_id
+from los.rules.ar16_flood import latest_determination_id
 from los.rules.base import INDETERMINATE, RULES, Result, RuleContext, evaluate
+from los.rules.flood_escrow_projection import escrow_join, link_escrow
 from los.rules.sources import DatabaseSource
 from los.runtime import Runtime, on_startup
 from los.services.facts import application_of
@@ -32,7 +33,18 @@ FACT_CHANGED_EVENT = "EV-19"
 # A first optional fact has no version ID in an earlier result. When recorded, it can replace a
 # legacy collateral fallback or change the amount and building identity for all links of a request.
 _FLOOD_SCOPE_INPUTS = {
+    ("collateral", "association_paid_flood_policy"),
+    ("credit_request", "flood_escrow_payment_status"),
+    ("credit_request", "flood_escrow_transaction_date"),
+    ("credit_request", "home_equity_line"),
     ("credit_request", "outstanding_principal_balance"),
+    ("insurance_policy", "building_allocations"),
+    ("insurance_policy", "building_coverage"),
+    ("insurance_policy", "coverage_type"),
+    ("insurance_policy", "effective_date"),
+    ("insurance_policy", "expiry_date"),
+    ("insurance_policy", "flood_escrow_association_provider"),
+    ("insurance_policy", "flood_escrow_common_expense"),
     ("structure", "flood_detached_personal_use"),
     ("structure", "physical_building_id"),
     ("structure", "residential_units"),
@@ -216,54 +228,100 @@ def _sync_score_tasks_after_action(rt: Runtime, event: Event) -> None:
                 )
 
 
-@implements("AR-16", "164")
-def _record_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
-    """Write `escrow_required` on the latest flood determination of the collateral of the link.
+def _current_escrow_forms(rt: Runtime, collateral_id: str, forms: list[str]) -> set[str]:
+    """Current form IDs by explicit building, or one unambiguous legacy building."""
+    structures = _ids(rt, "SELECT id FROM structure WHERE collateral_id = ? ORDER BY id", collateral_id)
+    buildings = [s for s in structures if _value(rt, "structure", s, "structure_kind") != "other"]
+    by_scope: dict[object, list[tuple[str, object]]] = {}
+    for form in forms:
+        scope = _value(rt, "flood_determination", form, "structure_id")
+        day = _value(rt, "flood_determination", form, "determination_date")
+        by_scope.setdefault(scope, []).append((form, day))
+    latest = set()
+    for structure in buildings or ([None] if not structures else []):
+        candidates = by_scope.get(structure) or (by_scope.get(None, []) if len(buildings) == 1 else [])
+        if selected := latest_determination_id(candidates):
+            latest.add(selected)
+    return latest
 
-    All the links of the collateral count. One designated loan that needs escrow gives `true`. Else one
-    `indeterminate` result gives `Unknown`, never `false`. Else the value is `false`.
-    """
-    links = _ids(
-        rt,
-        "SELECT id FROM collateral_link WHERE collateral_id ="
-        " (SELECT collateral_id FROM collateral_link WHERE id = ?) ORDER BY id",
-        collateral_link_id,
+
+def _write_escrow_fact(rt: Runtime, form: str, attribute: str, value: object, by: str) -> None:
+    previous = rt.store.get("flood_determination", form, attribute)
+    if previous is not None and previous.value == value:
+        return
+    rt.store.set(
+        "flood_determination",
+        form,
+        attribute,
+        value,
+        source="system_derived",
+        verification_status="derived",
+        collected_by=by,
+        change_reason="The AR-16 result changed.",
     )
-    results = [found for link in links if (found := determinations.current(rt.conn, "AR-16", link))]
-    value: bool | str = False
-    if any(r.outcome == DESIGNATED_LOAN and r.details.get("escrow_required") is True for r in results):
-        value = True
-    elif any(r.outcome == INDETERMINATE for r in results):
-        value = UNKNOWN
-    forms = _ids(
-        rt,
-        "SELECT id FROM flood_determination WHERE collateral_id ="
-        " (SELECT collateral_id FROM collateral_link WHERE id = ?) ORDER BY id",
-        collateral_link_id,
-    )
-    on_file = {form: rt.store.get("flood_determination", form, "escrow_required") for form in forms}
-    dates = [(form, rt.store.get("flood_determination", form, "determination_date")) for form in forms]
-    latest = latest_determination_id([(form, fact.value if fact else None) for form, fact in dates])
-    for form, old in on_file.items():
-        # When the answer is open, no older form may keep a decided value.
-        if form != latest and not (value == UNKNOWN and old is not None):
+
+
+@implements("AR-16", "164")
+def refresh_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
+    """Project each current form from every related link's original scoped result."""
+    row = rt.conn.execute("SELECT collateral_id FROM collateral_link WHERE id = ?", (collateral_link_id,)).fetchone()
+    if row is None:
+        return
+    collateral_id = row["collateral_id"]
+    links = rt.conn.execute(
+        "SELECT id, credit_request_id FROM collateral_link WHERE collateral_id = ? ORDER BY id", (collateral_id,)
+    ).fetchall()
+    results = [
+        (item, link_escrow(item, link["credit_request_id"], collateral_id))
+        for link in links
+        if (item := determinations.current(rt.conn, "AR-16", link["id"])) is not None
+    ]
+    # A missing result for a link is different from a completed result of no duty.
+    missing_link = len(links) != len(results)
+    forms = _ids(rt, "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY id", collateral_id)
+    current_forms = _current_escrow_forms(rt, collateral_id, forms)
+    open_scope = missing_link or any(projection.required == UNKNOWN for _, projection in results)
+    for form in forms:
+        if form not in current_forms:
+            # Do not reuse an earlier decided fact when the current form is unresolved.
+            if open_scope and rt.store.get("flood_determination", form, "escrow_required") is not None:
+                _write_escrow_fact(rt, form, "escrow_required", UNKNOWN, by)
             continue
-        if old is not None and old.value == value:
-            continue
-        rt.store.set(
-            "flood_determination",
-            form,
-            "escrow_required",
-            value,
-            source="system_derived",
-            verification_status="derived",
-            collected_by=by,
-            change_reason="The AR-16 result changed.",
-        )
+        entries: dict[str, dict] = {}
+        states: list[bool | str] = [UNKNOWN] if missing_link else []
+        for item, projection in results:
+            scoped = [p for p in projection.policy_results if p.get("determination_id") == form]
+            if scoped:
+                for entry in scoped:
+                    entries[_dump(entry)] = entry
+                    reported = entry.get("escrow_required")
+                    states.append(reported if isinstance(reported, bool) else UNKNOWN)
+                continue
+            buildings = item.details.get("local_buildings") or ()
+            belongs = [building for building in buildings if building.get("determination_id") == form]
+            if belongs:
+                if all(building.get("status") in {"exempt", "not_in_sfha", "in_sfha_no_nfip"} for building in belongs):
+                    states.append(False)
+                else:
+                    states.append(projection.required)
+            elif projection.required == UNKNOWN:
+                states.append(UNKNOWN)
+            elif not buildings and len(current_forms) == 1:
+                states.append(projection.required)  # persisted one-building result before scoped projections
+        value = escrow_join(states or [UNKNOWN])
+        evidence = [entries[key] for key in sorted(entries)]
+        bases = {tuple(p.get("exception_bases", ())) or ("none",) for p in evidence}
+        uniform = next(iter(bases)) if len(bases) == 1 else ()
+        code = uniform[0] if len(uniform) == 1 and value != UNKNOWN else UNKNOWN
+        if not evidence and value is False:
+            code = "none"
+        _write_escrow_fact(rt, form, "escrow_required", value, by)
+        _write_escrow_fact(rt, form, "escrow_exception_basis", code, by)
+        _write_escrow_fact(rt, form, "escrow_exception_bases", evidence, by)
 
 
 # Rule ID -> the function that writes the derived facts of a new determination: (runtime, subject ID, user).
-_FACT_WRITERS = {"AR-16": _record_flood_escrow}
+_FACT_WRITERS = {"AR-16": refresh_flood_escrow}
 
 
 def run_rules(rt: Runtime, application_id: str, *, by: str = "system") -> list[Change]:
