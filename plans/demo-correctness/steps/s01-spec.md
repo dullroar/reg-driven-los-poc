@@ -1,6 +1,6 @@
 ---
 id: s01-spec
-status: pending
+status: done
 depends_on: [o00-setup]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-09T18:38:55Z"
+evidence: gate passed 2026-12-09 (driver-verified)
 ---
 
 # Correct the rule text and the claims the demo makes
