@@ -27,11 +27,8 @@ class InstitutionProof:
     no_merger_evidence_id: str
 
 
-# Only positions whose FIG field accepts a partial-exemption marker. The
-# companion free-text/supplementary slots remain blank when the marker is used.
-ELIGIBLE_POSITIONS = frozenset(
-    {13, 14, 16, 59, 62, 63, 64, 66, 68, *range(73, 90), 90, 92, 93, 94, 95, 96, 102, 108, 109, 110}
-)
+# The modeled election covers only the paired loan-cost fields.
+ELIGIBLE_POSITIONS = frozenset({73, 74})
 NUMERIC_POSITIONS = frozenset({62, 63, 64, 66, 68, 84, 85, 86, 87, 89, 90, 93, 94, 96, 102, 108, 109, 110})
 
 
@@ -88,11 +85,12 @@ def validate_elections(cells: dict[int, str], assessment: ExemptionAssessment) -
     """Reject unsupported markers and a split section 1003.4(a)(17) election."""
     errors = []
     for number, value in cells.items():
-        if value not in {"Exempt", "1111"}:
+        if value != "Exempt" and not (value == "1111" and number in NUMERIC_POSITIONS):
             continue
-        expected = "1111" if number in NUMERIC_POSITIONS else "Exempt"
-        if not assessment.eligible or number not in assessment.eligible_positions or value != expected:
-            errors.append(f"Field {number}: exemption is not supported for this position.")
+        if number not in ELIGIBLE_POSITIONS:
+            errors.append(f"Field {number}: this exemption election is not modeled.")
+        elif not assessment.eligible or number not in assessment.eligible_positions or value != "Exempt":
+            errors.append(f"Field {number}: exemption is not supported by the institution evidence.")
     if (cells.get(73) == "Exempt") != (cells.get(74) == "Exempt"):
         errors.append("Fields 73 and 74 must use the same exemption election.")
     return errors

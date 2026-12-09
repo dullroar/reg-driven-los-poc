@@ -27,11 +27,14 @@ def assess(value, year=2027, kind="closed_end"):
 
 def test_hmda_fig_exemption_paired_election():
     result = assess(proof())
-    assert result.eligible and {73, 74}.issubset(result.eligible_positions)
+    assert result.eligible and result.eligible_positions == {73, 74}
     assert not validate_elections({73: "Exempt", 74: "Exempt"}, result)
     assert validate_elections({73: "NA", 74: "Exempt"}, result)
     assert validate_elections({62: "Exempt", 68: "1111"}, result)
     assert validate_elections({73: "Exempt", 74: "Exempt"}, assess(None))
+    assert not validate_elections({12: "1111", 95: "1111"}, result)
+    assert "not modeled" in validate_elections({68: "1111"}, result)[0]
+    assert "not modeled" in validate_elections({75: "Exempt"}, result)[0]
 
 
 @pytest.mark.parametrize("count", [24, 500, -1, 1.5, True, None])
