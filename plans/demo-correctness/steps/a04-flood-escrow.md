@@ -52,4 +52,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read D-8 in the [primary source check](../records/a01-source-audit.md). An exception turns escrow off only for the coverage it excepts. Add a case with an excepted association policy and a required additional borrower policy. The loan still requires escrow for the latter unless another exception applies.

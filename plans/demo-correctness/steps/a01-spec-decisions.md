@@ -66,4 +66,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read the [primary source check](../records/a01-source-audit.md). Keep each rule predicate distinct. Where the check qualifies a reference note, record the correction and any reading that still needs counsel.
