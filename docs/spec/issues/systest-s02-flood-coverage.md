@@ -37,3 +37,5 @@ State in section 7.3 that G-05 and G-06 need flood building coverage of at least
 ## Resolution
 
 Deferred. The owner decides. The code now blocks G-05 and G-06 when the flood building coverage in force is less than the required coverage, as the working assumption above says. The record of DL-28 does not compare the amounts.
+
+The loan-level coverage formula was corrected in revision 4. Allocation evidence, duplicate or shared policies, replacements and multiple loans remain deferred for owner and counsel review.

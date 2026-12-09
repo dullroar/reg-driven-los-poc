@@ -2,7 +2,7 @@
 id: systest-o1-hpml-status-hidden
 spec_ids: [AR-05, G-05, AT-08, "133", "134"]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -29,4 +29,4 @@ State in AR-05 which of these is correct:
 
 ## Resolution
 
-Deferred. The owner must decide. System test case EC-02 shows the question.
+Applied in revision 4 under owner decision D-2. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.

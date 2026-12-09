@@ -2,7 +2,7 @@
 id: systest-o3-hmda-lock-pending-application
 spec_ids: [G-08, AR-08, DL-31, "080"]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -29,4 +29,4 @@ State in G-08 that a final action with an AR-08 result that is absent or `indete
 
 ## Resolution
 
-Deferred. The owner must decide. System test case HP-05 shows the question.
+Applied in revision 4 under owner decision D-4. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.

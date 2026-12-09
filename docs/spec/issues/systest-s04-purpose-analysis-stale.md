@@ -2,7 +2,7 @@
 id: systest-s04-purpose-analysis-stale
 spec_ids: ["AR-01", "009", "AT-20", "F-4"]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -30,4 +30,4 @@ Add to AR-01: "An analysis applies to the purpose allocations on file when it is
 
 ## Resolution
 
-Deferred. The owner decides the rule and then copies the specification to the gist. Until then the product keeps the working assumption above.
+Applied in revision 4 under owner decision D-6. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.

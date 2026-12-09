@@ -4,6 +4,8 @@ Newest first. Each line names the issue files (in `issues/`) that caused the cha
 
 ## Revision 4 (2026-12-09)
 
+- Apply owner decisions D-1 to D-8: tax ID deferral, independent HPML results, joint intent, HMDA lock, FCA evaluation, stale analysis, seven duty transitions and policy-specific flood escrow. Source qualifications and remaining questions are in `plans/demo-correctness/records/a01-source-audit.md`. (a01-spec-decisions)
+
 - Correct AR-08, AR-16 to AR-18, DL-14, DL-30, DL-32, borrower-rights coverage and notice recipients. The source review and case inputs are in `plans/demo-correctness/records/s01-source-audit.md`. (s01-spec-corrections)
 - Requirement 077 is scheduled for `t04-tolerance`. Requirement 177 is not built; `a01-spec-decisions` records its deferral. **[P: owner decision 2026-12-09; counsel to confirm]**
 

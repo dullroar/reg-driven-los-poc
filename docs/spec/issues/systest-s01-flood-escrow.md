@@ -2,7 +2,7 @@
 id: systest-s01-flood-escrow
 spec_ids: [AR-16, DL-29, N-07, "164"]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -30,4 +30,4 @@ State in section 5 (AR-16) how the results of the links of one collateral join, 
 
 ## Resolution
 
-Deferred. The owner decides. The code holds the working assumption above.
+Applied in revision 4 under owner decision D-8. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.

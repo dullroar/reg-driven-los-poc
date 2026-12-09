@@ -1,6 +1,6 @@
 ---
 id: a01-spec-decisions
-status: pending
+status: done
 depends_on: [s01-spec]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-09T18:52:59Z"
+evidence: gate passed 2026-12-09 (driver-verified)
 ---
 
 # Write the owner decisions D-1 to D-8 into the specification
@@ -65,5 +65,7 @@ The owner decided eight open questions on 2026-12-09. The specification leads th
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
 ## Resume notes
+
+- Ralph attempt 1 failed: 26 failed, 94 errors, 3,052 passed. The catalog changed `escrow_required` from Bool to Tri, but existing engine writes use Python bool. Restore Bool; FactStore encodes and reads Unknown for Bool. The independent exact gate must run again on the candidate.
 
 - Read the [primary source check](../records/a01-source-audit.md). Keep each rule predicate distinct. Where the check qualifies a reference note, record the correction and any reading that still needs counsel.

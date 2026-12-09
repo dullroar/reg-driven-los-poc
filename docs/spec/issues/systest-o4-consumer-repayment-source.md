@@ -2,7 +2,7 @@
 id: systest-o4-consumer-repayment-source
 spec_ids: [AR-13, "016", "053"]
 kind: unclear
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -24,4 +24,4 @@ State in AR-13 if the income documentation of § 614.4265(c) applies to a consum
 
 ## Resolution
 
-Deferred. The owner must decide. System test case HP-01 shows the question.
+Applied in revision 4 under owner decision D-5. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.
