@@ -6,8 +6,10 @@ federal escrow or its written notice is required.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
+from los.rules.ar16_flood import latest_determination_id
 from los.rules.determinations import Determination, current
 from los.runtime import Runtime
 from los.types import UNKNOWN
@@ -40,6 +42,48 @@ def escrow_join(values: Iterable[bool | str]) -> bool | str:
 
 def _tri(value: Any) -> bool | str:
     return value if isinstance(value, bool) else UNKNOWN
+
+
+def current_escrow_forms(rt: Runtime, collateral_id: str, *, strict: bool = False) -> tuple[set[str], set[str] | None]:
+    """Eligible buildings and their latest forms. A strict read rejects an unknown date among rivals."""
+    structures = rt.conn.execute("SELECT id FROM structure WHERE collateral_id = ? ORDER BY id", (collateral_id,))
+
+    def value(entity: str, row_id: str, attribute: str) -> Any:
+        fact = rt.store.get(entity, row_id, attribute)
+        return None if fact is None or fact.value == UNKNOWN else fact.value
+
+    recorded = [row["id"] for row in structures]
+    buildings = {s for s in recorded if value("structure", s, "structure_kind") != "other"}
+    forms = rt.conn.execute("SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY id", (collateral_id,))
+    by_scope: dict[str | None, list[tuple[str, Any]]] = {}
+    for row in forms:
+        form = row["id"]
+        scope = value("flood_determination", form, "structure_id")
+        day = value("flood_determination", form, "determination_date")
+        by_scope.setdefault(scope, []).append((form, day))
+    latest = set()
+    for structure in sorted(buildings) or ([None] if not recorded else []):
+        candidates = by_scope.get(structure) or (by_scope.get(None, []) if len(buildings) == 1 else [])
+        if strict and len(candidates) > 1 and any(not isinstance(day, date) for _, day in candidates):
+            return buildings, None
+        if selected := latest_determination_id(candidates):
+            latest.add(selected)
+    return buildings, latest
+
+
+def _current_link(rt: Runtime, link_id: str, credit_request_id: str, collateral_id: str) -> EscrowProjection:
+    item = current(rt.conn, "AR-16", link_id)
+    if item is not None and "local_buildings" in item.details:
+        buildings, forms = current_escrow_forms(rt, collateral_id, strict=True)
+        scoped = item.details["local_buildings"]
+        captured_buildings = {entry["structure_id"] for entry in scoped}
+        captured_forms = {entry["determination_id"] for entry in scoped if entry.get("determination_id")}
+        if not buildings and item.outcome == "no_structure":
+            forms = set()  # An old plot-level form is not evidence of a present building.
+        if buildings != captured_buildings or forms is None or forms != captured_forms:
+            # A newly attached building or form is not evidence from the older rule run.
+            return EscrowProjection(UNKNOWN, UNKNOWN, UNKNOWN, unknown_notice=True)
+    return link_escrow(item, credit_request_id, collateral_id)
 
 
 def link_escrow(item: Determination | None, credit_request_id: str, collateral_id: str) -> EscrowProjection:
@@ -82,9 +126,7 @@ def request_escrow(rt: Runtime, credit_request_id: str) -> EscrowProjection:
     links = rt.conn.execute(
         "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
     )
-    scoped = [
-        link_escrow(current(rt.conn, "AR-16", link["id"]), credit_request_id, link["collateral_id"]) for link in links
-    ]
+    scoped = [_current_link(rt, link["id"], credit_request_id, link["collateral_id"]) for link in links]
     required = escrow_join(result.required for result in scoped)
     notice = escrow_join(result.notice_required for result in scoped)
     conditional = (

@@ -1,5 +1,7 @@
 """The loan and form views keep the unoverridden escrow evidence in scope."""
 
+from datetime import date
+
 import pytest
 
 from los.rules import determinations
@@ -148,3 +150,19 @@ def test_flood_escrow_two_forms_on_one_collateral_keep_separate_basis_and_state(
     assert value("F-2", "escrow_required") is False
     assert value("F-2", "escrow_exception_basis") == "association_policy"
     assert request_escrow(rt, "R").required is True
+
+
+def test_flood_escrow_holds_an_older_assessment_when_a_newer_scoped_form_arrives(rt):
+    _loan(rt, "1")
+    rt.store.listeners.clear()  # Model an existing snapshot not yet evaluated against the new form.
+    for form, decided in (("F-1", date(2027, 1, 2)), ("newer", date(2027, 2, 3))):
+        if form == "newer":
+            _row(rt, "flood_determination", form, collateral_id="C-1")
+        rt.store.set("flood_determination", form, "structure_id", "B-1", source="seed", collected_by="fixture")
+        rt.store.set("flood_determination", form, "determination_date", decided, source="seed", collected_by="fixture")
+        if form == "F-1":
+            earlier = _result(rt, "1", True, True)
+            assert request_escrow(rt, "R").notice_required is True
+
+    assert request_escrow(rt, "R").notice_required == UNKNOWN
+    assert determinations.current(rt.conn, "AR-16", "1").determination_id == earlier

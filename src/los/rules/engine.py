@@ -15,9 +15,8 @@ import los.rules  # noqa: F401 - the import registers the rule modules in RULES
 from los.errors import FactError
 from los.facts import Fact
 from los.rules import determinations
-from los.rules.ar16_flood import latest_determination_id
 from los.rules.base import INDETERMINATE, RULES, Result, RuleContext, evaluate
-from los.rules.flood_escrow_projection import escrow_join, link_escrow
+from los.rules.flood_escrow_projection import current_escrow_forms, escrow_join, link_escrow
 from los.rules.sources import DatabaseSource
 from los.runtime import Runtime, on_startup
 from los.services.facts import application_of
@@ -228,23 +227,6 @@ def _sync_score_tasks_after_action(rt: Runtime, event: Event) -> None:
                 )
 
 
-def _current_escrow_forms(rt: Runtime, collateral_id: str, forms: list[str]) -> set[str]:
-    """Current form IDs by explicit building, or one unambiguous legacy building."""
-    structures = _ids(rt, "SELECT id FROM structure WHERE collateral_id = ? ORDER BY id", collateral_id)
-    buildings = [s for s in structures if _value(rt, "structure", s, "structure_kind") != "other"]
-    by_scope: dict[object, list[tuple[str, object]]] = {}
-    for form in forms:
-        scope = _value(rt, "flood_determination", form, "structure_id")
-        day = _value(rt, "flood_determination", form, "determination_date")
-        by_scope.setdefault(scope, []).append((form, day))
-    latest = set()
-    for structure in buildings or ([None] if not structures else []):
-        candidates = by_scope.get(structure) or (by_scope.get(None, []) if len(buildings) == 1 else [])
-        if selected := latest_determination_id(candidates):
-            latest.add(selected)
-    return latest
-
-
 def _write_escrow_fact(rt: Runtime, form: str, attribute: str, value: object, by: str) -> None:
     previous = rt.store.get("flood_determination", form, attribute)
     if previous is not None and previous.value == value:
@@ -279,7 +261,8 @@ def refresh_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
     # A missing result for a link is different from a completed result of no duty.
     missing_link = len(links) != len(results)
     forms = _ids(rt, "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY id", collateral_id)
-    current_forms = _current_escrow_forms(rt, collateral_id, forms)
+    _, latest_forms = current_escrow_forms(rt, collateral_id)
+    current_forms = latest_forms or set()
     open_scope = missing_link or any(projection.required == UNKNOWN for _, projection in results)
     for form in forms:
         if form not in current_forms:
