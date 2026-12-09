@@ -550,6 +550,8 @@ def _send_flood_pair(
 ) -> list[str]:
     from los.rules.flood_escrow_projection import request_escrow
 
+    if method not in METHODS:
+        raise FactError(f"'{method}' is not a delivery method. The methods are: {', '.join(METHODS)}.")
     if method == "oral":
         raise ControlError("The flood notices require written delivery.", spec_ids=("N-06", "N-07"))
     data06 = content.n06_data(rt, application_id, credit_request_id)
@@ -565,9 +567,14 @@ def _send_flood_pair(
         from los.deadlines.ended_duties import lifecycle
 
         reversal = lifecycle(rt, application_id).epoch
-        if previous and (
-            reversal is None
-            or (previous[0].occurred_at, previous[0].event_id) >= (reversal.occurred_at, reversal.event_id)
+        if (
+            previous
+            and previous[0].payload.get("method") == method
+            and (sent_at is None or previous[0].occurred_at == sent_at)
+            and (
+                reversal is None
+                or (previous[0].occurred_at, previous[0].event_id) >= (reversal.occurred_at, reversal.event_id)
+            )
         ):
             return list(previous[0 if requested == "N-06" else 1].payload["communication_ids"])
     when = sent_at or rt.clock.now()

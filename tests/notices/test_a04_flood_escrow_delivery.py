@@ -56,6 +56,11 @@ def test_flood_escrow_notice_rejects_oral_and_retry_does_not_duplicate(flood_esc
     assert first == again
     assert len(events_of(flood_escrow, APP, "notice_sent:N-06")) == 1
     assert len(events_of(flood_escrow, APP, "notice_sent:N-07")) == 1
+    with pytest.raises(FactError):
+        send_flood_escrow_notice(flood_escrow, APP, by="u-officer", method="invalid", credit_request_id=REQUEST)
+    courier = send_flood_escrow_notice(flood_escrow, APP, by="u-officer", method="courier", credit_request_id=REQUEST)
+    assert courier != first
+    assert len(events_of(flood_escrow, APP, "notice_sent:N-06")) == 2
 
 
 @pytest.mark.spec("N-07", "DL-29")
