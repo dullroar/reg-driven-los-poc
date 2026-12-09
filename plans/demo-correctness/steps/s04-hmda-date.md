@@ -3,16 +3,34 @@ id: s04-hmda-date
 status: pending
 depends_on: [s03-hmda]
 touches:
-  - src/los/deadlines/notice_clocks.py
-  - tests/deadlines/test_notice_clocks.py
+  - src/los
+  - data/reference
+  - data/seed
+  - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
 lane: none
-gate: python3 scripts/dev.py test tests/deadlines/test_notice_clocks.py -k dl32
+gate: python3 scripts/dev.py test tests/deadlines/test_notice_clocks.py -k dl32 && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""
 ---
 
 # Correct the annual HMDA submission clock
+
+## Read first
+
+- `plans/demo-correctness/plan.md`, the row of this finding in "Findings that change the demo" ("HMDA submission weekend").
+- `plans/demo-correctness/reference/consumer-rule-corrections.md`, section 2.
+- Specification section 7.2, DL-31 and DL-32.
 
 ## Change
 

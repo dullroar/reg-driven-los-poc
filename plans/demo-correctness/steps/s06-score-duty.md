@@ -3,25 +3,35 @@ id: s06-score-duty
 status: pending
 depends_on: [s05-valuation]
 touches:
-  - src/los/deadlines
-  - src/los/db
-  - src/los/rules
-  - src/los/services
-  - src/los/operations
+  - src/los
   - data/reference
-  - tests/deadlines
-  - tests/rules
-  - tests/services
-  - tests/api
-  - tests/db
+  - data/seed
+  - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
 lane: none
-gate: python3 scripts/dev.py test tests/deadlines tests/rules/test_ar18.py tests/api/test_score_notices.py tests/db
+gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""
 ---
 
 # Track notice duties by credit request and consumer
+
+## Read first
+
+- `plans/demo-correctness/plan.md`, the row of this finding in "Findings that change the demo" ("Two consumers or two requests").
+- `plans/demo-correctness/reference/consumer-rule-corrections.md`, sections 7 and 8, and `plans/archive/role-pilot/reference/reg-v-1022-72-74.txt`.
+- `docs/spec/issues/s01-spec-revision-3-code-followups.md`, items 1 to 3.
+- Specification section 5 (AR-17, AR-18) and section 7.2 (DL-30).
 
 ## Change
 

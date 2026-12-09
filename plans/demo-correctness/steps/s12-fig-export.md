@@ -3,22 +3,35 @@ id: s12-fig-export
 status: pending
 depends_on: [s11-fig-layout]
 touches:
-  - src/los/reports
-  - src/los/operations
-  - src/los/web
-  - tests/reports
-  - tests/api
-  - tests/web
+  - src/los
+  - data/reference
+  - data/seed
   - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
   - docs/institution
 lane: none
-gate: python3 scripts/dev.py test tests/reports tests/api tests/web -k 'hmda or lar or filing or transmittal'
+gate: python3 scripts/dev.py test tests/reports tests/api tests/web -k 'hmda or lar or filing or transmittal' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""
 ---
 
 # Verify the complete register and keep the filing claim accurate
+
+## Read first
+
+- `plans/demo-correctness/reference/hmda-fig-edits.md`: the file format and each syntactical and validity edit. Run only edits that the note lists. Name the edits that the product runs.
+- `plans/archive/role-pilot/reference/hmda-lar-fields.md`.
+- The record of step `s11-fig-layout`.
 
 ## Change
 

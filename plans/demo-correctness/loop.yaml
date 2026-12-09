@@ -1,0 +1,13 @@
+# Run settings for plan demo-correctness. An orchestrator session watches the run. Sonnet at medium effort does each step.
+# The steps run one at a time: each code step can change the same folders. The cost figures do not limit the run (owner, 2026-12-09).
+jobs: 1
+max_attempts: 4
+max_step_usd: 40
+max_usd: 0
+step_timeout_minutes: 180
+gate_timeout_minutes: 90
+claude_model_standard: sonnet
+claude_model_light: sonnet
+claude_effort_standard: medium
+claude_effort_light: medium
+gate_shell: bash

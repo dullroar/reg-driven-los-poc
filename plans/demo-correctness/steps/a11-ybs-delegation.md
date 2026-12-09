@@ -1,0 +1,54 @@
+---
+id: a11-ybs-delegation
+status: pending
+depends_on: [a10-purpose-analysis]
+touches:
+  - src/los
+  - data/reference
+  - data/seed
+  - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
+lane: none
+gate: python3 scripts/dev.py test tests/rules/test_ar14.py tests/controls tests/seed && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Give consumer loans no YBS class, and give the seeded decision a delegation
+
+## Read first
+
+- `plans/demo-correctness/reference/owner-decisions.md`, row D-9. `plans/demo-correctness/reference/fca-duties-flood-territory-rights.md`, section E.
+- Specification section 5 (AR-14) and section 10 (IC-1), as step `a02-spec-followups` wrote them.
+- `docs/spec/issues/e01-seed-consumer-ar14-consumer-loan.md` and `docs/spec/issues/e07-controls-seed-decision-has-no-delegation.md`.
+
+## Change
+
+- Write the tests first.
+- AR-14 answers `not_applicable` when AR-01 is `consumer`. Remove the AR-14 lines from the `expected.csv` files of the consumer scenarios, or change them, as the loader demands.
+- Let the seed loader load the event EV-10. Give the decision `s07-dec-1` a decider and a delegation that is valid for it.
+- The control query of IC-1 returns no row on the seed data and on the demonstration data.
+- Update the two issue files.
+
+## Done when
+
+- The IC-1 control test has no exception for a seeded decision.
+- The YBS report counts no consumer loan.
+
+## Record
+
+Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+## Resume notes
+
+(none)

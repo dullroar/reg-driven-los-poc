@@ -1,12 +1,12 @@
 ---
 id: o01-gist
 status: pending
-depends_on: [s01-spec]
+depends_on: [z01-spec-revision]
 touches:
   - docs/spec/gist-sync.json
 lane: none
-agent: operator
 gate: python3 scripts/spec_sync.py check
+agent: operator
 claimed_by: ""
 claimed_at: ""
 evidence: ""
@@ -14,9 +14,18 @@ evidence: ""
 
 # Publish the approved specification revision
 
+## Read first
+
+- The record of step `z01-spec-revision`: the list of issues that the owner must decide.
+
 ## Change
 
-The repository gives the operator ownership of the public gist. Follow its normal sync process after review of the source corrections. Do not replace the sync record by hand.
+The repository gives the operator ownership of the public gist. Follow its normal sync process after review of revision 4. Do not replace the sync record by hand.
+
+## Added by the owner decisions of 2026-12-09
+
+- This step runs once, after the last specification step (`z01-spec-revision`). The specification changes in several steps of this plan, and the gist must be equal to the last one.
+- The operator gives the owner the list of deferred issues before the copy. Then the operator runs `python3 scripts/spec_sync.py push`.
 
 ## Done when
 

@@ -3,25 +3,34 @@ id: s03-hmda
 status: pending
 depends_on: [s02-intake]
 touches:
-  - src/los/rules/ar08_hmda.py
-  - src/los/rules
+  - src/los
   - data/reference
-  - src/los/operations
-  - src/los/web
-  - data/demo
   - data/seed
-  - tests/fixtures
-  - tests/rules/test_ar08.py
-  - tests/api
-  - tests/web
+  - data/demo
+  - tests
+  - test-cases
+  - docs/spec/issues
+  - docs/spec/deferred.csv
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
+  - docs/glossary.md
 lane: none
-gate: python3 scripts/dev.py test tests/rules/test_ar08.py tests/api tests/web -k 'hmda or agricultural_property'
+gate: python3 scripts/dev.py test tests/rules/test_ar08.py tests/api tests/web -k 'hmda or agricultural_property' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
+agent: claude
+fallback: claude
 claimed_by: ""
 claimed_at: ""
 evidence: ""
 ---
 
 # Decide HMDA coverage from loan purpose and property use
+
+## Read first
+
+- `plans/demo-correctness/plan.md`, the row of this finding in "Findings that change the demo" ("Farmhouse").
+- `plans/demo-correctness/reference/consumer-rule-corrections.md`, section 1.
+- Specification section 5, AR-08 and AR-07.
 
 ## Change
 
