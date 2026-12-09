@@ -1494,6 +1494,23 @@ def rc04(c: Case):
 
     blocks, detail = dl30_blocks()
     c.expect(blocks, "the closing gate blocks for DL-30 before the score disclosure", detail)
+    c.ok(
+        c.api.post(
+            f"/applications/{app}/score-notice-basis",
+            {
+                "credit_request_id": request,
+                "party_id": ids["primary"],
+                "evidence": {
+                    "route": "d",
+                    "report_id": ids["report"],
+                    "score_id": score["credit_score_id"],
+                    "provider": report["cra_name"],
+                },
+            },
+            OFFICER,
+        ),
+        "record the consumer's score disclosure evidence",
+    )
     sent = c.ok(
         c.api.post(f"/applications/{app}/notices/N-13/send", notice, OFFICER), "send the credit score disclosure"
     )
