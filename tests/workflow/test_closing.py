@@ -176,6 +176,8 @@ def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt
         "designated_loan",
         notice_required=True,
         escrow_required=False,
+        escrow_notice_required=False,
+        escrow_notice_conditional=False,
         required_coverage="250000.00",
         buildings=[
             {

@@ -18,6 +18,7 @@ import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los import monitoring
 from los.db.connection import transaction
+from los.deadlines.flood_escrow_evidence import paired_escrow_delivery
 from los.deadlines.score_delivery import matching_stop, unavailable_score_timing
 from los.deadlines.score_duties import active_duties, current_duty_id, registered_duties
 from los.errors import ControlError, FactError, WorkflowError
@@ -29,6 +30,7 @@ from los.rules import determinations
 from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.spec import implements
+from los.types import new_id
 from los.workflow.events import Event, events_of, record_event
 
 OBSERVED = "staff_observed"
@@ -508,9 +510,10 @@ def send_flood_notice(
     credit_request_id: str | None = None,
     sent_at: datetime | None = None,
 ) -> list[str]:
-    """Send the notice of special flood hazards (N-06)."""
-    data = content.n06_data(rt, application_id, credit_request_id)
-    return _send(rt, application_id, "N-06", data, by=by, method=method, sent_at=sent_at)
+    """Send N-06 and the escrow notice with it when that notice applies."""
+    return _send_flood_pair(
+        rt, application_id, "N-06", by=by, method=method, credit_request_id=credit_request_id, sent_at=sent_at
+    )
 
 
 def record_flood_notice_receipt(
@@ -529,9 +532,84 @@ def send_flood_escrow_notice(
     credit_request_id: str | None = None,
     sent_at: datetime | None = None,
 ) -> list[str]:
-    """Send N-07. It stops with `ControlError` when AR-16 does not require a flood escrow."""
-    data = content.n07_data(rt, application_id, credit_request_id)
-    return _send(rt, application_id, "N-07", data, by=by, method=method, sent_at=sent_at)
+    """Send N-07 with N-06, or return the existing matching delivery."""
+    return _send_flood_pair(
+        rt, application_id, "N-07", by=by, method=method, credit_request_id=credit_request_id, sent_at=sent_at
+    )
+
+
+def _send_flood_pair(
+    rt: Runtime,
+    application_id: str,
+    requested: str,
+    *,
+    by: str,
+    method: str,
+    credit_request_id: str | None,
+    sent_at: datetime | None,
+) -> list[str]:
+    from los.rules.flood_escrow_projection import request_escrow
+
+    if method == "oral":
+        raise ControlError("The flood notices require written delivery.", spec_ids=("N-06", "N-07"))
+    data06 = content.n06_data(rt, application_id, credit_request_id)
+    request_id = data06["credit_request_id"]
+    projection = request_escrow(rt, request_id)
+    data07 = content.n07_data(rt, application_id, request_id) if projection.notice_required is True else None
+    if requested == "N-07" and data07 is None:
+        raise ControlError(
+            "The flood escrow notice is not yet established for this credit request.", spec_ids=("N-07",)
+        )
+    if data07 is not None:
+        previous = paired_escrow_delivery(rt, application_id, request_id)
+        from los.deadlines.ended_duties import lifecycle
+
+        reversal = lifecycle(rt, application_id).epoch
+        if previous and (
+            reversal is None
+            or (previous[0].occurred_at, previous[0].event_id) >= (reversal.occurred_at, reversal.event_id)
+        ):
+            return list(previous[0 if requested == "N-06" else 1].payload["communication_ids"])
+    when = sent_at or rt.clock.now()
+    recipients = recipients_of(rt, application_id)
+    with transaction(rt.conn):
+        if data07 is None:
+            return send_notice(
+                rt,
+                application_id,
+                "N-06",
+                recipient_party_ids=recipients,
+                method=method,
+                by=by,
+                data=data06,
+                sent_at=when,
+                event_details={"credit_request_id": request_id},
+            )
+        pair_id = new_id()
+        identity = {"credit_request_id": request_id, "flood_notice_pair_id": pair_id}
+        ids07 = send_notice(
+            rt,
+            application_id,
+            "N-07",
+            recipient_party_ids=recipients,
+            method=method,
+            by=by,
+            data=data07,
+            sent_at=when,
+            event_details=identity,
+        )
+        ids06 = send_notice(
+            rt,
+            application_id,
+            "N-06",
+            recipient_party_ids=recipients,
+            method=method,
+            by=by,
+            data=data06,
+            sent_at=when,
+            event_details={**identity, "paired_communication_ids": ids07},
+        )
+    return ids06 if requested == "N-06" else ids07
 
 
 # -- territory and monitoring information -----------------------------------------------------------

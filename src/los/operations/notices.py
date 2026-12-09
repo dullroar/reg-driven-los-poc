@@ -234,7 +234,8 @@ def preview_notice(call: Call) -> dict:
     """Result: `{"notice_id", "template_version", "text", "data_snapshot"}`. It stores nothing.
     For N-01, optional query `recipient_party_id` selects that recipient's copy. For N-12 and N-13 use
     `credit_request_id` and `recipient_party_id` when there is more than one choice. `joint_recipient_party_id`
-    is for a score-free N-12 addressed to two consumers at the same address. 404 for an unknown application or
+    is for a score-free N-12 addressed to two consumers at the same address. For N-06 and N-07, use
+    `credit_request_id` to select the credit request. 404 for an unknown application or
     notice. 400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence."""
     application_id = _application(call)
     notice_id, kind = _kind(call)
@@ -255,6 +256,8 @@ def preview_notice(call: Call) -> dict:
             joint_recipient_party_id=call.query.get("joint_recipient_party_id"),
         )
         data = content.score_notice_data(call.rt, application_id, notice_id, request_id, recipients)
+    elif notice_id in {"N-06", "N-07"}:
+        data = kind.data(call.rt, application_id, call.query.get("credit_request_id"))
     else:
         data = kind.data(call.rt, application_id)
     rendered = render(notice_id, data)
@@ -286,7 +289,8 @@ def send_notice(call: Call) -> dict:
     For N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer
     at the same address. All other score notices go to one consumer. A retry with a valid send already on file
     returns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).
-    Select the designated recipient for other notices. `valuation_id` is allowed for N-03
+    N-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written
+    delivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03
     only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
     consent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does
     not send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.
@@ -295,11 +299,10 @@ def send_notice(call: Call) -> dict:
     application_id = _application(call)
     notice_id, kind = _kind(call)
     body = call.body
-    if (
-        any(body.get(field) for field in ("credit_request_id", "joint_recipient_party_id"))
-        and notice_id not in SCORE_NOTICES
-    ):
-        raise BadRequest("A credit request or joint recipient is for a score notice only.")
+    if body.get("joint_recipient_party_id") and notice_id not in SCORE_NOTICES:
+        raise BadRequest("A joint recipient is for a score notice only.")
+    if body.get("credit_request_id") and notice_id not in (*SCORE_NOTICES, "N-06", "N-07"):
+        raise BadRequest("A credit request is for a score or flood notice only.")
     if notice_id == "N-11":
         if body["recipient_party_id"] not in territory_recipients(call.rt, application_id):
             raise BadRequest("Select an FCS institution identified for this territory notice.")
@@ -329,7 +332,8 @@ def send_notice(call: Call) -> dict:
     # Before the data of the notice is built: a loan that is exempt often has no data for the notice.
     check_applies(call.rt, application_id, notice_id)
     by = call.user["user_id"]
-    ids = kind.send(call.rt, application_id, by=by, method=body["method"])
+    details = {"credit_request_id": body.get("credit_request_id")} if notice_id in {"N-06", "N-07"} else {}
+    ids = kind.send(call.rt, application_id, by=by, method=body["method"], **details)
     if valuation_id:
         disclosures.deliver_valuation_copy(call.rt, application_id, valuation_id, by=by, method=body["method"])
     return {"ok": True, "notice_id": notice_id, "communication_ids": ids}

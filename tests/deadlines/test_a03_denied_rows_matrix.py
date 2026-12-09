@@ -12,7 +12,7 @@ from los.deadlines.conditions import condition_state, condition_status
 from los.deadlines.engine import deadlines_of, mark_missed
 from los.reports.regimes import regime_statuses
 from los.reports.worklists import work_lists
-from los.workflow.events import record_event
+from los.workflow.events import events_of, record_event
 
 APP = "A03-A"
 REQUEST = "A03-R"
@@ -99,13 +99,45 @@ def test_reversed_denial_reopens_each_applicable_future_duty(case, rule):
 @pytest.mark.spec("DL-17", "DL-26", "DL-27", "DL-28", "DL-29", "DL-33", "DL-34")
 @pytest.mark.parametrize("rule", RULES)
 def test_reversed_denial_requires_fresh_proof_when_old_act_has_no_scope(case, rule):
-    previous = act(case, STOPS[rule])
+    if rule == "DL-29":
+        from los.services.disclosures import send_flood_escrow_notice
+
+        now = case.clock.now().isoformat()
+        case.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u')", (now,))
+        case.conn.execute(
+            "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+            " VALUES ('AP1', ?, 'P1', ?, 'u')",
+            (APP, now),
+        )
+        case.conn.execute(
+            "INSERT INTO flood_determination (id, collateral_id, created_at, created_by)"
+            " VALUES ('FD1', 'A03-C', ?, 'u')",
+            (now,),
+        )
+        for entity, entity_id, attribute, value in (
+            ("collateral", "A03-C", "address", {"line": "1 Example Road"}),
+            ("flood_determination", "FD1", "in_sfha", "Y"),
+            ("flood_determination", "FD1", "community_participates", "Y"),
+            ("flood_determination", "FD1", "flood_zone", "ae"),
+        ):
+            case.store.set(entity, entity_id, attribute, value, source="seed", collected_by="u")
+
+        def deliver():
+            case.clock.set(case.clock.now() + timedelta(hours=1))
+            send_flood_escrow_notice(case, APP, by="u", method="us_mail", credit_request_id=REQUEST)
+            return events_of(case, APP, "notice_sent:N-06")[-1]
+    else:
+
+        def deliver():
+            return act(case, STOPS[rule])
+
+    previous = deliver()
     assert condition_state(case, APP, rule) == "met"
     act(case, "EV-10", decision="deny")
     act(case, "committee_decision_made", upheld=False)
     assert condition_state(case, APP, rule) == "open"
     assert any(row.status == "met" and row.satisfied_by_event_id == previous.event_id for row in rows(case, rule))
-    fresh = act(case, STOPS[rule])
+    fresh = deliver()
     assert condition_state(case, APP, rule) == "met"
     assert any(row.status == "met" and row.satisfied_by_event_id == fresh.event_id for row in rows(case, rule))
 

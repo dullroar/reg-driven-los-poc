@@ -151,7 +151,15 @@ def _designated_loan(rt: Runtime, application_id: str) -> str:
 
 @_predicate("DL-29")
 def _flood_escrow(rt: Runtime, application_id: str) -> str:
-    return _flood(rt, application_id, lambda outcome, details: str(details.get("escrow_required")).lower() == "true")
+    from los.rules.flood_escrow_projection import request_escrow
+
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    results = [request_escrow(rt, row["id"]) for row in requests]
+    if any(result.notice_required is True for result in results):
+        return APPLIES
+    if any(result.notice_required == "Unknown" or result.unknown_notice for result in results):
+        return NOT_DETERMINED
+    return NOT_APPLICABLE
 
 
 @_predicate("DL-33")

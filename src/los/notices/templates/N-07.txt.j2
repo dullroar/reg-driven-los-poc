@@ -1,10 +1,16 @@
-{# version: 1 #}
+{# version: 2 #}
 NOTICE ABOUT ESCROW FOR FLOOD INSURANCE
 
 Creditor: {{ creditor_name }}
 Property: {{ property }}
 
-Federal law requires us to escrow the premiums and fees for the flood insurance on your property.
+{% if required_properties %}
+Federal law requires us to escrow the premiums and fees for the flood insurance on these properties: {{ required_properties | join('; ') }}.
 We will collect these amounts with your loan payments, and we will hold them in an escrow account.
 We will pay the premiums and fees from the escrow account when they are due.
 You must pay these amounts to us. The escrow does not remove your duty to keep the flood insurance in force.
+{% endif %}
+{% if conditional_properties %}
+Federal law may require us to escrow the premiums and fees for required flood insurance on these properties: {{ conditional_properties | join('; ') }}.
+If we notify you that escrow is required, you must pay the premiums and fees to us with your loan payments. We will hold them in an escrow account and pay them when due. You must keep the required flood insurance in force.
+{% endif %}
