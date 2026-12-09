@@ -281,6 +281,14 @@ def test_flood_notice_names_current_forms_for_each_building(app_rt):
     assert json.loads(stored["data_snapshot"])["flood_buildings"] == data["flood_buildings"]
 
 
+@pytest.mark.spec("N-06", "AR-16")
+def test_flood_notice_does_not_guess_order_for_undated_forms(app_rt):
+    key(app_rt, "flood_determination", "FD2", collateral_id="COL1")
+    put(app_rt, "flood_determination", "FD2", "determination_date", date(2027, 2, 1))
+    with pytest.raises(FactError, match="dates to choose the current flood determination"):
+        content.n06_data(app_rt, APP)
+
+
 @pytest.mark.spec("N-06")
 def test_n06_receipt_of_the_borrower_is_recorded(app_rt):
     ids = send_notice(

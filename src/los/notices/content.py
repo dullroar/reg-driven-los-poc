@@ -12,7 +12,7 @@ takes the send time and no credit request.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -160,6 +160,8 @@ def _current_flood_forms(rt: Runtime, collateral_id: str) -> list[tuple[str | No
         assigned = forms.get(structure, [])
         if not assigned and len(structures) == 1:
             assigned = forms.get(None, [])
+        if len(assigned) > 1 and any(not isinstance(day, date) for _, day in assigned):
+            raise FactError("The flood notice needs dates to choose the current flood determination for each building.")
         if found := latest_determination_id(assigned):
             current_forms.append((structure, found))
     return current_forms
