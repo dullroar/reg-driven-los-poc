@@ -46,4 +46,4 @@ Run the gate. Record the command, date and result in `evidence`. If work stops, 
 
 ## Resume notes
 
-(none)
+- Read the AR-08 property-use fact definition added by a02. Do not substitute `agricultural_land`, which implements a different FCA test. Count an absent value as unresolved only when it can change the result.
