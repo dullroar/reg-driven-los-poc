@@ -149,6 +149,8 @@ def load_guide(reference_dir: str | Path, year: int | str) -> Guide | None:
         return None
     path = Path(reference_dir) / "hmda_fig_layout_2026_2027.json"
     records = json.loads(path.read_text(encoding="utf-8"))["records"]
+    conditions_path = Path(reference_dir) / "hmda_fig_conditions_57_95.json"
+    conditions = json.loads(conditions_path.read_text(encoding="utf-8"))["fields"]
     fields = {}
     for record, rows in records.items():
         record_id = int(record)
@@ -171,7 +173,7 @@ def load_guide(reference_dir: str | Path, year: int | str) -> Guide | None:
                     row["kind"],
                     codes,
                     sentinels,
-                    _applicability(record_id, n, name),
+                    conditions[str(n)] if record_id == 2 and 57 <= n <= 95 else _applicability(record_id, n, name),
                     "Blank when permitted by FIG" if optional else "Missing value is not established",
                     na,
                     exempt,
