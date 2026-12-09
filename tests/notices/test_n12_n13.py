@@ -13,6 +13,7 @@ from los.notices import content
 from los.notices.render import render
 from los.notices.send import send_notice
 from los.services import disclosures
+from los.services.score_notice_basis import Basis
 from los.workflow.events import events_of, record_event
 
 APP = "APP1"
@@ -249,3 +250,69 @@ def test_legacy_single_consumer_send_can_satisfy_the_duty(app_rt, notice_id):
     (sent,) = events_of(app_rt, APP, "risk_based_pricing_notice_sent")
     assert "score_duty_id" not in sent.payload
     assert condition_state(app_rt, APP, "DL-30") == "met"
+
+
+def basis(monkeypatch, route, party="P1"):
+    monkeypatch.setattr(
+        "los.services.score_notice_basis.resolve",
+        lambda rt, app, request, person: Basis(
+            route,
+            report_id="RPT1",
+            score_id="SC1" if route in {"n12_score", "n13_d"} else None,
+            provider="Actual Provider",
+            evidence_event_id=42 if person == party else 43,
+            evidence={"regular_agency": "Regular Agency"},
+        ),
+    )
+
+
+@pytest.mark.spec("AR-18", "DL-30")
+@pytest.mark.parametrize(
+    "route,notice", [("n12_score", "N-12"), ("n12_no_score", "N-12"), ("n13_d", "N-13"), ("n13_f", "N-13")]
+)
+def test_scoped_notice_routes(app_rt, monkeypatch, route, notice):
+    basis(monkeypatch, route)
+    data = content.score_notice_data(app_rt, APP, notice, CR, ["P1"])
+    text = render(notice, data).text
+    assert data["score_notice_route"] == route
+    assert data["score_notice_basis_id"] == 42
+    assert data["addressees"] == ["Pat Sample"]
+    assert data["section_609g_combined"] == (route == "n13_d")
+    if route in {"n12_score", "n13_d"}:
+        assert "Credit score: 640" in text and "Actual Provider" in text
+    else:
+        assert data["scores"] == [] and "Credit score: 640" not in text
+    if route == "n12_no_score":
+        assert "was used to set the terms" not in text
+    if route == "n13_f":
+        assert "Regular Agency" in text and "generally unavailable" in text
+        assert "AnnualCreditReport.com" in text and "dispute" in text
+        assert "NOTICE TO THE HOME LOAN APPLICANT" not in text
+
+
+@pytest.mark.spec("DL-30")
+def test_joint_notice_requires_score_free_and_identical_complete_addresses(app_rt, monkeypatch):
+    key(app_rt, "party", "P2")
+    put(app_rt, "party", "P2", "legal_name", "Sam Sample")
+    for party in ("P1", "P2"):
+        address = f"A-{party}"
+        key(app_rt, "address", address, party_id=party)
+        for attribute, value in (
+            ("address_type", "mailing"),
+            ("line1", "1 Main St"),
+            ("city", "Ames"),
+            ("state", "IA"),
+            ("postal_code", "50010"),
+        ):
+            put(app_rt, "address", address, attribute, value)
+    basis(monkeypatch, "n12_no_score")
+    data = content.score_notice_data(app_rt, APP, "N-12", CR, ["P1", "P2"])
+    text = render("N-12", data).text
+    assert "Pat Sample and Sam Sample" in text and "1 Main St" in text
+    assert data["score_notice_basis_ids"] == {"P1": 42, "P2": 43}
+    put(app_rt, "address", "A-P2", "postal_code", "50011")
+    with pytest.raises(ControlError, match="same address"):
+        content.score_notice_data(app_rt, APP, "N-12", CR, ["P1", "P2"])
+    basis(monkeypatch, "n12_score")
+    with pytest.raises(ControlError, match="score-free"):
+        content.score_notice_data(app_rt, APP, "N-12", CR, ["P1", "P2"])

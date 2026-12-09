@@ -467,6 +467,85 @@ def _score_bars(score: dict[str, Any]) -> list[dict[str, Any]]:
     return bars
 
 
+def _joint_address(rt: Runtime, parties: list[str]) -> dict[str, str]:
+    addresses = []
+    for party_id in parties:
+        candidates = []
+        for address_id in _children(rt, "address", "party_id", party_id):
+            if _optional(rt, "address", address_id, "address_type") not in {"mailing", "residence"}:
+                continue
+            values = {
+                key: _optional(rt, "address", address_id, key)
+                for key in ("line1", "line2", "city", "state", "postal_code")
+            }
+            if all(
+                isinstance(values[key], str) and values[key].strip()
+                for key in ("line1", "city", "state", "postal_code")
+            ):
+                candidates.append(
+                    {key: (value.strip() if isinstance(value, str) else "") for key, value in values.items()}
+                )
+        if len(candidates) != 1:
+            raise ControlError(
+                "Review the complete mailing or residence address of each recipient.", spec_ids=("DL-30",)
+            )
+        addresses.append(candidates[0])
+    if addresses[0] != addresses[1]:
+        raise ControlError("A joint score-free notice needs the same address for both recipients.", spec_ids=("DL-30",))
+    return addresses[0]
+
+
+@implements("AR-18", "DL-30")
+def score_notice_data(
+    rt: Runtime, application_id: str, notice_id: str, credit_request_id: str, recipient_party_ids: list[str]
+) -> dict[str, Any]:
+    """Build a notice from explicit recipient-scoped score notice evidence."""
+    from los.services.score_notice_basis import resolve
+
+    parties = list(recipient_party_ids)
+    if notice_id not in {"N-12", "N-13"} or len(parties) not in {1, 2} or len(set(parties)) != len(parties):
+        raise FactError("Name one recipient, or two distinct recipients for a joint N-12 notice.")
+    bases = [resolve(rt, application_id, credit_request_id, party) for party in parties]
+    allowed = {"n12_score", "n12_no_score"} if notice_id == "N-12" else {"n13_d", "n13_f"}
+    if any(basis.route not in allowed or basis.evidence_event_id is None for basis in bases):
+        raise ControlError("Review the score notice basis for each recipient.", spec_ids=("AR-18", "DL-30"))
+    if len(parties) == 2 and (notice_id != "N-12" or any(basis.route != "n12_no_score" for basis in bases)):
+        raise ControlError("Only a score-free N-12 notice can be addressed jointly.", spec_ids=("DL-30",))
+    names = [str(_fact(rt, "party", party, "legal_name")).strip() for party in parties]
+    if any(not name or name == "Unknown" for name in names):
+        raise FactError("Each notice recipient needs a legal name.")
+    route = bases[0].route
+    data: dict[str, Any] = {
+        "creditor_name": _param(rt, "institution_name"),
+        "addressees": names,
+        "score_notice_route": route,
+        "section_609g_combined": route == "n13_d",
+        "scores": [],
+    }
+    if len(parties) == 2:
+        data["shared_address"] = _joint_address(rt, parties)
+        data["score_notice_basis_ids"] = {
+            party: basis.evidence_event_id for party, basis in zip(parties, bases, strict=True)
+        }
+    else:
+        data["score_notice_basis_id"] = bases[0].evidence_event_id
+    if notice_id == "N-12":
+        data["free_report_days"] = FREE_REPORT_DAYS
+        data["agencies"] = list(
+            {_agency(rt, basis.report_id)["name"]: _agency(rt, basis.report_id) for basis in bases}.values()
+        )
+    if route in {"n12_score", "n13_d"}:
+        basis = bases[0]
+        score = _score(rt, basis.report_id, basis.score_id)
+        score["source"] = _fictional(basis.provider)
+        data["scores"] = [score]
+        if route == "n13_d":
+            data.update(score=score, agency=_agency(rt, basis.report_id), bars=_score_bars(score))
+    if route == "n13_f":
+        data["regular_agency"] = _fictional(bases[0].evidence["regular_agency"])
+    return data
+
+
 def _decision_report_ids(rt: Runtime, application_id: str) -> list[str]:
     """The credit reports that the latest credit decision names."""
     row = rt.conn.execute(

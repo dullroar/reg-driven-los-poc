@@ -1,7 +1,13 @@
-{# version: 1 #}
+{# version: 2 #}
 RISK-BASED PRICING NOTICE
 
 From: {{ creditor_name }}
+{% if addressees is defined %}
+To: {{ addressees | join(' and ') }}
+{% if shared_address is defined %}
+{{ shared_address.line1 }}{% if shared_address.line2 %}, {{ shared_address.line2 }}{% endif %}, {{ shared_address.city }}, {{ shared_address.state }} {{ shared_address.postal_code }}
+{% endif %}
+{% endif %}
 
 YOUR CREDIT REPORT AND THE TERMS OF YOUR LOAN
 A credit report (consumer report) includes information about your credit history. This includes the accounts that you have, how you pay them, how much you owe and who asked for your report.
@@ -17,6 +23,7 @@ To get your report, call or write to the agency:
 {% endfor %}
 For more information about consumer reports, go to the Web site of the Consumer Financial Protection Bureau: www.consumerfinance.gov/learnmore
 
+{% if scores %}
 YOUR CREDIT SCORE
 A credit score is a number that takes into account information in a consumer report. Your credit score was used to set the terms of credit that we offer you. A credit score can change over time to reflect changes in your credit history.
 {% for score in scores %}
@@ -30,5 +37,6 @@ Credit score: {{ score.score }}
   - {{ factor }}
 {% endfor %}
 {% endfor %}
+{% endif %}
 
 Summary for the demonstration. This is not the model form of Appendix H.
