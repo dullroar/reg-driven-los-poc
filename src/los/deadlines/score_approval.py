@@ -13,21 +13,36 @@ def _order(event: Event) -> tuple[datetime, int]:
     return event.occurred_at, event.event_id
 
 
-def _single_consumer(rt: Runtime, application_id: str, request_id: str, party_id: str) -> bool:
-    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+def _single_consumer(rt: Runtime, application_id: str, request_id: str, party_id: str, at: datetime) -> bool:
+    requests = rt.conn.execute(
+        "SELECT id, created_at FROM credit_request WHERE application_id = ?", (application_id,)
+    ).fetchall()
     if len(requests) != 1 or requests[0]["id"] != request_id:
         return False
     links = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ?", (application_id,)
+        "SELECT ap.id, ap.party_id, ap.created_at, p.created_at AS party_created_at FROM application_party ap"
+        " JOIN party p ON p.id = ap.party_id WHERE ap.application_id = ?",
+        (application_id,),
     ).fetchall()
+    try:
+        if datetime.fromisoformat(requests[0]["created_at"]) > at:
+            return False
+        if any(datetime.fromisoformat(link[key]) > at for link in links for key in ("created_at", "party_created_at")):
+            return False
+    except (TypeError, ValueError):
+        return False
     consumers = set()
     for link in links:
         role = rt.store.get("application_party", link["id"], "role")
         if role is None or role.value == "Unknown":
             return False
+        if datetime.fromisoformat(role.collected_at) > at:
+            return False
         if role.value in BORROWER_ROLES:
             kind = rt.store.get("party", link["party_id"], "party_kind")
             if kind is None or kind.value == "Unknown":
+                return False
+            if datetime.fromisoformat(kind.collected_at) > at:
                 return False
             if kind.value == "individual":
                 consumers.add(link["party_id"])
@@ -68,6 +83,12 @@ def _names_request(event: Event, request_id: str) -> bool:
     return isinstance(ids, list) and request_id in ids
 
 
+def _scope_consistent(event: Event, request_id: str) -> bool:
+    return all(event.payload.get(key) in (None, request_id) for key in ("credit_request_id", "request_id")) and (
+        "approved_request_ids" not in event.payload or _names_request(event, request_id)
+    )
+
+
 def approval_communicated(
     rt: Runtime,
     application_id: str,
@@ -92,13 +113,11 @@ def approval_communicated(
             continue
         decision_id = send.payload.get("decision_id")
         if "communication_ids" not in send.payload:
-            explicit_request = send.payload.get("credit_request_id") or send.payload.get("request_id")
             if (
                 action in {"approve", "approve_reduced"}
                 and not send.payload.get("recipient_party_id")
-                and (explicit_request is None or explicit_request == request_id)
-                and ("approved_request_ids" not in send.payload or _names_request(send, request_id))
-                and _single_consumer(rt, application_id, request_id, party_id)
+                and _scope_consistent(send, request_id)
+                and _single_consumer(rt, application_id, request_id, party_id, send.occurred_at)
             ):
                 return True
             continue
@@ -111,7 +130,15 @@ def approval_communicated(
                     and decision.payload.get("decision_id") == decision_id
                     and decision.payload.get("decision") == action
                     and _order(decision) < _order(send)
-                    and _names_request(decision, request_id)
+                    and _scope_consistent(send, request_id)
+                    and _scope_consistent(decision, request_id)
+                    and (
+                        _names_request(decision, request_id)
+                        or (
+                            "approved_request_ids" not in decision.payload
+                            and _single_consumer(rt, application_id, request_id, party_id, decision.occurred_at)
+                        )
+                    )
                 ):
                     return True
         if action in {"counteroffer", "approve_reduced"}:

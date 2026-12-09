@@ -1,13 +1,13 @@
 """Approval communication must match a consumer, request and time."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from los.deadlines.score_approval import approval_communicated
 
-NOW = datetime(2027, 3, 1, tzinfo=UTC)
+NOW = datetime(2027, 3, 1, 15, tzinfo=UTC)
 
 
 def event(number, kind, **payload):
@@ -89,4 +89,52 @@ def test_legacy_fallback_requires_one_modeled_individual_borrower_and_one_reques
     rt.conn.execute(
         "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES ('R2', 'A', ?, 'u')", (now,)
     )
+    assert not approval_communicated(rt, "A", "R", "P", NOW)
+
+
+@pytest.mark.spec("DL-30")
+def test_legacy_linked_approval_accepts_only_missing_scope_with_existing_consumer(rt, monkeypatch):
+    setup_file(rt)
+    rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP', 'A', 'P', ?, 'u')",
+        (NOW.isoformat(),),
+    )
+    rt.store.set("application_party", "AP", "role", "applicant", source="applicant_stated", collected_by="u")
+    rt.store.set("party", "P", "party_kind", "individual", source="applicant_stated", collected_by="u")
+    decision = event(1, "EV-10", decision_id="D", decision="approve")
+    send = event(
+        2,
+        "EV-11",
+        decision_id="D",
+        decision="approve",
+        notice_id="N-01",
+        communication_ids=["C"],
+        sent_at=NOW.isoformat(),
+    )
+    monkeypatch.setattr("los.deadlines.score_approval.events_of", lambda *args: [decision, send])
+    assert approval_communicated(rt, "A", "R", "P", NOW)
+    decision.payload["approved_request_ids"] = []
+    assert not approval_communicated(rt, "A", "R", "P", NOW)
+    del decision.payload["approved_request_ids"]
+    decision.payload["credit_request_id"] = "other"
+    assert not approval_communicated(rt, "A", "R", "P", NOW)
+    del decision.payload["credit_request_id"]
+    decision.occurred_at = NOW - timedelta(days=1)
+    assert not approval_communicated(rt, "A", "R", "P", NOW)
+
+
+@pytest.mark.spec("DL-30")
+def test_legacy_approval_does_not_cover_a_later_created_request(rt, monkeypatch):
+    setup_file(rt)
+    rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP', 'A', 'P', ?, 'u')",
+        (NOW.isoformat(),),
+    )
+    rt.store.set("application_party", "AP", "role", "applicant", source="applicant_stated", collected_by="u")
+    rt.store.set("party", "P", "party_kind", "individual", source="applicant_stated", collected_by="u")
+    legacy = event(1, "EV-11", decision="approve")
+    legacy.occurred_at = NOW - timedelta(days=1)
+    monkeypatch.setattr("los.deadlines.score_approval.events_of", lambda *args: [legacy])
     assert not approval_communicated(rt, "A", "R", "P", NOW)
