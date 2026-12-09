@@ -47,3 +47,5 @@ Run the gate. Record the command, date and result in `evidence`. If work stops, 
 ## Resume notes
 
 - Read the AR-08 property-use fact definition added by a02. Do not substitute `agricultural_land`, which implements a different FCA test. Count an absent value as unresolved only when it can change the result.
+- The current dwelling helper returns on the first known dwelling. The property-use test must evaluate all securing dwellings. Test residential plus agricultural, residential plus unknown, and a non-dwelling farm parcel in both relevant link orders. A known independent exclusion does not wait for unrelated missing facts. Keep the existing AR-07 tests and include a case in which HMDA is excluded but Regulation B still applies.
+- Check the synthetic residential-use inputs in seed scenarios s01, s06, s09 and s10, the demo portfolio and shared system-test fixtures. Supply explicit use evidence where the fictional case supports it. Do not default missing field values to residential. Rebuild a draft after the applicable facts change. Do not change a locked register snapshot.
