@@ -505,3 +505,32 @@ def test_no_waiver_has_prompt_policy_but_no_30_day_reg_b_row(app_rt):
         evidence="signed waiver",
     )
     assert rows(app_rt, "DL-14b") == []
+
+
+@pytest.mark.spec("DL-14b")
+def test_secondary_applicant_waiver_does_not_start_no_closing_deadline(app_rt):
+    app_rt.conn.execute(
+        "INSERT INTO party (id, created_at, created_by) VALUES ('P2', ?, 'u1')", (app_rt.clock.now().isoformat(),)
+    )
+    app_rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP2', ?, 'P2', ?, 'u1')",
+        (APP, app_rt.clock.now().isoformat()),
+    )
+    app_rt.store.set(
+        "application_party", "AP2", "role", "co_applicant", source="seed", collected_by="u1", change_reason="test"
+    )
+    app_rt.store.set(
+        "application_party", "AP1", "liability", "primary", source="seed", collected_by="u1", change_reason="test"
+    )
+    record(
+        app_rt,
+        "appraisal_copy_waiver",
+        at(2027, 3, 1, 9),
+        applicant_party_id="P2",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
+    record(app_rt, "will_not_consummate", at(2027, 3, 1))
+    assert rows(app_rt, "DL-14b") == []

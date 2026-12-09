@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from los.calendars import BD_G, CD, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.db.connection import transaction
 from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
+from los.deadlines.valuation_evidence import eligible_valuation_applicants
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of, on_event, register_event_type
@@ -104,15 +105,7 @@ def appraisal_no_closing_due(rt: Runtime, application_id: str, rule: DeadlineRul
             and p.get("applicant_party_id")
         ):
             continue
-        parties = rt.conn.execute(
-            "SELECT id FROM application_party WHERE application_id = ? AND party_id = ?",
-            (application_id, p["applicant_party_id"]),
-        ).fetchall()
-        if any(
-            (role := rt.store.get("application_party", row["id"], "role"))
-            and role.value in ("applicant", "co_applicant", "borrower", "co_borrower")
-            for row in parties
-        ):
+        if p["applicant_party_id"] in eligible_valuation_applicants(rt, application_id):
             return Computed(add_days(event_day(trigger), 30, CD, rt.calendars))
     return None
 

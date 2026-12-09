@@ -4,35 +4,14 @@ from datetime import date
 
 from los.calendars import BD_G, WAITING, add_days, reg_b_business_days
 from los.deadlines.engine import copy_receipt_day, event_day
+from los.deadlines.valuation_evidence import eligible_valuation_applicants
 from los.runtime import Runtime
 from los.workflow.events import events_of
 
 
 def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hpml: bool = False) -> tuple[bool, str]:
     """Return whether each current valuation copy meets its timing duty, and the reason if not."""
-    rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
-    ).fetchall()
-    applicants = []
-    primary = []
-    lead = []
-    for row in rows:
-        role = rt.store.get("application_party", row["id"], "role")
-        if role and role.value in ("applicant", "co_applicant", "borrower", "co_borrower"):
-            applicants.append(row["party_id"])
-            if role.value in ("applicant", "borrower"):
-                lead.append(row["party_id"])
-            liability = rt.store.get("application_party", row["id"], "liability")
-            if liability and liability.value == "primary":
-                primary.append(row["party_id"])
-    designated = rt.store.get("application", application_id, "notice_recipient_party_id")
-    if len(set(primary)) == 1:
-        eligible = set(primary)
-    elif len(set(lead)) == 1:
-        eligible = set(lead)
-    else:
-        eligible = {str(designated.value)} if designated else set(primary or applicants)
-    eligible &= set(applicants)
+    eligible = eligible_valuation_applicants(rt, application_id)
     versions = [e for e in events_of(rt, application_id, "EV-08") if event_day(e) <= closing]
     if not versions:
         return False, "No completed valuation is on file for the proposed closing date."
