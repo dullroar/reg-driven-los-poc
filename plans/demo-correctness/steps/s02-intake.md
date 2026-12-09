@@ -44,6 +44,9 @@ The API and the screen refuse the same empty file. The user sees which fact to a
 
 Run the gate. Record the command, date and result in `evidence`. If work stops, record the next action below.
 
+- On 2026-12-09, repeated the baseline HTTP probe with the same test fixtures at candidate `07323da`. The same completion request now returned `409`, with "Add a linked party and a credit request before marking the application complete." The file stayed `received`. Snapshots of facts, events and deadlines were equal before and after the refusal.
+- The worker's focused tests passed, including two tests of the independent TRID clock. The full driver gate also checks the API and screen results before it marks the step done.
+
 ## Resume notes
 
 - Pre-fix check on `main` at `b58b3e8` on 2026-12-09. The local test API with an isolated synthetic database returned `200` and `received` for `POST /api/v1/applications` with only `channel`. `POST /api/v1/applications/{id}/complete` then returned `200` and `underwriting`. It added an EV-04, two state changes, a `completed_at` fact and DL-08 clock rows. The managed worker sandbox timed out before the first response. The same API fixture outside that sandbox produced the results above.
