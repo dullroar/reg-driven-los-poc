@@ -24,4 +24,4 @@ DL-21,Committee decision,committee_meeting_scheduled,committee_decision_made,,fu
 DL-22,List of three approved independent evaluators,independent_evaluation_requested,evaluator_list_provided,,days_after,30,CD,M,§ 617.7310(d)(1),079
 DL-23,Applicant engages an evaluator,evaluator_list_provided,evaluator_engaged,,days_after,30,CD,M,§ 617.7310(d)(2),079
 DL-31,Record on the loan/application register,EV-10,,AR-08=reportable,function,,,M,§ 1003.4(f),080
-DL-32,Annual register submission,reporting_year_ended,,AR-08=reportable,function,,,M,§ 1003.5(a)(1)(i),081
+DL-32,Annual register submission,reporting_year_ended,,AR-08=reportable,function,,,M,§ 1003.5(a)(1)(iii),081

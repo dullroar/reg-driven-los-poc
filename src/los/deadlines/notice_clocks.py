@@ -227,8 +227,11 @@ def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigg
 @deadline("DL-32")
 @implements("DL-32")
 def annual_register_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """March 1 of the year after the reporting year."""
-    return Computed(date(event_day(trigger).year + 1, 3, 1), "annual register submission")
+    """March 1, or the next Monday when March 1 falls on a weekend."""
+    due = date(event_day(trigger).year + 1, 3, 1)
+    if due.weekday() >= 5:
+        due += timedelta(days=7 - due.weekday())
+    return Computed(due, "annual register submission")
 
 
 @implements("DL-R1")
