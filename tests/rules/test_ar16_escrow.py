@@ -143,6 +143,30 @@ def test_escrow_small_lender_requires_all_historical_evidence():
     assert "small_lender" in result["escrow_policies"][0]["exception_bases"]
 
 
+@pytest.mark.parametrize("other", [None, "Unknown"])
+def test_escrow_one_proved_low_asset_year_suffices(other):
+    assets = {"2025": "999999999"}
+    if other is not None:
+        assets["2026"] = other
+    profile = {
+        "claim": True,
+        "assets_by_year": assets,
+        "prior_law_required_escrow": False,
+        "prior_consistent_escrow_policy": False,
+    }
+    assert escrow_result(escrow_context(profile=profile))["escrow_required"] is False
+
+
+def test_escrow_no_proved_low_asset_year_needs_both_years():
+    profile = {
+        "claim": True,
+        "assets_by_year": {"2025": "1000000000"},
+        "prior_law_required_escrow": False,
+        "prior_consistent_escrow_policy": False,
+    }
+    assert escrow_result(escrow_context(profile=profile))["escrow_required"] == "Unknown"
+
+
 @pytest.mark.parametrize(("day", "expected"), [(date(2027, 6, 30), False), (date(2027, 7, 1), True)])
 def test_escrow_small_lender_changed_status_july_boundary(day, expected):
     profile = {
@@ -228,6 +252,18 @@ def test_escrow_mixed_residential_and_commercial_collateral_needs_review():
     residential = evaluate("AR-16", ctx, "L1")
     assert residential.outcome == "indeterminate"
     assert residential.details["escrow_required"] is True
+
+
+def test_escrow_non_sfha_dwelling_still_makes_mixed_security_need_review():
+    ctx = loan_context()
+    ctx._source._params["flood_escrow_lender_profile"] = '{"claim":false}'
+    ctx._source._outcomes[("AR-02", "C1")] = Result(
+        "flags_set", details={"residential_improved_real_estate_flood": True}
+    )
+    ctx._source._facts[("flood_determination", "F1")]["in_sfha"] = "N"
+    result = evaluate("AR-16", ctx, "L2")
+    assert result.outcome == "indeterminate"
+    assert result.details["escrow_required"] == "Unknown"
 
 
 def test_escrow_historical_transaction_and_zero_balance_need_review():

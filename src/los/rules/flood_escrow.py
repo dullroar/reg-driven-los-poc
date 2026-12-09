@@ -44,11 +44,17 @@ def _lender_exception(ctx: RuleContext, transaction: date) -> bool | str:
         if old_law or old_policy:
             return False
         assets = profile["assets_by_year"]
-        amounts = [Decimal(str(assets[str(year)])) for year in (transaction.year - 2, transaction.year - 1)]
-        if any(not amount.is_finite() or amount < 0 for amount in amounts):
-            return UNKNOWN
-        if any(amount < Decimal("1000000000") for amount in amounts):
+        amounts = []
+        for year in (transaction.year - 2, transaction.year - 1):
+            try:
+                amount = Decimal(str(assets[str(year)]))
+                amounts.append(amount if amount.is_finite() and amount >= 0 else None)
+            except (KeyError, TypeError, ValueError, InvalidOperation):
+                amounts.append(None)
+        if any(amount is not None and amount < Decimal("1000000000") for amount in amounts):
             return True
+        if any(amount is None for amount in amounts):
+            return UNKNOWN
         if transaction < date(transaction.year, 7, 1):
             prior = Decimal(str(assets[str(transaction.year - 3)]))
             if not prior.is_finite() or prior < 0:
@@ -164,8 +170,9 @@ def assess_escrow(
     local_required = [building for building in local_buildings if building["status"] == "designated_loan"]
     all_required = [building for building in all_buildings if building["status"] == "designated_loan"]
     flags = []
-    for building in all_required:
-        other_id = building["collateral_id"]
+    building_links = {link for building in all_buildings for link in building.get("link_ids", [building["link_id"]])}
+    building_collaterals = {ctx.parent("collateral_link", link, "collateral") for link in building_links}
+    for other_id in sorted(building_collaterals):
         other = ctx.outcome("AR-02", other_id)
         flag = other.details.get("residential_improved_real_estate_flood")
         if ctx.fact("collateral", other_id, "collateral_type") == "manufactured_home":
