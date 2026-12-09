@@ -6619,7 +6619,7 @@
         "operationId": "citations.resolve",
         "parameters": [
           {
-            "description": "Citation text to resolve to verified official sources; defaults to empty text.",
+            "description": "Citation text to resolve. Defaults to empty text.",
             "in": "query",
             "name": "citation",
             "required": false,
