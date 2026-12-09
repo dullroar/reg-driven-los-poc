@@ -88,3 +88,29 @@ def test_bad_layout_does_not_claim_edits_ran():
     result = validate_fig("1|2\n", load_guide(REFERENCE, 2026))
     assert result["ran"] == []
     assert result["findings"][0]["edit"] == "layout"
+
+
+def test_ordinary_ages_scores_and_amount_are_not_enum_or_exemption_codes():
+    ts, lar = fixture()
+    for pos, value in {10: "1111", 55: "38", 56: "41", 62: "740", 63: "690", 64: "1", 66: "2"}.items():
+        lar[pos - 1] = value
+    findings = validate(ts, lar)["findings"]
+    assert not [f for f in findings if f["edit"] in {"layout", "evidence"}]
+
+
+def test_counts_do_not_parse_unicode_or_unbounded_integers():
+    ts, lar = fixture()
+    for count in ("²", "9" * 5000):
+        ts[12] = count
+        assert any(f["edit"] == "S304" for f in validate(ts, lar)["findings"])
+
+
+def test_originated_uli_comparison_ignores_case():
+    ts, lar = fixture()
+    ts[12] = "2"
+    lar[10] = "1"
+    other = lar.copy()
+    other[2] = other[2].lower()
+    text = "\n".join("|".join(row) for row in (ts, lar, other))
+    result = validate_fig(text, load_guide(REFERENCE, 2027))
+    assert any(f["edit"] == "S306" for f in result["findings"])

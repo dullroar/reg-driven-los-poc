@@ -126,8 +126,14 @@ def validate_fig(
 
     check(ts[0] == "1", "S300", 1, [1], "The first record identifier must be 1.")
     check(ts[2] == str(guide.year), "S302", 1, [3], "The calendar year must match the reporting year.")
+    count_valid = bool(re.fullmatch(r"[0-9]+", ts[12]))
+    normalized_count = ts[12].lstrip("0") or "0"
     check(
-        ts[12].isdigit() and int(ts[12]) == len(lar), "S304", 1, [13], "The entry count must match the register rows."
+        count_valid and normalized_count == str(len(lar)),
+        "S304",
+        1,
+        [13],
+        "The entry count must match the register rows.",
     )
     if "S303" in ran:
         check(
@@ -150,7 +156,7 @@ def validate_fig(
     )
     check(ts[9] in _STATES, "V604", 1, [10], "Use a valid two-letter state or territory code.")
     check(bool(re.fullmatch(r"[0-9]{5}(?:-[0-9]{4})?", ts[10])), "V605", 1, [11], "Use a five-digit or ZIP+4 code.")
-    check(ts[12].isdigit() and int(ts[12]) > 0, "V606", 1, [13], "The entry count must be a positive integer.")
+    check(count_valid and normalized_count != "0", "V606", 1, [13], "The entry count must be a positive integer.")
     check(bool(re.fullmatch(r"[0-9]{2}-[0-9]{7}", ts[13])), "V607", 1, [14], "Use the tax ID format 99-9999999.")
     originated: set[str] = set()
     transactions: set[tuple[str, ...]] = set()
@@ -172,8 +178,8 @@ def validate_fig(
         if 1 <= len(uli) <= 22 and 3 not in exemption.get(line, set()):
             fail("evidence", line, [3], "NULI use needs established institution exemption eligibility.")
         if v(11) == "1":
-            check(uli not in originated, "S306", line, [3, 11], "An originated ULI must not repeat.")
-            originated.add(uli)
+            check(uli.upper() not in originated, "S306", line, [3, 11], "An originated ULI must not repeat.")
+            originated.add(uli.upper())
         check(
             bool(re.fullmatch(r"[A-Za-z0-9]{1,45}", uli)) and uli not in {"NA", "Exempt", "1111"},
             "V608",
@@ -195,7 +201,11 @@ def validate_fig(
         check(
             action_date is not None
             and action_date.year == guide.year
-            and (v(11) == "6" or application_date is None or action_date >= application_date),
+            and (
+                v(11) not in {"1", "2", "3", "4", "5", "7", "8"}
+                or application_date is None
+                or action_date >= application_date
+            ),
             "V619",
             line,
             [4, 11, 12],
@@ -261,6 +271,18 @@ def validate_fig(
                     [field.number],
                     "Institution exemption eligibility and election are not established.",
                 )
-            if value and (field.codes or field.sentinels) and value not in field.codes + field.sentinels:
+            if (
+                value
+                and field.number not in {55, 56, 62, 63}
+                and (field.codes or field.sentinels)
+                and value not in field.codes + field.sentinels
+            ):
                 fail("layout", line, [field.number], "Value is not listed for this field in the guide.")
+            if value and field.kind.startswith("Numeric") and value not in {field.na, field.exempt}:
+                numeric = r"[0-9]+(?:\.[0-9]+)?" if field.number == 10 else r"[0-9]+"
+                if not re.fullmatch(numeric, value):
+                    fail("layout", line, [field.number], "This numeric field has an invalid format.")
+            width = re.search(r"Width (up to |is )(\d+) characters", field.kind)
+            if value and width and ((width[1] == "is " and len(value) != int(width[2])) or len(value) > int(width[2])):
+                fail("layout", line, [field.number], "The field does not meet the guide width.")
     return {"ran": sorted(ran), "findings": findings, "not_run": not_run}
