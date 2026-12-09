@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from los.calendars import BD_G, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
-from los.deadlines.ended_duties import CLOSING_ONLY, Lifecycle, closing_duty_ended, lifecycle
+from los.deadlines.ended_duties import CLOSING_ONLY, PRIOR_TO_EXTENSION, Lifecycle, closing_duty_ended, lifecycle
 from los.errors import FactError
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
@@ -483,6 +483,25 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
             if e.event_type == "counteroffer_accepted"
             or (e.payload.get("decision") == "deny" and not e.payload.get("received_at"))
         ]
+    if (
+        rule.spec_id in PRIOR_TO_EXTENSION
+        and rt.conn.execute(
+            "SELECT 1 FROM event WHERE application_id = ? AND event_type = 'committee_decision_made' LIMIT 1",
+            (application_id,),
+        ).fetchone()
+    ):
+        from los.deadlines.reversal_evidence import prior_reuse
+
+        epoch = lifecycle(rt, application_id).epoch
+        if epoch is not None:
+            stops = [
+                event
+                for event in stops
+                if event_order(event) >= event_order(epoch)
+                or prior_reuse(
+                    rt, application_id, rule.spec_id, event, reversal_event=epoch, subject_id=application_id
+                ).allowed
+            ]
     return sorted(stops, key=event_order)
 
 
@@ -596,16 +615,31 @@ def _sync_one(
     if rule.spec_id in ("DL-18", "DL-19"):
         holds = holds and _fca_decision_applies(rt, application_id, trigger if rule.spec_id == "DL-18" else None)
     state_rule = rule.trigger == STATE_TRIGGER
+    use_subject = state_rule or (rule.spec_id in PRIOR_TO_EXTENSION and file_lifecycle and file_lifecycle.epoch)
     column, value = (
-        ("subject_id", _subject_of(application_id, trigger)) if state_rule else ("trigger_event_id", trigger.event_id)
+        ("subject_id", _subject_of(application_id, trigger)) if use_subject else ("trigger_event_id", trigger.event_id)
     )
     existing = rt.conn.execute(
-        "SELECT deadline_id, status, due_at, satisfied_by_event_id FROM deadline"
+        "SELECT deadline_id, status, due_at, satisfied_by_event_id, trigger_event_id FROM deadline"
         " WHERE application_id = ? AND deadline_rule_id = ?"
         f" AND {column} = ? AND class = ? ORDER BY deadline_id DESC LIMIT 1",
         (application_id, rule.spec_id, value, rule.obligation_class),
     ).fetchone()
     stop = _stop_event(rt, application_id, rule, trigger)
+    old_due = None
+    epoch = file_lifecycle.epoch if file_lifecycle else None
+    if (
+        rule.spec_id in PRIOR_TO_EXTENSION
+        and epoch
+        and holds
+        and existing is not None
+        and existing["status"] in ("met", "missed")
+        and existing["trigger_event_id"] != epoch.event_id
+        and (stop is None or existing["satisfied_by_event_id"] != stop.event_id)
+    ):
+        old_due = parse_day(existing["due_at"])
+        existing = None
+        trigger = epoch
     # A withdrawal after the oldest trigger event ends the duty. A later run of the rules does not start it again.
     start = first or trigger
     withdrawal = (
@@ -616,7 +650,7 @@ def _sync_one(
     refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
     can_invalidate = rule.spec_id == "DL-04"
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
-    due = result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None
+    due = old_due or (result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None)
     withdrawn = closing_duty_ended(rt, application_id, rule.spec_id, state=file_lifecycle) or (
         withdrawal is not None
         and (stop is None or event_order(withdrawal) < event_order(stop))
@@ -691,7 +725,7 @@ def _sync_one(
             rule.spec_id,
             trigger.event_id,
             subject_id,
-            result.due_at.isoformat() if result.due_at else None,
+            due.isoformat() if due else None,
             status,
             satisfied,
             rule.obligation_class,

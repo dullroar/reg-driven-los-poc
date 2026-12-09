@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from los.deadlines.conditions import condition_state
+from los.deadlines.ended_duties import closing_duty_ended, lifecycle
 from los.deadlines.engine import SCORE_RULES, deadlines_of, event_day, load_rules
 from los.rules import determinations
 from los.rules.base import INDETERMINATE, RULES
@@ -205,6 +206,7 @@ class _Application:
         self.outcomes = load_outcomes(rt.reference_dir)
         self.rules = {rule.spec_id: rule for rule in load_rules(rt.reference_dir)}
         self.deadlines = [item for item in deadlines_of(rt, application_id) if item.cls == LEGAL]
+        self.final_action = lifecycle(rt, application_id)
         self.findings = _milestone_findings(rt, application_id)
         lead = rt.params.get(LEAD_PARAMETER, rt.clock.today())
         self.lead_days = int(lead[0]) if lead else 0
@@ -222,6 +224,8 @@ class _Application:
         for item in self.deadlines:
             if item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
                 continue
+            if closing_duty_ended(self.rt, self.application_id, item.deadline_rule_id, state=self.final_action):
+                continue  # Keep the recorded occurrence, but do not mark an ended future duty as current.
             if regime.regime_id == "fca_borrower_rights" and item.deadline_rule_id in {"DL-19", "DL-23"}:
                 # These are applicant action windows, not lender completion duties.
                 continue
