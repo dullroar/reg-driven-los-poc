@@ -79,6 +79,7 @@ def hrt(rt):
     _fact(rt, "application_party", "AP1", "role", "applicant")
     _fact(rt, "application", APP, "received_at", datetime(2027, 1, 10, 10, 0, tzinfo=zone))
     _fact(rt, "application", APP, "action_taken", "originated", source="system_derived")
+    _fact(rt, "application", APP, "status", "booked", source="system_derived")
     _fact(rt, "application", APP, "action_taken_date", date(2027, 2, 15), source="system_derived")
     _row(rt, "credit_request", CR, application_id=APP)
     _fact(rt, "credit_request", CR, "note_amount", Decimal("250000.00"))
@@ -285,6 +286,7 @@ def test_a_row_with_a_missing_field_blocks_the_lock_and_a_documented_exclusion_l
     # A second loan with no collateral facts: its row can not be complete.
     _row(hrt, "application", "APP2")
     _fact(hrt, "application", "APP2", "action_taken", "denied", source="system_derived")
+    _fact(hrt, "application", "APP2", "status", "denied", source="system_derived")
     _fact(hrt, "application", "APP2", "action_taken_date", date(2027, 3, 20), source="system_derived")
     _add_request(hrt, "CR2", "APP2")
     hmda.build_quarter(hrt, QUARTER, by="u-compliance", user_roles=COMPLIANCE)
