@@ -196,9 +196,12 @@ def _condition_holds(rt: Runtime, application_id: str, condition: str) -> bool:
         if outcome == "indeterminate":
             return True
         value = outcome if not key else determination.details.get(key)  # type: ignore[union-attr]
-        if (value is None and condition == "AR-05.appraisal_required=true") or (
-            value is not None and str(value).lower() == expected.lower()
-        ):
+        if condition == "AR-05.appraisal_required=true":
+            if outcome == "not_hpml":
+                continue
+            if value is None or str(value).lower() == "unknown":
+                return True
+        if value is not None and str(value).lower() == expected.lower():
             return True
     return False
 
@@ -351,7 +354,7 @@ def _consummation(rt: Runtime, application_id: str) -> Event | None:
     return min(events_of(rt, application_id, CONSUMMATION), key=event_order, default=None)
 
 
-def copy_receipt_day(rt: Runtime, event: Event) -> date | None:
+def copy_receipt_day(rt: Runtime, event: Event, *, hpml: bool = True) -> date | None:
     """Receipt proven by evidence, in-person delivery, or the mail presumption."""
     sent = event_day(event)
     payload = event.payload
@@ -359,7 +362,9 @@ def copy_receipt_day(rt: Runtime, event: Event) -> date | None:
     if actual is not None and actual < sent:
         actual = None
     if payload.get("method") == "us_mail":
-        presumed = add_days(sent, 3, BD_G, rt.calendars)
+        presumed = (
+            add_days(sent, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(sent, 3, WAITING, rt.calendars)
+        )
         return min(actual, presumed) if actual else presumed
     if payload.get("method") == "in_person":
         return actual or sent

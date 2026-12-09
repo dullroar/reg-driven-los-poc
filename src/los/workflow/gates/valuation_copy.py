@@ -43,7 +43,7 @@ def valuation_copy_status(rt: Runtime, application_id: str, closing: date, *, hp
         grouped.setdefault(version.payload.get("valuation_id"), []).append(version)
 
     def receipt(copy):
-        return copy_receipt_day(rt, copy)
+        return copy_receipt_day(rt, copy, hpml=hpml)
 
     def matches(copy, version, all_versions, party):
         payload = copy.payload

@@ -73,7 +73,7 @@ def grt(rt, request):
     _fact(rt, "collateral_link", LINK, "lien_position_confirmed", True)
     _fact(rt, "application", APP, "status", "approved", source="system_derived")
     _determine(rt, "AR-04", REQUEST, "not_covered")
-    _determine(rt, "AR-05", REQUEST, "not_hpml", appraisal_required=False, escrow_required=False)
+    _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
     _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
     _determine(rt, "AR-09", REQUEST, "not_required")
     _determine(rt, "AR-12", APP, "in_territory")

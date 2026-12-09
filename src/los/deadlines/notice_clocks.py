@@ -110,8 +110,8 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
 @deadline("DL-16")
 @implements("DL-16")
 def hpml_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """Track the prompt copy duty without inventing a fixed legal due date."""
-    return Computed(None, "HPML appraisal copy due promptly")
+    """Track the appraisal receipt timing duty before consummation."""
+    return Computed(None, "HPML appraisal copy receipt timing before consummation")
 
 
 @deadline("DL-16 waiting")

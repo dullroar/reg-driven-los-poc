@@ -431,10 +431,22 @@ def test_valuation_prompt_policy_uses_completion_date_and_keeps_late_evidence(ap
 
 
 @pytest.mark.spec("DL-16")
-@pytest.mark.parametrize("required, expected", [(True, True), (False, False), (None, True)])
-def test_hpml_appraisal_coverage_uses_ar05_detail(app_rt, required, expected):
+@pytest.mark.parametrize(
+    "outcome, required, expected",
+    [
+        ("hpml", True, True),
+        ("hpml", False, False),
+        ("hpml", None, True),
+        ("hpml", "Unknown", True),
+        ("not_hpml", None, False),
+        ("indeterminate", None, True),
+    ],
+)
+def test_hpml_appraisal_coverage_uses_ar05_detail(app_rt, outcome, required, expected):
     details = {} if required is None else {"appraisal_required": required}
-    app_rt.conn.execute("UPDATE determination SET details = ? WHERE rule_id = 'AR-05'", (json.dumps(details),))
+    app_rt.conn.execute(
+        "UPDATE determination SET outcome = ?, details = ? WHERE rule_id = 'AR-05'", (outcome, json.dumps(details))
+    )
     record(app_rt, "EV-08", at(2027, 3, 1))
     assert bool(rows(app_rt, "DL-16")) is expected
 
