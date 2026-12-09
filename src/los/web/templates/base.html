@@ -1,4 +1,5 @@
 <!doctype html>
+{% from "authority.html" import official_citation %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -39,7 +40,7 @@
         {% set link %}<a class="badge badge-block" href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>{% endset %}
         <span class="rule">Rule: {% if b.rule_name %}{{ b.rule_name }} ({{ link }}){% else %}{{ link }}{% endif %}.</span>
         {% endif %}
-        {% if b.citation %}<span class="citation">Citation: {{ b.citation }}.</span>{% endif %}
+        {% if b.citation %}<span class="citation">Citation: {{ official_citation(b.citation) }}.</span>{% endif %}
       </li>
       {% endfor %}
     </ul>

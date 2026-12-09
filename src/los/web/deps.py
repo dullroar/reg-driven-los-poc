@@ -351,6 +351,17 @@ def compliance_mark(mark: str) -> Markup:
     )
 
 
+def official_citation_parts(value: str | None) -> list[dict[str, str | None]]:
+    """Use the same approved authority text and links on every screen, once per reference and request."""
+    citation = str(value) if value else NOT_RECORDED
+
+    def read(request: Request) -> list[dict[str, str | None]]:
+        outcome = operate(request, "citations.resolve", query={"citation": citation})
+        return outcome.data["parts"] if outcome.ok else [{"text": citation, "url": None}]
+
+    return _once(("citation", citation), read)
+
+
 TEMPLATES.env.filters.update(
     label=label,
     role_label=role_label,
@@ -365,7 +376,7 @@ TEMPLATES.env.filters.update(
     or_not_recorded=or_not_recorded,
     class_label=class_label,
 )
-TEMPLATES.env.globals.update(can=_can, compliance_mark=compliance_mark)
+TEMPLATES.env.globals.update(can=_can, compliance_mark=compliance_mark, official_citation_parts=official_citation_parts)
 
 
 # ------------------------------------------------------------------------------------------------------ errors

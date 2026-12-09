@@ -1,4 +1,5 @@
 {# Panel: what the rules decided. `panel` has `application_id`, `items` and `error`. #}
+{% from "authority.html" import official_citation %}
 {% set aid = panel.application_id %}
 <section aria-label="Determinations" class="determinations">
   <h2>Determinations</h2>
@@ -29,7 +30,7 @@
         {% if d.override and not d.override.approved %}<br><span class="badge badge-o">Override: waits for approval</span>{% endif %}
       </td>
       <td class="rationale">{{ d.rationale | plain(known) | or_not_recorded }}</td>
-      <td>{{ d.cites | join("; ") if d.cites else "Not recorded" }}</td>
+      <td>{{ official_citation(d.cites | join("; ")) if d.cites else "Not recorded" }}</td>
     </tr>
     {% endfor %}
     </tbody>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "authority.html" import official_citation %}
 {% block title %}{{ d.spec_id }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% macro files(entries) %}
@@ -18,7 +19,7 @@
 <div data-raw>
 {% for r in d.data %}
 <h3><code>{{ r.file }}</code></h3>
-<dl class="facts">{% for key, value in r.row.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+<dl class="facts">{% for key, value in r.row.items() %}<dt>{{ key }}</dt><dd>{% if key in ("citation", "cite", "cites", "source") %}{{ official_citation(value) }}{% else %}{{ value }}{% endif %}</dd>{% endfor %}</dl>
 {% else %}<p>No entry.</p>{% endfor %}
 </div>
 <h2>Tests</h2>

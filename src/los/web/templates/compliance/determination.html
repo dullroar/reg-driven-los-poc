@@ -3,6 +3,7 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
 {% block content %}
 {% from "compliance/_macros.html" import requirement with context %}
+{% from "authority.html" import official_citation %}
 {% set base = "/applications/" ~ application_id %}
 <h1>Determination: {{ ("spec:" ~ d.rule_id) | name | plain }} (<a href="/trace/{{ d.rule_id }}">{{ d.rule_id }}</a>)</h1>
 <p><a href="{{ base }}">Back to the application</a> · <a href="{{ base }}/determinations">All determinations</a>
@@ -14,7 +15,7 @@
   <dt>Rule outcome</dt><dd><span class="badge {{ 'badge-block' if d.outcome == 'indeterminate' else 'badge-ok' }}">{{ d.outcome | words }}</span></dd>
   {% if d.override and d.override.approved %}<dt>Outcome after the override</dt><dd><span class="badge badge-block">{{ d.override.outcome | words }}</span> approved by {{ d.override.approved_by | user_name }}</dd>{% endif %}
   <dt>Why</dt><dd>{{ d.rationale | plain(known) | or_not_recorded }}</dd>
-  <dt>Citations</dt><dd>{% for c in d.cites %}<span class="badge">{{ c }}</span> {% else %}Not recorded{% endfor %}</dd>
+  <dt>Citations</dt><dd>{% for c in d.cites %}<span class="badge">{{ official_citation(c) }}</span> {% else %}Not recorded{% endfor %}</dd>
   <dt>Evaluated at</dt><dd>{{ d.evaluated_at | datetime }}</dd>
   {% if missing %}<dt>Missing facts</dt><dd>{{ missing | join(", ") }}</dd>{% endif %}
 </dl>
