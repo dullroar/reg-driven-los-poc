@@ -236,6 +236,7 @@ def test_a_decision_records_the_credit_reports_that_it_used(api, db_path):
 )
 @pytest.mark.spec("173", "AR-17", "N-01")
 def test_adverse_notice_previews_and_receipts_follow_each_consumer(api, db_path):
+    prepare(db_path)
     report1, score1 = pulled_report(api, "000-00-0720")
     report2, score2 = pulled_report(api, "000-00-0655")
     conn = connect(db_path)
@@ -248,7 +249,6 @@ def test_adverse_notice_previews_and_receipts_follow_each_consumer(api, db_path)
         conn.close()
     set_fact(db_path, "credit_report", report2, "used_in_decision", True)
     set_status(db_path, "underwriting")
-    prepare(db_path)
     decided = api.post(
         f"/applications/{APP}/decision",
         {
