@@ -405,7 +405,7 @@ def _hmda_rows(request: Request, rows: list[dict]) -> list[dict]:
     for row in rows:
         # A locked quarter holds no monitoring information for a role that cannot read it.
         others = [key for key in HMDA_LABELS if key not in HMDA_MAIN and (key != "monitoring" or key in row)]
-        others += sorted(key for key in row if key not in HMDA_LABELS)
+        others += sorted(key for key in row if key not in HMDA_LABELS and key not in {"applicant_slots", "fig_values"})
         found.append(
             {
                 "application_id": row.get("application_id"),
@@ -474,7 +474,11 @@ GAP_NAMES = {
 
 def _gap(item: dict) -> dict:
     """One gap in the words of the screen. The trace page of a deferred requirement gives its reason."""
-    return {**item, "name": GAP_NAMES.get((item["record"], item["field_number"]), item["name"])}
+    name = GAP_NAMES.get((item["record"], item["field_number"]), item["name"])
+    reason = item["reason"].replace("its result", "its outcome")
+    if (item["record"], item["field_number"]) in GAP_NAMES:
+        reason = reason.replace("State", "postal abbreviation")
+    return {**item, "name": name, "reason": reason}
 
 
 def _register_years(request: Request, user: dict) -> list[dict]:
@@ -492,7 +496,14 @@ def _register_years(request: Request, user: dict) -> list[dict]:
         if not draft or "compliance" in user["roles"]:
             made = operate(request, "hmda.lar_file", path={"year": year}, query={"draft": "true"} if draft else {})
             if made.ok:
-                entry = {**entry, "made": True, "gaps": [_gap(item) for item in made.data["gaps"]]}
+                entry = {
+                    **entry,
+                    "made": True,
+                    "gaps": [_gap(item) for item in made.data["gaps"]],
+                    "redacted": made.data["redacted"],
+                    "guide": made.data["guide"],
+                    "filing_review": made.data["filing_review"],
+                }
         found.append(entry)
     return found
 
@@ -524,6 +535,10 @@ async def hmda_file(request: Request, year: str, user: UserDep, draft: str = "")
         elif error["code"] == "restricted":
             error["message"] = "Only a Compliance Specialist can make a draft of an open quarter."
         return _choose_page(request, user, error=error, status_code=outcome.status)
+    if outcome.data["filing_review"] == "unsupported_year":
+        return _choose_page(
+            request, user, error={"message": "No supported filing guide is available for this year."}, status_code=409
+        )
     return Response(
         outcome.data["content"].encode("utf-8"),
         media_type="text/plain; charset=utf-8",

@@ -9,9 +9,20 @@ import pytest
 from los import monitoring
 from los.errors import FactError, RestrictedError, WorkflowError
 from los.reports import hmda
+from los.reports.hmda_fig_layout import load_guide
 from los.workflow.gates.g08 import lock_quarter
 from tests.reports.test_compliance_file import REFERENCE_DIR, book_a_home_loan, run
-from tests.reports.test_reports import APP, COMPLIANCE, CR, LEI, PARTY, hrt  # noqa: F401 - `hrt` is a fixture
+from tests.reports.test_reports import (  # noqa: F401 - `hrt` is a fixture
+    APP,
+    COMPLIANCE,
+    CR,
+    LEI,
+    PARTY,
+    _determine,
+    _fact,
+    _row,
+    hrt,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 YEAR = "2027"
@@ -115,9 +126,21 @@ def test_the_action_codes_are_the_external_codes_of_the_code_set(rt):
 def test_each_register_value_of_a_row_has_a_field_in_the_table(hrt):  # noqa: F811
     row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
     sources = {line["register_value"] for line in codes_table()}
-    # The first two are IDs. `hpml` decides the rate spread, and the external action code is in the table.
-    others = {"application_id", "credit_request_id", "hpml", "action_taken_external", "monitoring"}
+    # Identity and protected payload metadata are not output cells. Derived source cells must use actual positions.
+    others = {
+        "application_id",
+        "credit_request_id",
+        "hpml",
+        "action_taken_external",
+        "monitoring",
+        "applicant_slots",
+        "fig_values",
+    }
     assert set(row) - others <= sources
+    assert row["applicant_slots"]["applicant_id"] == PARTY
+    assert row["applicant_slots"]["co_applicant_state"] == "none"
+    assert set(map(int, row["fig_values"])) <= set(GUIDE[2])
+    assert all(len(cell) == 2 and all(isinstance(part, str) for part in cell) for cell in row["fig_values"].values())
 
 
 # -- the file -------------------------------------------------------------------------------------
@@ -146,6 +169,8 @@ def test_a_draft_file_has_the_word_draft_and_the_layout_of_the_guide(hrt):  # no
     assert found["line_count"] == 2
     assert (len(sheet), len(line)) == (15, 110)
     assert (sheet[0], sheet[2], sheet[3], sheet[12], sheet[14]) == ("1", "2027", "4", "1", LEI)
+    assert sheet[1] == "Demonstration Farm Credit, ACA"
+    assert (found["guide"]["year"], found["guide"]["version"], found["filing_review"]) == (2027, "1.0", "edits_pending")
     row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
     wanted = {
         1: "2",
@@ -169,21 +194,61 @@ def test_a_draft_file_has_the_word_draft_and_the_layout_of_the_guide(hrt):  # no
         57: "86",
         59: "2.100",
         61: "1",
+        63: "9999",
+        66: "10",
+        68: "10",
         110: "2",
     }
     assert {number: text for number, text in enumerate(line, 1) if text} == wanted
 
 
 @pytest.mark.spec("080")
-def test_each_empty_field_is_in_the_gap_list_with_its_reason(hrt):  # noqa: F811
+def test_each_empty_required_field_is_in_the_gap_list_not_each_legal_blank(hrt):  # noqa: F811
     found = make(hrt, draft=True)
     sheet, line = fields_of(found["content"])
     assert gap_numbers(found, 1) == {number for number, text in enumerate(sheet, 1) if not text}
-    assert gap_numbers(found) == {number for number, text in enumerate(line, 1) if not text}
+    legal_blanks = {
+        20,
+        21,
+        22,
+        23,
+        24,
+        26,
+        27,
+        28,
+        29,
+        30,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        67,
+        69,
+        70,
+        71,
+        72,
+    }
+    empty = {number for number, text in enumerate(line, 1) if not text}
+    assert legal_blanks <= empty
+    assert gap_numbers(found) == empty - legal_blanks
     reasons = hmda.deferred_reasons()
     by_requirement = {gap["requirement"]: gap["reason"] for gap in found["gaps"] if gap["record"] == 2}
-    for requirement in ("106", "107", "110", "111", "113", "114", "116", "117", "118", "119"):
+    for requirement in ("106", "107", "110", "111", "113", "116", "117", "118"):
         assert by_requirement[requirement] == reasons[requirement]
+    position_reason = {gap["field_number"]: gap["reason"] for gap in found["gaps"] if gap["record"] == 2}
+    assert all("t10-hmda-cost-fields" in position_reason[number] for number in range(73, 78))
+    assert len({position_reason[number] for number in range(73, 78)}) == 5
+    assert "t11-dti" in position_reason[80] and "b03-organization" in position_reason[95]
     assert all(gap["name"] and gap["reason"] for gap in found["gaps"])
 
 
@@ -204,10 +269,69 @@ def test_a_value_with_no_code_of_the_guide_stays_empty(hrt, attribute, entity, e
 def test_with_two_applicants_the_file_does_not_guess_who_is_the_applicant(hrt):  # noqa: F811
     row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
     row["monitoring"] = {"P1": {"sex": "female"}, "P2": {"sex": "male"}}
+    row.pop("applicant_slots")  # A stored snapshot written before this step has no collection-role proof.
     content, gaps = hmda.lar_text(hrt, YEAR, [row], withheld=False)
     line = fields_of(content)[1]
     assert (line[50], line[51], line[55]) == ("", "", "")
     assert {51, 52, 56} <= {gap["field_number"] for gap in gaps}
+
+
+@pytest.mark.spec("080", "108", "109", "127")
+def test_two_applicants_fill_distinct_columns_even_when_coapplicant_sorts_first(hrt):  # noqa: F811
+    co = "TEST-CO-APPLICANT"
+    _row(hrt, "party", co)
+    _row(hrt, "application_party", "A0", application_id=APP, party_id=co)
+    _fact(hrt, "application_party", "A0", "role", "co_applicant")
+    monitoring.record(
+        hrt,
+        APP,
+        PARTY,
+        {"ethnicity": {"categories": ["hispanic_or_latino", "mexican"]}, "race": {"categories": ["white"]}},
+        by="tests",
+        user_roles=COMPLIANCE,
+    )
+    monitoring.record(
+        hrt,
+        APP,
+        co,
+        {"ethnicity": {"categories": ["not_hispanic_or_latino"]}, "race": {"categories": ["asian"]}, "sex": "male"},
+        by="tests",
+        user_roles=COMPLIANCE,
+    )
+    line = fields_of(make(hrt, draft=True)["content"])[1]
+    assert [line[n - 1] for n in (19, 20, 25, 33, 41, 51, 52)] == ["1", "11", "2", "5", "2", "2", "1"]
+
+
+@pytest.mark.spec("080")
+def test_fig_reportability_uses_reg_z_spread_evidence_not_hpml(hrt):  # noqa: F811
+    _determine(hrt, "AR-05", CR, "not_hpml")
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    assert row["rate_spread"] is None  # The existing G-08 row retains its separate HPML meaning.
+    found = make(hrt, draft=True)
+    assert fields_of(found["content"])[1][58] == "2.100"
+    _row(hrt, "pricing_terms", "UNRELATED-TERM-VERSION", credit_request_id=CR)
+    ambiguous = make(hrt, draft=True)
+    assert fields_of(ambiguous["content"])[1][58] == "" and 59 in gap_numbers(ambiguous)
+
+
+@pytest.mark.spec("080")
+def test_proved_application_disposition_is_not_a_missing_cd_or_score(hrt):  # noqa: F811
+    _fact(hrt, "application", APP, "action_taken", "withdrawn", source="system_derived")
+    outcome = make(hrt, draft=True)
+    line = fields_of(outcome["content"])[1]
+    assert (line[6], line[58], line[61], line[62], line[63], line[65]) == ("2", "NA", "8888", "8888", "9", "9")
+    assert line[72:78] == ["NA"] * 6
+    assert not {7, 59, 62, 63, 64, 66, *range(73, 79)} & gap_numbers(outcome)
+
+
+def test_fig_values_cannot_create_fields_or_claim_unproved_exemption(hrt):  # noqa: F811
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    row["fig_values"].update({"13": ["Street|City\nNew row", ""], "59": ["Exempt", ""]})
+    text, gaps = hmda.lar_text(hrt, YEAR, [row], withheld=False)
+    sheet, line = fields_of(text)
+    assert len(sheet) == 15 and len(line) == 110 and not line[12] and not line[58]
+    reasons = {gap["field_number"]: gap["reason"] for gap in gaps if gap["record"] == 2}
+    assert "separator" in reasons[13] and "eligibility" in reasons[59]
 
 
 @pytest.mark.spec("080", "127")
@@ -219,7 +343,7 @@ def test_a_locked_year_gives_the_stored_rows_and_logs_the_read(hrt):  # noqa: F8
     )  # fmt: skip
     before = len(monitoring.access_log_of(hrt, APP))
     found = make(hrt)
-    assert (found["draft"], found["file_name"]) == (False, "hmda-lar-2027.txt")
+    assert (found["draft"], found["locked"], found["file_name"]) == (True, True, "hmda-lar-2027-DRAFT.txt")
     line = fields_of(found["content"])[1]
     assert (line[17], line[50]) == ("12345678901", "2")
     log = monitoring.access_log_of(hrt, APP)[before:]
@@ -230,6 +354,7 @@ def test_a_locked_year_gives_the_stored_rows_and_logs_the_read(hrt):  # noqa: F8
 def test_the_examiner_gets_the_file_with_no_monitoring_value(hrt):  # noqa: F811
     lock_the_year(hrt)
     found = make(hrt, roles=["examiner"])
+    assert found["locked"] and found["draft"] and found["redacted"]
     line = fields_of(found["content"])[1]
     assert [line[number - 1] for number in (25, 32, 41, 50, 51, 52, 54, 55, 56)] == [""] * 9
     sex = next(gap for gap in found["gaps"] if gap["field_number"] == 51)
@@ -277,10 +402,15 @@ def test_the_file_of_the_booked_home_loan_follows_the_layout(tmp_path):
         assert line[60] == ("1" if row["lien_status"] == 1 else "2")
         assert line[109] == ("1" if row["business_purpose_flag"] else "2")
         assert line[56] == (row["income_thousands"] or "")
+        metadata = load_guide(rt.reference_dir, YEAR).fields[2]
+        gaps = gap_numbers(found)
         for number, text in enumerate(line, 1):
-            assert (text == "") == (number in gap_numbers(found)), number
+            if text:
+                assert number not in gaps, number
+            elif not metadata[number - 1].missing.startswith("Blank"):
+                assert number in gaps, number
             codes = GUIDE[2][number][1]
-            if text and codes and number not in (55, 56):
+            if text and codes and number not in (55, 56, 62, 63):
                 assert text in codes, number
 
     run(db_path, check)

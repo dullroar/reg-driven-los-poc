@@ -1,18 +1,18 @@
 record,field_number,field_name,requirement,register_value,internal_code,fig_code
 1,1,Record Identifier,,record,,1
-1,2,Financial Institution Name,,,,
+1,2,Financial Institution Name,,institution_name,,
 1,3,Calendar Year,,year,,
 1,4,Calendar Quarter,,annual,,4
-1,5,Contact Person's Name,,,,
-1,6,Contact Person's Telephone Number,,,,
-1,7,Contact Person's E-mail Address,,,,
-1,8,Contact Person's Office Street Address,,,,
-1,9,Contact Person's Office City,,,,
-1,10,Contact Person's Office State,,,,
-1,11,Contact Person's Office ZIP Code,,,,
-1,12,Federal Agency,,,,
+1,5,Contact Person's Name,,contact_name,,
+1,6,Contact Person's Telephone Number,,contact_phone,,
+1,7,Contact Person's E-mail Address,,contact_email,,
+1,8,Contact Person's Office Street Address,,contact_street,,
+1,9,Contact Person's Office City,,contact_city,,
+1,10,Contact Person's Office State,,contact_state,,
+1,11,Contact Person's Office ZIP Code,,contact_zip,,
+1,12,Federal Agency,,federal_agency,,
 1,13,Total Number of Entries Contained in Submission,,entries,,
-1,14,Federal Taxpayer Identification Number,,,,
+1,14,Federal Taxpayer Identification Number,,tax_id,,
 1,15,Legal Entity Identifier (LEI),,lei,,
 2,1,Record Identifier,,record,,2
 2,2,Legal Entity Identifier (LEI),,lei,,
