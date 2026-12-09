@@ -244,8 +244,9 @@ def test_n06_needs_a_collateral_in_a_flood_hazard_area(app_rt):
 
 @pytest.mark.spec("N-06", "AR-16")
 def test_flood_notice_names_current_forms_for_each_building(app_rt):
-    for structure in ("BUILDING1", "BUILDING2", "BUILDING3"):
+    for structure in ("BUILDING1", "BUILDING2", "BUILDING3", "OTHER"):
         key(app_rt, "structure", structure, collateral_id="COL1")
+    put(app_rt, "structure", "OTHER", "structure_kind", "other")
     # This unscoped form is newer but cannot replace a building's individual determination.
     put(app_rt, "flood_determination", "FD1", "determination_date", date(2027, 3, 5))
     for form, structure, zone, sfha, participates, day in (
@@ -253,6 +254,7 @@ def test_flood_notice_names_current_forms_for_each_building(app_rt):
         ("FD3", "BUILDING2", "ve", "Y", "N", 2),
         ("FD4", "BUILDING3", "a", "Y", "Y", 1),
         ("FD5", "BUILDING3", "x", "N", "Y", 3),
+        ("FD6", "OTHER", "ah", "Y", "Y", 1),
     ):
         key(app_rt, "flood_determination", form, collateral_id="COL1")
         put(app_rt, "flood_determination", form, "structure_id", structure)

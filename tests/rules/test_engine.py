@@ -113,7 +113,7 @@ def test_first_observed_flood_principal_recomputes_all_request_links(app_rt):
         _set(app_rt, "collateral", collateral, "has_structure", "Y")
         _set(app_rt, "collateral", collateral, "residential_units", 0)
         _set(app_rt, "structure", structure, "residential_use", "N")
-        _set(app_rt, "structure", structure, "detached_from_primary_residence", "N")
+        _set(app_rt, "structure", structure, "detached_from_primary_residence", "Y" if index == 1 else "N")
         _set(app_rt, "structure", structure, "insurable_value", "100000.00")
         _set(app_rt, "flood_determination", form, "in_sfha", "Y")
         _set(app_rt, "flood_determination", form, "community_participates", "Y")
@@ -129,6 +129,10 @@ def test_first_observed_flood_principal_recomputes_all_request_links(app_rt):
     for link in ("L1", "L2"):
         current = determinations.current(app_rt.conn, "AR-16", link)
         assert current.facts_read[f"credit_request:{CR}:outstanding_principal_balance"] == str(fact.fact_id)
+
+    _set(app_rt, "structure", "B1", "flood_detached_personal_use", "Y")
+    assert _outcome(app_rt, "AR-16", "L1") == "exempt"
+    assert determinations.current(app_rt.conn, "AR-16", "L2").details["required_coverage"] == "100000.00"
 
 
 def test_the_first_run_records_one_event_with_the_changes(app_rt):

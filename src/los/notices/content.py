@@ -149,7 +149,12 @@ def _money(value: Decimal) -> str:
 
 def _current_flood_forms(rt: Runtime, collateral_id: str) -> list[tuple[str | None, str]]:
     """Current form for each identified structure, with the unambiguous legacy single-structure fallback."""
-    structures = _children(rt, "structure", "collateral_id", collateral_id)
+    recorded = _children(rt, "structure", "collateral_id", collateral_id)
+    structures = [
+        structure for structure in recorded if _optional(rt, "structure", structure, "structure_kind") != "other"
+    ]
+    if recorded and not structures:
+        return []  # An explicit nonbuilding row is not an unscoped legacy building.
     forms: dict[str | None, list[tuple[str, Any]]] = {}
     for form in _children(rt, "flood_determination", "collateral_id", collateral_id):
         structure = _optional(rt, "flood_determination", form, "structure_id")

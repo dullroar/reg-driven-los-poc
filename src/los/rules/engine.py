@@ -33,8 +33,10 @@ FACT_CHANGED_EVENT = "EV-19"
 # legacy collateral fallback or change the amount and building identity for all links of a request.
 _FLOOD_SCOPE_INPUTS = {
     ("credit_request", "outstanding_principal_balance"),
+    ("structure", "flood_detached_personal_use"),
     ("structure", "physical_building_id"),
     ("structure", "residential_units"),
+    ("structure", "structure_kind"),
     ("flood_determination", "structure_id"),
 }
 
