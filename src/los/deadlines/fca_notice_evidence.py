@@ -137,18 +137,20 @@ def valid_actual_receipt(
     rt: Runtime, application_id: str, event: Event, *, decision_id: str | None = None, party_id: str | None = None
 ) -> bool:
     """Validate a recipient's actual receipt against its decision and stored communication."""
-    decision_id = decision_id or _current_decision(rt, application_id)
-    decision = _decision(rt, application_id, decision_id) if decision_id else None
-    if decision is None or decision.payload.get("decision") not in ADVERSE:
-        return False
     payload = event.payload
     if (
         event.application_id != application_id
         or event.event_type not in {"EV-11", "notice_received:N-01"}
         or payload.get("notice_id") != "N-01"
         or payload.get("receipt_basis") != "actual"
+        or not isinstance(payload.get("communication_id"), str)
+        or not payload.get("communication_id")
         or _datetime(payload.get("received_at")) != event.occurred_at
     ):
+        return False
+    decision_id = decision_id or _current_decision(rt, application_id)
+    decision = _decision(rt, application_id, decision_id) if decision_id else None
+    if decision is None or decision.payload.get("decision") not in ADVERSE:
         return False
     row = rt.conn.execute(
         "SELECT * FROM communication WHERE communication_id = ?", (payload.get("communication_id"),)
@@ -186,7 +188,8 @@ def latest_actual_receipt(
     return min(
         (
             event
-            for event in events_of(rt, application_id)
+            for event_type in ("EV-11", "notice_received:N-01")
+            for event in events_of(rt, application_id, event_type)
             if valid_actual_receipt(rt, application_id, event, decision_id=decision_id, party_id=party_id)
         ),
         key=lambda event: (event.occurred_at, event.event_id),

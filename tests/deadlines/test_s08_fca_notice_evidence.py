@@ -134,3 +134,10 @@ def test_decision_recipient_snapshot_and_empty_application(case):
     case.conn.execute("INSERT INTO application (id, created_at, created_by) VALUES ('EMPTY', ?, 'u')", (now,))
     assert required_notice_recipients(case, "EMPTY") == []
     assert latest_actual_receipt(case, "EMPTY") is None
+
+
+def test_nonreceipt_events_are_rejected_before_decision_lookup(case, monkeypatch):
+    send(case, ("P1",))
+    event = events_of(case, "A", "EV-11")[-1]
+    monkeypatch.setattr("los.deadlines.fca_notice_evidence._decision", lambda *args: pytest.fail("decision lookup"))
+    assert not valid_actual_receipt(case, "A", event, decision_id="D1")

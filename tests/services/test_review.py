@@ -109,6 +109,20 @@ def test_review_request_uses_the_applicants_own_receipt(denied):
     assert event.payload["communication_id"] == copy
 
 
+def test_review_refuses_only_when_all_affected_requests_are_excluded(denied):
+    now = denied.clock.now().isoformat()
+    denied.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES ('R1', ?, ?, 'u1')", (APP, now)
+    )
+    put(denied, "credit_request", "R1", "fca_lending_authority", "rural_home_613_3030")
+    with pytest.raises(WorkflowError, match="outside FCA Subpart D"):
+        review.request_review(denied, APP, date(2027, 5, 5), by=USER)
+    denied.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES ('R2', ?, ?, 'u1')", (APP, now)
+    )
+    assert review.request_review(denied, APP, date(2027, 5, 5), by=USER).timely
+
+
 @pytest.mark.spec("AT-17")
 def test_the_meeting_sets_the_notice_and_decision_dates(denied):
     to_review(denied)

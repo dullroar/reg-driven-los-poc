@@ -19,6 +19,7 @@ import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
+from los.deadlines.engine import _fca_decision_applies
 from los.deadlines.fca_notice_evidence import (
     decision_notice_recipients,
     latest_actual_receipt,
@@ -75,6 +76,8 @@ def request_review(
     """
     _require_status(rt, application_id, "denied", "A request for credit review")
     decision = last_event(rt, application_id, "EV-10")
+    if not _fca_decision_applies(rt, application_id, decision):
+        raise WorkflowError("The affected credit requests are outside FCA Subpart D review.", spec_ids=("079",))
     party_id = party_id or recipients_of(rt, application_id)[0]
     eligible = (
         decision_notice_recipients(rt, application_id, decision)
