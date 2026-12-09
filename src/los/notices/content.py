@@ -320,32 +320,25 @@ def n06_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 
 @implements("N-07")
 def n07_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
-    """Build the data of N-07. The notice goes out only when AR-16 sets `escrow_required`.
+    """Build the current or conditional escrow notice for one credit request."""
+    from los.rules.flood_escrow_projection import request_escrow
 
-    The notice names each property of the credit request that needs the escrow.
-    """
     request_id = _credit_request(rt, application_id, credit_request_id)
-    escrowed: list[str] = []
-    open_forms: list[str] = []
-    for collateral_id in _collaterals(rt, request_id):
-        forms = _children(rt, "flood_determination", "collateral_id", collateral_id)
-        determination_id = latest_determination_id(
-            [(form, _optional(rt, "flood_determination", form, "determination_date")) for form in forms]
-        )
-        if determination_id is None:
-            continue
-        required = _optional(rt, "flood_determination", determination_id, "escrow_required")
-        if required is True:
-            escrowed.append(collateral_id)
-        elif required is None:
-            open_forms.append(determination_id)
-    if not escrowed:
-        for determination_id in open_forms:
-            _fact(rt, "flood_determination", determination_id, "escrow_required")  # raises: not on file
+    projection = request_escrow(rt, request_id)
+    if projection.notice_required == "Unknown":
+        raise ControlError("Review whether the flood escrow notice applies.", spec_ids=("N-07", "AR-16"))
+    if projection.notice_required is not True:
         raise ControlError("AR-16 does not require a flood escrow. N-07 does not apply.", spec_ids=("N-07", "AR-16"))
+    if not (projection.required_collateral_ids or projection.conditional_collateral_ids):
+        raise ControlError("Review the property and basis of the flood escrow notice.", spec_ids=("N-07", "AR-16"))
     return {
         "creditor_name": _param(rt, "institution_name"),
-        "property": "; ".join(_place(rt, collateral_id) for collateral_id in escrowed),
+        "credit_request_id": request_id,
+        "escrow_collateral_ids": list(projection.collateral_ids),
+        "property": "; ".join(_place(rt, collateral_id) for collateral_id in projection.collateral_ids),
+        "required_properties": [_place(rt, item) for item in projection.required_collateral_ids],
+        "conditional_properties": [_place(rt, item) for item in projection.conditional_collateral_ids],
+        "notice_conditional": projection.notice_conditional,
     }
 
 

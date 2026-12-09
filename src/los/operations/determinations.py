@@ -10,7 +10,9 @@ from typing import Any
 from los.db.connection import transaction
 from los.operations.registry import Call, NotFound, operation
 from los.rules import RULES, determinations
-from los.rules.engine import run_rules, subjects
+from los.rules.engine import refresh_flood_escrow, run_rules, subjects
+from los.rules.flood_escrow_projection import link_escrow
+from los.types import UNKNOWN
 from los.workflow.tasks import close_resolve_tasks
 
 
@@ -199,7 +201,8 @@ def approve_override(call: Call) -> dict:
     """Result: `{"ok": true, "override_id", "determination_id", "approved": true}`. `authority` names the basis
     of the approval; the default is the roles of the approver. 403 `control` when the approver is the requester
     or the override is approved already. 404 for an unknown override. The approval closes the open task that asks
-    to resolve the rule for the subject, unless the effective outcome stays `indeterminate`."""
+    to resolve the rule for the subject, unless the effective outcome stays `indeterminate` or the actual
+    flood escrow assessment is still unknown."""
     raw = call.path["override_id"]
     row = call.rt.conn.execute(  # read model
         "SELECT determination_id FROM determination_override WHERE override_id = ?",
@@ -222,6 +225,16 @@ def _close_task(call: Call, determination_id: int) -> None:
     ).fetchone()
     if found is None:
         return
+    if found["rule_id"] == "AR-16":
+        scope = call.rt.conn.execute(
+            "SELECT credit_request_id, collateral_id FROM collateral_link WHERE id = ?", (found["subject_id"],)
+        ).fetchone()
+        if scope is not None:
+            refresh_flood_escrow(call.rt, found["subject_id"], call.user["user_id"])
+            item = determinations.current(call.rt.conn, "AR-16", found["subject_id"])
+            actual = link_escrow(item, scope["credit_request_id"], scope["collateral_id"])
+            if actual.required == UNKNOWN or actual.unknown_notice:
+                return  # Approved credit control is not evidence that a statutory duty has been decided.
     outcome = determinations.effective_outcome(call.rt.conn, found["rule_id"], found["subject_id"])
     if determinations.is_blocking(outcome):
         return

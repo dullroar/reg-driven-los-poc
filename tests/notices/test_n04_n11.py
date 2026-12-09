@@ -4,12 +4,14 @@ import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
 
 import los.rules.ar12_territory  # noqa: F401 - register AR-12 for the territory notice
 from los.clock import INSTITUTION_ZONE
+from los.db.loader import load_seed
 from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import render
@@ -215,6 +217,25 @@ def test_n10_prints_each_required_item(app_rt):
 # -- N-06, N-07 --------------------------------------------------------------------------------------
 
 
+def escrow_result(rt, link, required, notice, *, outcome="designated_loan"):
+    now = rt.clock.now().isoformat()
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-16' AND subject_id = ?", (now, link)
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-16', '1', 'collateral_link', ?, ?, ?, ?)",
+        (
+            link,
+            outcome,
+            json.dumps(
+                {"escrow_required": required, "escrow_notice_required": notice, "escrow_notice_conditional": False}
+            ),
+            now,
+        ),
+    )
+
+
 @pytest.mark.spec("N-06")
 def test_n06_prints_each_required_item(app_rt):
     text = text_of("N-06", content.n06_data(app_rt, APP))
@@ -312,6 +333,7 @@ def test_n06_receipt_of_the_borrower_is_recorded(app_rt):
 
 @pytest.mark.spec("N-07")
 def test_n07_prints_the_model_clause_in_substance(app_rt):
+    escrow_result(app_rt, "CL1", True, True)
     text = text_of("N-07", content.n07_data(app_rt, APP))
     assert "Federal law requires us to escrow the premiums and fees for the flood insurance" in text
     assert "We will collect these amounts with your loan payments" in text
@@ -321,31 +343,45 @@ def test_n07_prints_the_model_clause_in_substance(app_rt):
 @pytest.mark.spec("N-07")
 def test_n07_goes_out_only_when_escrow_is_required(app_rt):
     put(app_rt, "flood_determination", "FD1", "escrow_required", False)
+    escrow_result(app_rt, "CL1", False, False)
     with pytest.raises(ControlError):
         content.n07_data(app_rt, APP)
 
 
 @pytest.mark.spec("N-07", "AR-16")
-def test_n07_reads_the_latest_flood_determination(app_rt):
-    put(app_rt, "flood_determination", "FD1", "determination_date", date(2027, 1, 5))
-    key(app_rt, "flood_determination", "FD2", collateral_id="COL1")
-    put(app_rt, "flood_determination", "FD2", "determination_date", date(2027, 2, 5))
-    with pytest.raises(FactError):  # the new form has no result yet
-        content.n07_data(app_rt, APP)
-    put(app_rt, "flood_determination", "FD2", "escrow_required", False)
+def test_n07_reads_the_latest_flood_determination(rt):
+    load_seed(rt.conn, rt.catalog, rt.store, Path(__file__).resolve().parents[2] / "data" / "seed")
+    app, request = "s06-app-1", "s06-cr-1"
+    run_rules(rt, app, by="u1")
+    assert content.n07_data(rt, app, request)["required_properties"]
+    key(rt, "flood_determination", "FD2", collateral_id="s06-col-1")
+    put(rt, "flood_determination", "FD2", "structure_id", "s06-building-1")
+    put(rt, "flood_determination", "FD2", "determination_date", date(2027, 2, 25))
+    with pytest.raises(ControlError):  # the prior rule result does not establish the new form
+        content.n07_data(rt, app, request)
+    run_rules(rt, app, by="u1")
+    with pytest.raises(ControlError):  # the new form has no result yet
+        content.n07_data(rt, app, request)
+    put(rt, "flood_determination", "FD2", "in_sfha", "N")
+    run_rules(rt, app, by="u1")
     with pytest.raises(ControlError):
-        content.n07_data(app_rt, APP)
-    put(app_rt, "flood_determination", "FD2", "escrow_required", True)
-    assert "100 Example Road" in content.n07_data(app_rt, APP)["property"]
+        content.n07_data(rt, app, request)
+    put(rt, "flood_determination", "FD2", "in_sfha", "Y")
+    put(rt, "flood_determination", "FD2", "community_participates", "Y")
+    put(rt, "flood_determination", "FD2", "flood_zone", "ae")
+    run_rules(rt, app, by="u1")
+    assert content.n07_data(rt, app, request)["required_properties"]
 
 
 @pytest.mark.spec("N-07")
 def test_n07_names_each_property_that_needs_the_escrow(app_rt):
+    escrow_result(app_rt, "CL1", True, True)
     key(app_rt, "collateral", "COL2")
     put(app_rt, "collateral", "COL2", "address", {"line": "200 Example Road"})
     key(app_rt, "collateral_link", "CL2", credit_request_id=CR, collateral_id="COL2")
     key(app_rt, "flood_determination", "FD2", collateral_id="COL2")
     put(app_rt, "flood_determination", "FD2", "escrow_required", True)
+    escrow_result(app_rt, "CL2", True, True)
     found = content.n07_data(app_rt, APP)["property"]
     assert "100 Example Road" in found and "200 Example Road" in found
 

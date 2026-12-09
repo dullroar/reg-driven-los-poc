@@ -22,6 +22,9 @@ DETAIL_KEYS = {
     "notice_required",
     "escrow_required",
     "escrow_exception",
+    "escrow_notice_required",
+    "escrow_notice_conditional",
+    "escrow_policies",
     "exemption",
     "nfip_limit_key",
     "flood_determination_id",
@@ -44,6 +47,7 @@ PARAMS = {
     "flood_small_loan_amount": Decimal("5000.00"),
     "flood_small_loan_term_months": 12,
     "flood_cap_at_insurable_value": False,
+    "flood_escrow_lender_profile": '{"claim": false}',
     "nfip_limit.2027.residential_1_4_building": Decimal("250000.00"),
     "nfip_limit.2027.other_residential_building": Decimal("500000.00"),
     "nfip_limit.2027.non_residential_building": Decimal("500000.00"),
@@ -483,7 +487,18 @@ def test_no_residential_flag_and_no_manufactured_home_requires_no_escrow():
     ],
 )
 def test_each_escrow_exception(changes, exception):
-    result = run(context(**changes))
+    ctx = context(**changes)
+    if exception == "association_policy":
+        ctx._source._children[("collateral", "C1", "insurance_policy")] = ["GROUP"]
+        ctx._source._facts[("insurance_policy", "GROUP")] = {
+            "policy_kind": "nfip",
+            "building_coverage": Decimal("250000"),
+            "effective_date": date(2027, 1, 1),
+            "expiry_date": date(2028, 1, 1),
+            "flood_escrow_association_provider": "Y",
+            "flood_escrow_common_expense": "Y",
+        }
+    result = run(ctx)
     assert result.outcome == "designated_loan"
     assert result.details["escrow_required"] is False
     assert result.details["escrow_exception"] == exception

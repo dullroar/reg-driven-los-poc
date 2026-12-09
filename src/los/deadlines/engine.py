@@ -471,6 +471,11 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
         return [closed] if closed and last and event_day(last) <= event_day(closed) else []
     if rule.spec_id in SCORE_RULES.values():
         return []  # A DL-30 send can be matched only to a particular duty occurrence.
+    if rule.spec_id == "DL-29":
+        from los.deadlines.flood_escrow_evidence import completed_escrow_delivery
+
+        completed = completed_escrow_delivery(rt, application_id)
+        return [completed] if completed else []
     stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
     if rule.spec_id == "DL-16":
         stops = [e for e in stops if copy_receipt_day(rt, e) is not None]

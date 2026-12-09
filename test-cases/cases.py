@@ -968,7 +968,7 @@ def ec13(c: Case):
         "expiry_date": "2028-03-01",
         "mortgagee_clause": "Demonstration Farm Credit, ACA, its successors and assigns",
     }
-    child(
+    policy_id = child(
         c,
         "collateral",
         ids["collateral"],
@@ -988,13 +988,13 @@ def ec13(c: Case):
         "a 150,000 policy does not meet the 250,000 required coverage (AT-15)",
         codes,
     )
-    child(
+    record(
         c,
-        "collateral",
-        ids["collateral"],
         "insurance_policy",
-        {**policy, "policy_number": "FLD-4471902-27A", "building_coverage": "250000.00"},
+        policy_id,
+        {"building_coverage": "250000.00"},
         source="document",
+        reason="Policy endorsed to the required coverage.",
     )
     c.ok(
         c.api.post(

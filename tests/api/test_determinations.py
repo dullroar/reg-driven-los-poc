@@ -152,6 +152,50 @@ def test_an_approved_override_closes_the_task_of_the_rule(api, outcome, status):
     assert found["title"] == (closed if status == "done" else "Resolve the rule.")
 
 
+@pytest.mark.operation("determinations.approve_override")
+@pytest.mark.spec("F-3", "AR-16", "164")
+def test_flood_escrow_unknown_is_not_erased_by_an_approved_override(api):
+    children = "/entities/collateral/s01-col-1/children"
+    structure = api.post(
+        f"{children}/structure",
+        {
+            "values": {"structure_kind": "building", "residential_units": "1", "residential_use": "Y"},
+            "source": "document",
+        },
+        OFFICER,
+    )
+    assert structure.status_code == 200, structure.text
+    form = api.post(
+        f"{children}/flood_determination",
+        {
+            "values": {"structure_id": structure.json()["entity_id"], "in_sfha": "Y", "community_participates": "Y"},
+            "source": "document",
+        },
+        OFFICER,
+    )
+    assert form.status_code == 200, form.text
+    # Insurable value is still missing, so the federal rule is not decided.
+    original = by_rule(api)["AR-16"]
+    assert original["outcome"] == "indeterminate"
+    path = f"/entities/flood_determination/{form.json()['entity_id']}/facts"
+    before = api.get(path, OFFICER).json()["facts"]["escrow_required"]
+    assert before["value"] == "Unknown"
+    request = api.post(
+        f"/determinations/{original['determination_id']}/override",
+        {"outcome": "exempt", "reason": "Credit approval does not establish the federal assessment."},
+        "u-appr2",
+    )
+    assert request.status_code == 200, request.text
+    approved = api.post(f"/overrides/{request.json()['override_id']}/approve", {}, APPROVER)
+    assert approved.status_code == 200, approved.text
+    effective = by_rule(api)["AR-16"]
+    assert effective["outcome"] == "indeterminate" and effective["effective_outcome"] == "exempt"
+    assert effective["determination_id"] == original["determination_id"]
+    assert api.get(path, OFFICER).json()["facts"]["escrow_required"] == before
+    tasks = api.get(f"{APP}/tasks", OFFICER, status="all").json()["items"]
+    assert any(t["ref"] == f"AR-16:{effective['subject_id']}" and t["status"] == "open" for t in tasks)
+
+
 @pytest.mark.operation("determinations.request_override")
 def test_override_refusals(api):
     run(api)

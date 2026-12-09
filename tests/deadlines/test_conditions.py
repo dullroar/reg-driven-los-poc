@@ -281,10 +281,33 @@ def test_dl28_not_designated(app_rt):
 @pytest.mark.spec("DL-29")
 def test_dl29_flood_escrow_notice(app_rt):
     add_link(app_rt)
-    determine(app_rt, "AR-16", "collateral_link", LINK, "designated_loan", escrow_required=True)
+    app_rt.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (NOW,))
+    app_rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+        (APP, NOW),
+    )
+    app_rt.conn.execute(
+        "INSERT INTO flood_determination (id, collateral_id, created_at, created_by) VALUES ('FD1', 'COL1', ?, 'u1')",
+        (NOW,),
+    )
+    for entity, entity_id, attribute, value in (
+        ("collateral", "COL1", "address", {"line": "1 Example Road"}),
+        ("flood_determination", "FD1", "in_sfha", "Y"),
+        ("flood_determination", "FD1", "community_participates", "Y"),
+        ("flood_determination", "FD1", "flood_zone", "ae"),
+    ):
+        app_rt.store.set(entity, entity_id, attribute, value, source="seed", collected_by="u1")
+    determine(
+        app_rt, "AR-16", "collateral_link", LINK, "designated_loan", escrow_required=True, escrow_notice_required=True
+    )
     changed(app_rt)
     assert len(rows(app_rt, "DL-29")) == 1
     record_event(app_rt, APP, "notice_sent:N-07", by="u1")
+    assert rows(app_rt, "DL-29")[0].status == "open"
+    from los.services.disclosures import send_flood_escrow_notice
+
+    send_flood_escrow_notice(app_rt, APP, by="u1", method="us_mail", credit_request_id=CR)
     assert rows(app_rt, "DL-29")[0].status == "met"
     assert condition_state(app_rt, APP, "DL-29") == "met"
 
@@ -292,7 +315,9 @@ def test_dl29_flood_escrow_notice(app_rt):
 @pytest.mark.spec("DL-29")
 def test_dl29_no_escrow(app_rt):
     add_link(app_rt)
-    determine(app_rt, "AR-16", "collateral_link", LINK, "designated_loan", escrow_required=False)
+    determine(
+        app_rt, "AR-16", "collateral_link", LINK, "designated_loan", escrow_required=False, escrow_notice_required=False
+    )
     changed(app_rt)
     assert rows(app_rt, "DL-29") == []
     assert condition_state(app_rt, APP, "DL-29") == "not_applicable"
