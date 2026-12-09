@@ -3,6 +3,7 @@
 import sqlite3
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from los import monitoring
 from los.reports.hmda import _application_date
@@ -48,19 +49,32 @@ def test_explicit_roles_not_sorted_id_and_ambiguous_first_coapplicant():
 def test_action_sentinels_and_unrelated_score_do_not_prove_use():
     rt, values, fact = fixture()
     slots = {"applicant_id": "p", "co_applicant_id": None, "co_applicant_state": "none"}
-    assert fig_values(rt, "a", slots, "4", fact)["63"] == ["8888", ""]
+    assert fig_values(rt, "a", slots, "4", fact, credit_request_id="cr")["63"] == ["8888", ""]
     rt.conn.execute("INSERT INTO credit_decision VALUES ('d', 'a')")
     rt.conn.execute("INSERT INTO credit_report VALUES ('r', 'other')")
     rt.conn.execute("INSERT INTO credit_score VALUES ('s', 'r')")
     values[("credit_decision", "d", "credit_reports_used")] = [{"credit_report_id": "r", "credit_score_ids": ["s"]}]
     values[("credit_score", "s", "score")] = 720
-    result = fig_values(rt, "a", slots, "1", fact)
-    assert result["62"][1] and result["63"] == ["9999", ""]
-    rt.conn.execute("UPDATE credit_report SET party_id = 'p'")
-    values[("credit_score", "s", "model_name")] = "FICO Score"
-    values[("credit_score", "s", "model_version")] = "8"
-    result = fig_values(rt, "a", slots, "1", fact)
-    assert result["62"] == ["720", ""] and result["64"] == ["12", ""]
+    with patch(
+        "los.reports.hmda_fig_rows.events_of",
+        return_value=[SimpleNamespace(payload={"decision_id": "d", "affected_request_ids": ["cr"]})],
+    ):
+        result = fig_values(rt, "a", slots, "1", fact, credit_request_id="cr")
+        assert result["62"][1] and result["63"] == ["9999", ""]
+        rt.conn.execute("UPDATE credit_report SET party_id = 'p'")
+        values[("credit_score", "s", "model_name")] = "FICO Score"
+        values[("credit_score", "s", "model_version")] = "8"
+        result = fig_values(rt, "a", slots, "1", fact, credit_request_id="cr")
+        assert result["62"] == ["720", ""] and result["64"] == ["12", ""]
+        assert fig_values(rt, "a", slots, "1", fact, credit_request_id="sibling")["62"][1]
+        for reserved in (1111, 7777, 8888, 9999):
+            values[("credit_score", "s", "score")] = reserved
+            assert fig_values(rt, "a", slots, "1", fact, credit_request_id="cr")["62"][1]
+        values[("credit_decision", "d", "adverse_reasons")] = ["credit_history", "delinquency", "collateral_value"]
+        result = fig_values(rt, "a", slots, "3", fact, credit_request_id="cr")
+        assert [result[str(i)][0] for i in range(68, 72)] == ["3", "4", "", ""]
+        values[("credit_decision", "d", "adverse_reasons")] = ["repayment_capacity"]
+        assert fig_values(rt, "a", slots, "3", fact, credit_request_id="cr")["68"][1]
 
 
 def test_received_date_and_age_use_institution_zone():

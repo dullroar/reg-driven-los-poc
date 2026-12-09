@@ -7,6 +7,23 @@ from __future__ import annotations
 
 from typing import Any
 
+from los.workflow.events import events_of
+
+
+def _scoped_decision(rt: Any, application_id: str, credit_request_id: str) -> str | None:
+    """Select only a unique decision whose immutable event names this credit request."""
+    found = set()
+    for event in events_of(rt, application_id, "EV-10"):
+        affected = event.payload.get("affected_request_ids")
+        decision_id = event.payload.get("decision_id")
+        if not isinstance(affected, list) or credit_request_id not in affected or not isinstance(decision_id, str):
+            continue
+        if rt.conn.execute(
+            "SELECT 1 FROM credit_decision WHERE id = ? AND application_id = ?", (decision_id, application_id)
+        ).fetchone():
+            found.add(decision_id)
+    return next(iter(found)) if len(found) == 1 else None
+
 
 def applicant_slots(rt: Any, application_id: str, fact_value: Any) -> dict[str, Any]:
     primary: set[str] = set()
@@ -42,7 +59,7 @@ def applicant_slots(rt: Any, application_id: str, fact_value: Any) -> dict[str, 
 
 
 def fig_values(
-    rt: Any, application_id: str, slots: dict[str, Any], action: str, fact_value: Any
+    rt: Any, application_id: str, slots: dict[str, Any], action: str, fact_value: Any, *, credit_request_id: str
 ) -> dict[str, list[str]]:
     """Return position -> [text, reason]; blank reason and text means an eligible blank."""
     cells: dict[str, list[str]] = {}
@@ -50,6 +67,7 @@ def fig_values(
     def put(number: int, value: str = "", reason: str = "") -> None:
         cells[str(number)] = [value, reason]
 
+    decision_id = _scoped_decision(rt, application_id, credit_request_id) if action not in {"4", "5", "6"} else None
     if action in {"4", "5", "6"}:
         for number in (62, 63):
             put(number, "8888")
@@ -58,10 +76,6 @@ def fig_values(
         for number in (65, 67):
             put(number)
     else:
-        decisions = rt.conn.execute(
-            "SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)
-        ).fetchall()
-        decision_id = decisions[0]["id"] if len(decisions) == 1 else None
         uses = fact_value(rt, "credit_decision", decision_id, "credit_reports_used") if decision_id else None
         for person, score_field, model_field in ((slots["applicant_id"], 62, 64), (slots["co_applicant_id"], 63, 66)):
             if score_field == 63 and slots["co_applicant_state"] == "none":
@@ -91,10 +105,13 @@ def fig_values(
             score = fact_value(rt, "credit_score", score_id, "score")
             model = fact_value(rt, "credit_score", score_id, "model_name")
             version = fact_value(rt, "credit_score", score_id, "model_version")
+            valid_score = (
+                isinstance(score, int) and not isinstance(score, bool) and score not in {1111, 7777, 8888, 9999}
+            )
             put(
                 score_field,
-                str(score) if isinstance(score, int) and not isinstance(score, bool) else "",
-                "" if isinstance(score, int) and not isinstance(score, bool) else "The score value is missing.",
+                str(score) if valid_score else "",
+                "" if valid_score else "The numeric score is missing or collides with a FIG status code.",
             )
             # An arbitrary model label does not establish one of the guide's named models.
             if model and version and model != "Unknown" and version != "Unknown":
@@ -123,16 +140,27 @@ def fig_values(
         for number in range(69, 73):
             put(number)
     else:
-        decisions = rt.conn.execute(
-            "SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)
-        ).fetchall()
-        reasons = (
-            fact_value(rt, "credit_decision", decisions[0]["id"], "adverse_reasons") if len(decisions) == 1 else None
+        reasons = fact_value(rt, "credit_decision", decision_id, "adverse_reasons") if decision_id else None
+        mapping = {
+            "credit_history": "3",
+            "collateral_value": "4",
+            "delinquency": "3",
+            "collection_or_public_record": "3",
+            "recent_delinquency": "3",
+            "short_history": "3",
+        }
+        mapped = (
+            list(dict.fromkeys(mapping[reason] for reason in reasons))
+            if (
+                isinstance(reasons, list)
+                and reasons
+                and all(isinstance(reason, str) and reason in mapping for reason in reasons)
+            )
+            else []
         )
-        mapping = {"credit_history": "3", "collateral_value": "4"}
-        if isinstance(reasons, list) and reasons and all(reason in mapping for reason in reasons) and len(reasons) <= 4:
+        if mapped and len(mapped) <= 4:
             for number in range(68, 72):
-                put(number, mapping[reasons[number - 68]] if number - 68 < len(reasons) else "")
+                put(number, mapped[number - 68] if number - 68 < len(mapped) else "")
             put(72)
         else:
             for number in range(68, 73):
