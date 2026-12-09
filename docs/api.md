@@ -166,6 +166,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `catalog.code_set` | GET | `/api/v1/catalog/code-sets/{code_set}` | any user |  | List the codes of one code set |
 | `catalog.entities` | GET | `/api/v1/catalog/entities` | any user |  | List the entities of the catalog |
 | `catalog.entity` | GET | `/api/v1/catalog/entities/{entity}` | any user |  | Get the attributes of one entity |
+| `citations.resolve` | GET | `/api/v1/citations/resolve` | any user |  | Find official sources for a citation |
 | `clock.set` | POST | `/api/v1/clock` | administrator | `now`: Timestamp?, `advance_days`: Int?, `clear`: Bool? | Set, move or clear the demonstration clock (give exactly one of the three fields) |
 | `closing.consummate` | POST | `/api/v1/applications/{application_id}/consummate` | closer | `consummation_date`: Date | Consummate the loans of an application |
 | `closing.get` | GET | `/api/v1/applications/{application_id}/closing` | any user |  | The blockers of gate G-05 and the approved terms beside the executed terms |
