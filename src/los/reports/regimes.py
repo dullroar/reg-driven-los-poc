@@ -325,7 +325,7 @@ class _Application:
                     item.rule,
                     item.subject_entity,
                     item.subject_id,
-                    "The effective interest rate disclosure is not required for this request.",
+                    "The effective interest rate disclosure is not required for this credit request.",
                     item.citation,
                 )
                 if item.rule == "AR-09" and item.mark == NOT_APPLICABLE
