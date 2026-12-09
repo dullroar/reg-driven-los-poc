@@ -1,6 +1,6 @@
 ---
 id: s05-valuation
-status: pending
+status: done
 depends_on: [s04-hmda-date]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/deadlines tests/workflow tests/api tests/web -k 'waiver or appraisal or valuation' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-09T20:04:33Z"
+evidence: gate passed 2026-12-09 (driver-verified)
 ---
 
 # Make waiver timing and copy evidence decide the closing gate
@@ -46,6 +46,10 @@ A waiver the day before closing does not clear an ordinary valuation. A timely w
 ## Record
 
 Run the gate. Record the command, date and result in `evidence`. If work stops, record the next action below.
+
+- On 2026-12-09, reviewed the evidence recorder, the closing-date check and the two calendar paths. An eligible ordinary waiver needs the lead time. A late clerical waiver names one version and needs timely delivery of the prior copy. Covered HPML appraisals keep their own timing. The 30-day Regulation B row for a loan that will not close requires a documented applicant waiver.
+- The demo recipient selector prefers a sole primary applicant, then a sole lead, then the designated recipient when there is one. The latter choices are a conservative institution reading when primary status is not clear, not a general legal test. The gate uses the proposed closing date. The same-day policy target is class O, and a test confirms that a missed policy target does not cause an ECOA breach mark.
+- The final focused deadline, workflow and report selection passed 147 tests. Formatting, static checks and the generated API documents were checked during the step. The worker sandbox did not complete its HTTP probe. Ralph runs the full unchanged gate on the final candidate.
 
 ## Resume notes
 

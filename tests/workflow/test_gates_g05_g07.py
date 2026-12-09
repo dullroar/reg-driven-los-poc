@@ -1,7 +1,7 @@
 """The gates G-05 to G-07: each condition of the specification gives one blocker code."""
 
 import json
-from datetime import date
+from datetime import UTC, date
 from decimal import Decimal
 
 import pytest
@@ -552,3 +552,281 @@ def test_g07_blocks_when_a_snapshot_exists(grt):
         (LOAN,),
     )
     assert _codes(_g07(grt)) == ["G07_SNAPSHOT_EXISTS"]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_copy_waiver_is_date_and_evidence_specific(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, tzinfo=UTC), payload=payload)
+
+    version = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=version.event_id,
+        recipient_party_id="P1",
+        method="electronic",
+        received_at="2027-03-09",
+        receipt_evidence="receipt",
+    )
+    event("appraisal_copy_waiver", 9, applicant_party_id="P1", form="written", affirmative=True, evidence="signed")
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    event("appraisal_copy_waiver", 2, applicant_party_id="other", form="written", affirmative=True, evidence="signed")
+    event("appraisal_copy_waiver", 2, applicant_party_id="P1", form="written", affirmative=True, evidence="")
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    event("appraisal_copy_waiver", 2, applicant_party_id="P1", form="written", affirmative=True, evidence="signed")
+    assert valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 8))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_copy_clerical_revision_and_mail_presumption(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(
+            grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, 12, tzinfo=UTC), payload=payload
+        )
+
+    old = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        1,
+        valuation_id="V1",
+        version_event_id=old.event_id,
+        recipient_party_id="P1",
+        method="us_mail",
+    )
+    new = event("EV-08", 8, valuation_id="V1")
+    event(
+        "appraisal_copy_waiver",
+        9,
+        applicant_party_id="P1",
+        form="oral",
+        affirmative=True,
+        evidence="recorded",
+        version_event_id=new.event_id,
+    )
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=new.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+        prior_version_event_id=old.event_id,
+        revision_description="Corrected typo",
+        no_value_calculation_method_impact=True,
+    )
+    assert valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 8))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14", "DL-16")
+def test_valuation_waiver_does_not_remove_hpml_wait(grt):
+    from datetime import datetime
+
+    _determine(grt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
+    _determine(grt, "AR-05", REQUEST, "hpml", appraisal_required=True, escrow_required=False)
+    record_event(grt, APP, "determinations_changed", by="setup")
+    version = record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 1, 12, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_waiver",
+        by="setup",
+        occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC),
+        payload={"applicant_party_id": "P1", "form": "written", "affirmative": True, "evidence": "signed"},
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 3, 9, 12, tzinfo=UTC),
+        payload={
+            "valuation_id": "V1",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P1",
+            "method": "in_person",
+        },
+    )
+    codes = _codes(check(grt, "G-05", APP, consummation_date=date(2027, 3, 10)))
+    assert "DL-14_NOT_MET" not in codes
+    assert "DL-16_NOT_MET" in codes
+
+
+@pytest.mark.spec("G-05", "DL-14")
+@pytest.mark.parametrize("prior_method,impact", [("electronic", True), ("in_person", False)])
+def test_valuation_late_waiver_needs_timely_prior_receipt_and_clerical_change(grt, prior_method, impact):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(
+            grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, 12, tzinfo=UTC), payload=payload
+        )
+
+    old = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        1,
+        valuation_id="V1",
+        version_event_id=old.event_id,
+        recipient_party_id="P1",
+        method=prior_method,
+    )
+    new = event("EV-08", 8, valuation_id="V1")
+    event(
+        "appraisal_copy_waiver",
+        9,
+        applicant_party_id="P1",
+        form="oral",
+        affirmative=True,
+        evidence="recorded",
+        version_event_id=new.event_id,
+    )
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=new.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+        prior_version_event_id=old.event_id,
+        revision_description="Revision",
+        no_value_calculation_method_impact=impact,
+    )
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_late_waiver_must_name_clerical_version(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(
+            grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, 12, tzinfo=UTC), payload=payload
+        )
+
+    old = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        1,
+        valuation_id="V1",
+        version_event_id=old.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+    )
+    new = event("EV-08", 8, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=new.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+        prior_version_event_id=old.event_id,
+        revision_description="Typo",
+        no_value_calculation_method_impact=True,
+    )
+    event("appraisal_copy_waiver", 9, applicant_party_id="P1", form="written", affirmative=True, evidence="signed")
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    event(
+        "appraisal_copy_waiver",
+        9,
+        applicant_party_id="P1",
+        form="written",
+        affirmative=True,
+        evidence="signed",
+        version_event_id=new.event_id,
+    )
+    assert valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_primary_overrides_designated_secondary(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    _row(grt, "party", "P2")
+    _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
+    _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    _fact(grt, "application", APP, "notice_recipient_party_id", "P2")
+    version = record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 1, 12, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_waiver",
+        by="setup",
+        occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC),
+        payload={"applicant_party_id": "P2", "form": "written", "affirmative": True, "evidence": "signed"},
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 3, 9, 12, tzinfo=UTC),
+        payload={
+            "valuation_id": "V1",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P2",
+            "method": "in_person",
+        },
+    )
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_wait_blocker_uses_receipt_and_waiver_can_clear_it(grt):
+    from datetime import datetime
+
+    _determine(grt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
+    record_event(grt, APP, "determinations_changed", by="setup")
+    version = record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 1, 12, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 3, 5, 12, tzinfo=UTC),
+        payload={
+            "valuation_id": "V1",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P1",
+            "method": "us_mail",
+        },
+    )
+    result = check(grt, "G-05", APP, consummation_date=date(2027, 3, 10))
+    waits = [b for b in result.blockers if b.code == "G05_BEFORE_EARLIEST_CONSUMMATION_DATE"]
+    assert len(waits) == 1 and "2027-03-15" in waits[0].text
+    assert "DL-14_NOT_MET" not in _codes(result)
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_waiver",
+        by="setup",
+        occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC),
+        payload={"applicant_party_id": "P1", "form": "written", "affirmative": True, "evidence": "signed"},
+    )
+    assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" not in _codes(
+        check(grt, "G-05", APP, consummation_date=date(2027, 3, 10))
+    )

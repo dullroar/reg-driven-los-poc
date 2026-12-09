@@ -21,12 +21,12 @@ from los.db.connection import transaction
 from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import appraisal_notice_data
+from los.notices.send import METHODS, record_receipt, send_notice, territory_recipients
 from los.notices.send import recipients_of as recipients_of
-from los.notices.send import record_receipt, send_notice, territory_recipients
 from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.spec import implements
-from los.workflow.events import Event, record_event
+from los.workflow.events import Event, events_of, record_event
 
 OBSERVED = "staff_observed"
 APPRAISAL_NOTICE_EVENT = "appraisal_notice_sent"
@@ -257,6 +257,111 @@ def deliver_valuation_copy(
         occurred_at=delivered_at,
         payload={"valuation_id": valuation_id, "method": method},
     )
+
+
+def _applicant(rt: Runtime, application_id: str, party_id: str) -> None:
+    rows = rt.conn.execute(
+        "SELECT id FROM application_party WHERE application_id = ? AND party_id = ?", (application_id, party_id)
+    ).fetchall()
+    if not any(
+        (role := rt.store.get("application_party", row[0], "role"))
+        and role.value in {"applicant", "co_applicant", "borrower", "co_borrower"}
+        for row in rows
+    ):
+        raise FactError("Select an applicant of this application.")
+
+
+def record_appraisal_waiver(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    applicant_party_id: str,
+    waived_at: datetime,
+    form: str,
+    evidence: str,
+    affirmative: bool,
+    version_event_id: int | None = None,
+) -> Event:
+    """Record an affirmative oral or written election and its evidence; do not decide its legal effect."""
+    _applicant(rt, application_id, applicant_party_id)
+    if affirmative is not True or form not in ("oral", "written") or not evidence.strip():
+        raise FactError("Select oral or written and describe the affirmative waiver evidence.")
+    if version_event_id is not None and not any(
+        event.event_id == version_event_id for event in events_of(rt, application_id, "EV-08")
+    ):
+        raise FactError("Select a completed valuation version on this application.")
+    return record_event(
+        rt,
+        application_id,
+        "appraisal_copy_waiver",
+        by=by,
+        occurred_at=waived_at,
+        payload={
+            "applicant_party_id": applicant_party_id,
+            "form": form,
+            "evidence": evidence,
+            "affirmative": True,
+            **({"version_event_id": version_event_id} if version_event_id is not None else {}),
+        },
+    )
+
+
+def record_valuation_copy(
+    rt: Runtime,
+    application_id: str,
+    *,
+    by: str,
+    valuation_id: str,
+    version_event_id: int,
+    recipient_party_id: str,
+    method: str,
+    delivered_at: datetime,
+    received_at: datetime | None = None,
+    receipt_evidence: str | None = None,
+    prior_version_event_id: int | None = None,
+    revision_description: str | None = None,
+    no_value_calculation_method_impact: bool | None = None,
+) -> Event:
+    """Record a versioned copy and optional receipt and revision evidence; do not infer legal effect."""
+    _applicant(rt, application_id, recipient_party_id)
+    versions = {event.event_id: event for event in events_of(rt, application_id, "EV-08")}
+    version = versions.get(version_event_id)
+    if version is None or version.payload.get("valuation_id") != valuation_id:
+        raise FactError("Select a completed version of this valuation on this application.")
+    if method not in METHODS or method == "oral":
+        raise FactError("Select a supported written delivery method.")
+    if delivered_at < version.occurred_at:
+        raise FactError("Delivery cannot precede completion of the version.")
+    if (received_at is None) != (not receipt_evidence or not receipt_evidence.strip()):
+        raise FactError("Give both the receipt time and the evidence of receipt.")
+    if received_at is not None and received_at < delivered_at:
+        raise FactError("Receipt cannot precede delivery.")
+    revision_fields = (prior_version_event_id, revision_description, no_value_calculation_method_impact)
+    if any(value is not None for value in revision_fields):
+        prior = versions.get(prior_version_event_id)
+        if (
+            prior is None
+            or prior.event_id == version_event_id
+            or (prior.occurred_at, prior.event_id) >= (version.occurred_at, version.event_id)
+            or prior.payload.get("valuation_id") != valuation_id
+            or not revision_description
+            or not revision_description.strip()
+            or no_value_calculation_method_impact is None
+        ):
+            raise FactError("Give an earlier version of this valuation, the revision description and its impact.")
+    payload = {
+        "valuation_id": valuation_id,
+        "version_event_id": version_event_id,
+        "recipient_party_id": recipient_party_id,
+        "method": method,
+        "received_at": received_at.isoformat() if received_at else None,
+        "receipt_evidence": receipt_evidence,
+        "prior_version_event_id": prior_version_event_id,
+        "revision_description": revision_description,
+        "no_value_calculation_method_impact": no_value_calculation_method_impact,
+    }
+    return record_event(rt, application_id, APPRAISAL_COPY_EVENT, by=by, occurred_at=delivered_at, payload=payload)
 
 
 # -- Farm Credit Act and flood ----------------------------------------------------------------------

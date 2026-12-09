@@ -36,6 +36,17 @@ def app_rt(rt):
     determine(rt, "AR-07", "applies", {"appraisal_copies_required": True})
     determine(rt, "AR-05", "hpml")
     determine(rt, "AR-08", "reportable")
+    rt.conn.execute(
+        "INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (rt.clock.now().isoformat(),)
+    )
+    rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+        (APP, rt.clock.now().isoformat()),
+    )
+    rt.store.set(
+        "application_party", "AP1", "role", "applicant", source="seed", collected_by="u1", change_reason="test"
+    )
     return rt
 
 
@@ -194,30 +205,39 @@ def test_dl13_needs_the_appraisal_copy_rule(app_rt):
 @pytest.mark.spec("DL-14")
 def test_dl14_due_on_completion_and_waiting_row(app_rt):
     record(app_rt, "EV-08", at(2027, 3, 1))
-    assert rows(app_rt, "DL-14")[0].due_at == date(2027, 3, 1)
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
+    assert rows(app_rt, "DL-14", "O")[0].due_at == date(2027, 3, 1)
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1), method="in_person")
     (waiting,) = rows(app_rt, "DL-14 waiting")
     assert waiting.due_at == date(2027, 3, 4)
     assert earliest_consummation_date(app_rt, APP) == date(2027, 3, 4)
 
 
 @pytest.mark.spec("DL-14a")
-def test_dl14a_waiver_closes_the_waiting_row(app_rt):
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
+def test_dl14a_unsupported_waiver_does_not_close_waiting_row(app_rt):
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1), method="in_person")
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 2))
-    assert rows(app_rt, "DL-14 waiting")[0].status == "waived"
+    assert rows(app_rt, "DL-14 waiting")[0].status == "open"
     assert rows(app_rt, "DL-14a")[0].due_at is None
 
 
 @pytest.mark.spec("DL-14a")
-def test_dl14a_waiver_before_the_copy_leaves_no_waiting_row(app_rt):
+def test_dl14a_unsupported_waiver_before_copy_does_not_remove_wait(app_rt):
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 1))
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2))
-    assert rows(app_rt, "DL-14 waiting") == []
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), method="in_person")
+    assert rows(app_rt, "DL-14 waiting")[0].status == "open"
 
 
 @pytest.mark.spec("DL-14b")
 def test_dl14b_thirty_days_after_no_consummation(app_rt):
+    record(
+        app_rt,
+        "appraisal_copy_waiver",
+        at(2027, 3, 1, 9),
+        applicant_party_id="P1",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
     record(app_rt, "will_not_consummate", at(2027, 3, 1))
     assert rows(app_rt, "DL-14b")[0].due_at == date(2027, 3, 31)
     assert rows(app_rt, "DL-16 not closed")[0].due_at == date(2027, 3, 31)
@@ -239,15 +259,15 @@ def test_dl15_not_hpml_gets_no_row(app_rt):
 @pytest.mark.spec("DL-16")
 def test_dl16_no_waiver_counts(app_rt):
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 1))
-    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1), method="in_person")
     assert rows(app_rt, "DL-16 waiting")[0].due_at == date(2027, 3, 4)
     assert rows(app_rt, "DL-16 waiting")[0].status == "open"
 
 
 @pytest.mark.spec("DL-16")
-def test_dl16_copy_due_on_completion(app_rt):
+def test_dl16_prompt_copy_has_no_fixed_due_date(app_rt):
     record(app_rt, "EV-08", at(2027, 3, 1))
-    assert rows(app_rt, "DL-16")[0].due_at == date(2027, 3, 1)
+    assert rows(app_rt, "DL-16")[0].due_at is None
 
 
 @pytest.mark.spec("DL-18")
@@ -305,9 +325,9 @@ def test_dl19_send_is_not_receipt_and_the_request_stops_the_receipt_clock(app_rt
 def test_appraisal_delivery_only_meets_its_own_copy_deadline(app_rt):
     record(app_rt, "EV-08", at(2027, 3, 1), valuation_id="VAL1")
     second = record(app_rt, "EV-08", at(2027, 3, 2), valuation_id="VAL2")
-    delivered = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), valuation_id="VAL2")
+    delivered = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2), valuation_id="VAL2", method="in_person")
     for rule_id in ("DL-14", "DL-16"):
-        first_row, second_row = rows(app_rt, rule_id)
+        first_row, second_row = rows(app_rt, rule_id, "O" if rule_id == "DL-14" else "M")
         assert first_row.status == "open"
         assert second_row.trigger_event_id == second.event_id
         assert second_row.satisfied_by_event_id == delivered.event_id
@@ -408,3 +428,126 @@ def test_dl15_no_row_before_the_first_ar05_determination(app_rt):
     determine(app_rt, "AR-05", "hpml")
     record(app_rt, "EV-05", at(2027, 3, 2))
     assert rows(app_rt, "DL-15")[0].due_at == date(2027, 3, 4)
+
+
+@pytest.mark.spec("DL-14")
+def test_valuation_prompt_policy_uses_completion_date_and_keeps_late_evidence(app_rt):
+    change = app_rt.params.propose_change(
+        "valuation_copy_prompt_days", "2", date(2027, 3, 2), "user-a", source="Policy decision"
+    )
+    app_rt.params.approve_change(change, "user-b")
+    record(app_rt, "EV-08", at(2027, 3, 1), valuation_id="VAL1")
+    record(app_rt, "EV-08", at(2027, 3, 2), valuation_id="VAL2")
+    first, second = rows(app_rt, "DL-14", "O")
+    assert first.due_at == date(2027, 3, 1)
+    assert second.due_at == date(2027, 3, 4)
+    mark_missed(app_rt, date(2027, 3, 5))
+    sent = record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), valuation_id="VAL2")
+    second = rows(app_rt, "DL-14", "O")[1]
+    assert second.status == "missed"
+    assert second.satisfied_by_event_id == sent.event_id
+    assert "not a legal deadline" in second.note
+    assert rows(app_rt, "DL-14") == []
+
+
+@pytest.mark.spec("DL-16")
+@pytest.mark.parametrize(
+    "outcome, required, expected",
+    [
+        ("hpml", True, True),
+        ("hpml", False, False),
+        ("hpml", None, True),
+        ("hpml", "Unknown", True),
+        ("not_hpml", None, False),
+        ("indeterminate", None, True),
+    ],
+)
+def test_hpml_appraisal_coverage_uses_ar05_detail(app_rt, outcome, required, expected):
+    details = {} if required is None else {"appraisal_required": required}
+    app_rt.conn.execute(
+        "UPDATE determination SET outcome = ?, details = ? WHERE rule_id = 'AR-05'", (outcome, json.dumps(details))
+    )
+    record(app_rt, "EV-08", at(2027, 3, 1))
+    assert bool(rows(app_rt, "DL-16")) is expected
+
+
+@pytest.mark.spec("DL-16")
+def test_hpml_receipt_presumption_and_actual_receipt(app_rt):
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="electronic")
+    assert not rows(app_rt, "DL-16 waiting")
+    record(
+        app_rt,
+        "appraisal_copy_delivered",
+        at(2027, 3, 5),
+        method="us_mail",
+        received_at="2027-03-06",
+        receipt_evidence="signed receipt",
+    )
+    assert rows(app_rt, "DL-16 waiting")[0].due_at == date(2027, 3, 10)
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="us_mail")
+    assert rows(app_rt, "DL-16 waiting")[1].due_at == date(2027, 3, 15)
+
+
+@pytest.mark.spec("DL-14b")
+def test_no_waiver_has_prompt_policy_but_no_30_day_reg_b_row(app_rt):
+    record(app_rt, "EV-08", at(2027, 3, 1, 8), valuation_id="V1")
+    record(app_rt, "appraisal_copy_waiver", at(2027, 3, 1, 9))
+    record(app_rt, "will_not_consummate", at(2027, 3, 1))
+    assert rows(app_rt, "DL-14b") == []
+    assert rows(app_rt, "DL-14", "O")[0].due_at == date(2027, 3, 1)
+    record(
+        app_rt,
+        "appraisal_copy_waiver",
+        at(2027, 3, 2),
+        applicant_party_id="P1",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
+    assert rows(app_rt, "DL-14b") == []
+
+
+@pytest.mark.spec("DL-14b")
+def test_secondary_applicant_waiver_does_not_start_no_closing_deadline(app_rt):
+    app_rt.conn.execute(
+        "INSERT INTO party (id, created_at, created_by) VALUES ('P2', ?, 'u1')", (app_rt.clock.now().isoformat(),)
+    )
+    app_rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP2', ?, 'P2', ?, 'u1')",
+        (APP, app_rt.clock.now().isoformat()),
+    )
+    app_rt.store.set(
+        "application_party", "AP2", "role", "co_applicant", source="seed", collected_by="u1", change_reason="test"
+    )
+    app_rt.store.set(
+        "application_party", "AP1", "liability", "primary", source="seed", collected_by="u1", change_reason="test"
+    )
+    record(
+        app_rt,
+        "appraisal_copy_waiver",
+        at(2027, 3, 1, 9),
+        applicant_party_id="P2",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
+    record(app_rt, "will_not_consummate", at(2027, 3, 1))
+    assert rows(app_rt, "DL-14b") == []
+
+
+@pytest.mark.spec("DL-14")
+def test_reg_b_wait_uses_effective_receipt_not_dispatch(app_rt):
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="electronic")
+    assert not rows(app_rt, "DL-14 waiting")
+    record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="us_mail")
+    assert rows(app_rt, "DL-14 waiting")[0].due_at == date(2027, 3, 15)
+    record(
+        app_rt,
+        "appraisal_copy_delivered",
+        at(2027, 3, 5),
+        method="us_mail",
+        received_at="2027-03-06",
+        receipt_evidence="signed receipt",
+    )
+    assert rows(app_rt, "DL-14 waiting")[1].due_at == date(2027, 3, 10)

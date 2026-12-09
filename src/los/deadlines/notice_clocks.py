@@ -13,9 +13,10 @@ from __future__ import annotations
 import calendar
 from datetime import date, timedelta
 
-from los.calendars import CD, DEADLINE, WAITING, add_days, reg_b_business_days
+from los.calendars import BD_G, CD, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.db.connection import transaction
-from los.deadlines.engine import Computed, DeadlineRule, deadline, event_day, load_rules, parse_day
+from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
+from los.deadlines.valuation_evidence import eligible_valuation_applicants
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of, on_event, register_event_type
@@ -71,25 +72,45 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
     return Computed(add_days(requested, REASONS_DAYS, CD, rt.calendars), "statement of reasons due")
 
 
-def _has_waiver(rt: Runtime, application_id: str) -> bool:
-    return bool(events_of(rt, application_id, APPRAISAL_COPY_WAIVER))
-
-
 @deadline("DL-14")
 @implements("DL-14")
 def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """The copy is due promptly on completion: the completion date. No consummation date is known here."""
-    return Computed(event_day(trigger), "appraisal copy due promptly")
+    """Apply the institutional prompt-copy target effective on completion."""
+    completed = event_day(trigger)
+    found = rt.params.get("valuation_copy_prompt_days", completed)
+    days = int(found[0]) if found is not None else 0
+    return Computed(add_days(completed, days, CD, rt.calendars), "institution prompt-copy target, not a legal deadline")
 
 
 @deadline("DL-14 waiting")
 @implements("DL-14")
 def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
-    """Consummation not before 3 REG-B business days after the copy is delivered, unless DL-14a is on file."""
-    if _has_waiver(rt, application_id):
+    """Consummation not before 3 REG-B business days after the copy is delivered."""
+    received = copy_receipt_day(rt, trigger, hpml=False)
+    if received is None:
         return None
-    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+    due = reg_b_business_days(received, APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
     return Computed(due, "DL-14 waiting")
+
+
+@deadline("DL-14b")
+@implements("DL-14b")
+def appraisal_no_closing_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """The 30-day no-closing period applies only when an applicant gave a documented waiver."""
+    for waiver in events_of(rt, application_id, APPRAISAL_COPY_WAIVER):
+        p = waiver.payload
+        if not (
+            waiver.event_id < trigger.event_id
+            and waiver.occurred_at <= trigger.occurred_at
+            and p.get("affirmative") is True
+            and p.get("form") in ("oral", "written")
+            and str(p.get("evidence") or "").strip()
+            and p.get("applicant_party_id")
+        ):
+            continue
+        if p["applicant_party_id"] in eligible_valuation_applicants(rt, application_id):
+            return Computed(add_days(event_day(trigger), 30, CD, rt.calendars))
+    return None
 
 
 @deadline("DL-15")
@@ -113,27 +134,19 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
 @deadline("DL-16")
 @implements("DL-16")
 def hpml_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """The HPML copy is due promptly on completion: the completion date."""
-    return Computed(event_day(trigger), "HPML appraisal copy due promptly")
+    """Track the appraisal receipt timing duty before consummation."""
+    return Computed(None, "HPML appraisal copy receipt timing before consummation")
 
 
 @deadline("DL-16 waiting")
 @implements("DL-16")
-def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """Consummation not before 3 REG-B business days after the HPML copy is delivered. No waiver counts."""
-    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Consummation not before 3 general business days after receipt. No waiver counts."""
+    received = copy_receipt_day(rt, trigger)
+    if received is None:
+        return None
+    due = add_days(received, APPRAISAL_COPY_WAIT, BD_G, rt.calendars)
     return Computed(due, "DL-16 waiting")
-
-
-@on_event(APPRAISAL_COPY_WAIVER)
-def _waiver_on_file(rt: Runtime, event: Event) -> None:
-    """A waiver (DL-14a) closes the open DL-14 waiting rows."""
-    with transaction(rt.conn):
-        rt.conn.execute(
-            "UPDATE deadline SET status = 'waived' WHERE application_id = ? AND deadline_rule_id = 'DL-14 waiting'"
-            " AND status = 'open' AND class = 'M'",
-            (event.application_id,),
-        )
 
 
 @deadline("DL-18")

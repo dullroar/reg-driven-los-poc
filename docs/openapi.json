@@ -5683,6 +5683,347 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/valuation-copies": {
+      "post": {
+        "description": "Record delivery evidence for a valuation version.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord delivery of the completed EV-08 version. Receipt needs separate evidence. A revision may name its\nprior EV-08 version, describe the changes and state whether value, calculation and method are unaffected.\nFor mail, `delivered_at` is the dispatch time, not proof of receipt.\nThis act does not decide whether a waiver or delivery is timely.",
+        "operationId": "valuations.record_copy",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "delivered_at": "2027-03-01T09:30:00-06:00",
+                "method": "example_code",
+                "no_value_calculation_method_impact": true,
+                "prior_version_event_id": 12,
+                "receipt_evidence": "Example text",
+                "received_at": "2027-03-01T09:30:00-06:00",
+                "recipient_party_id": "example-id",
+                "revision_description": "Example text",
+                "valuation_id": "example-id",
+                "version_event_id": 12
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "delivered_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "method": {
+                    "description": "A code of a code set, as text.",
+                    "type": "string"
+                  },
+                  "no_value_calculation_method_impact": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "prior_version_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "receipt_evidence": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "received_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "recipient_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "revision_description": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "valuation_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "version_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "valuation_id",
+                  "version_event_id",
+                  "recipient_party_id",
+                  "method",
+                  "delivered_at"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record delivery evidence for a valuation version",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/valuation-waivers": {
+      "post": {
+        "description": "Record an applicant appraisal copy timing waiver.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord an affirmative oral or written applicant waiver and its evidence. This does not decide validity.",
+        "operationId": "valuations.record_waiver",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "affirmative": true,
+                "applicant_party_id": "example-id",
+                "evidence": "Example text",
+                "form": "example_code",
+                "version_event_id": 12,
+                "waived_at": "2027-03-01T09:30:00-06:00"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "affirmative": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "applicant_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "form": {
+                    "description": "A code of a code set, as text.",
+                    "type": "string"
+                  },
+                  "version_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "waived_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "applicant_party_id",
+                  "waived_at",
+                  "form",
+                  "evidence",
+                  "affirmative"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record an applicant appraisal copy timing waiver",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/verification-requests": {
       "post": {
         "description": "Request verification documents.\n\nRoles: Loan Officer, Customer Service Representative.",
