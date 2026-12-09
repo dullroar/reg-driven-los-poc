@@ -25,6 +25,9 @@ DETAIL_KEYS = {
     "exemption",
     "nfip_limit_key",
     "flood_determination_id",
+    "buildings",
+    "local_buildings",
+    "balance_basis",
 }
 
 HOUSE = {"residential_use": "Y", "detached_from_primary_residence": "N", "insurable_value": Decimal("600000.00")}
@@ -68,6 +71,8 @@ def context(
     as_of=date(2027, 3, 1),
 ):
     structure_rows = [HOUSE] if structures is None else structures
+    if collateral and collateral.get("has_structure") == "N" and structures is None:
+        structure_rows = []
     determination_rows = [DETERMINATION] if determinations is None else determinations
     facts = {
         ("collateral", "C1"): merged(
@@ -80,6 +85,12 @@ def context(
     for number, row in enumerate(structure_rows, start=1):
         structure_ids.append(f"S{number}")
         facts[("structure", f"S{number}")] = dict(row)
+        if len(structure_rows) > 1:
+            facts[("structure", f"S{number}")].setdefault(
+                "residential_units", 0 if row.get("residential_use") == "N" else 1
+            )
+    if len(structure_rows) > 1 and len(determination_rows) == 1:
+        determination_rows = [{**determination_rows[0], "structure_id": sid} for sid in structure_ids]
     determination_ids = []
     for number, row in enumerate(determination_rows, start=1):
         determination_ids.append(f"FD{number}")
@@ -286,8 +297,28 @@ def test_an_attached_non_residential_structure_is_not_exempt():
     assert result.outcome == "designated_loan"
 
 
-def test_a_collateral_with_no_structure_rows_is_not_exempt():
-    assert run(context(structures=[])).outcome == "designated_loan"
+def test_a_collateral_with_no_structure_rows_needs_review():
+    assert run(context(structures=[])).outcome == "indeterminate"
+
+
+def test_single_structure_scoped_form_takes_precedence_over_unscoped_form():
+    ctx = context(
+        determinations=[
+            determination(structure_id="S1", in_sfha="Y", determination_date=date(2026, 1, 1)),
+            determination(in_sfha="N", determination_date=date(2027, 2, 1)),
+        ]
+    )
+    result = run(ctx)
+    assert result.outcome == "designated_loan"
+    assert result.details["local_buildings"][0]["determination_id"] == "FD1"
+
+
+def test_several_structures_cannot_use_an_unscoped_form():
+    ctx = context(structures=[HOUSE, MACHINE_SHED])
+    for item in ctx._source._facts.values():
+        if "structure_id" in item:
+            del item["structure_id"]
+    assert run(ctx).outcome == "determination_required"
 
 
 def test_state_owned_self_insured_property_is_exempt():
@@ -368,9 +399,9 @@ def test_cap_on_keeps_the_nfip_limit_when_it_is_lower_than_the_insurable_value()
     assert Decimal(run(ctx).details["required_coverage"]) == Decimal("250000.00")
 
 
-def test_cap_off_ignores_the_insurable_value():
+def test_insurable_value_is_applied_even_when_the_policy_flag_is_off():
     ctx = context(structures=[structure(HOUSE, insurable_value=Decimal("180000.00"))])
-    assert Decimal(run(ctx).details["required_coverage"]) == Decimal("250000.00")
+    assert Decimal(run(ctx).details["required_coverage"]) == Decimal("180000.00")
 
 
 # (9) Escrow: required for a consumer home loan, and each exception.
