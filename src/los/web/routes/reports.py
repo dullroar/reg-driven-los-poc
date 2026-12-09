@@ -474,7 +474,11 @@ GAP_NAMES = {
 
 def _gap(item: dict) -> dict:
     """One gap in the words of the screen. The trace page of a deferred requirement gives its reason."""
-    return {**item, "name": GAP_NAMES.get((item["record"], item["field_number"]), item["name"])}
+    name = GAP_NAMES.get((item["record"], item["field_number"]), item["name"])
+    reason = item["reason"]
+    if (item["record"], item["field_number"]) in GAP_NAMES:
+        reason = reason.replace("State", "postal abbreviation")
+    return {**item, "name": name, "reason": reason}
 
 
 def _register_years(request: Request, user: dict) -> list[dict]:
@@ -526,6 +530,10 @@ async def hmda_file(request: Request, year: str, user: UserDep, draft: str = "")
         elif error["code"] == "restricted":
             error["message"] = "Only a Compliance Specialist can make a draft of an open quarter."
         return _choose_page(request, user, error=error, status_code=outcome.status)
+    if outcome.data["filing_review"] == "unsupported_year":
+        return _choose_page(
+            request, user, error={"message": "No supported filing guide is available for this year."}, status_code=409
+        )
     return Response(
         outcome.data["content"].encode("utf-8"),
         media_type="text/plain; charset=utf-8",

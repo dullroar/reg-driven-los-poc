@@ -51,7 +51,8 @@ def hmda_lar_file(call: Call) -> dict:
     line is the transmittal sheet. A file with gaps cannot be filed. 409 `workflow` when a quarter of the year is not
     locked, unless the query has `draft=true`. All exports are drafts pending filing edit review; `locked` describes
     quarter status separately. `redacted` identifies withheld monitoring data. `guide` identifies the applicable
-    guide or is null, and `filing_review` is `edits_pending` or `unsupported_year`. 422 `invalid_fact` for a
+    guide or is null, and `filing_review` is `edits_pending` or `unsupported_year`. An unsupported year returns empty
+    content and zero lines; no layout is guessed. 422 `invalid_fact` for a
     text that is not a year. A user without the role compliance gets no monitoring value, and cannot make a draft of
     an open quarter that has rows (403, on the access log)."""
     return hmda.lar_file(

@@ -146,6 +146,14 @@ def test_the_examiner_downloads_the_file_of_a_locked_year(client, db_path):
     assert client.get("/reports/hmda/file/2027").status_code == 403
 
 
+def test_hmda_unsupported_year_does_not_download_a_guessed_file(client):
+    sign_in(client, COMPLIANCE)
+    response = client.get("/reports/hmda/file/2030?draft=true")
+    assert response.status_code == 409
+    assert "No supported filing guide is available for this year." in response.text
+    assert "content-disposition" not in response.headers
+
+
 def test_the_lock_button_shows_the_blockers_of_g08(client):
     sign_in(client, COMPLIANCE)
     client.get("/reports/hmda/2027Q1")

@@ -65,3 +65,16 @@ def test_the_file_refuses_another_role_and_a_bad_year(api):
     assert api.get(FILE, OFFICER).json()["error"]["code"] == "role"
     bad = api.get("/reports/hmda-file/soon", COMPLIANCE)
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_fact"
+
+
+@pytest.mark.operation("hmda.lar_file")
+def test_hmda_unsupported_year_has_no_guessed_file(api):
+    response = api.get("/reports/hmda-file/2030", COMPLIANCE, draft="true")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["guide"] is None and body["filing_review"] == "unsupported_year"
+    assert body["content"] == "" and body["line_count"] == 0
+    assert body["draft"] and not body["locked"] and not body["redacted"]
+    assert api.get("/reports/hmda-file/2030", OFFICER, draft="true").status_code == 403
+    examiner = api.get("/reports/hmda-file/2030", EXAMINER, draft="true")
+    assert examiner.status_code == 200 and examiner.json()["redacted"]

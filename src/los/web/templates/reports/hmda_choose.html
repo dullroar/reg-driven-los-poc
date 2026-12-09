@@ -28,9 +28,11 @@
 </div>
 <h3>Register data file for {{ year.year }}</h3>
 {% if year.made %}
+{% if year.guide %}
 <p><a href="/reports/hmda/file/{{ year.year }}{% if year.draft %}?draft=true{% endif %}">Download the register data file</a> as a draft. {% if year.draft %}One quarter or more is open.{% else %}All four quarters are locked.{% endif %} The name of the draft has the word DRAFT.</p>
+{% endif %}
 {% if year.redacted %}<p>Monitoring information is withheld for your role.</p>{% endif %}
-{% if year.guide %}<p>Guide: {{ year.guide.year }}, version {{ year.guide.version }}. Filing edits still need review; this file is not ready to file.</p>{% else %}<p>No supported filing guide is available for this year; this file is not ready to file.</p>{% endif %}
+{% if year.guide %}<p>Guide: {{ year.guide.year }}, version {{ year.guide.version }}. Filing edits still need review; this data file is not ready for submission.</p>{% else %}<p>No supported filing guide is available for this year; this data file is not ready for submission.</p>{% endif %}
 {% if year.gaps %}
 <p><strong>The data file has gaps. A data file with gaps cannot be filed.</strong> The field of a gap is empty.</p>
 <details>
