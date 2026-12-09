@@ -13,7 +13,7 @@ from los.notices import content
 from los.notices.render import render
 from los.notices.send import send_notice
 from los.services import disclosures
-from los.services.score_notice_basis import Basis
+from los.services.score_notice_basis import Basis, record_basis
 from los.workflow.events import events_of, record_event
 
 APP = "APP1"
@@ -213,6 +213,15 @@ def test_a_report_that_ar18_does_not_read_is_refused(app_rt):
 def test_the_send_records_the_event_of_dl30_after_the_approval(app_rt, notice_id):
     use_report(app_rt)
     determine(app_rt, OUTCOMES[notice_id])
+    evidence = {
+        "route": "n12" if notice_id == "N-12" else "d",
+        "report_id": "RPT1",
+        "score_id": "SC1",
+        "provider": "Sample Credit Bureau",
+    }
+    if notice_id == "N-12":
+        evidence["score_used"] = True
+    record_basis(app_rt, APP, CR, "P1", evidence, by="u1")
 
     def send():
         sender = (
@@ -222,6 +231,11 @@ def test_the_send_records_the_event_of_dl30_after_the_approval(app_rt, notice_id
         )
         sender(app_rt, APP, method="us_mail", by="u1")
 
+    if notice_id == "N-12":
+        with pytest.raises(ControlError):
+            send()
+        assert not events_of(app_rt, APP, "risk_based_pricing_notice_sent")
+        record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
     send()
     (sent,) = events_of(app_rt, APP, "risk_based_pricing_notice_sent")
     assert sent.payload["credit_request_id"] == CR
@@ -232,16 +246,17 @@ def test_the_send_records_the_event_of_dl30_after_the_approval(app_rt, notice_id
         "SELECT recipient_party_id FROM communication WHERE communication_id = ?", (communication_id,)
     ).fetchone()
     assert recipient["recipient_party_id"] == "P1"
-    assert condition_state(app_rt, APP, "DL-30") == "open"  # the approval was not communicated yet
-    record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
-    assert condition_state(app_rt, APP, "DL-30") == "open"
+    assert condition_state(app_rt, APP, "DL-30") == "met"
+    if notice_id == "N-13":
+        record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
+        assert condition_state(app_rt, APP, "DL-30") == "met"
     send()
     assert condition_state(app_rt, APP, "DL-30") == "met"
 
 
 @pytest.mark.spec("DL-30")
 @pytest.mark.parametrize("notice_id", ["N-12", "N-13"])
-def test_legacy_single_consumer_send_can_satisfy_the_duty(app_rt, notice_id):
+def test_legacy_single_consumer_send_without_provenance_does_not_satisfy_the_duty(app_rt, notice_id):
     use_report(app_rt)
     determine(app_rt, OUTCOMES[notice_id])
     record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
@@ -249,7 +264,7 @@ def test_legacy_single_consumer_send_can_satisfy_the_duty(app_rt, notice_id):
     send_notice(app_rt, APP, notice_id, recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
     (sent,) = events_of(app_rt, APP, "risk_based_pricing_notice_sent")
     assert "score_duty_id" not in sent.payload
-    assert condition_state(app_rt, APP, "DL-30") == "met"
+    assert condition_state(app_rt, APP, "DL-30") == "open"
 
 
 def basis(monkeypatch, route, party="P1"):
