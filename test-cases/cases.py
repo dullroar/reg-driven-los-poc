@@ -411,15 +411,19 @@ def hp05(c: Case):
     lock = c.api.post("/reports/hmda/2027Q1/lock", {}, COMP)
     own = SHARED.get("hp01_request", "?")
     c.expect(own not in str(lock.body), "the HP-01 row is valid: no lock blocker names it", lock.body)
+    seed = c.ok(c.api.get("/applications/s09-app-1", OFFICER), "read the seeded application")
+    seed_number = seed["application_number"] or "s09-app-1"
     blockers = lock.error.get("blockers", [])
     c.need(
         lock.status == 409 and any(
             item["code"] == "AR-08_MISSING" and "s09-cr-1" in item["text"]
-            and "A-2027-0008" in item["text"] for item in blockers
+            and seed_number in item["text"] and "Run determinations for this application." in item["text"]
+            for item in blockers
         ),
         "the seeded final action waits for its missing AR-08 determination",
         lock.body,
     )
+    c.expect(outcomes(c, "s09-app-1").get("AR-08") == "reportable", "AR-08 finds the seeded loan reportable")
     c.note("The seed's applicant monitoring response below is simulated for this system test.")
     c.ok(
         c.api.post(
@@ -427,8 +431,6 @@ def hp05(c: Case):
         ),
         "record the simulated monitoring response",
     )
-    c.ok(c.api.post("/applications/s09-app-1/determinations/run", {}, OFFICER), "evaluate the seeded application")
-    c.expect(outcomes(c, "s09-app-1").get("AR-08") == "reportable", "AR-08 finds the seeded loan reportable")
     c.ok(c.api.post("/reports/hmda/2027Q1/build", {}, COMP), "rebuild with the seeded final action")
     rebuilt = c.ok(c.api.get("/reports/hmda/2027Q1", COMP), "read the rebuilt quarter")
     request_ids = {row["credit_request_id"] for row in rebuilt["rows"]}
