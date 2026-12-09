@@ -46,15 +46,16 @@ def hmda_quarters(call: Call) -> dict:
 )
 def hmda_lar_file(call: Call) -> dict:
     """Result: `{"year", "draft": bool, "locked": bool, "redacted": bool, "guide", "filing_review",
-    "file_name", "content", "line_count", "gaps": [{"record", "field_number",
-    "name", "requirement", "deferred": bool, "reason"}]}`. `content` is a text with the separator `|`. Its first
-    line is the transmittal sheet. A file with gaps cannot be filed. 409 `workflow` when a quarter of the year is not
-    locked, unless the query has `draft=true`. All exports are drafts pending filing edit review; `locked` describes
-    quarter status separately. `redacted` identifies withheld monitoring data. `guide` identifies the applicable
-    guide or is null, and `filing_review` is `edits_pending` or `unsupported_year`. An unsupported year returns empty
-    content and zero lines; no layout is guessed. 422 `invalid_fact` for a
-    text that is not a year. A user without the role compliance gets no monitoring value, and cannot make a draft of
-    an open quarter that has rows (403, on the access log)."""
+    "file_name", "content", "line_count", "gaps": [{"record", "field_number", "name", "requirement", "deferred": bool,
+    "reason"}], "validation": {"ran": [edit name], "findings": [{"edit", "line", "fields", "reason"}],
+    "not_run": [{"edit", "reason"}]}}`. A finding gives one-based line and field numbers; line 0 refers to the whole
+    file. `content` is pipe-delimited with the transmittal first. An open quarter requires `draft=true` (409 otherwise).
+    An open snapshot, withheld values, gaps, failed checks or unrun published syntactical or validity edits keep the
+    output draft. `locked` and `redacted` are separate from review. `filing_review` is `unsupported_year`,
+    `edits_pending`, `checks_failed`, or `checked` for the named local checks only. An unsupported year returns empty
+    content and zero lines. This is not platform validation or a submission. 422 `invalid_fact` for a text that is not
+    a year. A user without the role compliance gets no monitoring value, and cannot make a draft of an open quarter
+    with rows (403, on the access log)."""
     return hmda.lar_file(
         call.rt,
         call.path["year"],

@@ -123,6 +123,9 @@ def test_the_hmda_page_lists_the_quarters_and_gives_a_draft_file_with_its_gaps(c
     assert 'href="/reports/hmda/file/2027?draft=true">Download the register data file</a>' in page
     assert "A data file with gaps cannot be filed." in page and "Loan Type" in page
     assert 'href="/trace/107">Requirement 107</a>' in page
+    assert "Show local filing checks" in page and "S303" in page
+    assert "Independent registered institution LEI is required." in page
+    assert "This transmittal field is required." in page
     assert screen_problems(page) == []
     draft = client.get("/reports/hmda/file/2027?draft=true")
     assert draft.status_code == 200
