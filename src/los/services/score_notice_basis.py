@@ -105,6 +105,7 @@ def record_basis(
         "score_requested_at",
         "agency_responded_at",
         "promptness_reviewed",
+        "promptness_reviewed_for",
     }
     if not isinstance(evidence, dict) or set(evidence) - allowed or evidence.get("route") not in {"n12", "d", "f"}:
         raise FactError("Give a valid score notice basis and known evidence fields.")
@@ -121,7 +122,7 @@ def record_basis(
     for key in ("report_id", "score_id", "provider", "regular_agency"):
         if key in evidence and (not isinstance(evidence[key], str) or not evidence[key].strip()):
             raise FactError(f"{key} must be nonempty text.")
-    for key in ("score_requested_at", "agency_responded_at"):
+    for key in ("score_requested_at", "agency_responded_at", "promptness_reviewed_for"):
         if key in evidence and not _time(evidence[key]):
             raise FactError(f"{key} must have a UTC offset.")
     if evidence.get("report_id") and not _report(rt, party_id, evidence["report_id"], evidence.get("score_id")):

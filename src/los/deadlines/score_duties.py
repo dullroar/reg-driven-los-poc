@@ -15,6 +15,7 @@ from los.errors import ControlError
 from los.rules.ar18_risk_based_pricing import BORROWER_ROLES
 from los.rules.determinations import effective_outcome
 from los.runtime import Runtime
+from los.services.score_notice_basis import resolve
 from los.workflow.events import Event, events_of, record_event, register_event_type
 
 OPENED = "score_duty_opened"
@@ -62,6 +63,8 @@ class ScoreDuty:
     party_id: str
     notice_id: str
     fingerprint: str
+    route: str = "review"
+    basis_id: int | None = None
 
 
 def _value(rt: Runtime, entity: str, entity_id: str, attribute: str) -> object:
@@ -117,7 +120,7 @@ def _fingerprint(rt: Runtime, request_id: str) -> str:
     return _digest({"pricing": pricing, "score": score, "request": request, "collateral": collateral})
 
 
-def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, str]], bool]:
+def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object]], bool]:
     parties: set[str] = set()
     unknown_party = False
     links = rt.conn.execute(
@@ -137,7 +140,7 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, str]],
         "SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)
     ).fetchall()
     unresolved = not requests
-    duties: list[dict[str, str]] = []
+    duties: list[dict[str, object]] = []
     for request in requests:
         request_id = request["id"]
         outcome = effective_outcome(rt.conn, "AR-18", request_id)
@@ -146,21 +149,33 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, str]],
         elif outcome in _NOTICE:
             unresolved |= unknown_party or not parties
             fingerprint = _fingerprint(rt, request_id)
-            duties.extend(
-                {
-                    "request_id": request_id,
-                    "party_id": party_id,
-                    "notice_id": _NOTICE[outcome],
-                    "fingerprint": fingerprint,
-                }
-                for party_id in sorted(parties)
-            )
+            for party_id in sorted(parties):
+                basis = resolve(rt, application_id, request_id, party_id)
+                notice_id = "N-13" if basis.route in {"n13_d", "n13_f"} else _NOTICE[outcome]
+                duties.append(
+                    {
+                        "request_id": request_id,
+                        "party_id": party_id,
+                        "notice_id": notice_id,
+                        "fingerprint": fingerprint,
+                        "route": basis.route,
+                        "basis_id": basis.evidence_event_id,
+                    }
+                )
     return duties, unresolved
 
 
 def _duty(event: Event) -> ScoreDuty:
     payload = event.payload
-    return ScoreDuty(event, payload["request_id"], payload["party_id"], payload["notice_id"], payload["fingerprint"])
+    return ScoreDuty(
+        event,
+        payload["request_id"],
+        payload["party_id"],
+        payload["notice_id"],
+        payload["fingerprint"],
+        payload.get("route", "review"),
+        payload.get("basis_id"),
+    )
 
 
 def registered_duties(rt: Runtime, application_id: str) -> list[ScoreDuty]:
@@ -189,11 +204,18 @@ def register_duties(rt: Runtime, application_id: str) -> None:
                 payload={"signature": signature, "retained": retained},
             )
         existing = {
-            (d.request_id, d.party_id, d.notice_id, d.fingerprint)
+            (d.request_id, d.party_id, d.notice_id, d.fingerprint, d.route, d.basis_id)
             for d in _active_for_marker(rt, application_id, marker)
         }
         for duty in duties:
-            identity = (duty["request_id"], duty["party_id"], duty["notice_id"], duty["fingerprint"])
+            identity = (
+                duty["request_id"],
+                duty["party_id"],
+                duty["notice_id"],
+                duty["fingerprint"],
+                duty["route"],
+                duty["basis_id"],
+            )
             if identity not in existing:
                 record_event(
                     rt,
@@ -204,12 +226,14 @@ def register_duties(rt: Runtime, application_id: str) -> None:
                 )
 
 
-def _identity(duty: ScoreDuty) -> dict[str, str]:
+def _identity(duty: ScoreDuty) -> dict[str, object]:
     return {
         "request_id": duty.request_id,
         "party_id": duty.party_id,
         "notice_id": duty.notice_id,
         "fingerprint": duty.fingerprint,
+        "route": duty.route,
+        "basis_id": duty.basis_id,
     }
 
 

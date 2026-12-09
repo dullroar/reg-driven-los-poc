@@ -70,6 +70,16 @@ def _communication(rt: Runtime, application_id: str, duty: ScoreDuty, event: Eve
         return None
     if duty.notice_id == "N-13" and method == "oral":
         return None
+    try:
+        snapshot = json.loads(row["data_snapshot"])
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(snapshot, dict):
+        return None
+    if (snapshot.get("score_notice_route"), snapshot.get("score_notice_basis_id")) != (duty.route, duty.basis_id):
+        return None
+    if duty.route == "n13_d" and snapshot.get("section_609g_combined") is not True:
+        return None
     return ids[0]
 
 
@@ -178,32 +188,51 @@ def matching_stop(rt: Runtime, application_id: str, duty: ScoreDuty, registered:
     for event in events:
         if event.event_type != "risk_based_pricing_notice_sent":
             continue
-        communication_id = _communication(rt, application_id, duty, event)
-        if communication_id is None or not any(_order(a) <= _order(event) for a in approvals):
-            continue
-        if any(_order(event) >= _order(c) for c in closing):
-            continue
         payload = event.payload
-        explicit = "credit_request_id" in payload or "score_duty_id" in payload
-        if explicit:
-            if payload.get("credit_request_id") != duty.request_id or type(payload.get("score_duty_id")) is not int:
+        communication_id = _communication(rt, application_id, duty, event)
+        if communication_id is None or duty.route == "review" or type(duty.basis_id) is not int:
+            continue
+        if (payload.get("score_notice_route"), payload.get("score_notice_basis_id")) != (duty.route, duty.basis_id):
+            continue
+        if payload.get("credit_request_id") != duty.request_id or payload.get("score_duty_id") != duty.trigger.event_id:
+            continue
+        if event.event_id <= duty.trigger.event_id or _order(event) < _order(duty.trigger):
+            continue
+        if duty.route in {"n12_score", "n12_no_score"}:
+            if not any(_order(approval) <= _order(event) for approval in approvals):
                 continue
-            if (
-                payload["score_duty_id"] != duty.trigger.event_id
-                or event.event_id <= duty.trigger.event_id
-                or _order(event) < _order(duty.trigger)
-            ):
+            if any(_order(event) >= _order(close) for close in closing):
                 continue
-            if any(
-                other.event_id < event.event_id
-                and other.event_type == "risk_based_pricing_notice_sent"
-                and communication_id in other.payload.get("communication_ids", [])
-                and other.payload.get("score_duty_id") != duty.trigger.event_id
-                for other in events
-                if isinstance(other.payload.get("communication_ids", []), list)
-            ):
+        elif duty.route in {"n13_d", "n13_f"}:
+            if any(event.occurred_at > close.occurred_at for close in closing):
                 continue
-        elif not _legacy(rt, duty, event, registered, single):
+            if duty.route == "n13_f":
+                basis_events = [item for item in events if item.event_id == duty.basis_id]
+                if len(basis_events) != 1:
+                    continue
+                evidence = basis_events[0].payload.get("evidence", {})
+                try:
+                    requested = datetime.fromisoformat(evidence["score_requested_at"])
+                    responded = datetime.fromisoformat(evidence["agency_responded_at"])
+                    reviewed_at = evidence.get("promptness_reviewed_for")
+                    reviewed = datetime.fromisoformat(reviewed_at) if reviewed_at else None
+                    prompt = event.occurred_at == responded or (
+                        evidence.get("promptness_reviewed") is True and reviewed == event.occurred_at
+                    )
+                    if event.occurred_at < requested or event.occurred_at < responded or not prompt:
+                        continue
+                except (KeyError, TypeError, ValueError):
+                    continue
+        else:
+            continue
+        if any(
+            other.event_id < event.event_id
+            and other.event_type == "risk_based_pricing_notice_sent"
+            and communication_id in other.payload.get("communication_ids", [])
+            and other.payload.get("score_duty_id") != duty.trigger.event_id
+            for other in events
+            if isinstance(other.payload.get("communication_ids", []), list)
+        ):
             continue
         return event
     return None
