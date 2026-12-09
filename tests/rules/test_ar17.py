@@ -16,7 +16,7 @@ pytestmark = pytest.mark.spec("AR-17")
 CENTRAL = timezone(timedelta(hours=-6))
 
 
-def context(parties=None, used=None, scores=None, used_in_pricing=None, decisions=None):
+def context(parties=None, used=None, scores=None, used_in_pricing=None, decisions=None, entries=None):
     """One application APP1. The usual case: party P1 with report CR1, used in the decision, scores S2 and S1.
 
     parties: {party ID: [credit report ID, ...]}, in the order of the application_party rows.
@@ -79,16 +79,48 @@ def context(parties=None, used=None, scores=None, used_in_pricing=None, decision
             decision_facts["credit_reports_used"] = [
                 {"credit_report_id": report_id, "credit_score_ids": ids} for report_id, ids in named.items()
             ]
+        if entries is not None:
+            decision_facts["credit_reports_used"] = entries
         facts[("credit_decision", decision_id)] = decision_facts
     return RuleContext.for_test(facts=facts, children=children, parents=parents)
 
 
-def test_one_used_report_with_two_scores_requires_the_content():
+def test_legacy_flag_does_not_prove_score_use():
     result = evaluate("AR-17", context(), "APP1")
+    assert result.outcome == "indeterminate"
+    assert result.details["score_use_unknown_report_ids"] == ["CR1"]
+
+
+def test_legacy_named_score_list_is_not_provenance():
+    result = evaluate("AR-17", context(decisions={"D1": (1, {"CR1": ["S1"]})}), "APP1")
+    assert result.outcome == "indeterminate"
+    assert result.details["score_disclosure_ids"] == []
+
+
+def test_named_and_flagged_reports_use_separate_explicit_score_evidence():
+    entries = [
+        {"credit_report_id": "CR1", "credit_score_ids": ["S1"], "report_use_named": True, "score_use_complete": True},
+        {"credit_report_id": "CR2", "credit_score_ids": [], "report_use_named": False, "score_use_complete": True},
+    ]
+    ctx = context(
+        parties={"P1": ["CR1"], "P2": ["CR2"]},
+        used={"CR1": True, "CR2": True},
+        scores={"CR1": ["S1"], "CR2": ["S2"]},
+        decisions={"D1": (1, {})},
+        entries=entries,
+    )
+    result = evaluate("AR-17", ctx, "APP1")
     assert result.outcome == "content_required"
+    assert result.details["credit_report_ids"] == ["CR1", "CR2"]
+    assert result.details["score_disclosure_ids"] == ["S1"]
+
+
+def test_one_used_report_with_two_scores_needs_score_use_evidence():
+    result = evaluate("AR-17", context(), "APP1")
+    assert result.outcome == "indeterminate"
     assert list(result.details["credit_report_ids"]) == ["CR1"]
     assert list(result.details["party_ids"]) == ["P1"]
-    assert list(result.details["score_disclosure_ids"]) == ["S1", "S2"]
+    assert list(result.details["score_disclosure_ids"]) == []
     assert any("1681m(a)" in cite for cite in result.cites)
 
 
@@ -118,10 +150,10 @@ def test_two_parties_and_one_used_report_list_only_that_party():
         scores={"CR1": ["S1"], "CR2": ["S3"]},
     )
     result = evaluate("AR-17", ctx, "APP1")
-    assert result.outcome == "content_required"
+    assert result.outcome == "indeterminate"
     assert list(result.details["party_ids"]) == ["P2"]
     assert list(result.details["credit_report_ids"]) == ["CR2"]
-    assert list(result.details["score_disclosure_ids"]) == ["S3"]
+    assert list(result.details["score_disclosure_ids"]) == []
 
 
 def test_an_unused_report_of_the_same_party_is_not_listed():
@@ -131,9 +163,9 @@ def test_an_unused_report_of_the_same_party_is_not_listed():
         scores={"CR1": ["S1"], "CR2": ["S2"]},
     )
     result = evaluate("AR-17", ctx, "APP1")
-    assert result.outcome == "content_required"
+    assert result.outcome == "indeterminate"
     assert list(result.details["credit_report_ids"]) == ["CR1"]
-    assert list(result.details["score_disclosure_ids"]) == ["S1"]
+    assert list(result.details["score_disclosure_ids"]) == []
 
 
 def test_the_lists_are_sorted():
@@ -143,10 +175,10 @@ def test_the_lists_are_sorted():
         scores={"CR1": ["S4"], "CR2": ["S3"]},
     )
     result = evaluate("AR-17", ctx, "APP1")
-    assert result.outcome == "content_required"
+    assert result.outcome == "indeterminate"
     assert list(result.details["party_ids"]) == ["P1", "P2"]
     assert list(result.details["credit_report_ids"]) == ["CR1", "CR2"]
-    assert list(result.details["score_disclosure_ids"]) == ["S3", "S4"]
+    assert list(result.details["score_disclosure_ids"]) == []
 
 
 def test_an_absent_used_in_decision_fact_is_indeterminate():
@@ -177,21 +209,21 @@ def two_reports(decisions, used=None):
 
 
 @pytest.mark.spec("173")
-def test_the_reports_that_the_decision_names_are_the_only_ones_read():
+def test_the_reports_named_by_the_decision_and_flagged_are_both_read():
     ctx = two_reports({"D1": (1, {"CR2": ["S2"]})}, used={"CR1": True, "CR2": True})
     result = evaluate("AR-17", ctx, "APP1")
-    assert result.outcome == "content_required"
-    assert list(result.details["credit_report_ids"]) == ["CR2"]
-    assert list(result.details["score_disclosure_ids"]) == ["S2"]
+    assert result.outcome == "indeterminate"
+    assert list(result.details["credit_report_ids"]) == ["CR1", "CR2"]
+    assert list(result.details["score_disclosure_ids"]) == []
     assert list(result.details["party_ids"]) == ["P1"]
     assert list(result.details["decision_ids"]) == ["D1"]
     assert "credit_decision:D1:credit_reports_used" in ctx.facts_read
 
 
 def test_a_decision_that_names_its_reports_needs_no_use_flag():
-    result = evaluate("AR-17", two_reports({"D1": (1, {"CR1": ["S1"]})}), "APP1")
-    assert result.outcome == "content_required"
-    assert list(result.details["score_disclosure_ids"]) == ["S1"]
+    result = evaluate("AR-17", two_reports({"D1": (1, {"CR1": ["S1"]})}, used={"CR2": False}), "APP1")
+    assert result.outcome == "indeterminate"
+    assert list(result.details["credit_report_ids"]) == ["CR1"]
 
 
 @pytest.mark.parametrize("named", [None, {}])
@@ -203,7 +235,7 @@ def test_a_decision_that_names_no_report_keeps_the_flag_reading(named):
 
 def test_the_latest_decision_counts():
     decisions = {"D2": (2, {"CR2": ["S2"]}), "D1": (1, {"CR1": ["S1"]})}
-    result = evaluate("AR-17", two_reports(decisions), "APP1")
+    result = evaluate("AR-17", two_reports(decisions, used={"CR1": False}), "APP1")
     assert list(result.details["credit_report_ids"]) == ["CR2"]
 
 
@@ -211,7 +243,7 @@ def test_a_later_decision_that_names_none_goes_back_to_the_flags():
     decisions = {"D1": (1, {"CR1": ["S1"]}), "D2": (2, None)}
     result = evaluate("AR-17", two_reports(decisions, used={"CR1": True, "CR2": True}), "APP1")
     assert list(result.details["credit_report_ids"]) == ["CR1", "CR2"]
-    assert "decision_ids" not in result.details
+    assert result.details["decision_ids"] == ["D2"]
 
 
 def test_two_decisions_at_the_same_time_count_both():

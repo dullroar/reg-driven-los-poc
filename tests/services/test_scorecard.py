@@ -109,6 +109,7 @@ def test_the_evaluation_reads_the_borrowers_the_reports_and_the_parameters(srt):
         ("P1", 780, first.credit_report_id),
         ("P2", 640, second.credit_report_id),
     ]
+    assert [b.credit_score_id for b in found.borrowers] == [first.credit_score_id, second.credit_score_id]
     assert found.denial_reasons == ("recent_delinquency", "high_revolving_use", "many_balances", "recent_inquiries")
 
 

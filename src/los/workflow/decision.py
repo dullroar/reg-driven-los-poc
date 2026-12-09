@@ -295,19 +295,22 @@ def _reasons(rt: Runtime, reasons: Iterable[str]) -> list[dict[str, Any]]:
 
 
 @implements("173", "AR-17")
-def _reports_used(rt: Runtime, application_id: str, report_ids: Iterable[str]) -> list[dict[str, Any]]:
-    """The record of the named credit reports, each with all its scores. A bad name raises `FactError`.
-
-    A report must be a report of a party of the application. The call names reports and not scores, so each
-    score of a named report counts (the more restrictive reading).
-    """
+def _reports_used(
+    rt: Runtime, application_id: str, report_ids: Iterable[str], score_use: Mapping[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Validate report use and separate complete declarations of score use."""
     named = list(report_ids)
     if not all(isinstance(report_id, str) for report_id in named):
         raise FactError("Give each credit report by its ID.", field="credit_report_ids")
     if len(set(named)) != len(named):
         raise FactError("A credit report can be named only once.", field="credit_report_ids")
     used: list[dict[str, Any]] = []
-    for report_id in named:
+    if score_use is not None and not isinstance(score_use, Mapping):
+        raise FactError("Give score use by report ID.", field="credit_score_ids_by_report")
+    declarations = score_use or {}
+    if any(not isinstance(report_id, str) for report_id in declarations):
+        raise FactError("Give each report by its ID.", field="credit_score_ids_by_report")
+    for report_id in dict.fromkeys([*named, *declarations]):
         found = rt.conn.execute(
             "SELECT 1 FROM credit_report WHERE id = ? AND party_id IN "
             "(SELECT party_id FROM application_party WHERE application_id = ?)",
@@ -318,8 +321,29 @@ def _reports_used(rt: Runtime, application_id: str, report_ids: Iterable[str]) -
                 f"The credit report '{report_id}' is not a report of a party of the application.",
                 field="credit_report_ids",
             )
-        scores = rt.conn.execute("SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,))
-        used.append({"credit_report_id": report_id, "credit_score_ids": [row["id"] for row in scores.fetchall()]})
+        item: dict[str, Any] = {
+            "credit_report_id": report_id,
+            "credit_score_ids": [],
+            "report_use_named": report_id in named,
+        }
+        if report_id in declarations:
+            scores = declarations[report_id]
+            if (
+                not isinstance(scores, list)
+                or any(not isinstance(score, str) for score in scores)
+                or len(set(scores)) != len(scores)
+            ):
+                raise FactError("Give distinct score IDs in a list.", field="credit_score_ids_by_report")
+            for score in scores:
+                if (
+                    rt.conn.execute(
+                        "SELECT 1 FROM credit_score WHERE id = ? AND credit_report_id = ?", (score, report_id)
+                    ).fetchone()
+                    is None
+                ):
+                    raise FactError("The score does not belong to the report.", field="credit_score_ids_by_report")
+            item.update(credit_score_ids=scores, score_use_complete=True)
+        used.append(item)
     return used
 
 
@@ -358,6 +382,7 @@ def record_decision(
     applicant_requested_lower_amount: bool = False,
     approved_terms: Mapping[str, Mapping[str, Any]] | None = None,
     credit_report_ids: Iterable[str] = (),
+    credit_score_ids_by_report: Mapping[str, Any] | None = None,
     decision_basis: str = "judgmental",
     credit_narrative: str | None = None,
 ) -> str:
@@ -366,8 +391,9 @@ def record_decision(
     Order: the gate G-03 (when registered), CD-1 (offers of credit only), IC-2, IC-1, the reasons, then the writes: the
     `credit_decision` facts, the approved terms, the event EV-10 and the transition.
     `approved_terms` adds term fields that the facts do not give (for example `payment_amount`).
-    `credit_report_ids` are the credit reports that the decision used. The decision stores them with their scores,
-    each one gets `used_in_decision`, and the rules run again. An empty list names no report.
+    `credit_report_ids` are reports that the decision used. `credit_score_ids_by_report` declares the complete
+    list of scores used from each report; an empty list declares that no score was used. A score declaration
+    alone does not say that the report was used. Named reports get `used_in_decision` and the rules run again.
     `decision_basis` and `credit_narrative` are stored. The check of a `scored` decision is in the service
     `los.services.decision.decide`. A narrative is not a condition of the decision.
     """
@@ -386,7 +412,7 @@ def record_decision(
     exception_list = [dict(e) for e in exceptions]
     counter = _overrides(counteroffer_terms, request_ids, "counteroffer_terms")
     approved = _overrides(approved_terms, request_ids, "approved_terms")
-    reports_used = _reports_used(rt, application_id, credit_report_ids)
+    reports_used = _reports_used(rt, application_id, credit_report_ids, credit_score_ids_by_report)
 
     # (1) the decision gate
     blockers = _gate_blockers(rt, application_id, decision)
@@ -452,6 +478,8 @@ def record_decision(
     if reports_used:
         put("credit_reports_used", reports_used)
         for item in reports_used:
+            if not item["report_use_named"]:
+                continue
             report_id = item["credit_report_id"]
             if _fact_value(rt, "credit_report", report_id, "used_in_decision") is not True:
                 rt.store.set(

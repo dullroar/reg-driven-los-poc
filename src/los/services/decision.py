@@ -77,6 +77,12 @@ def _follow_scorecard(rt: Runtime, application_id: str, decision: str, details: 
     read = [borrower.credit_report_id for borrower in found.borrowers]
     named = list(details.get("credit_report_ids") or ())
     details["credit_report_ids"] = [*named, *(report_id for report_id in read if report_id not in named)]
+    declared = dict(details.get("credit_score_ids_by_report") or {})
+    for borrower in found.borrowers:
+        report_id, score_id = borrower.credit_report_id, borrower.credit_score_id
+        if report_id is not None and score_id is not None:
+            declared[report_id] = list(dict.fromkeys([*declared.get(report_id, []), score_id]))
+    details["credit_score_ids_by_report"] = declared
 
 
 # -- the credit narrative -----------------------------------------------------------------------------
