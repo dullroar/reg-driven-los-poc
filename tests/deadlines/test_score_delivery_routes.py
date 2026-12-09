@@ -78,7 +78,7 @@ def test_basis_change_opens_only_that_consumers_new_occurrence(rt):
 
     _setup(rt)
     before = {d.party_id: d for d in active_duties(rt, "A")}
-    assert {d.route for d in before.values()} == {"review"}
+    assert len(before) == 2
     now = rt.clock.now().isoformat()
     rt.conn.execute(
         "INSERT INTO credit_report (id, party_id, created_at, created_by) VALUES ('REP', 'P1', ?, 'u')", (now,)
@@ -92,3 +92,65 @@ def test_basis_change_opens_only_that_consumers_new_occurrence(rt):
     assert after["P2"] == before["P2"]
     assert record_basis(rt, "A", "R", "P1", evidence, by="u") == basis
     assert {d.party_id: d for d in active_duties(rt, "A")} == after
+
+
+@pytest.mark.spec("DL-30")
+def test_joint_match_requires_both_exact_duties_and_matching_communications(rt, monkeypatch):
+    import hashlib
+    import json
+
+    from tests.deadlines.test_score_duty_regression import _setup
+
+    _setup(rt)
+    now = rt.clock.now()
+    d1 = ScoreDuty(event(101, "score_duty_opened", now, assessment_id=100), "R", "P1", "N-12", "a", "n12_no_score", 51)
+    d2 = ScoreDuty(event(102, "score_duty_opened", now, assessment_id=100), "R", "P2", "N-12", "b", "n12_no_score", 52)
+    monkeypatch.setattr(
+        score_delivery, "events_of", lambda *args: [event(100, "score_duties_assessed", now, retained=[])]
+    )
+    basis = {"P1": 51, "P2": 52}
+    snapshot = {
+        "score_notice_route": "n12_no_score",
+        "score_notice_basis_ids": basis,
+        "scores": [],
+        "addressees": ["Person P1", "Person P2"],
+        "shared_address": {"line1": "1 Main", "city": "Town", "state": "CO", "postal_code": "80000"},
+    }
+    body = "Joint notice"
+    for index, party in enumerate(("P1", "P2")):
+        rt.conn.execute(
+            "INSERT INTO communication (communication_id, application_id, template_id, template_version, "
+            "recipient_party_id, is_copy, method, sent_at, content, content_sha256, data_snapshot, "
+            "created_at, created_by) "
+            "VALUES (?, 'A', 'N-12', '2', ?, ?, 'us_mail', ?, ?, ?, ?, ?, 'u')",
+            (
+                f"C{index}",
+                party,
+                index,
+                now.isoformat(),
+                body,
+                hashlib.sha256(body.encode()).hexdigest(),
+                json.dumps(snapshot),
+                now.isoformat(),
+            ),
+        )
+    sent = event(
+        103,
+        "risk_based_pricing_notice_sent",
+        now,
+        notice_id="N-12",
+        method="us_mail",
+        sent_at=now.isoformat(),
+        credit_request_id="R",
+        score_notice_route="n12_no_score",
+        score_notice_basis_ids=basis,
+        score_duty_ids={"P1": 101, "P2": 102},
+        communication_ids=["C0", "C1"],
+    )
+    assert score_delivery._joint_communication(rt, "A", d1, sent, [d1, d2])
+    assert score_delivery._joint_communication(rt, "A", d2, sent, [d1, d2])
+    sent.payload["score_duty_ids"] = {"P1": 101, "P2": 101}
+    assert not score_delivery._joint_communication(rt, "A", d1, sent, [d1, d2])
+    sent.payload["score_duty_ids"] = {"P1": 101, "P2": 102}
+    sent.payload["score_notice_basis_ids"] = {"P1": 51, "P2": 99}
+    assert not score_delivery._joint_communication(rt, "A", d1, sent, [d1, d2])
