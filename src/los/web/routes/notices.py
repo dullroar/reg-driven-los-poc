@@ -111,7 +111,14 @@ async def notices_page(request: Request, application_id: str, _user: UserDep):
 
 @router.get("/applications/{application_id}/notices/{notice_id}/preview")
 async def preview_page(request: Request, application_id: str, notice_id: str, _user: UserDep):
-    outcome = operate(request, "notices.preview", path={"application_id": application_id, "notice_id": notice_id})
+    query = {
+        key: request.query_params[key]
+        for key in ("credit_request_id", "recipient_party_id")
+        if request.query_params.get(key)
+    }
+    outcome = operate(
+        request, "notices.preview", path={"application_id": application_id, "notice_id": notice_id}, query=query
+    )
     if outcome.status == 404:
         raise _fail(outcome)
     error = None if outcome.ok else _worded(error_context(outcome), _known(request, application_id))
@@ -133,6 +140,8 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
 async def send(request: Request, application_id: str, notice_id: str, _user: UserDep):
     posted = _posted(await request.form())
     body = {"recipient_party_id": posted.get("recipient_party_id", ""), "method": posted.get("method", "")}
+    if notice_id in {"N-12", "N-13"} and posted.get("credit_request_id"):
+        body["credit_request_id"] = posted["credit_request_id"]
     if posted.get("valuation_id"):
         body["valuation_id"] = posted["valuation_id"]
     outcome = operate(
