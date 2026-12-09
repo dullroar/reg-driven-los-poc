@@ -23,7 +23,7 @@ AR-16 item 4 says that `required_coverage` is at least the lesser of the outstan
 - A policy counts only when it has an effective date and an expiry date, and the day is between them. A policy with no building coverage counts as zero.
 - A designated loan with no required amount blocks. An approved override of AR-16 can give this case.
 
-These points stay open. The code does not check them:
+At that stage these points stayed open:
 
 - Each link is compared alone. Two links on one collateral can rely on the same policy amount.
 - The system adds all policy records. A policy that a user enters two times counts two times.
@@ -38,4 +38,6 @@ State in section 7.3 that G-05 and G-06 need flood building coverage of at least
 
 Deferred. The owner decides. The code now blocks G-05 and G-06 when the flood building coverage in force is less than the required coverage, as the working assumption above says. The record of DL-28 does not compare the amounts.
 
-The loan-level coverage formula was corrected in revision 4. Allocation evidence, duplicate or shared policies, replacements and multiple loans remain deferred for owner and counsel review.
+Revision 4 and `s09-flood` supersede the per-link implementation above. G-05 and G-06 check the credit request's minimum and the active policy evidence for each required building. They credit no more than the building's applicable NFIP and insurable-value cap. No fixed share of the total is assumed. A multi-building policy needs supported allocations, while a single-building policy can still use its ordinary building coverage amount when the scope is unambiguous. An event under DL-28 does not provide this amount or building evidence.
+
+The code distinguishes a recorded outstanding principal balance from an origination estimate based on the note, commitment, approval, or request. It does not monitor repayments and advances throughout servicing or validate private-policy acceptance. Policy replacement and combined balances or interests across distinct loans still need institution and counsel review. See [12 CFR 614.4930](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-614/subpart-S/section-614.4930) and [the Interagency Flood Insurance Q&A, Amount Q5–Q7 and Other Security Interests Q3–Q4](https://www.govinfo.gov/content/pkg/FR-2022-05-31/html/2022-10414.htm).
