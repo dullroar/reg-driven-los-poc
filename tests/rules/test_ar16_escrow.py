@@ -102,6 +102,35 @@ def test_escrow_complete_group_policy_does_not_turn_optional_policy_into_require
     assert [item["policy_id"] for item in result["escrow_policies"]] == ["GROUP"]
 
 
+def test_escrow_duplicate_active_group_policy_cannot_fill_the_required_shortfall_twice():
+    ctx = escrow_context()
+    ctx._source._children[("collateral", "C1", "insurance_policy")] = ["GROUP1", "GROUP2", "BORROWER"]
+    for name in ("GROUP1", "GROUP2"):
+        ctx._source._facts[("insurance_policy", name)] = {
+            "carrier": "Example Carrier",
+            "policy_number": " 123 ",
+            "policy_kind": "nfip",
+            "building_coverage": Decimal("150000"),
+            "building_allocations": {"S1": "150000"},
+            "effective_date": date(2027, 1, 1),
+            "expiry_date": date(2028, 1, 1),
+            "flood_escrow_association_provider": "Y",
+            "flood_escrow_common_expense": "Y",
+        }
+    ctx._source._facts[("insurance_policy", "GROUP2")]["carrier"] = "example carrier"
+    ctx._source._facts[("insurance_policy", "BORROWER")] = {
+        "carrier": "Other Carrier",
+        "policy_number": "999",
+        "building_coverage": Decimal("100000"),
+        "building_allocations": {"S1": "100000"},
+        "effective_date": date(2027, 1, 1),
+        "expiry_date": date(2028, 1, 1),
+    }
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert result.details["escrow_required"] == "Unknown"
+
+
 def test_escrow_unproved_association_claim_needs_review():
     ctx = context(
         collateral={"association_paid_flood_policy": True}, params={"flood_escrow_lender_profile": '{"claim":false}'}

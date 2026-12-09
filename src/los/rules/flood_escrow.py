@@ -189,6 +189,30 @@ def assess_escrow(
         for owner in sorted(collaterals)
         for policy in ctx.children("collateral", owner, "insurance_policy")
     ]
+    identities: dict[tuple[str, str], list[str]] = {}
+    for policy, _owner in policies:
+        kind = ctx.fact("insurance_policy", policy, "coverage_type", default=None)
+        start = ctx.fact("insurance_policy", policy, "effective_date", default=None)
+        end = ctx.fact("insurance_policy", policy, "expiry_date", default=None)
+        if (
+            kind not in (None, "flood")
+            or not isinstance(start, date)
+            or not isinstance(end, date)
+            or transaction is None
+            or not start <= transaction <= end
+        ):
+            continue
+        carrier = ctx.fact("insurance_policy", policy, "carrier", default=None)
+        number = ctx.fact("insurance_policy", policy, "policy_number", default=None)
+        if isinstance(carrier, str) and carrier.strip() and isinstance(number, str) and number.strip():
+            key = (carrier.strip().casefold(), number.strip().casefold())
+            identities.setdefault(key, []).append(policy)
+    duplicates = {policy for members in identities.values() if len(set(members)) > 1 for policy in members}
+    if duplicates:
+        # A repeated policy number is not another layer of insurance. Without
+        # version lineage, do not choose which schedule represents the policy.
+        uncertain = True
+        policies = [(policy, owner) for policy, owner in policies if policy not in duplicates]
     group_coverage = {building["building_id"]: Decimal(0) for building in all_required}
     for policy, owner in policies:
         if _association_policy(ctx, policy, False) is not True:
