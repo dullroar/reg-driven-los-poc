@@ -23,11 +23,14 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from los import monitoring
+from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.errors import ControlError, FactError, WorkflowError
 from los.facts import Fact
+from los.reports import hmda_fig_rows
 from los.rules import determinations
 from los.rules.base import INDETERMINATE
 from los.runtime import Runtime
@@ -198,7 +201,7 @@ def _application_date(rt: Runtime, application_id: str) -> date | None:
     if received is None:
         return None
     if hasattr(received, "astimezone"):
-        return received.astimezone(rt.clock.now().tzinfo).date()
+        return received.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
     return received
 
 
@@ -312,10 +315,14 @@ def build_row(rt: Runtime, credit_request_id: str, *, by: str, user_roles: Itera
         "lien_status": lien,
         "census_tract": fact_value(rt, "collateral", collateral_id, "census_tract") if collateral_id else None,
         "hpml": is_hpml,
-        "rate_spread": _rate_spread(rt, credit_request_id) if is_hpml else None,
+        "rate_spread": _rate_spread(rt, credit_request_id),
         "income_thousands": income_thousands(income_inputs(rt, applicants)),
     }
     row = {key: _text(value) for key, value in row.items()}
+    row["applicant_slots"] = hmda_fig_rows.applicant_slots(rt, application_id, fact_value)
+    row["fig_values"] = hmda_fig_rows.fig_values(
+        rt, application_id, row["applicant_slots"], row["action_taken_external"], fact_value
+    )
     # The monitoring store logs each read and refuses a caller without the role.
     row["monitoring"] = {
         party_id: {

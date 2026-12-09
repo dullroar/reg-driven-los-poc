@@ -14,7 +14,9 @@ import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.errors import ControlError, RestrictedError
 from los.facts import DERIVED_SOURCE
@@ -144,7 +146,7 @@ def _age(rt: Runtime, application_id: str, party_id: str) -> int | None:
     received = _fact_value(rt, "application", application_id, "received_at")
     if born is None or received is None:
         return None
-    on = received.astimezone(rt.clock.now().tzinfo).date() if hasattr(received, "astimezone") else received
+    on = received.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() if hasattr(received, "astimezone") else received
     return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
 
 
