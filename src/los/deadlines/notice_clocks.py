@@ -71,10 +71,6 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
     return Computed(add_days(requested, REASONS_DAYS, CD, rt.calendars), "statement of reasons due")
 
 
-def _has_waiver(rt: Runtime, application_id: str) -> bool:
-    return bool(events_of(rt, application_id, APPRAISAL_COPY_WAIVER))
-
-
 @deadline("DL-14")
 @implements("DL-14")
 def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
@@ -85,9 +81,7 @@ def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, tri
 @deadline("DL-14 waiting")
 @implements("DL-14")
 def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
-    """Consummation not before 3 REG-B business days after the copy is delivered, unless DL-14a is on file."""
-    if _has_waiver(rt, application_id):
-        return None
+    """Consummation not before 3 REG-B business days after the copy is delivered."""
     due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
     return Computed(due, "DL-14 waiting")
 
@@ -123,17 +117,6 @@ def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trig
     """Consummation not before 3 REG-B business days after the HPML copy is delivered. No waiver counts."""
     due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
     return Computed(due, "DL-16 waiting")
-
-
-@on_event(APPRAISAL_COPY_WAIVER)
-def _waiver_on_file(rt: Runtime, event: Event) -> None:
-    """A waiver (DL-14a) closes the open DL-14 waiting rows."""
-    with transaction(rt.conn):
-        rt.conn.execute(
-            "UPDATE deadline SET status = 'waived' WHERE application_id = ? AND deadline_rule_id = 'DL-14 waiting'"
-            " AND status = 'open' AND class = 'M'",
-            (event.application_id,),
-        )
 
 
 @deadline("DL-18")

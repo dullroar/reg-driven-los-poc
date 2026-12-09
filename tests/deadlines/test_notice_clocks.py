@@ -202,18 +202,18 @@ def test_dl14_due_on_completion_and_waiting_row(app_rt):
 
 
 @pytest.mark.spec("DL-14a")
-def test_dl14a_waiver_closes_the_waiting_row(app_rt):
+def test_dl14a_unsupported_waiver_does_not_close_waiting_row(app_rt):
     record(app_rt, "appraisal_copy_delivered", at(2027, 3, 1))
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 2))
-    assert rows(app_rt, "DL-14 waiting")[0].status == "waived"
+    assert rows(app_rt, "DL-14 waiting")[0].status == "open"
     assert rows(app_rt, "DL-14a")[0].due_at is None
 
 
 @pytest.mark.spec("DL-14a")
-def test_dl14a_waiver_before_the_copy_leaves_no_waiting_row(app_rt):
+def test_dl14a_unsupported_waiver_before_copy_does_not_remove_wait(app_rt):
     record(app_rt, "appraisal_copy_waiver", at(2027, 3, 1))
     record(app_rt, "appraisal_copy_delivered", at(2027, 3, 2))
-    assert rows(app_rt, "DL-14 waiting") == []
+    assert rows(app_rt, "DL-14 waiting")[0].status == "open"
 
 
 @pytest.mark.spec("DL-14b")
