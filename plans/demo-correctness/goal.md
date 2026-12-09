@@ -4,6 +4,8 @@
 
 Use this prompt for each loop iteration. It has no chat history, so keep it complete.
 
+Run note: two full test runs in worker sandboxes did not finish. For this launch, workers run the focused and static checks in their worktree and commit the candidate. The orchestrator reviews the candidate and releases that exact commit to the driver. The driver runs the full, unchanged gate outside the worker sandbox. No worker reports the step as done before that gate and the scope check pass.
+
 > You work on plan `demo-correctness` in this repository. Read `AGENTS.md`, then `plans/demo-correctness/goal.md` and `plans/demo-correctness/plan.md`.
 > Open the step file you were given. Read its "Resume notes" and the history of the worktree. Work only in the worktree you were given, on its branch.
 > Do only that step. Change only the files in `touches`. Check first whether later work already fixed the finding.

@@ -53,3 +53,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 ## Resume notes
 
 - Read D-8 in the [primary source check](../records/a01-source-audit.md). An exception turns escrow off only for the coverage it excepts. Add a case with an excepted association policy and a required additional borrower policy. The loan still requires escrow for the latter unless another exception applies.
+- Follow AT-31 and § 614.4935(b). A current exception that may cease under paragraph (a)(3) can make the conditional N-07 due with N-06 now. Do not wait for the escrow account to become required. This is different from a missing fact that makes AR-16 indeterminate.
