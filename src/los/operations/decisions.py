@@ -64,6 +64,7 @@ def _decision_row(call: Call, decision_id: str) -> Any:
         "applicant_requested_lower_amount": "Bool?",
         "approved_terms": "Object?",
         "credit_report_ids": "List?",
+        "credit_score_ids_by_report": "Object?",
         "decision_basis": "Text?",
         "credit_narrative": "Text?",
     },
@@ -72,7 +73,9 @@ def record_decision(call: Call) -> dict:
     """Result: `{"application_id", "status", "decision_id"}`. `decision` is `approve`, `approve_reduced`,
     `counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard
     results and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the
-    credit reports that the decision used (`credit_reports.list`). `decision_basis` is `scored` or `judgmental`
+    credit reports that the decision used (`credit_reports.list`). `credit_score_ids_by_report` maps each report
+    to the complete list of its scores used; an empty list says no score was used. A declaration does not by
+    itself say the report was used. Omitted evidence requires review. `decision_basis` is `scored` or `judgmental`
     (the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of
     `underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes
     the reasons of the score. `credit_narrative` replaces the narrative on file for this decision.
@@ -86,7 +89,7 @@ def record_decision(call: Call) -> dict:
     body = call.body
     details: dict[str, Any] = {"risk_rating": body["risk_rating"], "adverse_reasons": body.get("reasons") or ()}
     optional = ("counteroffer_terms", "counteroffer_expires_at", "applicant_requested_lower_amount", "approved_terms")
-    for key in (*optional, "credit_report_ids", "decision_basis", "credit_narrative"):
+    for key in (*optional, "credit_report_ids", "credit_score_ids_by_report", "decision_basis", "credit_narrative"):
         if key in body:
             details[key] = body[key]
     try:

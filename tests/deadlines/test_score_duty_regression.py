@@ -11,8 +11,10 @@ import los.deadlines.notice_clocks  # noqa: F401
 from los.deadlines.conditions import condition_state, condition_status
 from los.deadlines.engine import deadlines_of, sync
 from los.deadlines.score_duties import active_duties, registered_duties
+from los.notices.content import score_notice_data
 from los.notices.send import send_notice
 from los.reports.regimes import regime_statuses
+from los.services.score_notice_basis import record_basis
 from los.workflow.events import HANDLERS, events_of, record_event
 
 
@@ -28,12 +30,46 @@ def _setup(rt, requests=("R",), parties=("P1", "P2")):
         )
         rt.store.set("party", party, "party_kind", "individual", source="seed", collected_by="u")
         rt.store.set("application_party", f"AP-{party}", "role", "applicant", source="seed", collected_by="u")
+        rt.store.set("party", party, "legal_name", f"Person {party}", source="seed", collected_by="u")
+        rt.conn.execute(
+            "INSERT INTO credit_report (id, party_id, created_at, created_by) VALUES (?, ?, ?, 'u')",
+            (f"REPORT-{party}", party, now),
+        )
+        for attribute, value in (("cra_name", "Bureau"), ("cra_address", "1 Main St"), ("cra_phone", "555-0100")):
+            rt.store.set("credit_report", f"REPORT-{party}", attribute, value, source="seed", collected_by="u")
+        rt.conn.execute(
+            "INSERT INTO credit_score (id, credit_report_id, created_at, created_by) VALUES (?, ?, ?, 'u')",
+            (f"SCORE-{party}", f"REPORT-{party}", now),
+        )
+        for attribute, value in (
+            ("score", 700),
+            ("range_low", 300),
+            ("range_high", 850),
+            ("score_date", date(2027, 2, 1)),
+            ("key_factors", ["Credit history"]),
+        ):
+            rt.store.set("credit_score", f"SCORE-{party}", attribute, value, source="seed", collected_by="u")
     for request in requests:
         rt.conn.execute(
             "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, 'A', ?, 'u')",
             (request, now),
         )
         _outcome(rt, request, "notice_required")
+        for party in parties:
+            record_basis(
+                rt,
+                "A",
+                request,
+                party,
+                {
+                    "route": "n12",
+                    "report_id": f"REPORT-{party}",
+                    "score_id": f"SCORE-{party}",
+                    "provider": "Bureau",
+                    "score_used": True,
+                },
+                by="u",
+            )
     record_event(rt, "A", "determinations_changed", by="u")
 
 
@@ -59,8 +95,13 @@ def _deliver(rt, duty):
         recipient_party_ids=[duty.party_id],
         method="us_mail",
         by="u",
-        data={"creditor_name": "Example lender", "agencies": [], "free_report_days": 60, "scores": []},
-        event_details={"credit_request_id": duty.request_id, "score_duty_id": duty.trigger.event_id},
+        data=score_notice_data(rt, "A", duty.notice_id, duty.request_id, [duty.party_id]),
+        event_details={
+            "credit_request_id": duty.request_id,
+            "score_duty_id": duty.trigger.event_id,
+            "score_notice_route": duty.route,
+            "score_notice_basis_id": duty.basis_id,
+        },
     )
 
 
@@ -74,7 +115,8 @@ def test_unidentified_send_does_not_complete_consumer_duties(rt):
     record_event(rt, "A", "EV-11", by="u", payload={"decision": "approve"})
     record_event(rt, "A", "risk_based_pricing_notice_sent", by="u")
     assert condition_state(rt, "A", "DL-30") == "open"
-    assert [row.status for row in _rows(rt).values()] == ["open", "open"]
+    rows = _rows(rt)
+    assert [rows[d.trigger.event_id].status for d in active_duties(rt, "A")] == ["open", "open"]
 
 
 @pytest.mark.spec("DL-30")
@@ -82,9 +124,42 @@ def test_each_consumer_and_request_needs_its_own_send_and_approval(rt):
     _setup(rt, requests=("R1", "R2"))
     duties = {(d.request_id, d.party_id): d for d in active_duties(rt, "A")}
     (r1p1, r1p2, r2p1, r2p2) = (duties[key] for key in (("R1", "P1"), ("R1", "P2"), ("R2", "P1"), ("R2", "P2")))
-    record_event(rt, "A", "EV-11", by="u", payload={"decision": "approve", "credit_request_id": "R1"})
+
+    def approval(decision_id, request, recipients):
+        record_event(
+            rt,
+            "A",
+            "EV-10",
+            by="u",
+            payload={
+                "decision_id": decision_id,
+                "decision": "approve",
+                "approved_request_ids": [request],
+            },
+        )
+        send_notice(
+            rt,
+            "A",
+            "N-01",
+            recipient_party_ids=recipients,
+            method="us_mail",
+            by="u",
+            data={
+                "creditor_name": "Example lender",
+                "creditor_address": "1 Main St",
+                "action_statement": "Approved.",
+                "reasons": [],
+                "ecoa_agency_name_address": "Agency",
+                "review_request_days": 30,
+                "consumer_report": None,
+            },
+            event_details={"decision_id": decision_id, "decision": "approve"},
+        )
+
+    approval("D1", "R1", ["P1"])
     _deliver(rt, r2p1)  # An approval of R1 is not the approval of R2.
     proof = _deliver(rt, r1p1)
+    _deliver(rt, r1p2)  # P1's approval communication does not establish approval for P2.
     _deliver(rt, r1p1)
     record_event(
         rt,
@@ -108,10 +183,11 @@ def test_each_consumer_and_request_needs_its_own_send_and_approval(rt):
     record_event(rt, "A", "determinations_changed", by="u")
     sync(rt, "A")
     assert _rows(rt) == original
-    record_event(rt, "A", "EV-11", by="u", payload={"decision": "approve", "credit_request_id": "R2"})
+    approval("D2", "R1", ["P2"])
+    approval("D3", "R2", ["P1", "P2"])
     for duty in (r1p2, r2p1, r2p2):
         _deliver(rt, duty)
-    assert all(row.status == "met" for row in _rows(rt).values())
+    assert all(_rows(rt)[d.trigger.event_id].status == "met" for d in active_duties(rt, "A"))
     assert condition_status(rt, "A", "DL-30").state == condition_state(rt, "A", "DL-30") == "met"
 
 
@@ -156,7 +232,7 @@ def test_material_reprice_or_kind_round_trip_cannot_reuse_old_proof(rt):
 
 
 @pytest.mark.spec("DL-30")
-def test_an_unambiguous_legacy_send_reuses_its_deadline_row(rt, monkeypatch):
+def test_legacy_send_without_provenance_keeps_its_row_but_does_not_clear_duty(rt, monkeypatch):
     with monkeypatch.context() as old_projection:
         old_projection.setitem(HANDLERS, "*", [])
         _setup(rt, parties=("P1",))
@@ -179,6 +255,8 @@ def test_an_unambiguous_legacy_send_reuses_its_deadline_row(rt, monkeypatch):
         ).lastrowid
     record_event(rt, "A", "determinations_changed", by="u")
     (current,) = active_duties(rt, "A")
-    (row,) = _rows(rt).values()
-    assert (row.deadline_id, row.trigger_event_id, row.subject_id) == (old_row, current.trigger.event_id, "R")
-    assert (row.status, row.satisfied_by_event_id) == ("met", old_stop.event_id)
+    rows = _rows(rt)
+    row = rows[current.trigger.event_id]
+    assert any(item.deadline_id == old_row for item in rows.values())
+    assert row.subject_id == "R"
+    assert (row.status, row.satisfied_by_event_id) == ("open", None)

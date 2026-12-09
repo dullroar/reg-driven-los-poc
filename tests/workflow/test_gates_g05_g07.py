@@ -9,6 +9,7 @@ import pytest
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
 from los.deadlines.conditions import condition_state
 from los.services.disclosures import send_credit_score_disclosure
+from los.services.score_notice_basis import record_basis
 from los.workflow import closing  # noqa: F401  (registers G-05 to G-07)
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, check
@@ -154,6 +155,14 @@ def _consumer_home_loan_with_a_used_score(rt):
     ):
         _fact(rt, "credit_score", "SC1", attribute, value)
     _determine(rt, "AR-18", REQUEST, "score_disclosure_exception", credit_report_ids=["RPT1"])
+    record_basis(
+        rt,
+        APP,
+        REQUEST,
+        "P1",
+        {"route": "d", "report_id": "RPT1", "score_id": "SC1", "provider": "Sample Bureau"},
+        by="setup",
+    )
     record_event(rt, APP, "determinations_changed", by="setup")
 
 
@@ -167,11 +176,11 @@ def test_g05_waits_for_the_credit_score_disclosure(grt):
 
 
 @pytest.mark.spec("G-05", "DL-30")
-def test_g05_does_not_count_a_disclosure_before_the_approval_was_communicated(grt):
+def test_g05_counts_a_combined_disclosure_before_approval_was_communicated(grt):
     _consumer_home_loan_with_a_used_score(grt)
     send_credit_score_disclosure(grt, APP, method="us_mail", by="u1")
     record_event(grt, APP, "EV-11", by="setup", payload={"decision": "approve"})
-    assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
+    assert _g05(grt).passed
 
 
 @pytest.mark.spec("G-05", "DL-30")

@@ -189,7 +189,7 @@ def add_second_score(rt):
 
 
 @pytest.mark.spec("N-01", "173")
-def test_n01_prints_only_the_scores_that_the_decision_used(app_rt):
+def test_n01_prints_the_ar17_union_of_used_reports(app_rt):
     add_report(app_rt)
     add_second_score(app_rt)
     put(
@@ -201,7 +201,55 @@ def test_n01_prints_only_the_scores_that_the_decision_used(app_rt):
     )
     text = text_of(app_rt)
     assert "Credit score: 701" in text and "Other Bureau" in text
-    assert "Credit score: 640" not in text and "Sample Credit Bureau" not in text
+    assert "Credit score: 640" in text and "Sample Credit Bureau" in text
+
+
+@pytest.mark.spec("N-01", "173")
+def test_n01_scopes_union_of_reports_and_scores_to_each_recipient(app_rt):
+    add_report(app_rt)
+    add_second_score(app_rt)
+    now = app_rt.clock.now().isoformat()
+    app_rt.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P2', ?, 'u1')", (now,))
+    app_rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP2', ?, 'P2', ?, 'u1')",
+        (APP, now),
+    )
+    put(app_rt, "application_party", "AP1", "liability", "primary")
+    put(app_rt, "application_party", "AP2", "liability", "primary")
+    app_rt.conn.execute("UPDATE credit_report SET party_id = 'P2' WHERE id = 'R2'")
+    put(
+        app_rt,
+        "credit_decision",
+        DECISION,
+        "credit_reports_used",
+        [{"credit_report_id": "R1", "credit_score_ids": ["S1"]}],
+    )
+    first = render("N-01", notice_of_action_data(app_rt, APP, DECISION, recipient_party_id="P1")).text
+    second = render("N-01", notice_of_action_data(app_rt, APP, DECISION, recipient_party_id="P2")).text
+    assert "640" in first and "Sample Credit Bureau" in first and "701" not in first and "Other Bureau" not in first
+    assert "701" in second and "Other Bureau" in second and "640" not in second and "Sample Credit Bureau" not in second
+    with pytest.raises(FactError, match="recipient"):
+        notice_of_action_data(app_rt, APP, DECISION, recipient_party_id="P3")
+
+
+def test_n01_approval_does_not_require_or_print_fcra_content(app_rt):
+    put(app_rt, "credit_decision", DECISION, "decision", "approve")
+    set_ar17(app_rt, "indeterminate", {})
+    assert notice_of_action_data(app_rt, APP, DECISION)["consumer_report"] is None
+
+
+def test_n01_refuses_unknown_score_use_and_nonrecipient_report_owner(app_rt):
+    add_report(app_rt)
+    set_ar17(app_rt, "content_required", {"credit_report_ids": ["R1"], "score_use_unknown_report_ids": ["R1"]})
+    with pytest.raises(ControlError, match="score use"):
+        notice_of_action_data(app_rt, APP, DECISION)
+    now = app_rt.clock.now().isoformat()
+    app_rt.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P2', ?, 'u1')", (now,))
+    app_rt.conn.execute("UPDATE credit_report SET party_id = 'P2' WHERE id = 'R1'")
+    set_ar17(app_rt, "content_required", {"credit_report_ids": ["R1"], "score_disclosure_ids": ["S1"]})
+    with pytest.raises(ControlError, match="owner"):
+        notice_of_action_data(app_rt, APP, DECISION)
 
 
 @pytest.mark.spec("N-01")

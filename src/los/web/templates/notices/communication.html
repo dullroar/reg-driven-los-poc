@@ -20,7 +20,7 @@
 <div data-raw><pre class="notice-text">{{ c.content }}</pre></div>
 <h2>Data snapshot</h2>
 <dl class="facts">{% for label, text in snapshot %}<dt>{{ label }}</dt><dd>{{ text }}</dd>{% endfor %}</dl>
-{% if not c.is_copy and not c.received_at %}
+{% if (not c.is_copy or c.notice_id == "N-01") and not c.received_at %}
 <h2>Record the receipt</h2>
 {% if can("notices.record_receipt") %}
 <form method="post" action="/communications/{{ c.communication_id }}/receipt" class="stack">

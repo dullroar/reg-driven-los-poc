@@ -4,9 +4,9 @@ One `communication` row for each recipient. The row keeps the exact rendered tex
 notice can be shown again as it went out. After the rows are stored, one event records the send. The
 event type comes from `data/reference/notices.csv` (`event_on_send`).
 
-Receipt: `record_receipt` sets `received_at` once and records `notice_received:<ID>`. For N-01 it also
-records EV-11 with `received_at` in its payload, at the time of receipt. The review window (DL-19) and the
-services read the receipt of N-01 from that EV-11 event. The EV-11 event of the send has no `received_at`.
+Receipt: `record_receipt` sets `received_at` once and records `notice_received:<ID>`. For an N-01 original
+it also records EV-11 with `received_at` in its payload, at the time of receipt. The review window (DL-19)
+and the services read the receipt of N-01 from that EV-11 event. The send event has no `received_at`.
 """
 
 from __future__ import annotations
@@ -184,6 +184,11 @@ def check_applies(rt: Runtime, application_id: str, notice_id: str) -> None:
     row_id = APPLICABILITY_ROWS.get(notice_id)
     if row_id is None:
         return
+    if notice_id in ("N-12", "N-13"):
+        from los.deadlines.score_duties import active_duties
+
+        if any(duty.notice_id == notice_id for duty in active_duties(rt, application_id)):
+            return  # A verified (f) route may use N-13 even when AR-18 has a request-wide N-12 outcome.
     for rule in load_rules(rt.reference_dir):
         if rule.spec_id == row_id and not applies(rt, application_id, rule):
             raise WorkflowError(
@@ -202,6 +207,7 @@ def send_notice(
     method: str,
     by: str,
     data: dict[str, Any],
+    data_by_recipient: dict[str, dict[str, Any]] | None = None,
     sent_at: datetime | None = None,
     event_details: dict[str, Any] | None = None,
 ) -> list[str]:
@@ -209,7 +215,8 @@ def send_notice(
 
     The first recipient is the designated one and gets the original. The others get copies (N-R2). An
     electronic notice to a natural person needs an e-consent dated before `sent_at` (N-R3). Nothing is
-    stored when one check fails. Return the communication IDs in recipient order.
+    stored when one check fails. When `data_by_recipient` is supplied, it must name every recipient exactly;
+    its values replace `data` for rendering. Return the communication IDs in recipient order.
     """
     if method not in METHODS:
         raise FactError(f"'{method}' is not a delivery method. The methods are: {', '.join(METHODS)}.")
@@ -223,17 +230,21 @@ def send_notice(
     if notice_id == "N-11" and recipients != territory_recipients(rt, application_id):
         raise ControlError("Send N-11 to the identified FCS institutions.", spec_ids=("N-11",))
     _check_recipients(rt, application_id, recipients)
+    if data_by_recipient is not None and set(data_by_recipient) != set(recipients):
+        raise FactError("Recipient-specific notice data must name exactly the notice recipients.")
     now = rt.clock.now()
     when = _aware(sent_at if sent_at is not None else now, "The send time")
     consents: dict[str, str | None] = {
         party_id: _consent_for(rt, party_id, when) if method == "electronic" else None for party_id in recipients
     }
-    rendered = render(notice_id, data)
-    digest = hashlib.sha256(rendered.text.encode("utf-8")).hexdigest()
-    snapshot = json.dumps(rendered.data_snapshot, sort_keys=True)
+    rendered_by_recipient = {
+        party_id: render(notice_id, data if data_by_recipient is None else data_by_recipient[party_id])
+        for party_id in recipients
+    }
     ids = [new_id() for _ in recipients]
     with transaction(rt.conn):
         for index, (communication_id, party_id) in enumerate(zip(ids, recipients, strict=True)):
+            rendered = rendered_by_recipient[party_id]
             rt.conn.execute(
                 "INSERT INTO communication (communication_id, application_id, template_id, template_version,"
                 " recipient_party_id, is_copy, method, sent_at, e_consent_id, content, content_sha256,"
@@ -249,27 +260,27 @@ def send_notice(
                     when.isoformat(),
                     consents[party_id],
                     rendered.text,
-                    digest,
-                    snapshot,
+                    hashlib.sha256(rendered.text.encode("utf-8")).hexdigest(),
+                    json.dumps(rendered.data_snapshot, sort_keys=True),
                     row["retention_class"],
                     now.isoformat(),
                     by,
                 ),
             )
-    record_event(
-        rt,
-        application_id,
-        row["event_on_send"],
-        by=by,
-        occurred_at=when,
-        payload={
-            **(event_details or {}),
-            "notice_id": notice_id,
-            "communication_ids": ids,
-            "sent_at": when.isoformat(),
-            "method": method,
-        },
-    )
+        record_event(
+            rt,
+            application_id,
+            row["event_on_send"],
+            by=by,
+            occurred_at=when,
+            payload={
+                **(event_details or {}),
+                "notice_id": notice_id,
+                "communication_ids": ids,
+                "sent_at": when.isoformat(),
+                "method": method,
+            },
+        )
     return ids
 
 
@@ -283,7 +294,7 @@ def record_receipt(
         raise FactError("Say who recorded the receipt (by).")
     _aware(received_at, "The receipt time")
     comm = rt.conn.execute(
-        "SELECT application_id, template_id, received_at, sent_at, method FROM communication"
+        "SELECT application_id, template_id, received_at, sent_at, method, is_copy FROM communication"
         " WHERE communication_id = ?",
         (communication_id,),
     ).fetchone()
@@ -301,11 +312,6 @@ def record_receipt(
         if received_at.astimezone(zone).date() != expected:
             raise FactError(f"The presumed receipt date is {expected}.", spec_ids=("CAL-2",))
     row = _notice(rt, notice_id)
-    with transaction(rt.conn):
-        rt.conn.execute(
-            "UPDATE communication SET received_at = ?, receipt_basis = ? WHERE communication_id = ?",
-            (received_at.isoformat(), basis, communication_id),
-        )
     payload = {
         "notice_id": notice_id,
         "communication_id": communication_id,
@@ -313,6 +319,15 @@ def record_receipt(
         "receipt_basis": basis,
         **({"receipt_note": note} if note else {}),
     }
-    record_event(rt, comm["application_id"], row["event_on_receipt"], by=by, occurred_at=received_at, payload=payload)
-    if notice_id == "N-01":
-        record_event(rt, comm["application_id"], RECEIPT_EVENT_OF_N01, by=by, occurred_at=received_at, payload=payload)
+    with transaction(rt.conn):
+        rt.conn.execute(
+            "UPDATE communication SET received_at = ?, receipt_basis = ? WHERE communication_id = ?",
+            (received_at.isoformat(), basis, communication_id),
+        )
+        record_event(
+            rt, comm["application_id"], row["event_on_receipt"], by=by, occurred_at=received_at, payload=payload
+        )
+        if notice_id == "N-01" and not comm["is_copy"]:
+            record_event(
+                rt, comm["application_id"], RECEIPT_EVENT_OF_N01, by=by, occurred_at=received_at, payload=payload
+            )
