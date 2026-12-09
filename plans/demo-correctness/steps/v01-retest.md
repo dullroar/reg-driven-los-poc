@@ -30,8 +30,8 @@ touches:
   - docs/spec/gist-sync.json
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_context.py && python3 scripts/spec_sync.py check && python3 scripts/check_issues.py --closed && test -s test-cases/results/cycle-9-summary.md && test -s plans/demo-correctness/records/final-checks.md
-agent: claude
-fallback: claude
+agent: codex
+fallback: codex
 claimed_by: ""
 claimed_at: ""
 evidence: ""

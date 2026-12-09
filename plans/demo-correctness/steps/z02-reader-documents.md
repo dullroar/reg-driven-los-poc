@@ -18,8 +18,8 @@ touches:
   - tests/tools/test_check_docs.py
 lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_context.py && python3 scripts/dev.py check
-agent: claude
-fallback: claude
+agent: codex
+fallback: codex
 claimed_by: ""
 claimed_at: ""
 evidence: ""

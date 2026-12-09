@@ -217,7 +217,8 @@ Measured on 2026-12-09:
 
 ## How to run
 
-- Run the plan with the `ralph-looper` driver. Do not use the `/loop` command of Claude Code. Use Anthropic agents first. Run the agents in real time, not through a batch API.
+- Run the plan with the `ralph-looper` driver. Use Codex Terra workers in real time, as the owner requested when the run started. The orchestrator checks the work before the driver runs the gate and merges it.
+- Before using a research note for a new rule, check the relevant parts against dated primary sources. Record the result and any limits in `records/`. Keep the original notes. Do not use an unverified reading as a legal claim.
 - `loop.yaml` sets one job, four attempts for a step, a step limit of 40 USD and no limit for the run. The owner said that the cost figures of a step are not a constraint. Give the launcher the same step limit (`MAX_STEP_USD=40`).
 - Set `PYTEST_DEBUG_TEMPROOT` to a folder on a memory file system. The tests write many small files.
 - Runtime output goes to `~/repo-work/reg-driven-los-poc/demo-correctness/`.
