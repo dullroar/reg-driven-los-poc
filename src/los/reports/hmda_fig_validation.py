@@ -14,7 +14,7 @@ from pathlib import Path
 
 from los.reports.hmda_fig_layout import Guide
 
-_INDEX = Path(__file__).resolve().parents[3] / "data/reference/hmda_fig_published_edits.json"
+_INDEX_FILE = "hmda_fig_published_edits.json"
 _IMPLEMENTED = {
     "S300",
     "S301",
@@ -79,10 +79,10 @@ def validate_fig(
     *,
     registered_lei: str | None = None,
     exempt_fields_by_line: Mapping[int, set[int]] | None = None,
-    reference_dir: str | Path | None = None,
+    reference_dir: str | Path,
 ) -> dict:
     """Validate a subset of edits; line numbers are one-based, field positions one-based."""
-    index = Path(reference_dir) / _INDEX.name if reference_dir is not None else _INDEX
+    index = Path(reference_dir) / _INDEX_FILE
     published = json.loads(index.read_text(encoding="utf-8"))[str(guide.year)]
     findings: list[dict] = []
     exemption = exempt_fields_by_line or {}

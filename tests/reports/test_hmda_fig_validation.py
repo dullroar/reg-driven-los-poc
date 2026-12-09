@@ -50,7 +50,7 @@ def fixture(year=2027):
 
 def validate(ts, lar, year=2027, **kwargs):
     text = "|".join(ts) + "\n" + "|".join(lar) + "\n"
-    return validate_fig(text, load_guide(REFERENCE, year), **kwargs)
+    return validate_fig(text, load_guide(REFERENCE, year), reference_dir=REFERENCE, **kwargs)
 
 
 def test_edition_scope_and_registered_institution():
@@ -87,7 +87,7 @@ def test_score_exemption_needs_independent_evidence():
 
 
 def test_bad_layout_does_not_claim_edits_ran():
-    result = validate_fig("1|2\n", load_guide(REFERENCE, 2026))
+    result = validate_fig("1|2\n", load_guide(REFERENCE, 2026), reference_dir=REFERENCE)
     assert result["ran"] == []
     assert result["findings"][0]["edit"] == "layout"
 
@@ -97,7 +97,9 @@ def test_transmittal_postal_codes_and_unquoted_pipe_parsing():
     ts[1] = 'Example "Quoted" Name'
     for code in ("IA", "FM", "MH", "PW"):
         ts[9] = code
-        result = validate_fig("\r\n".join(("|".join(ts), "|".join(lar))) + "\r\n", load_guide(REFERENCE, 2027))
+        result = validate_fig(
+            "\r\n".join(("|".join(ts), "|".join(lar))) + "\r\n", load_guide(REFERENCE, 2027), reference_dir=REFERENCE
+        )
         assert not [finding for finding in result["findings"] if finding["edit"] in {"V604", "layout"}]
     ts[9] = "ZZ"
     assert any(finding["edit"] == "V604" and finding["fields"] == [10] for finding in validate(ts, lar)["findings"])
@@ -125,7 +127,7 @@ def test_originated_uli_comparison_ignores_case():
     other = lar.copy()
     other[2] = other[2].lower()
     text = "\n".join("|".join(row) for row in (ts, lar, other))
-    result = validate_fig(text, load_guide(REFERENCE, 2027))
+    result = validate_fig(text, load_guide(REFERENCE, 2027), reference_dir=REFERENCE)
     assert any(f["edit"] == "S306" for f in result["findings"])
 
 

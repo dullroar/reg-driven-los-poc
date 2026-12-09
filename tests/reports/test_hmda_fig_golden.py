@@ -117,10 +117,10 @@ def test_hmda_filing_product_validator_compared_separately():
     guide = load_guide(reference, 2027)
     bank = (FIXTURES / "golden-2027.txt").read_text()
     credit_union = (FIXTURES / "golden-credit-union-2027.txt").read_text()
-    bank_result = validate_fig(bank, guide)
+    bank_result = validate_fig(bank, guide, reference_dir=reference)
     assert not bank_result["findings"]
-    unsupported = validate_fig(credit_union, guide)
+    unsupported = validate_fig(credit_union, guide, reference_dir=reference)
     assert any(set(item["fields"]) & {73, 74} for item in unsupported["findings"])
-    supported = validate_fig(credit_union, guide, exempt_fields_by_line={2: {73, 74}})
+    supported = validate_fig(credit_union, guide, reference_dir=reference, exempt_fields_by_line={2: {73, 74}})
     assert not supported["findings"]
     assert supported["not_run"]  # Only the named implemented edits were checked.
