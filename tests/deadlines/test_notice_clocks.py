@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from los.clock import INSTITUTION_ZONE
-from los.deadlines.engine import deadlines_of, earliest_consummation_date
+from los.deadlines.engine import deadlines_of, earliest_consummation_date, mark_missed
 from los.deadlines.notice_clocks import review_request_is_timely, warnings
 from los.services.facts import create_row
 from los.workflow.events import record_event
@@ -360,6 +360,20 @@ def test_dl31_december_action(app_rt):
 def test_dl32_annual_submission(app_rt):
     record(app_rt, "reporting_year_ended", at(2027, 12, 31))
     assert rows(app_rt, "DL-32")[0].due_at == date(2028, 3, 1)
+
+
+@pytest.mark.spec("DL-32")
+@pytest.mark.parametrize(
+    ("year", "due"),
+    [(2024, date(2025, 3, 3)), (2025, date(2026, 3, 2)), (2026, date(2027, 3, 1))],
+)
+def test_dl32_weekend_extension_and_overdue(app_rt, year, due):
+    record(app_rt, "reporting_year_ended", at(year, 12, 31))
+    assert rows(app_rt, "DL-32")[0].due_at == due
+    mark_missed(app_rt, due)
+    assert rows(app_rt, "DL-32")[0].status == "open"
+    mark_missed(app_rt, date.fromordinal(due.toordinal() + 1))
+    assert rows(app_rt, "DL-32")[0].status == "missed"
 
 
 @pytest.mark.spec("DL-R1")
