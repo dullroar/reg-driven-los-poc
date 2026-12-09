@@ -4,6 +4,8 @@ Newest first. Each line names the issue files (in `issues/`) that caused the cha
 
 ## Revision 4 (2026-12-09)
 
+- Correct YBS scope, define completion evidence and recurring duty identity, shared EIR allocation and locked-row lineage, and add the separate HMDA property-use fact. (a02-spec-followups)
+
 - Apply owner decisions D-1 to D-8: tax ID deferral, independent HPML results, joint intent, HMDA lock, FCA evaluation, stale analysis, seven duty transitions and policy-specific flood escrow. Source qualifications and remaining questions are in `plans/demo-correctness/records/a01-source-audit.md`. (a01-spec-decisions)
 
 - Correct AR-08, AR-16 to AR-18, DL-14, DL-30, DL-32, borrower-rights coverage and notice recipients. The source review and case inputs are in `plans/demo-correctness/records/s01-source-audit.md`. (s01-spec-corrections)

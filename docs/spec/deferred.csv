@@ -32,3 +32,6 @@ id,reason
 224,"Related-borrower and concentration classifications for reporting are not built; a real system needs the reporting groups."
 225,"The accounts and exposures reporting data are not built; a real system needs the full Call Report extract."
 177,"Tax ID is stored as plain text. The facts operation masks all but the last four characters in its displays. Encryption and a complete display security review are deferred by the owner on 2026-12-09. [P]"
+077,"Closing-cost tolerance calculation is not built; t04-tolerance is scheduled to build and verify it."
+162,"The catalog records the private flood policy acceptance basis but the product does not determine acceptance before closing."
+168,"The catalog records an address discrepancy notice and resolution but the product does not detect or resolve discrepancies."
