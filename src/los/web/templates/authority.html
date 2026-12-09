@@ -1,0 +1,7 @@
+{% macro official_citation(citation) -%}
+  {%- if official_citation_parts is defined -%}
+    {%- for part in official_citation_parts(citation) -%}
+      {%- if part.url -%}<a href="{{ part.url }}" rel="noopener noreferrer">{{ part.text }}</a>{%- else -%}{{ part.text }}{%- endif -%}
+    {%- endfor -%}
+  {%- else -%}{{ citation }}{%- endif -%}
+{%- endmacro %}

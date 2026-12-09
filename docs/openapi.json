@@ -6613,6 +6613,89 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/citations/resolve": {
+      "get": {
+        "description": "Find official sources for a citation.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nQuery `citation` is the text to resolve. Return ordered text and verified URLs.\n\nUnrecognized references stay as plain text.",
+        "operationId": "citations.resolve",
+        "parameters": [
+          {
+            "description": "Citation text to resolve. Defaults to empty text.",
+            "in": "query",
+            "name": "citation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Find official sources for a citation",
+        "tags": [
+          "citations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": []
+      }
+    },
     "/api/v1/clock": {
       "post": {
         "description": "Set, move or clear the demonstration clock (give exactly one of the three fields).\n\nRoles: Administrator.\n\nResult: `{\"now\": ISO timestamp, \"clock_is_fixed\": bool}`.\n\n`now` sets the clock. `advance_days` moves it. `clear: true` goes back to the system clock.",
@@ -12980,6 +13063,9 @@
     },
     {
       "name": "catalog"
+    },
+    {
+      "name": "citations"
     },
     {
       "name": "clock"

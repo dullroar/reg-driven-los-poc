@@ -1,4 +1,5 @@
 {# Shared macros for the decision and closing screens. #}
+{% from "authority.html" import official_citation %}
 
 {# The list that shows the code of each blocker. The closing screens use it until step `t06` moves to `gate_list`. #}
 {% macro blockers(list, empty="No blocker. The gate passes now.") %}
@@ -16,7 +17,7 @@
   {% for b in list %}
   <li>{{ b.text }}
     {% if b.spec_id %}<span class="rule">Rule: {{ b.rule_name }} (<a href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>).</span>{% endif %}
-    {% if b.citation %}<span class="citation">Citation: {{ b.citation }}.</span>{% endif %}
+    {% if b.citation %}<span class="citation">Citation: {{ official_citation(b.citation) }}.</span>{% endif %}
   </li>
   {% endfor %}
 </ul>

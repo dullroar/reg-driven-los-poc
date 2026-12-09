@@ -46,6 +46,8 @@ def test_send_n03_and_read_the_stored_text(officer):
     assert stored.status_code == 200
     assert '<pre class="notice-text">' in stored.text
     assert "Data snapshot" in stored.text
+    assert "Simulated notice. Demonstration use only." in preview.text
+    assert "Simulated notice. Demonstration use only." in stored.text
 
 
 def test_record_a_receipt(officer):

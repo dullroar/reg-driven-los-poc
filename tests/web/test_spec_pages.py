@@ -31,6 +31,13 @@ def test_trace_table_links_to_each_id(officer):
     assert 'href="/trace/AR-03"' in page.text
 
 
+def test_trace_rule_links_the_official_paragraph(officer):
+    page = officer.get("/trace/DL-09")
+    assert page.status_code == 200
+    assert 'href="https://www.consumerfinance.gov/rules-policy/regulations/1002/9/#c-1"' in page.text
+    assert "1002.9(c)(1)" in page.text
+
+
 def test_spec_renders_with_anchors_and_escapes_html(officer):
     page = officer.get("/spec")
     assert page.status_code == 200

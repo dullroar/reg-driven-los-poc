@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
+from los.operations.local_time import wall_instant
 from los.web.deps import UserDep, error_context, money, operate, rate, redirect, render, yes_no
 from los.web.routes.applications import words
 from los.web.routes.compliance import _data, _posted
@@ -51,10 +52,11 @@ async def clock_set(request: Request, _user: UserDep):
     action = posted.get("action", "")
     if action == "set":
         day = posted.get("date", "")
-        # The operation needs a zone. Use the offset of the clock now (the institution zone).
-        about = operate(request, "system.about")
-        offset = about.data["now"][-6:] if about.ok and about.data["now"][-6:-5] in "+-" else "+00:00"
-        body: dict = {"now": f"{day}T{posted.get('time') or '09:00'}:00{offset}"} if day else {}
+        try:
+            moment = wall_instant(day, posted.get("time") or "09:00", posted.get("fold", ""))
+        except ValueError as exc:
+            return _home(request, error={"message": str(exc), "fields": {}}, status_code=400)
+        body: dict = {"now": moment.isoformat()}
     elif action == "advance":
         days = posted.get("days", "")
         body = {"advance_days": int(days)} if days.lstrip("-").isdigit() else {}

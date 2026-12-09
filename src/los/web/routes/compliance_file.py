@@ -11,8 +11,9 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, error_context, operate, render
+from los.web.deps import UserDep, date_time, error_context, operate, render
 from los.web.missing import facts_in_words
+from los.web.reason_context import enrich_reasons
 from los.web.routes.applications import words
 
 router = APIRouter()
@@ -20,7 +21,7 @@ router = APIRouter()
 _ID = re.compile(r"\b[0-9a-f]{32}\b")
 _CODE = re.compile(r"\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b")
 _AMOUNT = re.compile(r"(?<![\d.,-])\d{4,}\.\d{2}(?![\d(])")
-_TIME = re.compile(r"\b(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}):\d{2}[\d.:+-]*")
+_TIME = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?")
 # A reason of a regime gives the outcome as the code with spaces.
 _OUTCOME = re.compile(r"(The outcome of AR-\d+ is: )([a-z0-9]+(?: [a-z0-9]+)*)\.")
 _VALUES = {"None": "Not recorded", "True": "Yes", "False": "No"}
@@ -42,7 +43,7 @@ def _plain(text: Any, names: dict[str, str] | None = None) -> str:
     text = _ID.sub("a record", text)
     for old, new in _VERBS:
         text = text.replace(old, new)
-    text = _TIME.sub(r"\1 \2", text)
+    text = _TIME.sub(lambda found: date_time(None, found.group(0)), text)
     text = _CODE.sub(lambda found: found.group(0).replace("_", " "), text)
     text = _AMOUNT.sub(lambda found: f"{int(found.group(0)[:-3]):,}{found.group(0)[-3:]}", text)
     return re.sub(r"\b(?:None|True|False)\b", lambda found: _VALUES[found.group(0)], text)
@@ -70,4 +71,6 @@ async def compliance_file_page(request: Request, application_id: str, _user: Use
     outcome = operate(request, "compliance_file.get", path={"application_id": application_id})
     if not outcome.ok:
         raise HTTPException(status_code=outcome.status, detail=error_context(outcome)["message"])
-    return render(request, "compliance_file/show.html", application_id=application_id, found=_readable(outcome.data))
+    found = _readable(outcome.data)
+    enrich_reasons(request, application_id, found["regimes"])
+    return render(request, "compliance_file/show.html", application_id=application_id, found=found)

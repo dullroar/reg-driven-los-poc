@@ -1,4 +1,5 @@
 {# Panel: the legal deadlines, the internal warnings and the conditions before closing. #}
+{% from "authority.html" import official_citation %}
 {% set calendars = {"BD-G": "General business days", "BD-P": "Specific business days", "CD": "Calendar days", "REG-B": "Days as Regulation B counts them"} %}
 {% set condition_words = {"not_applicable": "Does not apply", "not_determined": "Not determined yet", "open": "Open", "met": "Met", "waived": "Waived"} %}
 {% macro rows(list, calendars) %}
@@ -12,7 +13,7 @@
     <td>{{ r.status | words }}</td>
     <td>{% if not r.trigger_event %}No event{% elif r.trigger_event.startswith("EV-") %}{{ ("spec:" ~ r.trigger_event) | name | plain }} (<a href="/trace/{{ r.trigger_event }}">{{ r.trigger_event }}</a>){% else %}{{ r.trigger_event.split(":")[0] | words }}{% endif %}</td>
     <td>{{ calendars.get(r.calendar, "Not recorded") }}</td>
-    <td>{{ r.citation | or_not_recorded }}</td>
+    <td>{{ official_citation(r.citation | or_not_recorded) }}</td>
   </tr>
   {% else %}<tr><td colspan="6">No row.</td></tr>{% endfor %}
   </tbody>
@@ -41,7 +42,7 @@
     <tr><td>{{ c.title | plain }} (<a href="/trace/{{ c.deadline_rule_id.split(' ')[0] }}">{{ c.deadline_rule_id }}</a>)</td>
       <td><span class="badge {{ 'badge-ok' if c.state == 'met' else ('badge-block' if c.state == 'open' else '') }}">{{ condition_words.get(c.state) or c.state | words }}</span></td>
       <td>{{ c.reason | plain(known) | or_not_recorded }}</td>
-      <td>{{ c.citation | or_not_recorded }}</td></tr>
+      <td>{{ official_citation(c.citation | or_not_recorded) }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

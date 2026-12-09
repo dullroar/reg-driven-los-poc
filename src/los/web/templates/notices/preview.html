@@ -4,6 +4,7 @@
 {% block content %}
 {% from "compliance/_macros.html" import notice with context %}
 <h1>Preview: {{ notice(notice_id, title) }}</h1>
+<p class="note">Simulated notice. Demonstration use only.</p>
 <p><a href="/applications/{{ application_id }}/notices">Back to the notices</a>. This preview stores nothing.</p>
 {% if preview %}
 <p>Template version: {{ preview.template_version }}</p>

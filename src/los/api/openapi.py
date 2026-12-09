@@ -104,6 +104,7 @@ QUERY: dict[str, list[tuple[str, bool, str]]] = {
         ("open", False, "`true` keeps the applications with no final status. `false` keeps all."),
         ("number", False, "A whole application number, with no case. Keep the application with this number."),
     ],
+    "citations.resolve": [("citation", False, "Citation text to resolve. Defaults to empty text.")],
     "closing.get": [("consummation_date", False, "The day of consummation (ISO date). The default is today.")],
     "hmda.lar_file": [("draft", False, "`true` makes a draft file when a quarter of the year is not locked.")],
     "gates.check": [

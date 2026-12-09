@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from los.operations.local_time import local_field
+
 # The sources that a person may choose. `system_derived` is only for rules.
 SOURCE_CHOICES = [
     ("applicant_stated", "Stated by the applicant"),
@@ -115,7 +117,11 @@ def fields_for(
                 class_name=CLASS_NAMES.get(attr["obligation_class"], attr["obligation_class"]),
                 spec_ids=list(attr.get("spec_ids", [])),
                 editable=attr["obligation_class"] != "D",
-                value=fact["value"] if fact and fact.get("value") is not None else "",
+                value=(local_field(fact["value"]) or fact["value"])
+                if fact and fact.get("value") is not None and type_name == "Timestamp"
+                else fact["value"]
+                if fact and fact.get("value") is not None
+                else "",
                 options=options,
                 step=_STEPS.get(type_name),
                 provenance=fact,

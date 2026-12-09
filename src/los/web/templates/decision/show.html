@@ -240,7 +240,7 @@
   {% endif %}
   {% if decision.notice.sent %}
   <p>Sent on {{ decision.notice.sent_at | datetime }}.
-    {% if decision.notice.received_at %}Received on {{ decision.notice.received_at | date }} ({{ "presumed date" if decision.notice.receipt_basis == "presumed" else "actual date" }}).{% endif %}</p>
+    {% if decision.notice.received_at %}Received on {{ decision.notice.received_at | datetime }} ({{ "presumed date" if decision.notice.receipt_basis == "presumed" else "actual date" }}).{% endif %}</p>
   {% elif can("decisions.send_notice") %}
   <form method="post" action="/applications/{{ aid }}/decision/send-notice" class="stack">
     <input type="hidden" name="decision_id" value="{{ decision.decision_id }}">

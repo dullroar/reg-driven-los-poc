@@ -3,6 +3,7 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
 {% block content %}
 {% from "compliance/_macros.html" import notice, requirement with context %}
+{% from "authority.html" import official_citation %}
 <h1>Notices of {{ ("application:" ~ application_id) | name }}</h1>
 <p><a href="/applications/{{ application_id }}">Back to the application</a></p>
 {% if not can("notices.send") %}<p>Your role cannot send a notice.</p>{% endif %}
@@ -12,7 +13,7 @@
   {% for n in items %}
   <tr>
     {# "and" between two sections: a reader and the text check then read the second number as a citation. #}
-    <td>{{ notice(n.notice_id, n.title) }}{% if n.recipient_party_id is defined %}<br>For {{ n.recipient_name or "Party with no name" }}{% endif %}</td><td>{{ n.citation | or_not_recorded | replace(", 10", " and 10") }}</td>
+    <td>{{ notice(n.notice_id, n.title) }}{% if n.recipient_party_id is defined %}<br>For {{ n.recipient_name or "Party with no name" }}{% endif %}</td><td>{{ official_citation(n.citation | or_not_recorded | replace(", 10", " and 10")) }}</td>
     <td>{{ requirement(n.deadline_rule_id.split(" ")[0]) }}</td>
     <td>{{ n.due_at | date }}</td><td>{{ n.status | words }}</td><td>{{ n.sent_count }}</td>
     <td>

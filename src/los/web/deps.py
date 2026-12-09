@@ -28,6 +28,7 @@ from jinja2 import pass_context
 from markupsafe import Markup
 
 from los.operations import Outcome, call_operation, open_session
+from los.operations.local_time import local_date, local_display
 from los.operations.registry import _outside_appraiser_reads
 from los.web.forms import CLASS_NAMES, input_kind, plain_message
 
@@ -303,13 +304,13 @@ def rate(_context, value: Any) -> str:
 
 @pass_context
 def date(_context, value: Any) -> str:
-    return NOT_RECORDED if _absent(value) else str(value)[:10]
+    return NOT_RECORDED if _absent(value) else local_date(value) or "Time zone or date not recorded"
 
 
 @pass_context
 def date_time(_context, value: Any) -> str:
-    """The date, hour and minute, as the value gives them. A value with no time gives the date."""
-    return NOT_RECORDED if _absent(value) else str(value)[:16].replace("T", " ")
+    """Show an instant in the institution zone, or a date without conversion."""
+    return NOT_RECORDED if _absent(value) else local_display(value) or "Time zone or date not recorded"
 
 
 @pass_context
@@ -350,6 +351,17 @@ def compliance_mark(mark: str) -> Markup:
     )
 
 
+def official_citation_parts(value: str | None) -> list[dict[str, str | None]]:
+    """Use the same approved authority text and links on every screen, once per reference and request."""
+    citation = str(value) if value else NOT_RECORDED
+
+    def read(request: Request) -> list[dict[str, str | None]]:
+        outcome = operate(request, "citations.resolve", query={"citation": citation})
+        return outcome.data["parts"] if outcome.ok else [{"text": citation, "url": None}]
+
+    return _once(("citation", citation), read)
+
+
 TEMPLATES.env.filters.update(
     label=label,
     role_label=role_label,
@@ -364,7 +376,7 @@ TEMPLATES.env.filters.update(
     or_not_recorded=or_not_recorded,
     class_label=class_label,
 )
-TEMPLATES.env.globals.update(can=_can, compliance_mark=compliance_mark)
+TEMPLATES.env.globals.update(can=_can, compliance_mark=compliance_mark, official_citation_parts=official_citation_parts)
 
 
 # ------------------------------------------------------------------------------------------------------ errors
