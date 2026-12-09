@@ -1,15 +1,15 @@
 ---
 id: v04-audit
-status: pending
+status: done
 depends_on: [v03-container-audit]
 touches:
   - plans/role-pilot/records/audit.md
 lane: none
 gate: test -s plans/role-pilot/records/audit.md && grep -q "^approved-on:.20" plans/role-pilot/records/audit.md
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-09T00:07:33Z"
+evidence: gate passed 2026-12-09 (operator step, driver-verified)
 ---
 # Owner: start the product as a tester, try each role, and approve
 
