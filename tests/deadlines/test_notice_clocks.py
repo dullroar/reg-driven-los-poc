@@ -36,6 +36,17 @@ def app_rt(rt):
     determine(rt, "AR-07", "applies", {"appraisal_copies_required": True})
     determine(rt, "AR-05", "hpml")
     determine(rt, "AR-08", "reportable")
+    rt.conn.execute(
+        "INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (rt.clock.now().isoformat(),)
+    )
+    rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+        (APP, rt.clock.now().isoformat()),
+    )
+    rt.store.set(
+        "application_party", "AP1", "role", "applicant", source="seed", collected_by="u1", change_reason="test"
+    )
     return rt
 
 
@@ -218,6 +229,15 @@ def test_dl14a_unsupported_waiver_before_copy_does_not_remove_wait(app_rt):
 
 @pytest.mark.spec("DL-14b")
 def test_dl14b_thirty_days_after_no_consummation(app_rt):
+    record(
+        app_rt,
+        "appraisal_copy_waiver",
+        at(2027, 3, 1, 9),
+        applicant_party_id="P1",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
     record(app_rt, "will_not_consummate", at(2027, 3, 1))
     assert rows(app_rt, "DL-14b")[0].due_at == date(2027, 3, 31)
     assert rows(app_rt, "DL-16 not closed")[0].due_at == date(2027, 3, 31)
@@ -466,3 +486,22 @@ def test_hpml_receipt_presumption_and_actual_receipt(app_rt):
     assert rows(app_rt, "DL-16 waiting")[0].due_at == date(2027, 3, 10)
     record(app_rt, "appraisal_copy_delivered", at(2027, 3, 5), method="us_mail")
     assert rows(app_rt, "DL-16 waiting")[1].due_at == date(2027, 3, 15)
+
+
+@pytest.mark.spec("DL-14b")
+def test_no_waiver_has_prompt_policy_but_no_30_day_reg_b_row(app_rt):
+    record(app_rt, "EV-08", at(2027, 3, 1, 8), valuation_id="V1")
+    record(app_rt, "appraisal_copy_waiver", at(2027, 3, 1, 9))
+    record(app_rt, "will_not_consummate", at(2027, 3, 1))
+    assert rows(app_rt, "DL-14b") == []
+    assert rows(app_rt, "DL-14", "O")[0].due_at == date(2027, 3, 1)
+    record(
+        app_rt,
+        "appraisal_copy_waiver",
+        at(2027, 3, 2),
+        applicant_party_id="P1",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
+    assert rows(app_rt, "DL-14b") == []

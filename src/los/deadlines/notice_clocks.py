@@ -89,6 +89,34 @@ def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule,
     return Computed(due, "DL-14 waiting")
 
 
+@deadline("DL-14b")
+@implements("DL-14b")
+def appraisal_no_closing_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """The 30-day no-closing period applies only when an applicant gave a documented waiver."""
+    for waiver in events_of(rt, application_id, APPRAISAL_COPY_WAIVER):
+        p = waiver.payload
+        if not (
+            waiver.event_id < trigger.event_id
+            and waiver.occurred_at <= trigger.occurred_at
+            and p.get("affirmative") is True
+            and p.get("form") in ("oral", "written")
+            and str(p.get("evidence") or "").strip()
+            and p.get("applicant_party_id")
+        ):
+            continue
+        parties = rt.conn.execute(
+            "SELECT id FROM application_party WHERE application_id = ? AND party_id = ?",
+            (application_id, p["applicant_party_id"]),
+        ).fetchall()
+        if any(
+            (role := rt.store.get("application_party", row["id"], "role"))
+            and role.value in ("applicant", "co_applicant", "borrower", "co_borrower")
+            for row in parties
+        ):
+            return Computed(add_days(event_day(trigger), 30, CD, rt.calendars))
+    return None
+
+
 @deadline("DL-15")
 @implements("DL-15")
 def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:

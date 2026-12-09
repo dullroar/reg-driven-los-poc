@@ -224,3 +224,18 @@ def test_the_marks_write_nothing(home):
     before = home.conn.total_changes
     regimes.regime_statuses(home, APP)
     assert home.conn.total_changes == before
+
+
+@pytest.mark.spec("DL-14")
+def test_missed_valuation_policy_target_does_not_mark_ecoa_out_of_compliance(home):
+    from los.deadlines.engine import deadlines_of, mark_missed
+
+    home.conn.execute(
+        "UPDATE determination SET details = ? WHERE rule_id = 'AR-07'",
+        (json.dumps({"appraisal_copies_required": True}),),
+    )
+    record_event(home, APP, "EV-08", by="setup", payload={"valuation_id": "V1"})
+    mark_missed(home, date(2027, 3, 2))
+    target = next(d for d in deadlines_of(home, APP) if d.deadline_rule_id == "DL-14" and d.cls == "O")
+    assert target.status == "missed"
+    assert marks(home)["ecoa"].mark == regimes.IN_COMPLIANCE

@@ -34,6 +34,17 @@ def app_rt(rt):
     determine(rt, "AR-04", "covered")
     determine(rt, "AR-07", "applies", '{"appraisal_copies_required": true}')
     determine(rt, "AR-05", "hpml")
+    rt.conn.execute(
+        "INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (rt.clock.now().isoformat(),)
+    )
+    rt.conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+        " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+        (APP, rt.clock.now().isoformat()),
+    )
+    rt.store.set(
+        "application_party", "AP1", "role", "applicant", source="seed", collected_by="u1", change_reason="test"
+    )
     return rt
 
 
@@ -129,6 +140,16 @@ def test_dl14a_is_missed_when_one_copy_did_not_go_out(app_rt):
 @pytest.mark.spec("DL-14b", "DL-16")
 @pytest.mark.parametrize("rule_id", ["DL-14b", "DL-16 not closed"])
 def test_copies_when_the_loan_will_not_close_need_each_valuation(app_rt, rule_id):
+    event(
+        app_rt,
+        "appraisal_copy_waiver",
+        1,
+        9,
+        applicant_party_id="P1",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
     event(app_rt, "EV-08", 1, valuation_id="V1")
     event(app_rt, "EV-08", 1, valuation_id="V2")
     event(app_rt, "appraisal_copy_delivered", 2, valuation_id="V1", method="in_person")
@@ -140,6 +161,16 @@ def test_copies_when_the_loan_will_not_close_need_each_valuation(app_rt, rule_id
 
 @pytest.mark.spec("DL-14b")
 def test_dl14b_late_copies_are_missed(app_rt):
+    event(
+        app_rt,
+        "appraisal_copy_waiver",
+        1,
+        9,
+        applicant_party_id="P1",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
     event(app_rt, "EV-08", 1, valuation_id="V1")
     event(app_rt, "will_not_consummate", 3)
     record_event(app_rt, APP, "appraisal_copy_delivered", by="u1", occurred_at=at(5, 3), payload={"valuation_id": "V1"})
@@ -148,6 +179,16 @@ def test_dl14b_late_copies_are_missed(app_rt):
 
 @pytest.mark.spec("DL-14b")
 def test_dl14b_with_no_valuation_on_file_stays_open(app_rt):
+    event(
+        app_rt,
+        "appraisal_copy_waiver",
+        1,
+        9,
+        applicant_party_id="P1",
+        affirmative=True,
+        form="written",
+        evidence="signed waiver",
+    )
     event(app_rt, "will_not_consummate", 3)
     assert row(app_rt, "DL-14b").status == "open"
 
