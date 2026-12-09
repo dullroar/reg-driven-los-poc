@@ -33,6 +33,7 @@ from decimal import Decimal
 from typing import Any
 
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
+from los.rules.flood_escrow import assess_escrow
 from los.spec import implements
 
 NO_STRUCTURE = "no_structure"
@@ -64,6 +65,9 @@ def _details(**values: Any) -> dict[str, Any]:
         "notice_required": False,
         "escrow_required": False,
         "escrow_exception": "",
+        "escrow_notice_required": False,
+        "escrow_notice_conditional": False,
+        "escrow_policies": [],
         "exemption": "",
         "nfip_limit_key": "",
         "flood_determination_id": "",
@@ -279,50 +283,6 @@ def _request_buildings(
     return [found[key] for key in sorted(found)], local
 
 
-def _residential_or_mobile_home(ctx: RuleContext, collateral_id: str) -> bool | None:
-    """True or False when known. None when AR-02 did not decide and the collateral type does not decide."""
-    dwelling = ctx.outcome("AR-02", collateral_id)
-    flag = None if dwelling.outcome == INDETERMINATE else dwelling.details.get("residential_improved_real_estate_flood")
-    if flag is True:
-        return True
-    if ctx.fact("collateral", collateral_id, "collateral_type") == "manufactured_home":
-        return True
-    if flag is False:
-        return False
-    return None
-
-
-def _escrow(
-    ctx: RuleContext, collateral_link_id: str, collateral_id: str, credit_request_id: str
-) -> tuple[bool, str, str]:
-    """Return (escrow required, exception, missing reference). The reference is set only when the answer is open."""
-    covered = _residential_or_mobile_home(ctx, collateral_id)
-    if covered is False:
-        return False, "", ""
-    purpose = ctx.outcome("AR-01", credit_request_id).outcome
-    # An undecided purpose can not claim the exception. The rule tries the other exceptions first.
-    if purpose in NON_CONSUMER_PURPOSES:
-        return False, "business_or_agricultural_purpose", ""
-    if (
-        ctx.fact("collateral_link", collateral_link_id, "lien_position") > 1
-        and ctx.fact("collateral_link", collateral_link_id, "senior_lien_flood_coverage_adequate") == "Y"
-    ):
-        return False, "subordinate_lien_senior_coverage", ""
-    if ctx.fact("collateral", collateral_id, "association_paid_flood_policy", default=False):
-        return False, "association_policy", ""
-    if ctx.fact("credit_request", credit_request_id, "home_equity_line", default=False):
-        return False, "home_equity_line", ""
-    # The nonperforming-loan exception is not tested: an origination never makes a nonperforming loan.
-    # The 12-month escrow term uses the parameter of the small-loan exemption; both are 12 months in the text.
-    if ctx.fact("credit_request", credit_request_id, "term_months") <= ctx.param("flood_small_loan_term_months"):
-        return False, "term_12_months_or_less", ""
-    if covered is None:
-        return True, "", f"determination:AR-02:{collateral_id}"
-    if purpose == INDETERMINATE:
-        return True, "", f"determination:AR-01:{credit_request_id}"
-    return True, "", ""
-
-
 @rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES, version="2")
 @implements("AR-16", "151", "156", "157", "159", "160", "164")
 def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
@@ -333,7 +293,11 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     except MissingFact as missing:
         return Result(
             INDETERMINATE,
-            details=_details(notice_required=_known_local_notice(ctx, collateral_id)),
+            details=_details(
+                notice_required=_known_local_notice(ctx, collateral_id),
+                escrow_required="Unknown",
+                escrow_notice_required="Unknown",
+            ),
             rationale=f"The flood coverage needs review: {missing.reference} is not known.",
             cites=CITES,
             missing_facts=(missing.reference,),
@@ -352,6 +316,8 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
                 buildings=buildings,
                 local_buildings=local,
                 notice_required=any(item["status"] in {IN_SFHA_NO_NFIP, EXEMPT, DESIGNATED_LOAN} for item in local),
+                escrow_required="Unknown",
+                escrow_notice_required="Unknown",
             ),
             rationale="A building needs a matching flood determination before the loan is made.",
             cites=CITES,
@@ -403,7 +369,13 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     except MissingFact as missing:
         return Result(
             INDETERMINATE,
-            details=_details(buildings=buildings, local_buildings=local, notice_required=True),
+            details=_details(
+                buildings=buildings,
+                local_buildings=local,
+                notice_required=True,
+                escrow_required="Unknown",
+                escrow_notice_required="Unknown",
+            ),
             rationale=f"The flood coverage needs review: {missing.reference} is not known.",
             cites=CITES,
             missing_facts=(missing.reference,),
@@ -411,31 +383,39 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     total = sum((Decimal(item["cap"]) for item in buildings if item["status"] == DESIGNATED_LOAN), Decimal(0))
     required_text = str(min(balance, total).quantize(CENT))
     limit_key = ",".join(sorted({item["nfip_limit_key"] for item in designated}))
-    escrow_required, escrow_exception, missing = _escrow(ctx, collateral_link_id, collateral_id, request_id)
+    escrow = assess_escrow(ctx, request_id, collateral_link_id, collateral_id, local, buildings, Decimal(required_text))
+    bases = [basis for item in escrow.policies for basis in item["exception_bases"]]
+    legacy = {
+        "business_agricultural": "business_or_agricultural_purpose",
+        "short_term": "term_12_months_or_less",
+        "subordinate_senior_coverage": "subordinate_lien_senior_coverage",
+    }
+    escrow_exception = legacy.get(bases[0], bases[0]) if bases and escrow.required is False else ""
     details = _details(
         required_coverage=required_text,
         balance_basis=balance_basis,
         buildings=buildings,
         local_buildings=local,
         notice_required=True,
-        escrow_required=escrow_required,
+        escrow_required=escrow.required,
+        escrow_notice_required=escrow.notice,
+        escrow_notice_conditional=escrow.conditional,
+        escrow_policies=escrow.policies,
         escrow_exception=escrow_exception,
         nfip_limit_key=limit_key,
         flood_determination_id=designated[0]["determination_id"],
     )
-    if missing:
-        # Escrow stays required (the more restrictive reading) until the earlier rule decides.
+    if escrow.missing:
         return Result(
             INDETERMINATE,
             details=details,
-            rationale=f"The loan is a designated loan with required coverage of {required_text}, but the rule "
-            f"cannot decide the flood escrow: {missing} is not decided.",
+            rationale=f"The loan needs flood coverage of {required_text}, but flood escrow needs review.",
             cites=CITES,
-            missing_facts=(missing,),
+            missing_facts=escrow.missing,
         )
     escrow_text = (
         "Escrow of the premiums is required."
-        if escrow_required
+        if escrow.required is True
         else f"Escrow is not required ({escrow_exception or 'not residential property or a mobile home'})."
     )
     return Result(
