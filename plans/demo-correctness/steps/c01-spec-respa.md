@@ -63,4 +63,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read the RESPA part of the [primary source check](../records/c-source-audit.md) before writing coverage, exceptions or duties. Do not copy the note's abbreviated decision table as the full rule.

@@ -62,4 +62,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Read the Military Lending Act part of the [primary source check](../records/c-source-audit.md). Distinguish the safe harbor, the simulation, the supported MAPR calculation and the actual disclosure and terms tests.
