@@ -49,4 +49,6 @@ Run the gate. Record the command, date and result in `evidence`. If work stops, 
 
 ## Resume notes
 
-(none)
+- The existing emergency waiting-period waiver is for TRID. Do not use it for a Regulation B copy waiver. The engine now waives all DL-14 waits on any appraisal waiver event. Remove that shortcut. Evaluate the applicant's waiver and copy evidence against the proposed consummation date and again if the date changes.
+- No typed act currently records the Regulation B waiver. Use the shared operation path to record the needed evidence. Keep N-03's existing path. Link copy evidence to the valuation version, recipient and delivery. A sent communication alone does not prove receipt. For a mailing, use the earlier of proven receipt and the applicable three-business-day presumption. A revised valuation alone does not prove that its changes are clerical.
+- Use the `appraisal_required` detail of AR-05 for covered HPML appraisals, not HPML status alone. Keep the independent HPML wait and the applicable no-closing duties. Use `valuation_copy_prompt_days` effective on the completion date for the policy target. A missed policy target alone cannot cause a legal breach mark.
