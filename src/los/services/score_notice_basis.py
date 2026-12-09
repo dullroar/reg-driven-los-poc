@@ -77,6 +77,36 @@ def _grant(rt: Runtime, application_id: str, request_id: str) -> bool:
     return decision in ("approve", "approve_reduced") and isinstance(approved, list) and request_id in approved
 
 
+def _other_score_on_file(rt: Runtime, party_id: str, agency: str, requested_at: datetime) -> bool:
+    """Conservatively flag another agency's score after this request.
+
+    Reports are party-scoped, so the store cannot prove that a later report was
+    obtained for a different credit request. An unknown agency also needs review.
+    """
+    rows = rt.conn.execute(
+        "SELECT s.created_at, r.id AS report_id FROM credit_score s "
+        "JOIN credit_report r ON r.id = s.credit_report_id WHERE r.party_id = ?",
+        (party_id,),
+    ).fetchall()
+    for row in rows:
+        pulled = _fact(rt, "credit_report", row["report_id"], "pulled_at")
+        try:
+            recorded = datetime.fromisoformat(row["created_at"])
+            obtained = (
+                pulled if isinstance(pulled, datetime) else datetime.fromisoformat(str(pulled)) if pulled else recorded
+            )
+            if any(value.tzinfo is None or value.utcoffset() is None for value in (recorded, obtained)):
+                return True
+            if max(obtained, recorded) < requested_at:
+                continue
+        except (TypeError, ValueError):
+            return True
+        found_agency = _fact(rt, "credit_report", row["report_id"], "cra_name")
+        if not isinstance(found_agency, str) or found_agency.strip().casefold() != agency.strip().casefold():
+            return True
+    return False
+
+
 def _time(value: Any) -> bool:
     try:
         parsed = datetime.fromisoformat(value)
@@ -188,6 +218,7 @@ def resolve(rt: Runtime, application_id: str, request_id: str, party_id: str) ->
             and _time(requested)
             and _time(responded)
             and datetime.fromisoformat(requested) <= datetime.fromisoformat(responded)
+            and not _other_score_on_file(rt, party_id, data["regular_agency"], datetime.fromisoformat(requested))
             and _grant(rt, application_id, request_id)
         ):
             return Basis("n13_f", **result)
