@@ -60,3 +60,27 @@ def test_g08_lock_missing_ar08_names_request_and_next_act(api):
     assert missing, blockers
     assert CR in missing[0]["text"] and (APP in missing[0]["text"] or "Application " in missing[0]["text"])
     assert "run" in missing[0]["text"].lower() and "determination" in missing[0]["text"].lower()
+
+
+@pytest.mark.operation("hmda.lock")
+@pytest.mark.spec("G-08")
+def test_g08_lock_terminal_action_without_date_is_unverified(api, catalog):
+    _status(api, catalog, "withdrawn")
+    conn = connect(api.db)
+    try:
+        FactStore(conn, catalog, FixedClock(NOW)).set(
+            "application", APP, "action_taken", "withdrawn", source="system_derived", collected_by="test"
+        )
+    finally:
+        conn.close()
+    blockers = _blockers(api)
+    assert any(item["code"] == "G08_ACTION_UNVERIFIED" for item in blockers), blockers
+    assert not any(item["code"] == "AR-08_MISSING" for item in blockers)
+
+
+@pytest.mark.operation("hmda.lock")
+@pytest.mark.spec("G-08")
+def test_g08_lock_action_in_another_quarter_is_not_required(api):
+    _withdraw(api)
+    response = api.post("/reports/hmda/2027Q2/lock", {}, COMPLIANCE)
+    assert response.status_code == 200, response.text
