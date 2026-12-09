@@ -734,6 +734,7 @@ A building or a mobile home on a collateral property.
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `detached_from_primary_residence` | Detached from primary residence | Tri | - | Legal requirement | 151, 158 | The structure is detached from the primary residence. |
+| `flood_detached_personal_use` | Personal use of detached structure | Tri | - | Legal requirement | AR-16 | Whether this structure is used primarily for personal family or household purposes. This is separate from loan purpose and residential use. |
 | `insurable_value` | Insurable value | Money | - | Legal requirement | 151, 158 | The insurable value of the structure. |
 | `physical_building_id` | Physical building ID | Id | - | Legal requirement | AR-16 | The explicit stable identity shared by records of the same physical building. |
 | `residential_units` | Residential units of the structure | Int | - | Legal requirement | AR-16 | The number of residential units in this structure. Zero means nonresidential. |

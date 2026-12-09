@@ -86,3 +86,21 @@ def test_seed_loader_keeps_the_flood_form_and_its_structure(rt):
     assert rt.store.get("flood_determination", "s06-fd-1", "structure_id").value == "s06-building-1"
     assert rt.store.get("structure", "s06-building-1", "residential_units").value == 1
     assert rt.store.get("structure", "s06-building-1", "insurable_value").value == Decimal("300000.00")
+
+
+@pytest.mark.spec("AR-16")
+def test_structure_personal_use_is_a_versioned_tri_fact(model):
+    for index, value in enumerate(("Y", "N", "Unknown")):
+        put(
+            model,
+            "structure",
+            "S1",
+            "flood_detached_personal_use",
+            value,
+            **({"change_reason": "corrected evidence"} if index else {}),
+        )
+    history = model.store.history("structure", "S1", "flood_detached_personal_use")
+    assert [item.value for item in history] == ["Y", "N", "Unknown"]
+    with pytest.raises(FactError):
+        put(model, "structure", "S1", "flood_detached_personal_use", "maybe", change_reason="correction")
+    assert model.store.get("structure", "S1", "flood_detached_personal_use").value == "Unknown"

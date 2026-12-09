@@ -57,3 +57,34 @@ def test_flood_facts_use_existing_child_and_fact_operations(api, db_path):
         USER,
     )
     assert principal.status_code == 422, principal.text
+
+
+@pytest.mark.operation("applications.add_child", "facts.record", "facts.history")
+@pytest.mark.spec("AR-16")
+def test_detached_personal_use_tri_is_editable_and_keeps_history(api):
+    created = api.post(
+        f"/entities/collateral/{COLLATERAL}/children/structure",
+        {"values": {"flood_detached_personal_use": "Y"}, "source": "document"},
+        USER,
+    )
+    assert created.status_code == 200, created.text
+    path = f"/entities/structure/{created.json()['entity_id']}/facts"
+    for value in ("N", "Unknown"):
+        response = api.post(
+            path,
+            {
+                "values": {"flood_detached_personal_use": value},
+                "source": "document",
+                "change_reason": "updated evidence",
+            },
+            USER,
+        )
+        assert response.status_code == 200, response.text
+    bad = api.post(
+        path,
+        {"values": {"flood_detached_personal_use": "maybe"}, "source": "document", "change_reason": "updated evidence"},
+        USER,
+    )
+    assert bad.status_code == 422, bad.text
+    history = api.get(f"{path}/flood_detached_personal_use/history", USER)
+    assert [item["value"] for item in history.json()["items"]] == ["Y", "N", "Unknown"]

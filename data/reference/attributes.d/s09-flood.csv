@@ -1,5 +1,6 @@
 entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
 structure,residential_units,Int,,M,AR-16,3.12,Residential units of the structure,The number of residential units in this structure. Zero means nonresidential.
+structure,flood_detached_personal_use,Tri,,M,AR-16,3.12,Personal use of detached structure,Whether this structure is used primarily for personal family or household purposes. This is separate from loan purpose and residential use.
 structure,physical_building_id,Id,,M,AR-16,3.12,Physical building ID,The explicit stable identity shared by records of the same physical building.
 flood_determination,structure_id,Id,,M,AR-16,3.12,Determined structure,The structure on the same collateral that this determination covers.
 insurance_policy,building_allocations,Record,,M,AR-16,3.12,Building coverage schedule,A map of physical building IDs to coverage amounts as decimal money text.
