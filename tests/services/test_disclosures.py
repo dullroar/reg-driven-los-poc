@@ -1,5 +1,6 @@
 """Disclosure services: each one builds the data, sends the notice and records the event that a deadline waits for."""
 
+import json
 from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -162,11 +163,36 @@ def test_the_rate_review_notice_needs_differential_rates(app_rt):
 
 @pytest.mark.spec("N-06", "N-07")
 def test_the_flood_notices_and_the_receipt_that_dl27_waits_for(app_rt):
-    disclosures.send_flood_notice(app_rt, APP, by=USER, method=METHOD)
-    disclosures.send_flood_escrow_notice(app_rt, APP, by=USER, method=METHOD)
+    key(app_rt, "structure", "B1", collateral_id="COL1")
+    put(app_rt, "structure", "B1", "structure_kind", "building")
+    put(app_rt, "flood_determination", "FD1", "structure_id", "B1")
+    details = {
+        "notice_required": True,
+        "escrow_required": True,
+        "escrow_notice_required": True,
+        "escrow_notice_conditional": False,
+        "local_buildings": [{"structure_id": "B1", "determination_id": "FD1"}],
+    }
+    app_rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-16', '1', 'collateral_link', 'CL1', 'designated_loan', ?, ?)",
+        (json.dumps(details), app_rt.clock.now().isoformat()),
+    )
+    ids06 = disclosures.send_flood_notice(app_rt, APP, by=USER, method=METHOD)
+    ids07 = disclosures.send_flood_escrow_notice(app_rt, APP, by=USER, method=METHOD)
+    assert disclosures.send_flood_escrow_notice(app_rt, APP, by=USER, method=METHOD) == ids07
+    (n06,) = events_of(app_rt, APP, "notice_sent:N-06")
+    (n07,) = events_of(app_rt, APP, "notice_sent:N-07")
+    assert n06.payload["communication_ids"] == ids06
+    assert n06.payload["paired_communication_ids"] == ids07 == n07.payload["communication_ids"]
+    assert n06.payload["credit_request_id"] == n07.payload["credit_request_id"] == CR
+    assert n06.payload["flood_notice_pair_id"] == n07.payload["flood_notice_pair_id"]
+    assert n06.occurred_at == n07.occurred_at
     assert len(events_of(app_rt, APP, "notice_sent:N-07")) == 1
     disclosures.record_flood_notice_receipt(app_rt, APP, at(2027, 3, 8), by=USER)
-    assert len(events_of(app_rt, APP, "notice_received:N-06")) == 1
+    (receipt,) = events_of(app_rt, APP, "notice_received:N-06")
+    assert receipt.payload["communication_id"] == ids06[0]
+    assert receipt.payload["receipt_basis"] == "actual"
 
 
 @pytest.mark.spec("N-07")
