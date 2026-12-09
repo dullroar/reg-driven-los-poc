@@ -44,6 +44,8 @@ _FLOOD_SCOPE_INPUTS = {
     ("insurance_policy", "expiry_date"),
     ("insurance_policy", "flood_escrow_association_provider"),
     ("insurance_policy", "flood_escrow_common_expense"),
+    ("insurance_policy", "policy_kind"),
+    ("insurance_policy", "private_policy_basis"),
     ("structure", "flood_detached_personal_use"),
     ("structure", "physical_building_id"),
     ("structure", "residential_units"),
