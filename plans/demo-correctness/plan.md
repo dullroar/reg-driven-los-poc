@@ -152,7 +152,7 @@ Reserved IDs: `AR-20` is RESPA coverage, `AR-21` is Military Lending Act coverag
 | [a08-joint-intent](./steps/a08-joint-intent.md) | Check the evidence of joint intent at the credit decision | a07-hpml-status | agent |
 | [a09-evaluation-type](./steps/a09-evaluation-type.md) | Limit the repayment-source test of AR-13 to business loans | a08-joint-intent | agent |
 | [a10-purpose-analysis](./steps/a10-purpose-analysis.md) | Ask for a new purpose analysis when the purpose allocation changes | a09-evaluation-type | agent |
-| [a11-ybs-delegation](./steps/a11-ybs-delegation.md) | Give consumer loans no YBS class, and give the seeded decision a delegation | a10-purpose-analysis | agent |
+| [a11-ybs-delegation](./steps/a11-ybs-delegation.md) | Classify YBS on evidence of eligibility, and give the seeded decision a delegation | a10-purpose-analysis | agent |
 | [a12-completion-events](./steps/a12-completion-events.md) | Add the events and acts that complete seven deadline rows | a11-ybs-delegation | agent |
 | [a13-shared-costs](./steps/a13-shared-costs.md) | Share the costs of loans that close together for the effective interest rate | a12-completion-events | agent |
 | [a14-duty-recurrence](./steps/a14-duty-recurrence.md) | Open a new duty when a change makes one | a13-shared-costs | agent |

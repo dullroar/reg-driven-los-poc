@@ -24,7 +24,7 @@ claimed_at: ""
 evidence: ""
 ---
 
-# Give consumer loans no YBS class, and give the seeded decision a delegation
+# Classify YBS on evidence of eligibility, and give the seeded decision a delegation
 
 ## Read first
 
@@ -35,7 +35,7 @@ evidence: ""
 ## Change
 
 - Write the tests first.
-- AR-14 answers `not_applicable` when AR-01 is `consumer`. Remove the AR-14 lines from the `expected.csv` files of the consumer scenarios, or change them, as the loader demands.
+- Follow the AR-14 eligibility tests in the specification. The documented non-farm consumer case has no YBS class. Consumer purpose alone does not exclude a loan to an eligible farmer. Missing decisive facts stay unresolved. Update the affected `expected.csv` files from the specified results, not from the observed output.
 - Let the seed loader load the event EV-10. Give the decision `s07-dec-1` a decider and a delegation that is valid for it.
 - The control query of IC-1 returns no row on the seed data and on the demonstration data.
 - Update the two issue files.
@@ -43,7 +43,7 @@ evidence: ""
 ## Done when
 
 - The IC-1 control test has no exception for a seeded decision.
-- The YBS report counts no consumer loan.
+- The YBS report does not count the documented non-farm consumer case. It does not discard a separately eligible loan just because its purpose is consumer. An unresolved case is not counted as a verified YBS result.
 
 ## Record
 
