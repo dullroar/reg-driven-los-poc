@@ -150,6 +150,7 @@ A property or asset that can secure credit.
 | `cooperative_unit` | Cooperative unit | Bool | - | Legal requirement | - | The collateral is a cooperative unit; TRID covers it. |
 | `county_fips` | County FIPS code | Text | - | Legal requirement | 013, 035 | The 5-digit county code of the property. |
 | `has_structure` | Has a structure | Tri | - | Legal requirement | 151 | A walled and roofed building, or a mobile home on a permanent foundation. It triggers the flood rules. |
+| `hmda_primary_agricultural_use` | HMDA primary agricultural use | Tri | - | Legal requirement | 080 | Primary agricultural use of the real property containing the securing dwelling. Record effective date, source and supporting evidence under F-1; unknown is distinct from false. |
 | `income_producing` | Income producing | Tri | - | Legal requirement | 142 | With the current cash flow facts. It is the HVCRE exclusion test. |
 | `legal_description` | Legal description | Text | - | Election | 013 | Real property only. |
 | `manufactured_home_land_interest` | Land interest of manufactured home | Code | `collateral.manufactured_home_land_interest` | Legal requirement | 034 | The interest of the borrower in the land under a manufactured home. |
