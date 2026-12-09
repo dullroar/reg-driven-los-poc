@@ -405,9 +405,7 @@ def _hmda_rows(request: Request, rows: list[dict]) -> list[dict]:
     for row in rows:
         # A locked quarter holds no monitoring information for a role that cannot read it.
         others = [key for key in HMDA_LABELS if key not in HMDA_MAIN and (key != "monitoring" or key in row)]
-        others += sorted(
-            key for key in row if key not in HMDA_LABELS and key not in {"applicant_slots", "fig_values"}
-        )
+        others += sorted(key for key in row if key not in HMDA_LABELS and key not in {"applicant_slots", "fig_values"})
         found.append(
             {
                 "application_id": row.get("application_id"),
