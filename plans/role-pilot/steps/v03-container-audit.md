@@ -1,15 +1,15 @@
 ---
 id: v03-container-audit
-status: pending
+status: done
 depends_on: [v02-sync-and-walk, r01-container-files, r02-screen-text, r03-glossary-and-aids, r04-glossary-terms]
 touches:
   - plans/role-pilot/records/container-audit.md
 lane: none
 gate: test -s plans/role-pilot/records/container-audit.md && grep -q "^done-on:.20" plans/role-pilot/records/container-audit.md && grep -q "^open-defects:.0" plans/role-pilot/records/container-audit.md
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-09T00:07:31Z"
+evidence: gate passed 2026-12-09 (operator step, driver-verified)
 ---
 # Orchestrator: build and run the container, and follow each job aid with new eyes
 
