@@ -1,0 +1,62 @@
+"""G-08 distinguishes inconsistent action state from missing HMDA analysis."""
+
+import pytest
+
+from los.clock import FixedClock
+from los.db.connection import connect
+from los.facts import FactStore
+from tests.api.conftest import NOW
+from tests.api.test_reports import COMPLIANCE, CR, OFFICER
+
+APP = "s01-app-1"
+
+
+def _withdraw(api):
+    response = api.post(f"/applications/{APP}/withdraw", {}, OFFICER)
+    assert response.status_code == 200, response.text
+
+
+def _status(api, catalog, value):
+    conn = connect(api.db)
+    try:
+        FactStore(conn, catalog, FixedClock(NOW)).set(
+            "application",
+            APP,
+            "status",
+            value,
+            source="system_derived",
+            collected_by="test",
+            change_reason="test conflict",
+        )
+    finally:
+        conn.close()
+
+
+def _blockers(api):
+    response = api.post("/reports/hmda/2027Q1/lock", {}, COMPLIANCE)
+    assert response.status_code == 409, response.text
+    return response.json()["error"]["blockers"]
+
+
+@pytest.mark.operation("hmda.lock")
+@pytest.mark.spec("G-08")
+def test_g08_lock_conflicting_final_action_names_disagreement(api, catalog):
+    _withdraw(api)
+    _status(api, catalog, "inquiry")
+    blockers = _blockers(api)
+    conflict = [item for item in blockers if item["code"] == "G08_ACTION_STATE_CONFLICT"]
+    assert conflict, blockers
+    assert APP in conflict[0]["text"] or "Application " in conflict[0]["text"]
+    assert "withdraw" in conflict[0]["text"].lower() and "inquiry" in conflict[0]["text"].lower()
+    assert not any(item["code"] == "AR-08_MISSING" for item in blockers)
+
+
+@pytest.mark.operation("hmda.lock")
+@pytest.mark.spec("G-08")
+def test_g08_lock_missing_ar08_names_request_and_next_act(api):
+    _withdraw(api)
+    blockers = _blockers(api)
+    missing = [item for item in blockers if item["code"] == "AR-08_MISSING"]
+    assert missing, blockers
+    assert CR in missing[0]["text"] and (APP in missing[0]["text"] or "Application " in missing[0]["text"])
+    assert "run" in missing[0]["text"].lower() and "determination" in missing[0]["text"].lower()
