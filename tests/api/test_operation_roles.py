@@ -1,4 +1,4 @@
-"""The roles of each operation (finding F-08; `plans/role-pilot/reference/role-matrix.md`)."""
+"""The roles of each operation (finding F-08; `plans/archive/role-pilot/reference/role-matrix.md`)."""
 
 import csv
 from pathlib import Path

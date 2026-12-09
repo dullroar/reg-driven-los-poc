@@ -1160,7 +1160,7 @@ HMDA register file (added in revision 3). **[U]** This specification does not gi
 - The system lists each empty field. A file with such gaps is not ready to file.
 - The register entry must keep which party is the applicant, so that applicant and co-applicant data are not mixed.
 - The transmittal sheet data of the institution and its contact person are institution data (1.1).
-- The register must keep each field of the HMDA Filing Instructions Guide (FIG) that applies to the institution. **[P: owner decision 2026-12-08; counsel to confirm]** The field list and the code lists, with the Regulation C Appendix B codes for ethnicity and race, are not yet in this specification. They are added after a check against the current guide (OI-09). The reference for that check is `plans/role-pilot/reference/hmda-lar-fields.md`: the 2027 FIG, version 1.0, November 2026 (15 fields for the transmittal sheet and 110 for each entry), read on 2026-12-07 at https://ffiec.cfpb.gov/documentation/fig/2027/overview. Until the lists are added and checked, the file stays not ready to file.
+- The register must keep each field of the HMDA Filing Instructions Guide (FIG) that applies to the institution. **[P: owner decision 2026-12-08; counsel to confirm]** The field list and the code lists, with the Regulation C Appendix B codes for ethnicity and race, are not yet in this specification. They are added after a check against the current guide (OI-09). The reference for that check is `plans/archive/role-pilot/reference/hmda-lar-fields.md`: the 2027 FIG, version 1.0, November 2026 (15 fields for the transmittal sheet and 110 for each entry), read on 2026-12-07 at https://ffiec.cfpb.gov/documentation/fig/2027/overview. Until the lists are added and checked, the file stays not ready to file.
 
 ### 5. Applicability rules
 
@@ -1862,7 +1862,7 @@ Working answers adopted for the proof of concept (revision 1). Counsel and the c
 
 Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Also: the HMDA numeric codes are not mapped to the Filing Instructions Guide (the register keeps internal codes), and the APR calculation covers regular periods only (one advance at the start, no odd first or last period). Both need work before a real filing or a construction loan.
 
-Working answer added in revision 3 (`plans/role-pilot/reference/decisions.md`, D-8; adopted for the proof of concept; counsel to confirm). The questions stay open.
+Working answer added in revision 3 (`plans/archive/role-pilot/reference/decisions.md`, D-8; adopted for the proof of concept; counsel to confirm). The questions stay open.
 
 - Answer to OI-10: the build for a pilot also leaves out OFAC screening, SAFE Act and NMLS registration, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
 - Answer to OI-11: it builds no CECL data, no Call Report and no loan servicing or general ledger function.

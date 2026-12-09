@@ -15,7 +15,7 @@ The name of a walk is the role of the file name, in small letters, with `-` for 
 For example, `Job Aid-Loan Officer.md` has the walk `loan-officer`.
 
 A job aid names an image with a link such as `![The start page](images/loan-officer/01-start.png)`.
-The standard for a job aid is in part 6 of `plans/role-pilot/reference/screen-standard.md`.
+The standard for a job aid is in part 6 of `plans/archive/role-pilot/reference/screen-standard.md`.
 
 ## What a walk is
 

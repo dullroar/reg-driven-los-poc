@@ -135,7 +135,7 @@ EC-18 (withdrawal) is a part of EC-10.
 
 ### Role cases
 
-RC is a case of the job roles, the credit bureau, the scored decision or the compliance marks. The expected results come from the specification, the institution decisions P-13 to P-16 (`docs/institution/decisions.md`) and the role matrix (`plans/role-pilot/reference/role-matrix.md`).
+RC is a case of the job roles, the credit bureau, the scored decision or the compliance marks. The expected results come from the specification, the institution decisions P-13 to P-16 (`docs/institution/decisions.md`) and the role matrix (`plans/archive/role-pilot/reference/role-matrix.md`).
 
 | ID | Title | Spec | Expected result |
 | --- | --- | --- | --- |
