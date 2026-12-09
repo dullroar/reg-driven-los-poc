@@ -1,6 +1,6 @@
 ---
 id: r04-glossary-terms
-status: pending
+status: done
 depends_on: [r03-glossary-and-aids]
 touches:
   - data/reference/terms.csv
@@ -12,9 +12,9 @@ lane: none
 gate: python3 -c "import sys; t=open('docs/glossary.md', encoding='utf-8').read().lower(); need=['uspap','ltv','debt service coverage','nfip','sfha','sfhdf','bd-g','bd-p','cecl','call report','lei','regime a','regime b','regime c','legal requirement','election','collateral link','duty pair','funded','value basis','qualified internal','target value','risk weight','escalation task','cure days','tolerance','rule version','designated loan','to verify']; miss=[w for w in need if w not in t]; print('missing:', miss); sys.exit(1 if miss else 0)" && python3 scripts/check_terms.py --glossary && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/check_ste.py docs/glossary.md && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: claude
 fallback: claude
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-09T00:02:40Z"
+evidence: gate passed 2026-12-09 (driver-verified)
 ---
 # Put the missing terms in the glossary
 
