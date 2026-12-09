@@ -47,6 +47,10 @@ A waiver the day before closing does not clear an ordinary valuation. A timely w
 
 Run the gate. Record the command, date and result in `evidence`. If work stops, record the next action below.
 
+- On 2026-12-09, reviewed the evidence recorder, the closing-date check and the two calendar paths. An eligible ordinary waiver needs the lead time. A late clerical waiver names one version and needs timely delivery of the prior copy. Covered HPML appraisals keep their own timing. The 30-day Regulation B row for a loan that will not close requires a documented applicant waiver.
+- The demo recipient selector prefers a sole primary applicant, then a sole lead, then the designated recipient when there is one. The latter choices are a conservative institution reading when primary status is not clear, not a general legal test. The gate uses the proposed closing date. The same-day policy target is class O, and a test confirms that a missed policy target does not cause an ECOA breach mark.
+- The final focused deadline, workflow and report selection passed 147 tests. Formatting, static checks and the generated API documents were checked during the step. The worker sandbox did not complete its HTTP probe. Ralph runs the full unchanged gate on the final candidate.
+
 ## Resume notes
 
 - The existing emergency waiting-period waiver is for TRID. Do not use it for a Regulation B copy waiver. The engine now waives all DL-14 waits on any appraisal waiver event. Remove that shortcut. Evaluate the applicant's waiver and copy evidence against the proposed consummation date and again if the date changes.
