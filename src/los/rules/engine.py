@@ -21,7 +21,7 @@ from los.rules.sources import DatabaseSource
 from los.runtime import Runtime, on_startup
 from los.spec import implements
 from los.types import UNKNOWN
-from los.workflow.events import record_event
+from los.workflow.events import Event, on_event, record_event
 from los.workflow.tasks import RESOLVE_KIND as TASK_KIND
 from los.workflow.tasks import close_tasks, open_task
 
@@ -153,6 +153,12 @@ def _describe_missing(rt: Runtime, path: str) -> str:
 def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, result: Result) -> None:
     ref = f"{rule_id}:{subject_id}"
     if result.outcome == INDETERMINATE:
+        if rule_id == "AR-18":
+            from los.deadlines.score_closure import score_task_ended
+
+            if score_task_ended(rt, application_id, subject_id):
+                close_tasks(rt, application_id, TASK_KIND, ref, reason="The request no longer needs a pricing notice.")
+                return
         missing = "; ".join(_describe_missing(rt, path) for path in result.missing_facts) or "unknown"
         subject = _describe(rt, RULES[rule_id].subject, subject_id)
         open_task(
@@ -165,6 +171,37 @@ def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, 
         )
     else:
         close_tasks(rt, application_id, TASK_KIND, ref, reason=f"{rule_id} has the outcome {result.outcome}.")
+
+
+@on_event("EV-11")
+@on_event("EV-12")
+@on_event("committee_decision_made")
+def _sync_score_tasks_after_action(rt: Runtime, event: Event) -> None:
+    """A send, withdrawal or reversal can change the work even when AR-18 did not change."""
+    from los.deadlines.ended_duties import lifecycle
+    from los.deadlines.score_closure import score_task_ended
+
+    application_id = event.application_id
+    state = lifecycle(rt, application_id)
+    reversal = state.epoch is not None and state.epoch.event_id == event.event_id
+    if not reversal and state.terminal not in ("denied", "withdrawn"):
+        return
+    for request_id in subjects(rt, application_id, "credit_request"):
+        if score_task_ended(rt, application_id, request_id, state):
+            close_tasks(
+                rt,
+                application_id,
+                TASK_KIND,
+                f"AR-18:{request_id}",
+                reason="The request no longer needs a pricing notice.",
+            )
+        elif reversal:
+            current = determinations.current(rt.conn, "AR-18", request_id)
+            outcome = determinations.effective_outcome(rt.conn, "AR-18", request_id)
+            if current is not None and outcome == INDETERMINATE:
+                _sync_task(
+                    rt, application_id, "AR-18", request_id, Result(INDETERMINATE, missing_facts=current.missing_facts)
+                )
 
 
 @implements("AR-16", "164")

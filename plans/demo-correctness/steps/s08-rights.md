@@ -51,6 +51,11 @@ On a covered consumer file with no EIR duty, a missed FCA written decision notic
 
 Run the gate. Record the command, date and result in `evidence`. If work stops, record the next action below.
 
+- 2026-12-09: The same ordered lifecycle controls closing-only rows and their gate conditions. It distinguishes denial, express withdrawal and committee reversal even before the application state transition is stored. Completed and missed history stays on file. The next step extends `deadlines/ended_duties.py`, not a second terminal-state policy.
+- A denial alone does not complete DL-30. The scoped written N-01 must contain the applicable FCRA adverse-action disclosure and prove delivery to that consumer. A review reversal reopens a fresh occurrence only for an affected request. A task stays open when another consumer of the request still needs a determination.
+- Subpart D scope is independent of EIR. The [scope issue](../../../docs/spec/issues/s08-part617-authority.md) records the evidence required of the demonstration. A valid written notice proves delivery to each primary applicant. Only actual receipt starts that applicant's review window. Applicant windows do not make a lender breach. The sources are [§ 617.7000](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-617/subpart-A/section-617.7000) and [§ 617.7300](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-617/subpart-D/section-617.7300), checked in the eCFR edition up to 2026-12-07.
+- The native 980-test selected run and all 30 system cases passed. Separate projection tests used actual stored notice and receipt evidence and proved the missed written notice mark on a covered consumer file without an EIR duty. The driver records the full gate separately.
+
 ## Resume notes
 
 (none)

@@ -16,6 +16,7 @@ class Lifecycle:
     terminal: str | None = None
     terminal_event: Event | None = None
     epoch: Event | None = None
+    reversals: tuple[tuple[Event, Event], ...] = ()
 
 
 def lifecycle(rt: Runtime, application_id: str) -> Lifecycle:
@@ -23,7 +24,11 @@ def lifecycle(rt: Runtime, application_id: str) -> Lifecycle:
     terminal = None
     terminal_event = None
     epoch = None
-    for event in events_of(rt, application_id):
+    reversals: list[tuple[Event, Event]] = []
+    relevant = [
+        event for kind in ("EV-10", "EV-12", "committee_decision_made") for event in events_of(rt, application_id, kind)
+    ]
+    for event in sorted(relevant, key=lambda item: (item.occurred_at, item.event_id)):
         if event.event_type == "EV-10" and event.payload.get("decision") == "deny" and terminal != "withdrawn":
             terminal, terminal_event = "denied", event
         elif event.event_type == "EV-12":
@@ -33,8 +38,10 @@ def lifecycle(rt: Runtime, application_id: str) -> Lifecycle:
             and event.payload.get("upheld") is False
             and terminal == "denied"
         ):
+            assert terminal_event is not None
+            reversals.append((event, terminal_event))
             terminal, terminal_event, epoch = None, None, event
-    return Lifecycle(terminal, terminal_event, epoch)
+    return Lifecycle(terminal, terminal_event, epoch, tuple(reversals))
 
 
 def closing_duty_ended(rt: Runtime, application_id: str, rule_id: str, *, state: Lifecycle | None = None) -> bool:

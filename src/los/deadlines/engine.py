@@ -275,12 +275,45 @@ def _score_rows(rt: Runtime, application_id: str) -> dict[tuple[int, str], Deadl
     return {(r["trigger_event_id"], r["deadline_rule_id"]): _row_of(r) for r in rows}
 
 
+def _fca_decision_applies(rt: Runtime, application_id: str, trigger: Event | None = None) -> bool:
+    from los.rules.fca_rights_scope import decision_scope
+
+    requests = trigger.payload.get("affected_request_ids") if trigger is not None else None
+    if not isinstance(requests, list) or not requests:
+        requests = [
+            row["id"]
+            for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,))
+        ]
+    return not requests or any(decision_scope(rt, application_id, request).state != "excluded" for request in requests)
+
+
+def _receipt_communication(rt: Runtime, application_id: str, event: Event) -> sqlite3.Row | None:
+    identifier = event.payload.get("communication_id")
+    if not isinstance(identifier, str):
+        return None
+    return rt.conn.execute(
+        "SELECT recipient_party_id, is_copy FROM communication WHERE application_id = ?"
+        " AND communication_id = ? AND template_id = 'N-01'",
+        (application_id, identifier),
+    ).fetchone()
+
+
 def score_condition(rt: Runtime, application_id: str, rule_id: str) -> tuple[str, str]:
     """Read the same current DL-30 duties as the deadline projection."""
+    from los.deadlines.score_closure import score_task_ended
     from los.deadlines.score_duties import current_assessment
 
+    state = lifecycle(rt, application_id)
+    if state.terminal == "withdrawn":
+        return "not_applicable", "the applicant withdrew and no grant proceeds"
     unresolved, kinds, active = current_assessment(rt, application_id)
     if unresolved:
+        if state.terminal == "denied":
+            requests = rt.conn.execute(
+                "SELECT id FROM credit_request WHERE application_id = ?", (application_id,)
+            ).fetchall()
+            if requests and all(score_task_ended(rt, application_id, row["id"], state) for row in requests):
+                return "not_applicable", "the required FCRA adverse action notice is on file for each consumer"
         return "not_determined", "AR-18 or the consumers for the notice are not determined"
     if not kinds or (rule_id == "DL-30 score" and "N-13" not in kinds):
         return "not_applicable", "AR-18 does not require this notice"
@@ -296,7 +329,8 @@ def score_condition(rt: Runtime, application_id: str, rule_id: str) -> tuple[str
     return "open", "one or more current AR-18 duties do not have a matching timely send"
 
 
-def _sync_score_duties(rt: Runtime, application_id: str, rules: list[DeadlineRule], now: str) -> None:
+def _sync_score_duties(rt: Runtime, application_id: str, rules: list[DeadlineRule], now: str, state: Lifecycle) -> None:
+    from los.deadlines.score_closure import score_end_evidence
     from los.deadlines.score_delivery import matching_stop
     from los.deadlines.score_duties import active_duties, registered_duties
 
@@ -306,7 +340,6 @@ def _sync_score_duties(rt: Runtime, application_id: str, rules: list[DeadlineRul
     known_ids = {d.trigger.event_id for d in registered}
     legacy = [row for (event_id, _rule_id), row in stored.items() if event_id not in known_ids]
     closed = _consummation(rt, application_id)
-    withdrawals = events_of(rt, application_id, "EV-12") if active else []
     names = {r.spec_id: r.title for r in rules}
     reused: set[int] = set()
     for event_id, duty in active.items():
@@ -314,19 +347,25 @@ def _sync_score_duties(rt: Runtime, application_id: str, rules: list[DeadlineRul
         if rule_id not in names:
             continue
         stop = matching_stop(rt, application_id, duty, registered)
-        withdrawn = any(
-            event_order(w) > event_order(duty.trigger) and (stop is None or event_order(w) < event_order(stop))
-            for w in withdrawals
-        )
-        status = "not_applicable" if withdrawn else "met" if stop else "missed" if closed else "open"
-        stop_id = stop.event_id if stop and not withdrawn else None
+        if stop and state.terminal_event and event_order(stop) >= event_order(state.terminal_event):
+            stop = None  # A send after denial or withdrawal is not evidence of a grant.
+        ended = score_end_evidence(rt, application_id, duty.request_id, duty.party_id, state) if not stop else None
+        status = "met" if stop else "not_applicable" if ended else "missed" if closed else "open"
+        stop_id = stop.event_id if stop else None
         note = f"{names[rule_id]}. Consumer {duty.party_id}. See the trigger event for the duty occurrence."
+        if ended:
+            proof = "withdrawal" if state.terminal == "withdrawn" else "FCRA adverse action notice"
+            note += f" The duty ended with the {proof} recorded as event {ended.event_id}."
         existing = stored.get((event_id, rule_id))
         if existing is not None:
-            if existing.status != "missed" and (existing.status != status or existing.satisfied_by_event_id != stop_id):
+            if existing.status != "missed" and (existing.status, existing.satisfied_by_event_id, existing.note) != (
+                status,
+                stop_id,
+                note,
+            ):
                 rt.conn.execute(
-                    "UPDATE deadline SET status = ?, satisfied_by_event_id = ? WHERE deadline_id = ?",
-                    (status, stop_id, existing.deadline_id),
+                    "UPDATE deadline SET status = ?, satisfied_by_event_id = ?, note = ? WHERE deadline_id = ?",
+                    (status, stop_id, note, existing.deadline_id),
                 )
             continue
         reusable = [row for row in legacy if row.deadline_rule_id == rule_id]
@@ -387,6 +426,13 @@ def sync(rt: Runtime, application_id: str) -> None:
             if rule.spec_id in SCORE_RULES.values():
                 continue
             triggers = events_of(rt, application_id, rule.trigger)
+            if rule.spec_id == "DL-19":
+                # Original sends also record a named receipt. Only copies add a distinct clock here.
+                triggers.extend(
+                    event
+                    for event in events_of(rt, application_id, "notice_received:N-01")
+                    if (comm := _receipt_communication(rt, application_id, event)) is not None and comm["is_copy"]
+                )
             if rule.trigger != STATE_TRIGGER:
                 for trigger in triggers:
                     _sync_one(rt, application_id, rule, trigger, now, file_lifecycle=file_lifecycle)
@@ -396,7 +442,7 @@ def sync(rt: Runtime, application_id: str) -> None:
                 by_subject.setdefault(_subject_of(application_id, trigger), []).append(trigger)
             for found in by_subject.values():
                 _sync_one(rt, application_id, rule, found[-1], now, first=found[0], file_lifecycle=file_lifecycle)
-        _sync_score_duties(rt, application_id, rules, now)
+        _sync_score_duties(rt, application_id, rules, now, file_lifecycle)
 
 
 def _subject_of(application_id: str, trigger: Event) -> str:
@@ -491,13 +537,33 @@ def _last_copy(rt: Runtime, application_id: str, *, receipt: bool = False) -> Ev
 
 def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Event | None:
     # These ends are facts about the whole file. The order against the trigger does not matter.
+    if rule.spec_id == "DL-18":
+        from los.deadlines.fca_notice_evidence import decision_notice_recipients, written_notice_sends
+
+        decision_id = trigger.payload.get("decision_id")
+        if not isinstance(decision_id, str):
+            return None
+        required = decision_notice_recipients(rt, application_id, trigger)
+        sends = written_notice_sends(rt, application_id, decision_id)
+        return (
+            max((sends[party] for party in required), key=event_order)
+            if required and set(required) <= sends.keys()
+            else None
+        )
     whole_file = rule.method == NOT_BEFORE or rule.spec_id in (*ALL_COPIES_RULES, WAIVER_OF_TIMING)
     for event in stop_events(rt, application_id, rule):
         if whole_file:
             return event
         if rule.spec_id == "DL-19":
             receipt = parse_day(trigger.payload.get("received_at"))
-            if receipt is not None and event_day(event) >= receipt:
+            communication_id = trigger.payload.get("communication_id")
+            if (
+                receipt is not None
+                and communication_id is not None
+                and event.payload.get("communication_id") == communication_id
+                and event_day(event) >= receipt
+                and event.event_id > trigger.event_id
+            ):
                 return event
             continue
         if rule.spec_id in ("DL-14", "DL-16") and (
@@ -527,6 +593,8 @@ def _sync_one(
 ) -> None:
     """Bring one row up to date. `first` is the oldest trigger event of a state rule (see `sync`)."""
     holds = applies(rt, application_id, rule)
+    if rule.spec_id in ("DL-18", "DL-19"):
+        holds = holds and _fca_decision_applies(rt, application_id, trigger if rule.spec_id == "DL-18" else None)
     state_rule = rule.trigger == STATE_TRIGGER
     column, value = (
         ("subject_id", _subject_of(application_id, trigger)) if state_rule else ("trigger_event_id", trigger.event_id)
@@ -612,6 +680,9 @@ def _sync_one(
     if result is None:
         return
     status = "not_applicable" if withdrawn else "missed" if missed else "met" if satisfied else "open"
+    subject_id = _subject_of(application_id, trigger)
+    if rule.spec_id == "DL-19" and (receipt_party := _receipt_communication(rt, application_id, trigger)) is not None:
+        subject_id = receipt_party["recipient_party_id"]
     rt.conn.execute(
         "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
         " satisfied_by_event_id, class, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -619,7 +690,7 @@ def _sync_one(
             application_id,
             rule.spec_id,
             trigger.event_id,
-            _subject_of(application_id, trigger),
+            subject_id,
             result.due_at.isoformat() if result.due_at else None,
             status,
             satisfied,
