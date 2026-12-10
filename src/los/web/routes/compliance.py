@@ -9,7 +9,6 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.deadlines import flood_duties
 from los.web.deps import UserDep, date_time, error_context, money, operate, rate, redirect, render, yes_no
 from los.web.routes.applications import _known_names, plain, words
 
@@ -18,6 +17,10 @@ router = APIRouter()
 # An event type that has no name in a data file and whose code holds a word that the glossary does not permit.
 EVENT_WORDS = {"state_changed": "Status changed"}
 SYSTEM_USER = "system"
+EVENT_SYSTEM_ACTORS = {
+    "flood_duty_opened": "flood-duty-registry",
+    "flood_duties_assessed": "flood-duty-registry",
+}
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -378,9 +381,7 @@ def _event(event: dict) -> dict:
     spec_id = kind if kind.startswith("EV-") else notice_id if notice_id.startswith("N-") else ""
     text = "" if kind.startswith("EV-") else EVENT_WORDS.get(kind) or plain(words(kind))
     actor = event["recorded_by"]
-    by_system = actor == SYSTEM_USER or (
-        kind in (flood_duties.OPENED, flood_duties.ASSESSED) and actor == flood_duties.REGISTRY_ACTOR
-    )
+    by_system = actor == SYSTEM_USER or actor == EVENT_SYSTEM_ACTORS.get(kind)
     return {**event, "spec_id": spec_id, "text": text, "by_system": by_system}
 
 
