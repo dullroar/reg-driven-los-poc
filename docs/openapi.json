@@ -1839,6 +1839,151 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/applications/{application_id}/deadlines/{deadline_id}/valuation-completion": {
+      "post": {
+        "description": "Record the copies that completed a valuation duty.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord the already documented copies for one legal duty, not a new delivery.\n\nThe list must cover all required versions and eligible recipients and may not include unrelated events.\nElectronic delivery also requires documented consent. Result: `ok`, `event_id` and `completed_on`.\n404 for a missing or out-of-file duty; 422 when the named records do not prove completion.",
+        "operationId": "valuations.record_completion",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The value of `deadline_id` in the path.",
+            "in": "path",
+            "name": "deadline_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "copy_event_ids": [],
+                "electronic_consent_evidence": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "copy_event_ids": {
+                    "description": "A JSON list. The description of the operation says more.",
+                    "items": {},
+                    "type": "array"
+                  },
+                  "electronic_consent_evidence": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "copy_event_ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record the copies that completed a valuation duty",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/decision": {
       "get": {
         "description": "The decision on file with its reasons, its approver and the state of the notice of action.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"status\", \"decision_id\", \"decision\", \"decided_at\", \"decided_by\" (a list),\n\"authority_basis\", \"risk_rating\", \"standards\", \"exceptions\", \"reasons\" (a ranked list of `{\"rank\", \"code\"}`),\n\"counteroffer_terms\", \"counteroffer_expires_at\", \"reasons_reviewed_by\" (a list), \"credit_reports_used\" (a list\nof `{\"credit_report_id\", \"credit_score_ids\"}`), \"decision_basis\", \"credit_narrative\", \"notice\",\n\"monitoring_information\"}`. A value that is not on\nfile is null. `notice` is `{\"sent\", \"communication_ids\", \"sent_at\", \"received_at\", \"receipt_basis\"}` for the\noriginal of N-01. `monitoring_information` is the one line `held apart from the credit file`. 404 for an\nunknown application or an application with no decision.",
@@ -4649,6 +4794,84 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/review/completion-options": {
+      "get": {
+        "description": "List the notices, evaluator lists and deadlines for review completion.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist, Examiner.\n\nResult: `notices`, `lists` and `deadlines` offer source IDs and dates for completion acts.\n\nNotices identify the actual recipient, lists identify the sent names, and deadlines identify the exact\napplicant and trigger. 404 for an unknown application.",
+        "operationId": "reviews.completion_options",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List the notices, evaluator lists and deadlines for review completion",
+        "tags": [
+          "reviews"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/review/decision": {
       "post": {
         "description": "Record the committee decision and send the notice of it.\n\nRoles: Approver.\n\nResult: `{\"ok\": true, \"application_id\", \"status\", \"upheld\", \"communication_ids\"}`. Upheld: the status is\n`denied`; reversed: the status is `underwriting`. `reasons` is a list of codes of `DenialReason`. 404 for an\nunknown application. 409 `workflow` when the application is not `under_review`. 422 `invalid_fact` for an\nupheld denial with no reason or a code that is not known.",
@@ -4882,6 +5105,161 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/review/evaluation/contract-entered": {
+      "post": {
+        "description": "Record the applicant's written evaluation contract.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord a written contract for an evaluator on the received list, with standards attested.\n\nResult: `{\"ok\": true, \"event_id\": int}`. 404 for an unknown application; 422 for invalid scope,\nevaluator, chronology or evidence.",
+        "operationId": "reviews.evaluation_contract_entered",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contract_reference": "Example text",
+                "deadline_id": 12,
+                "entered_on": "2027-03-01",
+                "evaluator": "Example text",
+                "lender_standards_attested": true
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "contract_reference": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "deadline_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "entered_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "evaluator": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "lender_standards_attested": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "deadline_id",
+                  "evaluator",
+                  "entered_on",
+                  "contract_reference",
+                  "lender_standards_attested"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record the applicant's written evaluation contract",
+        "tags": [
+          "reviews"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/review/evaluation/engaged": {
       "post": {
         "description": "Record that the applicant engaged an evaluator from the list.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"application_id\", \"status\", \"evaluator\"}`. 404 for an unknown application. 409\n`workflow` when no list was sent. 422 `invalid_fact` for a name that is not on the list.",
@@ -5001,6 +5379,155 @@
           }
         ],
         "summary": "Record that the applicant engaged an evaluator from the list",
+        "tags": [
+          "reviews"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/review/evaluation/list-received": {
+      "post": {
+        "description": "Record an applicant's receipt of the evaluator list.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord receipt linked to the sent list and applicant. Result: `{\"ok\": true, \"event_id\": int}`.\n\n404 for an unknown application; 422 for invalid scope, chronology or evidence.",
+        "operationId": "reviews.evaluator_list_received",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "evidence_reference": "Example text",
+                "list_event_id": 12,
+                "party_id": "example-id",
+                "received_on": "2027-03-01"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "evidence_reference": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "list_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "received_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "list_event_id",
+                  "party_id",
+                  "received_on",
+                  "evidence_reference"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record an applicant's receipt of the evaluator list",
         "tags": [
           "reviews"
         ],
@@ -5136,6 +5663,298 @@
           }
         ],
         "summary": "Record that the list of three evaluators went to the applicant",
+        "tags": [
+          "reviews"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/review/reasons-delivered": {
+      "post": {
+        "description": "Record delivery of specific reasons for an applicant's request.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord delivery against the exact DL-11 row. Result: `{\"ok\": true, \"event_id\": int}`.\n\n404 for an unknown application; 422 for invalid scope, chronology or evidence.",
+        "operationId": "reviews.reasons_delivered",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "deadline_id": 12,
+                "delivered_on": "2027-03-01",
+                "evidence_reference": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "deadline_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "delivered_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "evidence_reference": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "deadline_id",
+                  "delivered_on",
+                  "evidence_reference"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record delivery of specific reasons for an applicant's request",
+        "tags": [
+          "reviews"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/review/reasons-requested": {
+      "post": {
+        "description": "Record an applicant's request for specific reasons.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord the applicant, exact notice and request evidence. Result: `{\"ok\": true, \"event_id\": int}`.\n\n404 for an unknown application; 422 when the notice, applicant, date or evidence does not qualify.",
+        "operationId": "reviews.reasons_requested",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "evidence_reference": "Example text",
+                "notice_event_id": 12,
+                "party_id": "example-id",
+                "requested_on": "2027-03-01"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "evidence_reference": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "notice_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "requested_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "notice_event_id",
+                  "party_id",
+                  "requested_on",
+                  "evidence_reference"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record an applicant's request for specific reasons",
         "tags": [
           "reviews"
         ],
@@ -5394,6 +6213,676 @@
         ],
         "x-los-public": false,
         "x-los-roles": []
+      }
+    },
+    "/api/v1/applications/{application_id}/trid/corrected-disclosure": {
+      "post": {
+        "description": "Record delivery of an external corrected Closing Disclosure.\n\nRoles: Loan Officer, Compliance Specialist.\n\nResult: `{ok, communication_id}` for an already-delivered external correction.",
+        "operationId": "trid.record_corrected_disclosure",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "change_kind": "Example text",
+                "change_value": "Example text",
+                "credit_request_id": "example-id",
+                "delivered_at": "2027-03-01T09:30:00-06:00",
+                "evidence_document_id": "example-id",
+                "information_event_id": 12,
+                "method": "Example text",
+                "recipient_party_id": "example-id",
+                "version_reference": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "change_kind": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "change_value": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "credit_request_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "delivered_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "evidence_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "information_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "method": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "recipient_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "version_reference": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "credit_request_id",
+                  "recipient_party_id",
+                  "method",
+                  "delivered_at",
+                  "evidence_document_id",
+                  "version_reference",
+                  "change_kind",
+                  "change_value"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record delivery of an external corrected Closing Disclosure",
+        "tags": [
+          "trid"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/trid/post-consummation-correction": {
+      "post": {
+        "description": "Record a corrected disclosure after settlement.\n\nRoles: Loan Officer, Compliance Specialist.\n\nResult: `{ok, event_id}` for a scoped corrected disclosure.",
+        "operationId": "trid.post_consummation_correction",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "corrected_cd_communication_id": "example-id",
+                "correction_evidence_document_id": "example-id",
+                "credit_request_id": "example-id",
+                "information_event_id": 12
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "corrected_cd_communication_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "correction_evidence_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "credit_request_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "information_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "credit_request_id",
+                  "information_event_id",
+                  "corrected_cd_communication_id",
+                  "correction_evidence_document_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record a corrected disclosure after settlement",
+        "tags": [
+          "trid"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/trid/post-consummation-info": {
+      "post": {
+        "description": "Record information about a settlement change.\n\nRoles: Loan Officer, Compliance Specialist.\n\nResult: `{ok, information_event_id}` for information about a settlement event.",
+        "operationId": "trid.post_consummation_info",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount_change": "Example text",
+                "amount_change_evidence_document_id": "example-id",
+                "consumer_amount_changed": true,
+                "consummation_event_id": 12,
+                "credit_request_id": "example-id",
+                "description": "Example text",
+                "information_received_at": "2027-03-01T09:30:00-06:00",
+                "per_diem_interest_only": true,
+                "settlement_event_on": "2027-03-01"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount_change": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "amount_change_evidence_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "consumer_amount_changed": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "consummation_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "credit_request_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "description": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "information_received_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "per_diem_interest_only": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "settlement_event_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "credit_request_id",
+                  "consummation_event_id",
+                  "settlement_event_on",
+                  "information_received_at",
+                  "amount_change_evidence_document_id",
+                  "description",
+                  "amount_change",
+                  "consumer_amount_changed",
+                  "per_diem_interest_only"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record information about a settlement change",
+        "tags": [
+          "trid"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/trid/tolerance-cure": {
+      "post": {
+        "description": "Record a tolerance refund and corrected disclosure.\n\nRoles: Loan Officer, Compliance Specialist.\n\nResult: `{ok, event_id}` for a recorded refund and corrected disclosure.",
+        "operationId": "trid.tolerance_cure",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "consummation_event_id": 12,
+                "corrected_cd_communication_id": "example-id",
+                "credit_request_id": "example-id",
+                "excess_evidence_document_id": "example-id",
+                "refund_amount": "1250.50",
+                "refund_evidence_document_id": "example-id",
+                "refund_occurred_at": "2027-03-01T09:30:00-06:00"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "consummation_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "corrected_cd_communication_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "credit_request_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "excess_evidence_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "refund_amount": {
+                    "description": "Money, as text. Never a number.",
+                    "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+                    "type": "string"
+                  },
+                  "refund_evidence_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "refund_occurred_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "credit_request_id",
+                  "consummation_event_id",
+                  "excess_evidence_document_id",
+                  "refund_amount",
+                  "refund_occurred_at",
+                  "refund_evidence_document_id",
+                  "corrected_cd_communication_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record a tolerance refund and corrected disclosure",
+        "tags": [
+          "trid"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
       }
     },
     "/api/v1/applications/{application_id}/underwriting": {
@@ -12193,6 +13682,360 @@
         ]
       }
     },
+    "/api/v1/reports/hmda/{quarter}/recorded-rows": {
+      "post": {
+        "description": "Record evidence of a stored register row.\n\nRoles: Compliance Specialist.\n\nRetain the stored row and its lineage as evidence for the exact final action occurrence.",
+        "operationId": "hmda.record_row_evidence",
+        "parameters": [
+          {
+            "description": "The quarter, for example `2027Q1`.",
+            "in": "path",
+            "name": "quarter",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "credit_request_id": "example-id"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "credit_request_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "credit_request_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record evidence of a stored register row",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/reports/hmda/{year}/external-submission": {
+      "get": {
+        "description": "Read recorded evidence of an external annual submission.\n\nRoles: Compliance Specialist, Examiner.\n\nReturn existing institution-year evidence; no register monitoring information is exposed.",
+        "operationId": "hmda.external_submission",
+        "parameters": [
+          {
+            "description": "The calendar year, for example `2027`.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read recorded evidence of an external annual submission",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance",
+          "examiner"
+        ]
+      },
+      "post": {
+        "description": "Record an externally submitted annual register.\n\nRoles: Compliance Specialist.\n\nRecord evidence of an existing external submission; this operation sends no filing.",
+        "operationId": "hmda.record_external_submission",
+        "parameters": [
+          {
+            "description": "The calendar year, for example `2027`.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "acknowledgment": "Example text",
+                "certifier": "Example text",
+                "issuing_agency": "Example text",
+                "submitted_at": "Example text",
+                "supporting_document": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "acknowledgment": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "certifier": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "issuing_agency": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "submitted_at": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "supporting_document": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "submitted_at",
+                  "issuing_agency",
+                  "acknowledgment",
+                  "certifier",
+                  "supporting_document"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record an externally submitted annual register",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/reports/overrides-and-exceptions": {
       "get": {
         "description": "List each override of a determination and each underwriting exception.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nQuery: `period_start` and `period_end`. Result: `{\"items\": [{\"kind\", \"date\", \"subject\", \"details\"}]}`, oldest\nfirst. `kind` is `determination_override` or `decision_exception`.",
@@ -13421,6 +15264,9 @@
     },
     {
       "name": "tasks"
+    },
+    {
+      "name": "trid"
     },
     {
       "name": "underwriting"

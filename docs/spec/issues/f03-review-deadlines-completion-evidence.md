@@ -2,7 +2,7 @@
 id: f03-review-deadlines-completion-evidence
 spec_ids: [DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31, DL-32]
 kind: gap
-status: deferred
+status: applied
 ---
 ## Resolution
 
@@ -14,6 +14,10 @@ Update (plan `role-pilot`, step `b03-deadlines-final-status`):
 - DL-14b: the row ends when the copy of each completed valuation went out (`appraisal_copy_delivered`).
 - DL-16: the copy row already ends with the delivery of the copy of that valuation. The row "DL-16 not closed" now ends in the same way as DL-14b.
 - DL-07a, DL-07b, DL-11, DL-31 and DL-32: no change. The product records no event that proves the act. See `b03-deadlines-final-status.md`.
+
+Update (`demo-correctness`, `a12-completion-events`): the new acts record an exact legal duty and its trigger, not an application-wide assertion. DL-07a records both the excess refund and the corrected disclosure, with the later act determining completion. DL-07b preserves the settlement date, sufficient information receipt and delivery separately. DL-11 ties the delivered reasons to the applicant's request and notice. DL-14b and DL-16 bind completed valuation copies to the required versions and verify delivery dates and recipients. DL-31 retains the exact stored register row and lineage for the recorded final action. DL-32 records separately evidenced external annual submission for the institution and filing year. Building, downloading, and locking do not establish filing. On-time evidence meets its occurrence, and a late act retains the original due date and missed status.
+
+These are evidence-recording acts. They do not independently verify outside document contents, transmit a filing, or replace the product's separately reviewed applicability rules or reporting action-date model. The current consummation event does not attribute its evidence to individual loans in a multi-request file. The matching TRID acts leave those ambiguous cases unresolved rather than applying one request's correction to the whole file. Reprojection retires earlier clocks based solely on a list send or a credit decision without deleting their dates or source events.
 
 ## What the specification says
 

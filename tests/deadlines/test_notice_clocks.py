@@ -9,8 +9,10 @@ import pytest
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import deadlines_of, earliest_consummation_date, mark_missed
 from los.deadlines.notice_clocks import review_request_is_timely, warnings
+from los.runtime import discover
 from los.services.facts import create_row
 from los.workflow.events import events_of, record_event
+from los.workflow.states import transition
 from tests.review_evidence import notice_received
 
 APP = "APP1"
@@ -30,6 +32,7 @@ def determine(rt, rule_id, outcome, details=None):
 
 @pytest.fixture
 def app_rt(rt):
+    discover()
     rt.conn.execute(
         "INSERT INTO application (id, created_at, created_by) VALUES (?, ?, 'u1')", (APP, rt.clock.now().isoformat())
     )
@@ -364,19 +367,66 @@ def test_dl22_list_of_evaluators(app_rt):
 @pytest.mark.spec("DL-23")
 def test_dl23_applicant_engages_evaluator(app_rt):
     record(app_rt, "evaluator_list_provided", at(2027, 3, 1))
-    assert rows(app_rt, "DL-23")[0].due_at == date(2027, 3, 31)
+    assert rows(app_rt, "DL-23") == []
+    record(app_rt, "evaluator_list_received", at(2027, 3, 3))
+    assert rows(app_rt, "DL-23")[0].due_at == date(2027, 4, 2)
+    record(app_rt, "evaluator_engaged", at(2027, 3, 4))
+    assert rows(app_rt, "DL-23")[0].status == "open"
+
+
+@pytest.mark.spec("DL-23", "DL-31")
+def test_completion_replaces_legacy_trigger_rows_without_changing_their_evidence(app_rt):
+    sent = record(app_rt, "evaluator_list_provided", at(2027, 3, 1))
+    approval = record(app_rt, "EV-10", at(2027, 3, 1), decision="approve")
+    for rule_id, trigger in [("DL-23", sent), ("DL-31", approval)]:
+        app_rt.conn.execute(
+            "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
+            " note, created_at) VALUES (?, ?, ?, ?, '2027-03-31', 'open', 'Earlier note.', ?)",
+            (APP, rule_id, trigger.event_id, APP, app_rt.clock.now().isoformat()),
+        )
+    mark_missed(app_rt, date(2027, 4, 1))
+    for rule_id, trigger in [("DL-23", sent), ("DL-31", approval)]:
+        (historical,) = rows(app_rt, rule_id)
+        assert (historical.trigger_event_id, historical.due_at) == (trigger.event_id, date(2027, 3, 31))
+        assert historical.status == "not_applicable" and historical.note == "Earlier note. Earlier trigger replaced."
 
 
 @pytest.mark.spec("DL-31")
 def test_dl31_register_row_after_the_quarter(app_rt):
-    record(app_rt, "EV-10", at(2027, 2, 10))
+    record(app_rt, "EV-10", at(2027, 1, 10), decision="approve")
+    assert rows(app_rt, "DL-31") == []
+    record(app_rt, "hmda_final_action_recorded", at(2027, 2, 10), credit_request_id="R1", final_action_on="2027-02-10")
     assert rows(app_rt, "DL-31")[0].due_at == date(2027, 4, 30)
 
 
 @pytest.mark.spec("DL-31")
 def test_dl31_december_action(app_rt):
-    record(app_rt, "EV-10", at(2027, 12, 15))
+    record(app_rt, "hmda_final_action_recorded", at(2027, 12, 15), credit_request_id="R1", final_action_on="2027-12-15")
     assert rows(app_rt, "DL-31")[0].due_at == date(2028, 1, 30)
+
+
+@pytest.mark.spec("DL-31")
+def test_register_completion_trigger_and_stop_remain_request_scoped(app_rt):
+    first, second = [create_row(app_rt, "credit_request", by="u1", parents={"application_id": APP}) for _ in range(2)]
+    ended = transition(app_rt, APP, "withdrawn", by="u1", occurred_at=at(2027, 3, 1))
+    duties = {item.subject_id: item for item in rows(app_rt, "DL-31")}
+    assert set(duties) == {first, second}
+    assert len({item.trigger_event_id for item in duties.values()}) == 2
+    assert all(item.due_at == date(2027, 4, 30) for item in duties.values())
+    assert all(
+        event.payload["final_action_event_id"] == ended.event_id
+        for event in events_of(app_rt, APP, "hmda_final_action_recorded")
+    )
+    record(
+        app_rt,
+        "register_row_recorded",
+        at(2027, 4, 15),
+        deadline_id=duties[first].deadline_id,
+        trigger_event_id=duties[first].trigger_event_id,
+        deadline_rule_id="DL-31",
+        subject_id=second,
+    )
+    assert all(item.status == "open" and item.satisfied_by_event_id is None for item in rows(app_rt, "DL-31"))
 
 
 @pytest.mark.spec("DL-32")

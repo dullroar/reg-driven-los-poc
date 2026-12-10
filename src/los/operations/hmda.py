@@ -11,7 +11,7 @@ from typing import Any
 
 from los import monitoring
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
-from los.reports import hmda
+from los.reports import hmda, hmda_completion
 from los.workflow.gates.g08 import lock_quarter, register_lock_gate
 
 
@@ -163,3 +163,53 @@ def hmda_lock(call: Call) -> dict:
         raise GateBlocked(result)
     lock_quarter(call.rt, quarter, by=call.user["user_id"])
     return {"ok": True, "quarter": quarter, "locked": True}
+
+
+@operation(
+    "hmda.record_row_evidence",
+    "POST",
+    "/reports/hmda/{quarter}/recorded-rows",
+    summary="Record evidence of a stored register row",
+    roles=("compliance",),
+    body={"credit_request_id": "Id"},
+)
+def record_row_evidence(call: Call) -> dict:
+    """Retain the stored row and its lineage as evidence for the exact final action occurrence."""
+    return hmda_completion.record_row(
+        call.rt, call.path["quarter"], call.body["credit_request_id"], by=call.user["user_id"]
+    )
+
+
+@operation(
+    "hmda.record_external_submission",
+    "POST",
+    "/reports/hmda/{year}/external-submission",
+    summary="Record an externally submitted annual register",
+    roles=("compliance",),
+    body={
+        "submitted_at": "Text",
+        "issuing_agency": "Text",
+        "acknowledgment": "Text",
+        "certifier": "Text",
+        "supporting_document": "Text",
+    },
+)
+def record_external_submission(call: Call) -> dict:
+    """Record evidence of an existing external submission; this operation sends no filing."""
+    return hmda_completion.record_submission(call.rt, call.path["year"], call.body, by=call.user["user_id"])
+
+
+@operation(
+    "hmda.external_submission",
+    "GET",
+    "/reports/hmda/{year}/external-submission",
+    summary="Read recorded evidence of an external annual submission",
+    roles=("compliance", "examiner"),
+)
+def external_submission(call: Call) -> dict:
+    """Return existing institution-year evidence; no register monitoring information is exposed."""
+    year = call.path["year"]
+    if len(year) != 4 or not year.isdigit():
+        raise BadRequest("Send a four-digit reporting year.")
+    row = call.rt.conn.execute("SELECT * FROM hmda_external_submission WHERE reporting_year=?", (int(year),)).fetchone()
+    return {"year": int(year), "submission": dict(row) if row else None}

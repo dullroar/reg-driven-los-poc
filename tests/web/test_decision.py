@@ -8,7 +8,7 @@ from los.db.connection import connect
 from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, determine, prepare, set_fact, set_status
 from tests.api.test_scorecard import ready_for_offer
 from tests.web.conftest import sign_in
-from tests.web.screen_text import visible_text
+from tests.web.screen_text import screen_problems, visible_text
 
 UW1, UW2, COMP, OFFICER, APPR1 = "u-uw1", "u-uw2", "u-comp", "u-officer", "u-appr1"
 PAGE = f"/applications/{APP}/decision"
@@ -224,3 +224,84 @@ def test_a_judgmental_decision_with_no_narrative_says_so(client, db_path):
     sign_in(client, UW1)
     assert client.post(PAGE, data=DENY).status_code == 303
     assert "No credit narrative is on record." in visible_text(client.get(PAGE).text)
+
+
+def test_review_completion_screen_records_specific_reasons_request(client, db_path):
+    from tests.api.test_a12_review_completion import clock_at, last_event
+
+    set_status(db_path, "underwriting")
+    prepare(db_path)
+    sign_in(client, UW1)
+    assert client.post(PAGE, data=DENY).status_code == 303
+    sign_in(client, UW2)
+    decision_id = client.get(PAGE).text.split('name="decision_id" value="')[1].split('"')[0]
+    assert client.post(f"{PAGE}/confirm-reasons", data={"decision_id": decision_id}).status_code == 303
+    sign_in(client, OFFICER)
+    assert client.post(f"{PAGE}/send-notice", data={"decision_id": decision_id, "method": "us_mail"}).status_code == 303
+    notice_id = last_event(db_path, "EV-11")
+    clock_at(db_path, "2027-03-02")
+    sign_in(client, OFFICER)
+    page = client.get(PAGE)
+    assert page.status_code == 200
+    assert "Record request for reasons" in page.text
+    assert screen_problems(page.text) == []
+    response = client.post(
+        f"/applications/{APP}/review/reasons-requested",
+        data={
+            "notice_event_id": str(notice_id),
+            "party_id": PARTY,
+            "requested_on": "2027-03-02",
+            "evidence_reference": "request-1",
+        },
+    )
+    assert response.status_code == 303, response.text
+    assert last_event(db_path, "statement_of_reasons_requested")
+    page = client.get(PAGE)
+    assert "Record delivery of reasons" in page.text
+    assert client.post(f"{PAGE}/notice-receipt", data={"received_on": "2027-03-02"}).status_code == 303
+    assert client.post(f"/applications/{APP}/review/request", data={"received_on": "2027-03-02"}).status_code == 303
+    page = client.get(PAGE)
+    assert "Record receipt of list" not in page.text and "Record written contract" not in page.text
+    assert client.post(f"/applications/{APP}/review/evaluation").status_code == 303
+    sent = client.post(f"/applications/{APP}/review/evaluation/list-sent", data={"evaluators": "A\nB\nC"})
+    assert sent.status_code == 303
+    list_id = last_event(db_path, "evaluator_list_provided")
+    page = client.get(PAGE)
+    assert "Record receipt of list" in page.text and "Record written contract" not in page.text
+    assert screen_problems(page.text) == []
+    received = client.post(
+        f"/applications/{APP}/review/list-received",
+        data={
+            "list_event_id": str(list_id),
+            "party_id": PARTY,
+            "received_on": "2027-03-02",
+            "evidence_reference": "receipt",
+        },
+    )
+    assert received.status_code == 303, received.text
+    page = client.get(PAGE)
+    assert "Record receipt of list" not in page.text and "Record written contract" in page.text
+    assert screen_problems(page.text) == []
+    # Browser middleware uses session authorization, so inspect the exact row directly.
+    conn = connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT deadline_id FROM deadline WHERE application_id = ? AND deadline_rule_id = 'DL-23'", (APP,)
+        ).fetchone()
+        deadline_id = row["deadline_id"]
+    finally:
+        conn.close()
+    contract = client.post(
+        f"/applications/{APP}/review/contract-entered",
+        data={
+            "deadline_id": str(deadline_id),
+            "evaluator": "B",
+            "entered_on": "2027-03-02",
+            "contract_reference": "written contract",
+            "lender_standards_attested": "yes",
+        },
+    )
+    assert contract.status_code == 303, contract.text
+    page = client.get(PAGE)
+    assert "Record written contract" not in page.text
+    assert screen_problems(page.text) == []

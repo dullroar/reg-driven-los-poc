@@ -26,6 +26,21 @@
   </tbody>
 </table>
 </div>
+{% if year.submission %}
+<p>External submission recorded: {{ year.submission.submitted_at | datetime }}, {{ year.submission.issuing_agency }}; acknowledgment {{ year.submission.acknowledgment }}; certifier {{ year.submission.certifier }}; supporting document {{ year.submission.supporting_document }}.</p>
+{% endif %}
+{% if can("hmda.record_external_submission") and not year.submission %}
+<details><summary>Record an external submission already made</summary>
+<p>This records evidence only. It does not send a filing.</p>
+<form method="post" action="/reports/hmda/{{ year.year }}/external-submission" class="stack">
+<label for="submitted_{{ year.year }}">Submission time, including offset</label><input id="submitted_{{ year.year }}" name="submitted_at" placeholder="2028-02-28T10:00:00-06:00" required>
+<label for="agency_{{ year.year }}">Receiving agency</label><input id="agency_{{ year.year }}" name="issuing_agency" required>
+<label for="ack_{{ year.year }}">Acknowledgment</label><input id="ack_{{ year.year }}" name="acknowledgment" required>
+<label for="certifier_{{ year.year }}">Authorized certifier</label><input id="certifier_{{ year.year }}" name="certifier" required>
+<label for="document_{{ year.year }}">Supporting document identifier</label><input id="document_{{ year.year }}" name="supporting_document" required>
+<button type="submit">Record external submission evidence</button>
+</form></details>
+{% endif %}
 <h3>Register data file for {{ year.year }}</h3>
 {% if year.made %}
 {% if year.guide %}

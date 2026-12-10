@@ -75,6 +75,10 @@ ACTS = (
     "reviews.request",
     "reviews.schedule_committee",
     "reviews.request_evaluation",
+    "reviews.reasons_requested",
+    "reviews.reasons_delivered",
+    "reviews.evaluator_list_received",
+    "reviews.evaluation_contract_entered",
     "reviews.committee_decision",
 )
 # Stored wording of an operation or a code set that uses a word that the glossary does not allow.
@@ -264,6 +268,7 @@ def _decision_page(
         narrative_source = decision
     reasons = [(code, _glossary(label)) for code, label in _codes(request, "DenialReason")]
     application = operate(request, "names.resolve", query={"refs": f"application:{application_id}"})
+    completion = operate(request, "reviews.completion_options", path={"application_id": application_id})
     return render(
         request,
         "decision/show.html",
@@ -298,6 +303,7 @@ def _decision_page(
         allowed_roles=_who(request),
         notice_blockers=notice_blockers,
         posted=posted or {},
+        completion=completion.data if completion.ok else {"notices": [], "lists": [], "deadlines": []},
         show_control=bool(error and error.get("code") == "control"),
         control_request=request.query_params.get("control_request", ""),
     )
@@ -588,3 +594,48 @@ async def review_decision(request: Request, application_id: str, _user: RoleDep)
     body = {"upheld": posted.get("upheld") == "yes", "reasons": reasons}
     outcome = operate(request, "reviews.committee_decision", path={"application_id": application_id}, body=body)
     return _done(request, application_id, outcome, "The committee decision was recorded.", posted)
+
+
+@router.post("/applications/{application_id}/review/{completion_act}")
+async def review_completion(request: Request, application_id: str, completion_act: str, _user: RoleDep):
+    posted = _posted(await request.form())
+    acts = {
+        "reasons-requested": (
+            "reviews.reasons_requested",
+            ("notice_event_id",),
+            ("party_id", "requested_on", "evidence_reference"),
+        ),
+        "reasons-delivered": ("reviews.reasons_delivered", ("deadline_id",), ("delivered_on", "evidence_reference")),
+        "list-received": (
+            "reviews.evaluator_list_received",
+            ("list_event_id",),
+            ("party_id", "received_on", "evidence_reference"),
+        ),
+        "contract-entered": (
+            "reviews.evaluation_contract_entered",
+            ("deadline_id",),
+            ("evaluator", "entered_on", "contract_reference"),
+        ),
+    }
+    if completion_act not in acts:
+        raise HTTPException(status_code=404)
+    _, numbers, fields = acts[completion_act]
+    body = {field: posted.get(field, "") for field in fields}
+    for field in numbers:
+        value = posted.get(field, "")
+        body[field] = int(value) if value.isascii() and value.isdigit() and len(value) < 19 else value
+    if completion_act == "contract-entered":
+        body["lender_standards_attested"] = posted.get("lender_standards_attested") == "yes"
+    if completion_act == "reasons-requested":
+        outcome = operate(request, "reviews.reasons_requested", path={"application_id": application_id}, body=body)
+    elif completion_act == "reasons-delivered":
+        outcome = operate(request, "reviews.reasons_delivered", path={"application_id": application_id}, body=body)
+    elif completion_act == "list-received":
+        outcome = operate(
+            request, "reviews.evaluator_list_received", path={"application_id": application_id}, body=body
+        )
+    else:
+        outcome = operate(
+            request, "reviews.evaluation_contract_entered", path={"application_id": application_id}, body=body
+        )
+    return _done(request, application_id, outcome, "The review evidence was recorded.", posted)

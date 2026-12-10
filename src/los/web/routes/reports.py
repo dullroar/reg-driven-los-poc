@@ -518,6 +518,9 @@ def _register_years(request: Request, user: dict) -> list[dict]:
                     "filing_review": made.data["filing_review"],
                     "validation": _hmda_validation(made.data["validation"]),
                 }
+        submission = operate(request, "hmda.external_submission", path={"year": year})
+        if submission.ok:
+            entry["submission"] = submission.data["submission"]
         found.append(entry)
     return found
 
@@ -806,3 +809,32 @@ async def lineage_page(request: Request, determination_id: str, _user: UserDep):
     data = _data(operate(request, "reports.lineage", path={"determination_id": determination_id}))
     known = records(request)["names"]
     return render(request, "reports/lineage.html", d=_lineage(request, data, known), determination_id=determination_id)
+
+
+@router.post("/reports/hmda/{quarter}/recorded-rows")
+async def hmda_recorded_row(request: Request, quarter: str, _user: UserDep):
+    posted = await request.form()
+    outcome = operate(
+        request,
+        "hmda.record_row_evidence",
+        path={"quarter": quarter},
+        body={"credit_request_id": posted.get("credit_request_id", "")},
+    )
+    if outcome.ok:
+        return redirect(f"/reports/hmda/{quarter}", flash="The stored row evidence was recorded.")
+    return _hmda_page(request, quarter, error=error_context(outcome), status_code=outcome.status)
+
+
+@router.post("/reports/hmda/{year}/external-submission")
+async def hmda_external_submission(request: Request, year: str, user: UserDep):
+    posted = await request.form()
+    fields = ("submitted_at", "issuing_agency", "acknowledgment", "certifier", "supporting_document")
+    outcome = operate(
+        request,
+        "hmda.record_external_submission",
+        path={"year": year},
+        body={name: posted.get(name, "") for name in fields},
+    )
+    if outcome.ok:
+        return redirect("/reports/hmda", flash="The external submission evidence was recorded.")
+    return _choose_page(request, user, error=error_context(outcome), status_code=outcome.status)

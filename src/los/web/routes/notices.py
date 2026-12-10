@@ -90,6 +90,7 @@ def _snapshot(value: Any, known: dict[str, str], label: str = "") -> list[tuple[
 def _list_page(request: Request, application_id: str, *, error=None, status_code: int = 200):
     data = _data(operate(request, "notices.applicable", path={"application_id": application_id}))
     overview = _data(operate(request, "applications.get", path={"application_id": application_id}))
+    deadlines = _data(operate(request, "deadlines.list", path={"application_id": application_id}))
     return render(
         request,
         "notices/list.html",
@@ -98,6 +99,9 @@ def _list_page(request: Request, application_id: str, *, error=None, status_code
         application_id=application_id,
         items=data["items"],
         parties=overview["parties"],
+        credit_requests=overview["credit_requests"],
+        trid_closings=[row for row in deadlines["legal"] if row["deadline_rule_id"] == "DL-07a"],
+        trid_info=[row for row in deadlines["legal"] if row["deadline_rule_id"] == "DL-07b"],
         methods=METHODS,
         method_names=dict(METHODS),
         sent=[{**item, "title": DISCLOSURES.get(item["notice_id"], item["title"])} for item in data["sent"]],
@@ -189,3 +193,27 @@ async def receipt(request: Request, communication_id: str, _user: UserDep):
     if outcome.status == 404:
         raise _fail(outcome)
     return _communication_page(request, communication_id, error=error_context(outcome), status_code=outcome.status)
+
+
+@router.post("/applications/{application_id}/trid-record/{action}")
+async def record_trid_completion(request: Request, application_id: str, action: str, _user: UserDep):
+    """Record evidence of an act that already happened."""
+    body = _posted(await request.form())
+    path = {"application_id": application_id}
+    if action == "corrected-disclosure":
+        if not body.get("information_event_id"):
+            body.pop("information_event_id", None)
+        outcome = operate(request, "trid.record_corrected_disclosure", path=path, body=body)
+    elif action == "tolerance-cure":
+        outcome = operate(request, "trid.tolerance_cure", path=path, body=body)
+    elif action == "post-consummation-info":
+        body["consumer_amount_changed"] = body.get("consumer_amount_changed") == "yes"
+        body["per_diem_interest_only"] = body.pop("not_per_diem", "") != "yes"
+        outcome = operate(request, "trid.post_consummation_info", path=path, body=body)
+    elif action == "post-consummation-correction":
+        outcome = operate(request, "trid.post_consummation_correction", path=path, body=body)
+    else:
+        raise HTTPException(status_code=404)
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}/notices", flash="The evidence was recorded.")
+    return _list_page(request, application_id, error=error_context(outcome), status_code=outcome.status)

@@ -8,6 +8,7 @@ status: applied
 
 Applied (revision 2). Section 7.2, DL-20 to DL-23: the schedule gives DL-20 and the notice send stops it; the proof for DL-21 is a decision or meeting event; a separate `evaluator_list_received` event is needed for DL-23. The event `evaluator_list_received` is not built; the follow-up is in `g01-spec-revision-2-code-followups.md`.
 
+Update (`demo-correctness`, `a12-completion-events`): a linked `evaluator_list_received` event now starts DL-23 on actual receipt. The list-send and historical selection events do not close it. Record an actual written contract for an evaluator from the received list. The act retains the applicant, named evaluator, contract evidence and an attestation to the lender's standards. A late contract stays visible without changing the deadline or converting the missed result to met. The current list operation records three named evaluators without independently verifying their prior approval.
 
 ## What the specification says
 
