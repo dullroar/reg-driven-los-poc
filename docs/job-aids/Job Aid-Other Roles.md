@@ -132,9 +132,9 @@ Last, consummate a loan that has one open point. The Loan Officer, Oscar Orchard
 11. Click **Start as Oscar Orchard** on the start page.
 12. Click **Applications**.
 13. Click **A-2027-0015**.
-14. Select **The flood hazard determination on the standard form is complete** in **Condition that is met**.
-15. Enter "The property is not in a special flood hazard area." in **Evidence of the condition**.
-16. Click **Record the condition**.
+14. In **Completed form for this building**, select the standard form for **Rural home loan, 204,000.00 USD — Building 1 — 88 Switchgrass Ln, Kelley, IA**. The demonstration supplies a fictional form linked to this building.
+15. Click **Record the flood determination**.
+16. Confirm the page says "The flood determination was recorded for this building."
 17. Click **Start as Corin Cedar** on the start page.
 18. Click **Applications**.
 19. Click **A-2027-0015**.

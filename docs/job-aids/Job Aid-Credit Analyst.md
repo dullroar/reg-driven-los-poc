@@ -37,7 +37,7 @@ Result: the home page shows "Welcome, Ulysses Underhill" and the list "Applicati
 Do this task to choose your next work and to learn which rules apply.
 
 1. Click **Home**.
-2. Read the list "Applications to analyse". Each application in it is complete and has no decision.
+2. Read the list "Applications to analyse". It includes applications that need credit analysis or review of a purpose analysis.
 3. Click **A-2027-0021**.
 4. Click **AR-06** in the part "Determinations".
 5. Click **All determinations**.

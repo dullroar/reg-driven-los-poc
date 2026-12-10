@@ -150,7 +150,8 @@
     "title": "Mark the application complete",
     "actions": [
       { "open": { "application": "A-2027-0026" } },
-      { "expect": "No open task." },
+      { "expect": "Resolve AR-14" },
+      { "expect": "Resolve AR-16" },
       { "click": "Mark complete and start underwriting" },
       { "expect": "The application is now Underwriting." },
       { "shot": "complete", "caption": "The application page in underwriting" }
@@ -163,10 +164,8 @@
       { "expect": "Closing preparation" },
       { "expect": "Conditions before closing" },
       { "shot": "conditions", "caption": "The conditions before closing" },
-      { "select": "Condition that is met", "value": "Flood insurance is in force" },
-      { "fill": "Evidence of the condition", "value": "Practice entry: the policy is in the record." },
-      { "click": "Record the condition" },
-      { "expect": "The condition was recorded." }
+      { "expect": "DL-28" },
+      { "expect_not": "Building with flood insurance" }
     ]
   },
   {
