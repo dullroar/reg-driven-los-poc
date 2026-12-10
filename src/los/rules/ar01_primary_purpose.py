@@ -3,11 +3,10 @@
 | Condition                                                    | Outcome                       |
 | A current analysis is documented                            | the conclusion of the analysis |
 | One purpose class has all the proceeds                      | that class                    |
-| The same, but an old analysis says consumer and it does not | indeterminate                 |
+| An existing analysis does not match the allocation versions | indeterminate                |
 | The allocation is mixed and no current analysis exists      | indeterminate                 |
 
-An analysis is current when it is newer than each `amount`, `purpose_class` and `use_of_proceeds` fact of the
-allocation rows. An older analysis does not decide (issue systest-s04-purpose-analysis-stale).
+An analysis is current only when its recorded allocation membership and fact versions match the current facts.
 
 Subject: a credit request. Reads: `amount`, `purpose_class` and `use_of_proceeds` of each `purpose_allocation`
 row, and the attribute `primary_purpose_analysis` of the credit request.
@@ -33,41 +32,43 @@ CITES = ("12 CFR 1026.3(a)(1)", "12 CFR 1003.3(c)(9)-(10)")
 ALLOCATION_FACTS = ("amount", "purpose_class", "use_of_proceeds")
 
 
-def _version(ctx: RuleContext, entity: str, entity_id: str, attribute: str) -> int | None:
-    """Return the number of the fact version that the rule read. A later record has a higher number."""
-    version = ctx.facts_read.get(f"{entity}:{entity_id}:{attribute}", "")
-    return int(version) if version.isdigit() else None
-
-
-def _is_current(ctx: RuleContext, credit_request_id: str, allocation_ids: list[str]) -> bool:
-    """Say if the analysis is newer than each allocation fact. An unknown order counts as not newer."""
-    analyzed = _version(ctx, "credit_request", credit_request_id, "primary_purpose_analysis")
-    if analyzed is None:
-        return False
-    for allocation_id in allocation_ids:
+def allocation_snapshot(ctx: RuleContext, credit_request_id: str) -> dict[str, dict[str, str | None]]:
+    """Capture current allocation membership and each selected fact version, including absence."""
+    snapshot: dict[str, dict[str, str | None]] = {}
+    for allocation_id in sorted(ctx.children("credit_request", credit_request_id, "purpose_allocation")):
+        fields: dict[str, str | None] = {}
         for attribute in ALLOCATION_FACTS:
-            if f"purpose_allocation:{allocation_id}:{attribute}" not in ctx.facts_read:
-                continue
-            changed = _version(ctx, "purpose_allocation", allocation_id, attribute)
-            if changed is None or changed > analyzed:
-                return False
-    return True
+            # The attribute is drawn from the fixed catalog list above.
+            ctx.fact("purpose_allocation", allocation_id, attribute, default=None)  # check_rule_reads: ignore
+            fields[attribute] = ctx.facts_read.get(f"purpose_allocation:{allocation_id}:{attribute}")
+        snapshot[allocation_id] = fields
+    return snapshot
+
+
+def _changes(recorded: object, current: dict[str, dict[str, str | None]]) -> dict[str, object]:
+    if not isinstance(recorded, dict) or any(
+        not isinstance(key, str)
+        or not isinstance(fields, dict)
+        or set(fields) != set(ALLOCATION_FACTS)
+        or any(value is not None and not isinstance(value, str) for value in fields.values())
+        for key, fields in recorded.items()
+    ):
+        return {"provenance_missing": True, "added": [], "removed": [], "fields": []}
+    added = sorted(set(current) - set(recorded))
+    removed = sorted(set(recorded) - set(current))
+    fields = [
+        {"allocation_id": allocation_id, "attribute": attribute}
+        for allocation_id in sorted(set(recorded) & set(current))
+        for attribute in ALLOCATION_FACTS
+        if recorded[allocation_id][attribute] != current[allocation_id][attribute]
+    ]
+    return {"provenance_missing": False, "added": added, "removed": removed, "fields": fields}
 
 
 @rule("AR-01", subject="credit_request", outcomes=OUTCOMES)
 @implements("AR-01", "009")
 def primary_purpose(ctx: RuleContext, credit_request_id: str) -> Result:
-    totals: dict[str, Decimal] = {}
-    allocation_ids = ctx.children("credit_request", credit_request_id, "purpose_allocation")
-    for allocation_id in allocation_ids:
-        purpose_class = ctx.fact("purpose_allocation", allocation_id, "purpose_class")
-        amount = ctx.fact("purpose_allocation", allocation_id, "amount")
-        # The use does not change the shares. The read puts its version in `facts_read`.
-        ctx.fact("purpose_allocation", allocation_id, "use_of_proceeds", default=None)
-        totals[purpose_class] = totals.get(purpose_class, Decimal(0)) + amount
-    total = sum(totals.values(), Decimal(0))
-    shares = {name: str(totals[name] / total) for name in sorted(totals)} if total > 0 else {}
-
+    snapshot = allocation_snapshot(ctx, credit_request_id)
     analysis = ctx.fact("credit_request", credit_request_id, "primary_purpose_analysis", default=None)
     concluded = None
     if isinstance(analysis, dict) and all(
@@ -78,11 +79,38 @@ def primary_purpose(ctx: RuleContext, credit_request_id: str) -> Result:
         outcome = CLASS_TO_OUTCOME.get(conclusion, conclusion)
         if outcome in (AGRICULTURAL, BUSINESS_COMMERCIAL, CONSUMER):
             concluded = outcome
-    stale = concluded is not None and not _is_current(ctx, credit_request_id, allocation_ids)
-    if concluded is not None and not stale:
+    changes = _changes(analysis.get("allocation_versions") if isinstance(analysis, dict) else None, snapshot)
+    stale = concluded is not None and any(changes.values())
+    if stale:
+        return Result(
+            INDETERMINATE,
+            details={
+                "shares": {},
+                "method": "documented_analysis",
+                "analysis_status": "stale",
+                "analysis_stale": True,
+                "allocation_changes": changes,
+            },
+            rationale="The purpose analysis is older than a change of the purpose allocations. Confirm or replace it.",
+            cites=CITES,
+            missing_facts=(f"credit_request:{credit_request_id}:primary_purpose_analysis",),
+        )
+    totals: dict[str, Decimal] = {}
+    for allocation_id in snapshot:
+        purpose_class = ctx.fact("purpose_allocation", allocation_id, "purpose_class")
+        amount = ctx.fact("purpose_allocation", allocation_id, "amount")
+        totals[purpose_class] = totals.get(purpose_class, Decimal(0)) + amount
+    total = sum(totals.values(), Decimal(0))
+    shares = {name: str(totals[name] / total) for name in sorted(totals)} if total > 0 else {}
+    if concluded is not None:
         return Result(
             concluded,
-            details={"shares": shares, "method": "documented_analysis"},
+            details={
+                "shares": shares,
+                "method": "documented_analysis",
+                "analysis_status": "current",
+                "allocation_changes": changes,
+            },
             rationale=f"A documented analysis finds that the primary purpose is {concluded}.",
             cites=CITES,
         )
@@ -91,20 +119,14 @@ def primary_purpose(ctx: RuleContext, credit_request_id: str) -> Result:
     if total > 0 and len(funded_classes) == 1:
         [name] = funded_classes
         outcome = CLASS_TO_OUTCOME[name]
-        # An old consumer conclusion must not disappear in favor of an exempt purpose with no new analysis.
-        if not (stale and concluded == CONSUMER and outcome != CONSUMER):
-            return Result(
-                outcome,
-                details={"shares": shares, "method": "majority"},
-                rationale=f"All proceeds are for {name}, so the primary purpose is {outcome}.",
-                cites=CITES,
-            )
+        return Result(
+            outcome,
+            details={"shares": shares, "method": "majority"},
+            rationale=f"All proceeds are for {name}, so the primary purpose is {outcome}.",
+            cites=CITES,
+        )
 
-    reason = (
-        "The analysis is older than a change of the purpose allocations."
-        if stale
-        else "No single purpose is established."
-    )
+    reason = "No single purpose is established."
     return Result(
         INDETERMINATE,
         details={"shares": shares, "method": "documented_analysis"},
