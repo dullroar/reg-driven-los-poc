@@ -1057,6 +1057,27 @@ SQL file: `src/los/db/schema/30_determinations.sql`. It is a `STRICT` table.
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> requested_by)`
 - Trigger `determination_override_refuse_delete` (delete): override rows are never deleted (F-3)
+- Trigger `override_refused_parent_no_move` (update): a refused override cannot be replaced
+- Trigger `override_refused_parent_no_replace` (insert): a refused override cannot be replaced
+- Trigger `override_refused_request_no_update` (update): a refused override is immutable
+- Trigger `override_terminal_approval_no_change` (update): an approved override cannot be decided again
+
+### Table `determination_override_refusal`
+
+An immutable refusal of an override request.
+
+SQL file: `src/los/db/schema/51_override_refusal.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `override_id` | INTEGER | `PRIMARY KEY REFERENCES determination_override (override_id)` | The refused override request. |
+| `refused_by` | TEXT | `NOT NULL CHECK (length(trim(refused_by)) > 0)` | The second user who refused the request. |
+| `refused_at` | TEXT | `NOT NULL CHECK (length(trim(refused_at)) > 0)` | The time of the refusal. |
+| `reason` | TEXT | `NOT NULL CHECK (length(trim(reason)) > 0)` | The reason for the refusal. |
+
+- Trigger `override_refusal_no_delete` (delete): refusal records are immutable
+- Trigger `override_refusal_no_update` (update): refusal records are immutable
+- Trigger `override_refusal_pending_only` (insert): refusal needs a pending request and a different reviewer
 
 ### Table `e_consent`
 

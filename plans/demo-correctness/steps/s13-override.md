@@ -44,6 +44,11 @@ API and screen both enforce role and separation of duties. On refusal the effect
 
 Record the gate, result and date. If work stops, record the remaining work below.
 
+- Override review and the rule-resolution task are distinct. Refusal ends pending review of that request, but does not close the task or change the rule outcome. An earlier approved override remains in effect.
+- Approval and refusal compete for one pending request. A refusal has its own immutable record and keeps the original request and determination. Both the API and the review screen use the same decision operation.
+- Two HTTP tests overlap separate connections with the winning decision still uncommitted. Each act wins in one test. The loser receives a control refusal, and only a winning approval closes the open rule task.
+- This is the institution's decision in specification sections 3.9 and 7.4. The regulatory authority status of that decision is unchanged.
+
 ## Resume notes
 
 (none)

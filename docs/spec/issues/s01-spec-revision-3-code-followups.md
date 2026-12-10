@@ -49,6 +49,8 @@ No code follow-up is needed for two decisions: the choice of the relied-on valua
 
 Deferred. These items are for the operator to plan as code steps. No code changes in revision 3. Items 10 to 17 were added on 2026-12-08, after the owner decided the ten deferred issues. Items 18 and 19 were added later the same day.
 
+Item 13 is implemented by `s13-override`. The reviewer must be a different user with the Approver or Compliance Specialist role. Approval and refusal are mutually exclusive. A refused request remains in the review history and reports, with the reason, reviewer and time. It no longer counts as pending review and does not resolve the rule itself.
+
 ## Citation source check for item 16
 
 On 2026-12-09, a separate live check retrieved the 23 official CFPB regulation section pages used by the citation resolver. The check inspected the HTML IDs, including `c-1` on § 1002.9 and `3-a-Interp-3` on § 1026.3. It checked the CFPB Regulation B Appendix A and Regulation C Appendix B pages. It also checked the 42 named section anchors in the official 2025 GovInfo title 12 volume 7 HTML. The GovInfo HTML does not identify each paragraph with an anchor, so these links open the section, not a claimed paragraph anchor. Official GovInfo part PDFs for parts 613, 617 and 628 put the part heading on page 1. The official 2024 U.S. Code sections 1681m, 1681g and 6103 HTML and the FCA revised Bookletter 040 were checked separately.
