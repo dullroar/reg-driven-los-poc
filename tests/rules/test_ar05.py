@@ -18,6 +18,7 @@ DETAIL_KEYS = {
     "appraisal_required",
     "appraisal_exemption",
     "second_appraisal_required",
+    "second_appraisal_status",
     "principal_dwelling_collateral_id",
 }
 
@@ -354,14 +355,15 @@ def test_no_second_appraisal_when_no_appraisal_is_required():
     assert result.details["second_appraisal_required"] is False
 
 
-def test_an_absent_seller_fact_on_a_purchase_is_indeterminate():
+def test_an_absent_seller_fact_keeps_hpml_second_appraisal_pending():
     ctx = context(
         purposes=("purchase_dwelling",),
         collateral=seller_facts(85, "200000.00", "220001.00"),
         drop=(("collateral", "C1", "seller_acquisition_date"),),
     )
     result = run(ctx)
-    assert result.outcome == "indeterminate"
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "pending"
     assert result.missing_facts == ("collateral:C1:seller_acquisition_date",)
 
 
@@ -395,6 +397,23 @@ def test_hpml_second_appraisal_status_resolves_with_facts():
     assert result.outcome == "hpml"
     assert result.details["second_appraisal_status"] == "required"
     assert result.details["second_appraisal_required"] is True
+
+
+def test_hpml_old_seller_acquisition_needs_no_price_to_decide():
+    facts = seller_facts(181, "200000.00", "220001.00")
+    del facts["seller_acquisition_price"]
+    del facts["contract_price"]
+    result = run(context(purposes=("purchase_dwelling",), collateral=facts))
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "not_required"
+    assert result.details["second_appraisal_required"] is False
+
+
+def test_hpml_invalid_seller_chronology_stays_pending():
+    result = run(context(purposes=("purchase_dwelling",), collateral=seller_facts(-1, "200000", "220001")))
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "pending"
+    assert result.details["second_appraisal_required"] is None
 
 
 # Missing facts.
