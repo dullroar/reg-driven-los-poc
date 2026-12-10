@@ -1,6 +1,6 @@
 ---
 id: a05-hmda-lock
-status: pending
+status: done
 depends_on: [s12-fig-export]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/workflow tests/api tests/reports -k 'g08 or lock' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T00:10:53Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Make the lock of the HMDA quarter read final actions correctly
@@ -49,6 +49,10 @@ evidence: ""
 ## Record
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+- The two new HTTP refusal tests ran before the product change. The old code reported the workflow disagreement as missing AR-08. For a consistent action with no AR-08 decision, it omitted the next act.
+- HP-05 used to allow any lock refusal if the blocker did not name the HP-01 loan. The revised case expects the named seed refusal, resolves the seed determination and monitoring record, checks both valid rows, locks the quarter and proves a rebuild is not possible after lock. An otherwise consistent resolved application still needs its applicable register row or documented exclusion.
+- The status check is product policy D-4. It does not select a date on behalf of the institution, rewrite a locked row, or change the FIG draft and filing review rules.
 
 ## Resume notes
 

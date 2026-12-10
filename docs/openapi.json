@@ -11835,7 +11835,7 @@
     },
     "/api/v1/reports/hmda/{quarter}/lock": {
       "post": {
-        "description": "Lock the register of a quarter (gate G-08).\n\nRoles: Compliance Specialist.\n\nResult: `{\"ok\": true, \"quarter\", \"locked\": true}`. 409 `gate_blocked` with the `blockers` of G-08 (a final\naction with no valid row or exclusion, a quarter that is locked already, a text that is not a quarter).",
+        "description": "Lock the register of a quarter (gate G-08).\n\nRoles: Compliance Specialist.\n\nResult: `{\"ok\": true, \"quarter\", \"locked\": true}`. 409 `gate_blocked` gives the reasons G-08 refuses a lock.\n\n`G08_ACTION_STATE_CONFLICT` names an application whose recorded final action disagrees with its workflow status.\n`G08_ACTION_UNVERIFIED` names unresolved final action evidence. `AR-08_MISSING` names the application and credit\nrequest and directs the caller to run determinations. A consistent reportable action still needs a valid current\nregister row or a documented exclusion. An invalid quarter or a quarter that is locked already is refused.",
         "operationId": "hmda.lock",
         "parameters": [
           {

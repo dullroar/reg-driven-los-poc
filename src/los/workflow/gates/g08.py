@@ -24,19 +24,6 @@ from los.spec import implements
 from los.workflow.gates import Blocker, GateResult, determination_blockers, gate, result_of
 
 
-def _request_ids_with_final_action(rt: Runtime, quarter: str) -> list[tuple[str, str]]:
-    """Every credit request of an application with a final action in the quarter (AR-08 decided or not)."""
-    start, end = hmda.quarter_bounds(quarter)
-    found: list[tuple[str, str]] = []
-    for app in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():
-        action = hmda.fact_value(rt, "application", app["id"], "action_taken")
-        taken_on = hmda.fact_value(rt, "application", app["id"], "action_taken_date")
-        if action is None or taken_on is None or not start <= taken_on <= end:
-            continue
-        found.extend((app["id"], credit_request_id) for credit_request_id in hmda.request_ids(rt, app["id"]))
-    return found
-
-
 @gate("G-08")
 @implements("G-08", "080", "081")
 def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) -> GateResult:
@@ -50,18 +37,36 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
     if hmda.is_locked(rt, quarter):
         blockers.append(Blocker("G08_ALREADY_LOCKED", f"The quarter {quarter} is locked already.", "G-08"))
     reportable = set()
-    for owner, credit_request_id in _request_ids_with_final_action(rt, quarter):
+    uncertain = set()
+    for item in hmda.classify_final_actions(rt, quarter):
+        owner, credit_request_id = item.application_id, item.credit_request_id
         number = hmda.fact_value(rt, "application", owner, "application_number") or owner
+        if item.assessment != "consistent":
+            uncertain.add(credit_request_id)
+            code = "G08_ACTION_STATE_CONFLICT" if item.assessment == "conflict" else "G08_ACTION_UNVERIFIED"
+            blockers.append(
+                Blocker(code, f"Application {number}, credit request '{credit_request_id}': {item.reason}", "G-08")
+            )
+            continue
         found = determination_blockers(rt, credit_request_id, ["AR-08"])
         # The message names the application, so that the reader can go to the record to correct.
-        blockers.extend(replace(item, text=f"Application {number}: {item.text}") for item in found)
+        blockers.extend(
+            replace(
+                blocker,
+                text=(
+                    f"Application {number}, credit request '{credit_request_id}': {blocker.text} "
+                    "Run determinations for this application."
+                ),
+            )
+            for blocker in found
+        )
         if found or determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) != hmda.REPORTABLE:
             continue
         if hmda.is_excluded(rt, credit_request_id):
             continue
         reportable.add(credit_request_id)
         row = rt.conn.execute(
-            "SELECT validated, problems FROM hmda_register_row WHERE credit_request_id = ? AND quarter = ?",
+            'SELECT validated, problems, "row" FROM hmda_register_row WHERE credit_request_id = ? AND quarter = ?',
             (credit_request_id, quarter),
         ).fetchone()
         if row is None:
@@ -82,11 +87,21 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
                     "G-08",
                 )
             )
+        elif (snapshot := json.loads(row["row"])).get("action_taken") != item.action or snapshot.get(
+            "action_date"
+        ) != item.action_date.isoformat():
+            blockers.append(
+                Blocker(
+                    "G08_ROW_STALE",
+                    f"Application {number}: the recorded action changed. Build the register again.",
+                    "G-08",
+                )
+            )
     stored = rt.conn.execute(
         "SELECT credit_request_id FROM hmda_register_row WHERE quarter = ? ORDER BY credit_request_id", (quarter,)
     )
     for row in stored:
-        if row["credit_request_id"] not in reportable:
+        if row["credit_request_id"] not in reportable | uncertain:
             blockers.append(Blocker("G08_ROW_STALE", "The register contains an obsolete row. Build it again.", "G-08"))
     return result_of(blockers)
 

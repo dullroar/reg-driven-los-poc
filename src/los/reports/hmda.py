@@ -39,6 +39,8 @@ from los.rules.base import INDETERMINATE
 from los.runtime import Runtime
 from los.spec import implements
 from los.types import UNKNOWN
+from los.workflow.events import events_of
+from los.workflow.states import ACTION_FOR_STATE, TERMINAL_STATES, status_of
 
 REPORTABLE = "reportable"
 HPML = "hpml"
@@ -146,20 +148,117 @@ def is_excluded(rt: Runtime, credit_request_id: str) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class FinalAction:
+    application_id: str
+    credit_request_id: str
+    action: str | None
+    action_date: date | None
+    state: str
+    assessment: str
+    reason: str
+
+
+def _denial_under_review(rt: Runtime, application_id: str, taken_on: date) -> bool:
+    events = events_of(rt, application_id, "state_changed")
+    for index, event in enumerate(events):
+        if event.payload.get("to") != "denied" or event.occurred_at.date() != taken_on:
+            continue
+        later = events[index + 1 :]
+        if (
+            len(later) == 1
+            and later[0].payload.get("from") == "denied"
+            and later[0].payload.get("to") == "under_review"
+        ):
+            return True
+    return False
+
+
+def _denial_reversed(rt: Runtime, application_id: str, taken_on: date) -> bool:
+    events = events_of(rt, application_id)
+    for index, event in enumerate(events):
+        if event.event_type != "state_changed" or event.payload.get("to") != "denied":
+            continue
+        if event.occurred_at.date() != taken_on:
+            continue
+        later = events[index + 1 :]
+        transitions = [e for e in later if e.event_type == "state_changed"]
+        if len(transitions) != 2:
+            continue
+        review, reversal = transitions
+        if (review.payload.get("from"), review.payload.get("to")) != ("denied", "under_review"):
+            continue
+        if (reversal.payload.get("from"), reversal.payload.get("to")) != ("under_review", "underwriting"):
+            continue
+        review_index, reversal_index = later.index(review), later.index(reversal)
+        if any(
+            e.event_type == "committee_decision_made" and e.payload.get("upheld") is False
+            for e in later[review_index + 1 : reversal_index]
+        ):
+            return True
+    return False
+
+
+def classify_final_actions(rt: Runtime, quarter: str) -> list[FinalAction]:
+    """Classify recorded actions before applying AR-08 or any exclusion."""
+    start, end = quarter_bounds(quarter)
+    found: list[FinalAction] = []
+    for app in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():
+        application_id = app["id"]
+        action = fact_value(rt, "application", application_id, "action_taken")
+        taken_on = fact_value(rt, "application", application_id, "action_taken_date")
+        state = status_of(rt, application_id)
+        valid_date = type(taken_on) is date
+        if valid_date and not start <= taken_on <= end:
+            continue
+        if not action and not valid_date and state not in TERMINAL_STATES:
+            continue
+        assessment, reason = "consistent", ""
+        if not valid_date:
+            assessment, reason = (
+                "unverified",
+                "No valid final action date is recorded. The reporting quarter is not established.",
+            )
+        elif not action:
+            assessment, reason = "unverified", "A date is recorded for this quarter, but the final action is missing."
+        elif action == "denied" and state == "under_review":
+            if not _denial_under_review(rt, application_id, taken_on):
+                assessment, reason = (
+                    "unverified",
+                    "The denial and later review are not established by dated workflow events.",
+                )
+        elif action == "denied" and state == "underwriting":
+            if _denial_reversed(rt, application_id, taken_on):
+                assessment, reason = (
+                    "unverified",
+                    "The recorded denial has returned to underwriting; review the reversal.",
+                )
+            else:
+                assessment, reason = "conflict", "The recorded denial conflicts with workflow status 'underwriting'."
+        elif action not in ACTION_FOR_STATE.values():
+            assessment, reason = "unverified", f"The workflow does not establish the recorded action '{action}'."
+        elif ACTION_FOR_STATE.get(state) != action:
+            assessment, reason = "conflict", f"The recorded action '{action}' conflicts with workflow status '{state}'."
+        for request_id in request_ids(rt, application_id):
+            found.append(
+                FinalAction(
+                    application_id, request_id, action, taken_on if valid_date else None, state, assessment, reason
+                )
+            )
+    return found
+
+
 def final_actions(rt: Runtime, quarter: str) -> list[tuple[str, str]]:
     """`(application_id, credit_request_id)` of each reportable credit request with a final action in the quarter."""
-    start, end = quarter_bounds(quarter)
     found: list[tuple[str, str]] = []
-    for app in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():
-        action = fact_value(rt, "application", app["id"], "action_taken")
-        taken_on = fact_value(rt, "application", app["id"], "action_taken_date")
-        if action is None or not isinstance(taken_on, date) or not start <= taken_on <= end:
-            continue
-        for credit_request_id in request_ids(rt, app["id"]):
-            if determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) == REPORTABLE and not is_excluded(
-                rt, credit_request_id
-            ):
-                found.append((app["id"], credit_request_id))
+    for item in classify_final_actions(rt, quarter):
+        if (
+            item.action is not None
+            and item.action_date is not None
+            and determinations.effective_outcome(rt.conn, "AR-08", item.credit_request_id) == REPORTABLE
+            and not is_excluded(rt, item.credit_request_id)
+        ):
+            found.append((item.application_id, item.credit_request_id))
     return found
 
 
@@ -387,12 +486,16 @@ def preview_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[
     quarter_bounds(quarter)
     roles = tuple(user_roles)
     rows: list[tuple[dict[str, Any], list[str]]] = []
+    classifications = {item.credit_request_id: item for item in classify_final_actions(rt, quarter)}
     for application_id, credit_request_id in final_actions(rt, quarter):
         try:
             row = build_row(rt, credit_request_id, by=by, user_roles=roles)
             problems = validate_row(row)
         except (FactError, WorkflowError) as error:
             row, problems = {"application_id": application_id, "credit_request_id": credit_request_id}, [error.message]
+        item = classifications[credit_request_id]
+        if item.assessment != "consistent":
+            problems.append(f"Application {application_id}, credit request '{credit_request_id}': {item.reason}")
         rows.append((row, problems))
     return rows
 
