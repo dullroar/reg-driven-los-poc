@@ -57,6 +57,22 @@ class DatabaseSource:
         found = self.facts.get(entity, entity_id, attribute)
         return (found.value, str(found.fact_id)) if found else None
 
+    def documented_request_fact(self, request_id: str, attribute: str, version: str, value: dict) -> bool:
+        """Verify documentary attestation provenance, not the contents of the document."""
+        self._check("credit_request")
+        fact = self.facts.get("credit_request", request_id, attribute)
+        if not fact or str(fact.fact_id) != version or fact.value != value or fact.source != "document":
+            return False
+        application = self.parent("credit_request", request_id, "application")
+        return (
+            application is not None
+            and value.get("application_id") == application
+            and fact.as_of_date == value.get("as_of_date")
+            and fact.collected_by == value.get("attested_by")
+            and fact.supporting_document_id is not None
+            and fact.supporting_document_id == value.get("document_id")
+        )
+
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)
         self._check(child_entity)

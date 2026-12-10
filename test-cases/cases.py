@@ -20,6 +20,7 @@ from flows import (
     fund_and_book,
     outcomes,
     record,
+    record_respa_home_evidence,
     set_clock,
 )
 from harness import (
@@ -253,6 +254,7 @@ def hp01(c: Case):
         ),
         "record the receipt of the Closing Disclosure",
     )
+    record_respa_home_evidence(c, ids)
     seen = clear_closing_gate(c, app, ids, notice)
     c.note(f"G-05 blockers cleared, in order: {seen}")
     loan = fund_and_book(c, app, ids, p)
@@ -1745,6 +1747,8 @@ def rc04(c: Case):
     )
     c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicant accepts")
     c.ok(c.api.post(f"/credit-requests/{request}/executed-terms", {"terms": p["terms"]}, CLOSER), "executed terms")
+
+    record_respa_home_evidence(c, ids)
 
     def dl30_blocks() -> tuple[bool, object]:
         gate = c.ok(c.api.get(f"/applications/{app}/closing", OFFICER), "read the closing gate G-05")

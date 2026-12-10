@@ -138,6 +138,29 @@ The answer has the status 409:
 
 Each blocker names the specification ID behind it. A gate never raises for a business reason. It gives a list of blockers.
 
+## RESPA evidence
+
+`respa.record_evidence` records one dated staff attestation for the credit
+request in the path. Supply a recorded `document_id`, an `as_of_date`, and
+an `evidence` object with a `source`. The `kind` selects one evidence category.
+
+- Use `property` for reviewed `liens`. Each item names its request's
+  `collateral_link_id` and `collateral_id`, its `mode`, and the material facts
+  for that mode. For example, a documented existing one-family home uses
+  `present` and `structure_type: one_to_four`. Set
+  `all_security_documented` only after reviewing all security.
+- Use `lender` for the reviewed federal `limbs` or qualifying
+  `contract_funding`. Name the actual maker or party, the source, and the
+  facts for that lender or funding category.
+- Use `transaction` for the reviewed type and facts for any specific
+  exception. A standard purchase uses `kind: ordinary` in its evidence
+  object.
+
+The service supplies the recorder, request and version information. An
+attestation is not document authentication or proof of notice delivery. Use
+the determination details to review the coverage result and its separate
+disclosure route.
+
 ## The example client
 
 `examples/headless_client.py` is a small client that uses the standard library only. It reads the system, lists the operations, takes an application, adds a party and reads the deadlines. See `examples/README.md`. The test `tests/api/test_headless_scenario.py` takes one loan from first contact to booking with HTTP calls to the API only.
@@ -265,6 +288,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `reports.receive_batch` | POST | `/api/v1/interfaces/batches/{batch_id}` | administrator | `records`: List, `amount_field`: Text? | Receive an interface batch and check its count and control total |
 | `reports.retention` | GET | `/api/v1/reports/retention` | any user |  | List the records that can be disposed of |
 | `reports.ybs` | GET | `/api/v1/reports/ybs` | any user |  | Report the young, beginning and small farmer loans |
+| `respa.record_evidence` | POST | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/respa-evidence` | loan_officer, underwriter, compliance | `kind`: Text, `evidence`: Object, `document_id`: Id, `as_of_date`: Text, `change_reason`: Text? | Record scoped RESPA evidence |
 | `reviews.committee_decision` | POST | `/api/v1/applications/{application_id}/review/decision` | approver | `upheld`: Bool, `reasons`: List? | Record the committee decision and send the notice of it |
 | `reviews.completion_options` | GET | `/api/v1/applications/{application_id}/review/completion-options` | loan_officer, customer_service_rep, compliance, examiner |  | List the notices, evaluator lists and deadlines for review completion |
 | `reviews.evaluation_contract_entered` | POST | `/api/v1/applications/{application_id}/review/evaluation/contract-entered` | loan_officer, customer_service_rep, compliance | `deadline_id`: Int, `evaluator`: Text, `entered_on`: Date, `contract_reference`: Text, `lender_standards_attested`: Bool | Record the applicant's written evaluation contract |

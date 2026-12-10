@@ -76,3 +76,6 @@ AR-18,indeterminate,Unknown
 AR-19,hvcre,Y
 AR-19,not_hvcre,N
 AR-19,indeterminate,Unknown
+AR-20,covered,Y
+AR-20,exempt,N
+AR-20,indeterminate,Unknown

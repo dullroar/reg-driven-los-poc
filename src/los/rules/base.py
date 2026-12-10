@@ -119,6 +119,12 @@ class RuleContext:
         lookup = getattr(self._source, "reclassification_event", None)
         return lookup(request_id, record_id) if lookup else None
 
+    def documented_request_fact(self, request_id: str, attribute: str, value: dict) -> bool:
+        """Check saved document, scope, date and actor against this exact fact version."""
+        version = self.facts_read.get(f"credit_request:{request_id}:{attribute}")
+        lookup = getattr(self._source, "documented_request_fact", None)
+        return bool(version is not None and lookup and lookup(request_id, attribute, version, value))
+
     def outcome(self, rule_id: str, subject_id: str) -> Result:
         """Return the result of an earlier rule. An absent result counts as `indeterminate`."""
         found = self._source.outcome(rule_id, subject_id) or Result(INDETERMINATE)

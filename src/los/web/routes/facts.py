@@ -40,6 +40,7 @@ ENTITY_WORDS = {
 }
 # The rows that `facts.record` refuses: each one has its own operations.
 OWN_OPERATIONS = ("disbursement", "loan", "credit_decision")
+RESPA_EVIDENCE_FIELDS = frozenset(("respa_lender_basis", "respa_property_basis", "respa_transaction_basis"))
 # Words of a parameter name that "underscore to space" does not write correctly.
 PARAMETER_WORDS = {
     "apor": "APOR",
@@ -176,6 +177,12 @@ def shown(value: Any, attribute: dict, known: dict[str, str]) -> str:
     value = _decoded(value)
     if value is None or value == "":
         return "Not recorded"
+    if attribute.get("attribute") in RESPA_EVIDENCE_FIELDS and isinstance(value, dict):
+        # The lineage table already shows the credit request, staff member,
+        # document and exact read versions. Give the material attestation in
+        # words without repeating the technical IDs and index of versions.
+        technical = {"request_id", "application_id", "attested_by", "document_id", "scope_snapshot"}
+        return structured({key: item for key, item in value.items() if key not in technical}, known)
     if isinstance(value, dict | list | tuple | bool):
         return structured(value, known)
     if attribute.get("type") == "Id" or str(value) in known:
@@ -259,7 +266,7 @@ def _verification(code: str | None) -> str:
 
 
 def _edit_page(request, entity, entity_id, description, facts, posted, *, outcome=None):
-    fields = fields_for(description, facts)
+    fields = [field for field in fields_for(description, facts) if field.attribute not in RESPA_EVIDENCE_FIELDS]
     error = None
     status = 200
     if outcome is not None:

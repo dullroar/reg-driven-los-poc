@@ -307,7 +307,9 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
                     )
                 )
             )
-            if determinations.is_blocking(outcome) or actual_ybs_unknown:
+            actual_respa = determinations.current(rt.conn, "AR-20", subject) if row["rule_id"] == "AR-20" else None
+            actual_respa_unknown = actual_respa is not None and determinations.is_blocking(actual_respa.outcome)
+            if determinations.is_blocking(outcome) or actual_ybs_unknown or actual_respa_unknown:
                 blockers.append(
                     Blocker(
                         "G05_INDETERMINATE_DETERMINATION",

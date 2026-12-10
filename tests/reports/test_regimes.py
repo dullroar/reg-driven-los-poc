@@ -85,7 +85,8 @@ def marks(rt):
 
 def test_the_regimes_of_the_file_are_in_order_and_complete(rt):
     found = regimes.load_regimes(rt.reference_dir)
-    assert [item.sort_order for item in found] == list(range(1, 14))
+    assert [item.sort_order for item in found] == list(range(1, 15))
+    assert found[-1].regime_id == "respa"
     rules = [rule_id for item in found for rule_id in item.rules]
     assert sorted(rules) == sorted(set(RULES) - {"AR-01", "AR-02"})
     assert all(item.label and item.short_label and item.regulator and item.citation for item in found)

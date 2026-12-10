@@ -21,6 +21,7 @@ from los.facts import FactStore
 from los.operations import all_operations
 from los.params import load_parameters
 from tests.api.conftest import NOW, REFERENCE_DIR
+from tests.api.respa_fixture import attest_home
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
 
@@ -207,7 +208,7 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
             officer,
         )
     )["credit_request_id"]
-    collateral = ok(
+    linked = ok(
         api.post(
             f"/credit-requests/{request}/collateral",
             {
@@ -225,7 +226,8 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
             },
             officer,
         )
-    )["collateral_id"]
+    )
+    collateral = linked["collateral_id"]
     overview = ok(api.get(f"/applications/{app}", officer))
     purpose = overview["credit_requests"][0]["purposes"][0]["purpose_allocation_id"]
     assert overview["status"] == "received"
@@ -496,6 +498,12 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
             officer,
         )
     )
+
+    before = ok(api.get(f"/applications/{app}/closing", officer))
+    assert "AR-20" in {blocker["spec_id"] for blocker in before["blockers"]}
+    attest_home(api, app, request, linked["collateral_link_id"], collateral, officer, day_one)
+    after = ok(api.get(f"/applications/{app}/closing", officer))
+    assert "AR-20" not in {blocker["spec_id"] for blocker in after["blockers"]}
 
     satisfied: list[str] = []
     for _ in range(10):
