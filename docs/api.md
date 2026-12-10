@@ -178,7 +178,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `credit_reports.list` | GET | `/api/v1/parties/{party_id}/credit-reports` | any user |  | List the credit reports of a party |
 | `credit_reports.pull` | POST | `/api/v1/parties/{party_id}/credit-reports/pull` | loan_officer, customer_service_rep | `permissible_purpose`: Code, `application_id`: Id | Get a credit report from the simulated credit bureau |
 | `deadlines.list` | GET | `/api/v1/applications/{application_id}/deadlines` | any user |  | List the legal deadlines, the internal warnings and the conditions of an application |
-| `deadlines.record_condition` | POST | `/api/v1/applications/{application_id}/conditions` | loan_officer | `condition`: Code, `note`: Text?, `evidence_document_id`: Id? | Record that a condition before an act is met |
+| `deadlines.record_condition` | POST | `/api/v1/applications/{application_id}/conditions` | loan_officer | `condition`: Code, `note`: Text?, `evidence_document_id`: Id?, `deadline_id`: Int? | Record that a condition before an act is met |
 | `decisions.accept_commitment` | POST | `/api/v1/applications/{application_id}/commitment/accept` | loan_officer, customer_service_rep |  | The applicant accepted the commitment |
 | `decisions.accept_counteroffer` | POST | `/api/v1/applications/{application_id}/counteroffer/accept` | loan_officer, customer_service_rep |  | The applicant accepted the counteroffer |
 | `decisions.approve_compensating_control` | POST | `/api/v1/compensating-controls/{control_id}/approve` | compliance |  | Approve a request for a compensating control as another user |
@@ -209,6 +209,8 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `feedback.list` | GET | `/api/v1/feedback` | administrator, compliance |  | List the feedback of the testers |
 | `feedback.record` | POST | `/api/v1/feedback` | loan_officer, customer_service_rep, underwriter, approver, appraiser, closer, funding_authorizer, funding_releaser, compliance, examiner, administrator | `kind`: Code, `page`: Text, `did`: Text?, `expected`: Text?, `happened`: Text? | Record the feedback of a tester about a page |
 | `fees.charge` | POST | `/api/v1/applications/{application_id}/fees` | loan_officer | `credit_request_id`: Id, `fee_type`: Code, `amount`: Money, `payee_party_id`: Id? | Charge a fee on a credit request |
+| `flood.determination_completion_options` | GET | `/api/v1/applications/{application_id}/flood-determination-completion-options` | loan_officer, customer_service_rep, compliance, examiner |  | List flood determination completion evidence |
+| `flood.record_determination_completion` | POST | `/api/v1/applications/{application_id}/flood-determination-completions` | loan_officer, compliance | `deadline_id`: Int, `flood_determination_id`: Id, `evidence_document_id`: Id | Record completion of a flood determination |
 | `gates.check` | GET | `/api/v1/applications/{application_id}/gates/{gate_id}` | any user |  | The result of one gate now: passed and the blockers |
 | `hmda.build` | POST | `/api/v1/reports/hmda/{quarter}/build` | compliance |  | Store the register rows of an open quarter |
 | `hmda.document_exclusion` | POST | `/api/v1/reports/hmda/{quarter}/exclusions` | compliance | `credit_request_id`: Id, `reason`: Text | Document why a credit request is not on the register |
