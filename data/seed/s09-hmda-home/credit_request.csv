@@ -1,2 +1,2 @@
-id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency
-s09-cr-1,s09-app-1,180000.00,closed_end,rural_home,360,monthly
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,fca_lending_authority,ybs_reporting_basis
+s09-cr-1,s09-app-1,180000.00,closed_end,rural_home,360,monthly,rural_home_613_3030,"{""filing_year"":2027,""lending_title"":""title_i"",""loan_type"":""rural_home"",""record_type"":""loan"",""filing_treatment"":""excluded"",""supporting_document"":""s09-hmda-home documented lending scope""}"

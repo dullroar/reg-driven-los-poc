@@ -245,13 +245,16 @@ def _set_classification(rt: Runtime, loan_id: str, credit_request_id: str, class
         weight = None if found is None else found[0]
     if weight not in (None, ""):
         put("risk_weight", Decimal(str(weight)))
-    # AR-14: the YBS flags come from the current determination, never from the caller. A loan with the effective
-    # outcome `not_applicable` gets no flags.
-    outcome = determinations.effective_outcome(rt.conn, "AR-14", credit_request_id)
+    # Copy only fully supported boolean flags from the actual current classification.
     current = determinations.current(rt.conn, "AR-14", credit_request_id)
-    if current is not None and outcome in ("ybs", "not_ybs"):
+    if (
+        current is not None
+        and current.outcome in ("ybs", "not_ybs")
+        and current.details.get("scope_status") == "included"
+        and all(type(current.details.get(flag)) is bool for flag in ("young", "beginning", "small"))
+    ):
         for flag in ("young", "beginning", "small"):
-            put(f"ybs_{flag}", current.details.get(flag) in (True, "true", "True"))
+            put(f"ybs_{flag}", current.details[flag])
 
 
 def _snapshot_determinations(rt: Runtime, subjects: list[str]) -> list[dict[str, Any]]:

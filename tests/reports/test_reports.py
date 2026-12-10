@@ -655,3 +655,24 @@ def test_ybs_report_counts_consumer_producer_and_excludes_verified_nonfarmer(hrt
         )
     report = ybs.ybs_report(hrt, date(2027, 1, 1), date(2027, 3, 31))
     assert report["loans"] == 1 and report["young"]["count"] == 1 and not report["unflagged"]
+
+
+@pytest.mark.spec("104", "AR-14")
+@pytest.mark.parametrize("determinations", [None, "bad", [{"rule_id": "AR-14", "details": None}]])
+def test_ybs_malformed_snapshot_evidence_is_unflagged(determinations):
+    content = {"determinations": determinations}
+    assert ybs.snapshot_flags(content) is None
+    assert not ybs.snapshot_not_applicable(content)
+
+
+@pytest.mark.spec("104", "AR-14")
+def test_ybs_scoped_snapshot_cannot_use_override_as_scope_proof():
+    item = {
+        "rule_id": "AR-14",
+        "outcome": "indeterminate",
+        "effective_outcome": "ybs",
+        "details": {"scope_status": "included", "young": True, "beginning": False, "small": False},
+    }
+    assert ybs.snapshot_flags({"determinations": [item]}) is None
+    item.update(effective_outcome="not_applicable", details={"scope_status": "excluded"})
+    assert not ybs.snapshot_not_applicable({"determinations": [item]})
