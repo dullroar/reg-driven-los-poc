@@ -103,3 +103,37 @@ def test_the_context_records_the_ar03_outcome_that_the_rule_read():
     ctx = context(EXEMPT_PURPOSE)
     evaluate("AR-09", ctx, "CR1")
     assert ctx.outcomes_read == {"AR-03:CR1": EXEMPT_PURPOSE}
+
+
+EXEMPT = "exempt_business_or_agricultural_purpose"
+
+
+def separate_requests(*, method=None):
+    return RuleContext.for_test(
+        facts={
+            ("credit_request", "CR1"): {},
+            ("credit_request", "CR2"): {},
+            ("credit_request", "CR3"): {},
+        },
+        children={("application", "APP1", "credit_request"): ["CR1", "CR2", "CR3"]},
+        parents={("credit_request", "CR1", "application"): "APP1"},
+        params={"eir_allocation_method": method} if method is not None else {},
+        outcomes={("AR-03", "CR1"): EXEMPT},
+    )
+
+
+def test_shared_sibling_requests_without_group_do_not_claim_an_allocation_method():
+    ctx = separate_requests(method="pro_rata_by_principal")
+    result = evaluate("AR-09", ctx, "CR1")
+    assert result.outcome == "required"
+    assert result.details["allocation_method"] == ""
+    assert "eir_allocation_method" not in ctx.params_read
+
+
+def test_closing_group_absent_siblings_do_not_require_allocation_parameter():
+    ctx = separate_requests()
+    result = evaluate("AR-09", ctx, "CR1")
+    assert result.outcome == "required"
+    assert result.details["allocation_method"] == ""
+    assert "eir_allocation_method" not in ctx.params_read
+
