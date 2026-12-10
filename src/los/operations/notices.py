@@ -17,7 +17,7 @@ from los.clock import INSTITUTION_ZONE
 from los.deadlines.conditions import PREDICATES, condition_state
 from los.deadlines.engine import deadlines_of, load_rules
 from los.deadlines.score_duties import active_duties
-from los.errors import ControlError, FactError, WorkflowError
+from los.errors import ControlError, FactError, LosError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
 from los.notices.send import check_applies, load_notices, territory_recipients
@@ -140,12 +140,21 @@ def applicable_notices(call: Call) -> dict:
 
             grouped = grouped_notice_status(rt, application_id)
             if grouped is not None:
-                recipient = disclosures.recipients_of(rt, application_id)[0]
-                name = rt.store.get("party", recipient, "legal_name")
+                try:
+                    recipient = disclosures.recipients_of(rt, application_id)[0]
+                except LosError:
+                    recipient = None
+                name = rt.store.get("party", recipient, "legal_name") if recipient else None
                 for request_id, complete in grouped.items():
                     if not complete:
-                        item = _item(notice_id, notices, "DL-24", None, "open", sent)
+                        try:
+                            content.n04_data(rt, application_id, request_id)
+                            ready = recipient is not None
+                        except LosError:
+                            ready = False
+                        item = _item(notice_id, notices, "DL-24", None, "open" if ready else "review", sent)
                         item.update(
+                            ready_to_send=ready,
                             credit_request_id=request_id,
                             recipient_party_id=recipient,
                             recipient_name=name.value if name else None,
