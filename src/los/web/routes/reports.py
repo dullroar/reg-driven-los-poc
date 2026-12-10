@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 
 from los.operations.local_time import local_date
-from los.web.deps import UserDep, error_context, money, operate, rate, redirect, render, yes_no
+from los.web.deps import UserDep, date_time, error_context, money, operate, rate, redirect, render, yes_no
 from los.web.routes.applications import words
 from los.web.routes.compliance import _data, _posted, _worded
 from los.web.routes.facts import (
@@ -87,6 +87,10 @@ DETAIL_WORDS = {
     "requested_on": "Asked for on",
     "approved_by": "Approved by",
     "approved_on": "Approved on",
+    "refused_by": "Refused by",
+    "refused_at": "Refused at",
+    "refusal_reason": "Reason for refusal",
+    "status": "Decision status",
     "authority": "Authority",
     "number": "Exception number",
     "exception": "Exception",
@@ -628,6 +632,8 @@ def _detail(request: Request, key: str, value: Any, roles: dict[str, str]) -> di
         return item
     if key == "rule_id":
         return {**item, "spec_id": value}
+    if key == "refused_at":
+        return {**item, "value": date_time(None, value)}
     if key in ("outcome", "original_outcome", "duty_pair"):
         return {**item, "value": say(words(value))}
     if key == "authority":

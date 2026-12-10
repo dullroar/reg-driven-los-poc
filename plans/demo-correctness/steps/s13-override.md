@@ -1,6 +1,6 @@
 ---
 id: s13-override
-status: pending
+status: done
 depends_on: [a06-register-lineage]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/services tests/web tests/rules -k override && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T00:56:50Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Let a second reviewer refuse an override and retain the decision
@@ -43,6 +43,12 @@ API and screen both enforce role and separation of duties. On refusal the effect
 ## Record
 
 Record the gate, result and date. If work stops, record the remaining work below.
+
+- Override review and the rule-resolution task are distinct. Refusal ends pending review of that request, but does not close the task or change the rule outcome. An earlier approved override remains in effect.
+- Approval and refusal compete for one pending request. A refusal has its own immutable record and keeps the original request and determination. Both the API and the review screen use the same decision operation.
+- Two HTTP tests overlap separate connections with the winning decision still uncommitted. Each act wins in one test. The loser receives a control refusal, and only a winning approval closes the open rule task.
+- The first full gate found that the new operation was absent from the independent role matrix. The new matrix fragment declares Approver and Compliance Specialist as specified. The matrix assertion and all older entries are unchanged.
+- This is the institution's decision in specification sections 3.9 and 7.4. The regulatory authority status of that decision is unchanged.
 
 ## Resume notes
 

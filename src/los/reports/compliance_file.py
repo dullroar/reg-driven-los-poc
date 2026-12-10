@@ -182,8 +182,11 @@ def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) ->
                     }
                 )
             rows = rt.conn.execute(
-                "SELECT o.*, d.outcome AS original_outcome FROM determination_override o"
-                " JOIN determination d USING (determination_id) WHERE d.rule_id = ? AND d.subject_id = ?"
+                "SELECT o.*, d.outcome AS original_outcome, r.refused_by, r.refused_at, "
+                "r.reason AS refusal_reason FROM determination_override o"
+                " JOIN determination d USING (determination_id) "
+                "LEFT JOIN determination_override_refusal r ON r.override_id = o.override_id "
+                "WHERE d.rule_id = ? AND d.subject_id = ?"
                 " ORDER BY o.override_id",
                 (rule_id, subject_id),
             ).fetchall()
@@ -197,9 +200,14 @@ def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) ->
                     "outcome": row["outcome"],
                     "reason": row["reason"],
                     "requested_by": _user(rt, row["requested_by"]),
+                    "requested_at": row["requested_at"],
                     "approved_by": _user(rt, row["approved_by"]),
                     "authority": row["authority"],
                     "approved_at": row["approved_at"],
+                    "status": "approved" if row["approved_by"] else "refused" if row["refused_by"] else "pending",
+                    "refused_by": _user(rt, row["refused_by"]),
+                    "refused_at": row["refused_at"],
+                    "refusal_reason": row["refusal_reason"],
                 }
                 for row in rows
             )

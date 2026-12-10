@@ -27,7 +27,7 @@
         <span class="badge {{ 'badge-block' if d.effective_outcome == 'indeterminate' else 'badge-ok' }}">{{ d.effective_outcome | words }}</span>
         {% if d.effective_outcome == "indeterminate" %}<br>A gate does not pass with this outcome.{% endif %}
         {% if d.override and d.override.approved %}<br>Override approved.{% if d.effective_outcome != d.outcome %} The rule gave: {{ d.outcome | words }}.{% endif %}{% endif %}
-        {% if d.override and not d.override.approved %}<br><span class="badge badge-o">Override: waits for approval</span>{% endif %}
+        {% if d.override and d.override.status == "pending" %}<br><span class="badge badge-o">Override: waits for approval</span>{% elif d.override and d.override.status == "refused" %}<br>Override refused.{% endif %}
       </td>
       <td class="rationale">{{ d.rationale | plain(known) | or_not_recorded }}</td>
       <td>{{ official_citation(d.cites | join("; ")) if d.cites else "Not recorded" }}</td>

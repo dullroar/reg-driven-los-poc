@@ -110,8 +110,8 @@
       <td>{{ o.outcome | words }}</td>
       <td>{{ o.reason }}</td>
       <td>{{ o.requested_by.display_name if o.requested_by else "Not recorded" }}</td>
-      <td>{{ o.approved_by.display_name if o.approved_by else "Waits for approval" }}</td>
-      <td>{{ o.approved_at | datetime }}</td>
+      <td>{% if o.refused_by %}Refused by {{ o.refused_by.display_name }}. {{ o.refusal_reason }}{% elif o.approved_by %}{{ o.approved_by.display_name }}{% else %}Waits for approval{% endif %}</td>
+      <td>{{ (o.refused_at or o.approved_at) | datetime }}</td>
     </tr>
     {% endfor %}
   </table>

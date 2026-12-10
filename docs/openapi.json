@@ -2228,7 +2228,7 @@
     },
     "/api/v1/applications/{application_id}/determinations": {
       "get": {
-        "description": "List the current determination of each rule for an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"determination_id\", \"rule_id\", \"rule_version\", \"subject_entity\", \"subject_id\",\n\"outcome\", \"effective_outcome\", \"rationale\", \"cites\", \"missing_facts\", \"evaluated_at\", \"override\"}]}`.\n`override` is the newest override record (`override_id`, `outcome`, `reason`, `requested_by`, `approved_by`,\n`authority`, `approved_at`, `approved`) or null. `effective_outcome` is the approved override, else the\noutcome. Sorted by rule and subject. 404 for an unknown application.",
+        "description": "List the current determination of each rule for an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"items\": [{\"determination_id\", \"rule_id\", \"rule_version\", \"subject_entity\", \"subject_id\",\n\"outcome\", \"effective_outcome\", \"rationale\", \"cites\", \"missing_facts\", \"evaluated_at\", \"override\"}]}`.\n`override` is the newest override record (`override_id`, `outcome`, `reason`, `requested_by`, `approved_by`,\n`authority`, `approved_at`, `approved`, `status`, `requested_at`, `refused_by`, `refused_at`, `refusal_reason`)\nor null. `effective_outcome` is the approved override, else the\noutcome. Sorted by rule and subject. 404 for an unknown application.",
         "operationId": "determinations.list",
         "parameters": [
           {
@@ -10290,6 +10290,135 @@
           }
         ],
         "summary": "Approve an override as a second user",
+        "tags": [
+          "determinations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "approver",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/overrides/{override_id}/refuse": {
+      "post": {
+        "description": "Refuse an override as a second user.\n\nRoles: Approver, Compliance Specialist.\n\nRefuse a pending request with a nonempty `reason` in the body.\n\nResult: `{\"ok\": true, \"override_id\", \"determination_id\", \"approved\": false, \"status\": \"refused\"}`.\nThe rule outcome stays unchanged. 400 for an invalid body, 403 when the role, requester separation,\nreason or request state is invalid, and 404 when the override does not exist.",
+        "operationId": "determinations.refuse_override",
+        "parameters": [
+          {
+            "description": "The number of the override.",
+            "in": "path",
+            "name": "override_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "reason": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Refuse an override as a second user",
         "tags": [
           "determinations"
         ],

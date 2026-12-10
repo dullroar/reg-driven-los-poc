@@ -145,23 +145,80 @@ def request_override(
 
 
 @implements("F-3")
-def approve_override(
-    conn: sqlite3.Connection, override_id: int, approved_by: str, authority: str, clock: Clock
-) -> None:
+def approve_override(conn: sqlite3.Connection, override_id: int, approved_by: str, authority: str, clock: Clock) -> int:
     """Approve an override. The approver must be another user than the requester."""
-    row = conn.execute("SELECT * FROM determination_override WHERE override_id = ?", (override_id,)).fetchone()
+    if not approved_by or not approved_by.strip():
+        raise ControlError("another user than the requester must approve the override", spec_ids=("F-3",))
+    if not authority or not authority.strip():
+        raise ControlError("an approval names its authority", spec_ids=("F-3",))
+    try:
+        row = conn.execute(
+            "UPDATE determination_override SET approved_by = ?, authority = ?, approved_at = ? "
+            "WHERE override_id = ? AND approved_by IS NULL AND requested_by <> ? "
+            "AND NOT EXISTS (SELECT 1 FROM determination_override_refusal WHERE override_id = ?) "
+            "RETURNING determination_id",
+            (approved_by, authority, clock.now().isoformat(), override_id, approved_by, override_id),
+        ).fetchone()
+        if row is not None:
+            return int(row[0])
+        _override_decision_error(conn, override_id, approved_by)
+    except sqlite3.OperationalError as error:
+        _raise_busy(error)
+        raise
+    raise AssertionError("unreachable")
+
+
+class UnknownOverride(FactError):
+    """The requested override does not exist."""
+
+
+def _override_decision_error(conn: sqlite3.Connection, override_id: int, user_id: str) -> None:
+    row = conn.execute(
+        "SELECT requested_by, approved_by, EXISTS (SELECT 1 FROM determination_override_refusal r "
+        "WHERE r.override_id = o.override_id) AS refused FROM determination_override o WHERE override_id = ?",
+        (override_id,),
+    ).fetchone()
     if row is None:
-        raise FactError(f"unknown override {override_id}")
+        raise UnknownOverride(f"unknown override {override_id}")
+    if row["requested_by"] == user_id:
+        raise ControlError("another user than the requester must decide the override", spec_ids=("F-3",))
     if row["approved_by"] is not None:
         raise ControlError("the override is approved already", spec_ids=("F-3",))
-    if not approved_by or approved_by == row["requested_by"]:
-        raise ControlError("another user than the requester must approve the override", spec_ids=("F-3",))
-    if not authority:
-        raise ControlError("an approval names its authority", spec_ids=("F-3",))
-    conn.execute(
-        "UPDATE determination_override SET approved_by = ?, authority = ?, approved_at = ? WHERE override_id = ?",
-        (approved_by, authority, clock.now().isoformat(), override_id),
-    )
+    if row["refused"]:
+        raise ControlError("the override is refused already", spec_ids=("F-3",))
+    raise ControlError("the override could not be decided; try again", spec_ids=("F-3",))
+
+
+def _raise_busy(error: sqlite3.OperationalError) -> None:
+    if getattr(error, "sqlite_errorcode", 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        raise ControlError("The override is being decided. Retry the whole operation.", spec_ids=("F-3",)) from error
+
+
+@implements("F-3")
+def refuse_override(
+    conn: sqlite3.Connection, override_id: int, refused_by: str, refusal_reason: str, clock: Clock
+) -> int:
+    """Record a second user's refusal without changing the effective outcome."""
+    if not refused_by or not refused_by.strip():
+        raise ControlError("another user than the requester must refuse the override", spec_ids=("F-3",))
+    if not refusal_reason or not refusal_reason.strip():
+        raise ControlError("a refusal needs a reason", spec_ids=("F-3",))
+    try:
+        row = conn.execute(
+            "INSERT INTO determination_override_refusal (override_id, refused_by, refused_at, reason) "
+            "SELECT override_id, ?, ?, ? FROM determination_override o WHERE override_id = ? "
+            "AND approved_by IS NULL AND requested_by <> ? "
+            "AND NOT EXISTS (SELECT 1 FROM determination_override_refusal r WHERE r.override_id = o.override_id) "
+            "RETURNING (SELECT determination_id FROM determination_override WHERE override_id = ?)",
+            (refused_by, clock.now().isoformat(), refusal_reason, override_id, refused_by, override_id),
+        ).fetchone()
+        if row is not None:
+            return int(row[0])
+        _override_decision_error(conn, override_id, refused_by)
+    except sqlite3.OperationalError as error:
+        _raise_busy(error)
+        raise
+    raise AssertionError("unreachable")
 
 
 def approved_override_of(conn: sqlite3.Connection, determination_id: int) -> sqlite3.Row | None:

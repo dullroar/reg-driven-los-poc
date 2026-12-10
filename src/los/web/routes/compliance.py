@@ -204,8 +204,22 @@ async def determinations_run(request: Request, application_id: str, _user: UserD
     return _list_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
 
 
-def _detail_page(request: Request, application_id: str, determination_id: str, *, error=None, status_code=200):
+def _scoped_determination(request: Request, application_id: str, determination_id: str, override_id: str = "") -> dict:
+    """Only act on a determination of this application's current subjects, including older versions."""
+    listed = _data(operate(request, "determinations.list", path={"application_id": application_id}))["items"]
     item = _data(operate(request, "determinations.get", path={"determination_id": determination_id}))
+    if not any(
+        current["rule_id"] == item["rule_id"]
+        and current["subject_id"] == item["subject_id"]
+        and current["subject_entity"] == item["subject_entity"]
+        for current in listed
+    ) or (override_id and not any(str(row["override_id"]) == override_id for row in item["overrides"])):
+        raise HTTPException(status_code=404, detail="Determination or override not found for this application.")
+    return item
+
+
+def _detail_page(request: Request, application_id: str, determination_id: str, *, error=None, status_code=200):
+    item = _scoped_determination(request, application_id, determination_id)
     overview, known = _application(request, application_id)
     missing = []
     for key in item["missing_facts"]:
@@ -251,6 +265,7 @@ async def determination_page(request: Request, application_id: str, determinatio
 
 @router.post("/applications/{application_id}/determinations/{determination_id}/override")
 async def override_request(request: Request, application_id: str, determination_id: str, _user: UserDep):
+    _scoped_determination(request, application_id, determination_id)
     posted = _posted(await request.form())
     body = {"outcome": posted.get("outcome", ""), "reason": posted.get("reason", "")}
     outcome = operate(
@@ -270,12 +285,34 @@ async def override_request(request: Request, application_id: str, determination_
 async def override_approve(
     request: Request, application_id: str, determination_id: str, override_id: str, _user: UserDep
 ):
+    _scoped_determination(request, application_id, determination_id, override_id)
     posted = _posted(await request.form())
     body = {"authority": posted["authority"]} if posted.get("authority") else {}
     outcome = operate(request, "determinations.approve_override", path={"override_id": override_id}, body=body)
     if outcome.ok:
         return redirect(
             f"/applications/{application_id}/determinations/{determination_id}", flash="The override was approved."
+        )
+    return _detail_page(
+        request, application_id, determination_id, error=error_context(outcome), status_code=outcome.status
+    )
+
+
+@router.post("/applications/{application_id}/determinations/{determination_id}/overrides/{override_id}/refuse")
+async def override_refuse(
+    request: Request, application_id: str, determination_id: str, override_id: str, _user: UserDep
+):
+    _scoped_determination(request, application_id, determination_id, override_id)
+    posted = _posted(await request.form())
+    outcome = operate(
+        request,
+        "determinations.refuse_override",
+        path={"override_id": override_id},
+        body={"reason": posted.get("reason", "")},
+    )
+    if outcome.ok:
+        return redirect(
+            f"/applications/{application_id}/determinations/{determination_id}", flash="The override was refused."
         )
     return _detail_page(
         request, application_id, determination_id, error=error_context(outcome), status_code=outcome.status
