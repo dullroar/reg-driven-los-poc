@@ -26,13 +26,14 @@ from zoneinfo import ZoneInfo
 from los import monitoring
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
-from los.errors import ControlError, FactError, WorkflowError
+from los.errors import ControlError, FactError, RestrictedError, WorkflowError
 from los.facts import Fact
 from los.reports import hmda_fig_property_values, hmda_fig_rows, hmda_fig_term_values, hmda_transmittal
 from los.reports.hmda_fig_format import render_guide
 from los.reports.hmda_fig_layout import Guide, load_guide
 from los.reports.hmda_fig_monitoring import WITHHELD as WITHHELD
 from los.reports.hmda_fig_validation import validate_fig
+from los.reports.hmda_register_evidence import Evidence
 from los.rules import determinations
 from los.rules.ar03_reg_z_coverage import COVERED, EXEMPT_NOT_NATURAL_PERSON, EXEMPT_PURPOSE
 from los.rules.base import INDETERMINATE
@@ -273,16 +274,24 @@ def _text(value: Any) -> Any:
     return value
 
 
-def _loan_amount(rt: Runtime, credit_request_id: str) -> Decimal | None:
+def _loan_amount(rt: Runtime, credit_request_id: str, evidence: Evidence | None = None) -> Decimal | None:
     for attribute in ("note_amount", "commitment_amount", "approved_amount", "requested_amount"):
-        value = fact_value(rt, "credit_request", credit_request_id, attribute)
+        value = (
+            evidence.fact(rt, "credit_request", credit_request_id, attribute, "loan_amount")
+            if evidence
+            else fact_value(rt, "credit_request", credit_request_id, attribute)
+        )
         if value is not None:
             return value
     return None
 
 
-def _application_date(rt: Runtime, application_id: str) -> date | None:
-    received = fact_value(rt, "application", application_id, "received_at")
+def _application_date(rt: Runtime, application_id: str, evidence: Evidence | None = None) -> date | None:
+    received = (
+        evidence.fact(rt, "application", application_id, "received_at", "application_date")
+        if evidence
+        else fact_value(rt, "application", application_id, "received_at")
+    )
     if received is None:
         return None
     if hasattr(received, "astimezone"):
@@ -290,26 +299,45 @@ def _application_date(rt: Runtime, application_id: str) -> date | None:
     return received
 
 
-def chosen_link(rt: Runtime, credit_request_id: str) -> tuple[str, str] | None:
+def chosen_link(rt: Runtime, credit_request_id: str, evidence: Evidence | None = None) -> tuple[str, str] | None:
     """`(link_id, collateral_id)` of the dwelling that the register describes: the first Regulation C dwelling."""
     links = rt.conn.execute(
         "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
     ).fetchall()
     for link in links:
-        flags = determinations.current(rt.conn, "AR-02", link["collateral_id"])
+        if evidence:
+            evidence.add("collateral_selection", "entity", link["id"], name="collateral_link")
+            evidence.add("collateral_selection", "entity", link["collateral_id"], name="collateral")
+        flags = (
+            evidence.determination(
+                rt,
+                "AR-02",
+                link["collateral_id"],
+                "occupancy",
+                "lien_status",
+                "census_tract",
+                "collateral_selection",
+            )
+            if evidence
+            else determinations.current(rt.conn, "AR-02", link["collateral_id"])
+        )
         if flags is not None and flags.details.get("dwelling_reg_c") is True:
             return link["id"], link["collateral_id"]
     return (links[0]["id"], links[0]["collateral_id"]) if links else None
 
 
-def applicant_ids(rt: Runtime, application_id: str) -> list[str]:
+def applicant_ids(rt: Runtime, application_id: str, evidence: Evidence | None = None) -> list[str]:
     """The applicants and borrowers, without parties that only act in another capacity."""
     rows = rt.conn.execute(
         "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
     ).fetchall()
     found: list[str] = []
     for row in rows:
-        role = fact_value(rt, "application_party", row["id"], "role")
+        role = (
+            evidence.fact(rt, "application_party", row["id"], "role", "income_thousands", "monitoring")
+            if evidence
+            else fact_value(rt, "application_party", row["id"], "role")
+        )
         roles = {role} if isinstance(role, str) else set(role or [])
         if roles.isdisjoint(REGISTER_PARTY_ROLES):
             continue
@@ -318,7 +346,7 @@ def applicant_ids(rt: Runtime, application_id: str) -> list[str]:
     return found
 
 
-def income_inputs(rt: Runtime, party_ids: Iterable[str]) -> list[Fact]:
+def income_inputs(rt: Runtime, party_ids: Iterable[str], evidence: Evidence | None = None) -> list[Fact]:
     """The income fact from the newest dated statement with a value for each applicant."""
     facts = []
     for party_id in party_ids:
@@ -329,8 +357,14 @@ def income_inputs(rt: Runtime, party_ids: Iterable[str]) -> list[Fact]:
         for statement in statements:
             statement_id = statement["id"]
             fact = rt.store.get("financial_statement", statement_id, "income_relied_on")
+            if evidence:
+                evidence.fact(rt, "financial_statement", statement_id, "income_relied_on", "income_thousands")
             if fact is not None and fact.value != UNKNOWN:
-                end = fact_value(rt, "financial_statement", statement_id, "period_end") or date.min
+                end = (
+                    evidence.fact(rt, "financial_statement", statement_id, "period_end", "income_thousands")
+                    if evidence
+                    else fact_value(rt, "financial_statement", statement_id, "period_end")
+                ) or date.min
                 dated.append((end, statement_id, fact))
         if dated:
             facts.append(max(dated, key=lambda item: item[:2])[2])
@@ -345,26 +379,41 @@ def income_thousands(facts: list[Fact]) -> str | None:
     return format((total / 1000).quantize(Decimal(1), rounding=ROUND_HALF_UP), "f")
 
 
-def _rate_spreads(rt: Runtime, credit_request_id: str) -> list[Decimal | None]:
+def _rate_spreads(rt: Runtime, credit_request_id: str, evidence: Evidence | None = None) -> list[Decimal | None]:
     rows = rt.conn.execute(
         "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY rowid DESC", (credit_request_id,)
     ).fetchall()
-    return [fact_value(rt, "pricing_terms", row["id"], "rate_spread") for row in rows]
+    return [
+        evidence.fact(rt, "pricing_terms", row["id"], "rate_spread", "pricing_spread_inputs")
+        if evidence
+        else fact_value(rt, "pricing_terms", row["id"], "rate_spread")
+        for row in rows
+    ]
 
 
-def _fig_rate_spread(rt: Runtime, credit_request_id: str, spreads: list[Decimal | None]) -> list[str]:
-    coverage = determinations.effective_outcome(rt.conn, "AR-03", credit_request_id)
+def _fig_rate_spread(
+    rt: Runtime, credit_request_id: str, spreads: list[Decimal | None], evidence: Evidence | None = None
+) -> list[str]:
+    coverage = (
+        evidence.effective_outcome(rt, "AR-03", credit_request_id, "fig:59")
+        if evidence
+        else determinations.effective_outcome(rt.conn, "AR-03", credit_request_id)
+    )
     if coverage in {EXEMPT_PURPOSE, EXEMPT_NOT_NATURAL_PERSON}:
         return ["NA", ""]
     if coverage != COVERED:
         return ["", "The register does not establish Regulation Z coverage for the reported rate spread."]
+    if evidence is not None:
+        evidence.include("fig:59", "pricing_spread_inputs")
     if len(spreads) == 1 and spreads[0] is not None:
         return [format(spreads[0], "f"), ""]
     return ["", "The register does not identify one Regulation Z APR and APOR spread for the reported action."]
 
 
 @implements("080", "105")
-def build_row(rt: Runtime, credit_request_id: str, *, by: str, user_roles: Iterable[str]) -> dict[str, Any]:
+def build_row(
+    rt: Runtime, credit_request_id: str, *, by: str, user_roles: Iterable[str], evidence: Evidence | None = None
+) -> dict[str, Any]:
     """The register row of one credit request. It needs AR-08 `reportable` and a final action.
 
     A value that no fact gives is `None`: `validate_row` names it. The monitoring information needs the role
@@ -375,46 +424,102 @@ def build_row(rt: Runtime, credit_request_id: str, *, by: str, user_roles: Itera
     if owner is None:
         raise WorkflowError(f"The credit request '{credit_request_id}' does not exist.")
     application_id = owner["application_id"]
-    ar08 = determinations.current(rt.conn, "AR-08", credit_request_id)
-    if ar08 is None or determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) != REPORTABLE:
+    if evidence:
+        evidence.add("application_id", "entity", application_id, name="application")
+        evidence.add("credit_request_id", "entity", credit_request_id, name="credit_request")
+        evidence.add("uli", "entity", credit_request_id, name="credit_request")
+        evidence.fact(rt, "application", application_id, "status", "action_taken")
+    ar08 = (
+        evidence.determination(rt, "AR-08", credit_request_id, "loan_purpose", "business_purpose_flag")
+        if evidence
+        else determinations.current(rt.conn, "AR-08", credit_request_id)
+    )
+    ar08_effective = (
+        evidence.effective_outcome(rt, "AR-08", credit_request_id, "loan_purpose", "business_purpose_flag")
+        if evidence
+        else determinations.effective_outcome(rt.conn, "AR-08", credit_request_id)
+    )
+    if ar08 is None or ar08_effective != REPORTABLE:
         raise WorkflowError(f"The credit request '{credit_request_id}' is not reportable under AR-08.")
-    action = fact_value(rt, "application", application_id, "action_taken")
+    action = (
+        evidence.fact(rt, "application", application_id, "action_taken", "action_taken", "action_taken_external")
+        if evidence
+        else fact_value(rt, "application", application_id, "action_taken")
+    )
     if action is None:
         raise WorkflowError(f"The application '{application_id}' has no final action yet.")
 
     code = next((c for c in rt.catalog.codes("ActionTaken") if c.code == action), None)
-    link = chosen_link(rt, credit_request_id)
+    link = chosen_link(rt, credit_request_id, evidence)
     link_id, collateral_id = link if link else (None, None)
-    lien = fact_value(rt, "collateral_link", link_id, "lien_position") if link_id else None
-    ar05 = determinations.effective_outcome(rt.conn, "AR-05", credit_request_id)
+    lien = (
+        (
+            evidence.fact(rt, "collateral_link", link_id, "lien_position", "lien_status")
+            if evidence
+            else fact_value(rt, "collateral_link", link_id, "lien_position")
+        )
+        if link_id
+        else None
+    )
+    ar05 = (
+        evidence.effective_outcome(rt, "AR-05", credit_request_id, "hpml", "rate_spread")
+        if evidence
+        else determinations.effective_outcome(rt.conn, "AR-05", credit_request_id)
+    )
     is_hpml = None if ar05 in (None, INDETERMINATE) else ar05 == HPML
-    action_date = fact_value(rt, "application", application_id, "action_taken_date")
+    action_date = (
+        evidence.fact(rt, "application", application_id, "action_taken_date", "action_date", "uli")
+        if evidence
+        else fact_value(rt, "application", application_id, "action_taken_date")
+    )
     reporting_year = action_date.year if isinstance(action_date, date) else None
-    lei = rt.params.get("hmda_lei", f"{reporting_year:04d}-12-31") if reporting_year else None
-    loan_amount = _loan_amount(rt, credit_request_id)
-    applicants = applicant_ids(rt, application_id)
-    spreads = _rate_spreads(rt, credit_request_id)
+    lei = (
+        (
+            evidence.parameter(rt, "hmda_lei", f"{reporting_year:04d}-12-31", "uli")
+            if evidence
+            else rt.params.get("hmda_lei", f"{reporting_year:04d}-12-31")
+        )
+        if reporting_year
+        else None
+    )
+    loan_amount = _loan_amount(rt, credit_request_id, evidence)
+    applicants = applicant_ids(rt, application_id, evidence)
+    spreads = _rate_spreads(rt, credit_request_id, evidence)
+    if evidence is not None and is_hpml:
+        evidence.include("rate_spread", "pricing_spread_inputs")
 
     row: dict[str, Any] = {
         "application_id": application_id,
         "credit_request_id": credit_request_id,
         "uli": uli(str(lei[0]), loan_id_for(credit_request_id)) if lei else None,
-        "application_date": _application_date(rt, application_id),
+        "application_date": _application_date(rt, application_id, evidence),
         "action_taken": action,
         "action_taken_external": code.external_code if code and code.external_code else None,
         "action_date": action_date,
         "loan_amount": loan_amount,
         "loan_purpose": ar08.details.get("hmda_purpose") or None,
         "business_purpose_flag": ar08.details.get("hmda_business_purpose_flag"),
-        "occupancy": fact_value(rt, "collateral", collateral_id, "occupancy") if collateral_id else None,
+        "occupancy": (
+            evidence.fact(rt, "collateral", collateral_id, "occupancy", "occupancy")
+            if evidence
+            else fact_value(rt, "collateral", collateral_id, "occupancy")
+        )
+        if collateral_id
+        else None,
         "lien_status": lien,
-        "census_tract": fact_value(rt, "collateral", collateral_id, "census_tract") if collateral_id else None,
+        "census_tract": (
+            evidence.fact(rt, "collateral", collateral_id, "census_tract", "census_tract")
+            if evidence
+            else fact_value(rt, "collateral", collateral_id, "census_tract")
+        )
+        if collateral_id
+        else None,
         "hpml": is_hpml,
         "rate_spread": next((value for value in spreads if value is not None), None) if is_hpml else None,
-        "income_thousands": income_thousands(income_inputs(rt, applicants)),
+        "income_thousands": income_thousands(income_inputs(rt, applicants, evidence)),
     }
     row = {key: _text(value) for key, value in row.items()}
-    row["applicant_slots"] = hmda_fig_rows.applicant_slots(rt, application_id, fact_value)
+    row["applicant_slots"] = hmda_fig_rows.applicant_slots(rt, application_id, fact_value, evidence=evidence)
     row["fig_values"] = hmda_fig_rows.fig_values(
         rt,
         application_id,
@@ -422,32 +527,54 @@ def build_row(rt: Runtime, credit_request_id: str, *, by: str, user_roles: Itera
         row["action_taken_external"],
         fact_value,
         credit_request_id=credit_request_id,
+        evidence=evidence,
     )
-    reverse = fact_value(rt, "credit_request", credit_request_id, "reverse_mortgage")
+    reverse = (
+        evidence.fact(rt, "credit_request", credit_request_id, "reverse_mortgage", "fig:59", "fig:108")
+        if evidence
+        else fact_value(rt, "credit_request", credit_request_id, "reverse_mortgage")
+    )
     if row["action_taken_external"] in {"1", "2", "8"}:
-        row["fig_values"]["59"] = ["NA", ""] if reverse is True else _fig_rate_spread(rt, credit_request_id, spreads)
+        if evidence is not None:
+            evidence.include("fig:59", "action_taken")
+        row["fig_values"]["59"] = (
+            ["NA", ""] if reverse is True else _fig_rate_spread(rt, credit_request_id, spreads, evidence)
+        )
     if isinstance(reverse, bool):
         row["fig_values"]["108"] = ["1" if reverse else "2", ""]
-    form = fact_value(rt, "credit_request", credit_request_id, "credit_form")
+    form = (
+        evidence.fact(rt, "credit_request", credit_request_id, "credit_form", "fig:109")
+        if evidence
+        else fact_value(rt, "credit_request", credit_request_id, "credit_form")
+    )
     if form in {"open_end", "closed_end"}:
         row["fig_values"]["109"] = ["1" if form == "open_end" else "2", ""]
     row["fig_values"].update(
-        hmda_fig_term_values.term_cells(rt, credit_request_id, row["action_taken_external"], fact_value)
+        hmda_fig_term_values.term_cells(
+            rt, credit_request_id, row["action_taken_external"], fact_value, evidence=evidence
+        )
     )
     if link_id and collateral_id:
         property_values = hmda_fig_property_values.property_cells(
-            rt, credit_request_id, link_id, collateral_id, fact_value
+            rt, credit_request_id, link_id, collateral_id, fact_value, evidence=evidence
         )
         row["fig_values"].update(property_values)
     # The monitoring store logs each read and refuses a caller without the role.
-    row["monitoring"] = {
-        party_id: {
-            key: _text(value)
-            for key, value in monitoring.read(rt, application_id, party_id, by=by, user_roles=roles).items()
-            if key in REGISTER_MONITORING_FIELDS
+    row["monitoring"] = {}
+    for party_id in applicants:
+        fact_ids: dict[str, int] = {}
+        values = monitoring.read(rt, application_id, party_id, by=by, user_roles=roles, fact_ids=fact_ids)
+        row["monitoring"][party_id] = {
+            key: _text(value) for key, value in values.items() if key in REGISTER_MONITORING_FIELDS
         }
-        for party_id in applicants
-    }
+        if evidence:
+            for key, fact_id in fact_ids.items():
+                if key in REGISTER_MONITORING_FIELDS:
+                    evidence.add(f"monitoring:{party_id}:{key}", "fact", fact_id)
+    if evidence is not None:
+        for field in ("occupancy", "lien_status", "census_tract"):
+            evidence.include(field, "collateral_selection")
+        evidence.close(row)
     return row
 
 
@@ -477,19 +604,34 @@ def build_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[st
     quarter_bounds(quarter)
     if is_locked(rt, quarter):
         raise ControlError(f"The quarter {quarter} is locked.", spec_ids=("G-08",))
-    rows = preview_quarter(rt, quarter, by=by, user_roles=user_roles)
-    return _store_quarter(rt, quarter, rows)
+    roles = tuple(user_roles)
+    # A refused monitoring read logs outside the transaction and must survive the refusal.
+    if monitoring.READ_ROLE not in roles:
+        preview_quarter(rt, quarter, by=by, user_roles=roles)
+        # An empty preview has no party read to refuse. It still does not authorize a rebuild.
+        monitoring.log_refused_read(rt, by=by, user_roles=roles, reason="Only compliance can build the register.")
+        raise RestrictedError("Only compliance can build the register.", spec_ids=("MI-2",))
+    evidence_by_request: dict[str, Evidence] = {}
+    with transaction(rt.conn):
+        rows = preview_quarter(rt, quarter, by=by, user_roles=roles, _evidence_sink=evidence_by_request)
+        return _store_quarter(rt, quarter, rows, evidence_by_request=evidence_by_request)
 
 
-def preview_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[str]) -> list[tuple[dict, list[str]]]:
+def preview_quarter(
+    rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[str], _evidence_sink: dict[str, Evidence] | None = None
+) -> list[tuple[dict, list[str]]]:
     """Compute open register rows and their problems."""
     quarter_bounds(quarter)
     roles = tuple(user_roles)
     rows: list[tuple[dict[str, Any], list[str]]] = []
     classifications = {item.credit_request_id: item for item in classify_final_actions(rt, quarter)}
     for application_id, credit_request_id in final_actions(rt, quarter):
+        evidence = None
+        if _evidence_sink is not None:
+            evidence = Evidence()
+            _evidence_sink[credit_request_id] = evidence
         try:
-            row = build_row(rt, credit_request_id, by=by, user_roles=roles)
+            row = build_row(rt, credit_request_id, by=by, user_roles=roles, evidence=evidence)
             problems = validate_row(row)
         except (FactError, WorkflowError) as error:
             row, problems = {"application_id": application_id, "credit_request_id": credit_request_id}, [error.message]
@@ -500,7 +642,13 @@ def preview_quarter(rt: Runtime, quarter: str, *, by: str, user_roles: Iterable[
     return rows
 
 
-def _store_quarter(rt: Runtime, quarter: str, rows: list[tuple[dict, list[str]]]) -> list[dict]:
+def _store_quarter(
+    rt: Runtime,
+    quarter: str,
+    rows: list[tuple[dict, list[str]]],
+    *,
+    evidence_by_request: dict[str, Evidence] | None = None,
+) -> list[dict]:
     with transaction(rt.conn):
         # Replace the full open quarter, including removal of requests that are no longer reportable.
         rt.conn.execute("DELETE FROM hmda_register_row WHERE quarter = ?", (quarter,))
@@ -518,6 +666,12 @@ def _store_quarter(rt: Runtime, quarter: str, rows: list[tuple[dict, list[str]]]
                     rt.clock.now().isoformat(),
                 ),
             )
+            if evidence_by_request is not None:
+                evidence = evidence_by_request[row["credit_request_id"]]
+                rt.conn.execute(
+                    "INSERT INTO hmda_register_lineage (credit_request_id, quarter, sources) VALUES (?, ?, ?)",
+                    (row["credit_request_id"], quarter, json.dumps(evidence.source(), sort_keys=True)),
+                )
     return [row for row, _ in rows]
 
 

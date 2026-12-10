@@ -164,16 +164,21 @@ def approve_override(
     )
 
 
+def approved_override_of(conn: sqlite3.Connection, determination_id: int) -> sqlite3.Row | None:
+    """Return the exact approved override selected for this determination, if any."""
+    return conn.execute(
+        "SELECT override_id, outcome FROM determination_override WHERE determination_id = ? AND approved_by IS NOT NULL"
+        " ORDER BY override_id DESC LIMIT 1",
+        (determination_id,),
+    ).fetchone()
+
+
 def effective_outcome(conn: sqlite3.Connection, rule_id: str, subject_id: str) -> str | None:
     """Return the approved override of the current determination, else its outcome. `None` if none exists."""
     determination = current(conn, rule_id, subject_id)
     if determination is None:
         return None
-    row = conn.execute(
-        "SELECT outcome FROM determination_override WHERE determination_id = ? AND approved_by IS NOT NULL"
-        " ORDER BY override_id DESC LIMIT 1",
-        (determination.determination_id,),
-    ).fetchone()
+    row = approved_override_of(conn, determination.determination_id)
     return row["outcome"] if row else determination.outcome
 
 

@@ -1,0 +1,5 @@
+table,column,description
+hmda_register_lineage,,"The source versions captured with one HMDA register row when built."
+hmda_register_lineage,credit_request_id,"The credit request of the register row."
+hmda_register_lineage,quarter,"The quarter of the register row."
+hmda_register_lineage,sources,"JSON object mapping each captured field to its source version references."

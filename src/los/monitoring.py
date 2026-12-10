@@ -221,12 +221,9 @@ def record(
     return stored
 
 
-@implements("MI-2", "127")
-def read(rt: Runtime, application_id: str, party_id: str, *, by: str, user_roles: Iterable[str]) -> dict[str, Any]:
-    """Return the current monitoring information as `{attribute: value}`. Only `compliance` may read.
-
-    Each call writes an `access_log` row. A refused call raises `RestrictedError` after the row is committed.
-    """
+def _authorize_read(
+    rt: Runtime, application_id: str, party_id: str, *, by: str, user_roles: Iterable[str], reason: str = ""
+) -> None:
     roles = tuple(user_roles)
     if READ_ROLE not in roles:
         _log(
@@ -250,12 +247,39 @@ def read(rt: Runtime, application_id: str, party_id: str, *, by: str, user_roles
         by=by,
         user_roles=roles,
         allowed=True,
-        reason="",
+        reason=reason,
     )
+
+
+@implements("MI-2", "127")
+def authorize_lineage_read(
+    rt: Runtime, application_id: str, party_id: str, *, by: str, user_roles: Iterable[str]
+) -> None:
+    """Log and check access before disclosing provenance for a locked monitoring value."""
+    _authorize_read(rt, application_id, party_id, by=by, user_roles=user_roles, reason="Locked register lineage.")
+
+
+@implements("MI-2", "127")
+def read(
+    rt: Runtime,
+    application_id: str,
+    party_id: str,
+    *,
+    by: str,
+    user_roles: Iterable[str],
+    fact_ids: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    """Read current monitoring values and optionally capture the versions from those same reads.
+
+    Only compliance can read. A refused call raises `RestrictedError` after the audit row is committed.
+    """
+    _authorize_read(rt, application_id, party_id, by=by, user_roles=user_roles)
     row_id = _row_id(rt, application_id, party_id, by, create=False)
     if row_id is None:
         return {}
     facts = rt.store.current(ENTITY, row_id, restricted_ok=True)
+    if fact_ids is not None:
+        fact_ids.update({attribute: fact.fact_id for attribute, fact in facts.items()})
     return {attribute: fact.value for attribute, fact in facts.items()}
 
 

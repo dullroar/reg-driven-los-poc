@@ -1,6 +1,6 @@
 ---
 id: a06-register-lineage
-status: pending
+status: done
 depends_on: [a05-hmda-lock]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/reports tests/controls tests/api -k 'lineage or version' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T00:30:40Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Keep the version IDs that built each locked register row
@@ -48,6 +48,10 @@ evidence: ""
 ## Record
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+- The test ran first and reproduced drift. After the quarter locked, the old lineage query returned the later census tract instead of the tract stored in the row.
+- Capture evidence at build time, in the transaction that stores the row. The lock checks the capture. It does not re-read current data to fill lineage. Previously locked rows without a capture stay unchanged and report lineage as unavailable.
+- The stored version IDs do not grant access to monitoring records. A read of a locked monitoring value requires the same role and access log as any other monitoring read.
 
 ## Resume notes
 

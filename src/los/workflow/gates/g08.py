@@ -17,11 +17,56 @@ from typing import Any
 
 from los.db.connection import transaction
 from los.errors import ControlError, FactError
-from los.reports import hmda
+from los.reports import hmda, hmda_register_evidence
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.gates import Blocker, GateResult, determination_blockers, gate, result_of
+
+
+def _snapshot(text: str) -> dict | None:
+    try:
+        value = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _valid_lineage(text: str | None, row: dict) -> bool:
+    """Each stored field needs an explicit captured source or basis."""
+    try:
+        figures = row.get("fig_values", {})
+        monitoring = row.get("monitoring", {})
+        if not isinstance(figures, dict) or not isinstance(monitoring, dict):
+            return False
+        if any(not isinstance(cell, (list, tuple)) or not cell for cell in figures.values()):
+            return False
+        if any(not isinstance(attributes, dict) for attributes in monitoring.values()):
+            return False
+        value = json.loads(text) if text is not None else None
+        fields = hmda_register_evidence.field_values(row)
+    except (TypeError, ValueError, AttributeError, IndexError):
+        return False
+    return (
+        bool(value)
+        and isinstance(value, dict)
+        and all(value.get(field) for field in fields)
+        and all(
+            isinstance(field, str)
+            and bool(field)
+            and isinstance(sources, list)
+            and all(
+                isinstance(source, dict)
+                and isinstance(source.get("kind"), str)
+                and bool(source["kind"])
+                and isinstance(source.get("id"), (str, int))
+                and not isinstance(source.get("id"), bool)
+                and bool(source["id"])
+                for source in sources
+            )
+            for field, sources in value.items()
+        )
+    )
 
 
 @gate("G-08")
@@ -33,9 +78,9 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
         hmda.quarter_bounds(quarter)
     except FactError as error:
         return result_of([Blocker("G08_QUARTER_INVALID", error.message, "G-08")])
-    blockers: list[Blocker] = []
     if hmda.is_locked(rt, quarter):
-        blockers.append(Blocker("G08_ALREADY_LOCKED", f"The quarter {quarter} is locked already.", "G-08"))
+        return result_of([Blocker("G08_ALREADY_LOCKED", f"The quarter {quarter} is locked already.", "G-08")])
+    blockers: list[Blocker] = []
     reportable = set()
     uncertain = set()
     for item in hmda.classify_final_actions(rt, quarter):
@@ -87,9 +132,15 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
                     "G-08",
                 )
             )
-        elif (snapshot := json.loads(row["row"])).get("action_taken") != item.action or snapshot.get(
-            "action_date"
-        ) != item.action_date.isoformat():
+        elif (snapshot := _snapshot(row["row"])) is None:
+            blockers.append(
+                Blocker(
+                    "G08_LINEAGE_MISSING",
+                    f"Application {number}: invalid register snapshot. Build the register again.",
+                    "G-08",
+                )
+            )
+        elif snapshot.get("action_taken") != item.action or snapshot.get("action_date") != item.action_date.isoformat():
             blockers.append(
                 Blocker(
                     "G08_ROW_STALE",
@@ -97,6 +148,20 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
                     "G-08",
                 )
             )
+        else:
+            lineage = rt.conn.execute(
+                "SELECT sources FROM hmda_register_lineage WHERE credit_request_id = ? AND quarter = ?",
+                (credit_request_id, quarter),
+            ).fetchone()
+            if lineage is None or not _valid_lineage(lineage["sources"], snapshot):
+                blockers.append(
+                    Blocker(
+                        "G08_LINEAGE_MISSING",
+                        f"Application {number}: the register row has no valid captured lineage. "
+                        "Build the register again.",
+                        "G-08",
+                    )
+                )
     stored = rt.conn.execute(
         "SELECT credit_request_id FROM hmda_register_row WHERE quarter = ? ORDER BY credit_request_id", (quarter,)
     )
@@ -111,11 +176,11 @@ def lock_quarter(rt: Runtime, quarter: str, *, by: str) -> None:
     """Lock the register of a quarter. Refuse with `ControlError` and the blockers when G-08 fails."""
     if not by:
         raise ControlError("Say who locks the quarter (by).", spec_ids=("G-08",))
-    result = register_lock_gate(rt, "", quarter=quarter)
-    if not result.passed:
-        details = "; ".join(f"{b.code}: {b.text}" for b in result.blockers)
-        raise ControlError(f"The gate G-08 blocks the lock of {quarter}: {details}", spec_ids=("G-08",))
     with transaction(rt.conn):
+        result = register_lock_gate(rt, "", quarter=quarter)
+        if not result.passed:
+            details = "; ".join(f"{b.code}: {b.text}" for b in result.blockers)
+            raise ControlError(f"The gate G-08 blocks the lock of {quarter}: {details}", spec_ids=("G-08",))
         rt.conn.execute(
             "INSERT INTO hmda_quarter_lock (quarter, locked_at, locked_by) VALUES (?,?,?)",
             (quarter, rt.clock.now().isoformat(), by),
