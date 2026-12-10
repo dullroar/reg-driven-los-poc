@@ -52,4 +52,8 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Test-first commits `39be704`, `7f347b7` and `7f82c12` produced 16 intended failures and 12 passing controls in the combined selection. The misses were five FIG mappings, two FIG Other or category-order checks, six N-07 text checks, and three missing or wrong credit evidence records.
+- FIG reads ranked reasons actually adopted by the decision for the request, not reasons present in a bureau report. The mapping version is retained with row evidence. Code 3 for the nine synthetic credit-history factors is a project reading. The filing guide distinguishes codes 6, 7 and 8. Broad legacy reasons stay for review. Code 9 needs the actual specific text of each represented Other reason. Locked rows and sent notices do not change. See the [2027 FIG](https://ffiec.cfpb.gov/documentation/fig/2027/overview) and [Regulation B](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/#b-2).
+- A draft and any new decision copy name the author in `collected_by` with source `staff_observed`. A prior draft's recorded history stays intact. The receipt of a synthetic credit report is one event in its originating application, in the same transaction as the report and score. The event carries the actual pull time, identifiers and source, not the score or tax ID.
+- N-07 version 3 clarifies escrow cadence, duration and the insurer payment. The source check does not complete the deferred human comparison in c10.
+- On 2026-12-10 independent preflight passed 45 gate-selected tests, 1,249 integrated notice, service, API and report tests, and 30 of 30 external HTTP cases (1,198 API calls). Catalog, parameter, rule reads, issues, parity, generated documentation and context checks passed. The unchanged driver gate runs separately.
