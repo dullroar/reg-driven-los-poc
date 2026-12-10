@@ -340,6 +340,9 @@ One request for a credit facility inside an application.
 | `product_id` | Product | Code | `credit_request.product_id` | Election | 024 | The product from the product catalogue. |
 | `qualified_mortgage` | Qualified mortgage | Bool | - | Legal requirement | 135 | The loan is a qualified mortgage; exempt from the HPML appraisal rule. |
 | `requested_amount` | Requested amount | Money | - | Legal requirement | 010 | The amount that the applicant asked for. |
+| `respa_lender_basis` | RESPA lender evidence | Record | - | Election | 226 | Lender and funding evidence for the credit request. |
+| `respa_property_basis` | RESPA property evidence | Record | - | Election | 226 | Lien and residential property evidence for the credit request. |
+| `respa_transaction_basis` | RESPA transaction evidence | Record | - | Election | 226 | Transaction type and exception evidence for the credit request. |
 | `reverse_mortgage` | Reverse mortgage | Bool | - | Legal requirement | - | The loan is a reverse mortgage. Outside TRID; exempt from HPML escrow and appraisal rules. |
 | `streamlined_refinance` | Qualifying streamlined refinance | Bool | - | Legal requirement | 135 | A refinance that meets 12 CFR 1026.35(c)(2)(vii). |
 | `temporary_financing` | Temporary financing | Bool | - | Legal requirement | - | Financing designed to be replaced by permanent financing; excluded from HMDA. |
@@ -849,6 +852,23 @@ One ranked source of repayment of a credit request.
 | `depends_on_refinancing` | Depends on refinancing | Tri | - | Legal requirement | 019, 139 | The source depends on a refinancing. |
 | `description` | Description | Text | - | Legal requirement | 019, 139 | What the source of repayment is. |
 | `rank` | Rank | Int | - | Legal requirement | 019, 139 | The rank of the source of repayment. |
+
+### Entity `respa_referral`
+
+One request-scoped settlement-service referral and its evidence.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `respa_referral` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `respa_referral_current`
+- Restricted: no
+- Specification section: 3.4
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `provider_party_id` | Referred provider | Id | - | Election | 229 | The settlement service provider. |
+| `recipient_party_id` | Referred person | Id | - | Election | 229 | The person whose business is referred. |
+| `referral_at` | Referral time | Timestamp | - | Election | 229 | When the referral occurred. |
+| `relationship_basis` | Relationship evidence | Record | - | Election | 229 | The relationship and estimated charge evidence. |
 
 ### Entity `stock_purchase`
 

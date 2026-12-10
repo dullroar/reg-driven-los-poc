@@ -29,3 +29,11 @@
 - AT-44: originating organization and actual primary mortgage originator.
 - AT-45: local activity classification and reconciliation of booked principal.
 - AT-46: one decision grade scale, separate facility LGD and actual exposure classification.
+
+## C01 RESPA origination
+
+- 226–232: request coverage, counseling, other disclosure, referral, conduct and escrow requirements.
+- AR-20: request-scoped RESPA coverage and distinct partial-disclosure route.
+- DL-35: counseling list; DL-36: X booklet; DL-37: GFE; DL-38: HUD-1; DL-39: affiliated disclosure; DL-40: initial escrow statement.
+- N-14: counseling list; N-15: X booklet; N-16: GFE; N-17: HUD-1; N-18: affiliated disclosure; N-19: initial escrow statement.
+- AT-47: acreage and purpose; AT-48: construction, bridge and cooperative; AT-49: partial exceptions; AT-50: counseling timing and proof; AT-51: referral scope; AT-52: escrow; AT-53: distinct requests and transaction exceptions.

@@ -27,8 +27,8 @@ def test_real_catalog_loads():
     assert catalog.entity("monitoring_information").restricted is True
     assert catalog.entity("party").restricted is False
     assert catalog.entity("party_relationship").parents == ("from_party_id", "to_party_id")
-    # 27 base entities, 3 process records, and 7 B01 credit-structure entities.
-    assert len(catalog.entities()) == 37
+    # 27 base entities, 3 process records, 7 B01 credit-structure entities, and the RESPA referral.
+    assert len(catalog.entities()) == 38
     assert catalog.entity("credit_enhancement").parents == ("credit_request_id",)
     assert catalog.entity("credit_risk_assessment").parents == ("credit_request_id",)
     assert catalog.entity("hvcre_reclassification").parents == ("credit_request_id",)
@@ -36,6 +36,7 @@ def test_real_catalog_loads():
     assert catalog.entity("originating_office").parents == ("originating_institution_id",)
     assert catalog.entity("loan_officer_originator_profile").parents == ()
     assert catalog.entity("originating_institution").parents == ()
+    assert catalog.entity("respa_referral").parents == ("credit_request_id",)
     legal_name = catalog.attribute("party", "legal_name")
     assert legal_name.type == "Text"
     assert legal_name.spec_ids == ("003",)
