@@ -365,6 +365,38 @@ def test_an_absent_seller_fact_on_a_purchase_is_indeterminate():
     assert result.missing_facts == ("collateral:C1:seller_acquisition_date",)
 
 
+def test_hpml_status_is_known_while_second_appraisal_facts_are_missing():
+    ctx = context(purposes=("purchase_dwelling",))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["rate_spread"] == "1.500"
+    assert result.details["escrow_required"] is True
+    assert result.details["appraisal_required"] is True
+    assert result.details["second_appraisal_status"] == "pending"
+    assert result.details["second_appraisal_required"] is None
+    assert "collateral:C1:seller_acquisition_date" in result.missing_facts
+    assert "pricing_terms:PT1:rate_spread" in ctx.facts_read
+
+
+def test_hpml_status_survives_unknown_bridge_term_without_guessing_duties():
+    ctx = context(credit_request={"bridge_loan": True}, drop=(("credit_request", "CR1", "term_months"),))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is None
+    assert result.details["appraisal_required"] is None
+    assert result.details["second_appraisal_required"] is None
+    assert result.details["second_appraisal_status"] == "pending"
+    assert "credit_request:CR1:term_months" in result.missing_facts
+
+
+def test_hpml_second_appraisal_status_resolves_with_facts():
+    ctx = context(purposes=("purchase_dwelling",), collateral=seller_facts(90, "200000.00", "220001.00"))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "required"
+    assert result.details["second_appraisal_required"] is True
+
+
 # Missing facts.
 
 
