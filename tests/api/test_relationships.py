@@ -1,5 +1,7 @@
 """The operation that records a relationship between two parties, over HTTP, with no screen (SYS-D06)."""
 
+import json
+
 import pytest
 
 import los.services.intake  # noqa: F401 - registers the loader of the event types before the fixture loads the data
@@ -118,7 +120,16 @@ def test_a_recorded_relationship_attributes_loans_to_the_borrower(api):
 @pytest.mark.operation("parties.add_relationship")
 def test_a_recorded_owner_is_looked_through_for_the_young_farmer_flag(api):
     app = new_application(api)
-    entity = borrower(api, app, {"party_kind": "legal_entity", "legal_name": "Example Farm", "closely_held": "Y"})
+    entity = borrower(
+        api,
+        app,
+        {
+            "party_kind": "legal_entity",
+            "legal_name": "Example Farm",
+            "closely_held": "Y",
+            "produces_agricultural_products": "Y",
+        },
+    )
     owner = other_party(
         api,
         {
@@ -126,6 +137,7 @@ def test_a_recorded_owner_is_looked_through_for_the_young_farmer_flag(api):
             "legal_name": "Example Young Owner",
             "date_of_birth": "2000-01-15",
             "year_began_farming": "2022",
+            "produces_agricultural_products": "Y",
         },
     )
     statement = ok(
@@ -142,7 +154,28 @@ def test_a_recorded_owner_is_looked_through_for_the_young_farmer_flag(api):
             OFFICER,
         )
     )
-    credit_request(api, app, "100000.00")
+    request = credit_request(api, app, "100000.00")
+    basis = {
+        "filing_year": 2027,
+        "lending_title": "title_i",
+        "loan_type": "production_intermediate_term",
+        "record_type": "loan",
+        "filing_treatment": "included",
+        "supporting_document": "Example farm lending record",
+    }
+    ok(
+        api.post(
+            f"/entities/credit_request/{request}/facts",
+            {
+                "values": {"fca_lending_authority": "producer", "ybs_reporting_basis": json.dumps(basis)},
+                "source": "document",
+            },
+            OFFICER,
+        )
+    )
+    before = determination(api, app, "AR-14")
+    assert before["outcome"] == "indeterminate"
+    assert owner not in before["details"].get("qualifying_party_ids", [])
 
     ok(relate(api, owner, entity, {"relationship_type": "owns", "ownership_pct": "1", "material_influence": "Y"}))
 
