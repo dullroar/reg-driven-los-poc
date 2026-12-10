@@ -74,12 +74,13 @@ def statements(income):
     return list(income)
 
 
-def context(*parties, owners=(), on=DATE, as_of=None, closing=True, purpose="agricultural"):
+def context(*parties, owners=(), on=DATE, as_of=None, closing=True, purpose="agricultural", request_facts=None):
     """Build the context. `on` is the transaction date; `closing=False` leaves out `expected_closing_date`.
 
     `purpose` is the AR-01 outcome of the credit request.
     """
     facts = {("credit_request", "CR1"): {"expected_closing_date": on} if closing else {}}
+    facts[("credit_request", "CR1")].update(request_facts or {})
     links = []
     children = {("application", "APP1", "application_party"): links}
     parents = {("credit_request", "CR1", "application"): "APP1"}
@@ -123,6 +124,86 @@ def context(*parties, owners=(), on=DATE, as_of=None, closing=True, purpose="agr
 
 def run(ctx):
     return evaluate("AR-14", ctx, "CR1")
+
+
+def ybs_scope(**changes):
+    return {
+        "filing_year": 2027,
+        "lending_title": "title_i",
+        "loan_type": "real_estate_mortgage",
+        "record_type": "loan",
+        "filing_treatment": "included",
+        "supporting_document": "DEMO-YBS-2027",
+        **changes,
+    }
+
+
+def farmer(party_id, *, owns="N", produces="N", **kwargs):
+    item = person(party_id, **kwargs)
+    item["facts"].update(owns_agricultural_land=owns, produces_agricultural_products=produces)
+    return item
+
+
+def scoped_request(*, authority="producer", basis=None):
+    result = {"fca_lending_authority": authority}
+    if basis is not None:
+        result["ybs_reporting_basis"] = basis
+    return result
+
+
+@pytest.mark.parametrize(("owns", "produces"), [("Y", "N"), ("N", "Y")])
+def test_ybs_consumer_farmer_scope_accepts_each_qualified_branch(owns, produces):
+    party = farmer("P1", owns=owns, produces=produces, born=date(2000, 1, 1))
+    result = run(context(party, purpose="consumer", request_facts=scoped_request(basis=ybs_scope())))
+    assert result.outcome == "ybs" and result.details["young"] is True
+
+
+def test_ybs_documented_nonfarmer_rural_home_requires_actual_borrower_facts():
+    party = farmer("P1", born=None, began=None, income=None)
+    basis = ybs_scope(loan_type="rural_home", filing_treatment="excluded")
+    ctx = context(party, purpose="consumer", request_facts=scoped_request(authority="rural_home_613_3030", basis=basis))
+    assert run(ctx).outcome == "not_applicable"
+    assert "party:P1:owns_agricultural_land" in ctx.facts_read
+    assert "party:P1:produces_agricultural_products" in ctx.facts_read
+    assert "credit_request:CR1:ybs_reporting_basis" in ctx.facts_read
+
+
+@pytest.mark.parametrize(
+    "basis",
+    [
+        None,
+        ybs_scope(filing_year=2026),
+        ybs_scope(lending_title="title_iii"),
+        ybs_scope(loan_type="unsupported"),
+        ybs_scope(record_type="unsupported"),
+        ybs_scope(supporting_document=""),
+    ],
+)
+def test_ybs_consumer_farmer_missing_or_unverified_filing_scope_is_indeterminate(basis):
+    party = farmer("P1", produces="Y")
+    assert run(context(party, purpose="consumer", request_facts=scoped_request(basis=basis))).outcome == "indeterminate"
+
+
+def test_ybs_unknown_farming_status_is_not_proved_nonfarmer():
+    party = farmer("P1", owns="Unknown")
+    basis = ybs_scope(loan_type="rural_home", filing_treatment="excluded")
+    result = run(
+        context(party, purpose="consumer", request_facts=scoped_request(authority="rural_home_613_3030", basis=basis))
+    )
+    assert result.outcome == "indeterminate"
+
+
+def test_ybs_consumer_joint_nonfarmer_does_not_make_farmer_loan_young():
+    producer = farmer("P1", produces="Y", began=1990, income="500000.00")
+    nonfarmer = farmer("P2", born=date(2000, 1, 1), began=1990, income="500000.00")
+    result = run(context(producer, nonfarmer, purpose="consumer", request_facts=scoped_request(basis=ybs_scope())))
+    assert result.outcome == "not_ybs" and result.details["young"] is False
+
+
+def test_ybs_proved_scope_does_not_depend_on_reg_z_purpose_outcome():
+    party = farmer("P1", produces="Y", born=date(2000, 1, 1))
+    result = run(context(party, purpose="indeterminate", request_facts=scoped_request(basis=ybs_scope())))
+    assert result.outcome == "ybs" and result.details["young"] is True
 
 
 def test_a_consumer_loan_is_not_applicable_and_asks_for_no_farming_fact():
