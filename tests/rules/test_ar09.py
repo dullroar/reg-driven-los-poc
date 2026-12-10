@@ -136,4 +136,3 @@ def test_closing_group_absent_siblings_do_not_require_allocation_parameter():
     assert result.outcome == "required"
     assert result.details["allocation_method"] == ""
     assert "eir_allocation_method" not in ctx.params_read
-

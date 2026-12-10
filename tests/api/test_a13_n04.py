@@ -43,4 +43,3 @@ def test_closing_group_n04_can_send_for_one_named_eligible_request(closing_group
     assert "2000.00" in communication["content"] and "1000.00" in communication["content"]
     events = api.get("/applications/APP1/events", "u-officer").json()["items"]
     assert any(e["event_type"] == "notice_sent:N-04" and e["payload"]["credit_request_id"] == "CR1" for e in events)
-
