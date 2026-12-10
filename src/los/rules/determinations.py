@@ -209,15 +209,11 @@ def refuse_override(
             "SELECT override_id, ?, ?, ? FROM determination_override o WHERE override_id = ? "
             "AND approved_by IS NULL AND requested_by <> ? "
             "AND NOT EXISTS (SELECT 1 FROM determination_override_refusal r WHERE r.override_id = o.override_id) "
-            "RETURNING override_id",
-            (refused_by, clock.now().isoformat(), refusal_reason, override_id, refused_by),
+            "RETURNING (SELECT determination_id FROM determination_override WHERE override_id = ?)",
+            (refused_by, clock.now().isoformat(), refusal_reason, override_id, refused_by, override_id),
         ).fetchone()
         if row is not None:
-            return int(
-                conn.execute(
-                    "SELECT determination_id FROM determination_override WHERE override_id = ?", (override_id,)
-                ).fetchone()[0]
-            )
+            return int(row[0])
         _override_decision_error(conn, override_id, refused_by)
     except sqlite3.OperationalError as error:
         _raise_busy(error)
