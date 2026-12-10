@@ -444,6 +444,7 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     facet = (new.entity, new.attribute)
     if (
         facet in _FLOOD_SCOPE_INPUTS
+        or new.entity == "structure"
         or facet in _APPRAISAL_SCOPE_INPUTS
         or (new.entity == "purpose_allocation" and new.attribute in {"amount", "purpose_class", "use_of_proceeds"})
     ):
@@ -471,7 +472,11 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
                         ],
                     },
                 )
-            run_rules(rt, application_id)
+            changes = run_rules(rt, application_id)
+            if new.entity == "structure" and not changes:
+                from los.deadlines.engine import sync
+
+                sync(rt, application_id)
         finally:
             _RUNNING.discard(guard)
 

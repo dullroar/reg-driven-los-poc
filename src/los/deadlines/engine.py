@@ -437,14 +437,18 @@ def sync(rt: Runtime, application_id: str) -> None:
     a new duty started. Such a rule has one row for each subject. The latest event updates that row.
     """
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
+    from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+    from los.deadlines.flood_duties import building_scopes, register_duties
 
     rules = _rules(rt)
     now = rt.clock.now().isoformat()
     file_lifecycle = lifecycle(rt, application_id)
     with transaction(rt.conn):
+        register_duties(rt, application_id)
+        scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
         _retire_replaced_triggers(rt, application_id)
         for rule in rules:
-            if rule.spec_id in SCORE_RULES.values():
+            if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
                 continue
             triggers = events_of(rt, application_id, rule.trigger)
             if rule.spec_id == "DL-19":
@@ -464,6 +468,120 @@ def sync(rt: Runtime, application_id: str) -> None:
             for found in by_subject.values():
                 _sync_one(rt, application_id, rule, found[-1], now, first=found[0], file_lifecycle=file_lifecycle)
         _sync_score_duties(rt, application_id, rules, now, file_lifecycle)
+        if scoped_flood:
+            _sync_flood_duties(rt, application_id, now)
+
+
+def _sync_flood_duties(rt: Runtime, application_id: str, now: str) -> None:
+    """Project current typed flood occurrences without borrowing generic completion events."""
+    from los.deadlines.conditions import flood_notice_due_date
+    from los.deadlines.flood_duties import OPENED, RULES, active_duties, sibling_scope_unknown
+
+    active = active_duties(rt, application_id)
+    all_opened = {event.event_id for event in events_of(rt, application_id, OPENED)}
+    existing_rows = rt.conn.execute(
+        "SELECT * FROM deadline WHERE application_id = ? "
+        "AND deadline_rule_id IN ('DL-26','DL-27','DL-28') AND class = 'M'",
+        (application_id,),
+    ).fetchall()
+    current_ids = {d.trigger.event_id for d in active}
+    for rule_id in RULES:
+        duties = [d for d in active if d.rule_id == rule_id]
+        old = [r for r in existing_rows if r["deadline_rule_id"] == rule_id and r["trigger_event_id"] not in all_opened]
+        # An uncompleted application-wide placeholder can be assigned to the only provable occurrence.
+        if (
+            len(duties) == 1
+            and len(old) == 1
+            and old[0]["status"] == "open"
+            and old[0]["satisfied_by_event_id"] is None
+        ):
+            duty = duties[0]
+            if not any(r["trigger_event_id"] == duty.trigger.event_id for r in existing_rows):
+                rt.conn.execute(
+                    "UPDATE deadline SET trigger_event_id = ?, subject_id = ? WHERE deadline_id = ?",
+                    (duty.trigger.event_id, duty.request_id, old[0]["deadline_id"]),
+                )
+        if duties or (rule_id != "DL-26" and not sibling_scope_unknown(rt, application_id)):
+            for obsolete in old:
+                if obsolete["status"] == "open" and obsolete["satisfied_by_event_id"] is None:
+                    rt.conn.execute(
+                        "UPDATE deadline SET status = 'not_applicable' WHERE deadline_id = ? AND trigger_event_id = ?",
+                        (obsolete["deadline_id"], obsolete["trigger_event_id"]),
+                    )
+        for duty in duties:
+            row = rt.conn.execute(
+                "SELECT * FROM deadline WHERE application_id = ? AND deadline_rule_id = ? "
+                "AND trigger_event_id = ? AND class = 'M'",
+                (application_id, rule_id, duty.trigger.event_id),
+            ).fetchone()
+            if row is None:
+                rt.conn.execute(
+                    "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, "
+                    "due_at, status, satisfied_by_event_id, class, note, created_at) "
+                    "VALUES (?, ?, ?, ?, NULL, 'open', NULL, 'M', ?, ?)",
+                    (
+                        application_id,
+                        rule_id,
+                        duty.trigger.event_id,
+                        duty.request_id,
+                        "Building-scoped flood duty.",
+                        now,
+                    ),
+                )
+                row = rt.conn.execute(
+                    "SELECT * FROM deadline WHERE application_id = ? AND deadline_rule_id = ? "
+                    "AND trigger_event_id = ? AND class = 'M'",
+                    (application_id, rule_id, duty.trigger.event_id),
+                ).fetchone()
+            if row["status"] == "met" or (row["status"] == "missed" and row["satisfied_by_event_id"] is not None):
+                continue
+            due = parse_day(row["due_at"])
+            if rule_id == "DL-27" and row["status"] == "open":
+                due = flood_notice_due_date(rt, application_id)
+            if rule_id == "DL-26":
+                stops = [
+                    e
+                    for e in events_of(rt, application_id, "flood_determination_completed")
+                    if e.payload.get("deadline_id") == row["deadline_id"]
+                    and e.payload.get("trigger_event_id") == duty.trigger.event_id
+                    and e.payload.get("deadline_rule_id") == rule_id
+                    and e.payload.get("subject_id") == duty.request_id
+                    and event_order(e) > event_order(duty.trigger)
+                ]
+                stop_id = min(stops, key=event_order).event_id if stops else None
+            else:
+                from los.deadlines.flood_sibling_evidence import assess
+
+                evidence = assess(
+                    rt,
+                    application_id,
+                    duty.request_id,
+                    duty.building_id,
+                    rule_id,
+                    epoch_id=duty.epoch_id,
+                    trigger_event_id=duty.trigger.event_id,
+                )
+                stop_id = evidence.evidence_event_id if evidence.state == "met" else None
+            stop_event = (
+                next((e for e in events_of(rt, application_id) if e.event_id == stop_id), None) if stop_id else None
+            )
+            late = bool(stop_event and due and event_day(stop_event) > due)
+            status = "missed" if row["status"] == "missed" or late else "met" if stop_id else "open"
+            due_text = due.isoformat() if due else None
+            if row["status"] != status or row["satisfied_by_event_id"] != stop_id or row["due_at"] != due_text:
+                rt.conn.execute(
+                    "UPDATE deadline SET status = ?, satisfied_by_event_id = ?, due_at = ? WHERE deadline_id = ?",
+                    (status, stop_id, due_text, row["deadline_id"]),
+                )
+    for row in existing_rows:
+        if (
+            row["trigger_event_id"] in all_opened
+            and row["trigger_event_id"] not in current_ids
+            and row["status"] == "open"
+        ):
+            rt.conn.execute(
+                "UPDATE deadline SET status = 'not_applicable' WHERE deadline_id = ?", (row["deadline_id"],)
+            )
 
 
 def _subject_of(application_id: str, trigger: Event) -> str:
@@ -851,9 +969,11 @@ def _sync_one(
 
 @on_event("*")
 def _sync_on_event(rt: Runtime, event: Event) -> None:
+    from los.deadlines.flood_duties import ASSESSED as FLOOD_ASSESSED
+    from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
     from los.deadlines.score_duties import ASSESSED, OPENED, register_duties
 
-    if event.event_type in (ASSESSED, OPENED):
+    if event.event_type in (ASSESSED, OPENED, FLOOD_OPENED, FLOOD_ASSESSED):
         return  # Project once, after the registrar has recorded the full set.
     register_duties(rt, event.application_id)
     sync(rt, event.application_id)
