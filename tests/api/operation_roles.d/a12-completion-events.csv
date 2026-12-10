@@ -1,0 +1,14 @@
+method,operation,roles
+GET,hmda.external_submission,compliance examiner
+POST,hmda.record_external_submission,compliance
+POST,hmda.record_row_evidence,compliance
+GET,reviews.completion_options,loan_officer customer_service_rep compliance examiner
+POST,reviews.evaluation_contract_entered,loan_officer customer_service_rep compliance
+POST,reviews.evaluator_list_received,loan_officer customer_service_rep compliance
+POST,reviews.reasons_delivered,loan_officer customer_service_rep compliance
+POST,reviews.reasons_requested,loan_officer customer_service_rep compliance
+POST,trid.post_consummation_correction,loan_officer compliance
+POST,trid.post_consummation_info,loan_officer compliance
+POST,trid.record_corrected_disclosure,loan_officer compliance
+POST,trid.tolerance_cure,loan_officer compliance
+POST,valuations.record_completion,loan_officer customer_service_rep compliance

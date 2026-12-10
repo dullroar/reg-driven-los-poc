@@ -23,7 +23,7 @@ def day(month, date):
     return datetime(2027, month, date, 9, tzinfo=ZONE)
 
 
-def source_scope(api, rule_id):
+def source_scope(api, rule_id, *, track_terminal=True):
     def event(rt, kind, month, date, **payload):
         return record_event(rt, APP, kind, by=OFFICER, occurred_at=day(month, date), payload=payload)
 
@@ -60,7 +60,8 @@ def source_scope(api, rule_id):
             )
         v1 = event(rt, "EV-08", 3, 1, valuation_id="V1").event_id
         v2 = event(rt, "EV-08", 3, 2, valuation_id="V2").event_id
-        event(rt, "will_not_consummate", 3, 3)
+        if track_terminal:
+            event(rt, "will_not_consummate", 3, 3)
     changed = api.post("/clock", {"now": day(4, 10).isoformat()}, "u-admin")
     assert changed.status_code == 200, changed.text
     return v1, v2
@@ -130,3 +131,12 @@ def test_reg_b_valuation_completion_needs_the_latest_version(api):
     completion = api.post(endpoint, {"copy_event_ids": [first_sent, current_sent]}, OFFICER)
     assert completion.status_code == 200, completion.text
     assert row(api, "DL-14b")["satisfied_by_event_id"] == completion.json()["event_id"]
+
+
+@pytest.mark.spec("DL-14b")
+def test_valuation_completion_is_available_after_actual_withdrawal(api):
+    source_scope(api, "DL-14b", track_terminal=False)
+    response = api.post(f"/applications/{APP}/withdraw", {}, OFFICER)
+    assert response.status_code == 200, response.text
+    duty = row(api, "DL-14b")
+    assert (duty["trigger_event"], duty["due_at"], duty["status"]) == ("will_not_consummate", "2027-05-10", "open")

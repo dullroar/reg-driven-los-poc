@@ -1191,6 +1191,26 @@ SQL file: `src/los/db/schema/49_reports.sql`. It is a `STRICT` table.
 | `reason` | TEXT | `NOT NULL CHECK (reason <> '')` | The reason for the exclusion. |
 | `documented_by` | TEXT | `NOT NULL CHECK (documented_by <> '')` | The user who documented the reason. |
 
+### Table `hmda_external_submission`
+
+Evidence of an annual register submitted outside the application; the application does not transmit it.
+
+SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `reporting_year` | INTEGER | `PRIMARY KEY` | The reporting year. |
+| `submitted_at` | TEXT | `NOT NULL` | The externally reported submission time. |
+| `issuing_agency` | TEXT | `NOT NULL` | The agency issuing the acknowledgment. |
+| `acknowledgment` | TEXT | `NOT NULL` | The external acknowledgment identifier. |
+| `certifier` | TEXT | `NOT NULL` | The reported authorized certifier. |
+| `supporting_document` | TEXT | `NOT NULL` | The supporting document identifier. |
+| `recorded_at` | TEXT | `NOT NULL` | The time the evidence was recorded. |
+| `recorded_by` | TEXT | `NOT NULL` | The person recording the evidence. |
+
+- Trigger `hmda_submission_no_delete` (delete): HMDA submission evidence is immutable
+- Trigger `hmda_submission_no_update` (update): HMDA submission evidence is immutable
+
 ### Table `hmda_quarter_lock`
 
 A quarter of the HMDA register that is locked and does not change.
@@ -1244,6 +1264,26 @@ SQL file: `src/los/db/schema/49_reports.sql`. It is a `STRICT` table.
 - Trigger `hmda_row_locked_delete` (delete): locked HMDA quarter cannot change
 - Trigger `hmda_row_locked_insert` (insert): locked HMDA quarter cannot change
 - Trigger `hmda_row_locked_update` (update): locked HMDA quarter cannot change
+
+### Table `hmda_row_completion`
+
+Immutable evidence of a recorded register row for one final-action occurrence.
+
+SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `deadline_id` | INTEGER | `PRIMARY KEY REFERENCES deadline(deadline_id)` | The exact DL-31 deadline occurrence. |
+| `quarter` | TEXT | `NOT NULL` | The quarter of the recorded final action. |
+| `credit_request_id` | TEXT | `NOT NULL` | The credit request of the register row. |
+| `row_snapshot` | TEXT | `NOT NULL CHECK(json_valid(row_snapshot))` | The stored register row retained at evidence recording. |
+| `lineage_snapshot` | TEXT | `NOT NULL CHECK(json_valid(lineage_snapshot))` | The row source versions retained with the evidence. |
+| `built_at` | TEXT | `NOT NULL` | The time the stored row was built. |
+| `recorded_at` | TEXT | `NOT NULL` | The time the row evidence was recorded. |
+| `recorded_by` | TEXT | `NOT NULL` | The person recording the row evidence. |
+
+- Trigger `hmda_row_completion_no_delete` (delete): HMDA row evidence is immutable
+- Trigger `hmda_row_completion_no_update` (update): HMDA row evidence is immutable
 
 ### Table `interface_batch`
 

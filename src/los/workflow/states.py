@@ -25,14 +25,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from los.db.connection import transaction
 from los.errors import WorkflowError
 from los.runtime import Runtime
 from los.spec import implements
-from los.workflow.events import Event, record_event
+from los.workflow.events import Event, first_event, record_event, register_event_type
 
 INITIAL_STATE = "inquiry"
 WITHDRAWN = "withdrawn"
 STATUS_SOURCE = "system_derived"
+FINAL_ACTION_EVENT = "hmda_final_action_recorded"
+register_event_type(FINAL_ACTION_EVENT, "A request reached the recorded reporting action")
 
 _DIAGRAM: dict[str, frozenset[str]] = {
     "inquiry": frozenset({"received"}),
@@ -113,37 +116,63 @@ def transition(
         raise WorkflowError(f"The state '{to_state}' is not known.")
     if to_state not in TRANSITIONS[from_state]:
         raise WorkflowError(f"The state '{from_state}' does not go to '{to_state}'.")
-    event = record_event(
-        rt,
-        application_id,
-        event_type,
-        by=by,
-        occurred_at=occurred_at,
-        payload={"from": from_state, "to": to_state, "reason": reason},
-    )
-    rt.store.set(
-        "application",
-        application_id,
-        "status",
-        to_state,
-        source=STATUS_SOURCE,
-        collected_by=by,
-        change_reason=reason or f"{from_state} to {to_state}",
-    )
-    _set_action_taken(rt, application_id, to_state, by=by, when=event.occurred_at)
+    with transaction(rt.conn):
+        event = record_event(
+            rt,
+            application_id,
+            event_type,
+            by=by,
+            occurred_at=occurred_at,
+            payload={"from": from_state, "to": to_state, "reason": reason},
+        )
+        rt.store.set(
+            "application",
+            application_id,
+            "status",
+            to_state,
+            source=STATUS_SOURCE,
+            collected_by=by,
+            change_reason=reason or f"{from_state} to {to_state}",
+        )
+        _set_action_taken(rt, application_id, to_state, by=by, transition_event=event)
     return event
 
 
 @implements("WF-2", "022")
-def _set_action_taken(rt: Runtime, application_id: str, state: str, *, by: str, when: datetime) -> None:
+def _set_action_taken(rt: Runtime, application_id: str, state: str, *, by: str, transition_event: Event) -> None:
     """On entry to an action state, set `action_taken` and its date once. Never change them later."""
     action = ACTION_FOR_STATE.get(state)
     if action is None:
         return
     if rt.store.get("application", application_id, "action_taken") is not None:
         return
+    when = transition_event.occurred_at
     rt.store.set("application", application_id, "action_taken", action, source=STATUS_SOURCE, collected_by=by)
     rt.store.set("application", application_id, "action_taken_date", when.date(), source=STATUS_SOURCE, collected_by=by)
+    if action != "originated" and first_event(rt, application_id, "EV-16") is None:
+        record_event(
+            rt,
+            application_id,
+            "will_not_consummate",
+            by=by,
+            occurred_at=when,
+            payload={"source_transition_event_id": transition_event.event_id, "final_action": action},
+        )
+    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
+        record_event(
+            rt,
+            application_id,
+            FINAL_ACTION_EVENT,
+            by=by,
+            occurred_at=when,
+            payload={
+                "subject_id": row["id"],
+                "credit_request_id": row["id"],
+                "final_action": action,
+                "final_action_on": when.date().isoformat(),
+                "final_action_event_id": transition_event.event_id,
+            },
+        )
 
 
 @implements("WF-3")

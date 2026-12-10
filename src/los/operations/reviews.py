@@ -233,6 +233,7 @@ def evaluation_contract_entered(call: Call) -> dict:
     "GET",
     "/applications/{application_id}/review/completion-options",
     summary="List the notices, evaluator lists and deadlines for review completion",
+    roles=("loan_officer", "customer_service_rep", "compliance", "examiner"),
 )
 def completion_options(call: Call) -> dict:
     """Result: `notices`, `lists` and `deadlines` offer source IDs and dates for completion acts.

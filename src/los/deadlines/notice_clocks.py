@@ -64,10 +64,17 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
     """30 CD after the request, when the request comes within 60 CD after the notification."""
     requested = event_day(trigger)
     notices = [e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.occurred_at <= trigger.occurred_at]
-    sends = [e for e in notices if not e.payload.get("received_at")]
-    if not notices:
-        return None
-    notified = event_day(sends[-1]) if sends else _receipt_day(notices[-1])
+    if "notice_event_id" in trigger.payload:
+        linked = next((e for e in notices if e.event_id == trigger.payload["notice_event_id"]), None)
+        if linked is None:
+            return None
+        notified = _receipt_day(linked) if linked.payload.get("received_at") else event_day(linked)
+    else:
+        # Old tracked requests may predate an explicit notice linkage. An unrelated completion never matches them.
+        sends = [e for e in notices if not e.payload.get("received_at")]
+        if not notices:
+            return None
+        notified = event_day(sends[-1]) if sends else _receipt_day(notices[-1])
     if not notified <= requested <= add_days(notified, REQUEST_WINDOW_DAYS, CD, rt.calendars):
         return None
     return Computed(add_days(requested, REASONS_DAYS, CD, rt.calendars), "statement of reasons due")
@@ -233,9 +240,11 @@ def committee_decision_due(rt: Runtime, application_id: str, rule: DeadlineRule,
 
 @deadline("DL-31")
 @implements("DL-31")
-def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """30 CD after the end of the calendar quarter of the final action."""
-    action = event_day(trigger)
+    action = parse_day(trigger.payload.get("final_action_on"))
+    if action is None:
+        return None
     month = (action.month - 1) // 3 * 3 + 3
     quarter_end = date(action.year, month, calendar.monthrange(action.year, month)[1])
     return Computed(add_days(quarter_end, REGISTER_DAYS, CD, rt.calendars), "register row")

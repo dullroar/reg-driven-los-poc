@@ -25,6 +25,55 @@
   <h3>Legal deadlines</h3>
   <p class="help">A regulation sets these dates.</p>
   {{ rows(panel.legal, calendars) }}
+  {% set evidence = panel.valuation_evidence %}
+  {% if can("valuations.record_completion") and evidence and evidence.duties and evidence.versions %}
+  <details>
+    <summary>Record valuation copy delivery</summary>
+    <form method="post" action="/applications/{{ panel.application_id }}/valuation-copy-evidence" class="stack">
+      <label for="copy_version">Completed valuation</label>
+      <select id="copy_version" name="version" required>
+        <option value="">Select a completed valuation</option>
+        {% for v in evidence.versions %}<option value="{{ v.payload.valuation_id }}/{{ v.event_id }}">Valuation {{ v.number }}, completed {{ v.occurred_at | datetime }}</option>{% endfor %}
+      </select>
+      <label for="copy_recipient">Recipient</label>
+      <select id="copy_recipient" name="recipient_party_id" required>
+        <option value="">Select an applicant</option>
+        {% for p in app.parties if p.role in ("applicant", "co_applicant", "borrower", "co_borrower") %}<option value="{{ p.party_id }}">{{ ("party:" ~ p.party_id) | name }}</option>{% endfor %}
+      </select>
+      <label for="copy_method">Delivery method</label>
+      <select id="copy_method" name="method" required><option value="in_person">In person</option><option value="us_mail">US mail</option><option value="courier">Courier</option><option value="electronic">Electronic</option></select>
+      <label for="copy_delivered">Delivery or mailing time (Central)</label>
+      <input type="datetime-local" id="copy_delivered" name="delivered_at" required>
+      <label for="copy_delivered_fold">If the delivery hour occurred twice</label>
+      <select id="copy_delivered_fold" name="delivered_fold"><option value="">Not a repeated hour</option><option value="0">First occurrence</option><option value="1">Second occurrence</option></select>
+      <label for="copy_received">Actual receipt time, if known (Central)</label>
+      <input type="datetime-local" id="copy_received" name="received_at">
+      <label for="copy_received_fold">If the receipt hour occurred twice</label>
+      <select id="copy_received_fold" name="received_fold"><option value="">Not a repeated hour</option><option value="0">First occurrence</option><option value="1">Second occurrence</option></select>
+      <label for="copy_receipt_evidence">Evidence of actual receipt</label>
+      <input type="text" id="copy_receipt_evidence" name="receipt_evidence">
+      <button type="submit">Record the copy delivery</button>
+    </form>
+  </details>
+  {% if evidence.copies %}
+  <details>
+    <summary>Record completion of valuation copies</summary>
+    <form method="post" action="/applications/{{ panel.application_id }}/valuation-completion" class="stack">
+      <label for="copy_duty">Valuation copy duty</label>
+      <select id="copy_duty" name="deadline_id" required>
+        <option value="">Select a valuation copy duty</option>
+        {% for d in evidence.duties %}<option value="{{ d.deadline_id }}">{{ d.title | plain }}{% if d.due_at %}, due {{ d.due_at | date }}{% endif %}</option>{% endfor %}
+      </select>
+      <fieldset><legend>Copies delivered</legend>
+        {% for c in evidence.copies %}<label><input type="checkbox" name="copy_event_id" value="{{ c.event_id }}"> Valuation {{ c.number }}, {{ c.occurred_at | datetime }}, {{ ("party:" ~ c.payload.recipient_party_id) | name }}</label>{% endfor %}
+      </fieldset>
+      <label for="copy_consent">Evidence of consent for electronic delivery, if used</label>
+      <input type="text" id="copy_consent" name="electronic_consent_evidence">
+      <button type="submit">Record the completed copies</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
   <h3>Internal warnings (not legal deadlines)</h3>
   <p class="help">The institution sets these dates to warn the staff.</p>
   {{ rows(panel.internal_warnings, calendars) }}

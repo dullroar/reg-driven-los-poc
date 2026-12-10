@@ -168,7 +168,33 @@ def deadlines_panel(request: Request, application_id: str) -> dict:
             "condition_events": [],
             "error": error_context(outcome)["message"],
         }
-    return {"application_id": application_id, "error": "", **outcome.data}
+    data = outcome.data
+    duties = [
+        row
+        for row in data["legal"]
+        if row["deadline_rule_id"] in {"DL-14b", "DL-16", "DL-16 not closed"}
+        and row["status"] in {"open", "met", "missed"}
+    ]
+    options: dict[str, Any] = {"duties": [], "versions": [], "copies": []}
+    user = getattr(request.state, "user", {})
+    if duties and set(user.get("roles", ())) & {"loan_officer", "customer_service_rep", "compliance"}:
+        events = operate(request, "events.list", path={"application_id": application_id})
+        if events.ok:
+            records = list(reversed(events.data["items"]))
+            versions = [event for event in records if event["event_type"] == "EV-08"]
+            names = {event["event_id"]: number for number, event in enumerate(versions, start=1)}
+            related = {event["event_id"] for event in records if event["event_type"] == "valuation_copies_delivered"}
+            options = {
+                "duties": [row for row in duties if row["satisfied_by_event_id"] not in related],
+                "versions": [{**event, "number": names[event["event_id"]]} for event in versions],
+                "copies": [
+                    {**event, "number": names[event["payload"]["version_event_id"]]}
+                    for event in records
+                    if event["event_type"] == "appraisal_copy_delivered"
+                    and event["payload"].get("version_event_id") in names
+                ],
+            }
+    return {"application_id": application_id, "error": "", "valuation_evidence": options, **data}
 
 
 PANELS = {"20_determinations.html": determinations_panel, "30_deadlines.html": deadlines_panel}

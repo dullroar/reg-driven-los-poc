@@ -410,6 +410,52 @@ async def record_condition(request: Request, application_id: str, _user: UserDep
     return _after(request, application_id, outcome, "The condition was recorded.")
 
 
+@router.post("/applications/{application_id}/valuation-copy-evidence")
+async def record_valuation_copy_evidence(request: Request, application_id: str, _user: UserDep):
+    from los.operations.local_time import wall_instant
+
+    form = _posted(await request.form())
+    try:
+        valuation_id, version = form.get("version", "").split("/", 1)
+        delivered_on, delivered_time = form.get("delivered_at", "").split("T", 1)
+        delivered = wall_instant(delivered_on, delivered_time, form.get("delivered_fold", ""))
+        body = {
+            "valuation_id": valuation_id,
+            "version_event_id": int(version),
+            "recipient_party_id": form.get("recipient_party_id", ""),
+            "method": form.get("method", ""),
+            "delivered_at": delivered.isoformat(),
+        }
+        if form.get("received_at"):
+            received_on, received_time = form["received_at"].split("T", 1)
+            body["received_at"] = wall_instant(received_on, received_time, form.get("received_fold", "")).isoformat()
+        if form.get("receipt_evidence"):
+            body["receipt_evidence"] = form["receipt_evidence"]
+    except ValueError:
+        raise HTTPException(422, "Select the valuation and enter a valid local delivery or receipt time.") from None
+    outcome = operate(request, "valuations.record_copy", path={"application_id": application_id}, body=body)
+    return _after(request, application_id, outcome, "The copy delivery was recorded.")
+
+
+@router.post("/applications/{application_id}/valuation-completion")
+async def record_valuation_completion(request: Request, application_id: str, _user: UserDep):
+    form = await request.form()
+    try:
+        copies = [int(value) for value in form.getlist("copy_event_id")]
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Select the recorded deliveries.") from None
+    outcome = operate(
+        request,
+        "valuations.record_completion",
+        path={"application_id": application_id, "deadline_id": str(form.get("deadline_id", ""))},
+        body={
+            "copy_event_ids": copies,
+            "electronic_consent_evidence": str(form.get("electronic_consent_evidence", "")),
+        },
+    )
+    return _after(request, application_id, outcome, "The evidence for the valuation copies was recorded.")
+
+
 @router.post("/applications/{application_id}/notice-recipient")
 async def record_notice_recipient(request: Request, application_id: str, _user: UserDep):
     form = _posted(await request.form())

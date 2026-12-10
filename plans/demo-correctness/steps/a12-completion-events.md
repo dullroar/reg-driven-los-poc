@@ -50,6 +50,9 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- Independent source review verified separate refund and corrected-disclosure acts and the settlement-information clock, the separate notice/request and copy-delivery duties, and exact filing and evaluator evidence. A list send does not establish receipt, and selecting an evaluator does not establish a written contract. [CFPB §1026.19](https://www.consumerfinance.gov/rules-policy/regulations/1026/19/#19-f-2-iii), [§1002.9](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/#9-a-2-ii), [§1002.14](https://www.consumerfinance.gov/rules-policy/regulations/1002/14/#14-a-1), [§1026.35](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/#35-c-6-ii), [12 CFR §617.7310(d)](https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/pdf/CFR-2025-title12-vol7-sec617-7310.pdf).
+- DL-31 no longer treats EV-10 alone as the final action. It opens a request-scoped occurrence from the reporting action recorded by the product and retains the actual register row as proof. Annual submission is an independently recorded external act. Its institution-year evidence is retained once and projected only to real matching annual deadlines. No operation transmits a filing. [CFPB §1003.4(f)](https://www.consumerfinance.gov/rules-policy/regulations/1003/4/#4-f), [§1003.5(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1003/5/#5-a-1-i).
+
 ## Resume notes
 
 (none)

@@ -35,11 +35,24 @@ VALUATION_COMPLETED = "EV-08"
 COPY_DELIVERED = "appraisal_copy_delivered"
 WAIVER_OF_TIMING = "DL-14a"
 SCORE_RULES = {"N-12": "DL-30", "N-13": "DL-30 score"}
+COMPLETION_EVENTS = {
+    "DL-07a": "tolerance_refund_and_corrected_disclosure_completed",
+    "DL-07b": "post_consummation_corrected_disclosure_delivered",
+    "DL-11": "statement_of_reasons_delivered",
+    "DL-14b": "valuation_copies_delivered",
+    "DL-16": "valuation_copies_delivered",
+    "DL-16 not closed": "valuation_copies_delivered",
+    "DL-23": "evaluation_contract_entered",
+    "DL-31": "register_row_recorded",
+    "DL-32": "annual_register_submitted",
+}
+VALUATION_COMPLETIONS = {"DL-14b", "DL-16", "DL-16 not closed"}
 # The loan will not close. The duty ends when the copy of each completed valuation went out.
 ALL_COPIES_RULES = ("DL-14b", "DL-16 not closed")
 # The act has no value after consummation. A row that is open then is missed.
 ENDS_AT_CONSUMMATION = (WAIVER_OF_TIMING,)
 DATED_NOTICES = {"DL-01", "DL-03", "DL-04", "DL-08", "DL-08 regime b", "DL-09", "DL-10", "DL-12", "DL-18"}
+DATED_NOTICES.update(COMPLETION_EVENTS)
 WITHDRAWABLE = {
     "DL-01",
     "DL-02",
@@ -470,8 +483,20 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
     if rule.method == NOT_BEFORE:
         return sorted(events_of(rt, application_id, CONSUMMATION), key=event_order)
     if rule.spec_id in ALL_COPIES_RULES:
-        complete = _last_copy(rt, application_id, receipt=rule.spec_id == "DL-16 not closed")
-        return [complete] if complete else []
+        from los.deadlines.valuation_evidence import completion_proof
+
+        proof = completion_proof(rt, application_id, rule.spec_id)
+        if proof is None:
+            return []
+        return [
+            max(
+                proof.copies,
+                key=lambda e: (
+                    copy_receipt_day(rt, e, hpml=rule.spec_id == "DL-16 not closed") or event_day(e),
+                    event_order(e),
+                ),
+            )
+        ]
     if rule.spec_id == WAIVER_OF_TIMING:
         closed = _consummation(rt, application_id)
         last = _last_copy(rt, application_id)
@@ -566,7 +591,50 @@ def _last_copy(rt: Runtime, application_id: str, *, receipt: bool = False) -> Ev
     )
 
 
+def _bound_completion(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Event | None:
+    """An attested act closes only the legal occurrence it explicitly names."""
+    row = rt.conn.execute(
+        "SELECT deadline_id, subject_id FROM deadline WHERE application_id = ? AND deadline_rule_id = ?"
+        " AND trigger_event_id = ? AND class = 'M'",
+        (application_id, rule.spec_id, trigger.event_id),
+    ).fetchone()
+    if row is None:
+        return None
+    for event in sorted(events_of(rt, application_id, COMPLETION_EVENTS[rule.spec_id]), key=event_order):
+        payload = event.payload
+        if (
+            event.event_id > trigger.event_id
+            and payload.get("deadline_id") == row["deadline_id"]
+            and payload.get("deadline_rule_id") == rule.spec_id
+            and payload.get("trigger_event_id") == trigger.event_id
+            and payload.get("subject_id") == row["subject_id"]
+            and (rule.spec_id in VALUATION_COMPLETIONS or event.occurred_at >= trigger.occurred_at)
+        ):
+            if rule.spec_id in VALUATION_COMPLETIONS:
+                from los.deadlines.valuation_evidence import completion_proof
+
+                copy_ids = payload.get("copy_event_ids")
+                if not isinstance(copy_ids, list) or any(type(item) is not int for item in copy_ids):
+                    continue
+                proof = completion_proof(
+                    rt,
+                    application_id,
+                    rule.spec_id,
+                    version_id=trigger.event_id if rule.spec_id == "DL-16" else None,
+                    copy_event_ids=tuple(copy_ids),
+                    electronic_consent=bool(payload.get("electronic_consent_evidence")),
+                )
+                if proof is None or proof.completed_on != event_day(event):
+                    continue
+            return event
+    return None
+
+
 def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Event | None:
+    if rule.spec_id in COMPLETION_EVENTS:
+        proven = _bound_completion(rt, application_id, rule, trigger)
+        if proven is not None or rule.spec_id not in VALUATION_COMPLETIONS:
+            return proven
     # These ends are facts about the whole file. The order against the trigger does not matter.
     if rule.spec_id == "DL-18":
         from los.deadlines.fca_notice_evidence import decision_notice_recipients, written_notice_sends
@@ -601,6 +669,8 @@ def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: E
             event.payload.get("valuation_id") != trigger.payload.get("valuation_id")
         ):
             continue
+        if rule.spec_id == "DL-16" and event.payload.get("version_event_id") not in (None, trigger.event_id):
+            continue
         if (
             rule.spec_id == "DL-10"
             and event.event_type == "counteroffer_accepted"
@@ -624,6 +694,20 @@ def _sync_one(
 ) -> None:
     """Bring one row up to date. `first` is the oldest trigger event of a state rule (see `sync`)."""
     holds = applies(rt, application_id, rule)
+    if rule.spec_id in ALL_COPIES_RULES and "source_transition_event_id" in trigger.payload:
+        rule_id = "AR-07" if rule.spec_id == "DL-14b" else "AR-05"
+        detail = "appraisal_copies_required" if rule.spec_id == "DL-14b" else "appraisal_required"
+        holds = any(
+            (assessment := current(rt.conn, rule_id, subject)) is not None and assessment.details.get(detail) is True
+            for subject in _subjects(rt, application_id)
+        )
+    if rule.spec_id == "DL-31" and trigger.event_type == "hmda_final_action_recorded":
+        request_id = trigger.payload.get("credit_request_id")
+        holds = isinstance(request_id, str) and effective_outcome(rt.conn, "AR-08", request_id) in (
+            None,
+            "indeterminate",
+            "reportable",
+        )
     if rule.spec_id in ("DL-18", "DL-19"):
         holds = holds and _fca_decision_applies(rt, application_id, trigger if rule.spec_id == "DL-18" else None)
     state_rule = rule.trigger == STATE_TRIGGER
@@ -660,7 +744,7 @@ def _sync_one(
         else None
     )
     refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
-    can_invalidate = rule.spec_id == "DL-04"
+    can_invalidate = rule.spec_id == "DL-04" or rule.spec_id in ALL_COPIES_RULES
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = old_due or (result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None)
     withdrawn = closing_duty_ended(rt, application_id, rule.spec_id, state=file_lifecycle) or (
@@ -672,9 +756,11 @@ def _sync_one(
         result is not None and result.cutoff is not None and (stop is None or event_day(stop) >= result.cutoff)
     )
     dated = rule.spec_id in DATED_NOTICES or rule.spec_id in (*ALL_COPIES_RULES, "DL-14")
-    stop_day = (
-        copy_receipt_day(rt, stop) if stop and rule.spec_id == "DL-16 not closed" else event_day(stop) if stop else None
-    )
+    stop_day = None
+    if stop is not None:
+        stop_day = event_day(stop)
+        if rule.spec_id in ALL_COPIES_RULES and stop.event_type == COPY_DELIVERED:
+            stop_day = copy_receipt_day(rt, stop, hpml=rule.spec_id == "DL-16 not closed") or stop_day
     late = dated and stop_day is not None and due is not None and stop_day > due
     # Consummation before the date of a waiting row. G-05 refuses it, so this shows an act that went around the gate.
     early = rule.method == NOT_BEFORE and stop is not None and due is not None and event_day(stop) < due
