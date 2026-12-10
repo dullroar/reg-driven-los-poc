@@ -41,17 +41,30 @@ def source(conn, catalog, clock):
     ]:
         _key(conn, table, row_id, **parents)
     facts = FactStore(conn, catalog, clock)
+    allocation_versions = {}
     for allocation, purpose_class, amount in [
         ("PA1", "personal_family_household", "70"),
         ("PA2", "agricultural", "30"),
     ]:
-        facts.set("purpose_allocation", allocation, "purpose_class", purpose_class, source="seed", collected_by="u")
-        facts.set("purpose_allocation", allocation, "amount", amount, source="seed", collected_by="u")
+        category_fact = facts.set(
+            "purpose_allocation", allocation, "purpose_class", purpose_class, source="seed", collected_by="u"
+        )
+        amount_fact = facts.set("purpose_allocation", allocation, "amount", amount, source="seed", collected_by="u")
+        allocation_versions[allocation] = {
+            "purpose_class": str(category_fact.fact_id),
+            "amount": str(amount_fact.fact_id),
+            "use_of_proceeds": None,
+        }
     facts.set(
         "credit_request",
         "CR1",
         "primary_purpose_analysis",
-        {"conclusion": "consumer", "reasons": "Most proceeds are for household use.", "analyst_user_id": "u"},
+        {
+            "conclusion": "consumer",
+            "reasons": "The applicants describe the primary use as personal household expenses.",
+            "analyst_user_id": "u",
+            "allocation_versions": allocation_versions,
+        },
         source="seed",
         collected_by="u",
     )
@@ -107,6 +120,8 @@ def test_two_rules_run_over_the_database(source, conn, clock):
     first = primary_purpose(ctx, "CR1")
     assert first.outcome == "consumer"
     assert first.details["method"] == "documented_analysis"
+    assert first.details["analysis_status"] == "current"
+    assert ctx.facts_read["purpose_allocation:PA1:amount"] == source.fact("purpose_allocation", "PA1", "amount")[1]
     determinations.store(conn, "AR-01", "CR1", first, ctx, clock)
     ctx3 = RuleContext(source, date(2027, 3, 1))
     assert reg_z_coverage(ctx3, "CR1").outcome == COVERED
