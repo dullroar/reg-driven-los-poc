@@ -38,7 +38,7 @@ application,completed_at,Timestamp,,M,059,3.3,Completed at,"When the institution
 application,status,Code,AppStatus,D,022,3.3,Status,"The state of the application. Only a workflow transition sets it."
 application,action_taken,Code,ActionTaken,M,022,3.3,Action taken,"Set once, on entry to a terminal state."
 application,action_taken_date,Date,,M,022,3.3,Action taken date,"The date of the action taken."
-application,joint_intent_evidence,Record,,M,055,3.3,Joint intent evidence,"How and when the applicants stated their intent to apply jointly."
+application,joint_intent_evidence,Record,,M,055,3.3,Joint intent evidence,"Use a JSON object with method, date, applicant_party_ids and reference. Include every joint applicant ID and the date of the original joint intent at application, even if recorded later. Signatures on a note or financial statement do not establish joint intent."
 application,notice_recipient_party_id,Id,,M,061,3.3,Notice recipient,"The applicant that receives the notices. It must be a primary applicant where one is apparent."
 application_party,role,Code,PartyRole,M,005,3.3,Role,"The role of the party. A party can have several roles."
 application_party,liability,Code,application_party.liability,M,005 099,3.3,Liability,"Primary means that the liability does not depend on a prior demand on another party."

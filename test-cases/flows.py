@@ -266,17 +266,7 @@ def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
                     f"approve the override of {rule}",
                 )
             elif code == "G05_JOINT_INTENT_EVIDENCE_MISSING":
-                record(
-                    c,
-                    "application",
-                    app,
-                    {
-                        "joint_intent_evidence": json.dumps(
-                            {"method": "signed_joint_application_form", "date": today(c)}
-                        )
-                    },
-                    source="document",
-                )
+                raise AssertionError("Joint intent must be documented at application, before the credit decision.")
             elif code == "G05_SIGNING_AUTHORITY_MISSING":
                 parties = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application")["parties"]
                 for row in parties:

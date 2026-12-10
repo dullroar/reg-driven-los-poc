@@ -131,6 +131,8 @@ def _outcomes_on_file(request: Request, item: dict) -> list[str]:
     No operation gives the outcomes that a rule can give. Thus the form offers each outcome that a determination
     of this rule has, on this and on each other application.
     """
+    if item["rule_id"] == "G-03":
+        return ["late_demo_exception"] if item["outcome"] == "late_joint_intent" and not item["superseded_at"] else []
     found = {item["outcome"], *(row["outcome"] for row in item["earlier_versions"])}
     found.update(row["outcome"] for row in item["overrides"])
     listed = operate(request, "applications.list")

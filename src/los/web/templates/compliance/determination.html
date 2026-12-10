@@ -13,6 +13,9 @@
   <dt>Subject</dt><dd>{{ known.get(d.subject_id) or d.subject_entity | words }}</dd>
   <dt>Rule version</dt><dd>{{ d.rule_version }}</dd>
   <dt>Rule outcome</dt><dd><span class="badge {{ 'badge-block' if d.outcome == 'indeterminate' else 'badge-ok' }}">{{ d.outcome | words }}</span></dd>
+  {% if d.rule_id == "G-03" and d.effective_outcome == "late_demo_exception" %}
+  <dt>Demo exception</dt><dd>This exception is for the demonstration only. It does not prove joint intent at application or clear the closing check.</dd>
+  {% endif %}
   {% if d.rule_id == "AR-05" and d.outcome == "hpml" and d.details.second_appraisal_status %}
   <dt>First appraisal</dt><dd>{% if d.details.appraisal_required is none %}Pending{% elif d.details.appraisal_required %}Required{% else %}Not required{% endif %}</dd>
   <dt>Escrow</dt><dd>{% if d.details.escrow_required is none %}Pending{% elif d.details.escrow_required %}Required{% else %}Not required{% endif %}</dd>
@@ -81,9 +84,12 @@
 <h3>Request an override</h3>
 {% if app.is_final %}
 <p>The application has a final status. You cannot request an override.</p>
+{% elif d.rule_id == "G-03" and not outcomes %}
+<p>Only a current late joint-intent record can be considered for a demonstration exception.</p>
 {% elif not can("determinations.request_override") %}
 <p>Your role cannot request an override.</p>
 {% else %}
+{% if d.rule_id == "G-03" %}<p>A demonstration exception does not establish joint intent at application or clear the closing check.</p>{% endif %}
 <form method="post" action="{{ base }}/determinations/{{ d.determination_id }}/override" class="stack">
   <label for="outcome">New outcome</label>
   <select id="outcome" name="outcome" required>

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flows import (
     build_business,
@@ -56,6 +58,24 @@ def hp01(c: Case):
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p)
     app, request = ids["app"], ids["request"]
+    overview = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application date")
+    application_day = datetime.fromisoformat(overview["received_at"]).astimezone(ZoneInfo("America/Chicago")).date()
+    record(
+        c,
+        "application",
+        app,
+        {
+            "joint_intent_evidence": json.dumps(
+                {
+                    "method": "signed_joint_application_form",
+                    "date": application_day.isoformat(),
+                    "applicant_party_ids": ids["parties"],
+                    "reference": "HP-01 signed joint application",
+                }
+            )
+        },
+        source="document",
+    )
     SHARED["hp01_request"] = request
     for party, values in zip(ids["parties"], p["monitoring"], strict=True):
         values = {k: (json.dumps(v) if isinstance(v, dict) else v) for k, v in values.items()}
