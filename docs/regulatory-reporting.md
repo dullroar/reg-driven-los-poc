@@ -79,6 +79,8 @@ The other regimes have no filed report. The examiner reads the application recor
 | Collateral evaluation | Farm Credit Administration |
 | Lending limit | Farm Credit Administration |
 | High volatility commercial real estate | Farm Credit Administration |
+| Real Estate Settlement Procedures Act (Regulation X) | to verify |
+| Military Lending Act | to verify |
 
 ### How an examiner gets the proof
 
@@ -87,7 +89,9 @@ The proof is in two places.
 - The **compliance dashboard** (`/compliance/dashboard`) shows one row for each application and one compliance mark for each regime. Select "All applications" to see each application. A red or yellow mark gives its reasons, with the rule and the citation.
 - The **compliance file** of one application shows the rules, the facts, the deadlines, the sent notices and the decision. Its address is `/applications/<application ID>/compliance-file`. The examiner can print it.
 
-The dashboard shows all regimes together. It does not yet show one regime alone. A program can read one regime with the operation `regimes.dashboard` and the query `regime`.
+The dashboard can show all regimes or one regime. Follow the corresponding report directory entry to the single-regime view. A program can read it with the operation `regimes.dashboard` and the query `regime`.
+
+The RESPA and MLA entries record origination coverage and evidence, not periodic filings. A file can show an open MLA disclosure duty for one exact request and recipient. A fictional bureau indicator, a preview or an unresolved record is not actual safe-harbor or delivery proof.
 
 A compliance mark is a summary that the institution chose. No regulation defines it.
 
@@ -141,6 +145,5 @@ The product has no report and no compliance mark for the regimes below (OI-10).
 
 - OFAC screening.
 - SAFE Act registration.
-- RESPA.
-- The Military Lending Act and the Servicemembers Civil Relief Act.
+- The Servicemembers Civil Relief Act.
 - State law.

@@ -45,22 +45,26 @@ def _reasons(request: Request, row: dict) -> dict:
     regimes = [
         {**regime, "reasons": [item for item in regime["reasons"] if item["mark"] in PROBLEM_MARKS]}
         for regime in status["regimes"]
-        if regime["mark"] in PROBLEM_MARKS
+        if regime["regime_id"] in row["marks"] and regime["mark"] in PROBLEM_MARKS
     ]
     enrich_reasons(request, row["application_id"], regimes)
     return {**row, "regimes": regimes}
 
 
 @router.get(PAGE)
-async def dashboard_page(request: Request, _user: UserDep, show: str = "problems"):
+async def dashboard_page(request: Request, _user: UserDep, show: str = "problems", regime: str | None = None):
     every = show == "all"
-    data = _data(operate(request, "regimes.dashboard", query={} if every else {"only": "problems"}))
+    query = {} if every else {"only": "problems"}
+    if regime:
+        query["regime"] = regime
+    data = _data(operate(request, "regimes.dashboard", query=query))
     with_problem = [row for row in data["items"] if set(row["marks"].values()) & set(PROBLEM_MARKS)]
     return render(
         request,
         "dashboard/index.html",
         page=PAGE,
         every=every,
+        selected_regime=regime,
         legend=LEGEND,
         problem_marks=PROBLEM_MARKS,
         regimes=data["regimes"],

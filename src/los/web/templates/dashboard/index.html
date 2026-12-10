@@ -12,8 +12,9 @@
   {% endfor %}
 </ul>
 <nav class="switch" aria-label="Applications to show">
-  <a href="{{ page }}?show=problems"{% if not every %} aria-current="page"{% endif %}>Applications with a problem</a>
-  <a href="{{ page }}?show=all"{% if every %} aria-current="page"{% endif %}>All applications</a>
+  <a href="{{ page }}?show=problems{% if selected_regime %}&amp;regime={{ selected_regime | urlencode }}{% endif %}"{% if not every %} aria-current="page"{% endif %}>Applications with a problem</a>
+  <a href="{{ page }}?show=all{% if selected_regime %}&amp;regime={{ selected_regime | urlencode }}{% endif %}"{% if every %} aria-current="page"{% endif %}>All applications</a>
+  {% if selected_regime %}<a href="{{ page }}?show={{ 'all' if every else 'problems' }}">All regimes</a>{% endif %}
 </nav>
 {% if items %}
 <div class="dashboard-frame">

@@ -72,6 +72,13 @@ def test_mla_disclosure_actual_personal_scope_and_stale_c05_terms(api):
     disclosure_path = path + "/disclosures"
     before = api.get(f"/applications/{APP}/closing", OFFICER).json()
     assert "DL-41_NOT_MET" in str(before["groups"])
+    before_file = api.get(f"/applications/{APP}/compliance-file", "u-exam")
+    assert before_file.status_code == 200, before_file.text
+    mla = next(item for item in before_file.json()["regimes"] if item["regime_id"] == "mla")
+    duty = next(row for row in mla["deadlines"] if row["deadline_rule_id"] == "DL-41" and row["status"] == "open")
+    assert duty["mla_scope"]["credit_request_id"] == request and duty["mla_scope"]["recipient_party_id"] == PARTY
+    assert duty["met_by"] is None
+    assert any(row["rule"] == "DL-41" and row["subject_id"] == PARTY for row in mla["reasons"])
     response = api.post(
         disclosure_path,
         {
@@ -92,6 +99,11 @@ def test_mla_disclosure_actual_personal_scope_and_stale_c05_terms(api):
     assert response.status_code == 200, response.text
     after = api.get(f"/applications/{APP}/closing", OFFICER).json()
     assert "DL-41_NOT_MET" not in str(after["groups"])
+    after_file = api.get(f"/applications/{APP}/compliance-file", "u-exam").json()
+    mla = next(item for item in after_file["regimes"] if item["regime_id"] == "mla")
+    duty = next(row for row in mla["deadlines"] if row["deadline_rule_id"] == "DL-41" and row["status"] == "met")
+    assert duty["mla_scope"]["credit_request_id"] == request
+    assert duty["mla_scope"]["satisfaction_event_id"] == response.json()["event_id"]
     changed = api.post(
         f"/entities/credit_request/{request}/facts",
         {"values": {"term_months": "12"}, "source": "document", "change_reason": "Revised loan term"},

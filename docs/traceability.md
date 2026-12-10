@@ -182,6 +182,14 @@
 | 180 | GIIN and substantial US owner information, where required | done | data/reference/attributes.csv | - |
 | 181 | Withholdable-payment determination | deferred: FATCA withholdable-payment determination is not built; a real system needs the payee classification and the payment type. | - | - |
 | 182 | Withholding and reporting classification | deferred: FATCA withholding and reporting classification is not built; a real system needs the withholding agent rules and the reports. | - | - |
+| 240 | Assess consumer credit and each obligated consumer at the transaction, with recorded evide | done | data/reference/attributes.d/c04-spec-mla.csv, src/los/operations/mla_coverage_draft.py, src/los/operations/mla_spouse_private.py, src/los/rules/ar21_mla_coverage.py | tests/api/test_mla_coverage_draft.py |
+| 241 | Preserve the source, date, method and outcome of each covered-borrower check, and assess a | done | data/reference/attributes.d/c04-spec-mla.csv, src/los/operations/mla_coverage_draft.py, src/los/operations/mla_spouse_private.py, src/los/rules/ar21_mla_coverage.py | tests/api/test_mla_own_method_draft.py |
+| 242 | Calculate MAPR on the prescribed charges; a covered extension must not exceed 36 percent. | done | data/reference/attributes.d/c04-spec-mla.csv | tests/calc/test_c06_mapr_draft.py |
+| 243 | Assess each applicable prohibited term from actual terms and evidence. | done | data/reference/attributes.d/c04-spec-mla.csv | - |
+| 244 | Provide required written and oral disclosures at or before obligation. | done | data/reference/attributes.d/c04-spec-mla.csv | - |
+| 245 | Preserve request, consumer, actor, source and delivery lineage; distinguish simulated evid | done | src/los/operations/mla_disclosure_private.py | - |
+| 246 | Apply coverage and unresolved evidence to offer and closing gates. | done | src/los/workflow/gates/mla_mapr_draft.py | - |
+| 247 | Surface applicable MLA duties and evidence gaps in the compliance file. | done | src/los/reports/compliance_file.py | - |
 | 183 | Initial amortized cost basis | done | data/reference/attributes.csv | - |
 | 184 | Original principal and initial disbursement | done | data/reference/attributes.csv | - |
 | 185 | Deferred origination fees and costs | done | data/reference/attributes.csv | - |
@@ -225,6 +233,13 @@
 | 223 | Retained exposure and recourse obligations | deferred: Retained exposure and recourse obligations are not built; a real system needs the sale and participation records. | - | - |
 | 224 | Related borrower and concentration classifications | deferred: Related-borrower and concentration classifications for reporting are not built; a real system needs the reporting groups. | - | - |
 | 225 | Accounts and exposures reporting data | deferred: The accounts and exposures reporting data are not built; a real system needs the full Call Report extract. | - | - |
+| 226 | Request-scoped federally related mortgage loan coverage and independently evidenced exempt | done | data/reference/attributes.d/c01-spec-respa.csv, src/los/operations/respa_evidence.py, src/los/rules/ar20_respa_coverage.py | tests/api/test_respa_evidence.py, tests/rules/test_ar20.py |
+| 227 | Written homeownership counseling list and its source and provision evidence | done | src/los/deadlines/respa_counseling.py, src/los/operations/respa_counseling.py | tests/api/test_respa_counseling.py |
+| 228 | Special information booklet and separate GFE/HUD-1 paths when applicable | done | src/los/deadlines/respa_x_projection.py | tests/api/test_c03_respa_x_manual.py |
+| 229 | Affiliated-business referral and disclosure evidence | done | data/reference/attributes.d/c01-spec-respa.csv, src/los/deadlines/respa_referral_projection.py, src/los/operations/respa_referral.py | tests/api/test_respa_referral_projection_draft.py |
+| 230 | Permitted and prohibited settlement-service conduct; disclosure preparation charges | done | src/los/deadlines/respa_preparation.py, src/los/workflow/respa_fee_guard.py | - |
+| 231 | Escrow analysis and limits | deferred: built by step t07-escrow-estimate of plan demo-correctness | - | - |
+| 232 | Initial escrow account statement | deferred: built by step t07-escrow-estimate of plan demo-correctness | - | - |
 | F-1 | Every collected value is stored as a fact with: value, as_of_date, source (applicant-state | done | src/los/facts.py | tests/api/test_facts.py, tests/api/test_purpose_analysis.py, tests/test_facts.py |
 | F-2 | Facts are never overwritten. A change creates a new version with superseded_at, changed_by | done | src/los/facts.py | tests/db/test_schema.py, tests/db/test_views.py, tests/test_facts.py |
 | F-3 | No regulatory classification is keyed in directly. Each is produced by a rule (Section 5)  | done | src/los/facts.py, src/los/rules/determinations.py, src/los/workflow/tasks.py | tests/api/test_application_number.py, tests/api/test_determinations.py, tests/api/test_override_transition_race.py, tests/rules/test_determinations.py, tests/services/test_b07_hvcre_effective.py, tests/test_facts.py, tests/workflow/test_tasks.py |
@@ -253,6 +268,8 @@
 | AR-17 | FCRA adverse action (062, 171–173) [U] | done | src/los/rules/ar17_fcra_adverse_action.py, src/los/workflow/decision.py | tests/api/test_decisions.py, tests/rules/test_ar17.py, tests/services/test_decision.py |
 | AR-18 | Risk-based pricing (076, 174, 175) [V in part] | done | src/los/notices/content.py, src/los/rules/ar18_risk_based_pricing.py, src/los/services/disclosures.py, src/los/services/pricing.py | tests/api/test_score_notice_basis.py, tests/api/test_score_notices.py, tests/deadlines/test_s08_score_closure.py, tests/notices/test_n12_n13.py, tests/rules/test_ar18.py |
 | AR-19 | HVCRE (137–150) [V] | done | src/los/rules/ar19_hvcre.py | tests/rules/test_ar19.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
+| AR-20 | RESPA coverage (226) [V in part] | done | src/los/operations/respa_evidence.py, src/los/rules/ar20_respa_coverage.py | tests/api/test_respa_evidence.py, tests/demo/test_portfolio.py, tests/rules/test_ar20.py |
+| AR-21 | — Military Lending Act coverage and assessment (240–247) | done | src/los/operations/mla_coverage_draft.py, src/los/operations/mla_spouse_private.py, src/los/rules/ar21_mla_coverage.py | tests/api/test_mla_coverage_draft.py, tests/api/test_mla_own_method_draft.py |
 | WF-1 | Every transition writes an event with actor and time. No state is set directly. | done | src/los/workflow/states.py | tests/workflow/test_closing.py, tests/workflow/test_states.py |
 | WF-2 | Entering Denied, ClosedIncomplete, ApprovedNotAccepted, Withdrawn or Booked sets action_ta | done | src/los/workflow/states.py | tests/api/test_facts.py, tests/workflow/test_states.py |
 | WF-3 | A reduced-amount approval is both an approval and, under § 617.7300 practice and Reg B cou | done | src/los/workflow/states.py | tests/services/test_decision.py, tests/workflow/test_states.py |
@@ -298,6 +315,13 @@
 | DL-32 | Annual register submission | done | data/reference/deadline_rules/c05-deadlines-notice-clocks.csv, src/los/deadlines/notice_clocks.py | tests/deadlines/test_notice_clocks.py |
 | DL-33 | Territory notice or concurrence | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/api/test_notices_fees.py, tests/deadlines/test_a03_denied_rows_matrix.py, tests/deadlines/test_a03_lifecycle_policy.py, tests/deadlines/test_conditions.py, tests/workflow/test_gates_g05_g07.py |
 | DL-34 | Lending limit check | done | data/reference/deadline_rules/c06-deadlines-conditions.csv | tests/api/test_extra_h09.py, tests/deadlines/test_a03_denied_rows_matrix.py, tests/deadlines/test_a03_lifecycle_policy.py, tests/deadlines/test_conditions.py, tests/workflow/test_gates_g05_g07.py |
+| DL-35 | Written counseling list | done | data/reference/deadline_rules/c03-respa-duties.csv, src/los/deadlines/respa_counseling.py, src/los/operations/respa_counseling.py | tests/api/test_respa_counseling.py |
+| DL-36 | X special information booklet, when applicable | done | data/reference/deadline_rules/c03-respa-duties.csv, src/los/deadlines/respa_x_projection.py | tests/api/test_c03_respa_x_manual.py |
+| DL-37 | X good faith estimate, when applicable | done | data/reference/deadline_rules/c03-respa-duties.csv, src/los/deadlines/respa_x_projection.py | tests/api/test_c03_respa_x_manual.py |
+| DL-38 | X HUD-1 settlement statement, when applicable | done | data/reference/deadline_rules/c03-respa-duties.csv, src/los/deadlines/respa_x_projection.py | tests/api/test_c03_respa_x_manual.py |
+| DL-39 | Affiliated-business disclosure | done | data/reference/deadline_rules/c03-respa-duties.csv, src/los/deadlines/respa_referral_projection.py, src/los/operations/respa_referral.py | tests/api/test_respa_referral_projection_draft.py |
+| DL-41 | Written and oral MLA disclosures | done | data/reference/deadline_rules/c06-mla-disclosure-private.csv | tests/api/test_c06_mla_disclosure_scope_private.py |
+| DL-40 | Initial escrow statement | deferred: built by step t07-escrow-estimate of plan demo-correctness | - | - |
 | DL-R1 | Each M deadline with a fixed day count gets an internal warning at a configurable lead, an | done | src/los/deadlines/notice_clocks.py | tests/api/test_deadlines_events.py, tests/deadlines/test_notice_clocks.py, tests/deadlines/test_rows_once.py |
 | DL-R2 | earliest_consummation_date = the latest of the dates produced by DL-02, DL-04, DL-05, DL-0 | done | src/los/deadlines/engine.py | tests/deadlines/test_engine.py, tests/deadlines/test_final_status.py, tests/workflow/test_gates_g05_g07.py |
 | DL-R3 | Waiting-period waivers (§ 1026.19(e)(1)(v), (f)(1)(iv)) require a dated, handwritten-or-ty | done | src/los/deadlines/conditions.py | tests/deadlines/test_conditions.py, tests/test_catalog.py |
@@ -305,7 +329,7 @@
 | G-02 | Requiring verification documents from a consumer (TRID loans) | done | src/los/workflow/gates/g01_g04.py | tests/api/test_documents.py, tests/workflow/test_gates_g01_g04.py |
 | G-03 | Credit decision | done | src/los/rules/ar_joint_intent.py, src/los/workflow/gates/g01_g04.py | tests/api/test_decisions.py, tests/api/test_joint_intent_offer.py, tests/reports/test_regimes.py, tests/services/test_decision.py, tests/web/test_decision.py, tests/workflow/test_decision.py, tests/workflow/test_gates_g01_g04.py, tests/workflow/test_joint_intent_offer.py |
 | G-04 | Sending an adverse action notice | done | src/los/services/decision.py, src/los/workflow/gates/g01_g04.py | tests/api/test_decisions.py, tests/services/test_decision_h05a.py, tests/workflow/test_gates_g01_g04.py |
-| G-05 | Consummation | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/acceptance/test_at_15.py, tests/acceptance/test_s09_flood_coverage.py, tests/reports/test_regimes.py, tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py, tests/workflow/test_hpml_closing_evidence.py, tests/workflow/test_joint_intent_offer.py, tests/workflow/test_s09_flood_coverage.py |
+| G-05 | Consummation | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/acceptance/test_at_15.py, tests/acceptance/test_s09_flood_coverage.py, tests/api/test_respa_evidence.py, tests/reports/test_regimes.py, tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py, tests/workflow/test_hpml_closing_evidence.py, tests/workflow/test_joint_intent_offer.py, tests/workflow/test_s09_flood_coverage.py |
 | G-06 | Disbursement | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py, tests/workflow/test_s09_flood_coverage.py |
 | G-07 | Booking | done | src/los/workflow/closing.py, src/los/workflow/gates/g05_g07.py | tests/web/test_closing.py, tests/workflow/test_closing.py, tests/workflow/test_gates_g05_g07.py |
 | G-08 | HMDA register lock for the quarter | done | src/los/workflow/gates/g08.py | tests/api/test_hmda_filing.py, tests/api/test_hmda_lar.py, tests/api/test_hmda_lock_decisions.py, tests/api/test_reports.py, tests/reports/test_hmda_lar.py, tests/reports/test_reports.py |
@@ -323,6 +347,13 @@
 | N-R1 | N-01 is generated from the decision record. Reasons print in ranked order and may not be e | done | src/los/notices/render.py | tests/notices/test_n01_n03.py |
 | N-R2 | For a covered decision under § 617.7300, send written notice to all primary applicants [V] | done | src/los/notices/send.py | tests/notices/test_send.py |
 | N-R3 | Electronic delivery to a consumer requires recorded E-SIGN consent before the first electr | done | src/los/notices/send.py | tests/notices/test_send.py |
+| N-14 | Homeownership counseling list | done | data/reference/notices.csv, src/los/operations/notices.py, src/los/operations/respa_counseling.py | tests/api/test_respa_counseling.py, tests/api/test_respa_notice_boundaries.py |
+| N-15 | Special information booklet | done | data/reference/notices.csv, src/los/operations/notices.py | tests/api/test_respa_notice_boundaries.py |
+| N-16 | Good faith estimate | done | data/reference/notices.csv, src/los/operations/notices.py | tests/api/test_respa_notice_boundaries.py |
+| N-17 | HUD-1 settlement statement | done | data/reference/notices.csv, src/los/operations/notices.py | tests/api/test_respa_notice_boundaries.py |
+| N-18 | Affiliated-business disclosure | done | data/reference/notices.csv, src/los/operations/notices.py, src/los/operations/respa_referral.py | tests/api/test_respa_notice_boundaries.py, tests/api/test_respa_referral_projection_draft.py |
+| N-19 | Initial escrow account statement | deferred: built by step t07-escrow-estimate of plan demo-correctness | - | - |
+| N-20 | Military Lending Act disclosures | done | data/reference/notices.csv, src/los/operations/notices.py | tests/api/test_c06_n20_complete_modeled_draft.py |
 | RR-1 | Each DOCUMENT and COMMUNICATION carries a retention_class; the disposal date is computed,  | done | src/los/retention.py | tests/services/test_disclosures.py, tests/test_retention.py |
 | RR-2 | Withdrawn, denied and incomplete applications are retained on the same schedule as origina | done | src/los/retention.py | tests/test_retention.py |
 | IC-1 | Every decision references a delegation row valid for the approver, exposure, risk rating a | done | src/los/workflow/decision.py | tests/api/test_scorecard.py, tests/controls/test_a16_at33.py, tests/controls/test_ic_1.py, tests/controls/test_ic_1_seed_demo.py, tests/services/test_decision.py, tests/web/test_decision.py, tests/workflow/test_decision.py |
@@ -378,3 +409,17 @@
 | AT-44 | The same request has an assigned officer and two actual originators. Evidence establishes  | done | - | tests/api/test_b03_organization.py, tests/api/test_b03_originator_recording.py |
 | AT-45 | Booked principal of $100,000 and $200,000 in separate documented classes and $50,000 with  | done | - | tests/reports/test_b04_classification_report.py, tests/workflow/test_b04_classification_offer.py |
 | AT-46 | A scoped borrower and facility assessment, authority through grade 11, independent UCS evi | done | - | tests/api/test_b06_rating_assessment.py, tests/services/test_b06_rating.py |
+| AT-47 | Same consumer purchase with 10 and 30 acres; separate mixed-purpose entity applicant and s | done | - | tests/api/test_c07_at47_purpose_private.py, tests/rules/test_ar20.py |
+| AT-48 | First-user title transfer financed by a 12-month construction loan; separate bridge, const | done | - | tests/rules/test_ar20.py |
+| AT-49 | Integrated-disclosure loan and separately fully supported §1026.3(h) loan; third loan miss | done | - | tests/api/test_c07_at49_routes_private.py |
+| AT-50 | Monday sufficient information, correct recipient/source; Friday case; denial before vs aft | done | - | tests/api/test_respa_counseling.py |
+| AT-51 | Two distinct referrals and persons; separate required-use and GFE-alternative evidence | done | - | tests/api/test_respa_referral_projection_draft.py |
+| AT-52 | $2,400 tax and $1,200 insurance annual disbursements, conditional escrow established at se | deferred: built by step t07-escrow-estimate of plan demo-correctness | - | - |
+| AT-53 | Same collateral in two requests, one missing an actual lien or lender source; separate ass | done | - | tests/rules/test_ar20.py |
+| AT-54 | Two consumers, one covered; unknown and later status change | done | - | tests/api/test_c05_mla_spouse_private.py |
+| AT-55 | Qualifying check 30 vs 31 days before application; firm offer response 60 vs 61 days; late | done | - | tests/rules/test_mla_check_timing_draft.py |
+| AT-56 | Purchased car secured by itself, different car, and unrelated cash-out; secured cooperativ | done | - | tests/api/test_c07_at56_cooperative_private.py, tests/api/test_mla_cashout_scope.py, tests/api/test_mla_vehicle_draft.py |
+| AT-57 | Supported closed-end MAPR 36.000 vs 36.001 percent; unrounded 36.0004 displayed as 36.000 | done | - | tests/calc/test_c06_mapr_draft.py |
+| AT-58 | Arbitration, prepayment and account access; qualifying direct debit versus unauthorized ac | done | - | tests/test_c06_acceptance_trace_draft.py |
+| AT-59 | Written and oral before/equal/after obligation; compliant toll-free number, no call, disti | done | - | tests/test_c06_acceptance_trace_draft.py |
+| AT-60 | No-balance open-end cycle and participation fees $100/$100.01 annually | done | - | tests/test_c06_acceptance_trace_draft.py |

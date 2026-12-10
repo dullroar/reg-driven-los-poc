@@ -103,6 +103,8 @@ def _valid_provision(rt, trigger, provided):
 def sync_counseling(rt, application_id, now):
     """Project ordinary §1024.20 timing without using the Regulation Z trigger."""
     triggers = events_of(rt, application_id, OPENED)
+    if not triggers:
+        return
     provided = events_of(rt, application_id, PROVIDED)
     terminal_events = [
         event

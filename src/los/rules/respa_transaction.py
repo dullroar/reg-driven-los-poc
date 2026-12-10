@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 _CONSTRUCTION_OVERRIDES = (
     "used_as_same_lender_permanent",
@@ -22,8 +23,6 @@ def scope_versions(ctx, request, record):
     fields = []
     if kind in ("bridge", "construction"):
         fields.extend(("term_months", "maturity_date", "initial_construction_of_dwelling", "bridge_loan"))
-    if isinstance(record.get("assistance_3h"), dict):
-        fields.append("requested_amount")
     versions = {}
     for name in fields:
         ctx.fact("credit_request", request, name, default=None)
@@ -170,7 +169,7 @@ def _money_cents(value):
     return int(whole) * 100 + int(fraction.ljust(2, "0"))
 
 
-def qualify_assistance(record, *, subordinate_lien):
+def qualify_assistance(record, *, subordinate_lien, executed_terms=None):
     """Check documented 1026.3(h) predicates, independently of general coverage."""
     if record is False or subordinate_lien is False:
         return False
@@ -217,5 +216,14 @@ def qualify_assistance(record, *, subordinate_lien):
     application = _money_cents(record.get("application_fee"))
     counseling = _money_cents(record.get("counseling_fee"))
     if not amount or application is None or counseling is None:
+        return None
+    executed_amount = _money_cents(executed_terms.get("amount")) if isinstance(executed_terms, dict) else None
+    try:
+        executed_rate = Decimal(executed_terms.get("rate")) if isinstance(executed_terms, dict) else None
+        if executed_rate is None or not executed_rate.is_finite() or executed_rate != 0:
+            return None
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    if not executed_amount or amount != executed_amount:
         return None
     return (application + counseling) * 100 < amount

@@ -221,6 +221,11 @@ class _Application:
     def _deadline_reasons(self, regime: Regime) -> list[Reason]:
         today = self.rt.clock.today()
         found = []
+        x_triggers = {}
+        if regime.regime_id == "respa":
+            from los.deadlines.respa_x_projection import OPENED
+
+            x_triggers = {event.event_id: event for event in events_of(self.rt, self.application_id, OPENED)}
         for item in self.deadlines:
             if item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
                 continue
@@ -232,12 +237,48 @@ class _Application:
             rule = self.rules.get(item.deadline_rule_id)
             title = rule.title if rule else item.deadline_rule_id
             due = item.due_at.isoformat() if item.due_at else ""
+            if (
+                regime.regime_id == "respa"
+                and item.status == "met"
+                and item.deadline_rule_id in {"DL-36", "DL-37", "DL-38"}
+            ):
+                from los.deadlines.respa_x_projection import evaluate
+
+                trigger = x_triggers.get(item.trigger_event_id)
+                if trigger is not None and trigger.payload.get("credit_request_id") != item.subject_id:
+                    trigger = None
+                if (
+                    trigger is not None
+                    and evaluate(self.rt, self.application_id, item.subject_id, trigger).status == "review"
+                ):
+                    entity = self.entity_of(item.subject_id)
+                    citation = rule.cite if rule and rule.cite else regime.citation
+                    found.append(
+                        self.reason(
+                            ATTENTION,
+                            item.deadline_rule_id,
+                            entity,
+                            item.subject_id,
+                            f"Current documentary scope needs review: {title}.",
+                            citation,
+                        )
+                    )
             if item.status == "missed":
                 mark = OUT_OF_COMPLIANCE
                 text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
+            elif (
+                regime.regime_id == "respa"
+                and item.status == "open"
+                and (item.due_at is None or item.deadline_rule_id in {"DL-36", "DL-37", "DL-38", "DL-39"})
+            ):
+                mark = ATTENTION
+                text = f"Documentary evidence needs review: {title}. {item.note}"
             elif item.status == "open" and item.deadline_rule_id in SCORE_RULES.values():
                 mark = ATTENTION
                 text = f"The required notice is not on file: {title}. {item.note}"
+            elif item.status == "open" and item.deadline_rule_id == "DL-41":
+                mark = ATTENTION
+                text = "The covered borrower's military lending disclosure evidence is not on file."
             elif (
                 item.status == "open"
                 and item.due_at is not None
@@ -249,7 +290,7 @@ class _Application:
                 text = f"A legal deadline is near: {title}. It is due on {due}."
             else:
                 continue
-            entity = self.entity_of(item.subject_id)
+            entity = "party" if item.deadline_rule_id == "DL-41" else self.entity_of(item.subject_id)
             citation = rule.cite if rule and rule.cite else regime.citation
             found.append(self.reason(mark, item.deadline_rule_id, entity, item.subject_id, text, citation))
         return found

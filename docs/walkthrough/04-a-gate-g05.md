@@ -32,7 +32,7 @@ class GateResult:
 
 2. **G-05, DT-1, DL-02 and DL-05: the first checks** (sections 7.3, 3.9 and 7.2).
 
-   The decorator `@gate("G-05")` puts the function in the registry of gates when its module is imported. The decorator `@implements("G-05", "201")` names the specification IDs, so that the trace script can find the code. The function first collects one blocker for each current determination that is `indeterminate` (DT-1). It reads all determinations of the application, its credit requests, its collateral links and its collateral, not a fixed list of rules. It also checks the HPML appraisal evidence and any request-specific disclosure needed for grouped EIR. Then it checks that the trigger events of the TRID waiting periods (DL-02, DL-05) are on record when those rules apply. Without the trigger event, no waiting period can be computed, so the gate must stop.
+   The decorator `@gate("G-05")` puts the function in the registry of gates when its module is imported. The decorator `@implements("G-05", "201")` names the specification IDs, so that the trace script can find the code. The function first collects one blocker for each current determination that is `indeterminate` (DT-1). It reads all determinations of the application, its credit requests, its collateral links and its collateral, not a fixed list of rules. It also checks the applicable military lending rate, terms and evidence, the HPML appraisal evidence and any request-specific disclosure needed for grouped EIR. Then it checks that the trigger events of the TRID waiting periods (DL-02, DL-05) are on record when those rules apply. Without the trigger event, no waiting period can be computed, so the gate must stop.
 
 Source: `src/los/workflow/gates/g05_g07.py`
 
@@ -42,20 +42,21 @@ Source: `src/los/workflow/gates/g05_g07.py`
 def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
     """Stop consummation until each condition of G-05 holds. `context["consummation_date"]` defaults to today."""
     blockers = _indeterminate_blockers(rt, application_id)
-    consummation_date = _day(context.get("consummation_date"), rt.clock.today())
-    blockers.extend(_hpml_appraisal_blockers(rt, application_id, consummation_date))
-    from los.deadlines.fca_eir_evidence import grouped_notice_status
+    from los.workflow.gates.mla_mapr_draft import mapr_blockers, prepayment_blockers
 
-    grouped_eir = grouped_notice_status(rt, application_id, no_later_than=consummation_date)
-    if grouped_eir is not None and not all(grouped_eir.values()):
-        blockers.append(
-            Blocker(
-                "DL-24_NOT_MET",
-                "Each applicable credit request needs its current written disclosure by closing.",
-                "DL-24",
-            )
-        )
-    ids = request_ids(rt, application_id)
+    consummation_date = _day(context.get("consummation_date"), rt.clock.today())
+    blockers.extend(mapr_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
+    blockers.extend(prepayment_blockers(rt, application_id))
+    from los.workflow.gates.mla_terms_draft import terms_blockers
+
+    blockers.extend(terms_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
+```
+
+The gate also checks the dated scope, the HPML appraisal and the documented disclosures before it reads the TRID waiting periods.
+
+Source: `src/los/workflow/gates/g05_g07.py`
+
+```python
     waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
     recorded_waits = {
         d.deadline_rule_id
@@ -150,7 +151,7 @@ def condition_blocker(rt: Runtime, application_id: str, deadline_rule_id: str) -
 
 5. **WF-1 and EV-16: the act that the gate stops** (sections 6.1 and 6.2).
 
-   The state diagram of section 6.1 says: "ClosingPrep --> Consummated : all closing gates pass". The function `consummate` is the only code that writes EV-16 (consummation). It checks the state, then runs G-05 through `check`. The helper `_refuse` raises a `ControlError` when the result has blockers. This happens before the transaction starts, so the act writes no event, no loan and no new status. Only when the gate passes does the function write EV-16 and move the application to `consummated` (WF-1).
+   The state diagram of section 6.1 says: "ClosingPrep --> Consummated : all closing gates pass". The function `consummate` is the only code that writes EV-16 (consummation). It checks the state, computes the timestamp it would write for EV-16, and passes that same timestamp to G-05 through `check`. The helper `_refuse` raises a `ControlError` when the result has blockers. This happens before the transaction starts, so the act writes no event, no loan and no new status. Only when the gate passes does the function write EV-16 and move the application to `consummated` (WF-1).
 
 Source: `src/los/workflow/closing.py`
 
@@ -169,8 +170,8 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
         )
     if consummation_date > rt.clock.today():
         raise WorkflowError("Consummation cannot be recorded for a future date.")
-    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date))
     when = _at(rt, consummation_date)
+    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
 ```
 
 6. **G-05 in the tests** (section 7.3).

@@ -97,6 +97,8 @@ Do this task when an examiner or a manager needs the proof for one application.
 3. Click **Compliance file**.
 4. Read each regime: its mark, reasons, determinations, overrides, legal deadlines and sent notices.
 
+For an application with an applicable Regulation X duty, read its trigger and any evidence of provision. For an applicable military lending disclosure, read the exact recipient and credit request. A preview is not evidence. A staff attestation does not prove that the product independently verified the document or that a fictional bureau indicator qualifies for statutory safe harbor.
+
 ![The compliance file](images/compliance-specialist/07-compliance-file.png)
 
 5. Click **Lineage** in a row to read the source of each fact.

@@ -32,7 +32,7 @@
       { "select": "Channel", "value": "In person" },
       { "click": "Take the application" },
       { "expect": "The application was taken." },
-      { "expect": "A-2027-0028" },
+      { "expect": "A-2027-0029" },
       { "click": "Add a party" },
       { "select": "Role", "value": "Applicant" },
       { "select": "Liability", "value": "Primary" },
@@ -136,7 +136,7 @@
   {
     "title": "Order a valuation",
     "actions": [
-      { "open": { "application": "A-2027-0028" } },
+      { "open": { "application": "A-2027-0029" } },
       { "click": "Valuations" },
       { "expect": "No valuation yet." },
       { "select": "Evaluator", "value": "Prairie Benchmark Appraisal LLC" },

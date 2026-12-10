@@ -163,9 +163,11 @@ The data of the demonstration is fictional. Nothing here is legal advice.
 | Loan Officer | The role that owns the relationship with the borrower. Also named Financial Services Officer. |  | role |
 | LOS | Loan origination system: the product that takes an application to a booked loan. |  | abbreviation |
 | LTV | Loan-to-value: the loan amount as a percent of the value of the collateral. The product does not calculate it. |  | abbreviation |
+| MAPR | Military annual percentage rate. It can include charges that are not in the Regulation Z APR. |  | abbreviation |
 | Mark (parameter) | The column that shows how sure a parameter value is: checked in the regulation, choice of the project or not settled. |  | term |
 | measured value | The value of an underwriting standard for this credit request. A person enters it. |  | term |
 | met by | The column that shows what satisfied a legal deadline. |  | term |
+| MLA | Military Lending Act. It protects certain military members and their dependents in covered consumer credit. |  | abbreviation |
 | monitoring information | Facts about ethnicity, race and sex that the law makes the lender collect and hold apart from the credit decision. |  | term |
 | mortgagee clause | The words in an insurance policy that name the lender who is paid for a loss. |  | term |
 | NFIP | National Flood Insurance Program: the federal program of flood insurance for communities that take part. |  | abbreviation |
@@ -201,6 +203,7 @@ The data of the demonstration is fictional. Nothing here is legal advice.
 | relied-on valuation | The one valuation of a collateral that a person chose as the basis for the decision and for HMDA. |  | term |
 | requirement | A numbered item of the specification. | `spec` | term |
 | requirement number | The number of a requirement, for example "Requirement 151". It links to the item of the specification. |  | term |
+| RESPA | Real Estate Settlement Procedures Act. The demonstration models specified origination duties under Regulation X. |  | abbreviation |
 | respond by | The last date on which the applicant can supply the missing items. |  | term |
 | retention class | The group of a record that sets how long the institution keeps it. |  | term |
 | risk rating | The grade that shows the credit risk of a loan. |  | term |

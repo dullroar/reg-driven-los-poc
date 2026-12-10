@@ -12,6 +12,7 @@ The unit, rule and acceptance tests in `tests/` test parts of the product. This 
 | `run.py` | The runner. It makes a new database, starts the API, runs the cases and writes a result record. |
 | `cases.py` | The test cases. Each case has an ID from the catalog below. |
 | `cycle4_*.py` | The demo-correctness checkpoint cases and their shared-cost fixture. |
+| `cycle6_consumer.py` | The Regulation X and Military Lending Act checkpoint cases. |
 | `flows.py` | Steps that many cases share: take an application, clear a gate, fund and book a loan. |
 | `data.py` | The synthetic personas: people, businesses, properties and loan terms. |
 | `harness.py` | The HTTP client, the demonstration users and the record of checks. Standard library only. |
@@ -186,6 +187,15 @@ The five cases use the ordinary API and the original 47 cases are unchanged.
 | CB-04 | Local activity classification | A sourced class is needed for the offer. The $425,000 booked loan changes the activity bucket and total by the same amount. A later live correction does not change the booking record or report. |
 | CB-05 | HVCRE reclassification | The $2 million project is booked at 150%. An insufficient finding is refused. The authorized later EV-20 records the evidence and the supported new class and current weight without changing the booking record. |
 | CB-06 | Nominal grade and scoped assessment | The catalog has grades 1–14. Grade 11 persists only with the required authority, and the nominal class does not establish the actual class or a facility loss tier. |
+
+### Consumer origination checkpoint cases
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| CC-01 | Covered purchase mortgage | Documented Regulation X coverage and integrated disclosures coexist with the independently triggered open counseling duty. |
+| CC-02 | Agricultural operating credit | The same request's documented agricultural purpose establishes the Regulation X exemption. |
+| CC-03 | Covered borrower and MAPR above 36 percent | Exact tractor plus unrelated cash allocations and a fictional documented active-duty order establish the modeled coverage. The offer at 36.01 percent is refused for the MAPR cap. No statutory safe harbor is claimed. |
+| CC-04 | Covered member on a dwelling-secured loan | The exact positive dwelling lien excludes this request from the MLA even with retained active-duty evidence. |
 
 ## Entry and exit criteria
 

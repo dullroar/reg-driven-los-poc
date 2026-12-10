@@ -143,6 +143,22 @@ class DatabaseSource:
                 continue
         return out
 
+    def respa_executed_amount(self, request_id: str, as_of: date) -> dict | None:
+        row = self.conn.execute(
+            "SELECT term_set_id, amount, rate, recorded_at FROM term_set WHERE credit_request_id=? "
+            "AND stage='executed' ORDER BY term_set_id DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        if not row:
+            return None
+        try:
+            recorded = datetime.fromisoformat(row["recorded_at"])
+            if recorded.tzinfo is None or recorded.astimezone(ZoneInfo("America/Chicago")).date() > as_of:
+                return None
+        except (TypeError, ValueError):
+            return None
+        return {"term_set_id": row["term_set_id"], "amount": row["amount"], "rate": row["rate"]}
+
     def documented_request_fact(self, request_id: str, attribute: str, version: str, value: dict) -> bool:
         """Verify documentary attestation provenance, not the contents of the document."""
         self._check("credit_request")

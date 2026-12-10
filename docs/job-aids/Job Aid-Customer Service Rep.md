@@ -114,7 +114,7 @@ Now add the credit request.
 
 44. Click **Add the credit request**.
 
-Result: the screen shows "The credit request was added." The application has a number, A-2027-0028.
+Result: the screen shows "The credit request was added." The application has a number, A-2027-0029.
 The page shows the two parties, the credit request, the open tasks and the legal deadlines.
 
 45. Select **Marisol T. Penrose** in **Notice recipient of the application**.
@@ -145,7 +145,7 @@ The score is not a decision. Do not tell the applicant that the credit is approv
 Do this task when the applicant sends a document, or when a fact needs proof.
 
 1. Click **Applications**.
-2. Click **A-2027-0028**.
+2. Click **A-2027-0029**.
 
 3. Select **Tax return** in **Type of the supporting document**.
 4. Enter `Marisol T. Penrose` in **Who gave the document**.
@@ -251,7 +251,7 @@ To open a sent notice again, do these steps.
 Do this task one time, to learn who sets the pricing.
 
 1. Click **Applications**.
-2. Click **A-2027-0028**.
+2. Click **A-2027-0029**.
 3. Read the part "Pricing" of the credit request.
 
 Result: the part shows "Not priced yet." and "Only a Loan Officer can set the pricing."

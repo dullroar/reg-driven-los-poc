@@ -25,6 +25,8 @@ def get_compliance_file(call: Call) -> dict:
     `regimes`, one item for each regime of `regimes.csv`: `{"regime_id", "label", "regulator", "citation", "mark",
     "reasons", "determinations", "overrides", "deadlines" (legal deadlines only, with `met_by`), "notices" (sent
     notices)}`. `other_notices` holds the sent notices of no regime.
+    A military lending deadline can include `mla_scope` with `credit_request_id`, `recipient_party_id`,
+    `recipient` and the matching `satisfaction_event_id` or null.
 
     `decision`: `{"items": [each credit decision with `basis`, `decided_by`, `delegation`, `reasons`, `exceptions` and
     `credit_narrative` or null], "exceptions_on_file", "compensating_controls"}`.

@@ -1,8 +1,11 @@
 """A mixed tractor purchase and cash advance must match the real allocation and lien."""
 
+import pytest
+
 from tests.api.test_mla_coverage_draft import APP, OFFICER, PARTY, doc
 
 
+@pytest.mark.spec("AT-56")
 def test_mla_cashout_tractor_allocation_and_lien_match(api):
     made = api.post(
         f"/applications/{APP}/credit-requests",
