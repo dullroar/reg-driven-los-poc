@@ -10,27 +10,27 @@ A lender with many regulatory duties can build a working loan origination system
 
 ## 2. The proof
 
-Run each command from the root of the repository. The numbers are those of 2026-12-08.
+Run each command from the root of the repository. The figures are from checkpoint A on 2026-12-10. The [cycle 4 summary](../test-cases/results/cycle-4-summary.md) records the evidence and its limits.
 
 | What | Number | Command |
 | --- | --- | --- |
-| Requirements | 225: 194 built, 31 deferred | `python3 scripts/trace.py reqs` |
-| Items with a rule ID that are done | 129 of 129 | `python3 scripts/trace.py coverage` |
+| Requirements | 225, with 189 built and 36 deferred | `python3 scripts/trace.py reqs --strict` |
+| Rule and acceptance identifiers tracked by strict coverage | 147 of 147 | `python3 scripts/trace.py coverage --strict` |
 | Applicability rules, deadlines, notices in the specification | 19, 38, 11 | `python3 scripts/trace.py ids` |
-| Notice templates | 14 | `grep -c '^N-' data/reference/notices.csv` |
-| Operations of the API | 123 | `python3 scripts/dev.py los api list` |
-| Automated tests | 3111 pass | `python3 scripts/dev.py check` |
-| System test cases that pass | 30 of 30, with 1120 API calls | `python3 test-cases/run.py` |
-| Applications that the system test makes | 32: of all 42, 3 are booked and 4 denied | A, below |
+| Notice templates | 14 | `rg -c '^N-' data/reference/notices.csv` |
+| Operations of the API | 147 | `python3 scripts/dev.py los api list` |
+| Automated tests | 3,943 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
+| System test cases that pass | 47 of 47, with 2,129 API calls | `python3 test-cases/run.py` |
+| Applications that the system test makes | 56. Among all 66, 3 are booked and 8 denied. | A, below |
 | Applications of the demonstration | 28 | B, below |
-| Job aids that a browser walk can run again | 7 | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
+| Job aids that a browser walk can run again | 7, plus the sample walk | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 
 ```bash
-# A: after the system test, list its applications (10 of the 42 are demonstration scenarios)
-python3 scripts/dev.py los api call applications.list --user u-officer --db var/system-test.sqlite3
+# A: after the system test, list its applications (10 of the 66 are seeded scenarios)
+python3 scripts/dev.py los api call applications.list --user u-comp --db var/system-test.sqlite3
 # B: make the demonstration, then list its applications
 python3 scripts/dev.py los demo --prepare-only
-python3 scripts/dev.py los api call applications.list --user u-officer --db var/demo.sqlite3
+python3 scripts/dev.py los api call applications.list --user u-comp --db var/demo.sqlite3
 ```
 
 "Done" means that an item has code and a test with its ID. An acceptance test needs only the test. A "built" requirement has code or data with its ID, and not each one has its own test. These marks are claims of the developers. [traceability.md](./traceability.md) shows each one.
@@ -52,10 +52,10 @@ Each role has a [job aid](./job-aids/README.md) that a browser tool can run on a
 ## 3. What it does not prove
 
 - **No lawyer reviewed it.** No lawyer and no compliance officer reviewed the specification, the code or the working answers of the institution.
-- **Questions are open.** The owner has not decided four questions of the system test (`systest-o1` to `systest-o4` in the [issue folder](./spec/issues/)). Other issues are also open or deferred. For example, a user cannot refuse an override. The product can mark an empty application as complete.
-- **Parts are not built.** `docs/spec/deferred.csv` lists 31 requirements with reasons, among them HMDA fields, CECL, Call Report items and guarantees.
+- **Questions are open.** The owner decided the four older system-test questions. Other issues remain in the [issue folder](./spec/issues/), including later valuation-revision authoring and creation of the annual HMDA reporting-year event.
+- **Parts are not built.** `docs/spec/deferred.csv` lists 36 requirements with reasons, among them HMDA fields, CECL, Call Report items and guarantees.
 - **Regimes are set aside.** Item OI-10 names them: OFAC screening, the SAFE Act and NMLS, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
-- **Some output is partial.** The Loan Estimate and the Closing Disclosure are summary sheets, not the official forms. The HMDA register data file has gaps and cannot be filed.
+- **Some output is partial.** The Loan Estimate and the Closing Disclosure are summary sheets, not the official forms. The HMDA register data file can show gaps and pending edits. It is not a filing or platform validation.
 - **No real connection.** There is no link to a credit bureau, flood vendor, document store, signature service or general ledger. The credit bureau is a fictional simulator.
 - **No authentication.** A person chooses a user and gives no password. Tax IDs are not encrypted. Do not open the product to a network or enter real data.
 - **No load test, security test or test by real staff.** A tool and software agents followed the job aids.

@@ -1,0 +1,8 @@
+# Checkpoint A review record
+
+2026-12-10. The [cycle 4 summary](../../../test-cases/results/cycle-4-summary.md) describes the black-box run, browser evidence and limits. The [generated report](../../../test-cases/results/cycle-4-run.md) records the expected and actual checks for 47 cases and 2,129 HTTP calls.
+
+- The test-first trace and structure-creation run exposed three failures. An explicit Part I deferral was hidden behind a catalog entry, one structure fact order produced a spurious building assessment and a non-building could open a building duty. The focused rerun passed 47 trace, lifecycle and application checks. The original dependency coverage rules, including G-05, did not change.
+- The matrix retains evidence for all requirements and gives explicit deferral priority. It shows 077 and 177 as deferred. Keep 077 deferred until t04 actually builds and verifies tolerance. The strict identifier check covers 147 of 147. Requirements total 225 with 189 built and 36 deferred.
+- All seven role aids and the sample passed against freshly prepared fictional databases. The screenshot check, terminology, reader and exact walkthrough checks reported zero problems. A separate browser pass used Tab and Enter with both oversight roles to activate the exact cited authority and local deadline or determination links. It also checked Chicago calendar rollover and the two offsets of the repeated fall hour.
+- Keep the new valuation revision and annual reporting-year producer issues distinct from the controlled positive evidence tests. Neither interface is implemented here. No actual notice, report or filing was sent to an outside institution.

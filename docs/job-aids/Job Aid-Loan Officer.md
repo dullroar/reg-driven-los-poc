@@ -263,13 +263,13 @@ After this, the Credit Analyst gets the application.
 Use the application A-2027-0026.
 
 1. Open the application A-2027-0026.
-2. Make sure that the part **Open tasks** says "No open task."
+2. Read **Open tasks**. This example still has separate reviews for lending authority (AR-14) and flood evidence (AR-16). Completing intake does not resolve those tasks.
 3. Check the parties, the credit request, the collateral and the pricing yourself.
 4. Click **Mark complete and start underwriting**.
 
 Result: the page shows "The application is now Underwriting."
 
-The product does not check that the application holds a party or a credit request. Step 3 is your check.
+The product requires a linked party and a credit request. You still check whether the applicant gave you everything the institution needs.
 
 ![The application page in underwriting](images/loan-officer/17-complete.png)
 
@@ -289,31 +289,12 @@ Result: the table shows each condition, its status, the reason and the citation.
 
 When you have the proof that a condition is met, record it.
 
-The choices in **Condition that is met** use other words than the rows of the table.
-Use the ID of the rule in the row to find the choice.
+Some duties have their own controls. Use the matching act rather than entering a general note.
 
-| Rule in the row | Choice in **Condition that is met** |
-| --- | --- |
-| DL-14a | The consumer waived the waiting period for a bona fide personal financial emergency |
-| DL-17 | The HPML escrow account is established |
-| DL-24 | Notice N-04 (effective interest rate disclosure) sent |
-| DL-25 | Notice N-05 (right to request interest-rate review) sent | <!-- check_terms: ignore the words of the choice on the screen -->
-| DL-26 | The flood hazard determination on the standard form is complete |
-| DL-27 | Notice N-06 (special flood hazards) received by the borrower |
-| DL-28 | Flood insurance is in force |
-| DL-29 | Notice N-07 (flood escrow) sent |
-| DL-30 | The risk-based pricing notice or credit score disclosure was sent |
-| DL-33 | The territory notice or concurrence requirement is met |
-| DL-34 | The lending limit check is done |
+- **DL-26**, flood determination. If a recorded form matches the credit request and building, choose it in **Completed form for this building** and click **Record the flood determination**.
+- **DL-28**, flood insurance. When the stated coverage is supported, choose the credit request and building in **Building with flood insurance**, give the evidence, and click **Record flood insurance**.
 
-This example is for practice. It uses the open row of DL-28, for flood insurance.
-In real work, record a condition only when you have the proof.
-
-5. Select **Flood insurance is in force** in **Condition that is met**.
-6. Enter `Practice entry: the policy is in the record.` in **Evidence of the condition**.
-7. Click **Record the condition**.
-
-Result: the page shows "The condition was recorded."
+A-2027-0017 does not have sufficient recorded flood policy coverage. DL-28 remains open, and the building action is not shown. A note cannot clear it. Leave this example open.
 
 ## Find why a field is on a form
 

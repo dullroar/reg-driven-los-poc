@@ -125,6 +125,9 @@ class Trace:
     def state(self, spec_id: str) -> str:
         """`done`, `deferred`, or `missing: <what>`."""
         kind = kind_of(spec_id)
+        # Catalog evidence does not prove implementation of a deferred Part I requirement.
+        if kind == "REQ" and spec_id in self.deferred:
+            return "deferred"
         need_code = kind not in TEST_ONLY_KINDS
         need_test = kind != "REQ"
         lacks = []

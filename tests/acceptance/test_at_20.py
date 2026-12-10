@@ -143,6 +143,7 @@ def test_a_stale_purpose_analysis_requires_review_even_for_a_single_consumer_pur
     assert _outcomes(seeded_rt) == ("consumer", "covered")
 
 
+@pytest.mark.spec("AT-28")
 def test_an_analysis_on_file_goes_stale_when_the_mixed_allocation_changes(seeded_rt: Runtime) -> None:
     """The sequence of system test case EC-15 (finding SYS-D04)."""
     ev03 = _given(seeded_rt)

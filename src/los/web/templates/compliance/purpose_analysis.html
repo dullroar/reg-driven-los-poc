@@ -8,7 +8,7 @@
 <h2>Previous analysis</h2>
 <p>Conclusion: {{ previous.conclusion | words }}. Reasons: {{ previous.reasons }}</p>
 <p>Recorded by: {{ previous.analyst_user_id | user_name }}</p>
-{% else %}<p>No previous analysis is on file.</p>{% endif %}
+{% else %}<p>No previous analysis is recorded.</p>{% endif %}
 {% if can("purpose_analysis.record") %}
 {% if previous is mapping %}<form method="post" class="stack">
   <input type="hidden" name="action" value="confirm">

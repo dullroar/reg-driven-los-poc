@@ -15,7 +15,7 @@
     "title": "Read the applications to analyse",
     "actions": [
       { "click": "Home", "number": 1 },
-      { "expect": "These applications are complete and have no credit decision." },
+      { "expect": "These applications need credit analysis or review of a purpose analysis." },
       { "click": "A-2027-0021" },
       { "expect": "Application A-2027-0021 Lyle B. Marchetti" },
       { "click": "AR-06" },

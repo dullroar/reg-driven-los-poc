@@ -426,7 +426,7 @@ def _sync_score_duties(rt: Runtime, application_id: str, rules: list[DeadlineRul
 
 @implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
 def sync(rt: Runtime, application_id: str) -> None:
-    """Bring the deadline rows of an application up to date from its events. It records no event.
+    """Bring deadline rows up to date and register new building-scoped flood occurrences.
 
     For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
     from the time of the trigger event, also for an old event); set an open row to `met` when a stop event

@@ -368,6 +368,7 @@ def test_an_absent_seller_fact_keeps_hpml_second_appraisal_pending():
     assert result.missing_facts == ("collateral:C1:seller_acquisition_date",)
 
 
+@pytest.mark.spec("AT-23")
 def test_hpml_status_is_known_while_second_appraisal_facts_are_missing():
     ctx = context(purposes=("purchase_dwelling",))
     result = run(ctx)

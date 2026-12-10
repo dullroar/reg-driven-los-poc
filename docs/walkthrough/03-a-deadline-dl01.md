@@ -67,9 +67,21 @@ def _condition_holds(rt: Runtime, application_id: str, condition: str) -> bool:
     if not outcomes:
         return True  # no determination yet: the more restrictive reading (DT-1); see the issue file
     for outcome, determination in outcomes:
+        if rule_id == "AR-05" and key in {"appraisal_required", "escrow_required"} and expected.lower() == "true":
+            # A classification override is not evidence that the actual statutory duty ended.
+            actual = determination.details
+            if determination.outcome == "hpml" and key in actual:
+                value = actual[key]
+                if value is True or value is None or str(value).lower() == "unknown":
+                    return True
         if outcome == "indeterminate":
             return True
         value = outcome if not key else determination.details.get(key)  # type: ignore[union-attr]
+        if condition == "AR-05.appraisal_required=true":
+            if outcome == "not_hpml":
+                continue
+            if value is None or str(value).lower() == "unknown":
+                return True
         if value is not None and str(value).lower() == expected.lower():
             return True
     return False
@@ -129,14 +141,14 @@ def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | N
     return Computed(add_days(start, count, rule.calendar, rt.calendars))
 ```
 
-7. **The engine writes the row (§3.10, DEADLINE).** `sync` reads every rule row and every trigger event of the application. For DL-01 it finds EV-03 and writes one `deadline` row with the status `open`. When EV-05 follows, the same row becomes `met`, and `satisfied_by_event_id` points to EV-05. DL-01 is a dated notice: an EV-05 after the due date makes the row `missed`. A handler with `@on_event("*")` calls `sync` after each event, so no screen and no service calls it by hand. `sync` is idempotent: a second run writes no second row. A rule with the trigger `determinations_changed` is different: it has one row for each subject, and the latest event updates that row. DL-01 does not use that trigger.
+7. **The engine writes the row (§3.10, DEADLINE).** `sync` reads every rule row and every trigger event of the application. For DL-01 it finds EV-03 and writes one `deadline` row with the status `open`. When EV-05 follows, the same row becomes `met`, and `satisfied_by_event_id` points to EV-05. DL-01 is a dated notice: an EV-05 after the due date makes the row `missed`. A workflow handler calls `sync` after ordinary events. The score and flood registries create and project separate scoped occurrences without recursively running the handler. Repeating an unchanged evaluation creates no new duty. Other rules triggered by `determinations_changed` still update a row for each subject. DL-01 uses EV-03, not that trigger.
 
 Source: `src/los/deadlines/engine.py`
 
 ```python
 @implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
 def sync(rt: Runtime, application_id: str) -> None:
-    """Bring the deadline rows of an application up to date from its events. It records no event.
+    """Bring deadline rows up to date and register new building-scoped flood occurrences.
 
     For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
     from the time of the trigger event, also for an old event); set an open row to `met` when a stop event
@@ -147,21 +159,39 @@ def sync(rt: Runtime, application_id: str) -> None:
     a new duty started. Such a rule has one row for each subject. The latest event updates that row.
     """
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
+    from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+    from los.deadlines.flood_duties import building_scopes, register_duties
 
     rules = _rules(rt)
     now = rt.clock.now().isoformat()
+    file_lifecycle = lifecycle(rt, application_id)
     with transaction(rt.conn):
+        register_duties(rt, application_id)
+        scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
+        _retire_replaced_triggers(rt, application_id)
         for rule in rules:
+            if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
+                continue
             triggers = events_of(rt, application_id, rule.trigger)
+            if rule.spec_id == "DL-19":
+                # Original sends also record a named receipt. Only copies add a distinct clock here.
+                triggers.extend(
+                    event
+                    for event in events_of(rt, application_id, "notice_received:N-01")
+                    if (comm := _receipt_communication(rt, application_id, event)) is not None and comm["is_copy"]
+                )
             if rule.trigger != STATE_TRIGGER:
                 for trigger in triggers:
-                    _sync_one(rt, application_id, rule, trigger, now)
+                    _sync_one(rt, application_id, rule, trigger, now, file_lifecycle=file_lifecycle)
                 continue
             by_subject: dict[str, list[Event]] = {}
             for trigger in triggers:
                 by_subject.setdefault(_subject_of(application_id, trigger), []).append(trigger)
             for found in by_subject.values():
-                _sync_one(rt, application_id, rule, found[-1], now, first=found[0])
+                _sync_one(rt, application_id, rule, found[-1], now, first=found[0], file_lifecycle=file_lifecycle)
+        _sync_score_duties(rt, application_id, rules, now, file_lifecycle)
+        if scoped_flood:
+            _sync_flood_duties(rt, application_id, now)
 ```
 
 8. **The acceptance test (§11, AT-01).** AT-01 says: Given a "Consumer rural home loan; five TRID elements on file", When "The sixth is received Mon 2027-03-01", Then "DL-01 due Thu 2027-03-04". The test records five elements on Friday 2027-02-26. Then it records the property address on Monday 2027-03-01 through the fact service. That service records the sixth EV-02, and EV-03 follows. CAL-1 counts Tuesday (1), Wednesday (2), Thursday (3).

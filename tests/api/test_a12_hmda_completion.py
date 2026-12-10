@@ -48,6 +48,7 @@ def deadline(api, rule):
 @pytest.mark.parametrize(
     "build_at,expected", [("2027-04-29T09:00:00-06:00", "met"), ("2027-05-02T09:00:00-06:00", "missed")]
 )
+@pytest.mark.spec("AT-38")
 def test_hmda_completion_recorded_row_uses_real_quarter_and_record_time(api, build_at, expected):
     persisted_row(api, build_at)
     response = api.post("/reports/hmda/2027Q1/recorded-rows", {"credit_request_id": CR}, COMPLIANCE)
@@ -63,6 +64,7 @@ def test_hmda_completion_recorded_row_uses_real_quarter_and_record_time(api, bui
 @pytest.mark.parametrize(
     "submitted_at,expected", [("2027-02-26T09:00:00-06:00", "met"), ("2027-03-02T09:00:00-06:00", "missed")]
 )
+@pytest.mark.spec("AT-38")
 def test_hmda_completion_external_submission_is_year_scoped(api, submitted_at, expected):
     move(api, "2027-03-03T09:00:00-06:00")
     body = {

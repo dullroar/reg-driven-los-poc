@@ -48,7 +48,7 @@ def _valuation(rt, valuation, appraiser, *, collateral=COLLATERAL, completed=dat
     record_event(rt, APP, "EV-08", by="setup", occurred_at=completed, payload={"valuation_id": valuation})
 
 
-@pytest.mark.spec("AR-05", "G-05", "DL-17")
+@pytest.mark.spec("AT-23", "AR-05", "G-05", "DL-17")
 def test_hpml_pending_blocks_closing_even_after_non_hpml_override(grt):  # noqa: F811
     _hpml(grt)
     determination = grt.conn.execute(

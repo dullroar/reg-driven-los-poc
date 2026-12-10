@@ -183,7 +183,7 @@ Do this task each quarter, within 30 calendar days after the end of the quarter 
 3. Click **2027Q1**.
 4. Click **Store register rows**.
 
-Result: the screen shows "The register rows were stored." and one row for each final action.
+Result: the screen shows "The register rows were stored." and the reportable final actions with stored rows. Storing rows does not lock the quarter or submit it.
 Read the part "Validation problems". Click **Show** in a row to read its other fields.
 
 ![The HMDA register of a quarter](images/compliance-specialist/14-hmda-register.png)
@@ -191,7 +191,7 @@ Read the part "Validation problems". Click **Show** in a row to read its other f
 Next, document an exclusion. Do this only when a credit request must not be on the register.
 The entry here is for practice.
 
-5. Select **Rural home loan, 139,000.00 USD** in **Credit request**.
+5. In **Document an exclusion**, select **Rural home loan, 139,000.00 USD** in **Credit request**. The **Record evidence of a stored row** section has a separate selector for documenting the actual row.
 6. Enter the reason in **Reason**.
 7. Click **Document the exclusion**.
 

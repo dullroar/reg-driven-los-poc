@@ -159,6 +159,7 @@ def deadline_row(api, rule, trigger):
     [("2027-05-18T10:00:00-05:00", "CD-ON", "met"), ("2027-05-19T10:00:00-05:00", "CD-LATE", "missed")],
 )
 @pytest.mark.operation("trid.tolerance_cure")
+@pytest.mark.spec("AT-38")
 def test_completion_dl07a_uses_later_actual_refund_and_corrected_cd(api, trid_completion_setup, refund, cd, status):
     body = {
         "credit_request_id": CR,
@@ -178,6 +179,7 @@ def test_completion_dl07a_uses_later_actual_refund_and_corrected_cd(api, trid_co
 
 @pytest.mark.parametrize(("cd", "status"), [("CD-INFO-ON", "met"), ("CD-INFO-LATE", "missed")])
 @pytest.mark.operation("trid.post_consummation_correction")
+@pytest.mark.spec("AT-38")
 def test_completion_dl07b_uses_info_trigger_and_actual_corrected_cd(api, trid_completion_setup, cd, status):
     body = {
         "credit_request_id": CR,
@@ -212,6 +214,7 @@ def test_completion_dl07b_records_settlement_date_separately_from_info_receipt(a
 
 
 @pytest.mark.operation("trid.post_consummation_correction")
+@pytest.mark.spec("AT-38")
 def test_completion_dl07b_correction_does_not_complete_other_information_event(api, trid_completion_setup):
     body = {
         "credit_request_id": CR,
