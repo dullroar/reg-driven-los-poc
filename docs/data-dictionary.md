@@ -527,7 +527,9 @@ Evidence and decision for a reclassified HVCRE facility.
 | `collateral_id` | Financed property | Id | - | Election | 150 | The property to which both findings apply. |
 | `completion_evidence` | Completion evidence | Record | - | Election | 150 | The dated and scoped evidence for completion. |
 | `completion_finding` | Substantial completion | Tri | - | Election | 150 | Whether construction or development is substantially complete. |
+| `current_exposure` | Current exposure | Record | - | Election | 150 | Documented scoped current outstanding principal and undisbursed amount. |
 | `decided_at` | Decision time | Timestamp | - | Election | 150 | When the authorized actor reclassified this facility. |
+| `post_reclassification_weight_basis` | Post reclassification weight basis | Record | - | Election | 150 | Documented basis for the applicable exposure class. |
 | `prior_determination_id` | Prior determination | Id | - | Election | 150 | The HVCRE result whose history must be preserved. |
 | `underwriting_criterion` | Permanent financing criterion | Record | - | Election | 150 | The criterion and version used to evaluate the cash flow. |
 

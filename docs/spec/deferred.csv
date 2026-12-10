@@ -11,7 +11,6 @@ id,reason
 119,"The HMDA cost fields that come from the disclosures are not built, because the proof of concept prints a summary sheet only (see the issue on N-08); a real system needs the full disclosure data."
 120,"The HMDA exclusion tests are only partly built (AR-08 and the business-purpose flag); the full exclusion rules are not."
 132,"Estimated property taxes and insurance for escrow are not computed; a real system needs the escrow analysis."
-150,"HVCRE reclassification after a later event is not built (AR-19 states this); a real system needs the substantial-completion and cash-flow evidence and a re-run of the rule."
 181,"FATCA withholdable-payment determination is not built; a real system needs the payee classification and the payment type."
 182,"FATCA withholding and reporting classification is not built; a real system needs the withholding agent rules and the reports."
 189,"Expected funding of commitments for CECL is not built; a real system needs a funding model."

@@ -10746,6 +10746,244 @@
         ]
       }
     },
+    "/api/v1/credit-requests/{credit_request_id}/hvcre-reclassification": {
+      "post": {
+        "description": "Record an HVCRE reclassification.\n\nRoles: Approver.\n\nRecord two scoped findings and the authorized act; return its ID and the supported new risk weight.",
+        "operationId": "hvcre.reclassify",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "cash_flow_evidence": {},
+                "collateral_id": "example-id",
+                "completion_evidence": {},
+                "current_exposure": {},
+                "underwriting_criterion": {},
+                "weight_basis": {}
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cash_flow_evidence": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "collateral_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "completion_evidence": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "current_exposure": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "underwriting_criterion": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "weight_basis": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "collateral_id",
+                  "completion_evidence",
+                  "cash_flow_evidence",
+                  "underwriting_criterion",
+                  "current_exposure"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record an HVCRE reclassification",
+        "tags": [
+          "hvcre"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "approver"
+        ]
+      }
+    },
+    "/api/v1/credit-requests/{credit_request_id}/hvcre-reclassifications": {
+      "get": {
+        "description": "Read authorized HVCRE reclassification history.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Approver, Closer, Compliance Specialist, Examiner.\n\nReturn event-backed reclassification history and current determination; 404 for an unknown request.",
+        "operationId": "hvcre.reclassifications",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read authorized HVCRE reclassification history",
+        "tags": [
+          "hvcre"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "underwriter",
+          "approver",
+          "closer",
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
     "/api/v1/credit-requests/{credit_request_id}/pricing": {
       "post": {
         "description": "Store the pricing terms of a credit request.\n\nRoles: Loan Officer.\n\nResult: `{\"ok\": true, \"pricing_terms_id\", \"apr\", \"apor\", \"apor_table_date\", \"apor_term_used\",\n\"rate_spread\", \"eir\"}`. A derived value is text, or null when it does not exist yet. 404 for an unknown\ncredit request. 422 `invalid_fact` for a value that the catalog refuses.",
@@ -17139,6 +17377,9 @@
     },
     {
       "name": "hmda"
+    },
+    {
+      "name": "hvcre"
     },
     {
       "name": "jobs"

@@ -226,6 +226,8 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `hmda.quarters` | GET | `/api/v1/reports/hmda-quarters` | compliance, examiner |  | List the quarters of each year that has register rows |
 | `hmda.record_external_submission` | POST | `/api/v1/reports/hmda/{year}/external-submission` | compliance | `submitted_at`: Text, `issuing_agency`: Text, `acknowledgment`: Text, `certifier`: Text, `supporting_document`: Text | Record an externally submitted annual register |
 | `hmda.record_row_evidence` | POST | `/api/v1/reports/hmda/{quarter}/recorded-rows` | compliance | `credit_request_id`: Id | Record evidence of a stored register row |
+| `hvcre.reclassifications` | GET | `/api/v1/credit-requests/{credit_request_id}/hvcre-reclassifications` | loan_officer, customer_service_rep, underwriter, approver, closer, compliance, examiner |  | Read authorized HVCRE reclassification history |
+| `hvcre.reclassify` | POST | `/api/v1/credit-requests/{credit_request_id}/hvcre-reclassification` | approver | `collateral_id`: Id, `completion_evidence`: Object, `cash_flow_evidence`: Object, `underwriting_criterion`: Object, `current_exposure`: Object, `weight_basis`: Object? | Record an HVCRE reclassification |
 | `jobs.run_daily` | POST | `/api/v1/jobs/daily` | administrator | `today`: Date? | Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations) |
 | `loans.book` | POST | `/api/v1/loans/{loan_id}/book` | closer | `booked_terms`: Object, `classification`: Object | Book a loan |
 | `loans.snapshot` | GET | `/api/v1/loans/{loan_id}/snapshot` | any user |  | The origination snapshot of a loan, as stored at booking |

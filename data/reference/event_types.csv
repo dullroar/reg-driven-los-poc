@@ -18,6 +18,7 @@ EV-16,EV-16,Consummation: borrower becomes contractually obligated
 EV-17,EV-17,Funds disbursed
 EV-18,EV-18,Loan booked
 EV-19,EV-19,Fact changed after a determination relied on it
+EV-20,EV-20,Authorized reclassification of an HVCRE exposure after the two documented eligibility findings
 ,state_changed,The application moved from one state to another.
 ,determinations_changed,A rule determination for the application changed.
 ,notice_sent,A notice was sent to a person.

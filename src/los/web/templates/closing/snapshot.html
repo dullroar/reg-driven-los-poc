@@ -25,6 +25,18 @@
   </dl>
 </section>
 
+<section class="decision-section" aria-label="HVCRE history">
+  <h2>HVCRE history</h2>
+  <dl class="facts">
+    <dt>At booking</dt><dd>{% if hvcre_original %}{{ hvcre_original.outcome | words }}{% else %}Not recorded{% endif %}</dd>
+    <dt>Risk weight at booking</dt><dd>{% if loan.get("risk_weight") is not none %}{{ loan.get("risk_weight") }} %{% else %}Not recorded{% endif %}</dd>
+    <dt>Current classification</dt><dd>{% if not hvcre_history_available %}Not available{% elif hvcre_history %}{% set last = hvcre_history[-1] %}{% if last.current_result_available %}{{ last.current_outcome | words }}{% else %}Needs review{% endif %}{% else %}No reclassification recorded{% endif %}</dd>
+    {% if hvcre_history %}{% set last = hvcre_history[-1] %}<dt>Current risk weight</dt><dd>{% if last.current_result_available and last.current_risk_weight_pct is not none %}{{ last.current_risk_weight_pct }} %{% else %}Not established{% endif %}</dd>
+    <dt>Reclassified at</dt><dd>{{ last.decided_at | datetime }} by {{ last.approved_by | user_name }}</dd>{% endif %}
+  </dl>
+  <p>See 12 CFR 628.2, HVCRE exposure, paragraph (6), and 12 CFR 628.32(f)(1)(i).</p>
+</section>
+
 <section class="decision-section" aria-label="Terms">
   <h2>Terms</h2>
   <table class="terms">

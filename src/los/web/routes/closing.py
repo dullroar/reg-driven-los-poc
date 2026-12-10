@@ -528,6 +528,15 @@ async def snapshot_page(request: Request, application_id: str, loan_id: str, _us
     if not outcome.ok:
         raise _fail(outcome)
     content = outcome.data["content"]
+    history = operate(request, "hvcre.reclassifications", path={"credit_request_id": content["credit_request_id"]})
+    original_hvcre = next(
+        (
+            d
+            for d in content.get("determinations", [])
+            if d.get("rule_id") == "AR-19" and d.get("subject_id") == content["credit_request_id"]
+        ),
+        None,
+    )
     return render(
         request,
         "closing/snapshot.html",
@@ -537,4 +546,7 @@ async def snapshot_page(request: Request, application_id: str, loan_id: str, _us
         content=content,
         known=_snapshot_names(request, content),
         term_fields=TERM_FIELDS,
+        hvcre_original=original_hvcre,
+        hvcre_history=history.data["items"] if history.ok else [],
+        hvcre_history_available=history.ok,
     )

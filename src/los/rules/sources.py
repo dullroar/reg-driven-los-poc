@@ -99,6 +99,56 @@ class DatabaseSource:
                 return row[0] if row else None
         return None
 
+    def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
+        """Find an event tied to an actual earlier HVCRE determination of this request."""
+        import json
+
+        rows = self.conn.execute(
+            "SELECT e.event_id, e.payload, e.occurred_at, e.recorded_at, e.recorded_by "
+            "FROM event e JOIN credit_request r ON r.application_id=e.application_id "
+            "WHERE r.id=? AND e.event_type='EV-20' ORDER BY e.event_id DESC",
+            (request_id,),
+        ).fetchall()
+        for row in rows:
+            try:
+                payload = json.loads(row["payload"])
+                if (
+                    not isinstance(payload, dict)
+                    or payload.get("credit_request_id") != request_id
+                    or payload.get("reclassification_id") != record_id
+                ):
+                    continue
+                prior = str(payload["prior_determination_id"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            prior_row = self.conn.execute(
+                "SELECT evaluated_at FROM determination WHERE determination_id=? AND rule_id='AR-19' "
+                "AND subject_id=? AND subject_entity='credit_request' AND outcome='hvcre'",
+                (prior, request_id),
+            ).fetchone()
+            if prior_row is None:
+                continue
+            try:
+                from datetime import datetime
+
+                occurred = datetime.fromisoformat(row["occurred_at"])
+                recorded = datetime.fromisoformat(row["recorded_at"])
+                evaluated = datetime.fromisoformat(prior_row[0])
+                if not all(value.tzinfo is not None for value in (occurred, recorded, evaluated)):
+                    continue
+                if evaluated > occurred or occurred > recorded:
+                    continue
+            except (ValueError, TypeError):
+                continue
+            return {
+                "event_id": str(row["event_id"]),
+                "prior_determination_id": prior,
+                "occurred_at": row["occurred_at"],
+                "recorded_at": row["recorded_at"],
+                "recorded_by": row["recorded_by"],
+            }
+        return None
+
     def param(self, name: str, as_of: date) -> tuple[Any, str] | None:
         found = self.params.get(name, as_of)
         if found is None:
