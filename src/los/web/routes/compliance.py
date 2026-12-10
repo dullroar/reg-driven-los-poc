@@ -17,6 +17,10 @@ router = APIRouter()
 # An event type that has no name in a data file and whose code holds a word that the glossary does not permit.
 EVENT_WORDS = {"state_changed": "Status changed"}
 SYSTEM_USER = "system"
+EVENT_SYSTEM_ACTORS = {
+    "flood_duty_opened": "flood-duty-registry",
+    "flood_duties_assessed": "flood-duty-registry",
+}
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -194,7 +198,28 @@ def deadlines_panel(request: Request, application_id: str) -> dict:
                     and event["payload"].get("version_event_id") in names
                 ],
             }
-    return {"application_id": application_id, "error": "", "valuation_evidence": options, **data}
+    flood_options = []
+    flood_labels = {
+        row["deadline_id"]: row["flood_scope"]["label"]
+        for row in data["legal"]
+        if row["deadline_rule_id"] == "DL-26" and row.get("flood_scope")
+    }
+    if flood_labels and set(user.get("roles", ())) & {"loan_officer", "compliance"}:
+        result = operate(request, "flood.determination_completion_options", path={"application_id": application_id})
+        if result.ok:
+            flood_options = [
+                {**item, "building_label": flood_labels.get(item["deadline_id"], item["building_label"])}
+                for item in result.data["items"]
+                if item.get("forms")
+            ]
+    return {
+        "application_id": application_id,
+        "error": "",
+        "valuation_evidence": options,
+        "flood_evidence": flood_options,
+        "typed_flood": bool(flood_labels),
+        **data,
+    }
 
 
 PANELS = {"20_determinations.html": determinations_panel, "30_deadlines.html": deadlines_panel}
@@ -355,7 +380,9 @@ def _event(event: dict) -> dict:
     kind, _, notice_id = event["event_type"].partition(":")
     spec_id = kind if kind.startswith("EV-") else notice_id if notice_id.startswith("N-") else ""
     text = "" if kind.startswith("EV-") else EVENT_WORDS.get(kind) or plain(words(kind))
-    return {**event, "spec_id": spec_id, "text": text, "by_system": event["recorded_by"] == SYSTEM_USER}
+    actor = event["recorded_by"]
+    by_system = actor == SYSTEM_USER or actor == EVENT_SYSTEM_ACTORS.get(kind)
+    return {**event, "spec_id": spec_id, "text": text, "by_system": by_system}
 
 
 @router.get("/applications/{application_id}/events")

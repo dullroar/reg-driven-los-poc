@@ -21,6 +21,8 @@ import pytest
 import los.workflow.gates.g05_g07  # noqa: F401  (registers the gates G-05 to G-07)
 from los.db.connection import transaction
 from los.deadlines.conditions import condition_state
+from los.deadlines.engine import sync
+from los.deadlines.flood_sibling_evidence import ready_insurance_duties, record_insurance
 from los.rules import determinations
 from los.rules.engine import install_listener, run_rules
 from los.services.disclosures import record_flood_notice_receipt, send_flood_escrow_notice, send_flood_notice
@@ -59,7 +61,7 @@ def _lesser(rt) -> Decimal:
 
 
 def _record_policy(rt, coverage: Decimal | None = None) -> None:
-    """Put the flood policy on file and record the event that meets DL-28. The default amount is the required one."""
+    """Put the policy on record and record exact duty evidence if the policy qualifies."""
     with transaction(rt.conn):
         policy_id = create_row(rt, "insurance_policy", by="u-closer", parents={"collateral_id": COLLATERAL_ID})
         record_facts(
@@ -76,7 +78,14 @@ def _record_policy(rt, coverage: Decimal | None = None) -> None:
             by="u-closer",
             source="document",
         )
-    record_event(rt, APPLICATION_ID, POLICY_EVENT, by="u-closer", payload={"insurance_policy_id": policy_id})
+    sync(rt, APPLICATION_ID)
+    ready = ready_insurance_duties(rt, APPLICATION_ID)
+    if ready:
+        for duty in ready:
+            record_insurance(rt, APPLICATION_ID, duty["deadline_id"], by="u-closer", note="Policy on file")
+    else:
+        # Keep the earlier generic act to exercise the insufficient-policy path.
+        record_event(rt, APPLICATION_ID, POLICY_EVENT, by="u-closer", payload={"insurance_policy_id": policy_id})
 
 
 def _record_notice_receipt(rt) -> None:
@@ -210,6 +219,6 @@ def test_g05_blocked_until_policy_and_n06_receipt(seeded_rt, policy: bool, recei
 def test_g05_compares_the_policy_amount_with_the_required_coverage(seeded_rt, coverage, short: bool) -> None:
     _run_ar16(seeded_rt)
     _record_policy(seeded_rt, coverage)
-    assert condition_state(seeded_rt, APPLICATION_ID, "DL-28") == "met"
+    assert condition_state(seeded_rt, APPLICATION_ID, "DL-28") == ("open" if short else "met")
     codes = {b.code for b in check(seeded_rt, "G-05", APPLICATION_ID).blockers}
     assert ("G05_FLOOD_COVERAGE_SHORT" in codes) is short

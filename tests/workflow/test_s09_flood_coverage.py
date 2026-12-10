@@ -92,6 +92,12 @@ def test_flood_loan_minimum_once_with_each_building_covered(consummated, gate, s
     _policy(consummated, "P1", "150000.00", allocations)
     assert _flood_short(consummated, gate) == []
     if gate == "G-06":
+        from los.deadlines.engine import sync
+        from los.deadlines.flood_sibling_evidence import ready_insurance_duties, record_insurance
+
+        sync(consummated, APP)
+        for item in ready_insurance_duties(consummated, APP):
+            record_insurance(consummated, APP, item["deadline_id"], by="setup", note="Verified policy allocation")
         assert "G06_FLOOD_POLICY_NOT_IN_FORCE" not in {item.code for item in _g06(consummated).blockers}
 
 

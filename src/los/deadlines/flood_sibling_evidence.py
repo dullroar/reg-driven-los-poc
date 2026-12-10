@@ -1,0 +1,312 @@
+"""Read exact flood notice receipt and policy evidence for a building occurrence."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from los.errors import LosError
+from los.runtime import Runtime
+from los.workflow.events import events_of
+
+
+@dataclass(frozen=True)
+class Evidence:
+    state: Literal["open", "met", "unknown"]
+    evidence_event_id: int | None = None
+    fingerprint: str = ""
+
+
+def _aliases(rt: Runtime, app: str, request: str, building: str) -> set[str]:
+    rows = rt.conn.execute(
+        "SELECT s.id FROM structure s JOIN collateral_link l ON l.collateral_id=s.collateral_id "
+        "JOIN credit_request r ON r.id=l.credit_request_id WHERE r.id=? AND r.application_id=?",
+        (request, app),
+    )
+    result = set()
+    for row in rows:
+        identity = rt.store.get("structure", row["id"], "physical_building_id")
+        if (identity.value if identity and identity.value else row["id"]) == building:
+            result.add(row["id"])
+    return result
+
+
+def _epoch(rt: Runtime, app: str, epoch_id: int | None):
+    if epoch_id is None:
+        return None
+    row = rt.conn.execute(
+        "SELECT occurred_at,event_id FROM event WHERE event_id=? AND application_id=?", (epoch_id, app)
+    ).fetchone()
+    if row is None:
+        return False
+    try:
+        return datetime.fromisoformat(row["occurred_at"]), row["event_id"]
+    except (TypeError, ValueError):
+        return False
+
+
+def _new_enough(event, epoch):
+    return epoch is None or (event.occurred_at, event.event_id) >= epoch
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _notice(rt: Runtime, app: str, request: str, aliases: set[str], epoch, trigger_event_id) -> Evidence:
+    from los.notices.content import n06_data
+    from los.notices.send import recipients_of
+
+    try:
+        current = n06_data(rt, app, request)
+        recipient = recipients_of(rt, app)[0]
+    except LosError:
+        return Evidence("unknown")
+    current_buildings = [item for item in current.get("flood_buildings", []) if item.get("structure_id") in aliases]
+    if not current_buildings:
+        return Evidence("unknown")
+    keys = ("collateral_id", "structure_id", "flood_zone", "community_participates")
+    expected = {tuple(item.get(key) for key in keys) for item in current_buildings}
+    trigger = None
+    if trigger_event_id is not None:
+        trigger = rt.conn.execute(
+            "SELECT occurred_at,event_id FROM event WHERE event_id=? AND application_id=?", (trigger_event_id, app)
+        ).fetchone()
+        if trigger is None:
+            return Evidence("unknown")
+        trigger = (datetime.fromisoformat(trigger["occurred_at"]), trigger["event_id"])
+    sends = {event.event_id: event for event in events_of(rt, app, "notice_sent:N-06")}
+    for receipt in reversed(events_of(rt, app, "notice_received:N-06")):
+        if not _new_enough(receipt, epoch):
+            continue
+        cid = receipt.payload.get("communication_id")
+        comm = rt.conn.execute(
+            "SELECT * FROM communication WHERE communication_id=? AND application_id=?", (cid, app)
+        ).fetchone()
+        if (
+            comm is None
+            or comm["template_id"] != "N-06"
+            or comm["is_copy"] != 0
+            or comm["recipient_party_id"] != recipient
+            or comm["method"] not in {"in_person", "us_mail", "courier", "electronic"}
+            or comm["received_at"] is None
+            or comm["received_at"] != receipt.payload.get("received_at")
+            or comm["receipt_basis"] != "actual"
+            or comm["receipt_basis"] != receipt.payload.get("receipt_basis")
+            or receipt.payload.get("notice_id") != "N-06"
+            or hashlib.sha256(comm["content"].encode()).hexdigest() != comm["content_sha256"]
+        ):
+            continue
+        try:
+            data = json.loads(comm["data_snapshot"])
+            actual = {
+                tuple(item.get(key) for key in keys)
+                for item in data.get("flood_buildings", [])
+                if isinstance(item, dict)
+            }
+            received = datetime.fromisoformat(comm["received_at"])
+            sent = datetime.fromisoformat(comm["sent_at"])
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if (
+            data.get("credit_request_id") != request
+            or not expected.intersection(actual)
+            or received != receipt.occurred_at
+            or received < sent
+        ):
+            continue
+        valid_send = any(
+            _new_enough(event, epoch)
+            and (trigger is None or (event.occurred_at, event.event_id) >= trigger)
+            and event.payload.get("credit_request_id") == request
+            and event.payload.get("notice_id") == "N-06"
+            and event.payload.get("method") == comm["method"]
+            and event.payload.get("sent_at") == comm["sent_at"]
+            and isinstance(event.payload.get("communication_ids"), list)
+            and cid in event.payload["communication_ids"]
+            for event in sends.values()
+        )
+        if valid_send:
+            return Evidence("met", receipt.event_id, _digest([request, sorted(expected), cid, receipt.event_id]))
+    return Evidence("open", fingerprint=_digest([request, sorted(expected)]))
+
+
+def _coverage_fingerprint(rt: Runtime, request: str) -> str:
+    from los.rules.determinations import current
+
+    links = rt.conn.execute(
+        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id=? ORDER BY id", (request,)
+    ).fetchall()
+    designated = {}
+    required = set()
+    for link in links:
+        determination = current(rt.conn, "AR-16", link["id"])
+        if determination is None:
+            continue
+        if determination.outcome == "designated_loan":
+            required.add(str(determination.details.get("required_coverage")))
+        for item in determination.details.get("buildings", []):
+            if isinstance(item, dict) and item.get("status") == "designated_loan":
+                identity = item.get("building_id")
+                if isinstance(identity, str):
+                    designated[identity] = [
+                        item.get("cap"),
+                        item.get("collateral_id"),
+                        sorted(item.get("link_ids", [])),
+                    ]
+    designated_collaterals = {item[1] for item in designated.values()}
+    policy_rows = rt.conn.execute(
+        "SELECT DISTINCT p.id,p.collateral_id FROM insurance_policy p JOIN collateral_link l "
+        "ON l.collateral_id=p.collateral_id WHERE l.credit_request_id=? ORDER BY p.id",
+        (request,),
+    )
+    facts = []
+    for policy in policy_rows:
+        values = rt.store.current("insurance_policy", policy["id"])
+        schedule = values.get("building_allocations")
+        claimed = schedule.value if schedule else None
+        if policy["collateral_id"] not in designated_collaterals and not (
+            isinstance(claimed, dict) and set(claimed).intersection(designated)
+        ):
+            continue
+        relevant = {
+            "building_coverage",
+            "building_allocations",
+            "effective_date",
+            "expiry_date",
+            "coverage_type",
+            "carrier",
+            "policy_number",
+        }
+        facts.append([policy["id"], sorted((name, item.fact_id) for name, item in values.items() if name in relevant)])
+    details = [sorted(required), designated]
+    return _digest([request, details, facts])
+
+
+def _policy(rt: Runtime, app: str, request: str, building: str, aliases: set[str], epoch, trigger_event_id) -> Evidence:
+    from los.workflow.gates.g05_g07 import _flood_coverage_blockers
+
+    fingerprint = _coverage_fingerprint(rt, request)
+    if _flood_coverage_blockers(rt, request, rt.clock.today(), "G-05"):
+        return Evidence("open", fingerprint=fingerprint)
+    for event in reversed(events_of(rt, app, "flood_insurance_in_force")):
+        if not _new_enough(event, epoch):
+            continue
+        if (
+            event.payload.get("credit_request_id") == request
+            and event.payload.get("physical_building_id") == building
+            and event.payload.get("coverage_fingerprint") == fingerprint
+            and (trigger_event_id is None or event.payload.get("trigger_event_id") == trigger_event_id)
+        ):
+            return Evidence("met", event.event_id, fingerprint)
+    return Evidence("open", fingerprint=fingerprint)
+
+
+def assess(
+    rt: Runtime,
+    app: str,
+    request_id: str,
+    building_id: str,
+    rule_id: str,
+    *,
+    epoch_id: int | None = None,
+    trigger_event_id: int | None = None,
+) -> Evidence:
+    """Assess current exact evidence; no deadline projection or events are written."""
+    aliases = _aliases(rt, app, request_id, building_id)
+    epoch = _epoch(rt, app, epoch_id)
+    if not aliases or epoch is False:
+        return Evidence("unknown")
+    if rule_id == "DL-27":
+        return _notice(rt, app, request_id, aliases, epoch, trigger_event_id)
+    if rule_id == "DL-28":
+        return _policy(rt, app, request_id, building_id, aliases, epoch, trigger_event_id)
+    return Evidence("unknown")
+
+
+def _insurance_occurrence(rt: Runtime, app: str, deadline_id: int):
+    from los.deadlines.flood_duties import active_duties
+    from los.workflow.gates.g05_g07 import _flood_coverage_blockers
+
+    row = rt.conn.execute(
+        "SELECT deadline_id,trigger_event_id,subject_id,status FROM deadline "
+        "WHERE deadline_id=? AND application_id=? AND deadline_rule_id='DL-28' AND class='M'",
+        (deadline_id, app),
+    ).fetchone()
+    if row is None:
+        return None
+    duty = next(
+        (
+            item
+            for item in active_duties(rt, app)
+            if item.rule_id == "DL-28"
+            and item.trigger.event_id == row["trigger_event_id"]
+            and item.request_id == row["subject_id"]
+        ),
+        None,
+    )
+    if duty is None or not _aliases(rt, app, duty.request_id, duty.building_id):
+        return None
+    if _flood_coverage_blockers(rt, duty.request_id, rt.clock.today(), "G-05"):
+        return None
+    return duty
+
+
+def ready_insurance_duties(rt: Runtime, application_id: str) -> list[dict]:
+    """List exact current unsatisfied DL-28 occurrences with adequate policy evidence."""
+    rows = rt.conn.execute(
+        "SELECT deadline_id FROM deadline WHERE application_id=? AND deadline_rule_id='DL-28' "
+        "AND class='M' AND status IN ('open','missed') ORDER BY deadline_id",
+        (application_id,),
+    )
+    result = []
+    for row in rows:
+        duty = _insurance_occurrence(rt, application_id, row["deadline_id"])
+        if duty is not None:
+            result.append(
+                {
+                    "deadline_id": row["deadline_id"],
+                    "credit_request_id": duty.request_id,
+                    "physical_building_id": duty.building_id,
+                }
+            )
+    return result
+
+
+def record_insurance(rt: Runtime, application_id: str, deadline_id: int, *, by: str, note: str, document_id=None):
+    """Record the scoped act only after checking the actual current policy and occurrence."""
+    from los.db.connection import transaction
+    from los.errors import WorkflowError
+    from los.workflow.events import record_event
+
+    with transaction(rt.conn):
+        duty = _insurance_occurrence(rt, application_id, deadline_id)
+        if duty is None:
+            raise WorkflowError("The flood insurance deadline or current policy coverage needs review.")
+        for event in reversed(events_of(rt, application_id, "flood_insurance_in_force")):
+            if (
+                event.payload.get("deadline_id") == deadline_id
+                and event.payload.get("trigger_event_id") == duty.trigger.event_id
+                and event.payload.get("coverage_fingerprint") == _coverage_fingerprint(rt, duty.request_id)
+            ):
+                return event
+        return record_event(
+            rt,
+            application_id,
+            "flood_insurance_in_force",
+            by=by,
+            payload={
+                "deadline_id": deadline_id,
+                "deadline_rule_id": "DL-28",
+                "trigger_event_id": duty.trigger.event_id,
+                "subject_id": duty.request_id,
+                "credit_request_id": duty.request_id,
+                "physical_building_id": duty.building_id,
+                "coverage_fingerprint": _coverage_fingerprint(rt, duty.request_id),
+                "note": note,
+            },
+            evidence=[document_id] if document_id else [],
+        )

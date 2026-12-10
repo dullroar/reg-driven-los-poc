@@ -579,8 +579,17 @@ def _send_flood_pair(
         from los.deadlines.ended_duties import lifecycle
 
         reversal = lifecycle(rt, application_id).epoch
+        from los.deadlines.flood_duties import active_duties
+
+        current_notices = [
+            d for d in active_duties(rt, application_id) if d.rule_id == "DL-27" and d.request_id == request_id
+        ]
         if (
             previous
+            and all(
+                (previous[0].occurred_at, previous[0].event_id) >= (d.trigger.occurred_at, d.trigger.event_id)
+                for d in current_notices
+            )
             and previous[0].payload.get("method") == method
             and (sent_at is None or previous[0].occurred_at == sent_at)
             and (

@@ -8,7 +8,7 @@
   <tbody>
   {% for r in list %}
   <tr>
-    <td>{{ r.title | plain }} <a href="/trace/{{ r.deadline_rule_id.split(' ')[0] }}"><span class="badge">{{ r.deadline_rule_id }}</span></a></td>
+    <td>{{ r.title | plain }} <a href="/trace/{{ r.deadline_rule_id.split(' ')[0] }}"><span class="badge">{{ r.deadline_rule_id }}</span></a>{% if r.flood_scope %}<br>{{ ("credit_request:" ~ r.flood_scope.credit_request_id) | name }} — {{ r.flood_scope.label }}{% endif %}</td>
     <td>{{ r.due_at | date }}</td>
     <td>{{ r.status | words }}</td>
     <td>{% if not r.trigger_event %}No event{% elif r.trigger_event.startswith("EV-") %}{{ ("spec:" ~ r.trigger_event) | name | plain }} (<a href="/trace/{{ r.trigger_event }}">{{ r.trigger_event }}</a>){% else %}{{ r.trigger_event.split(":")[0] | words }}{% endif %}</td>
@@ -96,13 +96,44 @@
     </tbody>
   </table>
   {% else %}<p>No condition.</p>{% endif %}
+  {% if not app.is_final and can("flood.record_determination_completion") and panel.flood_evidence %}
+  <h3>Record the flood determination</h3>
+  <form method="post" action="/applications/{{ panel.application_id }}/flood-determination-completions" class="stack">
+    <label for="flood_form">Completed form for this building</label>
+    <select id="flood_form" name="flood_form" required>
+      <option value="">Select a completed form</option>
+      {% for duty in panel.flood_evidence %}
+      {% for form in duty.forms %}
+      <option value="{{ duty.deadline_id }}/{{ form.flood_determination_id }}/{{ form.evidence_document_id }}">{{ ("credit_request:" ~ duty.credit_request_id) | name }} — {{ duty.building_label | plain }} — {{ form.parcel_label | plain }} — {{ form.document_label | plain }}</option>
+      {% endfor %}
+      {% endfor %}
+    </select>
+    <button type="submit">Record the flood determination</button>
+  </form>
+  {% endif %}
+  {% if not app.is_final and can("deadlines.record_condition") and panel.insurance_options %}
+  <h3>Record flood insurance in force</h3>
+  <form method="post" action="/applications/{{ panel.application_id }}/conditions" class="stack">
+    <input type="hidden" name="condition" value="flood_insurance_in_force">
+    <label for="flood_insurance_duty">Building with flood insurance</label>
+    <select id="flood_insurance_duty" name="deadline_id" required>
+      <option value="">Select a building</option>
+      {% for duty in panel.insurance_options %}
+      <option value="{{ duty.deadline_id }}">{{ ("credit_request:" ~ duty.credit_request_id) | name }} — {{ duty.building_label }}</option>
+      {% endfor %}
+    </select>
+    <label for="flood_insurance_note">Evidence of flood insurance in force</label>
+    <textarea id="flood_insurance_note" name="note" rows="2" required></textarea>
+    <button type="submit">Record flood insurance</button>
+  </form>
+  {% endif %}
   {% if not app.is_final and can("deadlines.record_condition") %}
   <h3>Record that a condition is met</h3>
   <form method="post" action="/applications/{{ panel.application_id }}/conditions" class="stack">
     <label for="condition">Condition that is met</label>
     <select id="condition" name="condition" required>
       <option value="">Select a condition</option>
-      {% for c in panel.condition_events %}<option value="{{ c.condition }}">{{ c.label | plain }}</option>{% endfor %}
+      {% for c in panel.condition_events if not (panel.typed_flood and c.condition == "flood_determination_completed") and not (panel.scoped_insurance and c.condition == "flood_insurance_in_force") %}<option value="{{ c.condition }}">{{ c.label | plain }}</option>{% endfor %}
     </select>
     <label for="condition_note">Evidence of the condition</label>
     <textarea id="condition_note" name="note" rows="2" required></textarea>

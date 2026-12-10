@@ -95,7 +95,8 @@ def codes(blockers):
     "valuations.rely_on",
     "valuations.list",
     "deadlines.list",
-    "deadlines.record_condition",
+    "flood.determination_completion_options",
+    "flood.record_determination_completion",
     "notices.send",
     "notices.record_receipt",
     "underwriting.record_standards",
@@ -285,7 +286,7 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
         },
         source="document",
     )
-    entity_child(
+    structure = entity_child(
         "collateral",
         collateral,
         "structure",
@@ -296,11 +297,16 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
             "insurable_value": "300000.00",
         },
     )
-    entity_child(
+    flood_document = ok(
+        api.post("/documents", {"document_type": "flood_determination_form", "source": "Example Flood Co"}, officer)
+    )["document_id"]
+    flood_form = entity_child(
         "collateral",
         collateral,
         "flood_determination",
         {
+            "structure_id": structure,
+            "sfhdf_document_id": flood_document,
             "determination_date": day_one,
             "vendor": "Example Flood Co",
             "life_of_loan_tracking": "true",
@@ -493,10 +499,20 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
             if code == "DL-25_NOT_MET":
                 ok(api.post(f"/applications/{app}/notices/N-05/send", notice_body, officer))
             elif code == "DL-26_NOT_MET":
+                options = ok(api.get(f"/applications/{app}/flood-determination-completion-options", officer))["items"]
+                (duty,) = [item for item in options if item["credit_request_id"] == request]
+                assert any(
+                    form["flood_determination_id"] == flood_form and form["evidence_document_id"] == flood_document
+                    for form in duty["forms"]
+                )
                 ok(
                     api.post(
-                        f"/applications/{app}/conditions",
-                        {"condition": "flood_determination_completed", "note": "Reviewed the flood determination."},
+                        f"/applications/{app}/flood-determination-completions",
+                        {
+                            "deadline_id": duty["deadline_id"],
+                            "flood_determination_id": flood_form,
+                            "evidence_document_id": flood_document,
+                        },
                         officer,
                     )
                 )

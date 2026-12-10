@@ -236,6 +236,41 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     if rule_id in ("DL-30", "DL-30 score"):
         state, _ = score_condition(rt, application_id, rule_id)
         return OPEN if state == NOT_DETERMINED else state
+    if rule_id in ("DL-26", "DL-27", "DL-28"):
+        from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+        from los.deadlines.flood_duties import active_duties, building_scopes, sibling_scope_unknown
+
+        if building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED):
+            if closing_duty_ended(rt, application_id, rule_id):
+                return NOT_APPLICABLE
+            if rule_id in ("DL-27", "DL-28") and sibling_scope_unknown(rt, application_id):
+                return OPEN
+            duties = [d for d in active_duties(rt, application_id) if d.rule_id == rule_id]
+            if not duties:
+                return NOT_APPLICABLE if PREDICATES[rule_id](rt, application_id) == NOT_APPLICABLE else OPEN
+            rows = {d.trigger_event_id: d for d in deadlines_of(rt, application_id) if d.deadline_rule_id == rule_id}
+            if rule_id in ("DL-27", "DL-28"):
+                from los.deadlines.flood_sibling_evidence import assess
+
+                if any(
+                    assess(
+                        rt,
+                        application_id,
+                        d.request_id,
+                        d.building_id,
+                        rule_id,
+                        epoch_id=d.epoch_id,
+                        trigger_event_id=d.trigger.event_id,
+                    ).state
+                    != "met"
+                    for d in duties
+                ):
+                    return OPEN
+            return (
+                MET
+                if all(rows.get(d.trigger.event_id) and rows[d.trigger.event_id].status == "met" for d in duties)
+                else OPEN
+            )
     if closing_duty_ended(rt, application_id, rule_id):
         return NOT_APPLICABLE
     if rule_id == "DL-24":
@@ -303,6 +338,12 @@ def condition_status(rt: Runtime, application_id: str, rule_id: str) -> Conditio
     rules = _rows_of(rt, rule_id)
     source = _sources(rules)
     state = condition_state(rt, application_id, rule_id)
+    if rule_id in ("DL-26", "DL-27", "DL-28") and state == OPEN:
+        from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+        from los.deadlines.flood_duties import building_scopes
+
+        if building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED):
+            return ConditionStatus(OPEN, f"{rule_id} is open: one or more building duties need evidence or review.")
     fixed = FIXED_REASONS.get(rule_id)
     if state == NOT_APPLICABLE:
         if closing_duty_ended(rt, application_id, rule_id):

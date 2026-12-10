@@ -405,9 +405,35 @@ def _after(request: Request, application_id: str, outcome, flash: str):
 @router.post("/applications/{application_id}/conditions")
 async def record_condition(request: Request, application_id: str, _user: UserDep):
     form = _posted(await request.form())
-    body = {"condition": form.get("condition", ""), "note": form.get("note", "")}
+    body: dict[str, Any] = {"condition": form.get("condition", ""), "note": form.get("note", "")}
+    if form.get("deadline_id"):
+        try:
+            body["deadline_id"] = int(form["deadline_id"])
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Select the flood insurance condition.") from None
     outcome = operate(request, "deadlines.record_condition", path={"application_id": application_id}, body=body)
     return _after(request, application_id, outcome, "The condition was recorded.")
+
+
+@router.post("/applications/{application_id}/flood-determination-completions")
+async def record_flood_determination_completion(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    try:
+        deadline, determination_id, document_id = form.get("flood_form", "").split("/", 2)
+        deadline_id = int(deadline)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Select the completed form for a flood determination.") from None
+    outcome = operate(
+        request,
+        "flood.record_determination_completion",
+        path={"application_id": application_id},
+        body={
+            "deadline_id": deadline_id,
+            "flood_determination_id": determination_id,
+            "evidence_document_id": document_id,
+        },
+    )
+    return _after(request, application_id, outcome, "The flood determination was recorded for this building.")
 
 
 @router.post("/applications/{application_id}/valuation-copy-evidence")

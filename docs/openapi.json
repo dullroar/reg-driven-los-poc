@@ -1521,6 +1521,10 @@
                     "description": "A code of a code set, as text.",
                     "type": "string"
                   },
+                  "deadline_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
                   "evidence_document_id": {
                     "description": "The ID of a thing, as text.",
                     "type": "string"
@@ -2102,7 +2106,7 @@
     },
     "/api/v1/applications/{application_id}/deadlines": {
       "get": {
-        "description": "List the legal deadlines, the internal warnings and the conditions of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"legal\": [row], \"internal_warnings\": [row], \"earliest_consummation\": {\"date\", \"rows\": [row]},\n\"conditions\": [{\"deadline_rule_id\", \"title\", \"citation\", \"state\", \"reason\"}], \"condition_events\":\n[{\"condition\", \"label\"}] (the values that `deadlines.record_condition` accepts)}`. A row has `deadline_id`,\n`deadline_rule_id`, `title`, `due_at` (a date or null), `status`, `class`, `method`, `trigger_event_id`,\n`trigger_event`, `satisfied_by_event_id`, `subject_id`, `calendar`, `citation` and `note`. `legal` has only\nclass M rows and `internal_warnings` has only class O rows (DL-R1). `earliest_consummation.date` is null\nwhen no waiting row exists. `state` of a condition is `not_applicable`, `not_determined` (no determination,\nor an `indeterminate` one; a gate blocks it as it blocks `open`), `open`, `met` or `waived`. `reason` is one\nsentence that says why, with the rule ID. 404 for an unknown application.",
+        "description": "List the legal deadlines, the internal warnings and the conditions of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"legal\": [row], \"internal_warnings\": [row], \"earliest_consummation\": {\"date\", \"rows\": [row]},\n\"conditions\": [{\"deadline_rule_id\", \"title\", \"citation\", \"state\", \"reason\"}], \"condition_events\":\n[{\"condition\", \"label\"}], \"scoped_insurance\", \"insurance_options\" (eligible exact duties)}`.\nA scoped flood row has `flood_scope` with the request ID and a display label. A row has `deadline_id`,\n`deadline_rule_id`, `title`, `due_at` (a date or null), `status`, `class`, `method`, `trigger_event_id`,\n`trigger_event`, `satisfied_by_event_id`, `subject_id`, `calendar`, `citation` and `note`. `legal` has only\nclass M rows and `internal_warnings` has only class O rows (DL-R1). `earliest_consummation.date` is null\nwhen no waiting row exists. `state` of a condition is `not_applicable`, `not_determined` (no determination,\nor an `indeterminate` one; a gate blocks it as it blocks `open`), `open`, `met` or `waived`. `reason` is one\nsentence that says why, with the rule ID. 404 for an unknown application.",
         "operationId": "deadlines.list",
         "parameters": [
           {
@@ -3321,6 +3325,225 @@
         "x-los-public": false,
         "x-los-roles": [
           "loan_officer"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/flood-determination-completion-options": {
+      "get": {
+        "description": "List flood determination completion evidence.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist, Examiner.\n\nResult: `{items: [{deadline_id, credit_request_id, physical_building_id, building_label, forms}]}`.",
+        "operationId": "flood.determination_completion_options",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List flood determination completion evidence",
+        "tags": [
+          "flood"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/flood-determination-completions": {
+      "post": {
+        "description": "Record completion of a flood determination.\n\nRoles: Loan Officer, Compliance Specialist.\n\nResult: `{ok, event_id}` for the matching building and credit request.",
+        "operationId": "flood.record_determination_completion",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "deadline_id": 12,
+                "evidence_document_id": "example-id",
+                "flood_determination_id": "example-id"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "deadline_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "evidence_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "flood_determination_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "deadline_id",
+                  "flood_determination_id",
+                  "evidence_document_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record completion of a flood determination",
+        "tags": [
+          "flood"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
         ]
       }
     },
@@ -15550,6 +15773,9 @@
     },
     {
       "name": "fees"
+    },
+    {
+      "name": "flood"
     },
     {
       "name": "gates"

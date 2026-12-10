@@ -537,7 +537,11 @@ def add_child(call: Call) -> dict:
         record_facts(rt, child, child_id, values, by=by, source=body["source"], **_provenance(body))
 
         for application_id in application_of(rt, child, child_id):
-            run_rules(rt, application_id, by=by)
+            changes = run_rules(rt, application_id, by=by)
+            if child == "structure" and not changes:
+                from los.deadlines.engine import sync
+
+                sync(rt, application_id)
     return {"ok": True, "entity": child, "entity_id": child_id}
 
 
