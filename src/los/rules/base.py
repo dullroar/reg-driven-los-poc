@@ -39,7 +39,7 @@ class Result:
     details: Mapping[str, Any] = field(default_factory=dict)  # derived values, for example {"rate_spread": "1.500"}
     rationale: str = ""  # one or two sentences, for the file and the screen
     cites: tuple[str, ...] = ()  # the governing paragraphs, for example ("12 CFR 1026.3(a)(1)",)
-    missing_facts: tuple[str, ...] = ()  # "entity:id:attribute", only when the outcome is indeterminate
+    missing_facts: tuple[str, ...] = ()  # "entity:id:attribute" needed to resolve the outcome or a pending detail
 
 
 class MissingFact(Exception):

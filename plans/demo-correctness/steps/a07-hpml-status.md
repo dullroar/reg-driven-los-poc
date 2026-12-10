@@ -49,6 +49,11 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- The three test-only commits reproduced seven failures before implementation. At a spread of 1.500, AR-05 returned `indeterminate` when the seller evidence was missing. G-05 also had no distinct blocker for the pending or required second appraisal.
+- The CFPB rule separates the HPML definition, escrow, appraisal exemptions and the resale appraisal. Where the definition is decided, missing duty evidence does not erase that outcome or make a duty inapplicable. A pending detail retains the missing fact reference for reevaluation.
+- A recorded refinance does not need a resale appraisal even if an independent duty is still pending. No purpose record is not proof of a refinance. Dates outside the resale window can decide without a price comparison. The displayed reason says which facts or gap controls the result.
+- The owner requires a hold while the second-appraisal status is pending. The model does not treat an override as appraisal evidence. Counts, dates, collateral and distinct recorded evaluators support the modeled check for required second appraisals. The full [§ 1026.35(c)(4)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/#c-4) diligence, comparative analysis, independence and fee evidence are separate from that check.
+
 ## Resume notes
 
 (none)

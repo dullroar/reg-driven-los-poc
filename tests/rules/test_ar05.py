@@ -422,6 +422,16 @@ def test_hpml_old_seller_acquisition_needs_no_price_to_decide():
     assert result.outcome == "hpml"
     assert result.details["second_appraisal_status"] == "not_required"
     assert result.details["second_appraisal_required"] is False
+    assert "outside the resale window" in result.details["second_appraisal_reason"]
+
+
+def test_hpml_without_a_purpose_does_not_assume_a_nonpurchase():
+    result = run(context(purposes=()))
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "pending"
+    assert result.details["second_appraisal_required"] is None
+    assert result.missing_facts == ("credit_request:CR1:child:purpose_allocation",)
+    assert "credit purpose" in result.details["second_appraisal_reason"]
 
 
 def test_hpml_invalid_seller_chronology_stays_pending():

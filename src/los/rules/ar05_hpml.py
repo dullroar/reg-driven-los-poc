@@ -126,16 +126,18 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
                 second_appraisal_status = "not_required"
                 second_appraisal_reason = "The credit request is not a dwelling purchase."
             elif appraisal_required is True:
-                second_appraisal_required = _second_appraisal_required(ctx, credit_request_id, collateral_id)
+                second_appraisal_required, second_appraisal_reason = _resale_appraisal(ctx, collateral_id)
                 second_appraisal_status = "required" if second_appraisal_required else "not_required"
-                second_appraisal_reason = "The recorded resale dates and prices decide the second appraisal."
         except MissingFact as error:
             missing.append(error.reference)
-            second_appraisal_reason = (
-                "The credit purpose is not established."
-                if error.reference.startswith("purpose_allocation:")
-                else "The seller acquisition or consumer contract facts are not established."
-            )
+            if error.reference.startswith("purpose_allocation:") or error.reference.endswith(
+                ":child:purpose_allocation"
+            ):
+                second_appraisal_reason = "The credit purpose is not established."
+            elif error.reference.startswith("parameter:"):
+                second_appraisal_reason = "A resale appraisal threshold is not available."
+            else:
+                second_appraisal_reason = "The seller acquisition or consumer contract facts are not established."
         except InvalidResaleChronology:
             second_appraisal_reason = "The seller acquisition date is after the consumer agreement date."
 
@@ -269,7 +271,10 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
 
 
 def _is_dwelling_purchase(ctx: RuleContext, credit_request_id: str) -> bool:
-    for allocation_id in ctx.children("credit_request", credit_request_id, "purpose_allocation"):
+    allocation_ids = ctx.children("credit_request", credit_request_id, "purpose_allocation")
+    if not allocation_ids:
+        raise MissingFact("credit_request", credit_request_id, "child:purpose_allocation")
+    for allocation_id in allocation_ids:
         if ctx.fact("purpose_allocation", allocation_id, "use_of_proceeds") == "purchase_dwelling":
             return True
     return False
@@ -279,10 +284,8 @@ class InvalidResaleChronology(Exception):
     """The seller acquisition date cannot follow the consumer's agreement date."""
 
 
-def _second_appraisal_required(ctx: RuleContext, credit_request_id: str, collateral_id: str) -> bool:
-    """Apply the resale test of 12 CFR 1026.35(c)(4)(i). Absent seller facts on a purchase stop the rule."""
-    if not _is_dwelling_purchase(ctx, credit_request_id):
-        return False
+def _resale_appraisal(ctx: RuleContext, collateral_id: str) -> tuple[bool, str]:
+    """Apply the resale test of 12 CFR 1026.35(c)(4)(i) and state what decided it."""
     acquired_on = ctx.fact("collateral", collateral_id, "seller_acquisition_date")
     contract_on = ctx.fact("collateral", collateral_id, "contract_date")
     days_held = (contract_on - acquired_on).days
@@ -293,12 +296,15 @@ def _second_appraisal_required(ctx: RuleContext, credit_request_id: str, collate
     elif days_held <= ctx.param("hpml_second_appraisal_days_2"):
         increase_pct = ctx.param("hpml_second_appraisal_pct_2")
     else:
-        return False
+        return False, "The seller acquired the dwelling outside the resale window."
     acquisition_price = ctx.fact("collateral", collateral_id, "seller_acquisition_price")
     contract_price = ctx.fact("collateral", collateral_id, "contract_price")
     # The parameters are percents. The regulation requires an increase of more than the percent.
     factor = Decimal(1) + Decimal(increase_pct) / Decimal(100)
-    return contract_price > acquisition_price * factor
+    required = contract_price > acquisition_price * factor
+    if required:
+        return True, "The recorded price increase exceeds the threshold for this resale period."
+    return False, "The recorded price increase does not exceed the threshold for this resale period."
 
 
 def _requirement_text(required: bool | None, exemption: str) -> str:
