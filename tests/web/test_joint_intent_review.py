@@ -10,7 +10,7 @@ from tests.web.conftest import sign_in
 
 def test_joint_intent_late_browser_review_is_not_treated_as_proof(client, db_path):
     api = Api(client, db_path)
-    ready_joint_offer(db_path)
+    ready_joint_offer(api, db_path)
     second = add_joint_applicant(api, db_path)
     sign_in(client, OFFICER)
     edit = client.get(f"/e/application/{APP}/edit")
