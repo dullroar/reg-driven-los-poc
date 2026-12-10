@@ -69,7 +69,21 @@ def drt(rt):
         row(rt, "party", party)
         row(rt, "application_party", link, application_id=APP, party_id=party)
         fact(rt, "application_party", link, "liability", "primary")
-        fact(rt, "application_party", link, "role", "applicant" if party == "P1" else "guarantor")
+        fact(rt, "application_party", link, "role", "applicant" if party == "P1" else "co_applicant")
+    fact(rt, "application", APP, "received_at", rt.clock.now())
+    fact(
+        rt,
+        "application",
+        APP,
+        "joint_intent_evidence",
+        {
+            "method": "signed_joint_application_form",
+            "date": rt.clock.today().isoformat(),
+            "applicant_party_ids": ["P1", "P2"],
+            "reference": "DOC-JOINT",
+        },
+        source="document",
+    )
     row(rt, "credit_request", REQUEST, application_id=APP)
     row(rt, "pricing_terms", "PT1", credit_request_id=REQUEST)
     fact(rt, "credit_request", REQUEST, "requested_amount", Decimal("400000.00"))
@@ -449,19 +463,6 @@ def test_score_declaration_refuses_a_score_from_another_report(drt):
 def scored_file(rt, *tax_ids, amount="200000.00"):
     """Make P1 and P2 individual borrowers with a report of the fictional bureau. Return the report IDs."""
     fact(rt, "credit_request", REQUEST, "requested_amount", Decimal(amount))
-    fact(rt, "application", APP, "received_at", rt.clock.now())
-    fact(
-        rt,
-        "application",
-        APP,
-        "joint_intent_evidence",
-        {
-            "method": "signed_joint_application_form",
-            "date": rt.clock.today().isoformat(),
-            "applicant_party_ids": ["P1", "P2"],
-            "reference": "DOC-JOINT",
-        },
-    )
     reports = []
     for party, tax_id in zip(("P1", "P2"), tax_ids, strict=True):
         link = f"AP{party[1:]}"
