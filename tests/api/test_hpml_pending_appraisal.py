@@ -30,3 +30,15 @@ def test_hpml_pending_second_appraisal_has_named_attention_and_independent_dutie
     hpml = next(item for item in regimes if item["regime_id"] == "hpml")
     assert hpml["mark"] == "attention"
     assert any(reason["rule"] == "AR-05" and "second appraisal" in reason["text"].lower() for reason in hpml["reasons"])
+    asked = api.post(
+        f"/determinations/{summary['determination_id']}/override",
+        {"outcome": "not_hpml", "reason": "A reviewer requested a different outcome."},
+        user,
+    )
+    assert asked.status_code == 200, asked.text
+    approved = api.post(f"/overrides/{asked.json()['override_id']}/approve", {}, "u-appr1")
+    assert approved.status_code == 200, approved.text
+    marks = api.get(f"/applications/{app}/regimes", "u-comp").json()["regimes"]
+    hpml = next(item for item in marks if item["regime_id"] == "hpml")
+    assert hpml["mark"] == "attention"
+    assert any(reason["rule"] == "AR-05" and "second appraisal" in reason["text"].lower() for reason in hpml["reasons"])

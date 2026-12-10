@@ -13,6 +13,11 @@
   <dt>Subject</dt><dd>{{ known.get(d.subject_id) or d.subject_entity | words }}</dd>
   <dt>Rule version</dt><dd>{{ d.rule_version }}</dd>
   <dt>Rule outcome</dt><dd><span class="badge {{ 'badge-block' if d.outcome == 'indeterminate' else 'badge-ok' }}">{{ d.outcome | words }}</span></dd>
+  {% if d.rule_id == "AR-05" and d.outcome == "hpml" and d.details.second_appraisal_status %}
+  <dt>First appraisal</dt><dd>{% if d.details.appraisal_required is none %}Pending{% elif d.details.appraisal_required %}Required{% else %}Not required{% endif %}</dd>
+  <dt>Escrow</dt><dd>{% if d.details.escrow_required is none %}Pending{% elif d.details.escrow_required %}Required{% else %}Not required{% endif %}</dd>
+  <dt>Second appraisal</dt><dd>{% if d.details.second_appraisal_status == "pending" %}Pending. {{ d.details.second_appraisal_reason or "Review the determination." }}{% elif d.details.second_appraisal_status == "required" %}Required{% else %}Not required{% endif %}</dd>
+  {% endif %}
   {% if d.effective_outcome != d.outcome %}<dt>Outcome after the override</dt><dd><span class="badge badge-block">{{ d.effective_outcome | words }}</span></dd>{% endif %}
   <dt>Why</dt><dd>{{ d.rationale | plain(known) | or_not_recorded }}</dd>
   <dt>Citations</dt><dd>{% for c in d.cites %}<span class="badge">{{ official_citation(c) }}</span> {% else %}Not recorded{% endfor %}</dd>

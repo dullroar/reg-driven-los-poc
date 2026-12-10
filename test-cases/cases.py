@@ -470,6 +470,26 @@ def ec02(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_consumer_home(c, d.CASTANEDA)
     app, request = ids["app"], ids["request"]
+    c.expect(ids["pricing"].get("apor") == "6.550", "the APOR for 2027-03-01, 30-year fixed, is 6.550", ids["pricing"])
+    pending = determinations(c, app).get("AR-05", {})
+    detail = c.ok(c.api.get(f"/determinations/{pending['determination_id']}", OFFICER), "read HPML details")
+    c.expect(pending.get("outcome") == "hpml", "APR 8.050 gives HPML before seller facts", pending)
+    c.expect(
+        detail["details"].get("second_appraisal_status") == "pending"
+        and detail["details"].get("second_appraisal_required") is None,
+        "the second appraisal is pending",
+        detail["details"],
+    )
+    marks = c.ok(c.api.get(f"/applications/{app}/regimes", COMP), "read HPML compliance")
+    hpml = next(item for item in marks["regimes"] if item["regime_id"] == "hpml")
+    c.expect(
+        hpml["mark"] == "attention"
+        and any(
+            reason["rule"] == "AR-05" and "second appraisal" in reason["text"].lower() for reason in hpml["reasons"]
+        ),
+        "HPML attention names the pending second appraisal",
+        hpml,
+    )
     record(
         c,
         "collateral",
@@ -482,9 +502,14 @@ def ec02(c: Case):
         },
         source="document",
     )
-    c.expect(ids["pricing"].get("apor") == "6.550", "the APOR for 2027-03-01, 30-year fixed, is 6.550", ids["pricing"])
-    got = outcomes(c, app).get("AR-05")
-    c.expect(got == "hpml", "APR 8.050 gives HPML", got)
+    resolved = determinations(c, app).get("AR-05", {})
+    detail = c.ok(c.api.get(f"/determinations/{resolved['determination_id']}", OFFICER), "read resolved HPML details")
+    c.expect(resolved.get("outcome") == "hpml", "APR 8.050 gives HPML", resolved)
+    c.expect(
+        detail["details"].get("second_appraisal_status") == "not_required",
+        "seller facts resolve the second appraisal",
+        detail["details"],
+    )
     priced = c.ok(
         c.api.post(
             f"/credit-requests/{request}/pricing",

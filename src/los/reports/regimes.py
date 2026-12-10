@@ -297,6 +297,15 @@ class _Application:
                 citation = "; ".join(current.cites) or regime.citation
                 outcome = str(determinations.effective_outcome(conn, rule_id, subject_id))
                 value = self.outcomes.get((rule_id, outcome), APPLIES_UNKNOWN)
+                if (
+                    regime.regime_id == "hpml"
+                    and rule_id == "AR-05"
+                    and current.outcome == "hpml"
+                    and current.details.get("second_appraisal_status") == "pending"
+                ):
+                    cause = current.details.get("second_appraisal_reason")
+                    text = f"The second appraisal is pending. {cause or 'Review the determination.'}"
+                    problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                 waiting = conn.execute(
                     "SELECT 1 FROM determination_override o WHERE determination_id = ? AND approved_by IS NULL "
                     "AND NOT EXISTS (SELECT 1 FROM determination_override_refusal r "
