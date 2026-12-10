@@ -1,6 +1,6 @@
 """HPML closing must resolve the second appraisal for each credit request."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -34,6 +34,8 @@ def _hpml(rt, request=REQUEST, collateral=COLLATERAL, *, status="pending"):
 
 
 def _valuation(rt, valuation, appraiser, *, collateral=COLLATERAL, completed=datetime(2027, 2, 15, tzinfo=UTC)):
+    if rt.conn.execute("SELECT 1 FROM party WHERE id = ?", (appraiser,)).fetchone() is None:
+        _row(rt, "party", appraiser)
     _row(rt, "valuation", valuation, collateral_id=collateral)
     for attr, value in {
         "valuation_kind": "appraisal",
@@ -71,11 +73,25 @@ def test_hpml_pending_blocks_closing_even_after_non_hpml_override(grt):  # noqa:
 def test_hpml_required_two_distinct_qualified_appraisals_for_request_collateral(grt):  # noqa: F811
     _hpml(grt, status="required")
     _valuation(grt, "V1", "APPRAISER1")
+    record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 2, 16, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
     assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
     _valuation(grt, "V2", "APPRAISER1")
     assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
+    _row(grt, "party", "APPRAISER2")
     _fact(grt, "valuation", "V2", "evaluator_party_id", "APPRAISER2")
+    _fact(grt, "valuation", "V2", "credential", "qualified_internal")
+    assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
+    _fact(grt, "valuation", "V2", "credential", "state_certified")
+    _fact(grt, "valuation", "V2", "credential_expiry", date(2027, 1, 1))
+    assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
+    _fact(grt, "valuation", "V2", "credential_expiry", date(2028, 1, 1))
     assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" not in _codes(_g05(grt))
+    record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC), payload={"valuation_id": "V2"}
+    )
+    assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
 
 
 @pytest.mark.spec("AR-05", "G-05")
@@ -84,5 +100,34 @@ def test_hpml_second_appraisal_other_collateral_or_future_does_not_clear(grt):  
     _valuation(grt, "V1", "APPRAISER1")
     _row(grt, "collateral", "OTHER")
     _valuation(grt, "V2", "APPRAISER2", collateral="OTHER")
-    _valuation(grt, "V3", "APPRAISER3", completed=datetime(2027, 3, 2, tzinfo=UTC))
+    _valuation(grt, "V3", "APPRAISER3", completed=datetime(2027, 3, 2, 12, tzinfo=UTC))
     assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("AR-05", "G-05")
+def test_hpml_shared_collateral_needs_request_scoped_appraisals(grt):  # noqa: F811
+    _hpml(grt, status="required")
+    _row(grt, "credit_request", "CR2", application_id=APP)
+    _row(grt, "collateral_link", "CL2", credit_request_id="CR2", collateral_id=COLLATERAL)
+    _valuation(grt, "V1", "APPRAISER1")
+    _valuation(grt, "V2", "APPRAISER2")
+    assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("AR-05", "G-05")
+def test_hpml_unknown_first_appraisal_and_escrow_block_independently(grt):  # noqa: F811
+    _determine(
+        grt,
+        "AR-05",
+        REQUEST,
+        "hpml",
+        escrow_required=None,
+        appraisal_required=None,
+        principal_dwelling_collateral_id=COLLATERAL,
+        second_appraisal_status="not_required",
+    )
+    blockers = [b for b in _g05(grt).blockers if b.code == "G05_HPML_DUTY_UNVERIFIED"]
+    assert len(blockers) == 2
+    assert any("escrow" in b.text for b in blockers)
+    assert any("first appraisal" in b.text for b in blockers)
+    assert "G05_HPML_SECOND_APPRAISAL_PENDING" not in _codes(_g05(grt))

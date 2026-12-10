@@ -21,14 +21,17 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
 from los.deadlines.conditions import condition_state
-from los.deadlines.engine import _rules, applies, deadlines_of
+from los.deadlines.engine import _rules, applies, deadlines_of, event_day
 from los.errors import ControlError, WorkflowError
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
+from los.workflow.events import events_of
 from los.workflow.gates import Blocker, GateResult, condition_blocker, determination_blockers, gate, result_of
 from los.workflow.gates.valuation_copy import valuation_copy_assessment
 from los.workflow.states import status_of
@@ -300,6 +303,102 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     return blockers
 
 
+def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) -> list[Blocker]:
+    """Check modeled second-appraisal evidence against each actual request result."""
+    blockers = []
+    versions = events_of(rt, application_id, "EV-08")
+    for request_id in request_ids(rt, application_id):
+        actual = determinations.current(rt.conn, "AR-05", request_id)
+        if actual is None or actual.outcome != "hpml":
+            continue
+        details = actual.details
+        for key, label in (("escrow_required", "escrow"), ("appraisal_required", "first appraisal")):
+            if key in details and (details[key] is None or str(details[key]).lower() == "unknown"):
+                blockers.append(
+                    Blocker(
+                        "G05_HPML_DUTY_UNVERIFIED", f"The HPML {label} duty for '{request_id}' is not decided.", "AR-05"
+                    )
+                )
+        status = details.get("second_appraisal_status")
+        if status == "pending":
+            reason = details.get("second_appraisal_reason")
+            explanation = f" {reason.strip()}" if isinstance(reason, str) and reason.strip() else ""
+            blockers.append(
+                Blocker(
+                    "G05_HPML_SECOND_APPRAISAL_PENDING",
+                    f"The second appraisal for '{request_id}' is pending.{explanation}",
+                    "AR-05",
+                )
+            )
+            continue
+        if status != "required" and details.get("second_appraisal_required") is not True:
+            continue
+        collateral = details.get("principal_dwelling_collateral_id")
+        if collateral not in {link["collateral_id"] for link in links_of(rt, request_id)}:
+            collateral = None
+        shared = collateral is not None and any(
+            collateral in {link["collateral_id"] for link in links_of(rt, other)}
+            for other in request_ids(rt, application_id)
+            if other != request_id
+        )
+        evaluators: set[str] = set()
+        seen: set[str] = set()
+        later_versions = {
+            e.payload["valuation_id"]
+            for e in versions
+            if event_day(e) > closing and isinstance(e.payload.get("valuation_id"), str)
+        }
+        for version in versions:
+            valuation_id = version.payload.get("valuation_id")
+            if shared and version.payload.get("credit_request_id") != request_id:
+                continue
+            if (
+                not isinstance(valuation_id, str)
+                or valuation_id in seen
+                or valuation_id in later_versions
+                or event_day(version) > closing
+            ):
+                continue
+            seen.add(valuation_id)
+            row = rt.conn.execute("SELECT collateral_id FROM valuation WHERE id = ?", (valuation_id,)).fetchone()
+            if row is None or collateral is None or row["collateral_id"] != collateral:
+                continue
+            facts = rt.store.current("valuation", valuation_id)
+            values = {name: fact.value for name, fact in facts.items()}
+            completed = values.get("completed_at")
+            evaluator = values.get("evaluator_party_id")
+            if not (
+                hasattr(completed, "astimezone")
+                and completed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing
+                and isinstance(evaluator, str)
+                and evaluator
+                and evaluator != "Unknown"
+            ):
+                continue
+            if rt.conn.execute("SELECT 1 FROM party WHERE id = ?", (evaluator,)).fetchone() is None:
+                continue
+            expiry = values.get("credential_expiry")
+            completion_day = completed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            if isinstance(expiry, date) and expiry < completion_day:
+                continue
+            if (
+                values.get("valuation_kind") == "appraisal"
+                and values.get("credential") in {"state_licensed", "state_certified"}
+                and values.get("interior_inspection") == "Y"
+            ):
+                evaluators.add(evaluator)
+        if len(evaluators) < 2:
+            blockers.append(
+                Blocker(
+                    "G05_HPML_SECOND_APPRAISAL_REQUIRED",
+                    f"The request '{request_id}' needs two completed appraisals for its dwelling, "
+                    "with different evaluators and recorded licensed or certified credentials.",
+                    "AR-05",
+                )
+            )
+    return blockers
+
+
 def _duty_blocker(rt: Runtime, application_id: str, rule_id: str) -> Blocker | None:
     """`condition_blocker` for any deadline rule of the list, also a rule with a day count.
 
@@ -412,6 +511,7 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
     """Stop consummation until each condition of G-05 holds. `context["consummation_date"]` defaults to today."""
     blockers = _indeterminate_blockers(rt, application_id)
     consummation_date = _day(context.get("consummation_date"), rt.clock.today())
+    blockers.extend(_hpml_appraisal_blockers(rt, application_id, consummation_date))
     ids = request_ids(rt, application_id)
     waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
     recorded_waits = {
