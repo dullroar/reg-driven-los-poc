@@ -13,6 +13,7 @@ from los.workflow.events import Event, events_of, record_event, register_event_t
 
 OPENED = "flood_duty_opened"
 ASSESSED = "flood_duties_assessed"
+REGISTRY_ACTOR = "flood-duty-registry"
 register_event_type(OPENED, "A request and building flood duty opened")
 register_event_type(ASSESSED, "The current request and building flood duties were assessed")
 RULES = ("DL-26", "DL-27", "DL-28")
@@ -196,7 +197,7 @@ def register_duties(rt: Runtime, application_id: str) -> None:
             rt,
             application_id,
             ASSESSED,
-            by="flood-duty-registry",
+            by=REGISTRY_ACTOR,
             payload={"signature": signature, "retained": retained, "invalidated": sorted(invalidated)},
         )
     existing = {_key(d.trigger) for d in _active_for_marker(rt, application_id, marker)}
@@ -208,7 +209,7 @@ def register_duties(rt: Runtime, application_id: str) -> None:
             rt,
             application_id,
             OPENED,
-            by="flood-duty-registry",
+            by=REGISTRY_ACTOR,
             payload={
                 "deadline_rule_id": rule_id,
                 "credit_request_id": request_id,

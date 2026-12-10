@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from los.deadlines import flood_duties
 from los.web.deps import UserDep, date_time, error_context, money, operate, rate, redirect, render, yes_no
 from los.web.routes.applications import _known_names, plain, words
 
@@ -376,7 +377,11 @@ def _event(event: dict) -> dict:
     kind, _, notice_id = event["event_type"].partition(":")
     spec_id = kind if kind.startswith("EV-") else notice_id if notice_id.startswith("N-") else ""
     text = "" if kind.startswith("EV-") else EVENT_WORDS.get(kind) or plain(words(kind))
-    return {**event, "spec_id": spec_id, "text": text, "by_system": event["recorded_by"] == SYSTEM_USER}
+    actor = event["recorded_by"]
+    by_system = actor == SYSTEM_USER or (
+        kind in (flood_duties.OPENED, flood_duties.ASSESSED) and actor == flood_duties.REGISTRY_ACTOR
+    )
+    return {**event, "spec_id": spec_id, "text": text, "by_system": by_system}
 
 
 @router.get("/applications/{application_id}/events")
