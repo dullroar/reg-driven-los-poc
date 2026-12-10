@@ -13,7 +13,7 @@
   {% for n in items %}
   <tr>
     {# "and" between two sections: a reader and the text check then read the second number as a citation. #}
-    <td>{{ notice(n.notice_id, n.title) }}{% if n.recipient_party_id is defined %}<br>For {{ n.recipient_name or "Party with no name" }}{% endif %}</td><td>{{ official_citation(n.citation | or_not_recorded | replace(", 10", " and 10")) }}</td>
+    <td>{{ notice(n.notice_id, n.title) }}{% if n.recipient_party_id is defined %}<br>For {{ n.recipient_name or "Party with no name" }}{% if n.notice_id == "N-04" %}, {{ ("credit_request:" ~ n.credit_request_id) | name }}{% endif %}{% endif %}</td><td>{{ official_citation(n.citation | or_not_recorded | replace(", 10", " and 10")) }}</td>
     <td>{{ requirement(n.deadline_rule_id.split(" ")[0]) }}</td>
     <td>{{ n.due_at | date }}</td><td>{{ n.status | words }}</td><td>{{ n.sent_count }}</td>
     <td>
@@ -28,7 +28,7 @@
           {% for p in parties if p.role != "evaluator" and (p.role == "territory_notice_institution") == (n.notice_id == "N-11") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}
         </select>{% endif %}
         <select name="method" aria-label="Method">
-          {% for code, text in methods if code != "oral" or n.notice_id not in ("N-01", "N-06", "N-07", "N-09", "N-13") %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
+          {% for code, text in methods if code != "oral" or n.notice_id not in ("N-01", "N-04", "N-06", "N-07", "N-09", "N-13") %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
         </select>
         <button type="submit">Send</button>
       </form>

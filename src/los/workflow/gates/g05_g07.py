@@ -528,6 +528,17 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
     blockers = _indeterminate_blockers(rt, application_id)
     consummation_date = _day(context.get("consummation_date"), rt.clock.today())
     blockers.extend(_hpml_appraisal_blockers(rt, application_id, consummation_date))
+    from los.deadlines.fca_eir_evidence import grouped_notice_status
+
+    grouped_eir = grouped_notice_status(rt, application_id, no_later_than=consummation_date)
+    if grouped_eir is not None and not all(grouped_eir.values()):
+        blockers.append(
+            Blocker(
+                "DL-24_NOT_MET",
+                "Each applicable credit request needs its current written disclosure by closing.",
+                "DL-24",
+            )
+        )
     ids = request_ids(rt, application_id)
     waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
     recorded_waits = {
@@ -571,7 +582,9 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             )
         )
     for rule_id in CONDITION_RULES:
-        if rule_id in ("DL-14", "DL-16"):
+        if rule_id in ("DL-14", "DL-16") or (
+            rule_id == "DL-24" and grouped_eir is not None and not all(grouped_eir.values())
+        ):
             continue
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:

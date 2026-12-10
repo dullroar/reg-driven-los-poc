@@ -238,6 +238,12 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
         return OPEN if state == NOT_DETERMINED else state
     if closing_duty_ended(rt, application_id, rule_id):
         return NOT_APPLICABLE
+    if rule_id == "DL-24":
+        from los.deadlines.fca_eir_evidence import grouped_notice_status
+
+        grouped = grouped_notice_status(rt, application_id)
+        if grouped is not None and not all(grouped.values()):
+            return OPEN
     live = [r for r in _rows_of(rt, rule_id) if _holds(rt, application_id, r)]
     if not live:
         return NOT_APPLICABLE
