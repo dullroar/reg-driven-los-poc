@@ -246,3 +246,184 @@ def committee_decision(
             reason="Committee upheld the denial." if upheld else "Committee reversed the denial.",
         )
     return ids
+
+
+# Evidence of these acts is kept separately from selection and notice dispatch.
+for _event_type, _description in (
+    ("statement_of_reasons_requested", "Applicant requested specific reasons"),
+    ("statement_of_reasons_delivered", "Specific reasons were delivered"),
+    ("evaluator_list_received", "Applicant received the evaluator list"),
+    ("evaluation_contract_entered", "Applicant entered a written evaluation contract"),
+):
+    register_event_type(_event_type, _description)
+
+
+def _review_event(rt: Runtime, application_id: str, event_id: int, event_type: str) -> Event:
+    from los.workflow.events import events_of
+
+    event = next((e for e in events_of(rt, application_id, event_type) if e.event_id == event_id), None)
+    if event is None:
+        raise FactError("The referenced event does not belong to this application or has the wrong type.")
+    return event
+
+
+def _review_day(rt: Runtime, day: date, prior: Event) -> None:
+    if day > rt.clock.today() or day < prior.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date():
+        raise FactError("The date must follow the referenced act and cannot be in the future.")
+
+
+def _review_reference(reference: str) -> str:
+    if not isinstance(reference, str) or not reference.strip():
+        raise FactError("A source evidence reference is required.")
+    return reference.strip()
+
+
+def _review_record(rt: Runtime, application_id: str, kind: str, day: date, payload: dict, *, by: str) -> Event:
+    from los.workflow.events import events_of
+
+    with transaction(rt.conn):
+        for event in events_of(rt, application_id, kind):
+            if event.payload == payload and event.occurred_at.date() == day:
+                return event
+        return record_event(rt, application_id, kind, by=by, occurred_at=_noon(day), payload=payload)
+
+
+def _review_deadline(rt: Runtime, application_id: str, deadline_id: int, rule: str) -> tuple[dict, Event]:
+    row = rt.conn.execute(
+        "SELECT * FROM deadline WHERE deadline_id = ? AND application_id = ? AND deadline_rule_id = ? AND class = 'M'",
+        (deadline_id, application_id, rule),
+    ).fetchone()
+    if row is None or row["status"] not in ("open", "missed", "met"):
+        raise FactError("Select the matching legal deadline for this application.")
+    kind = "statement_of_reasons_requested" if rule == "DL-11" else "evaluator_list_received"
+    trigger = _review_event(rt, application_id, row["trigger_event_id"], kind)
+    if trigger.payload.get("party_id") != row["subject_id"]:
+        raise FactError("The deadline has no matching applicant evidence.")
+    return dict(row), trigger
+
+
+def reasons_requested(
+    rt: Runtime,
+    application_id: str,
+    notice_event_id: int,
+    party_id: str,
+    requested_on: date,
+    evidence_reference: str,
+    *,
+    by: str,
+) -> Event:
+    from los.deadlines.fca_notice_evidence import written_notice_sends
+
+    notice = _review_event(rt, application_id, notice_event_id, "EV-11")
+    decision_id = notice.payload.get("decision_id")
+    if (
+        not isinstance(decision_id, str)
+        or written_notice_sends(rt, application_id, decision_id).get(party_id) != notice
+    ):
+        raise FactError("Select the applicant's actual notice of action.")
+    _review_day(rt, requested_on, notice)
+    if requested_on > notice.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() + timedelta(days=60):
+        raise FactError("The request came more than 60 days after notification.")
+    return _review_record(
+        rt,
+        application_id,
+        "statement_of_reasons_requested",
+        requested_on,
+        {
+            "notice_event_id": notice_event_id,
+            "party_id": party_id,
+            "subject_id": party_id,
+            "evidence_reference": _review_reference(evidence_reference),
+        },
+        by=by,
+    )
+
+
+def reasons_delivered(
+    rt: Runtime, application_id: str, deadline_id: int, delivered_on: date, evidence_reference: str, *, by: str
+) -> Event:
+    row, trigger = _review_deadline(rt, application_id, deadline_id, "DL-11")
+    _review_day(rt, delivered_on, trigger)
+    payload = {
+        "deadline_id": deadline_id,
+        "deadline_rule_id": "DL-11",
+        "trigger_event_id": trigger.event_id,
+        "subject_id": row["subject_id"],
+        "party_id": row["subject_id"],
+        "notice_event_id": trigger.payload["notice_event_id"],
+        "evidence_reference": _review_reference(evidence_reference),
+    }
+    return _review_record(rt, application_id, "statement_of_reasons_delivered", delivered_on, payload, by=by)
+
+
+def evaluator_list_received(
+    rt: Runtime,
+    application_id: str,
+    list_event_id: int,
+    party_id: str,
+    received_on: date,
+    evidence_reference: str,
+    *,
+    by: str,
+) -> Event:
+    from los.workflow.events import events_of
+
+    sent = _review_event(rt, application_id, list_event_id, "evaluator_list_provided")
+    reviews = [
+        e
+        for e in events_of(rt, application_id, REVIEW_REQUEST)
+        if e.event_id < sent.event_id and e.occurred_at <= sent.occurred_at
+    ]
+    requests = [
+        e
+        for e in events_of(rt, application_id, "independent_evaluation_requested")
+        if e.event_id < sent.event_id and e.occurred_at <= sent.occurred_at
+    ]
+    if not reviews or reviews[-1].payload.get("party_id") != party_id or not requests:
+        raise FactError("The list must belong to the applicant's independent evaluation request.")
+    _review_day(rt, received_on, sent)
+    return _review_record(
+        rt,
+        application_id,
+        "evaluator_list_received",
+        received_on,
+        {
+            "list_event_id": list_event_id,
+            "evaluation_request_event_id": requests[-1].event_id,
+            "review_request_event_id": reviews[-1].event_id,
+            "party_id": party_id,
+            "subject_id": party_id,
+            "evidence_reference": _review_reference(evidence_reference),
+        },
+        by=by,
+    )
+
+
+def evaluation_contract_entered(
+    rt: Runtime,
+    application_id: str,
+    deadline_id: int,
+    evaluator: str,
+    entered_on: date,
+    contract_reference: str,
+    lender_standards_attested: bool,
+    *,
+    by: str,
+) -> Event:
+    row, receipt = _review_deadline(rt, application_id, deadline_id, "DL-23")
+    sent = _review_event(rt, application_id, receipt.payload.get("list_event_id"), "evaluator_list_provided")
+    if evaluator not in sent.payload.get("evaluators", []) or lender_standards_attested is not True:
+        raise FactError("Select an evaluator on the received list and attest to lender standards.")
+    _review_day(rt, entered_on, receipt)
+    payload = {
+        "deadline_id": deadline_id,
+        "deadline_rule_id": "DL-23",
+        "trigger_event_id": receipt.event_id,
+        "subject_id": row["subject_id"],
+        "party_id": row["subject_id"],
+        "list_event_id": sent.event_id,
+        "evaluator": evaluator,
+        "contract_reference": _review_reference(contract_reference),
+        "lender_standards_attested": True,
+    }
+    return _review_record(rt, application_id, "evaluation_contract_entered", entered_on, payload, by=by)

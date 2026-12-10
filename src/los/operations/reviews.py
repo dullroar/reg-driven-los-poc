@@ -143,3 +143,135 @@ def committee_decision(call: Call) -> dict:
         call.rt, application_id, upheld, call.body.get("reasons") or [], by=call.user["user_id"]
     )
     return {"ok": True, **_state(call, application_id), "upheld": upheld, "communication_ids": ids}
+
+
+@operation(
+    "reviews.reasons_requested",
+    "POST",
+    "/applications/{application_id}/review/reasons-requested",
+    summary="Record an applicant's request for specific reasons",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={"notice_event_id": "Int", "party_id": "Id", "requested_on": "Date", "evidence_reference": "Text"},
+)
+def reasons_requested(call: Call) -> dict:
+    """Record the applicant, exact notice and request evidence. Result: `{"ok": true, "event_id": int}`.
+
+    404 for an unknown application; 422 when the notice, applicant, date or evidence does not qualify.
+    """
+    aid = call.path["application_id"]
+    require_application(call, aid)
+    e = review_service.reasons_requested(call.rt, aid, **call.body, by=call.user["user_id"])
+    return {"ok": True, "event_id": e.event_id}
+
+
+@operation(
+    "reviews.reasons_delivered",
+    "POST",
+    "/applications/{application_id}/review/reasons-delivered",
+    summary="Record delivery of specific reasons for an applicant's request",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={"deadline_id": "Int", "delivered_on": "Date", "evidence_reference": "Text"},
+)
+def reasons_delivered(call: Call) -> dict:
+    """Record delivery against the exact DL-11 row. Result: `{"ok": true, "event_id": int}`.
+
+    404 for an unknown application; 422 for invalid scope, chronology or evidence.
+    """
+    aid = call.path["application_id"]
+    require_application(call, aid)
+    e = review_service.reasons_delivered(call.rt, aid, **call.body, by=call.user["user_id"])
+    return {"ok": True, "event_id": e.event_id}
+
+
+@operation(
+    "reviews.evaluator_list_received",
+    "POST",
+    "/applications/{application_id}/review/evaluation/list-received",
+    summary="Record an applicant's receipt of the evaluator list",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={"list_event_id": "Int", "party_id": "Id", "received_on": "Date", "evidence_reference": "Text"},
+)
+def evaluator_list_received(call: Call) -> dict:
+    """Record receipt linked to the sent list and applicant. Result: `{"ok": true, "event_id": int}`.
+
+    404 for an unknown application; 422 for invalid scope, chronology or evidence.
+    """
+    aid = call.path["application_id"]
+    require_application(call, aid)
+    e = review_service.evaluator_list_received(call.rt, aid, **call.body, by=call.user["user_id"])
+    return {"ok": True, "event_id": e.event_id}
+
+
+@operation(
+    "reviews.evaluation_contract_entered",
+    "POST",
+    "/applications/{application_id}/review/evaluation/contract-entered",
+    summary="Record the applicant's written evaluation contract",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={
+        "deadline_id": "Int",
+        "evaluator": "Text",
+        "entered_on": "Date",
+        "contract_reference": "Text",
+        "lender_standards_attested": "Bool",
+    },
+)
+def evaluation_contract_entered(call: Call) -> dict:
+    """Record a written contract for an evaluator on the received list, with standards attested.
+
+    Result: `{"ok": true, "event_id": int}`. 404 for an unknown application; 422 for invalid scope,
+    evaluator, chronology or evidence.
+    """
+    aid = call.path["application_id"]
+    require_application(call, aid)
+    e = review_service.evaluation_contract_entered(call.rt, aid, **call.body, by=call.user["user_id"])
+    return {"ok": True, "event_id": e.event_id}
+
+
+@operation(
+    "reviews.completion_options",
+    "GET",
+    "/applications/{application_id}/review/completion-options",
+    summary="List the notices, evaluator lists and deadlines for review completion",
+)
+def completion_options(call: Call) -> dict:
+    """Result: `notices`, `lists` and `deadlines` offer source IDs and dates for completion acts.
+
+    Notices identify the actual recipient, lists identify the sent names, and deadlines identify the exact
+    applicant and trigger. 404 for an unknown application.
+    """
+    from los.deadlines.engine import deadlines_of
+    from los.deadlines.fca_notice_evidence import written_notice_sends
+    from los.workflow.events import events_of
+
+    aid = call.path["application_id"]
+    require_application(call, aid)
+    notices = []
+    for event in events_of(call.rt, aid, "EV-11"):
+        decision_id = event.payload.get("decision_id")
+        if not isinstance(decision_id, str):
+            continue
+        for party, sent in written_notice_sends(call.rt, aid, decision_id).items():
+            if sent.event_id == event.event_id:
+                notices.append(
+                    {"event_id": event.event_id, "party_id": party, "date": event.occurred_at.date().isoformat()}
+                )
+    lists = [
+        {
+            "event_id": event.event_id,
+            "date": event.occurred_at.date().isoformat(),
+            "evaluators": event.payload.get("evaluators", []),
+        }
+        for event in events_of(call.rt, aid, "evaluator_list_provided")
+    ]
+    deadlines = [
+        {
+            "deadline_id": row.deadline_id,
+            "rule_id": row.deadline_rule_id,
+            "party_id": row.subject_id,
+            "due_at": row.due_at.isoformat() if row.due_at else None,
+        }
+        for row in deadlines_of(call.rt, aid)
+        if row.deadline_rule_id in ("DL-11", "DL-23") and row.cls == "M" and row.status in ("open", "missed")
+    ]
+    return {"notices": notices, "lists": lists, "deadlines": deadlines}

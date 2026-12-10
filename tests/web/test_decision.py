@@ -224,3 +224,34 @@ def test_a_judgmental_decision_with_no_narrative_says_so(client, db_path):
     sign_in(client, UW1)
     assert client.post(PAGE, data=DENY).status_code == 303
     assert "No credit narrative is on record." in visible_text(client.get(PAGE).text)
+
+
+def test_review_completion_screen_records_specific_reasons_request(client, db_path):
+    from tests.api.test_a12_review_completion import clock_at, last_event
+
+    set_status(db_path, "underwriting")
+    prepare(db_path)
+    sign_in(client, UW1)
+    assert client.post(PAGE, data=DENY).status_code == 303
+    sign_in(client, UW2)
+    decision_id = client.get(PAGE).text.split('name="decision_id" value="')[1].split('"')[0]
+    assert client.post(f"{PAGE}/confirm-reasons", data={"decision_id": decision_id}).status_code == 303
+    sign_in(client, OFFICER)
+    assert client.post(f"{PAGE}/send-notice", data={"decision_id": decision_id, "method": "us_mail"}).status_code == 303
+    notice_id = last_event(db_path, "EV-11")
+    clock_at(db_path, "2027-03-02")
+    sign_in(client, OFFICER)
+    page = client.get(PAGE)
+    assert page.status_code == 200
+    assert "Record request for reasons" in page.text
+    response = client.post(
+        f"/applications/{APP}/review/reasons-requested",
+        data={
+            "notice_event_id": str(notice_id),
+            "party_id": PARTY,
+            "requested_on": "2027-03-02",
+            "evidence_reference": "request-1",
+        },
+    )
+    assert response.status_code == 303, response.text
+    assert last_event(db_path, "statement_of_reasons_requested")

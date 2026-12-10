@@ -95,6 +95,37 @@ def test_evaluation_completion_matches_received_list_and_preserves_due_date(api,
     (still_open,) = [r for r in legal(api, "DL-23") if r["deadline_id"] == row["deadline_id"]]
     assert still_open["status"] == "open"
     clock_at(db_path, entered_on)
+    for invalid in (
+        {
+            "deadline_id": row["deadline_id"],
+            "evaluator": "Evaluator Z",
+            "entered_on": entered_on,
+            "contract_reference": "signed-contract-1",
+            "lender_standards_attested": True,
+        },
+        {
+            "deadline_id": row["deadline_id"],
+            "evaluator": LIST[1],
+            "entered_on": entered_on,
+            "contract_reference": "",
+            "lender_standards_attested": True,
+        },
+        {
+            "deadline_id": row["deadline_id"],
+            "evaluator": LIST[1],
+            "entered_on": entered_on,
+            "contract_reference": "signed-contract-1",
+            "lender_standards_attested": False,
+        },
+        {
+            "deadline_id": row["deadline_id"] + 100000,
+            "evaluator": LIST[1],
+            "entered_on": entered_on,
+            "contract_reference": "signed-contract-1",
+            "lender_standards_attested": True,
+        },
+    ):
+        assert api.post(f"{path}/contract-entered", invalid, OFFICER).status_code == 422
     contract = api.post(
         f"{path}/contract-entered",
         {
@@ -128,3 +159,40 @@ def test_evaluator_receipt_endpoint_accepts_exact_list(api, db_path):
         OFFICER,
     )
     assert response.status_code == 200, response.text
+
+
+@pytest.mark.operation("reviews.reasons_requested", "reviews.completion_options")
+def test_reasons_completion_rejects_unrelated_applicant_and_missing_evidence(api, db_path):
+    notice_sent(api, db_path)
+    notice_id = last_event(db_path, "EV-11")
+    options = api.get(f"{REVIEW}/completion-options", OFFICER)
+    assert options.status_code == 200
+    assert any(n["event_id"] == notice_id and n["party_id"] == PARTY for n in options.json()["notices"])
+    clock_at(db_path, "2027-03-02")
+    body = {
+        "notice_event_id": notice_id,
+        "party_id": "not-applicant",
+        "requested_on": "2027-03-02",
+        "evidence_reference": "request-1",
+    }
+    assert api.post(f"{REVIEW}/reasons-requested", body, OFFICER).status_code == 422
+    body.update(party_id=PARTY, evidence_reference=" ")
+    assert api.post(f"{REVIEW}/reasons-requested", body, OFFICER).status_code == 422
+
+
+@pytest.mark.operation("reviews.evaluator_list_received")
+def test_evaluator_completion_rejects_wrong_party_and_future_date(api, db_path):
+    under_review(api, db_path)
+    clock_at(db_path, "2027-04-21")
+    path = f"{REVIEW}/evaluation"
+    assert api.post(path, {}, OFFICER).status_code == 200
+    assert api.post(f"{path}/list-sent", {"evaluators": LIST}, OFFICER).status_code == 200
+    body = {
+        "list_event_id": last_event(db_path, "evaluator_list_provided"),
+        "party_id": "not-applicant",
+        "received_on": "2027-04-21",
+        "evidence_reference": "receipt-1",
+    }
+    assert api.post(f"{path}/list-received", body, OFFICER).status_code == 422
+    body.update(party_id=PARTY, received_on="2027-04-22")
+    assert api.post(f"{path}/list-received", body, OFFICER).status_code == 422

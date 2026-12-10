@@ -156,17 +156,25 @@ def test_the_committee_notice_meets_dl20(denied):
 
 def test_the_evaluator_steps_run_in_order(denied):
     to_review(denied)
+    denied.clock.set(datetime(2027, 5, 6, 12, tzinfo=ZoneInfo(INSTITUTION_ZONE)))
     review.request_independent_evaluation(denied, APP, by=USER)
     assert due(denied, "DL-22")
     with pytest.raises(FactError):
         review.evaluator_list_sent(denied, APP, ["A", "B"], by=USER)
     with pytest.raises(WorkflowError):
         review.evaluator_engaged(denied, APP, "A", by=USER)
-    review.evaluator_list_sent(denied, APP, ["A", "B", "C"], by=USER)
+    sent = review.evaluator_list_sent(denied, APP, ["A", "B", "C"], by=USER)
+    assert not due(denied, "DL-23")
+    receipt = review.evaluator_list_received(denied, APP, sent.event_id, "P1", date(2027, 5, 6), "receipt", by=USER)
     assert due(denied, "DL-23")
     with pytest.raises(FactError):
         review.evaluator_engaged(denied, APP, "Z", by=USER)
     review.evaluator_engaged(denied, APP, "B", by=USER)
+    (deadline,) = [d for d in deadlines_of(denied, APP) if d.deadline_rule_id == "DL-23"]
+    assert deadline.status == "open" and deadline.trigger_event_id == receipt.event_id
+    review.evaluation_contract_entered(
+        denied, APP, deadline.deadline_id, "B", date(2027, 5, 6), "contract", True, by=USER
+    )
     assert [d.status for d in deadlines_of(denied, APP) if d.deadline_rule_id == "DL-23"] == ["met"]
 
 
