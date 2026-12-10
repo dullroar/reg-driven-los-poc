@@ -1147,9 +1147,19 @@ def ec13(c: Case):
         {**policy, "building_coverage": "150000.00"},
         source="document",
     )
+    deadlines = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read the flood insurance duty")
+    (insurance_duty,) = [
+        row
+        for row in deadlines["legal"]
+        if row["deadline_rule_id"] == "DL-28" and row.get("flood_scope") and row["status"] == "open"
+    ]
     under = c.api.post(
         f"/applications/{app}/conditions",
-        {"condition": "flood_insurance_in_force", "note": "Policy FLD-4471902-27 bound."},
+        {
+            "condition": "flood_insurance_in_force",
+            "deadline_id": insurance_duty["deadline_id"],
+            "note": "Policy FLD-4471902-27 bound.",
+        },
         OFFICER,
     )
     codes = [b["code"] for b in c.ok(c.api.get(f"/applications/{app}/closing", OFFICER), "closing gate")["blockers"]]
@@ -1167,10 +1177,16 @@ def ec13(c: Case):
         source="document",
         reason="Policy endorsed to the required coverage.",
     )
+    deadlines = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read the current insurance duty")
+    (adequate,) = [row for row in deadlines["insurance_options"] if row["credit_request_id"] == request]
     c.ok(
         c.api.post(
             f"/applications/{app}/conditions",
-            {"condition": "flood_insurance_in_force", "note": "Endorsed to 250,000."},
+            {
+                "condition": "flood_insurance_in_force",
+                "deadline_id": adequate["deadline_id"],
+                "note": "Endorsed to 250,000.",
+            },
             OFFICER,
         ),
         "record that the 250,000 policy is in force",

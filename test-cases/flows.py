@@ -161,7 +161,7 @@ def build_consumer_home(
             },
             user=user,
         )
-    child(
+    ids["flood_structure"] = child(
         c,
         "collateral",
         collateral,
@@ -175,12 +175,22 @@ def build_consumer_home(
         user=user,
     )
     flood = p.get("flood", {"flood_zone": "x", "in_sfha": "N", "community_participates": "Y"})
-    child(
+    ids["flood_document"] = c.ok(
+        c.api.post(
+            "/documents",
+            {"document_type": "flood_determination_form", "source": "Demonstration flood provider"},
+            user,
+        ),
+        "record the standard flood determination form",
+    )["document_id"]
+    ids["flood_form"] = child(
         c,
         "collateral",
         collateral,
         "flood_determination",
         {
+            "structure_id": ids["flood_structure"],
+            "sfhdf_document_id": ids["flood_document"],
             "determination_date": today(c),
             "vendor": "CoreLogic Flood Services",
             "life_of_loan_tracking": "true",
@@ -288,13 +298,22 @@ def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
             elif code == "DL-25_NOT_MET":
                 c.ok(c.api.post(f"/applications/{app}/notices/N-05/send", notice_body, OFFICER), "send N-05")
             elif code == "DL-26_NOT_MET":
+                choices = c.ok(
+                    c.api.get(f"/applications/{app}/flood-determination-completion-options", OFFICER),
+                    "read the current flood determination duties",
+                )["items"]
+                (duty,) = [item for item in choices if item["credit_request_id"] == ids["request"]]
                 c.ok(
                     c.api.post(
-                        f"/applications/{app}/conditions",
-                        {"condition": "flood_determination_completed", "note": "Reviewed the flood determination."},
+                        f"/applications/{app}/flood-determination-completions",
+                        {
+                            "deadline_id": duty["deadline_id"],
+                            "flood_determination_id": ids["flood_form"],
+                            "evidence_document_id": ids["flood_document"],
+                        },
                         OFFICER,
                     ),
-                    "record the flood review",
+                    "record the exact building's flood determination",
                 )
             elif code == "G05_BEFORE_EARLIEST_CONSUMMATION_DATE":
                 earliest = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read deadlines")[
