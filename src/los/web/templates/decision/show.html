@@ -290,14 +290,14 @@
   <form method="post" action="/applications/{{ aid }}/review/reasons-requested" class="stack">
     <label>Notice <select name="notice_event_id">{% for n in completion.notices %}<option value="{{ n.event_id }}">Notice sent {{ n.date }} to {{ ("party:" ~ n.party_id) | name }}</option>{% endfor %}</select></label>
     <label>Applicant <select name="party_id">{% for n in completion.notices %}<option value="{{ n.party_id }}">{{ ("party:" ~ n.party_id) | name }}</option>{% endfor %}</select></label>
-    <label>Request date <input type="date" name="requested_on"></label>
-    <label>Request evidence reference <input type="text" name="evidence_reference"></label>
+    <label>Date of request for reasons <input type="date" name="requested_on"></label>
+    <label>Evidence of the request for reasons <input type="text" name="evidence_reference"></label>
     <button type="submit">Record request for reasons</button>
   </form>
   <form method="post" action="/applications/{{ aid }}/review/reasons-delivered" class="stack">
-    <label>Request <select name="deadline_id">{% for d in completion.deadlines if d.rule_id == "DL-11" %}<option value="{{ d.deadline_id }}">{{ ("party:" ~ d.party_id) | name }}, due {{ d.due_at }}</option>{% endfor %}</select></label>
+    <label>Request for reasons <select name="deadline_id">{% for d in completion.deadlines if d.rule_id == "DL-11" %}<option value="{{ d.deadline_id }}">{{ ("party:" ~ d.party_id) | name }}, due {{ d.due_at }}</option>{% endfor %}</select></label>
     <label>Delivery date <input type="date" name="delivered_on"></label>
-    <label>Delivery evidence reference <input type="text" name="evidence_reference"></label>
+    <label>Evidence of the delivery <input type="text" name="evidence_reference"></label>
     <button type="submit">Record delivery of reasons</button>
   </form>
   {% endif %}
@@ -329,14 +329,14 @@
     <label>List received <select name="list_event_id">{% for item in completion.lists %}<option value="{{ item.event_id }}">Sent {{ item.date }}: {{ item.evaluators | join(", ") }}</option>{% endfor %}</select></label>
     <label>Applicant <select name="party_id">{% for n in completion.notices %}<option value="{{ n.party_id }}">{{ ("party:" ~ n.party_id) | name }}</option>{% endfor %}</select></label>
     <label>Receipt date <input type="date" name="received_on"></label>
-    <label>Receipt evidence reference <input type="text" name="evidence_reference"></label>
+    <label>Evidence of receipt <input type="text" name="evidence_reference"></label>
     <button type="submit">Record receipt of list</button>
   </form>
   <form method="post" action="/applications/{{ aid }}/review/contract-entered" class="stack">
     <label>Applicant deadline <select name="deadline_id">{% for d in completion.deadlines if d.rule_id == "DL-23" %}<option value="{{ d.deadline_id }}">{{ ("party:" ~ d.party_id) | name }}, due {{ d.due_at }}</option>{% endfor %}</select></label>
     <label>Evaluator <input type="text" name="evaluator"></label>
     <label>Written contract date <input type="date" name="entered_on"></label>
-    <label>Contract reference <input type="text" name="contract_reference"></label>
+    <label>Written contract evidence <input type="text" name="contract_reference"></label>
     <label><input type="checkbox" name="lender_standards_attested" value="yes"> Contract meets lender standards</label>
     <button type="submit">Record written contract</button>
   </form>

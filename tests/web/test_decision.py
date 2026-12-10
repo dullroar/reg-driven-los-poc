@@ -8,7 +8,7 @@ from los.db.connection import connect
 from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, determine, prepare, set_fact, set_status
 from tests.api.test_scorecard import ready_for_offer
 from tests.web.conftest import sign_in
-from tests.web.screen_text import visible_text
+from tests.web.screen_text import screen_problems, visible_text
 
 UW1, UW2, COMP, OFFICER, APPR1 = "u-uw1", "u-uw2", "u-comp", "u-officer", "u-appr1"
 PAGE = f"/applications/{APP}/decision"
@@ -244,6 +244,7 @@ def test_review_completion_screen_records_specific_reasons_request(client, db_pa
     page = client.get(PAGE)
     assert page.status_code == 200
     assert "Record request for reasons" in page.text
+    assert screen_problems(page.text) == []
     response = client.post(
         f"/applications/{APP}/review/reasons-requested",
         data={
@@ -255,3 +256,8 @@ def test_review_completion_screen_records_specific_reasons_request(client, db_pa
     )
     assert response.status_code == 303, response.text
     assert last_event(db_path, "statement_of_reasons_requested")
+    set_status(db_path, "under_review")
+    evaluation_page = client.get(PAGE)
+    assert evaluation_page.status_code == 200
+    assert "Record written contract" in evaluation_page.text
+    assert screen_problems(evaluation_page.text) == []
