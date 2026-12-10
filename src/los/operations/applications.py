@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from contextlib import nullcontext
 from typing import Any
 
 from los.db.connection import transaction
@@ -18,7 +19,7 @@ from los.deadlines.engine import deadlines_of, load_rules
 from los.errors import FactError
 from los.flood_facts import validate_flood_fact
 from los.operations.registry import BadRequest, Call, NotFound, operation
-from los.rules.engine import run_rules
+from los.rules.engine import initial_structure_facts, run_rules
 from los.services import intake
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
@@ -534,7 +535,9 @@ def add_child(call: Call) -> dict:
     by = call.user["user_id"]
     with transaction(rt.conn):
         child_id = create_row(rt, child, by=by, parents={child_definition.parents[0]: entity_id}, entity_id=new_id())
-        record_facts(rt, child, child_id, values, by=by, source=body["source"], **_provenance(body))
+        initial_shape = initial_structure_facts(rt, child_id) if child == "structure" else nullcontext()
+        with initial_shape:
+            record_facts(rt, child, child_id, values, by=by, source=body["source"], **_provenance(body))
 
         for application_id in application_of(rt, child, child_id):
             changes = run_rules(rt, application_id, by=by)

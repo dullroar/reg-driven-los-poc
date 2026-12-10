@@ -9,6 +9,8 @@ holds. A rule is pure, so the engine writes the derived facts that a result sets
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from graphlib import CycleError, TopologicalSorter
 
 import los.rules  # noqa: F401 - the import registers the rule modules in RULES
@@ -63,6 +65,21 @@ _APPRAISAL_SCOPE_INPUTS = {
 # An application that a run is working on, for each runtime: a fact that the run itself derives does
 # not start a second run inside the first.
 _RUNNING: set[tuple[int, str]] = set()
+
+# A new structure's initial facts are one intake action, not separate building identities.
+_INITIAL_STRUCTURES: set[tuple[int, str]] = set()
+
+
+@contextmanager
+def initial_structure_facts(rt: Runtime, structure_id: str) -> Iterator[None]:
+    """Defer assessment until the caller has written the new structure's complete initial facts."""
+    key = (id(rt), structure_id)
+    _INITIAL_STRUCTURES.add(key)
+    try:
+        yield
+    finally:
+        _INITIAL_STRUCTURES.discard(key)
+
 
 # A change of one determination: (rule ID, subject ID, old outcome or None, new outcome).
 Change = tuple[str, str, str | None, str]
@@ -439,6 +456,8 @@ def _reliant(rt: Runtime, key: str) -> dict[str, list[determinations.Determinati
 @implements("F-4", "030")
 def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     """Run the rules again for each application that relied on the fact. Record EV-19 for a changed value."""
+    if old is None and new.entity == "structure" and (id(rt), new.entity_id) in _INITIAL_STRUCTURES:
+        return
     key = _fact_key(new)
     applications = _reliant(rt, key)
     facet = (new.entity, new.attribute)
