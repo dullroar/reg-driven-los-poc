@@ -48,6 +48,11 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- The test-only baseline reproduced six failures. An unclaimed consumer request had no appraisal result without repayment evidence. The old rule could give the business exception on Regulation Z purpose alone. The report also marked a known evaluation type green while the separate income documentation duty was open.
+- The appraisal exemption under § 614.4260(c)(2) needs the actual claim, a supported borrower category under § 614.4240(e), and the primary repayment evidence. The scope includes sale of any real estate, not only sale of the collateral. Other appraisal exemptions keep their own tests.
+- The distinct property inquiry under § 614.4265(c) is not limited by loan purpose. The model reports applicability and missing property facts separately from the valuation type. It does not claim to verify the income analysis itself or add a new gate to credit or closing.
+- An unclaimed exemption is not a missing fact. Recording the first claim still runs the rule again for the linked application. An acceptance test first records a licensed-or-certified result and then proves that the documented claim changes it to a valuation without a separate rule run.
+
 ## Resume notes
 
 (none)

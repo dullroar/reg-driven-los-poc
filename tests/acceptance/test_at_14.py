@@ -10,8 +10,8 @@ The scenario holds the credit request `s03-cr-farm` with `transaction_value` 250
 `s03-cl-1`, which is the subject of AR-13. The second and third cases change `transaction_value` through the
 fact service and run the rules again, as the scenario README says.
 
-The fixture `seeded_rt` does not run the start-up hooks, so the rule engine is not a listener of the fact store.
-Each test therefore runs the rules for the application explicitly (`run_rules`), as each service does.
+The fixture `seeded_rt` does not run the start-up hooks. The amount tests run the rules explicitly.
+The first-claim test installs the listener and checks that recording the claim runs the rules again.
 """
 
 from decimal import Decimal
@@ -19,8 +19,8 @@ from decimal import Decimal
 import pytest
 
 from los.rules import determinations
-from los.rules.engine import run_rules
-from los.services.facts import record_facts
+from los.rules.engine import install_listener, run_rules
+from los.services.facts import create_row, record_facts
 
 pytestmark = pytest.mark.spec("AT-14")
 
@@ -70,14 +70,13 @@ def test_valuation_suffices_at_250000(seeded_rt) -> None:
 )
 def test_appraisal_above_the_thresholds(seeded_rt, value: Decimal, expected: str) -> None:
     """Above $250,000 a licensed or certified appraiser is needed; above $1,000,000 a certified one."""
-    # Issue e05-acceptance-fca-at14-business-exemption: the farm loan is agricultural and not over $1,000,000, so the
-    # business-loan exemption of 12 CFR 614.4260(c)(2) would give a valuation. AT-14 does not say so. We build the
-    # more restrictive reading: the primary repayment source depends on a rental of real estate, so no exemption.
+    # The seed records a qualifying borrower category and claims the exemption. Here the primary repayment
+    # source depends on cash rental of real estate, so the claim does not remove the appraisal requirement.
     record_facts(
         seeded_rt,
         "repayment_source",
         "s03-rs-1",
-        {"depends_on_real_estate_rental": "Y"},
+        {"depends_on_real_estate_rental": "Y", "depends_on_cash_rental_of_real_estate": "Y"},
         by=UNDERWRITER,
         source="document",
         change_reason="AT-14: the exemption of 614.4260(c)(2) must not apply",
@@ -88,3 +87,84 @@ def test_appraisal_above_the_thresholds(seeded_rt, value: Decimal, expected: str
     assert fact.value == value
 
     assert _run_ar13(seeded_rt) == expected
+
+
+def test_first_appraisal_exemption_claim_reevaluates_an_unclaimed_link(seeded_rt) -> None:
+    rt = seeded_rt
+    _set_transaction_value(rt, Decimal("600000.00"))
+    record_facts(
+        rt,
+        "credit_request",
+        CREDIT_REQUEST,
+        {"fca_business_loan_evidence": {"category": "farming_individual", "reference": "Farm loan record"}},
+        by=UNDERWRITER,
+        source="document",
+        change_reason="Record business loan evidence for AT-14.",
+    )
+    record_facts(
+        rt,
+        "repayment_source",
+        "s03-rs-1",
+        {"depends_on_real_estate_sale": "N", "depends_on_cash_rental_of_real_estate": "N"},
+        by=UNDERWRITER,
+        source="document",
+        change_reason="Record the primary operating income for AT-14.",
+    )
+    link = create_row(
+        rt,
+        "collateral_link",
+        by=UNDERWRITER,
+        parents={"credit_request_id": CREDIT_REQUEST, "collateral_id": "s03-col-farm"},
+    )
+    run_rules(rt, APPLICATION, by=UNDERWRITER)
+    before = determinations.current(rt.conn, RULE, link)
+    assert before is not None and before.outcome == "appraisal_licensed_or_certified"
+
+    install_listener(rt)
+    record_facts(
+        rt,
+        "collateral_link",
+        link,
+        {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"},
+        by=UNDERWRITER,
+        source="document",
+    )
+    after = determinations.current(rt.conn, RULE, link)
+    assert after is not None and after.outcome == "valuation"
+    assert after.determination_id != before.determination_id
+
+
+def test_first_cash_rental_evidence_can_decide_before_sale_evidence_arrives(seeded_rt) -> None:
+    rt = seeded_rt
+    _set_transaction_value(rt, Decimal("600000.00"))
+    record_facts(
+        rt,
+        "repayment_source",
+        "s03-rs-1",
+        {"rank": 2},
+        by=UNDERWRITER,
+        source="document",
+        change_reason="A different source is primary.",
+    )
+    source = create_row(rt, "repayment_source", by=UNDERWRITER, parents={"credit_request_id": CREDIT_REQUEST})
+    record_facts(
+        rt,
+        "repayment_source",
+        source,
+        {"rank": 1, "description": "Farm property rental", "depends_on_real_estate_rental": "Y"},
+        by=UNDERWRITER,
+        source="document",
+    )
+    assert _run_ar13(rt) == "indeterminate"
+
+    install_listener(rt)
+    record_facts(
+        rt,
+        "repayment_source",
+        source,
+        {"depends_on_cash_rental_of_real_estate": "Y"},
+        by=UNDERWRITER,
+        source="document",
+    )
+    assert rt.store.get("repayment_source", source, "depends_on_real_estate_sale") is None
+    assert determinations.effective_outcome(rt.conn, RULE, LINK) == "appraisal_licensed_or_certified"

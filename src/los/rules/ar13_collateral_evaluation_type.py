@@ -105,9 +105,9 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
                     hpml_applies and hpml.get("second_appraisal_required") is True,
                     income_documentation,
                     income_reason,
-                    "The business-loan exemption needs more evidence.",
+                    "The claimed appraisal exemption needs more evidence.",
                 ),
-                rationale="The claimed business-loan exemption needs more evidence.",
+                rationale="The claimed appraisal exemption needs more evidence.",
                 cites=CITES,
                 missing_facts=tuple(dict.fromkeys((*income_missing, error.reference))),
             )
