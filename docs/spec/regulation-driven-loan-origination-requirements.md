@@ -449,6 +449,18 @@ Sources: [FCA Parts 615, 621 and 628](https://www.fca.gov/laws-and-regulations/f
 | 224 | Related borrower and concentration classifications | Underwriting/reporting |
 | 225 | Accounts and exposures reporting data | Applicable reporting cycle |
 
+#### RESPA — settlement and origination (12 CFR Part 1024)
+
+| ID | Required data or process | Required by |
+|---|---|---|
+| 226 | Request-scoped federally related mortgage loan coverage and independently evidenced exemptions | §§ 1024.2, 1024.5 |
+| 227 | Written homeownership counseling list and its source and provision evidence | § 1024.20 |
+| 228 | Special information booklet and separate GFE/HUD-1 paths when applicable | §§ 1024.6–.8, .10 |
+| 229 | Affiliated-business referral and disclosure evidence | § 1024.15 |
+| 230 | Permitted and prohibited settlement-service conduct; disclosure preparation charges | §§ 1024.12, .14, .16 |
+| 231 | Escrow analysis and limits | § 1024.17(c), (d) |
+| 232 | Initial escrow account statement | § 1024.17(g) |
+
 ### G. What business functionality has fallen out of the regulations?
 
 Without having conducted traditional business requirements interviews, we have identified requirements for the following major system components.
@@ -720,7 +732,9 @@ Mark an application complete (added in revision 3). Before a user can mark an ap
 | `signing_authority_evidence` | Id | Entities: resolution, operating agreement, trust instrument | E | 055 |
 | `required_by_creditor` | Bool | With reason. Guards against requiring a spouse's signature improperly | E | 055 |
 
-#### 3.4 Credit request and purpose allocation (008–011, 024, 031, 032, 047, 048)
+#### 3.4 Credit request and purpose allocation (008–011, 024, 031, 032, 047, 048, 226–232)
+
+RESPA assessment records are scoped to one credit request and preserve source, date, actor and versions. Absence is unknown, not a negative answer. `respa_lender_basis` records the lender or funding limb and support; `respa_property_basis` records lien, qualifying residential property, units or unit interest, and prospective construction or placement and its timing; `respa_transaction_basis` records transaction-specific construction, bridge, assumption, conversion, transfer, funding and assistance facts and evidence. Each is a Record, not an unchecked conclusion. A `respa_referral` belongs to the request and records the recipient, provider, time, relationship and estimated charge evidence. A disclosure or list act retains exact request, recipient, source/version, method, time and immutable content. **[P: owner decision 2026-12-09; counsel to confirm]**
 
 | Attribute | Type | Rule or values | Cl | Req |
 |---|---|---|---|---|
@@ -1233,6 +1247,8 @@ flowchart TD
     F --> AR17[AR-17 FCRA adverse action]
     F --> AR18[AR-18 Risk-based pricing]
     AR01 --> AR19[AR-19 HVCRE]
+    AR01 --> AR20[AR-20 RESPA]
+    AR04 -. integrated disclosure route only .-> AR20
 ```
 
 #### AR-01 Primary purpose (009) **[V for the exemption text; U for the commentary factors]**
@@ -1411,6 +1427,18 @@ An HVCRE exposure gets a 150% risk weight. Reclassification of an existing HVCRE
 
 The authorized decision records EV-20 with both scoped findings and evidence. Run AR-19 again and keep the prior determination and any prior booked values. Missing, negative or out-of-scope evidence cannot support that decision. A valid change ends the HVCRE 150% basis. Assign the new weight only if the applicable post-reclassification exposure rule is supported. Do not assume a universal 100% weight or apply a preferential weight solely because a guarantee was recorded. Choices of authorized role and evidence controls are **[P: demo working choice; counsel to confirm]**. Modeling other capital treatments and uncovered exposure classes remains **[U]** (OI-11).
 
+#### AR-20 RESPA coverage (226) **[V in part]**
+
+Determine independently for each credit request whether its transaction is a federally related mortgage loan and is covered, exempt, or indeterminate. For an ordinary secured loan, establish the first or subordinate lien and the residential real property in a State as defined by Regulation X. Establish an eligible one-to-four-family structure or manufactured home, or documented construction or placement with the loan proceeds. An individual condominium or cooperative unit may qualify. A qualifying funded installment sale, land contract or contract for deed has a separate basis. Missing collateral evidence is not proof there is no lien.
+
+Record the supported federal connection separately. One basis is enough: federal regulation or insurance of the lender, federal making or assistance, specified intended secondary-market sale, a qualifying creditor above the annual residential real-estate loan volume threshold, a dealer or qualifying broker origination, or a qualifying reverse mortgage. The volume threshold is strictly more than $1 million. A broker's assignment and a reverse mortgage under the last two limbs must also have the specified qualifying funding party. The qualifying funded-contract route requires a source in the listed lender or funding categories. An unknown alternative alone does not establish that all bases fail. See the [definition in §1024.2](https://www.consumerfinance.gov/rules-policy/regulations/1024/2/).
+
+A conclusive exception may decide without irrelevant facts. Do not use acreage as an exclusion. Use current AR-01 primary-purpose evidence for §1024.5(b)(2), not AR-03's separate non-natural-person exemption. An entity applicant alone proves no business purpose. [§1024.5](https://www.consumerfinance.gov/rules-policy/regulations/1024/5/) and [§1026.3(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1026/3/).
+
+Assess each exception on its own evidence: bridge/swing financing; temporary construction with the permanent-financing, first-user title-transfer, and applicable two-year nonbuilder conditions; vacant property with the construction or placement, proceeds and settlement-relative timing exceptions; assumption with approval rights and actual required approval; conversion consistent with original terms and no new note; and bona fide secondary transfers, without treating table funding or first dealer assignment as automatically secondary. Unknown decisive facts produce `indeterminate`, not an inferred exemption. §§1024.5(b)(3)–(7). The short construction example in the reference is not an exemption if it finances transfer of title to the first user. The 10-acre and 30-acre examples have the same result given the same other facts; §1024.5(b)(1) is reserved.
+
+The §1024.5(d) integrated-disclosure or fully evidenced §1026.3(h) assistance route removes §§1024.6, .7, .8, .10 and .33(a), not the entire RESPA regime. Track the disclosure route separately from overall coverage. Do not infer §1026.3(h) from zero interest alone. GFE/HUD applicability outside those routes and the lender's exact assistance disclosure election require independent evidence **[U]**. The relationship between the lender GFE alternative in §1024.15 and an integrated Loan Estimate is not established. A Loan Estimate is not automatically an affiliated-business disclosure or a substitute for its delivery **[U]**.
+
 ### 6. Workflow
 
 #### 6.1 Application states
@@ -1556,6 +1584,16 @@ A legal holiday that falls on a weekend is observed on the nearest weekday. The 
 | DL-32 | Annual register submission | Reporting year ends | March 1; next succeeding Monday if March 1 is Saturday or Sunday | M | § 1003.5(a)(1)(i), (iii) **[V]** | 081 |
 | DL-33 | Territory notice or concurrence | AR-12 outcome | Before the extension of credit | M | § 614.4070 **[V]** | 090 |
 | DL-34 | Lending limit check | Before any act that "makes a loan" | Before commitment | M | § 614.4353 **[V]** | 045 |
+| DL-35 | Written counseling list | Application or sufficient information for the request | Within 3 business days under §1024.2; HELOC election separately evidenced | M | §1024.20(a)–(c) | 227 |
+| DL-36 | X special information booklet, when applicable | Written purchase application received or prepared | Deliver or mail within 3 business days under §1024.2; apply the source's purchase, denial and HELOC conditions | M | §1024.6 | 228 |
+| DL-37 | X good faith estimate, when applicable | Application | Within 3 business days under §1024.2; applicability and alternatives independently assessed **[U]** | M | §1024.7 | 228 |
+| DL-38 | X HUD-1 settlement statement, when applicable | Settlement | At or before settlement; independently assess covered parties and exemptions **[U]** | M | §§1024.8, .10 | 228 |
+| DL-39 | Affiliated-business disclosure | Each supported referral; lender-required-use timing separately assessed | At or before referral, with statutory application/GFE alternatives only where proven **[U]** | M | §1024.15(b)(1) | 229 |
+| DL-40 | Initial escrow statement | Covered account established | At settlement or within 45 calendar days of settlement for account established as a loan condition; otherwise within 45 calendar days of establishment | M | §1024.17(g)(1) | 232 |
+
+For DL-35, an applicable early denial or withdrawal before the end of the applicable period may remove the duty; a later denial or withdrawal does not erase a missed or completed occurrence. Keep exact occurrence, request and actual event ordering. The other duties apply their own conditions; no application-wide generic close completes a sibling duty. A `BD-G` date is valid only where the institution's actual offices-open schedule is established; otherwise the legal due date needs review. E-SIGN conditions are separate for electronic delivery. **[P: owner decision 2026-12-09; counsel to confirm]**
+
+The DL-35 trigger is independent of the six Regulation Z application items used for the Loan Estimate. Record who received the application or sufficient information and when. For the lender-generated list method under §1024.20(a)(1)(ii), follow the Bureau's data instructions. Use the ten closest HUD-approved agencies, nearest first, from the applicant's current ZIP center by default. A more precise location or an applicant-selected location may be used, and the instructions address mailing addresses and missing ZIP codes. Include the prescribed available agency fields and information on where to find additional counseling. This method does not make fictional nearest-agency results or a generated document proof of provision. **[V: §1024.20(a); 80 FR 22091, 22092–93]**
 
 - **DL-R1 (O).** Each M deadline with a fixed day count gets an internal warning at a configurable lead, and an escalation on the due date. These are class O and must be labelled so; they are never reported as the legal deadline.
 - **DL-R2 (D).** `earliest_consummation_date` = the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16. Recomputed on every relevant event and shown on the closing task.
@@ -1721,6 +1759,9 @@ Each citation that the product shows links to an official public source of the t
 | `lending_limit` | AR-15; DL-34 | Farm Credit Administration |
 | `ybs` | AR-14 | Farm Credit Administration |
 | `hvcre` | AR-19 | Farm Credit Administration |
+| `respa` | AR-20; DL-35 to DL-40 when independently applicable | To verify |
+
+For `respa`, evaluate each request and each applicable duty separately. Unknown coverage or evidence remains attention. A qualifying early denial or withdrawal affects only the applicable list occurrence under its source rule; a later missed or completed duty stays visible with its due date and evidence. Do not make one request green from another request’s disclosure. **[P: owner decision 2026-12-09; counsel to confirm]**
 
 AR-01 and AR-02 have no regime, because the other rules read them. The regulator of a Farm Credit Administration regime is a reading from the part of 12 CFR chapter VI that holds the rule, or from section 1.1. **[U]**
 
@@ -1766,6 +1807,19 @@ Readings that the notice functions use (added in revision 1). **[U]** Counsel or
 - **Notice N-07.** The template follows the model clause of Subpart S Appendix A in substance only. It explains that escrow may be required for flood insurance premiums and fees, that required escrow payments are collected with loan payments and held in an escrow account, and that the duty to keep the insurance in force stays. Provide N-07 with N-06 when escrow is required under § 614.4935(a)(1) or (c)(2), or may become required under (a)(3) during the loan term. A known current (a)(2) exception that can cease does not by itself stop the notice. Use conditional language: federal law may require escrow and, if the lender notifies the borrower that escrow is required, the borrower must pay the premiums and fees with loan payments. For genuinely unknown scope, keep DL-29 open and G-05 blocked pending the facts. **[P: owner decision 2026-12-09; counsel to confirm]** **A person must compare the template with the model clause.**
 - **Notice N-08.** The proof of concept prints a summary sheet only, not the regulatory form. Its first line says: "Summary for the demonstration. This is not the regulatory form." It shows the loan amount, term, rate, APR (or "not yet recorded"), payment frequency, the fees with their tolerance buckets and total, and the dates. The layout of Forms H-24 and H-25, the cost tables, the comparisons and the other required statements of §§ 1026.37 and 1026.38 are not built.
 - **Notice N-09.** The notice reads the event `committee_decision_made` (3.11). Its text is "Denial upheld" or "Denial reversed". For an upheld denial it prints the ranked reasons.
+
+| ID | RESPA document | Required content | Source |
+|---|---|---|---|
+| N-14 | Homeownership counseling list | Written list for the applicant location from the CFPB site or CFPB/HUD data obtained no earlier than 30 days before provision; one primary-liability applicant may receive it; actual source, recipient and provision evidence | §1024.20 |
+| N-15 | Special information booklet | Applicable official unaltered booklet and lawful provision | §1024.6 |
+| N-16 | Good faith estimate | Applicable estimate and required information | §1024.7 |
+| N-17 | HUD-1 settlement statement | Applicable settlement information | §§1024.8, .10 |
+| N-18 | Affiliated-business disclosure | Separate disclosure to each referred person, relationship or financial interest and estimated charge or range | §1024.15(b)(1) |
+| N-19 | Initial escrow account statement | Monthly payment and escrow share; itemized charges and dates; cushion and trial running balance | §1024.17(g)(1) |
+
+A simulated list, booklet or disclosure is labeled fictional and is not evidence of actual legal delivery or current HUD approval. Preserve a distinct actual-authority source and content/version, recipient and provision record. Do not allow a fictional list or a summary to complete a real legal duty. **[P: owner decision 2026-12-09; counsel to confirm]**
+
+For §1024.17, aggregate analysis precedes establishment; the cushion is no greater than one-sixth of estimated annual payments, subject to a lower contractual or state limit; monthly charges follow §1024.17(c). The initial statement and calculation are specified here and deferred to `t07-escrow-estimate`. Establishment of an account is a separate predicate; this section does not itself require one. §1024.12 prohibits the specified disclosure-preparation charges. A record of a referral, relationship and compensation can support review under §1024.14; it does not detect or determine a kickback. §1024.16 concerns a seller's required title insurer and is not a universal lender title-provider ban.
 
 ### 9. Record retention (082)
 
@@ -1863,6 +1917,14 @@ Dates assume offices open Monday to Friday and no federal holiday in the window.
 | AT-45 | Booked principal of $100,000 and $200,000 in separate documented classes and $50,000 with no supported class. A new business request lacks activity. | Read the class report and attempt the new offer | Report $350,000 total with the two class amounts and $50,000 unclassified. Block the incomplete business offer by name, but not intake or authorized denial. Do not invent an industry or commodity. |
 | AT-46 | A scoped borrower and facility assessment, authority through grade 11, independent UCS evidence that differs from the nominal map, and no established LGD tier. | Record decision grades and review the evidence | Grades 9 to 14 give the stated nominal classes. Grade 11 is within the grade limit, grade 12 exceeds it, and grade 15 is not a value. Actual supported UCS remains distinct. LGD stays unknown and no numeric historical rating is translated. The scope, author and evidence remain traceable. |
 
+| AT-47 | Same consumer purchase with 10 and 30 acres; separate mixed-purpose entity applicant and stale purpose analysis | Run AR-20 | Acreage alone changes nothing; current purpose, not entity form, controls; stale material analysis is indeterminate. |
+| AT-48 | First-user title transfer financed by a 12-month construction loan; separate bridge, construction with unknown builder, and cooperative-unit cases | Run AR-20 | First-user exception is assessed even without conversion; bridge and cooperative unit use their own proof; unresolved facts do not become exemption. |
+| AT-49 | Integrated-disclosure loan and separately fully supported §1026.3(h) loan; third loan missing one assistance criterion | Assess coverage and routes | The first two retain other RESPA duties while named X provisions do not apply; the third does not obtain an assumed partial exemption. |
+| AT-50 | Monday sufficient information, correct recipient/source; Friday case; denial before vs after list deadline | Project DL-35 | Under a proven Monday–Friday open-office policy, Thursday and Wednesday due dates; early denial can excuse, later denial retains missed history; a fictional list cannot prove legal delivery. |
+| AT-51 | Two distinct referrals and persons; separate required-use and GFE-alternative evidence | Assess N-18/DL-39 | Each referral needs its own supported disclosure and timing; a Loan Estimate alone is not a substitute. |
+| AT-52 | $2,400 tax and $1,200 insurance annual disbursements, conditional escrow established at settlement | Assess §1024.17 and N-19 | Monthly estimated payments $300 before cushion; cushion no greater than $600 subject to lower limit; initial statement at settlement or within 45 calendar days; actual content and delivery need proof. |
+| AT-53 | Same collateral in two requests, one missing an actual lien or lender source; separate assumption, conversion, secondary transfer and vacant-build scenarios | Run AR-20 | Scope and timing evidence remain request-specific; unknown is review; no assumption or exemption is fabricated from a missing fact. |
+
 ### 12. Traceability
 
 | Part I IDs | Defined in | Rules | Deadlines and gates |
@@ -1893,12 +1955,15 @@ Dates assume offices open Monday to Friday and no federal holiday in the window.
 | 183–197 | 3.13 | OI-11 | G-07 |
 | 198–215 | 3.11, 3.13, 10 | | G-03, G-06, G-07, IC-1 to IC-7 |
 | 216–225 | 3.13 | AR-19, OI-11 | G-07 |
+| 226–232 | 3.4, 5, 7.2, 7.5, 8 | AR-20 | DL-35 to DL-40; N-14 to N-19 |
 
 ## Part III: Questions for counsel and compliance
 
 Reading the regulations settles most of the design. It does not settle these. Each is a question only the institution's counsel or compliance officer can answer, either because the rule turns on the institution's own facts, because the rule hands the choice to the institution, or because this draft did not check the text.
 
 Until a question is answered, the specification uses the stated working assumption, chosen to be the more restrictive reading. The **Blocks** column says what cannot be built or signed off without the answer.
+
+Regulation X remains in force in the source note. Origination and the Military Lending Act are in the planned scope **[P: owner decision 2026-12-09; counsel to confirm]**. Servicing remains outside this origination step: §1024.30(b) provides a qualified-lender exemption from §§1024.38–.41 subject to the stated exception; do not extend it to all RESPA provisions. Reverse-mortgage-only servicing disclosures and Regulation Z booklet duties are not new X deadlines in this step.
 
 ### Questions of legal interpretation
 
@@ -1959,14 +2024,14 @@ Working answers adopted for the proof of concept (revision 1). Counsel and the c
 | ID | Item | What to do |
 |---|---|---|
 | OI-09 | Everything marked **[U]** in Part II: FCRA adverse action content (15 U.S.C. 1681m), the credit-score-disclosure exception in § 1022.74, HMDA numeric code values, the annually adjusted thresholds (conforming loan limit, HPML appraisal exemption amount, NFIP coverage limits), Loan Estimate and Closing Disclosure content, E-SIGN consent, the lending limit base definition in § 614.4351, and the exact wording of the YBS age and experience tests | Compliance confirms each against the current source before the related rule is signed off |
-| OI-10 | Regimes this document set aside: OFAC screening, full SAFE Act registration and ongoing compliance, RESPA servicing and escrow rules, the Military Lending Act and SCRA, state law | Counsel confirms which apply. Recording an assigned NMLSR identifier for a supported use (114) is not registration or external registry verification. |
+| OI-10 | Regimes this document set aside: OFAC screening, full SAFE Act registration and ongoing compliance, RESPA servicing (except the specified origination-related provisions), SCRA and state law | Counsel confirms which apply. Recording an assigned NMLSR identifier for a supported use (114) is not registration or external registry verification. |
 | OI-11 | CECL (requirements 183–197) and Call Report (216–225) data dictionaries | Listed as attributes only. Needs the funding bank's and FCA's reporting specifications |
 
 Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Also: the HMDA numeric codes are not mapped to the Filing Instructions Guide (the register keeps internal codes), and the APR calculation covers regular periods only (one advance at the start, no odd first or last period). Both need work before a real filing or a construction loan.
 
 Working answer added in revision 3 (`plans/archive/role-pilot/reference/decisions.md`, D-8; adopted for the proof of concept; counsel to confirm). The questions stay open.
 
-- Answer to OI-10: the build for a pilot also leaves out OFAC screening, SAFE Act and NMLS registration, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
+- Historical answer to OI-10 (superseded in scope by owner decision D-17): the earlier pilot left out OFAC screening, SAFE Act and NMLS registration, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law. D-17 brings RESPA origination and the Military Lending Act into planned scope; it does not claim they are built.
 - Answer to OI-11: it builds no CECL data, no Call Report and no loan servicing or general ledger function.
 
 Working answer added on 2026-12-08 (owner decision, `docs/spec/issues/e05-hmda-lar-file.md`; adopted for the proof of concept; counsel to confirm). The question stays open.
