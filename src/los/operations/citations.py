@@ -32,6 +32,8 @@ CFPB_PARAGRAPHS = {
     "1022.73": {"c-1"},
     "1022.74": {"d"},
     "1022.75": {"c"},
+    "1024.2": set(),
+    "1024.5": set(),
     "1026.1": {"c"},
     "1026.2": {"a-19", "a-24"},
     "1026.3": {"a", "a-1", "a-2"},
@@ -69,10 +71,10 @@ FCA_SECTIONS = frozenset(
 _CITATION = re.compile(
     r"(?<![\w./])(?:(?P<appendix>Reg(?:ulation)?\s+B\s+Appendix\s+A|Reg(?:ulation)?\s+C\s+Appendix\s+B)|"
     r"(?P<comment>Regulation\s+Z\s+comment\s+3\(a\)-3)|(?P<prefix>12\s+CFR\s+|§{1,2}\s*)?"
-    r"(?P<section>(?:1002|1003|1022|1026|613|614|617|628)\.\d+)"
+    r"(?P<section>(?:1002|1003|1022|1024|1026|613|614|617|628)\.\d+)"
     r"(?P<paragraph>(?:\([A-Za-z0-9]+\))*)|(?P<short>\([A-Za-z0-9]+\))|(?P<abbrev>\d{3,4})(?![\w.])|"
     r"(?P<statute>(?P<title>5|15)\s+U\.?S\.?C\.?\s*§?\s*(?P<usc>1681m|1681g|6103)(?:\([a-z0-9]+\))*)|"
-    r"(?P<part>12\s+CFR\s+part\s+(?:613|617|628))|(?P<guidance>FCA YBS reporting guidance))",
+    r"(?P<part>12\s+CFR\s+part\s+(?:1024|613|617|628))|(?P<guidance>FCA YBS reporting guidance))",
     re.IGNORECASE,
 )
 _CONTINUATION = re.compile(r"^\s*(?:,|;|-|–|\bto\b|\band\b)\s*$", re.IGNORECASE)
@@ -112,7 +114,10 @@ def resolve_citation(citation: str) -> list[dict[str, Any]]:
             previous_section, previous_paragraphs = "", []
         elif match.group("part"):
             number = match.group("part").split()[-1]
-            target = f"https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/pdf/CFR-2025-title12-vol7-part{number}.pdf#page=1"
+            if number == "1024":
+                target = f"{CFPB}/1024/"
+            else:
+                target = f"https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/pdf/CFR-2025-title12-vol7-part{number}.pdf#page=1"
             previous_section, previous_paragraphs = "", []
         elif match.group("guidance"):
             target = YBS

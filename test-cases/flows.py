@@ -263,6 +263,65 @@ def build_consumer_home(
     return ids
 
 
+def record_respa_home_evidence(c: Case, ids: dict):
+    """Document the actual request and property of this fictional consumer home case."""
+    app, request = ids["app"], ids["request"]
+    document = c.ok(
+        c.api.post(
+            "/documents",
+            {"document_type": "other", "source": "Fictional home loan, title, and lender records"},
+            OFFICER,
+        ),
+        "record the fictional RESPA evidence document",
+    )["document_id"]
+    evidence = {
+        "property": {
+            "source": "Fictional title and property record",
+            "all_security_documented": True,
+            "liens": [
+                {
+                    "collateral_link_id": ids["link"],
+                    "collateral_id": ids["collateral"],
+                    "mode": "present",
+                    "structure_type": "one_to_four",
+                }
+            ],
+        },
+        "lender": {
+            "source": "Fictional Farm Credit lender charter and loan funding",
+            "limbs": [
+                {
+                    "kind": "regulated_or_insured",
+                    "source": "Fictional FCA charter and documented funding",
+                    "maker_id": "fictional-farm-credit-lender",
+                    "federal_agency": "Farm Credit Administration",
+                    "funds_this_loan": True,
+                    "regulated_by_federal_agency": True,
+                }
+            ],
+        },
+        "transaction": {
+            "source": "Fictional home purchase credit agreement",
+            "kind": "ordinary",
+            "assistance_3h": False,
+            "integrated_disclosure_applicable": True,
+        },
+    }
+    for kind, facts in evidence.items():
+        c.ok(
+            c.api.post(
+                f"/applications/{app}/credit-requests/{request}/respa-evidence",
+                {"kind": kind, "evidence": facts, "document_id": document, "as_of_date": today(c)},
+                OFFICER,
+            ),
+            f"record the request-scoped fictional RESPA {kind} evidence",
+        )
+    c.ok(c.api.post(f"/applications/{app}/determinations/run", {}, OFFICER), "assess the documented RESPA evidence")
+    rows = c.ok(c.api.get(f"/applications/{app}/determinations", OFFICER), "read the request determination")["items"]
+    matches = [row for row in rows if row["rule_id"] == "AR-20" and row["subject_id"] == request]
+    c.expect(len(matches) == 1 and matches[0]["outcome"] == "covered", "AR-20 covers this home request", matches)
+
+
 def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
     """Satisfy each blocker of gate G-05 with the act that the blocker names. Return the codes, in order."""
     seen: list[str] = []

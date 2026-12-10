@@ -27,7 +27,8 @@ def test_a_booked_loan_shows_each_part(tmp_path):
     for heading in ("Application", "Credit decision", "People", "Monitoring information"):
         assert f"<h2>{heading}</h2>" in page.text
     # Each regime starts with its mark.
-    assert len(re.findall(r'<section class="regime"[^>]*>\s*<h2><span class="mark ', page.text)) == 13
+    assert len(re.findall(r'<section class="regime"[^>]*>\s*<h2><span class="mark ', page.text)) == 14
+    assert '<section class="regime" id="respa">' in page.text
     assert re.search(r'href="/lineage/\d+"', page.text)
     assert re.search(r'href="/communications/[^"]+"', page.text)
     assert "Rowan Example" in page.text

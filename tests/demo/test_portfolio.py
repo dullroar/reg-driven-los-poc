@@ -164,6 +164,23 @@ def test_the_booked_home_demonstrates_a_fictional_originator_profile_and_figure_
     assert len(exported) == 110 and exported[94] == "2726218"
 
 
+@pytest.mark.spec("AR-20")
+def test_respa_demonstrates_covered_home_and_exempt_farm_without_legal_delivery_claim(portfolio):
+    db, apps, saved = portfolio
+    for scenario, outcome, mark in (
+        ("08-booked-home", "covered", "attention"),
+        ("09-booked-farm", "exempt", "not_applicable"),
+    ):
+        app = apps[scenario]
+        rows = of_application(db, "determinations.list", app, "u-exam")["items"]
+        (respa,) = [item for item in rows if item["rule_id"] == "AR-20"]
+        assert respa["outcome"] == outcome
+        assert respa["subject_id"] == saved[scenario]["request"]
+        regimes = of_application(db, "regimes.status", app, "u-exam")["regimes"]
+        (status,) = [item for item in regimes if item["regime_id"] == "respa"]
+        assert status["mark"] == mark
+
+
 def test_the_farm_company_has_a_young_farmer_among_two_owners(portfolio):
     db, apps, saved = portfolio
     found = of_application(db, "determinations.list", apps["09-booked-farm"])["items"]

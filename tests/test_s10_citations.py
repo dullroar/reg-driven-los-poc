@@ -15,6 +15,9 @@ from los.operations.citations import resolve_citation
     ("citation", "expected"),
     [
         ("§ 1002.9(c)(1)", "https://www.consumerfinance.gov/rules-policy/regulations/1002/9/#c-1"),
+        ("12 CFR 1024.2(b)", "https://www.consumerfinance.gov/rules-policy/regulations/1024/2/"),
+        ("12 CFR 1024.5", "https://www.consumerfinance.gov/rules-policy/regulations/1024/5/"),
+        ("12 CFR part 1024", "https://www.consumerfinance.gov/rules-policy/regulations/1024/"),
         (
             "12 CFR 614.4935(b)",
             "https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/xhtml/CFR-2025-title12-vol7.html#seqnum614.4935",

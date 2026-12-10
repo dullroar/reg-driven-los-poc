@@ -19,6 +19,7 @@ from los.facts import Fact
 from los.rules import determinations
 from los.rules.base import INDETERMINATE, RULES, Result, RuleContext, evaluate
 from los.rules.flood_escrow_projection import current_escrow_forms, escrow_join, link_escrow
+from los.rules.respa_transaction import SCOPE_INPUTS as _RESPA_TRANSACTION_INPUTS
 from los.rules.sources import DatabaseSource
 from los.runtime import Runtime, on_startup
 from los.services.facts import application_of
@@ -60,6 +61,22 @@ _FLOOD_SCOPE_INPUTS = {
 _APPRAISAL_SCOPE_INPUTS = {
     ("collateral_link", "appraisal_exemption_claimed"),
     ("repayment_source", "depends_on_cash_rental_of_real_estate"),
+}
+
+# First values on an attested linked property can also invalidate its scope.
+_RESPA_PROPERTY_INPUTS = {
+    ("collateral", "collateral_type"),
+    ("collateral", "state"),
+    ("collateral", "has_structure"),
+    ("collateral", "residential_units"),
+    ("collateral", "cooperative_unit"),
+    ("collateral", "attached_to_real_property"),
+    ("collateral_link", "lien_position"),
+}
+_RESPA_ATTESTATIONS = {
+    ("credit_request", "respa_property_basis"),
+    ("credit_request", "respa_transaction_basis"),
+    ("credit_request", "respa_lender_basis"),
 }
 
 # An application that a run is working on, for each runtime: a fact that the run itself derives does
@@ -481,10 +498,26 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
         facet in _FLOOD_SCOPE_INPUTS
         or new.entity == "structure"
         or facet in _APPRAISAL_SCOPE_INPUTS
+        or facet in _RESPA_ATTESTATIONS
         or (new.entity == "purpose_allocation" and new.attribute in {"amount", "purpose_class", "use_of_proceeds"})
     ):
         for application_id in application_of(rt, new.entity, new.entity_id):
             applications.setdefault(application_id, [])
+    if facet in _RESPA_PROPERTY_INPUTS:
+        for application_id in application_of(rt, new.entity, new.entity_id):
+            if any(
+                rt.store.get("credit_request", request, "respa_property_basis") is not None
+                for request in subjects(rt, application_id, "credit_request")
+            ):
+                # A first material property fact can invalidate an attestation
+                # even though it supplied no version to the previous result.
+                applications.setdefault(application_id, [])
+    if new.entity == "credit_request" and new.attribute in _RESPA_TRANSACTION_INPUTS:
+        recorded = rt.store.get("credit_request", new.entity_id, "respa_transaction_basis")
+        snapshot = recorded.value.get("scope_snapshot") if recorded and isinstance(recorded.value, dict) else None
+        if isinstance(snapshot, dict) and _fact_key(new) in snapshot:
+            for application_id in application_of(rt, new.entity, new.entity_id):
+                applications.setdefault(application_id, [])
     for application_id, relied in applications.items():
         guard = (id(rt), application_id)
         if guard in _RUNNING:

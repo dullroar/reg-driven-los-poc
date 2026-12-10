@@ -773,7 +773,9 @@ def _lineage(request: Request, node: dict, users: dict[str, str]) -> dict:
         facts.append(
             {
                 "record": entity_words(entity) if record == "A record" else f"{entity_words(entity)}: {record}",
-                "label": say(attribute.get("label") or words(name)),
+                "label": "Property jurisdiction"
+                if (entity, name) == ("collateral", "state")
+                else say(attribute.get("label") or words(name)),
                 "history": f"/e/{entity}/{entity_id}/{name}/history",
                 "value": shown(fact["value"], attribute, known),
                 "source": SOURCE_WORDS.get(fact["source"], words(fact["source"])),

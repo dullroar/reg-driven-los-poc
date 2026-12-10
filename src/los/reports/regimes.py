@@ -295,8 +295,34 @@ class _Application:
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, regime.citation))
                     continue
                 citation = "; ".join(current.cites) or regime.citation
-                outcome = str(determinations.effective_outcome(conn, rule_id, subject_id))
+                outcome = (
+                    current.outcome
+                    if rule_id == "AR-20"
+                    else str(determinations.effective_outcome(conn, rule_id, subject_id))
+                )
                 value = self.outcomes.get((rule_id, outcome), APPLIES_UNKNOWN)
+                if rule_id == "AR-20" and outcome == "covered":
+                    if current.details.get("disclosure_route") not in ("partial_trid", "partial_3h", "other"):
+                        problems.append(
+                            self.reason(
+                                ATTENTION,
+                                rule_id,
+                                entity,
+                                subject_id,
+                                "The RESPA disclosure route needs review.",
+                                citation,
+                            )
+                        )
+                    problems.append(
+                        self.reason(
+                            ATTENTION,
+                            rule_id,
+                            entity,
+                            subject_id,
+                            "The applicable RESPA duties need separate evidence.",
+                            citation,
+                        )
+                    )
                 if regime.regime_id == "collateral_evaluation" and rule_id == "AR-13":
                     duty = current.details.get("income_capacity_documentation_required", "not_recorded")
                     if duty is None or duty is True:

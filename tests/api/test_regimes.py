@@ -31,7 +31,8 @@ def by_regime(api, user: str = OFFICER) -> dict:
 def test_status_gives_each_regime_with_its_mark_and_reasons(api):
     run(api)
     found = by_regime(api)
-    assert len(found) == 13
+    assert len(found) == 14
+    assert "respa" in found
     assert next(iter(found)) == "reg_z_trid"
     for item in found.values():
         assert item["mark"] in MARKS
