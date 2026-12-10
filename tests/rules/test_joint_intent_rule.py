@@ -59,3 +59,26 @@ def test_joint_intent_invalid_proof_never_gets_late_exception(evidence):
 def test_joint_intent_one_applicant_and_unknown_roster():
     assert assess_joint_intent(joint_context(None, second_role="guarantor"), "A").outcome == "not_joint"
     assert assess_joint_intent(joint_context(joint_evidence(), second_role="Unknown"), "A").outcome == "indeterminate"
+    assert (
+        assess_joint_intent(joint_context(joint_evidence(), second_role="unrecognized_role"), "A").outcome
+        == "indeterminate"
+    )
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "signed_joint_application_form",
+        "initialed_joint_application_form",
+        "recorded_joint_intent_affirmation",
+        "electronic_joint_intent_affirmation",
+    ],
+)
+def test_joint_intent_specific_affirmations_have_legal_citation(method):
+    result = assess_joint_intent(joint_context(joint_evidence(method=method)), "A")
+    assert result.outcome == "joint_intent_proved" and result.cites == ("12 CFR 1002.7(d)(1)",)
+
+
+@pytest.mark.parametrize("day", ["20270105", "2027-W01-2", "2027-1-5"])
+def test_joint_intent_requires_iso_calendar_date(day):
+    assert assess_joint_intent(joint_context(joint_evidence(date=day)), "A").outcome == "indeterminate"
