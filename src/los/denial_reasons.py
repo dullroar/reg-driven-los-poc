@@ -25,7 +25,7 @@ REASONS = {
     "insufficient_information": Reason(None),
     "ineligible_borrower_part_613": Reason(None),
     "out_of_territory": Reason("9", other_text="Outside the chartered territory"),
-    "lending_limit": Reason("9", other_text="Lending limit"),
+    "lending_limit": Reason("9", other_text="The requested credit would exceed the lender's lending limit."),
     "delinquency": Reason("3", "One or more accounts have payments that are past due", "delinquency"),
     "collection_or_public_record": Reason(
         "3", "The report shows a collection account or a public record", "collection_or_public_record"

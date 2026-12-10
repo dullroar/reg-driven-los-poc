@@ -130,9 +130,11 @@ def test_denial_reason_multiple_other_never_silently_loses_a_reason():
         return_value=[SimpleNamespace(payload={"decision_id": "d", "affected_request_ids": ["cr"]})],
     ):
         cells = fig_values(rt, "a", slots, "3", fact, credit_request_id="cr")
-    text, gap = cells["72"]
-    assert (gap and not text) or (not gap and "territor" in text.lower() and "limit" in text.lower())
-    assert cells["68"][0] == "9" or cells["68"][1]
+    assert cells["68"] == ["9", ""]
+    assert cells["72"] == [
+        "Outside the chartered territory; The requested credit would exceed the lender's lending limit.",
+        "",
+    ]
 
 
 def test_denial_reason_n01_shows_exact_adopted_score_factor_words(app_rt):
@@ -207,3 +209,20 @@ def test_denial_reason_fig_lineage_records_mapping_version():
     assert {"kind": "basis", "id": "denial-reason-mapping-v1", "name": "denial_reason_mapping"} in evidence.source()[
         "fig:68"
     ]
+
+
+def test_denial_reason_missing_one_other_text_requires_review():
+    from los.denial_reasons import Reason
+
+    rt, values, fact = fixture()
+    rt.conn.execute("INSERT INTO credit_decision VALUES ('d', 'a')")
+    values[("credit_decision", "d", "adverse_reasons")] = ["out_of_territory", "lending_limit"]
+    slots = {"applicant_id": "p", "co_applicant_id": None, "co_applicant_state": "none"}
+    event = SimpleNamespace(payload={"decision_id": "d", "affected_request_ids": ["cr"]})
+    with (
+        patch("los.reports.hmda_fig_rows.events_of", return_value=[event]),
+        patch.dict("los.reports.hmda_fig_rows.REASONS", {"lending_limit": Reason("9", other_text="  ")}),
+    ):
+        cells = fig_values(rt, "a", slots, "3", fact, credit_request_id="cr")
+    assert cells["68"][0] == "" and cells["68"][1]
+    assert cells["72"][0] == "" and cells["72"][1]

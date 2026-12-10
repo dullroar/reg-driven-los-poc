@@ -210,6 +210,11 @@ def fig_values(
         )
         other_text = "; ".join(others)
         valid = bool(entries) and all(item and item.fig_code for item in codes) and len(mapped) <= 4
+        valid = valid and all(
+            isinstance(item.other_text, str) and bool(item.other_text.strip())
+            for item in codes
+            if item and item.fig_code == "9"
+        )
         valid = valid and ("9" not in mapped or bool(other_text) and len(other_text) <= 255)
         if evidence is not None:
             for target in denial_targets:
