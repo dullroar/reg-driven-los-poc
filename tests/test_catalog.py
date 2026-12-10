@@ -68,8 +68,8 @@ def test_decision_has_a_basis_and_a_narrative(catalog):
     expected = {
         ("credit_decision", "decision_basis"): ("Code", "M"),
         ("credit_decision", "credit_narrative"): ("Text", "M"),
-        # The draft before the decision. Class D keeps `facts.record` from writing it.
-        ("application", "credit_narrative"): ("Text", "D"),
+        # The analyst-authored draft is evidence; its dedicated operation controls writes.
+        ("application", "credit_narrative"): ("Text", "E"),
     }
     for (entity, name), (type_name, obligation_class) in expected.items():
         attribute = catalog.attribute(entity, name)
