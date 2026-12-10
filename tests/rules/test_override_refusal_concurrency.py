@@ -1,5 +1,6 @@
 """Override decisions are immutable and mutually exclusive across connections."""
 
+import shutil
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -7,9 +8,47 @@ from threading import Event
 
 import pytest
 
+from los.db import schema
+from los.db.connection import connect
 from los.errors import ControlError
 from los.rules.determinations import UnknownOverride, approve_override, effective_outcome, refuse_override
 from tests.rules.test_determinations import _store
+
+
+def test_override_schema_upgrade_preserves_existing_history(tmp_path, monkeypatch, catalog, clock):
+    old_schema = tmp_path / "old_schema"
+    old_schema.mkdir()
+    current_schema = schema.SCHEMA_DIR
+    for file in current_schema.glob("*.sql"):
+        if file.name != "51_override_refusal.sql":
+            shutil.copyfile(file, old_schema / file.name)
+    db = connect(":memory:")
+    monkeypatch.setattr(schema, "SCHEMA_DIR", old_schema)
+    schema.init_db(db, catalog)
+    determination = _store(db, clock, outcome="indeterminate")
+    for reviewer in ("reviewer", None):
+        db.execute(
+            "INSERT INTO determination_override (determination_id,outcome,reason,requested_by,approved_by) "
+            "VALUES (?, 'consumer', 'historic request', 'requester', ?)",
+            (determination, reviewer),
+        )
+    before_decision = tuple(
+        db.execute("SELECT * FROM determination WHERE determination_id = ?", (determination,)).fetchone()
+    )
+    before_requests = [tuple(row) for row in db.execute("SELECT * FROM determination_override ORDER BY override_id")]
+    monkeypatch.setattr(schema, "SCHEMA_DIR", current_schema)
+    schema.init_db(db, catalog)
+    assert (
+        tuple(db.execute("SELECT * FROM determination WHERE determination_id = ?", (determination,)).fetchone())
+        == before_decision
+    )
+    assert [
+        tuple(row) for row in db.execute("SELECT * FROM determination_override ORDER BY override_id")
+    ] == before_requests
+    assert db.execute("SELECT count(*) FROM determination_override_refusal").fetchone()[0] == 0
+    pending = before_requests[1][0]
+    assert refuse_override(db, pending, "reviewer", "Review complete.", clock) == determination
+    db.close()
 
 
 def test_override_refusal_preserves_determination_and_rejects_replay(conn, clock):
