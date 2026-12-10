@@ -811,6 +811,32 @@ async def child_add(request: Request, application_id: str, parent: str, parent_i
 
 def _pricing_page(request: Request, application_id: str, request_id: str, posted=None, outcome=None):
     groups = [_group(request, "pricing_terms", "v_", "Pricing terms", posted=posted)]
+    overview = _overview(request, application_id)
+    credit = next((item for item in overview["credit_requests"] if item["credit_request_id"] == request_id), None)
+    if credit is None:
+        raise HTTPException(status_code=404, detail="There is no such credit request on this application.")
+    rate = operate(
+        request, "mla_draft.mapr_assessment", path={"application_id": application_id, "credit_request_id": request_id}
+    )
+    if not rate.ok:
+        raise _fail(rate)
+    apr = (credit.get("pricing") or {}).get("apr")
+    apr_text = f"APR: {Decimal(str(apr)):.3f} %." if apr is not None else "APR: not available."
+    mapr = rate.data.get("mapr")
+    mapr_text = (
+        f"MAPR: {Decimal(str(mapr)):.3f} %."
+        if mapr is not None
+        else ("MAPR: not applicable." if rate.data.get("status") == "not_applicable" else "MAPR: needs review.")
+    )
+    if rate.data.get("consumer_review"):
+        mapr_text += " Review military lending status for each applicant."
+    if mapr is not None and rate.data.get("status") == "above":
+        mapr_text += " The limit is exceeded."
+    if mapr is not None:
+        if rate.data.get("basis") == "documented_offer":
+            mapr_text += " This is a hypothetical offer using recorded terms and staff-reviewed documents."
+        else:
+            mapr_text += " The rate uses recorded terms and staff-reviewed documents."
     return _form_page(
         request,
         title="Price the credit request",
@@ -821,7 +847,10 @@ def _pricing_page(request: Request, application_id: str, request_id: str, posted
         outcome=outcome,
         submit="Store the pricing",
         with_source=False,
-        extra={"note": "APR, APOR, rate spread and EIR are derived by rules. They show after you store the pricing."},
+        extra={
+            "note": f"{apr_text} {mapr_text} APR, APOR, rate spread and EIR are derived by rules. "
+            "They show after you store the pricing."
+        },
     )
 
 

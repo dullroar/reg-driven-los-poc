@@ -1,0 +1,4 @@
+method,operation,roles
+POST,mla_draft.mapr_evidence,loan_officer underwriter compliance
+GET,mla_draft.mapr_assessment,loan_officer customer_service_rep underwriter approver closer compliance examiner
+POST,mla_draft.terms_evidence,loan_officer underwriter compliance

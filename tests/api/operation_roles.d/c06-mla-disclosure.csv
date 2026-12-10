@@ -1,0 +1,5 @@
+method,operation,roles
+POST,mla_disclosure_draft.record,loan_officer compliance
+GET,mla_disclosure_draft.preview,loan_officer underwriter compliance examiner
+GET,mla_disclosure_draft.evidence_status,loan_officer underwriter compliance examiner
+POST,mla_disclosure_draft.tollfree,loan_officer compliance

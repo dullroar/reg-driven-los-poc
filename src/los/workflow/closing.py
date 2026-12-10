@@ -93,8 +93,8 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
         )
     if consummation_date > rt.clock.today():
         raise WorkflowError("Consummation cannot be recorded for a future date.")
-    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date))
     when = _at(rt, consummation_date)
+    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
     loan_ids: list[str] = []
     with transaction(rt.conn):
         record_event(
