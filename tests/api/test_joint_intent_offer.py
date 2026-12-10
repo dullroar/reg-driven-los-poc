@@ -37,7 +37,8 @@ def add_joint_applicant(api, db_path):
 
     sql(
         api,
-        "UPDATE determination SET superseded_at = ? WHERE rule_id IN ('AR-10', 'AR-11', 'AR-12', 'AR-15', 'AR-13', 'AR-17') AND superseded_at IS NULL",
+        "UPDATE determination SET superseded_at = ? WHERE rule_id IN "
+        "('AR-10', 'AR-11', 'AR-12', 'AR-15', 'AR-13', 'AR-17') AND superseded_at IS NULL",
         ("2027-03-01",),
     )
     determine(db_path, "AR-10", "farmer_rancher_aquatic")
