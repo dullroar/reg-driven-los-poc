@@ -1,0 +1,12 @@
+table,column,description
+eir_closing_group,,"An immutable revision of a planned same-application simultaneous closing group."
+eir_closing_group,group_id,"Identifier of this immutable revision."
+eir_closing_group,application_id,"Application containing the group requests."
+eir_closing_group,borrower_party_id,"Named borrower who signs the note."
+eir_closing_group,closing_date,"Date of the planned simultaneous closing."
+eir_closing_group,closing_evidence,"Reference to evidence of the planned group."
+eir_closing_group,policy_version_id,"Allocation policy version used for this revision."
+eir_closing_group,replaces_group_id,"Prior revision explicitly replaced by this revision."
+eir_closing_group,snapshot,"JSON snapshot of members and principal versions; shared costs and allocated shares."
+eir_closing_group,recorded_at,"Time this revision was recorded."
+eir_closing_group,recorded_by,"Authenticated user recording the revision."

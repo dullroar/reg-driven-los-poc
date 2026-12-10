@@ -24,3 +24,9 @@ The calculation still reads the amounts recorded on each request. Do not infer a
 ## Proposed change to the specification
 
 Define how to record the closing group, the costs shared by the group, and the source of the per-loan allocation. Require the per-loan shares to sum to the original cost. Require a test with two loans that close together and a third request that closes separately.
+
+## A13 implementation boundary
+
+A planned group explicitly records its borrower, same-application credit requests, planned closing evidence, applicable allocation-policy version, source costs, eligible stock members, principal fact versions and exact shares. Replacing a group creates an immutable revision with the same borrower and members. The recorded group supports pre-closing disclosure; it is not proof that the loans actually closed together.
+
+The current document entity has no application or credit-request parent, and the current EV-16 is application-wide. Neither establishes that a particular document proves co-closing of the selected requests. The service therefore refuses an actual-closing assertion. Cross-application grouping for a common borrower also remains outside this implementation; sharing an application alone never creates a group.

@@ -213,3 +213,78 @@ def test_shared_closing_group_roles_limit_writes_and_allow_reads(api, shared_clo
         user = user_with(role)
         assert api.get(path, user).status_code == 200
         assert api.get(f"{path}/{group_id}", user).status_code == 200
+
+
+@pytest.mark.operation("closing_groups.record", "closing_groups.get")
+def test_shared_closing_group_refuses_removed_member_and_keeps_eligibility(api, shared_closing_group_inputs):
+    _, _, separate, payload = shared_closing_group_inputs
+    path = f"/applications/{APP}/closing-groups"
+    result = api.post(path, payload, OFFICER)
+    assert result.status_code == 200, result.text
+    group_id = result.json()["group_id"]
+    details = api.get(f"{path}/{group_id}", OFFICER).json()
+    charge = next(item for item in details["costs"] if item["kind"] == "origination")
+    assert charge["eligibility"] == {
+        "paid_by": "applicant",
+        "paid_to_category": "creditor",
+        "one_time_loan_making_charge": True,
+    }
+    assert details["borrower_versions"]["role_fact_id"] and details["borrower_versions"]["signs_note_fact_id"]
+    altered = deepcopy(payload)
+    altered["members"][1]["credit_request_id"] = separate
+    altered["replaces_group_id"] = group_id
+    assert api.post(path, altered, OFFICER).status_code == 422
+
+
+@pytest.mark.operation("closing_groups.record")
+def test_shared_closing_group_requires_actual_boolean_attestation(api, shared_closing_group_inputs):
+    _, _, _, payload = shared_closing_group_inputs
+    payload["costs"][1]["one_time_loan_making_charge"] = 1
+    assert api.post(f"/applications/{APP}/closing-groups", payload, OFFICER).status_code == 422
+
+
+@pytest.mark.operation("closing_groups.record")
+def test_shared_closing_group_borrower_reclassification_requires_review(api, db_path, shared_closing_group_inputs):
+    from los.runtime import close_runtime
+    from los.services.closing_groups import group_cost_shares
+    from tests.api.test_decisions import runtime
+
+    first, _, _, payload = shared_closing_group_inputs
+    result = api.post(f"/applications/{APP}/closing-groups", payload, OFFICER)
+    assert result.status_code == 200, result.text
+    set_fact(db_path, "application_party", "s01-ap-1", "signs_note", False)
+    rt = runtime(db_path)
+    try:
+        assert group_cost_shares(rt, first).status == "review"
+    finally:
+        close_runtime(rt)
+
+
+@pytest.mark.operation("closing_groups.record")
+def test_shared_closing_group_concurrent_same_members_only_one_is_recorded(db_path, shared_closing_group_inputs):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date
+    from threading import Barrier
+
+    from los.errors import FactError
+    from los.runtime import close_runtime
+    from los.services.closing_groups import record_group
+    from tests.api.test_decisions import runtime
+
+    _, _, _, payload = shared_closing_group_inputs
+    ready = Barrier(2)
+
+    def attempt():
+        rt = runtime(db_path)
+        try:
+            ready.wait(timeout=10)
+            try:
+                return record_group(rt, APP, **{**payload, "closing_date": date(2027, 6, 1)}, by=OFFICER)
+            except FactError:
+                return None
+        finally:
+            close_runtime(rt)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(lambda _: attempt(), range(2)))
+    assert sum(outcome is not None for outcome in outcomes) == 1
