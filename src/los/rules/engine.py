@@ -184,6 +184,32 @@ def _describe_missing(rt: Runtime, path: str) -> str:
 
 def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, result: Result) -> None:
     ref = f"{rule_id}:{subject_id}"
+    if rule_id == "AR-01" and result.details.get("analysis_stale") is True:
+        changes = result.details.get("allocation_changes") or {}
+        labels = {"amount": "amount", "purpose_class": "purpose category", "use_of_proceeds": "use of proceeds"}
+        fields = sorted({labels.get(item.get("attribute"), "allocation fact") for item in changes.get("fields", [])})
+        if changes.get("added"):
+            fields.append("added allocation")
+        if changes.get("removed"):
+            fields.append("removed allocation")
+        if changes.get("provenance_missing"):
+            fields.append("prior allocation evidence is unavailable")
+        description = ", ".join(fields) if fields else "allocation source versions"
+        close_tasks(rt, application_id, TASK_KIND, ref, reason="A purpose review is required.")
+        prefix = "Purpose analysis needs review" if changes.get("provenance_missing") else "Purpose allocation changed"
+        open_task(
+            rt,
+            application_id,
+            "review_purpose_analysis",
+            f"{prefix} ({description}). Confirm or replace the analysis for credit request {subject_id}.",
+            spec_id="AR-01",
+            ref=ref,
+        )
+        return
+    if rule_id == "AR-01" and result.details.get("analysis_status") == "current":
+        close_tasks(
+            rt, application_id, "review_purpose_analysis", ref, reason="The purpose analysis was confirmed or replaced."
+        )
     if result.outcome == INDETERMINATE:
         if rule_id == "AR-18":
             from los.deadlines.score_closure import score_task_ended
@@ -416,7 +442,11 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     key = _fact_key(new)
     applications = _reliant(rt, key)
     facet = (new.entity, new.attribute)
-    if facet in _FLOOD_SCOPE_INPUTS or facet in _APPRAISAL_SCOPE_INPUTS:
+    if (
+        facet in _FLOOD_SCOPE_INPUTS
+        or facet in _APPRAISAL_SCOPE_INPUTS
+        or (new.entity == "purpose_allocation" and new.attribute in {"amount", "purpose_class", "use_of_proceeds"})
+    ):
         for application_id in application_of(rt, new.entity, new.entity_id):
             applications.setdefault(application_id, [])
     for application_id, relied in applications.items():

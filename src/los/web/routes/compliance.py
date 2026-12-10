@@ -341,14 +341,23 @@ async def events_page(request: Request, application_id: str, _user: UserDep):
 
 def _tasks_page(request: Request, application_id: str, status: str, *, error=None, status_code: int = 200):
     data = _data(operate(request, "tasks.list", path={"application_id": application_id}, query={"status": status}))
-    _overview, known = _application(request, application_id)
+    overview, known = _application(request, application_id)
+    requests = {item["credit_request_id"] for item in overview["credit_requests"]}
+    items = []
+    for item in data["items"]:
+        rule, _, subject = (item.get("ref") or "").partition(":")
+        purpose = item["kind"] == "review_purpose_analysis" and rule == "AR-01" and subject in requests
+        title = plain(item["title"], known)
+        if purpose:
+            title = title.replace("for request ", "for credit request ")
+        items.append({**item, "title": title, "purpose_request": subject if purpose else ""})
     return render(
         request,
         "compliance/tasks.html",
         status_code=status_code,
         error=_worded(error, known),
         application_id=application_id,
-        items=[{**item, "title": plain(item["title"], known)} for item in data["items"]],
+        items=items,
         status=status,
     )
 
@@ -356,6 +365,48 @@ def _tasks_page(request: Request, application_id: str, status: str, *, error=Non
 @router.get("/applications/{application_id}/tasks")
 async def tasks_page(request: Request, application_id: str, _user: UserDep, status: str = "open"):
     return _tasks_page(request, application_id, status)
+
+
+def _purpose_page(request: Request, application_id: str, credit_request_id: str, *, error=None, status_code=200):
+    overview, known = _application(request, application_id)
+    if credit_request_id not in {item["credit_request_id"] for item in overview["credit_requests"]}:
+        raise HTTPException(status_code=404, detail="Credit request not found for this application.")
+    facts = _data(operate(request, "facts.get", path={"entity": "credit_request", "entity_id": credit_request_id}))
+    previous = facts["facts"].get("primary_purpose_analysis") or {}
+    return render(
+        request,
+        "compliance/purpose_analysis.html",
+        application_id=application_id,
+        credit_request_id=credit_request_id,
+        previous=previous.get("value"),
+        error=_worded(error, known),
+        status_code=status_code,
+    )
+
+
+@router.get("/applications/{application_id}/credit-requests/{credit_request_id}/purpose-analysis")
+async def purpose_analysis_page(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    return _purpose_page(request, application_id, credit_request_id)
+
+
+@router.post("/applications/{application_id}/credit-requests/{credit_request_id}/purpose-analysis")
+async def purpose_analysis_record(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    # Validate the URL association before writing through the shared operation.
+    overview, _known = _application(request, application_id)
+    if credit_request_id not in {item["credit_request_id"] for item in overview["credit_requests"]}:
+        raise HTTPException(status_code=404, detail="Credit request not found for this application.")
+    posted = _posted(await request.form())
+    body = (
+        {"confirm_previous": True}
+        if posted.get("action") == "confirm"
+        else {"conclusion": posted.get("conclusion", ""), "reasons": posted.get("reasons", "")}
+    )
+    outcome = operate(request, "purpose_analysis.record", path={"credit_request_id": credit_request_id}, body=body)
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}/tasks", flash="The purpose analysis was recorded.")
+    return _purpose_page(
+        request, application_id, credit_request_id, error=error_context(outcome), status_code=outcome.status
+    )
 
 
 @router.post("/applications/{application_id}/tasks/{task_id}/close")

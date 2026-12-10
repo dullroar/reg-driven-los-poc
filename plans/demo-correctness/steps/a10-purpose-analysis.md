@@ -1,6 +1,6 @@
 ---
 id: a10-purpose-analysis
-status: pending
+status: done
 depends_on: [a09-evaluation-type]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar01.py tests/acceptance tests/api -k purpose && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T02:39:13Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Ask for a new purpose analysis when the purpose allocation changes
@@ -49,6 +49,10 @@ evidence: ""
 ## Record
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+- The test-only baseline reproduced five failures. A stale analysis could pass when one use remained, the rule could ignore allocation membership or an optional use first recorded later, and the generic fact API accepted a caller-supplied analyst ID.
+- A named analyst uses the dedicated purpose analysis act. The server records the exact allocation membership and fact version IDs in the new analysis. When the allocation is unchanged, affirming the current analysis does not add a duplicate version. No timestamp trick or caller-provided hash substitutes for the actual snapshot.
+- Stale analysis is an underwriting task with the changed item named. The task closes on actual current evidence. A local rule override or manual task closure does not make the old analysis current.
 
 ## Resume notes
 

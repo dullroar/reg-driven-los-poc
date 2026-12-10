@@ -233,6 +233,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `parameters.propose` | POST | `/api/v1/parameters/{name}/changes` | administrator | `new_value`: Text, `effective_from`: Date, `source`: Text | Propose a new value of a parameter (a second administrator must approve it) |
 | `parties.add_relationship` | POST | `/api/v1/parties/{party_id}/relationships` | loan_officer, customer_service_rep | `to_party_id`: Id, `values`: Object, `source`: Code? | Record a relationship from one party to another party |
 | `parties.search` | GET | `/api/v1/parties` | any user |  | Find parties by a part of the legal name |
+| `purpose_analysis.record` | POST | `/api/v1/credit-requests/{credit_request_id}/purpose-analysis` | loan_officer, underwriter | `confirm_previous`: Bool?, `conclusion`: Text?, `reasons`: Text? | Record or confirm the primary-purpose analysis |
 | `regimes.dashboard` | GET | `/api/v1/regimes/dashboard` | any user |  | Show the compliance marks of each application |
 | `regimes.status` | GET | `/api/v1/applications/{application_id}/regimes` | any user |  | Show the compliance mark of each regime of an application, with the reasons |
 | `reports.board` | GET | `/api/v1/reports/board` | any user |  | Report to the board: overrides, exceptions, controls |

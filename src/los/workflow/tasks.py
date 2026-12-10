@@ -107,6 +107,9 @@ def close_task(rt: Runtime, task_id: int, *, by: str) -> None:
     if not by:
         raise FactError("Say who closed the task (by).")
     with transaction(rt.conn):
+        row = rt.conn.execute("SELECT kind, status FROM task WHERE task_id = ?", (task_id,)).fetchone()
+        if row is not None and row["kind"] == "review_purpose_analysis" and row["status"] == "open":
+            raise FactError("Confirm or replace the purpose analysis to close this task.", spec_ids=("AR-01",))
         rt.conn.execute(
             "UPDATE task SET status = 'done', closed_at = ?, closed_by = ? WHERE task_id = ? AND status = 'open'",
             (rt.clock.now().isoformat(), by, task_id),
@@ -155,4 +158,9 @@ def tasks_of(rt: Runtime, application_id: str, status: str | None = "open") -> l
         sql += " AND status = ?"
         args.append(status)
     found = [_task_of(row) for row in rt.conn.execute(sql + " ORDER BY task_id", args).fetchall()]
-    return [replace(task, fact_paths=_fact_paths(rt, task)) if task.kind == RESOLVE_KIND else task for task in found]
+    return [
+        replace(task, fact_paths=_fact_paths(rt, task))
+        if task.kind in {RESOLVE_KIND, "review_purpose_analysis"}
+        else task
+        for task in found
+    ]

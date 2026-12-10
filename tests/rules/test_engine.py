@@ -182,12 +182,19 @@ def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(
     run_rules(app_rt, APP)
     assert len([t for t in tasks_of(app_rt, APP) if t.ref == f"AR-01:{CR}"]) == 1
 
+    versions = {}
+    for allocation_id in ("PA1", "PA2"):
+        current = app_rt.store.current("purpose_allocation", allocation_id)
+        versions[allocation_id] = {
+            field: str(current[field].fact_id) if field in current else None
+            for field in ("amount", "purpose_class", "use_of_proceeds")
+        }
     _set(
         app_rt,
         "credit_request",
         CR,
         "primary_purpose_analysis",
-        {"conclusion": "agricultural", "reasons": "r", "analyst_user_id": "u1"},
+        {"conclusion": "agricultural", "reasons": "r", "analyst_user_id": "u1", "allocation_versions": versions},
     )
     assert _outcome(app_rt, "AR-01") == "agricultural"
     assert all(t.ref != f"AR-01:{CR}" for t in tasks_of(app_rt, APP))

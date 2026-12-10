@@ -1,0 +1,2 @@
+method,operation,roles
+POST,purpose_analysis.record,loan_officer underwriter
