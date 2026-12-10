@@ -1,2 +1,2 @@
-id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,fca_lending_authority
-s07-cr-operating,s07-app,400000.00,closed_end,operating_line,12,at_maturity,producer
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,fca_lending_authority,business_activity_class,classification_basis
+s07-cr-operating,s07-app,400000.00,closed_end,operating_line,12,at_maturity,producer,farm_operation,"{""business_activity_class"":{""code"":""farm_operation"",""source"":""s07-denied-review fictional documented farm operation"",""effective_date"":""2027-03-02""}}"

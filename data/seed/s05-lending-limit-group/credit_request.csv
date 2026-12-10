@@ -1,2 +1,2 @@
-id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency
-s05-cr-line,s05-app,3000000.00,closed_end,operating_line,12,at_maturity
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,business_activity_class,classification_basis
+s05-cr-line,s05-app,3000000.00,closed_end,operating_line,12,at_maturity,farm_operation,"{""business_activity_class"":{""code"":""farm_operation"",""source"":""s05-lending-limit-group fictional documented farm operation"",""effective_date"":""2027-02-23""}}"
