@@ -329,6 +329,11 @@ One request for a credit facility inside an application.
 | `interest_only_months` | Interest-only months | Int | - | Legal requirement | 047 | The number of months that only interest is due. |
 | `ltv_within_supervisory_limit` | LTV within the supervisory limit | Tri | - | Legal requirement | 144 | The loan-to-value ratio is within the limit of 12 CFR Part 628 Appendix A. |
 | `maturity_date` | Maturity date | Date | - | Legal requirement | 024 | The date that the credit matures. |
+| `mla_consumer_checks` | MLA consumer checks | Record | - | Election | 241 | Per consumer source and status check evidence. |
+| `mla_disclosure_evidence` | MLA disclosure evidence | Record | - | Election | 244 | Written and oral delivery evidence. |
+| `mla_mapr_evidence` | MLA rate evidence | Record | - | Election | 242 | Cash flow and charge evidence. |
+| `mla_terms_evidence` | MLA terms evidence | Record | - | Election | 243 | Loan term restrictions and exceptions. |
+| `mla_transaction_evidence` | MLA transaction evidence | Record | - | Election | 240 | Purpose and secured transaction evidence. |
 | `negative_amortization` | Negative amortization | Bool | - | Legal requirement | 047 | The balance can grow because the payment is below the interest. |
 | `note_amount` | Note amount | Money | - | Legal requirement | 011 | The amount of the note. Record the date and the approver. |
 | `outstanding_principal_balance` | Outstanding principal balance | Money | - | Legal requirement | AR-16 | The current measured principal balance used for flood coverage. It is not total borrower exposure. |
