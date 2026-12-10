@@ -96,6 +96,16 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
             outcome = VALUATION
 
     hpml = ctx.outcome("AR-05", credit_request_id).details
+    if (
+        hpml.get("principal_dwelling_collateral_id") == collateral_id
+        and "appraisal_required" in hpml
+        and (hpml["appraisal_required"] is None or str(hpml["appraisal_required"]).lower() == "unknown")
+    ):
+        return Result(
+            INDETERMINATE,
+            rationale="The HPML first appraisal requirement is not decided for this collateral.",
+            missing_facts=(f"determination:AR-05:{credit_request_id}:appraisal_required",),
+        )
     hpml_applies = (
         hpml.get("appraisal_required") is True and hpml.get("principal_dwelling_collateral_id") == collateral_id
     )

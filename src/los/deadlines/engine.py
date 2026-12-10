@@ -193,6 +193,13 @@ def _condition_holds(rt: Runtime, application_id: str, condition: str) -> bool:
     if not outcomes:
         return True  # no determination yet: the more restrictive reading (DT-1); see the issue file
     for outcome, determination in outcomes:
+        if rule_id == "AR-05" and key in {"appraisal_required", "escrow_required"} and expected.lower() == "true":
+            # A classification override is not evidence that the actual statutory duty ended.
+            actual = determination.details
+            if determination.outcome == "hpml" and key in actual:
+                value = actual[key]
+                if value is True or value is None or str(value).lower() == "unknown":
+                    return True
         if outcome == "indeterminate":
             return True
         value = outcome if not key else determination.details.get(key)  # type: ignore[union-attr]

@@ -96,12 +96,50 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         )
 
     # A subordinate-lien HPML needs no escrow account: 12 CFR 1026.35(b)(1) covers first liens only.
-    escrow_exemption = _escrow_exemption(ctx, credit_request_id, collateral_id) if first_lien else ""
-    escrow_required = first_lien and not escrow_exemption
-
-    appraisal_exemption = _appraisal_exemption(ctx, credit_request_id, collateral_id, rate_set_date)
-    appraisal_required = not appraisal_exemption
-    second_appraisal_required = appraisal_required and _second_appraisal_required(ctx, credit_request_id, collateral_id)
+    missing: list[str] = []
+    escrow_exemption = ""
+    appraisal_exemption = ""
+    try:
+        escrow_exemption = _escrow_exemption(ctx, credit_request_id, collateral_id) if first_lien else ""
+        escrow_required = first_lien and not escrow_exemption
+    except MissingFact as error:
+        missing.append(error.reference)
+        escrow_required = None
+    try:
+        appraisal_exemption = _appraisal_exemption(ctx, credit_request_id, collateral_id, rate_set_date)
+        appraisal_required = not appraisal_exemption
+    except MissingFact as error:
+        missing.append(error.reference)
+        appraisal_required = None
+    second_appraisal_required = None
+    second_appraisal_status = "pending"
+    second_appraisal_reason = "The first appraisal requirement is not established."
+    if appraisal_required is False:
+        second_appraisal_required = False
+        second_appraisal_status = "not_required"
+        second_appraisal_reason = "The loan is exempt from the HPML appraisal requirement."
+    else:
+        try:
+            purchase = _is_dwelling_purchase(ctx, credit_request_id)
+            if not purchase:
+                second_appraisal_required = False
+                second_appraisal_status = "not_required"
+                second_appraisal_reason = "The credit request is not a dwelling purchase."
+            elif appraisal_required is True:
+                second_appraisal_required, second_appraisal_reason = _resale_appraisal(ctx, collateral_id)
+                second_appraisal_status = "required" if second_appraisal_required else "not_required"
+        except MissingFact as error:
+            missing.append(error.reference)
+            if error.reference.startswith("purpose_allocation:") or error.reference.endswith(
+                ":child:purpose_allocation"
+            ):
+                second_appraisal_reason = "The credit purpose is not established."
+            elif error.reference.startswith("parameter:"):
+                second_appraisal_reason = "A resale appraisal threshold is not available."
+            else:
+                second_appraisal_reason = "The seller acquisition or consumer contract facts are not established."
+        except InvalidResaleChronology:
+            second_appraisal_reason = "The seller acquisition date is after the consumer agreement date."
 
     return Result(
         HPML,
@@ -113,6 +151,8 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
             appraisal_required=appraisal_required,
             appraisal_exemption=appraisal_exemption,
             second_appraisal_required=second_appraisal_required,
+            second_appraisal_status=second_appraisal_status,
+            second_appraisal_reason=second_appraisal_reason,
             principal_dwelling_collateral_id=collateral_id,
         ),
         rationale=(
@@ -120,9 +160,10 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
             "so the loan is a higher-priced mortgage loan. "
             f"Escrow: {_requirement_text(escrow_required, escrow_exemption)}; "
             f"appraisal: {_requirement_text(appraisal_required, appraisal_exemption)}; "
-            f"second appraisal: {'required' if second_appraisal_required else 'not required'}."
+            f"second appraisal: {second_appraisal_status.replace('_', ' ')}."
         ),
         cites=CITES,
+        missing_facts=tuple(dict.fromkeys(missing)),
     )
 
 
@@ -230,33 +271,45 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
 
 
 def _is_dwelling_purchase(ctx: RuleContext, credit_request_id: str) -> bool:
-    for allocation_id in ctx.children("credit_request", credit_request_id, "purpose_allocation"):
+    allocation_ids = ctx.children("credit_request", credit_request_id, "purpose_allocation")
+    if not allocation_ids:
+        raise MissingFact("credit_request", credit_request_id, "child:purpose_allocation")
+    for allocation_id in allocation_ids:
         if ctx.fact("purpose_allocation", allocation_id, "use_of_proceeds") == "purchase_dwelling":
             return True
     return False
 
 
-def _second_appraisal_required(ctx: RuleContext, credit_request_id: str, collateral_id: str) -> bool:
-    """Apply the resale test of 12 CFR 1026.35(c)(4)(i). Absent seller facts on a purchase stop the rule."""
-    if not _is_dwelling_purchase(ctx, credit_request_id):
-        return False
+class InvalidResaleChronology(Exception):
+    """The seller acquisition date cannot follow the consumer's agreement date."""
+
+
+def _resale_appraisal(ctx: RuleContext, collateral_id: str) -> tuple[bool, str]:
+    """Apply the resale test of 12 CFR 1026.35(c)(4)(i) and state what decided it."""
     acquired_on = ctx.fact("collateral", collateral_id, "seller_acquisition_date")
-    acquisition_price = ctx.fact("collateral", collateral_id, "seller_acquisition_price")
     contract_on = ctx.fact("collateral", collateral_id, "contract_date")
-    contract_price = ctx.fact("collateral", collateral_id, "contract_price")
     days_held = (contract_on - acquired_on).days
+    if days_held < 0:
+        raise InvalidResaleChronology
     if days_held <= ctx.param("hpml_second_appraisal_days_1"):
         increase_pct = ctx.param("hpml_second_appraisal_pct_1")
     elif days_held <= ctx.param("hpml_second_appraisal_days_2"):
         increase_pct = ctx.param("hpml_second_appraisal_pct_2")
     else:
-        return False
+        return False, "The seller acquired the dwelling outside the resale window."
+    acquisition_price = ctx.fact("collateral", collateral_id, "seller_acquisition_price")
+    contract_price = ctx.fact("collateral", collateral_id, "contract_price")
     # The parameters are percents. The regulation requires an increase of more than the percent.
     factor = Decimal(1) + Decimal(increase_pct) / Decimal(100)
-    return contract_price > acquisition_price * factor
+    required = contract_price > acquisition_price * factor
+    if required:
+        return True, "The recorded price increase exceeds the threshold for this resale period."
+    return False, "The recorded price increase does not exceed the threshold for this resale period."
 
 
-def _requirement_text(required: bool, exemption: str) -> str:
+def _requirement_text(required: bool | None, exemption: str) -> str:
+    if required is None:
+        return "pending"
     if required:
         return "required"
     return f"not required ({exemption})" if exemption else "not required"
@@ -270,11 +323,13 @@ def _details(
     *,
     rate_spread: str = "",
     threshold: str = "",
-    escrow_required: bool = False,
+    escrow_required: bool | None = False,
     escrow_exemption: str = "",
-    appraisal_required: bool = False,
+    appraisal_required: bool | None = False,
     appraisal_exemption: str = "",
-    second_appraisal_required: bool = False,
+    second_appraisal_required: bool | None = False,
+    second_appraisal_status: str = "not_required",
+    second_appraisal_reason: str = "",
     principal_dwelling_collateral_id: str = "",
 ) -> dict[str, Any]:
     """Give every outcome the same keys, because gates, screens and reports read them."""
@@ -286,5 +341,7 @@ def _details(
         "appraisal_required": appraisal_required,
         "appraisal_exemption": appraisal_exemption,
         "second_appraisal_required": second_appraisal_required,
+        "second_appraisal_status": second_appraisal_status,
+        "second_appraisal_reason": second_appraisal_reason,
         "principal_dwelling_collateral_id": principal_dwelling_collateral_id,
     }
