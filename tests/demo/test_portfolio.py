@@ -150,6 +150,15 @@ def test_the_booked_home_loan_has_its_disclosures_and_its_register_row(portfolio
         assert part in text
 
 
+def test_the_booked_home_demonstrates_a_fictional_originator_profile_and_figure_position(portfolio):
+    db, _, saved = portfolio
+    profiles = call(db, "originators.profiles", path={"user_id": "u-officer"})["items"]
+    assert any(row["nmlsr_identifier"] == "2726218" and row["recorded_by"] == "u-comp" for row in profiles)
+    register = call(db, "hmda.quarter", path={"quarter": "2027Q1"})
+    (row,) = [item for item in register["rows"] if item["credit_request_id"] == saved["08-booked-home"]["request"]]
+    assert row["fig_values"]["95"] == ["2726218", ""]
+
+
 def test_the_farm_company_has_a_young_farmer_among_two_owners(portfolio):
     db, apps, saved = portfolio
     found = of_application(db, "determinations.list", apps["09-booked-farm"])["items"]
