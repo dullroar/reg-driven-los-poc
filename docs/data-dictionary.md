@@ -1098,6 +1098,28 @@ SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
 | `method` | TEXT | `NOT NULL CHECK (method <> '')` | How the party gave the consent. |
 | `recorded_by` | TEXT | `NOT NULL CHECK (recorded_by <> '')` | The user who recorded the consent. |
 
+### Table `eir_closing_group`
+
+An immutable revision of a planned same-application simultaneous closing group.
+
+SQL file: `src/los/db/schema/52_eir_closing_group.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `group_id` | TEXT | `PRIMARY KEY CHECK (group_id <> '')` | Identifier of this immutable revision. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | Application containing the group requests. |
+| `borrower_party_id` | TEXT | `NOT NULL REFERENCES party(id)` | Named borrower who signs the note. |
+| `closing_date` | TEXT | `NOT NULL` | Date of the planned simultaneous closing. |
+| `closing_evidence` | TEXT | `NOT NULL CHECK (closing_evidence <> '')` | Reference to evidence of the planned group. |
+| `policy_version_id` | INTEGER | `NOT NULL REFERENCES parameter(parameter_version_id)` | Allocation policy version used for this revision. |
+| `replaces_group_id` | TEXT | `UNIQUE REFERENCES eir_closing_group(group_id)` | Prior revision explicitly replaced by this revision. |
+| `snapshot` | TEXT | `NOT NULL` | JSON snapshot of members and principal versions; shared costs and allocated shares. |
+| `recorded_at` | TEXT | `NOT NULL` | Time this revision was recorded. |
+| `recorded_by` | TEXT | `NOT NULL` | Authenticated user recording the revision. |
+
+- Trigger `eir_closing_group_no_delete` (delete): closing group evidence is immutable
+- Trigger `eir_closing_group_no_update` (update): closing group evidence is immutable
+
 ### Table `event`
 
 Each thing that happened in the workflow of an application.

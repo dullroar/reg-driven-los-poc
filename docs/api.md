@@ -171,6 +171,9 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `closing.consummate` | POST | `/api/v1/applications/{application_id}/consummate` | closer | `consummation_date`: Date | Consummate the loans of an application |
 | `closing.get` | GET | `/api/v1/applications/{application_id}/closing` | any user |  | The blockers of gate G-05 and the approved terms beside the executed terms |
 | `closing.record_executed_terms` | POST | `/api/v1/credit-requests/{credit_request_id}/executed-terms` | closer | `terms`: Object | Record the terms of the executed documents |
+| `closing_groups.get` | GET | `/api/v1/applications/{application_id}/closing-groups/{group_id}` | loan_officer, customer_service_rep, compliance, examiner |  | Read one planned closing group revision |
+| `closing_groups.list` | GET | `/api/v1/applications/{application_id}/closing-groups` | loan_officer, customer_service_rep, compliance, examiner |  | List planned closing group revisions |
+| `closing_groups.record` | POST | `/api/v1/applications/{application_id}/closing-groups` | loan_officer, compliance | `borrower_party_id`: Id, `closing_date`: Date, `closing_evidence`: Text, `members`: List, `costs`: List, `replaces_group_id`: Id?, `status`: Text?, `actual_document_id`: Id? | Record a planned closing group and its allocated costs |
 | `compliance_file.get` | GET | `/api/v1/applications/{application_id}/compliance-file` | any user |  | Show the compliance file of an application: each regime with its proof |
 | `credit_reports.list` | GET | `/api/v1/parties/{party_id}/credit-reports` | any user |  | List the credit reports of a party |
 | `credit_reports.pull` | POST | `/api/v1/parties/{party_id}/credit-reports/pull` | loan_officer, customer_service_rep | `permissible_purpose`: Code, `application_id`: Id | Get a credit report from the simulated credit bureau |

@@ -74,6 +74,16 @@ def test_shared_rate_on_screen_requires_a_current_group(client):
     # The note yields 106500 and the proceeds are 99750 after the first 250 share.
     assert "6.767" in visible_text(before.text)
     assert "Includes the share of costs for the planned closing" in visible_text(before.text)
+    notices = client.get(f"{APP}/notices")
+    assert notices.status_code == 200 and screen_problems(notices.text) == []
+    assert notices.text.count(f'action="{APP}/notices/N-04/send"') == 1  # Only the priced request is ready.
+    preview = client.get(f"{APP}/notices/N-04/preview", params={"credit_request_id": first})
+    assert preview.status_code == 200 and "Effective interest rate: 6.767 percent." in preview.text
+    sent = client.post(
+        f"{APP}/notices/N-04/send",
+        data={"method": "us_mail", "recipient_party_id": "s01-party-1", "credit_request_id": first},
+    )
+    assert sent.status_code == 303, sent.text
 
     _post(
         client,
@@ -84,3 +94,7 @@ def test_shared_rate_on_screen_requires_a_current_group(client):
     assert after.status_code == 200 and screen_problems(after.text) == []
     assert "Review shared closing costs before using the effective interest rate" in visible_text(after.text)
     assert "6.767" not in visible_text(after.text)
+    stale_notices = client.get(f"{APP}/notices")
+    assert stale_notices.status_code == 200 and screen_problems(stale_notices.text) == []
+    assert "Review the information before sending" in visible_text(stale_notices.text)
+    assert f'action="{APP}/notices/N-04/send"' not in stale_notices.text
