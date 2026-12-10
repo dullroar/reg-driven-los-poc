@@ -107,7 +107,10 @@ def _ranked_reasons(rt: Runtime, raw: Any) -> list[dict[str, Any]]:
         if not isinstance(code, str) or not rt.catalog.has_code("DenialReason", code):
             raise FactError(f"'{code}' is not a code of the code set DenialReason.", spec_ids=("N-R1",))
         entries.append((int(rank), position, code))
+    from los.denial_reasons import REASONS
+
     labels = {value.code: value.label for value in rt.catalog.codes("DenialReason")}
+    labels.update({code: entry.notice_text for code, entry in REASONS.items() if entry.notice_text})
     return [{"rank": rank, "code": code, "label": labels[code]} for rank, _position, code in sorted(entries)]
 
 

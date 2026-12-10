@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from los.denial_reasons import REASONS, VERSION
 from los.reports.hmda_register_evidence import Evidence
 from los.workflow.events import events_of
 
@@ -192,27 +193,31 @@ def fig_values(
             put(number)
     elif action in {"3", "7"}:
         reasons = read("credit_decision", decision_id, "adverse_reasons", *denial_targets) if decision_id else None
-        mapping = {
-            "credit_history": "3",
-            "collateral_value": "4",
-            "delinquency": "3",
-            "collection_or_public_record": "3",
-            "recent_delinquency": "3",
-            "short_history": "3",
-        }
-        mapped = (
-            list(dict.fromkeys(mapping[reason] for reason in reasons))
-            if (
-                isinstance(reasons, list)
-                and reasons
-                and all(isinstance(reason, str) and reason in mapping for reason in reasons)
-            )
-            else []
+        entries = []
+        if isinstance(reasons, list):
+            for position, reason in enumerate(reasons, 1):
+                code = reason.get("code") if isinstance(reason, dict) else reason
+                rank = reason.get("rank", position) if isinstance(reason, dict) else position
+                if not isinstance(code, str) or type(rank) is not int or rank < 1:
+                    entries = []
+                    break
+                entries.append((rank, position, code))
+        entries.sort()
+        codes = [REASONS.get(code) for _, _, code in entries]
+        mapped = list(dict.fromkeys(item.fig_code for item in codes if item and item.fig_code))
+        others = list(
+            dict.fromkeys(item.other_text for item in codes if item and item.fig_code == "9" and item.other_text)
         )
-        if mapped and len(mapped) <= 4:
+        other_text = "; ".join(others)
+        valid = bool(entries) and all(item and item.fig_code for item in codes) and len(mapped) <= 4
+        valid = valid and ("9" not in mapped or bool(other_text) and len(other_text) <= 255)
+        if evidence is not None:
+            for target in denial_targets:
+                evidence.add(target, "basis", VERSION, name="denial_reason_mapping")
+        if valid:
             for number in range(68, 72):
                 put(number, mapped[number - 68] if number - 68 < len(mapped) else "")
-            put(72)
+            put(72, other_text if "9" in mapped else "")
         else:
             for number in range(68, 73):
                 put(number, reason="The decision's FIG denial reasons are not established.")

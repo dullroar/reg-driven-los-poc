@@ -142,3 +142,68 @@ def test_denial_reason_n01_shows_exact_adopted_score_factor_words(app_rt):
     text = render("N-01", notice_of_action_data(app_rt, APP, DECISION)).text
     assert "The balances on revolving accounts are high in relation to the limits" in text
     assert "There are many recent requests for the credit report" not in text
+
+
+def test_denial_reason_mapping_covers_all_catalog_codes_and_factor_linkages(rt):
+    import csv
+
+    from los.denial_reasons import REASONS, VERSION
+
+    catalog_codes = {entry.code for entry in rt.catalog.codes("DenialReason")}
+    assert set(REASONS) == catalog_codes and VERSION == "denial-reason-mapping-v1"
+    with (rt.reference_dir / "scorecard_reasons.csv").open(encoding="utf-8", newline="") as source:
+        for row in csv.DictReader(source):
+            reason = REASONS[row["denial_reason"]]
+            assert reason.factor_code == row["factor_code"] and reason.fig_code == "3" and reason.notice_text
+
+
+def test_denial_reason_ranked_decision_record_controls_fig_order():
+    rt, values, fact = fixture()
+    rt.conn.execute("INSERT INTO credit_decision VALUES ('d', 'a')")
+    values[("credit_decision", "d", "adverse_reasons")] = [
+        {"rank": 3, "code": "out_of_territory"},
+        {"rank": 2, "code": "recent_inquiries"},
+        {"rank": 1, "code": "collateral_value"},
+        {"rank": 4, "code": "high_revolving_use"},
+    ]
+    slots = {"applicant_id": "p", "co_applicant_id": None, "co_applicant_state": "none"}
+    with patch(
+        "los.reports.hmda_fig_rows.events_of",
+        return_value=[SimpleNamespace(payload={"decision_id": "d", "affected_request_ids": ["cr"]})],
+    ):
+        cells = fig_values(rt, "a", slots, "3", fact, credit_request_id="cr")
+    assert [cells[str(n)][0] for n in range(68, 72)] == ["4", "3", "9", ""]
+    assert cells["72"] == ["Outside the chartered territory", ""]
+
+
+def test_denial_reason_wrong_request_decision_is_not_used():
+    rt, values, fact = fixture()
+    rt.conn.execute("INSERT INTO credit_decision VALUES ('d', 'a')")
+    values[("credit_decision", "d", "adverse_reasons")] = ["high_revolving_use"]
+    slots = {"applicant_id": "p", "co_applicant_id": None, "co_applicant_state": "none"}
+    with patch(
+        "los.reports.hmda_fig_rows.events_of",
+        return_value=[SimpleNamespace(payload={"decision_id": "d", "affected_request_ids": ["other-request"]})],
+    ):
+        cells = fig_values(rt, "a", slots, "3", fact, credit_request_id="cr")
+    assert cells["68"][0] == "" and cells["68"][1]
+
+
+def test_denial_reason_fig_lineage_records_mapping_version():
+    from los.reports.hmda_register_evidence import Evidence
+
+    rt, values, fact = fixture()
+    rt.conn.execute("INSERT INTO credit_decision VALUES ('d', 'a')")
+    values[("credit_decision", "d", "adverse_reasons")] = ["high_revolving_use"]
+    evidence = Evidence()
+    evidence.fact = lambda rt, entity, identifier, attribute, *fields: fact(rt, entity, identifier, attribute)
+    slots = {"applicant_id": "p", "co_applicant_id": None, "co_applicant_state": "none"}
+    with patch(
+        "los.reports.hmda_fig_rows.events_of",
+        return_value=[SimpleNamespace(event_id=42, payload={"decision_id": "d", "affected_request_ids": ["cr"]})],
+    ):
+        cells = fig_values(rt, "a", slots, "3", fact, credit_request_id="cr", evidence=evidence)
+    assert cells["68"] == ["3", ""]
+    assert {"kind": "basis", "id": "denial-reason-mapping-v1", "name": "denial_reason_mapping"} in evidence.source()[
+        "fig:68"
+    ]
