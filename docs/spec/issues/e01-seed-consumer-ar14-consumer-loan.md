@@ -10,7 +10,7 @@ Rule AR-14 gives the YBS flags (young, beginning and small farmer or rancher) of
 
 ## The problem
 
-The specification does not say what AR-14 gives for a consumer loan to a person who does not farm. The rule runs for each credit request. A consumer applicant has no `year_began_farming`. The code gives `indeterminate` and opens a task to resolve the missing fact.
+The original specification did not say what AR-14 gives for a consumer loan to a person who does not farm. The rule looked for `year_began_farming` even in a documented non-farm scenario and opened a task when that fact was missing.
 
 ## What this step did
 
@@ -18,10 +18,10 @@ The consumer scenarios (s01, s10, s06, s09) set no `year_began_farming`. A fake 
 
 ## Proposed change
 
-State that AR-14 does not apply (outcome `not_applicable`) when AR-01 is `consumer`, because YBS reporting covers agricultural credit only. Add the outcome to the rule and then remove the AR-14 lines from the `expected.csv` files of the consumer scenarios.
+Decide the rule from documented YBS reporting scope, independent of the Regulation Z purpose classification. Distinguish a documented non-farm rural-home exclusion from an incomplete assessment or a separately eligible farmer loan.
 
 ## Resolution
 
-Revision 2 stated the target in the AR-14 section: `not_applicable` when AR-01 is `consumer`.
+Revision 2 and `b05-ar14-consumer` of plan `role-pilot` made a consumer purpose sufficient to exclude the loan. Revision 4 and `a11-ybs-delegation` replace that shortcut. The documented non-farm rural-home case remains `not_applicable`. A separately eligible farmer's consumer-purpose loan is evaluated when there is supported lending authority and filing classification. Missing borrower, authority, loan/record class or applicable-year evidence leaves an unresolved scope, not a verified negative or a verified YBS result.
 
-Applied in code by step `b05-ar14-consumer` of plan `role-pilot`. AR-14 gives `not_applicable` when AR-01 is `consumer`, and `indeterminate` when AR-01 is `indeterminate`. The `expected.csv` files of the four consumer scenarios record `not_applicable`. The AR-14 section of the specification still says that the proof of concept does not build this. A specification revision step must remove that text. The effect on booking is in `b05-ar14-consumer.md`.
+Section 613.3000 permits financing a bona fide farmer's other credit needs. The FCA's YBS Q&A separately considers primary obligors and lending authority, loan and record types, and applicable annual reporting instructions. The recorded demo evidence illustrates those distinctions. It is not a verified catalog of reporting-year exclusions or a basis to file. [12 CFR 613.3000](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-613/subpart-A/section-613.3000) and [FCA YBS Q&A, especially questions 1, 7, 9 and 11](https://www.fca.gov/bank-oversight/guidance-faqs/young-beginning-and-small-farmers-and-ranchers).
