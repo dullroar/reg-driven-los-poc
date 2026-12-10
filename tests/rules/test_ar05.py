@@ -19,6 +19,7 @@ DETAIL_KEYS = {
     "appraisal_exemption",
     "second_appraisal_required",
     "second_appraisal_status",
+    "second_appraisal_reason",
     "principal_dwelling_collateral_id",
 }
 
@@ -381,7 +382,11 @@ def test_hpml_status_is_known_while_second_appraisal_facts_are_missing():
 
 
 def test_hpml_status_survives_unknown_bridge_term_without_guessing_duties():
-    ctx = context(credit_request={"bridge_loan": True}, drop=(("credit_request", "CR1", "term_months"),))
+    ctx = context(
+        purposes=("purchase_dwelling",),
+        credit_request={"bridge_loan": True},
+        drop=(("credit_request", "CR1", "term_months"),),
+    )
     result = run(ctx)
     assert result.outcome == "hpml"
     assert result.details["escrow_required"] is None
@@ -389,6 +394,16 @@ def test_hpml_status_survives_unknown_bridge_term_without_guessing_duties():
     assert result.details["second_appraisal_required"] is None
     assert result.details["second_appraisal_status"] == "pending"
     assert "credit_request:CR1:term_months" in result.missing_facts
+    assert "first appraisal requirement" in result.details["second_appraisal_reason"]
+
+
+def test_hpml_refinance_needs_no_second_appraisal_with_unknown_bridge_term():
+    ctx = context(credit_request={"bridge_loan": True}, drop=(("credit_request", "CR1", "term_months"),))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is None and result.details["appraisal_required"] is None
+    assert result.details["second_appraisal_status"] == "not_required"
+    assert result.details["second_appraisal_required"] is False
 
 
 def test_hpml_second_appraisal_status_resolves_with_facts():
@@ -414,6 +429,7 @@ def test_hpml_invalid_seller_chronology_stays_pending():
     assert result.outcome == "hpml"
     assert result.details["second_appraisal_status"] == "pending"
     assert result.details["second_appraisal_required"] is None
+    assert "after the consumer agreement" in result.details["second_appraisal_reason"]
 
 
 # Missing facts.

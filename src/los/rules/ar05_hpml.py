@@ -113,17 +113,31 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         appraisal_required = None
     second_appraisal_required = None
     second_appraisal_status = "pending"
+    second_appraisal_reason = "The first appraisal requirement is not established."
     if appraisal_required is False:
         second_appraisal_required = False
         second_appraisal_status = "not_required"
-    elif appraisal_required is True:
+        second_appraisal_reason = "The loan is exempt from the HPML appraisal requirement."
+    else:
         try:
-            second_appraisal_required = _second_appraisal_required(ctx, credit_request_id, collateral_id)
-            second_appraisal_status = "required" if second_appraisal_required else "not_required"
+            purchase = _is_dwelling_purchase(ctx, credit_request_id)
+            if not purchase:
+                second_appraisal_required = False
+                second_appraisal_status = "not_required"
+                second_appraisal_reason = "The credit request is not a dwelling purchase."
+            elif appraisal_required is True:
+                second_appraisal_required = _second_appraisal_required(ctx, credit_request_id, collateral_id)
+                second_appraisal_status = "required" if second_appraisal_required else "not_required"
+                second_appraisal_reason = "The recorded resale dates and prices decide the second appraisal."
         except MissingFact as error:
             missing.append(error.reference)
+            second_appraisal_reason = (
+                "The credit purpose is not established."
+                if error.reference.startswith("purpose_allocation:")
+                else "The seller acquisition or consumer contract facts are not established."
+            )
         except InvalidResaleChronology:
-            pass
+            second_appraisal_reason = "The seller acquisition date is after the consumer agreement date."
 
     return Result(
         HPML,
@@ -136,6 +150,7 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
             appraisal_exemption=appraisal_exemption,
             second_appraisal_required=second_appraisal_required,
             second_appraisal_status=second_appraisal_status,
+            second_appraisal_reason=second_appraisal_reason,
             principal_dwelling_collateral_id=collateral_id,
         ),
         rationale=(
@@ -308,6 +323,7 @@ def _details(
     appraisal_exemption: str = "",
     second_appraisal_required: bool | None = False,
     second_appraisal_status: str = "not_required",
+    second_appraisal_reason: str = "",
     principal_dwelling_collateral_id: str = "",
 ) -> dict[str, Any]:
     """Give every outcome the same keys, because gates, screens and reports read them."""
@@ -320,5 +336,6 @@ def _details(
         "appraisal_exemption": appraisal_exemption,
         "second_appraisal_required": second_appraisal_required,
         "second_appraisal_status": second_appraisal_status,
+        "second_appraisal_reason": second_appraisal_reason,
         "principal_dwelling_collateral_id": principal_dwelling_collateral_id,
     }
