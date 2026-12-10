@@ -14,7 +14,7 @@ from los.cli import main
 from los.commands import demo_data, serve
 from los.operations import call_operation, open_session
 
-PORTFOLIO_APPLICATIONS = 18
+PORTFOLIO_APPLICATIONS = 19
 
 # Run `los demo` in a new process. In the place of the server, print a value that the screens sign.
 SERVE_IN_A_NEW_PROCESS = """

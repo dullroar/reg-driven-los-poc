@@ -297,7 +297,7 @@ class _Application:
                 citation = "; ".join(current.cites) or regime.citation
                 outcome = (
                     current.outcome
-                    if rule_id == "AR-20"
+                    if rule_id in {"AR-20", "AR-21"}
                     else str(determinations.effective_outcome(conn, rule_id, subject_id))
                 )
                 value = self.outcomes.get((rule_id, outcome), APPLIES_UNKNOWN)
@@ -320,6 +320,17 @@ class _Application:
                             entity,
                             subject_id,
                             "The applicable RESPA duties need separate evidence.",
+                            citation,
+                        )
+                    )
+                if regime.regime_id == "mla" and rule_id == "AR-21" and current.outcome == "covered":
+                    problems.append(
+                        self.reason(
+                            ATTENTION,
+                            rule_id,
+                            entity,
+                            subject_id,
+                            "The applicable Military Lending Act origination duties need separate evidence.",
                             citation,
                         )
                     )

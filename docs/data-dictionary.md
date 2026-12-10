@@ -1676,6 +1676,7 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `government_guarantee` | Government guarantee | - | - |
 | `stock_in_institution` | Stock in the institution | - | - |
 | `other` | Other | - | - |
+| `motor_vehicle` | Motor vehicle | - | - |
 
 ### Code set `DenialReason`
 
@@ -1772,6 +1773,7 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `stock_purchase` | Stock purchase | - | - |
 | `closing_costs` | Closing costs | - | - |
 | `other` | Other | - | - |
+| `purchase_motor_vehicle` | Purchase motor vehicle | - | - |
 
 ### Code set `VerificationStatus`
 

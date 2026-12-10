@@ -24,6 +24,7 @@ FACTORS_FILE = "credit_bureau_factors.csv"
 SOURCE = "third_party"
 INDIVIDUAL = "individual"
 register_event_type("credit_report_received", "A credit report was received.")
+register_event_type("mla_fictional_bureau_indicator", "A fictional bureau returned a simulated MLA indicator.")
 # The score range of decision D-3. The parameters `credit_bureau_score_min` and `..._max` hold the same values.
 SCORE_MIN = 300
 SCORE_MAX = 850
@@ -111,12 +112,39 @@ def _subject(rt: Runtime, party_id: str, application_id: str) -> str:
 
 
 @implements("020", "171", "172")
-def pull_report(rt: Runtime, party_id: str, *, application_id: str, permissible_purpose: str, by: str) -> PulledReport:
+def pull_report(
+    rt: Runtime,
+    party_id: str,
+    *,
+    application_id: str,
+    permissible_purpose: str,
+    by: str,
+    credit_request_id: str | None = None,
+) -> PulledReport:
     """Record one `credit_report` and one `credit_score` for a party of an application.
 
     The facts `used_in_decision` and `used_in_pricing` are `Unknown`: no decision or pricing used the report yet.
     """
     tax_id = _subject(rt, party_id, application_id)
+    if credit_request_id is not None:
+        request = rt.conn.execute(
+            "SELECT application_id FROM credit_request WHERE id=?", (credit_request_id,)
+        ).fetchone()
+        if request is None or request[0] != application_id or permissible_purpose != "credit_transaction":
+            raise FactError(
+                "A simulated indicator requires the originating credit request and credit transaction purpose."
+            )
+        links = rt.conn.execute(
+            "SELECT id FROM application_party WHERE application_id=? AND party_id=?", (application_id, party_id)
+        ).fetchall()
+        if not any(
+            (role := rt.store.get("application_party", link[0], "role"))
+            and role.value in ("applicant", "co_applicant", "borrower", "co_borrower")
+            and (liability := rt.store.get("application_party", link[0], "liability"))
+            and liability.value == "primary"
+            for link in links
+        ):
+            raise FactError("The fictional indicator requires a primary applicant on this application.")
     low = _parameter(rt, "credit_bureau_score_min")
     high = _parameter(rt, "credit_bureau_score_max")
     result = score_tax_id(tax_id, rt.reference_dir, low=low, high=high)
@@ -153,6 +181,23 @@ def pull_report(rt: Runtime, party_id: str, *, application_id: str, permissible_
             occurred_at=report["pulled_at"],
             payload={"party_id": party_id, "credit_report_id": report_id, "source": SOURCE},
         )
+        if credit_request_id is not None:
+            # Fixed invented output for the demo; it is not derived from or a claim about a real person.
+            record_event(
+                rt,
+                application_id,
+                "mla_fictional_bureau_indicator",
+                by=by,
+                occurred_at=report["pulled_at"],
+                payload={
+                    "credit_request_id": credit_request_id,
+                    "party_id": party_id,
+                    "credit_report_id": report_id,
+                    "method": "fictional_bureau",
+                    "result": "covered",
+                    "source": "fictional_bureau",
+                },
+            )
         for found in application_of(rt, "party", party_id):
             run_rules(rt, found, by=by)
     return PulledReport(report_id, score_id, result.score)
