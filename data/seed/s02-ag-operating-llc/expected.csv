@@ -2,3 +2,4 @@ rule_id,subject_id,outcome
 AR-01,s02-cr-operating,agricultural
 AR-03,s02-cr-operating,exempt_business_or_agricultural_purpose
 AR-09,s02-cr-operating,required
+AR-14,s02-cr-operating,indeterminate

@@ -295,7 +295,19 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
                 # Joint intent at closing is assessed from current facts below, not an offer exception.
                 continue
             outcome = determinations.effective_outcome(rt.conn, row["rule_id"], subject)
-            if determinations.is_blocking(outcome):
+            current = determinations.current(rt.conn, "AR-14", subject) if row["rule_id"] == "AR-14" else None
+            actual_ybs_unknown = (
+                row["rule_id"] == "AR-14"
+                and current is not None
+                and (
+                    current.details.get("scope_status") == "unresolved"
+                    or (
+                        current.outcome == "indeterminate"
+                        and current.details.get("scope_status") not in ("included", "excluded")
+                    )
+                )
+            )
+            if determinations.is_blocking(outcome) or actual_ybs_unknown:
                 blockers.append(
                     Blocker(
                         "G05_INDETERMINATE_DETERMINATION",
@@ -719,11 +731,25 @@ def booking_gate(rt: Runtime, application_id: str, *, loan_id: str, **context: A
     for attribute, code, label in BOOKED_FACTS:
         if not _present(fact_value(rt, "loan", loan_id, attribute)):
             blockers.append(Blocker(code, f"The {label} of the loan '{loan_id}' is not set.", "G-07"))
-    # AR-14 `not_applicable` (a consumer loan) has no flags. An absent or `indeterminate` result still needs them.
-    ybs_applies = determinations.effective_outcome(rt.conn, "AR-14", found[0]) != "not_applicable"
-    missing = [name for name in YBS_FLAGS if ybs_applies and fact_value(rt, "loan", loan_id, name) is None]
-    if missing:
-        blockers.append(Blocker("G07_YBS_FLAGS_MISSING", f"The YBS flags are not set: {', '.join(missing)}.", "G-07"))
+    # Scope and flags must be supported by the actual determination, not an override or stale loan flags.
+    ybs = determinations.current(rt.conn, "AR-14", found[0])
+    scope = ybs.details.get("scope_status") if ybs else None
+    if ybs is None or scope not in ("included", "excluded") or ybs.outcome == "indeterminate":
+        blockers.append(Blocker("G07_YBS_FLAGS_MISSING", "The YBS classification is not established.", "G-07"))
+    elif scope == "excluded":
+        if ybs.outcome != "not_applicable":
+            blockers.append(Blocker("G07_YBS_FLAGS_MISSING", "The YBS classification is inconsistent.", "G-07"))
+    else:
+        flags = {name: ybs.details.get(name.removeprefix("ybs_")) for name in YBS_FLAGS}
+        missing = [
+            name
+            for name, value in flags.items()
+            if type(value) is not bool or fact_value(rt, "loan", loan_id, name) is not value
+        ]
+        if ybs.outcome not in ("ybs", "not_ybs") or missing:
+            blockers.append(
+                Blocker("G07_YBS_FLAGS_MISSING", "The YBS flags do not match the supported classification.", "G-07")
+            )
     if rt.conn.execute("SELECT 1 FROM origination_snapshot WHERE loan_id = ?", (loan_id,)).fetchone() is not None:
         blockers.append(
             Blocker("G07_SNAPSHOT_EXISTS", f"The origination snapshot of '{loan_id}' is written already.", "G-07")

@@ -66,7 +66,10 @@ def lifecycle(rt: Runtime, application_id: str) -> Lifecycle:
     epoch = None
     reversals: list[tuple[Event, Event]] = []
     relevant = [
-        event for kind in ("EV-10", "EV-12", "committee_decision_made") for event in events_of(rt, application_id, kind)
+        event
+        for kind in ("EV-10", "EV-12", "committee_decision_made")
+        for event in events_of(rt, application_id, kind)
+        if not (event.event_type == "EV-10" and event.recorded_at > rt.clock.now())
     ]
     for event in sorted(relevant, key=lambda item: (item.occurred_at, item.event_id)):
         if event.event_type == "EV-10" and event.payload.get("decision") == "deny" and terminal != "withdrawn":

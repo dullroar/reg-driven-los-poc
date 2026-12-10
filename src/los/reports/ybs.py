@@ -23,7 +23,7 @@ FLAGS = ("young", "beginning", "small")
 def _ar14_items(content: dict[str, Any]) -> list[dict[str, Any]]:
     """The AR-14 determinations of the credit request of the loan. A snapshot can hold those of other requests."""
     found = content.get("determinations", [])
-    items = found.values() if isinstance(found, dict) else found
+    items = found.values() if isinstance(found, dict) else found if isinstance(found, list) else []
     own = content.get("credit_request_id")
     return [
         item
@@ -33,16 +33,32 @@ def _ar14_items(content: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def snapshot_not_applicable(content: dict[str, Any]) -> bool:
-    """True when the effective outcome of AR-14 in the snapshot is `not_applicable`."""
-    return any(item.get("effective_outcome") == "not_applicable" for item in _ar14_items(content))
+    """Exclude a decided out-of-scope snapshot, without allowing an unresolved scope to be overridden."""
+    return any(
+        item.get("effective_outcome") == "not_applicable"
+        and isinstance(item.get("details", {}), dict)
+        and item.get("details", {}).get("scope_status") not in ("unresolved", "included")
+        and ("scope_status" not in item.get("details", {}) or item.get("outcome") == "not_applicable")
+        for item in _ar14_items(content)
+    )
 
 
 def snapshot_flags(content: dict[str, Any]) -> dict[str, bool] | None:
     """The three YBS flags of a snapshot (the AR-14 determination in it), or `None` when it has none."""
     for item in _ar14_items(content):
         details = item.get("details", {})
-        if all(flag in details for flag in FLAGS):
-            return {flag: details[flag] is True for flag in FLAGS}
+        if not isinstance(details, dict):
+            continue
+        if "scope_status" in details and (
+            details["scope_status"] != "included" or item.get("outcome") not in ("ybs", "not_ybs")
+        ):
+            continue
+        if item.get("effective_outcome") not in (None, "ybs", "not_ybs"):
+            continue
+        if details.get("scope_status") in ("unresolved", "excluded"):
+            continue
+        if all(type(details.get(flag)) is bool for flag in FLAGS):
+            return {flag: details[flag] for flag in FLAGS}
     return None
 
 

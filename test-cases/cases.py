@@ -52,12 +52,31 @@ def case(case_id: str, title: str):
     return register
 
 
+def record_ybs_scope(c: Case, request: str, authority: str, loan_type: str, treatment: str, document: str):
+    basis = {
+        "filing_year": 2027,
+        "lending_title": "title_i",
+        "loan_type": loan_type,
+        "record_type": "loan",
+        "filing_treatment": treatment,
+        "supporting_document": document,
+    }
+    record(
+        c,
+        "credit_request",
+        request,
+        {"fca_lending_authority": authority, "ybs_reporting_basis": json.dumps(basis)},
+        source="document",
+    )
+
+
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
 def hp01(c: Case):
     p = d.LINDQVIST
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p, include_repayment_source=False)
     app, request = ids["app"], ids["request"]
+    record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "HP-01 rural home record")
     evaluation = determinations(c, app).get("AR-13", {})
     c.expect(
         evaluation.get("outcome") == "appraisal_licensed_or_certified",
@@ -212,7 +231,6 @@ def hp01(c: Case):
         ),
         "record the receipt of the Closing Disclosure",
     )
-    ids["override"] = {"AR-14": "not_ybs"}
     seen = clear_closing_gate(c, app, ids, notice)
     c.note(f"G-05 blockers cleared, in order: {seen}")
     loan = fund_and_book(c, app, ids, p)
@@ -236,6 +254,9 @@ def hp02(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, p)
     app, request = ids["app"], ids["request"]
+    record_ybs_scope(c, request, "producer", "production_intermediate_term", "included", "HP-02 producer loan record")
+    for owner in ids["owners"]:
+        record(c, "party", owner, {"produces_agricultural_products": "Y"}, source="applicant_stated")
     found = outcomes(c, app)
     c.note(f"Determinations: {found}")
     c.expect(found.get("AR-01") == "agricultural", "AR-01 says agricultural purpose", found.get("AR-01"))
@@ -597,6 +618,7 @@ def ec03(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, {**d.BRANDT, "expected_closing_date": "2027-06-14"})
     app = ids["app"]
+    record_ybs_scope(c, ids["request"], "producer", "production_intermediate_term", "included", "EC-03 producer loan")
     first = determinations(c, app).get("AR-14", {})
     c.expect(first.get("outcome") == "ybs", "closing 2027-06-14 (age 35): YBS", first.get("outcome"))
     record(c, "credit_request", ids["request"], {"expected_closing_date": "2027-06-15"}, reason="Closing moved one day")
@@ -1609,6 +1631,7 @@ def rc04(c: Case):
     p = d.SORENSEN
     ids = build_consumer_home(c, p, before_pricing=pricing_with_report)
     app, request = ids["app"], ids["request"]
+    record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "RC-04 rural home record")
     c.expect(ids["score"] == "765", "the tax ID gives the score 765 (P-14)", ids["score"])
     report = last_report(c, ids["primary"])
     c.expect(report["cra_name"].startswith("Dewey, Scorem & Howe"), "the report is of the fictional bureau", report)
@@ -1709,7 +1732,6 @@ def rc04(c: Case):
     blocks, detail = dl30_blocks()
     c.expect(not blocks, "the closing gate does not block for DL-30 after the disclosure", detail)
     send_and_receive(c, app, "N-08-CD", notice)
-    ids["override"] = {"AR-14": "not_ybs"}
     c.note(f"G-05 blockers cleared: {clear_closing_gate(c, app, ids, notice)}")
     fund_and_book(c, app, ids, p)
 

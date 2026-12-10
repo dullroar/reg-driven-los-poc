@@ -1,0 +1,2 @@
+application_id,event_type,occurred_at,recorded_at,recorded_by,payload
+s07-app,EV-10,2027-04-01T10:00:00-05:00,2027-04-01T10:00:00-05:00,u-appr1,"{""decision_id"":""s07-dec-1"",""decision"":""deny"",""state"":""denied"",""risk_rating"":5,""exposure"":""400000.00"",""authority_basis"":""DEL-AP1"",""exceptions"":false,""approved_request_ids"":[],""affected_request_ids"":[""s07-cr-operating""],""primary_applicant_ids"":[""s07-p-farmer""]}"

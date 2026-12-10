@@ -1,2 +1,2 @@
-id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,transaction_value,fca_business_loan_evidence
-s03-cr-farm,s03-app,250000.00,closed_end,term_real_estate,240,semiannual,250000.00,"{""category"":""farming_individual"",""reference"":""s03 documented farm operation""}"
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,transaction_value,fca_business_loan_evidence,fca_lending_authority,ybs_reporting_basis
+s03-cr-farm,s03-app,250000.00,closed_end,term_real_estate,240,semiannual,250000.00,"{""category"":""farming_individual"",""reference"":""s03 documented farm operation""}",producer,"{""filing_year"":2027,""lending_title"":""title_i"",""loan_type"":""real_estate_mortgage"",""record_type"":""loan"",""filing_treatment"":""included"",""supporting_document"":""s03-farm-real-estate documented producer loan scope""}"

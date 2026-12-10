@@ -1,2 +1,2 @@
-id,application_id,decision,decided_at
-s07-dec-1,s07-app,deny,2027-04-01T10:00:00-05:00
+id,application_id,decision,decided_at,decided_by,authority_basis,risk_rating
+s07-dec-1,s07-app,deny,2027-04-01T10:00:00-05:00,"[""u-appr1""]",DEL-AP1,5

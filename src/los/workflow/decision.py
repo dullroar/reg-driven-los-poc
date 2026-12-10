@@ -23,12 +23,14 @@ import csv
 import importlib
 import json
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.controls import ENTER_FACTS_VS_APPROVE, ORDER_VALUATION_VS_DECIDE, check_duty_pair, who_entered
 from los.db.connection import transaction
 from los.db.loader import reference_loader
@@ -567,33 +569,56 @@ def decisions_without_delegation(rt: Runtime) -> list[str]:
         delegation = (
             rt.conn.execute("SELECT * FROM delegation WHERE delegation_id = ?", (basis,)).fetchone() if basis else None
         )
-        event = next(
-            (
+        try:
+            matching = [
                 e
                 for e in events_of(rt, row["application_id"], DECISION_EVENT)
-                if e.payload.get("decision_id") == decision_id
-            ),
-            None,
-        )
-        if delegation is None or event is None or not deciders:
-            problems.append(decision_id)
-            continue
-        user = deciders[0]
-        decision_day = event.occurred_at.date().isoformat()
-        roles = json.loads(
-            (rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (user,)).fetchone() or {"roles": "[]"})[
-                "roles"
+                if isinstance(e.payload, dict) and e.payload.get("decision_id") == decision_id
             ]
-        )
-        within = (
-            delegation["role"] in roles
-            and delegation["user_id"] in ("", user)
-            and (not delegation["effective_from"] or delegation["effective_from"] <= decision_day)
-            and (not delegation["effective_to"] or decision_day <= delegation["effective_to"])
-            and Decimal(delegation["max_exposure"]) >= Decimal(event.payload["exposure"])
-            and delegation["weakest_risk_rating"] >= int(event.payload["risk_rating"])
-            and (delegation["can_approve_exceptions"] == 1 or not event.payload.get("exceptions"))
-        )
+            if delegation is None or len(matching) != 1 or not isinstance(deciders, list) or len(deciders) != 1:
+                raise ValueError("missing or ambiguous evidence")
+            event = matching[0]
+            user = deciders[0]
+            payload = event.payload
+            decided_at = _fact_value(rt, "credit_decision", decision_id, "decided_at")
+            decision = _fact_value(rt, "credit_decision", decision_id, "decision")
+            rating = _fact_value(rt, "credit_decision", decision_id, "risk_rating")
+            amount = Decimal(str(payload["exposure"]))
+            event_rating = payload["risk_rating"]
+            exception_flag = payload["exceptions"]
+            exceptions = _fact_value(rt, "credit_decision", decision_id, "exceptions")
+            if (
+                not isinstance(user, str)
+                or not user
+                or event.recorded_by != user
+                or not isinstance(decided_at, datetime)
+                or decided_at != event.occurred_at
+                or payload.get("authority_basis") != basis
+                or payload.get("decision") != decision
+                or type(event_rating) is not int
+                or str(event_rating) != str(rating)
+                or not 1 <= event_rating <= 14
+                or type(exception_flag) is not bool
+                or (exceptions is not None and not isinstance(exceptions, list))
+                or exception_flag != bool(exceptions)
+                or not amount.is_finite()
+                or amount < 0
+            ):
+                raise ValueError("inconsistent decision evidence")
+            decision_day = event.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
+            user_row = rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (user,)).fetchone()
+            roles = json.loads(user_row["roles"]) if user_row else []
+            within = (
+                delegation["role"] in roles
+                and delegation["user_id"] in ("", user)
+                and (not delegation["effective_from"] or delegation["effective_from"] <= decision_day)
+                and (not delegation["effective_to"] or decision_day <= delegation["effective_to"])
+                and Decimal(delegation["max_exposure"]) >= amount
+                and delegation["weakest_risk_rating"] >= event_rating
+                and (delegation["can_approve_exceptions"] == 1 or not exception_flag)
+            )
+        except (KeyError, TypeError, ValueError, InvalidOperation, OverflowError):
+            within = False
         if not within:
             problems.append(decision_id)
     return problems

@@ -535,6 +535,7 @@ def test_g06_the_user_who_last_changed_the_payee_can_not_release(consummated):
 
 
 def _ready_to_book(rt):
+    _determine(rt, "AR-14", REQUEST, "not_ybs", scope_status="included", young=False, beginning=False, small=False)
     record_terms(rt, REQUEST, "booked", TERMS, by="u-closer")
     _fact(rt, "loan", LOAN, "gl_account_map", {"loan": "1100"})
     _fact(rt, "loan", LOAN, "call_report_category", "RC-C 4")
@@ -877,3 +878,48 @@ def test_valuation_wait_blocker_uses_receipt_and_waiver_can_clear_it(grt):
     assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" not in _codes(
         check(grt, "G-05", APP, consummation_date=date(2027, 3, 10))
     )
+
+
+@pytest.mark.spec("G-07", "AR-14")
+def test_ybs_g07_unresolved_blocks_even_with_stale_loan_flags(grt):
+    _ready_to_book(grt)
+    _determine(grt, "AR-14", REQUEST, "indeterminate", young=True, beginning=False, small=True)
+    result = _g07(grt)
+    assert not result.passed
+    assert any("YBS" in item.text or "AR-14" in item.text for item in result.blockers)
+
+
+@pytest.mark.spec("G-07", "AR-14")
+def test_ybs_g07_unresolved_scope_cannot_be_overridden_by_a_generic_decision(grt):
+    _ready_to_book(grt)
+    _determine(grt, "AR-14", REQUEST, "indeterminate", young=True, beginning=False, small=True)
+    row = grt.conn.execute(
+        "SELECT determination_id FROM determination WHERE rule_id = 'AR-14' AND subject_id = ? "
+        "AND superseded_at IS NULL",
+        (REQUEST,),
+    ).fetchone()
+    grt.conn.execute(
+        "INSERT INTO determination_override (determination_id, outcome, reason, requested_by, approved_by, authority, "
+        "approved_at) VALUES (?, 'not_applicable', 'Review', 'requester', 'approver', 'policy', '2027-03-01')",
+        (row[0],),
+    )
+    result = _g07(grt)
+    assert not result.passed
+    assert any("YBS" in item.text or "AR-14" in item.text for item in result.blockers)
+
+
+@pytest.mark.spec("G-05", "AR-14")
+def test_ybs_g05_unresolved_actual_scope_not_cured_by_override(grt):
+    _determine(grt, "AR-14", REQUEST, "indeterminate", scope_status="unresolved")
+    row = grt.conn.execute(
+        "SELECT determination_id FROM determination WHERE rule_id = 'AR-14' AND subject_id = ? "
+        "AND superseded_at IS NULL",
+        (REQUEST,),
+    ).fetchone()
+    grt.conn.execute(
+        "INSERT INTO determination_override (determination_id, outcome, reason, requested_by, approved_by, authority, "
+        "approved_at) VALUES (?, 'not_applicable', 'Review', 'requester', 'approver', 'policy', '2027-03-01')",
+        (row[0],),
+    )
+    result = _g05(grt)
+    assert any(item.code == "G05_INDETERMINATE_DETERMINATION" and item.spec_id == "AR-14" for item in result.blockers)

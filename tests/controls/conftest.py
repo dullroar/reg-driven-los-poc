@@ -113,6 +113,12 @@ def meet_the_closing_conditions(rt, application_id: str, request_id: str) -> Non
 
 def fund_loan(rt, application_id: str, request_id: str, terms: dict) -> str:
     """Decide, execute, consummate and fund one application. Return the loan ID. The loan is not booked."""
+    if request_id == OPERATING_REQUEST:
+        # This funded variant documents the material owner's work on the farm. The seed alone does not.
+        rt.store.set(
+            "party", "s02-p-owner", "produces_agricultural_products", "Y", source="document", collected_by="u-officer"
+        )
+        run_rules(rt, application_id, by="u-officer")
     record_decision(rt, application_id, "approve", by="u-appr1", risk_rating=5, approved_terms={request_id: terms})
     record_executed_terms(rt, request_id, terms, by="u-closer")
     meet_the_closing_conditions(rt, application_id, request_id)

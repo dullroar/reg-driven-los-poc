@@ -1,3 +1,4 @@
 rule_id,subject_id,outcome
 AR-01,s05-cr-line,agricultural
 AR-15,s05-app,over_limit
+AR-14,s05-cr-line,indeterminate

@@ -93,7 +93,7 @@ def crt(rt):
     _determine(rt, "AR-16", LINK, "no_structure")
     _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
     _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
-    _determine(rt, "AR-14", REQUEST, "ybs", young=True, beginning=False, small=True)
+    _determine(rt, "AR-14", REQUEST, "ybs", scope_status="included", young=True, beginning=False, small=True)
     record_event(rt, APP, "determinations_changed", by="setup")
     record_event(rt, APP, "notice_sent:N-05", by="setup")  # DL-25 (the institution offers differential rates)
     record_event(rt, APP, "EV-01", by="setup")
@@ -349,7 +349,7 @@ def test_snapshot_identifies_original_fact_and_determination_versions(crt):
 
 @pytest.mark.spec("G-07", "AR-14")
 def test_a_loan_with_ar14_not_applicable_books_with_no_ybs_flags(crt):
-    _determine(crt, "AR-14", REQUEST, "not_applicable")
+    _determine(crt, "AR-14", REQUEST, "not_applicable", scope_status="excluded")
     loan_id = _funded(crt)
     book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
     assert status_of(crt, APP) == "booked"

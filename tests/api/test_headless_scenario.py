@@ -7,6 +7,7 @@ The database holds the reference files and the seed of the repository (`data/`),
 """
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -95,9 +96,6 @@ def codes(blockers):
     "valuations.list",
     "deadlines.list",
     "deadlines.record_condition",
-    "determinations.list",
-    "determinations.request_override",
-    "determinations.approve_override",
     "notices.send",
     "notices.record_receipt",
     "underwriting.record_standards",
@@ -117,8 +115,18 @@ def codes(blockers):
     "loans.snapshot",
     "events.list",
     "system.about",
+    "reports.ybs",
 )
 def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_with):
+    _exercise_home_booking(api, user_with, eligible_farmer=False)
+
+
+@pytest.mark.spec("AR-14", "104")
+def test_eligible_farmer_consumer_loan_books_and_counts_in_the_ybs_report(api, user_with):
+    _exercise_home_booking(api, user_with, eligible_farmer=True)
+
+
+def _exercise_home_booking(api, user_with, *, eligible_farmer):
     officer = user_with("loan_officer")
     underwriter = user_with("underwriter")
     approver = user_with("approver")
@@ -225,13 +233,15 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     # The facts that the rules read: the notice recipient, the farmer tests, the rural home tests, the
     # use of the proceeds, the identity check, the property address and the dates of the note.
     record("application", app, {"notice_recipient_party_id": party})
+    if eligible_farmer:
+        record("application", app, {"speculation_attestation": "Y"}, source="document")
     record(
         "party",
         party,
         {
             "owns_agricultural_land": "N",
-            "produces_agricultural_products": "N",
-            "year_began_farming": "2012",
+            "produces_agricultural_products": "Y" if eligible_farmer else "N",
+            **({"year_began_farming": "2022", "farming_posture": "part_time"} if eligible_farmer else {}),
             "other_fcs_rural_home_loan": "N",
             "existing_exposure": "0.00",
             "identity_verification": '{"method": "id", "result": "verified"}',
@@ -254,6 +264,26 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             "amortization_months": "360",
             "expected_closing_date": "2027-03-20",
         },
+    )
+    record(
+        "credit_request",
+        request,
+        {
+            "fca_lending_authority": "producer" if eligible_farmer else "rural_home_613_3030",
+            "ybs_reporting_basis": json.dumps(
+                {
+                    "filing_year": 2027,
+                    "lending_title": "title_ii",
+                    "loan_type": "real_estate_mortgage" if eligible_farmer else "rural_home",
+                    "record_type": "loan",
+                    "filing_treatment": "included" if eligible_farmer else "excluded",
+                    "supporting_document": "DEMO-HEADLESS-2027-PRODUCER"
+                    if eligible_farmer
+                    else "DEMO-HEADLESS-2027-RURAL",
+                }
+            ),
+        },
+        source="document",
     )
     entity_child(
         "collateral",
@@ -298,6 +328,20 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             "ownership_share_pct": "1.0",
         },
     )
+    if eligible_farmer:
+        entity_child(
+            "financial_statement",
+            statement,
+            "income_line",
+            {
+                "source_category": "crop_sales",
+                "amount": "32500.00",
+                "agricultural": "true",
+                "recurring": "true",
+                "ownership_share_pct": "1.0",
+            },
+            source="document",
+        )
     pricing = ok(
         api.post(
             f"/credit-requests/{request}/pricing",
@@ -446,20 +490,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
         for blocker in closing["blockers"]:
             code = blocker["code"]
             satisfied.append(code)
-            if code == "G05_INDETERMINATE_DETERMINATION":
-                # AR-14 can not be decided: nothing derives `gross_cash_farm_income` (see the issue file). A
-                # second user approves an override of the determination.
-                assert blocker["spec_id"] == "AR-14", blocker
-                found = {d["rule_id"]: d for d in ok(api.get(f"/applications/{app}/determinations", officer))["items"]}
-                override = ok(
-                    api.post(
-                        f"/determinations/{found['AR-14']['determination_id']}/override",
-                        {"outcome": "ybs", "reason": "The applicant has no farm income, so the small flag is true."},
-                        officer,
-                    )
-                )
-                ok(api.post(f"/overrides/{override['override_id']}/approve", {}, approver))
-            elif code == "DL-25_NOT_MET":
+            if code == "DL-25_NOT_MET":
                 ok(api.post(f"/applications/{app}/notices/N-05/send", notice_body, officer))
             elif code == "DL-26_NOT_MET":
                 ok(
@@ -533,6 +564,27 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     assert ok(api.get(f"/applications/{app}", officer))["status"] == "booked"
     snapshot = ok(api.get(f"/loans/{loan}/snapshot", officer))
     assert snapshot["content"]["terms"][request]["booked"]["rate"] == "6.500"
+    ybs_scope = next(
+        item
+        for item in snapshot["content"]["determinations"]
+        if item["rule_id"] == "AR-14" and item["subject_id"] == request
+    )
+    assert ybs_scope["outcome"] == ybs_scope["effective_outcome"] == ("ybs" if eligible_farmer else "not_applicable")
+    assert ybs_scope["details"]["scope_status"] == ("included" if eligible_farmer else "excluded")
+    assert f"credit_request:{request}:ybs_reporting_basis" in ybs_scope["facts_read"]
+    if eligible_farmer:
+        assert snapshot["content"]["loan"]["ybs_beginning"] is True
+    else:
+        assert all(f"ybs_{name}" not in snapshot["content"]["loan"] for name in ("young", "beginning", "small"))
+    reg_z_purpose = next(
+        item
+        for item in snapshot["content"]["determinations"]
+        if item["rule_id"] == "AR-01" and item["subject_id"] == request
+    )
+    assert reg_z_purpose["outcome"] == "consumer"
+    report = ok(api.get("/reports/ybs", officer, period_start="2027-01-01", period_end="2027-12-31"))
+    assert report["loans"] == report["beginning"]["count"] == int(eligible_farmer)
+    assert report["unflagged"] == []
     assert snapshot["content"]["terms"][request]["approved"]["amount"] == "250000.00"
     events = ok(api.get(f"/applications/{app}/events", officer))["items"]
     chronological = [event["event_type"] for event in reversed(events)]
