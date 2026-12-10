@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from los.reports import regimes
+from los.rules import determinations
 from los.rules.base import RULES
 from los.workflow.events import record_event
 
@@ -32,6 +33,7 @@ HOME = {
     ("AR-17", APP): "not_required",
     ("AR-18", CR): "score_disclosure_exception",
     ("AR-19", CR): "not_hvcre",
+    ("G-03", APP): "not_joint",
 }
 
 
@@ -172,6 +174,18 @@ def test_an_override_that_waits_needs_attention_and_an_approved_override_counts(
     assert marks(home)["hpml"].mark == regimes.ATTENTION
     home.conn.execute("UPDATE determination_override SET approved_by = 'u2', authority = 'a', approved_at = 'x'")
     assert marks(home)["hpml"].mark == regimes.NOT_APPLICABLE
+
+
+@pytest.mark.spec("G-03", "055")
+def test_joint_intent_demo_exception_does_not_give_a_green_reg_b_mark(home):
+    determination_id = _determine(home, "G-03", APP, "late_joint_intent")
+    override_id = determinations.request_override(
+        home.conn, determination_id, "late_demo_exception", "Review late evidence.", "u1"
+    )
+    determinations.approve_override(home.conn, override_id, "u2", "Demo policy", home.clock)
+    found = marks(home)["ecoa"]
+    assert found.mark == regimes.ATTENTION
+    assert any(r.rule == "G-03" and "does not prove joint intent" in r.text for r in found.reasons)
 
 
 def test_the_worst_subject_gives_the_mark(home):

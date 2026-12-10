@@ -315,6 +315,12 @@ class _Application:
                 if waiting is not None:
                     text = f"An override of {rule_id} waits for approval."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
+                if rule_id == "G-03" and current.outcome in {INDETERMINATE, "late_joint_intent"}:
+                    text = current.rationale or "Joint intent at application is not established."
+                    if outcome == "late_demo_exception":
+                        text += " The approved demo exception does not prove joint intent at application."
+                    problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
+                    continue
                 if outcome == INDETERMINATE or value == APPLIES_UNKNOWN:
                     text = f"{rule_id} cannot decide. A fact is missing."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))

@@ -269,13 +269,33 @@ def _valuation_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     return blockers
 
 
+def joint_offer_exception(rt: Runtime, application_id: str) -> tuple[str, int | None]:
+    """Assess actual intent and return a matching approved demo exception ID, if any."""
+    from los.rules.ar_joint_intent import assess_joint_intent
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+
+    joint_context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+    joint = assess_joint_intent(joint_context, application_id)
+    if joint.outcome == "late_joint_intent":
+        stored = determinations.current(rt.conn, "G-03", application_id)
+        approved = determinations.approved_override_of(rt.conn, stored.determination_id) if stored else None
+        matching = (
+            stored is not None
+            and stored.outcome == joint.outcome
+            and stored.details == joint.details
+            and stored.facts_read == joint_context.facts_read
+            and stored.missing_facts == joint.missing_facts
+        )
+        if matching and approved and approved["outcome"] == "late_demo_exception":
+            return joint.outcome, approved["override_id"]
+    return joint.outcome, None
+
+
 @gate("G-03")
 @implements("G-03")
 def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
-    """Stop the credit decision. Underwriting standards and authority are checked by `record_decision`.
-
-    With `context["decision"] == "deny"` only the status item applies.
-    """
+    """Stop the credit decision. Denial checks only status; offer checks also assess joint intent."""
     blockers: list[Blocker] = []
     status = status_of(rt, application_id)
     if status not in DECISION_STATES:
@@ -285,9 +305,21 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
             )
         )
     if context.get("decision") == "deny":
-        # Do not prevent a denial for a condition that prevents approval.
-        # See f04-review-workflow-denial-gate.
         return result_of(blockers)
+    joint_outcome, exception_id = joint_offer_exception(rt, application_id)
+    if joint_outcome == "late_joint_intent":
+        if exception_id is None:
+            blockers.append(
+                Blocker("G03_JOINT_INTENT_LATE", "Joint intent was stated after the application date.", "G-03")
+            )
+    elif joint_outcome not in {"not_joint", "joint_intent_proved"}:
+        blockers.append(
+            Blocker(
+                "G03_JOINT_INTENT_MISSING",
+                "Joint intent at application is not established for every applicant.",
+                "G-03",
+            )
+        )
 
     blockers.extend(determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"]))
 

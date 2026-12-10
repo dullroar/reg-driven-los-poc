@@ -84,6 +84,7 @@ def drt(rt):
     _determine(rt, "AR-11", APP, "full_time")
     _determine(rt, "AR-12", APP, "in_territory", record_on_file=True)
     _determine(rt, "AR-15", APP, "within_limit")
+    _fact(rt, "application_party", "AP1", "role", "applicant")
     _fact(rt, "application_party", "AP1", "liability", "primary")
     _fact(rt, "party", "P1", "identity_verification", {"method": "id", "result": "verified"})
     _fact(rt, "party", "P1", "alert_status", "none")

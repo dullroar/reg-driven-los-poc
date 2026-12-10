@@ -1,2 +1,2 @@
-id,channel,received_at,speculation_attestation
-s04-app,in_person,2027-02-22T09:30:00-06:00,Y
+id,channel,received_at,speculation_attestation,joint_intent_evidence
+s04-app,in_person,2027-02-22T09:30:00-06:00,Y,"{""method"":""signed_joint_application_form"",""date"":""2027-02-22"",""applicant_party_ids"":[""s04-p-young"",""s04-p-parent""],""reference"":""s04-joint-application""}"

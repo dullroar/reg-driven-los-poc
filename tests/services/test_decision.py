@@ -69,6 +69,21 @@ def drt(rt):
         row(rt, "party", party)
         row(rt, "application_party", link, application_id=APP, party_id=party)
         fact(rt, "application_party", link, "liability", "primary")
+        fact(rt, "application_party", link, "role", "applicant" if party == "P1" else "co_applicant")
+    fact(rt, "application", APP, "received_at", rt.clock.now())
+    fact(
+        rt,
+        "application",
+        APP,
+        "joint_intent_evidence",
+        {
+            "method": "signed_joint_application_form",
+            "date": rt.clock.today().isoformat(),
+            "applicant_party_ids": ["P1", "P2"],
+            "reference": "DOC-JOINT",
+        },
+        source="document",
+    )
     row(rt, "credit_request", REQUEST, application_id=APP)
     row(rt, "pricing_terms", "PT1", credit_request_id=REQUEST)
     fact(rt, "credit_request", REQUEST, "requested_amount", Decimal("400000.00"))

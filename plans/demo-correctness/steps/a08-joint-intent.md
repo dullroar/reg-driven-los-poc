@@ -1,6 +1,6 @@
 ---
 id: a08-joint-intent
-status: pending
+status: done
 depends_on: [a07-hpml-status]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/workflow tests/api -k joint && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T01:41:26Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Check the evidence of joint intent at the credit decision
@@ -48,6 +48,11 @@ evidence: ""
 ## Record
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
+
+- The test-only baseline produced seven intended failures. An actual HTTP offer to two applicants without joint evidence returned 200. Denial and notice remained available. At closing, any nonempty joint-intent record had passed, including an unrelated applicant or a note signature.
+- The factual test uses the application-day evidence and the current applicant roles. Collection after that date does not turn genuine original evidence into a late statement. The demo records a calendar date in the institution's time zone, not minute-by-minute signature timing.
+- The existing two-person override handles only a supported late-evidence finding. G-03 checks the latest evidence, date and applicant roster before honoring it. G-05 checks the actual evidence independently. See [official comment 7(d)(1)-3](https://www.consumerfinance.gov/rules-policy/regulations/1002/7/#7-d-1-Interp-3).
+- The first full gate found service fixtures that omitted the roles and joint proof of their two primary applicants and an unmapped citation to § 1002.7(d)(1). The retry supplies the missing fixture facts and maps the citation to the verified CFPB paragraph. The protected assertions still check the same controls.
 
 ## Resume notes
 

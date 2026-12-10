@@ -242,6 +242,7 @@ def full(grt):
     _determine(grt, "AR-11", APP, "full_time")
     _determine(grt, "AR-12", APP, "in_territory", record_on_file=True)
     _determine(grt, "AR-15", APP, "within_limit")
+    _fact(grt, "application_party", "AP1", "role", "applicant")
     _fact(grt, "application_party", "AP1", "liability", "primary")
     _fact(grt, "party", PARTY, "identity_verification", {"method": "id", "result": "verified"})
     _fact(grt, "party", PARTY, "alert_status", "none")

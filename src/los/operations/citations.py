@@ -19,6 +19,7 @@ YBS = "https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-040%20REVISED
 
 # Each section was checked against the official source. Only these paragraph IDs were found in its page.
 CFPB_PARAGRAPHS = {
+    "1002.7": {"d-1"},
     "1002.12": {"b-1", "b-4", "b-5"},
     "1002.9": {"a-1", "a-1-i", "a-1-iv", "a-2", "a-2-ii", "a-3-i", "a-3-ii", "b", "c-1", "c-2"},
     "1002.13": {"a-1", "b", "c"},
