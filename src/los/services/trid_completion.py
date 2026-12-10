@@ -48,7 +48,10 @@ def _deadline(rt: Runtime, app: str, rule: str, trigger: Event) -> object:
     rows = [
         row
         for row in deadlines_of(rt, app)
-        if row.deadline_rule_id == rule and row.trigger_event_id == trigger.event_id
+        if row.deadline_rule_id == rule
+        and row.trigger_event_id == trigger.event_id
+        and row.cls == "M"
+        and row.status in {"open", "met", "missed"}
     ]
     if len(rows) != 1:
         raise WorkflowError("There is no unique matching deadline occurrence.")

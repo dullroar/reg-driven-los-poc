@@ -90,6 +90,7 @@ def _snapshot(value: Any, known: dict[str, str], label: str = "") -> list[tuple[
 def _list_page(request: Request, application_id: str, *, error=None, status_code: int = 200):
     data = _data(operate(request, "notices.applicable", path={"application_id": application_id}))
     overview = _data(operate(request, "applications.get", path={"application_id": application_id}))
+    deadlines = _data(operate(request, "deadlines.list", path={"application_id": application_id}))
     return render(
         request,
         "notices/list.html",
@@ -98,6 +99,9 @@ def _list_page(request: Request, application_id: str, *, error=None, status_code
         application_id=application_id,
         items=data["items"],
         parties=overview["parties"],
+        credit_requests=overview["credit_requests"],
+        trid_closings=[row for row in deadlines["legal"] if row["deadline_rule_id"] == "DL-07a"],
+        trid_info=[row for row in deadlines["legal"] if row["deadline_rule_id"] == "DL-07b"],
         methods=METHODS,
         method_names=dict(METHODS),
         sent=[{**item, "title": DISCLOSURES.get(item["notice_id"], item["title"])} for item in data["sent"]],

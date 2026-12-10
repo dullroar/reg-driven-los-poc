@@ -9,6 +9,7 @@ import pytest
 
 from los.clock import FixedClock
 from los.deadlines.engine import deadlines_of
+from los.deadlines.notice_clocks import warnings
 from los.runtime import close_runtime, open_runtime
 from los.workflow.events import record_event
 from tests.api.conftest import REFERENCE_DIR
@@ -132,9 +133,11 @@ def trid_completion_setup(api):
                 "method": "us_mail",
             },
         )
+    warnings(rt, APP)
     rows = deadlines_of(rt, APP)
-    a = [r for r in rows if r.deadline_rule_id == "DL-07a" and r.trigger_event_id == close.event_id]
-    b = [r for r in rows if r.deadline_rule_id == "DL-07b" and r.trigger_event_id == info.event_id]
+    assert any(r.deadline_rule_id == "DL-07a" and r.cls == "O" for r in rows)
+    a = [r for r in rows if r.deadline_rule_id == "DL-07a" and r.trigger_event_id == close.event_id and r.cls == "M"]
+    b = [r for r in rows if r.deadline_rule_id == "DL-07b" and r.trigger_event_id == info.event_id and r.cls == "M"]
     assert len(a) == len(b) == 1
     assert str(a[0].due_at) == "2027-05-19" and str(b[0].due_at) == "2027-05-31"
     close_runtime(rt)
