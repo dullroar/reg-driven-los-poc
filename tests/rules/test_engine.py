@@ -205,11 +205,32 @@ def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(
     assert events_of(app_rt, APP, "EV-19") == []
 
 
+def _prepare_ybs_scope(rt):
+    _set(rt, "application_party", "AP1", "signs_note", True)
+    _set(rt, "application_party", "AP1", "liability", "primary")
+    _set(rt, "party", "P1", "owns_agricultural_land", "N")
+    _set(rt, "party", "P1", "produces_agricultural_products", "Y")
+    _set(rt, "credit_request", CR, "fca_lending_authority", "producer")
+    _set(
+        rt,
+        "credit_request",
+        CR,
+        "ybs_reporting_basis",
+        {
+            "filing_year": 2027,
+            "lending_title": "title_i",
+            "loan_type": "real_estate_mortgage",
+            "record_type": "loan",
+            "filing_treatment": "included",
+            "supporting_document": "DEMO-YBS-2027",
+        },
+    )
+
+
 @pytest.mark.spec("AR-14", "DT-1")
-def test_the_task_names_the_party_and_the_attribute_and_closes_for_a_consumer_loan(app_rt):
+def test_the_task_names_the_party_and_closes_for_documented_nonfarmer_rural_home(app_rt):
     _set(app_rt, "party", "P1", "legal_name", "Pat Example")
-    _set(app_rt, "application_party", "AP1", "signs_note", True)
-    _set(app_rt, "application_party", "AP1", "liability", "primary")
+    _prepare_ybs_scope(app_rt)
     run_rules(app_rt, APP)
     (task,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
     label = app_rt.catalog.attribute("party", "date_of_birth").label
@@ -218,16 +239,35 @@ def test_the_task_names_the_party_and_the_attribute_and_closes_for_a_consumer_lo
     assert task.fact_paths == ("party:P1:date_of_birth",)
 
     _set(app_rt, "purpose_allocation", "PA1", "purpose_class", "personal_family_household", reason="corrected")
-
+    assert _outcome(app_rt, "AR-14") == "indeterminate"
+    assert [t.task_id for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"] == [task.task_id]
+    _set(app_rt, "party", "P1", "produces_agricultural_products", "N", reason="Corrected borrower evidence.")
+    _set(app_rt, "credit_request", CR, "fca_lending_authority", "rural_home_613_3030", reason="Corrected authority.")
+    _set(
+        app_rt,
+        "credit_request",
+        CR,
+        "ybs_reporting_basis",
+        {
+            "filing_year": 2027,
+            "lending_title": "title_i",
+            "loan_type": "rural_home",
+            "record_type": "loan",
+            "filing_treatment": "excluded",
+            "supporting_document": "DEMO-RURAL-2027",
+        },
+        reason="Corrected filing scope.",
+    )
     assert _outcome(app_rt, "AR-14") == "not_applicable"
     assert all(t.ref != f"AR-14:{CR}" for t in tasks_of(app_rt, APP))
+    (done,) = [t for t in tasks_of(app_rt, APP, None) if t.task_id == task.task_id]
+    assert done.status == "done"
 
 
 @pytest.mark.spec("DT-1")
 def test_an_open_task_names_the_fact_that_is_missing_now(app_rt):
     _set(app_rt, "party", "P1", "legal_name", "Pat Example")
-    _set(app_rt, "application_party", "AP1", "signs_note", True)
-    _set(app_rt, "application_party", "AP1", "liability", "primary")
+    _prepare_ybs_scope(app_rt)
     run_rules(app_rt, APP)
     (first,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
     label = app_rt.catalog.attribute("party", "date_of_birth").label
