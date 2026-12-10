@@ -102,6 +102,7 @@ def test_joint_denial_and_notice_do_not_require_joint_intent(api, db_path):
 
 
 @pytest.mark.operation("decisions.record", "determinations.request_override", "determinations.approve_override")
+@pytest.mark.spec("AT-25")
 def test_joint_late_exception_is_demo_only_and_reviewer_approved(api, db_path):
     import json
 

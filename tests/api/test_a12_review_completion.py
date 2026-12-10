@@ -37,6 +37,7 @@ def legal(api, rule_id):
 @pytest.mark.operation("reviews.reasons_requested", "reviews.reasons_delivered")
 @pytest.mark.spec("DL-11")
 @pytest.mark.parametrize("delivered_on, expected", [("2027-04-01", "met"), ("2027-04-02", "missed")])
+@pytest.mark.spec("AT-38")
 def test_reasons_completion_matches_request_and_preserves_due_date(api, db_path, delivered_on, expected):
     notice_sent(api, db_path)
     notice_id = last_event(db_path, "EV-11")
@@ -70,6 +71,7 @@ def test_reasons_completion_matches_request_and_preserves_due_date(api, db_path,
 @pytest.mark.operation("reviews.evaluator_list_received", "reviews.evaluation_contract_entered")
 @pytest.mark.spec("DL-23")
 @pytest.mark.parametrize("entered_on, expected", [("2027-05-22", "met"), ("2027-05-23", "missed")])
+@pytest.mark.spec("AT-34")
 def test_evaluation_completion_matches_received_list_and_preserves_due_date(api, db_path, entered_on, expected):
     under_review(api, db_path)
     clock_at(db_path, "2027-04-21")

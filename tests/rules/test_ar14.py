@@ -178,6 +178,7 @@ def test_ybs_consumer_farmer_scope_accepts_each_qualified_branch(owns, produces)
     assert result.outcome == "ybs" and result.details["young"] is True
 
 
+@pytest.mark.spec("AT-32")
 def test_ybs_documented_nonfarmer_rural_home_requires_actual_borrower_facts():
     party = farmer("P1", born=None, began=None, income=None)
     basis = ybs_scope(loan_type="rural_home", filing_treatment="excluded")
@@ -199,11 +200,13 @@ def test_ybs_documented_nonfarmer_rural_home_requires_actual_borrower_facts():
         ybs_scope(supporting_document=""),
     ],
 )
+@pytest.mark.spec("AT-32")
 def test_ybs_consumer_farmer_missing_or_unverified_filing_scope_is_indeterminate(basis):
     party = farmer("P1", produces="Y")
     assert run(context(party, purpose="consumer", request_facts=scoped_request(basis=basis))).outcome == "indeterminate"
 
 
+@pytest.mark.spec("AT-32")
 def test_ybs_unknown_farming_status_is_not_proved_nonfarmer():
     party = farmer("P1", owns="Unknown")
     basis = ybs_scope(loan_type="rural_home", filing_treatment="excluded")

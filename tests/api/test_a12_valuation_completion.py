@@ -94,6 +94,7 @@ def copy(api, valuation, version, month, date):
 @pytest.mark.operation("valuations.record_completion")
 @pytest.mark.parametrize("rule_id", ["DL-14b", "DL-16 not closed"])
 @pytest.mark.parametrize("month,date,status", [(4, 2, "met"), (4, 3, "missed")])
+@pytest.mark.spec("AT-38")
 def test_valuation_completion_duty_is_scoped_and_retains_lateness(api, rule_id, month, date, status):
     v1, v2 = source_scope(api, rule_id)
     start = row(api, rule_id)
