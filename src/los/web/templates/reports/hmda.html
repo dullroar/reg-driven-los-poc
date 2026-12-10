@@ -26,6 +26,15 @@
   {% for p in problems %}<li>{{ p.name }}: {{ p.problems | join(" ") }}</li>{% else %}<li>No problem.</li>{% endfor %}
 </ul>
 {% endif %}
+{% if readable and can("hmda.record_row_evidence") and choices %}
+<h2>Record evidence of a stored row</h2>
+<p>Store the row first. This records evidence for its final action.</p>
+<form method="post" action="/reports/hmda/{{ quarter }}/recorded-rows" class="stack">
+  <label for="recorded_credit_request">Credit request</label>
+  <select id="recorded_credit_request" name="credit_request_id" required>{% for id, name in choices %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select>
+  <button type="submit">Record stored row evidence</button>
+</form>
+{% endif %}
 {% if readable and locked %}
 <p>The quarter is locked. No change is possible.</p>
 {% elif readable and not can("hmda.lock") %}
