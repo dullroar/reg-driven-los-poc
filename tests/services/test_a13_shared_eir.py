@@ -111,3 +111,86 @@ def test_shared_closing_group_old_rate_unavailable_after_sibling_principal_chang
     assert result.status == "review" and result.eir is None
     assert rt.store.get("pricing_terms", term_id, "eir") is not None  # audit history stays intact
     assert pricing.assess_current_eir(rt, outside).eir == rt.store.get("pricing_terms", outside_term, "eir").value
+
+
+def test_shared_closing_group_covered_member_has_no_fca_rate(rt, shared_closing_group_loans):
+    from los.rules import determinations
+
+    app, borrower, first, second, outside = shared_closing_group_loans
+    record_shared_group(rt, app, borrower, first, second)
+    pricing.price(rt, first, TERMS, by=USER)
+    current = determinations.current(rt.conn, "AR-09", first)
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE determination_id = ?",
+        ("2027-03-10", current.determination_id),
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, evaluated_at) "
+        "VALUES ('AR-09', '1', 'credit_request', ?, 'not_required', '2027-03-10')",
+        (first,),
+    )
+    assessment = pricing.assess_current_eir(rt, first)
+    assert assessment.status == "not_available" and assessment.eir is None
+
+
+def test_shared_closing_group_stale_overview_and_price_hide_old_rate(rt, shared_closing_group_loans):
+    from los.operations.applications import get_application, price
+    from los.operations.registry import Call
+
+    app, borrower, first, second, outside = shared_closing_group_loans
+    record_shared_group(rt, app, borrower, first, second)
+    pricing.price(rt, first, TERMS, by=USER)
+    rt.store.set(
+        "credit_request",
+        second,
+        "requested_amount",
+        Decimal("350000"),
+        source="staff_observed",
+        collected_by=USER,
+        change_reason="Correct the principal.",
+    )
+    result = get_application(Call(rt=rt, user={"user_id": USER}, path={"application_id": app}))
+    row = next(item for item in result["credit_requests"] if item["credit_request_id"] == first)
+    assert row["pricing"]["eir"] is None and row["pricing"]["eir_status"] == "review"
+    result = price(Call(rt=rt, user={"user_id": USER}, path={"credit_request_id": first}, body={"terms": {}}))
+    assert result["eir"] is None and result["eir_status"] == "review"
+
+
+def test_shared_closing_group_new_snapshot_serializes_review_without_old_rate(rt, shared_closing_group_loans):
+    import json
+
+    from los.workflow.closing import write_snapshot
+
+    app, borrower, first, second, outside = shared_closing_group_loans
+    record_shared_group(rt, app, borrower, first, second)
+    pricing.price(rt, first, TERMS, by=USER)
+    rt.conn.execute(
+        "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+        ("current-loan", first, rt.clock.now().isoformat(), USER),
+    )
+    write_snapshot(rt, "current-loan", by=USER)
+    current = json.loads(
+        rt.conn.execute("SELECT content FROM origination_snapshot WHERE loan_id = ?", ("current-loan",)).fetchone()[0]
+    )
+    current_row = next(item for item in current["pricing"] if item["credit_request_id"] == first)
+    assert current_row["facts"]["eir"] == "7.731" and current_row["eir_fingerprint"]
+    assert current_row["eir_shared_costs"] and current_row["eir_group_id"]
+    rt.store.set(
+        "credit_request",
+        second,
+        "requested_amount",
+        Decimal("350000"),
+        source="staff_observed",
+        collected_by=USER,
+        change_reason="Correct the principal.",
+    )
+    rt.conn.execute(
+        "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+        ("test-loan", first, rt.clock.now().isoformat(), USER),
+    )
+    write_snapshot(rt, "test-loan", by=USER)
+    snapshot = json.loads(
+        rt.conn.execute("SELECT content FROM origination_snapshot WHERE loan_id = ?", ("test-loan",)).fetchone()[0]
+    )
+    row = next(item for item in snapshot["pricing"] if item["credit_request_id"] == first)
+    assert row["facts"]["eir"] is None and row["eir_status"] == "review" and row["eir_group_id"]
