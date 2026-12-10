@@ -49,6 +49,10 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- The test-first rule, delegated decision and booking/report slices exposed the purpose shortcut, the missing seeded authority evidence and false counting from stale flags. The actual HTTP booking flow now exercises both consumer-purpose borrowers and reads back the booked snapshot and the report.
+- Verify authoritative exposure separately from approved credit. The synthetic April denial uses the recorded $400,000 request and no approved requests. Its exact date and scope are preserved. It does not end March deadlines merely because it is already stored in the seed.
+- The demo `ybs_reporting_basis` identifies the supported lending title, loan and record type, treatment and filing-year evidence, not a certified annual filing catalog. Unknown combinations remain unresolved. AR-14 still uses the planned transaction date or the evaluation date, and the snapshot freezes the result. Actual origination-date redesign is outside this step.
+
 ## Resume notes
 
 - Follow the scope that a02 writes after its [primary source check](../records/a02-source-audit.md). A consumer-purpose flag alone does not establish YBS reporting eligibility. Preserve the non-farm consumer demo result and test the distinction.
