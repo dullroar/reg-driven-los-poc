@@ -158,6 +158,16 @@ def test_claimed_fca_business_exemption_requires_rank_one_source():
     assert "credit_request:CR1:child:repayment_source:rank_1" in result.missing_facts
 
 
+def test_claimed_business_missing_source_preserves_independent_income_duty():
+    claim = {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent", **income_basis(True, True)}
+    proof = {"fca_business_loan_evidence": {"category": "business_entity", "reference": "DOC-1"}}
+    result = run(context(value="900000.00", sources=(), link_facts=claim, amounts=proof))
+    assert result.outcome == "indeterminate"
+    assert result.details["income_capacity_documentation_required"] is True
+    assert "must be documented" in result.details["income_capacity_documentation_reason"]
+    assert "credit_request:CR1:child:repayment_source:rank_1" in result.missing_facts
+
+
 def test_claimed_fca_business_exemption_requires_all_real_estate_sale_evidence():
     claim = {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"}
     proof = {"fca_business_loan_evidence": {"category": "business_entity", "reference": "DOC-1"}}

@@ -42,7 +42,7 @@ ABUNDANCE_OF_CAUTION = "abundance_of_caution"
 LIEN_NOT_REQUIRED = "lien_not_required_other_reasons"
 CLAIMS_TAKEN_AS_STATED = ("subsequent_transaction", "us_agency_guaranteed")
 
-CITES = ("12 CFR 614.4260(b)", "12 CFR 614.4260(c)", "12 CFR 614.4265(c)", "12 CFR 1026.35(c)(3)")
+CITES = ("12 CFR 614.4240(e)", "12 CFR 614.4260(b)", "12 CFR 614.4260(c)", "12 CFR 614.4265(c)", "12 CFR 1026.35(c)(3)")
 
 
 @rule("AR-13", subject="collateral_link", depends_on=("AR-01", "AR-05"), outcomes=OUTCOMES)
@@ -85,8 +85,32 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
 
     exemption_basis = ""
     exemption_reason = ""
+    exemption_missing: tuple[str, ...] = ()
     if outcome != VALUATION:
-        exemption_basis, exemption_reason = _exemption_basis(ctx, collateral_link_id, credit_request_id, value)
+        try:
+            exemption_basis, exemption_reason, exemption_missing = _exemption_basis(
+                ctx, collateral_link_id, credit_request_id, value
+            )
+        except MissingFact as error:
+            hpml = ctx.outcome("AR-05", credit_request_id).details
+            hpml_applies = (
+                hpml.get("appraisal_required") is True and hpml.get("principal_dwelling_collateral_id") == collateral_id
+            )
+            return Result(
+                INDETERMINATE,
+                details=_details(
+                    str(value),
+                    "",
+                    hpml_applies,
+                    hpml_applies and hpml.get("second_appraisal_required") is True,
+                    income_documentation,
+                    income_reason,
+                    "The business-loan exemption needs more evidence.",
+                ),
+                rationale="The claimed business-loan exemption needs more evidence.",
+                cites=CITES,
+                missing_facts=tuple(dict.fromkeys((*income_missing, error.reference))),
+            )
         if exemption_basis:
             outcome = VALUATION
 
@@ -133,18 +157,7 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
         ),
         rationale=text,
         cites=CITES,
-        missing_facts=tuple(
-            dict.fromkeys(
-                (
-                    *income_missing,
-                    *(
-                        (f"credit_request:{credit_request_id}:fca_business_loan_evidence",)
-                        if exemption_reason.startswith("The FCA business-loan category")
-                        else ()
-                    ),
-                )
-            )
-        ),
+        missing_facts=tuple(dict.fromkeys((*income_missing, *exemption_missing))),
     )
 
 
@@ -186,12 +199,12 @@ def _rank_one_source(ctx: RuleContext, credit_request_id: str) -> str:
 
 def _exemption_basis(
     ctx: RuleContext, collateral_link_id: str, credit_request_id: str, value: Decimal
-) -> tuple[str, str]:
+) -> tuple[str, str, tuple[str, ...]]:
     """Return the 12 CFR 614.4260(c) exemption that applies, or an empty text."""
     claim = ctx.fact("collateral_link", collateral_link_id, "appraisal_exemption_claimed", default=None)
     if claim == BUSINESS_LOAN:
         if value > ctx.param("fca_business_loan_appraisal_exemption"):
-            return "", "The transaction exceeds the business-loan exemption limit."
+            return "", "The transaction exceeds the business-loan exemption limit.", ()
         proof = ctx.fact("credit_request", credit_request_id, "fca_business_loan_evidence", default=None)
         if (
             isinstance(proof, dict)
@@ -199,40 +212,46 @@ def _exemption_basis(
             and isinstance(proof.get("reference"), str)
             and proof["reference"].strip()
         ):
-            return "", "The recorded FCA category is not a business loan."
+            return "", "The recorded FCA category is not a business loan.", ()
         if (
             not isinstance(proof, dict)
             or proof.get("category") not in ("business_entity", "farming_individual")
             or not isinstance(proof.get("reference"), str)
             or not proof["reference"].strip()
         ):
-            return "", "The FCA business-loan category is not established; review the claim."
+            return (
+                "",
+                "The FCA business-loan category is not established; review the claim.",
+                (f"credit_request:{credit_request_id}:fca_business_loan_evidence",),
+            )
         source_id = _rank_one_source(ctx, credit_request_id)
         sale = ctx.fact("repayment_source", source_id, "depends_on_real_estate_sale", default=None)
         rental = ctx.fact("repayment_source", source_id, "depends_on_real_estate_rental", default=None)
         if sale == "Y":
-            return "", "The principal repayment source may depend on real estate sale or rental."
+            return "", "The principal repayment source depends on real estate sale.", ()
         cash_rental = ctx.fact("repayment_source", source_id, "depends_on_cash_rental_of_real_estate", default=None)
         if cash_rental is None and rental == "N":
             cash_rental = "N"
         if cash_rental == "Y":
-            return "", "The principal repayment source may depend on real estate sale or rental."
+            return "", "The principal repayment source depends on cash rental of real estate.", ()
         if sale != "N":
             raise MissingFact("repayment_source", source_id, "depends_on_real_estate_sale")
         if cash_rental != "N":
             raise MissingFact("repayment_source", source_id, "depends_on_cash_rental_of_real_estate")
-        return BUSINESS_LOAN, ""
+        return BUSINESS_LOAN, "", ()
     if claim == ABUNDANCE_OF_CAUTION:
         taken = ctx.fact("collateral_link", collateral_link_id, "taken_in_abundance_of_caution", default=False)
-        return (ABUNDANCE_OF_CAUTION if taken is True else ""), ""
+        return (ABUNDANCE_OF_CAUTION if taken is True else ""), "", ()
     if claim == LIEN_NOT_REQUIRED:
         return (
-            claim if ctx.fact("collateral_link", collateral_link_id, "statutorily_required_lien") is False else ""
-        ), ""
+            (claim if ctx.fact("collateral_link", collateral_link_id, "statutorily_required_lien") is False else ""),
+            "",
+            (),
+        )
     if claim in CLAIMS_TAKEN_AS_STATED:
-        return claim, ""
+        return claim, "", ()
     # A claim of the business-loan exemption that fails the test above gives no exemption.
-    return "", ""
+    return "", "", ()
 
 
 def _requirement_text(
