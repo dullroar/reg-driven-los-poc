@@ -4,6 +4,8 @@ Newest first. Each line names the issue files (in `issues/`) that caused the cha
 
 ## Revision 4 (2026-12-09)
 
+- Specify bounded guarantee attribution, origination office and originator evidence, local activity classification, HVCRE reclassification and separate rating dimensions. Add EV-20 and AT-41 through AT-46. Keep existing deferrals until the later implementation steps have evidence. (b01-guarantee-attribution, b01-hvcre-other-risk-weights, b01-specialized-classification, c08-decision-risk-rating-scale, b01-lgd-calibration)
+
 - Correct YBS scope, define completion evidence and recurring duty identity, shared EIR allocation and locked-row lineage, and add the separate HMDA property-use fact. (a02-spec-followups)
 
 - Apply owner decisions D-1 to D-8: tax ID deferral, independent HPML results, joint intent, HMDA lock, FCA evaluation, stale analysis, seven duty transitions and policy-specific flood escrow. Source qualifications and remaining questions are in `plans/demo-correctness/records/a01-source-audit.md`. (a01-spec-decisions)

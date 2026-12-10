@@ -1,0 +1,41 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+application,originating_institution_id,Id,,E,028,3.3,Originating institution,The institution that originated this application.
+application,originating_office_id,Id,,E,028,3.3,Originating office,The recorded office of the originating institution.
+originating_institution,name,Text,,E,028,3.3,Institution name,The originating institution name.
+originating_office,name,Text,,E,028,3.3,Office name,The originating office's name.
+loan_officer_originator_profile,officer_user_id,Id,,E,114,3.3,Officer,The staff user whose originator evidence this profile records.
+loan_officer_originator_profile,nmlsr_identifier,Text,,E,114,3.3,Officer's assigned identifier,The assigned one when evidence supports it.
+loan_officer_originator_profile,assignment_evidence,Record,,E,114,3.3,Identifier evidence,The source and effective period for the profile identifier.
+mortgage_originator_involvement,originator_user_id,Id,,E,114,3.3,Actual originator,The person documented as acting on this request.
+mortgage_originator_involvement,nmlsr_identifier,Text,,E,114,3.3,Assigned NMLSR identifier,Actual assigned value at the relevant event when supported.
+mortgage_originator_involvement,reporting_basis,Record,,E,114,3.3,Origination evidence,Evidence of involvement and selection as of the action date or a supported absence.
+credit_request,industry_class,Code,credit_request.industry_class,E,041,3.4,Industry,The institution's industry classification when known.
+credit_request,commodity_class,Code,credit_request.commodity_class,E,041,3.4,Commodity,The institution's agricultural commodity classification when known.
+credit_request,business_activity_class,Code,credit_request.business_activity_class,E,041,3.4,Business activity,The institution's supported classification for the activity financed.
+credit_request,classification_basis,Record,,E,041,3.4,Classification basis,The source and effective date for each classification.
+credit_enhancement,provider_party_id,Id,,E,027,3.7,Protection provider,The party providing the enhancement.
+credit_enhancement,protected_party_id,Id,,E,027,3.7,Protected obligor,The obligor whose identified liability the enhancement protects.
+credit_enhancement,enhancement_type,Code,credit_enhancement.enhancement_type,E,027,3.7,Enhancement type,The type of documented protection.
+credit_enhancement,covered_amount,Money,,E,027,3.7,Covered amount,The documented liability if expressed as a monetary amount.
+credit_enhancement,covered_percent,Ratio,,E,027,3.7,Covered percentage,The documented ratio of the identifiable coverage base.
+credit_enhancement,coverage_base,Record,,E,027,3.7,Coverage base,The verified obligation and its coverage basis as of the relevant date.
+credit_enhancement,conditions,Text,,E,027,3.7,Conditions,The applicable terms and conditions of protection.
+credit_enhancement,effective_date,Date,,E,027,3.7,Effective date,When protection begins under the agreement.
+credit_enhancement,end_date,Date,,E,027,3.7,End date,When this protection ends if established.
+credit_enhancement,document_id,Id,,E,027,3.7,Supporting document,The agreement or other evidence for the protection.
+credit_enhancement,signature_basis,Code,credit_enhancement.signature_basis,E,027,3.7,Signature basis,The separately documented reason for a guarantee signature.
+hvcre_reclassification,collateral_id,Id,,E,150,3.6,Financed property,The property to which both findings apply.
+hvcre_reclassification,completion_finding,Tri,,E,150,3.6,Substantial completion,Whether construction or development is substantially complete.
+hvcre_reclassification,completion_evidence,Record,,E,150,3.6,Completion evidence,The dated and scoped evidence for completion.
+hvcre_reclassification,cash_flow_finding,Tri,,E,150,3.6,Cash flow finding,Whether property cash flow satisfies permanent financing underwriting criteria.
+hvcre_reclassification,cash_flow_evidence,Record,,E,150,3.6,Cash flow evidence,The property analysis and relevant period supporting the finding.
+hvcre_reclassification,underwriting_criterion,Record,,E,150,3.6,Permanent financing criterion,The criterion and version used to evaluate the cash flow.
+hvcre_reclassification,approved_by,Id,,E,150,3.6,Authorized decision maker,The authenticated actor who recorded the decision.
+hvcre_reclassification,decided_at,Timestamp,,E,150,3.6,Decision time,When the authorized actor reclassified this facility.
+hvcre_reclassification,prior_determination_id,Id,,E,150,3.6,Prior determination,The HVCRE result whose history must be preserved.
+credit_risk_assessment,rated_party_id,Id,,E,042,3.11,Rated borrower,The documented borrower whose default risk has been assessed.
+credit_risk_assessment,pd_grade,Code,credit_decision.risk_rating,E,042,3.11,Borrower PD grade,The documented borrower grade on the 1 to 14 scale.
+credit_risk_assessment,facility_lgd_tier,Code,credit_risk_assessment.facility_lgd_tier,E,042,3.11,Facility loss tier,A separate facility LGD tier with no calibrated interpretation.
+credit_risk_assessment,ucs_class,Code,credit_risk_assessment.ucs_class,E,042,3.11,Exposure classification,The actual class supported by exposure evidence.
+credit_risk_assessment,ucs_classification_basis,Record,,E,042,3.11,Classification basis,The basis and evidence for a class and any difference from the nominal map.
+credit_risk_assessment,analysis_document_id,Id,,E,042,3.11,Supporting analysis,The analysis supporting the borrower and facility assessment.

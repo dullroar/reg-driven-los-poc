@@ -98,6 +98,8 @@ One request for credit, from first contact to a final state.
 | `credit_narrative` | Credit narrative before the decision | Text | - | Election | 042 | The text of the analyst before the decision. Only the credit narrative operation writes it. The decision keeps a copy. |
 | `joint_intent_evidence` | Joint intent evidence | Record | - | Legal requirement | 055 | Use a JSON object with method, date, applicant_party_ids and reference. Include every joint applicant ID and the date of the original joint intent at application, even if recorded later. Signatures on a note or financial statement do not establish joint intent. |
 | `notice_recipient_party_id` | Notice recipient | Id | - | Legal requirement | 061 | The applicant that receives the notices. It must be a primary applicant where one is apparent. |
+| `originating_institution_id` | Originating institution | Id | - | Election | 028 | The institution that originated this application. |
+| `originating_office_id` | Originating office | Id | - | Election | 028 | The recorded office of the originating institution. |
 | `received_at` | Received at | Timestamp | - | Legal requirement | 021 | When the institution first received a request for credit under its own procedures. |
 | `speculation_attestation` | No speculative purpose attested | Tri | - | Legal requirement | 087 | Y: the underwriter attests that investment in agricultural assets for speculative appreciation is not a primary factor. N: it is a primary factor. |
 | `status` | Status | Code | `AppStatus` | Derived | 022 | The state of the application. Only a workflow transition sets it. |
@@ -234,6 +236,30 @@ A credit decision with its authority, reasons and exceptions.
 | `risk_rating` | Risk rating | Code | `credit_decision.risk_rating` | Legal requirement | 042, 043 | The risk rating, with the analysis document. |
 | `underwriting_standard_results` | Underwriting standard results | Record | - | Legal requirement | 039 | Standard, measured value, threshold and met. |
 
+### Entity `credit_enhancement`
+
+Documented protection and terms for one credit request.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `credit_enhancement` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `credit_enhancement_current`
+- Restricted: no
+- Specification section: 3.7
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `conditions` | Conditions | Text | - | Election | 027 | The applicable terms and conditions of protection. |
+| `coverage_base` | Coverage base | Record | - | Election | 027 | The verified obligation and its coverage basis as of the relevant date. |
+| `covered_amount` | Covered amount | Money | - | Election | 027 | The documented liability if expressed as a monetary amount. |
+| `covered_percent` | Covered percentage | Ratio | - | Election | 027 | The documented ratio of the identifiable coverage base. |
+| `document_id` | Supporting document | Id | - | Election | 027 | The agreement or other evidence for the protection. |
+| `effective_date` | Effective date | Date | - | Election | 027 | When protection begins under the agreement. |
+| `end_date` | End date | Date | - | Election | 027 | When this protection ends if established. |
+| `enhancement_type` | Enhancement type | Code | `credit_enhancement.enhancement_type` | Election | 027 | The type of documented protection. |
+| `protected_party_id` | Protected obligor | Id | - | Election | 027 | The obligor whose identified liability the enhancement protects. |
+| `provider_party_id` | Protection provider | Id | - | Election | 027 | The party providing the enhancement. |
+| `signature_basis` | Signature basis | Code | `credit_enhancement.signature_basis` | Election | 027 | The separately documented reason for a guarantee signature. |
+
 ### Entity `credit_report`
 
 A credit report that the institution obtained for a party.
@@ -276,9 +302,12 @@ One request for a credit facility inside an application.
 | `balloon` | Balloon payment | Bool | - | Legal requirement | 047 | The credit has a balloon payment. |
 | `borrower_contributed_capital` | Borrower contributed capital | Money | - | Legal requirement | 145 | Cash, unencumbered readily marketable assets, paid development expenses or contributed real property. |
 | `bridge_loan` | Bridge loan | Bool | - | Legal requirement | 131 | Temporary financing to acquire a dwelling. With a term of 12 months or less it is exempt from HPML escrow and appraisal rules. |
+| `business_activity_class` | Business activity | Code | `credit_request.business_activity_class` | Election | 041 | The institution's supported classification for the activity financed. |
 | `capital_retention_required_by_contract` | Capital must stay in the project | Tri | - | Legal requirement | 147 | The contract requires that the contributed capital stays in the project until reclassification. |
 | `cash_flow_supports_permanent_financing` | Cash flow supports permanent financing | Tri | - | Legal requirement | 142 | The cash flow of existing income-producing property supports debt service and expenses under permanent-financing criteria. |
+| `classification_basis` | Classification basis | Record | - | Election | 041 | The source and effective date for each classification. |
 | `commitment_amount` | Commitment amount | Money | - | Legal requirement | 011 | The amount of the commitment. Record the date and the approver. |
+| `commodity_class` | Commodity | Code | `credit_request.commodity_class` | Election | 041 | The institution's agricultural commodity classification when known. |
 | `contribution_before_first_advance` | Capital contributed before the first advance | Tri | - | Legal requirement | 145 | The contribution was made before any advance that is not nominal. |
 | `credit_form` | Credit form | Code | `credit_request.credit_form` | Legal requirement | 031 | Closed-end or open-end credit. |
 | `credit_request_id` | Credit request ID | Id | - | Election | 002 | The ID of the credit request. |
@@ -292,6 +321,7 @@ One request for a credit facility inside an application.
 | `flood_escrow_payment_status` | Flood escrow payment status | Record | - | Legal requirement | AR-16 | Evidence of days past due prior nonperforming status permanent modification and full cure. |
 | `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
+| `industry_class` | Industry | Code | `credit_request.industry_class` | Election | 041 | The institution's industry classification when known. |
 | `initial_construction_of_dwelling` | Initial construction of a dwelling | Bool | - | Legal requirement | 131 | The loan finances the initial construction of a dwelling. |
 | `interest_only_months` | Interest-only months | Int | - | Legal requirement | 047 | The number of months that only interest is due. |
 | `ltv_within_supervisory_limit` | LTV within the supervisory limit | Tri | - | Legal requirement | 144 | The loan-to-value ratio is within the limit of 12 CFR Part 628 Appendix A. |
@@ -314,6 +344,25 @@ One request for a credit facility inside an application.
 | `transaction_value` | Transaction value | Money | - | Legal requirement | 016 | The value of the real estate-related transaction under 12 CFR 614.4240. Without it the loan amount is used. |
 | `unconditionally_cancellable` | Unconditionally cancellable | Bool | - | Legal requirement | 188 | For the CECL treatment of the commitment off the balance sheet. |
 | `ybs_reporting_basis` | YBS reporting basis | Record | - | Legal requirement | 095, 103 | Document filing_year, lending_title, loan_type, record_type, filing_treatment and supporting_document for the applicable filing scope. |
+
+### Entity `credit_risk_assessment`
+
+An assessed borrower and facility with documented rating evidence.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `credit_risk_assessment` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `credit_risk_assessment_current`
+- Restricted: no
+- Specification section: 3.11
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `analysis_document_id` | Supporting analysis | Id | - | Election | 042 | The analysis supporting the borrower and facility assessment. |
+| `facility_lgd_tier` | Facility loss tier | Code | `credit_risk_assessment.facility_lgd_tier` | Election | 042 | A separate facility LGD tier with no calibrated interpretation. |
+| `pd_grade` | Borrower PD grade | Code | `credit_decision.risk_rating` | Election | 042 | The documented borrower grade on the 1 to 14 scale. |
+| `rated_party_id` | Rated borrower | Id | - | Election | 042 | The documented borrower whose default risk has been assessed. |
+| `ucs_class` | Exposure classification | Code | `credit_risk_assessment.ucs_class` | Election | 042 | The actual class supported by exposure evidence. |
+| `ucs_classification_basis` | Classification basis | Record | - | Election | 042 | The basis and evidence for a class and any difference from the nominal map. |
 
 ### Entity `credit_score`
 
@@ -457,6 +506,28 @@ The standard flood hazard determination of a collateral.
 | `structure_id` | Determined structure | Id | - | Legal requirement | AR-16 | The structure on the same collateral that this determination covers. |
 | `vendor` | Vendor | Text | - | Legal requirement | 152, 165 | The vendor that made the determination. |
 
+### Entity `hvcre_reclassification`
+
+Evidence and decision for a reclassified HVCRE facility.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `hvcre_reclassification` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `hvcre_reclassification_current`
+- Restricted: no
+- Specification section: 3.6
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `approved_by` | Authorized decision maker | Id | - | Election | 150 | The authenticated actor who recorded the decision. |
+| `cash_flow_evidence` | Cash flow evidence | Record | - | Election | 150 | The property analysis and relevant period supporting the finding. |
+| `cash_flow_finding` | Cash flow finding | Tri | - | Election | 150 | Whether property cash flow satisfies permanent financing underwriting criteria. |
+| `collateral_id` | Financed property | Id | - | Election | 150 | The property to which both findings apply. |
+| `completion_evidence` | Completion evidence | Record | - | Election | 150 | The dated and scoped evidence for completion. |
+| `completion_finding` | Substantial completion | Tri | - | Election | 150 | Whether construction or development is substantially complete. |
+| `decided_at` | Decision time | Timestamp | - | Election | 150 | When the authorized actor reclassified this facility. |
+| `prior_determination_id` | Prior determination | Id | - | Election | 150 | The HVCRE result whose history must be preserved. |
+| `underwriting_criterion` | Permanent financing criterion | Record | - | Election | 150 | The criterion and version used to evaluate the cash flow. |
+
 ### Entity `income_line`
 
 One income line of a financial statement.
@@ -536,6 +607,22 @@ A booked loan.
 | `ybs_small` | Small borrower flag | Bool | - | Election | 097 | The booked YBS flag small. It comes from the current AR-14 determination. |
 | `ybs_young` | Young borrower flag | Bool | - | Election | 095 | The booked YBS flag young. It comes from the current AR-14 determination. |
 
+### Entity `loan_officer_originator_profile`
+
+An officer's assigned originator identifier with evidence.
+
+- Parents: none
+- Key table: `loan_officer_originator_profile` with the columns `id`, `created_at`, `created_by`
+- View: `loan_officer_originator_profile_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `assignment_evidence` | Identifier evidence | Record | - | Election | 114 | The source and effective period for the profile identifier. |
+| `nmlsr_identifier` | Officer's assigned identifier | Text | - | Election | 114 | The assigned one when evidence supports it. |
+| `officer_user_id` | Officer | Id | - | Election | 114 | The staff user whose originator evidence this profile records. |
+
 ### Entity `monitoring_information`
 
 Voluntary monitoring information. It is in a restricted store and no decision rule reads it.
@@ -556,6 +643,50 @@ Voluntary monitoring information. It is in a restricted store and no decision ru
 | `race` | Race | Record | - | Legal requirement | 108, 122 | Aggregate categories, or the Regulation C Appendix B categories when HMDA applies. |
 | `sex` | Sex | Code | `monitoring_information.sex` | Legal requirement | 108, 122 | The sex of the applicant. |
 | `voluntary_notice_given_at` | Voluntary notice given at | Timestamp | - | Legal requirement | 124 | When the applicant was told that the information is for monitoring and is not required. |
+
+### Entity `mortgage_originator_involvement`
+
+An individual's recorded origination involvement with a credit request.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `mortgage_originator_involvement` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `mortgage_originator_involvement_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nmlsr_identifier` | Assigned NMLSR identifier | Text | - | Election | 114 | Actual assigned value at the relevant event when supported. |
+| `originator_user_id` | Actual originator | Id | - | Election | 114 | The person documented as acting on this request. |
+| `reporting_basis` | Origination evidence | Record | - | Election | 114 | Evidence of involvement and selection as of the action date or a supported absence. |
+
+### Entity `originating_institution`
+
+The institution that can originate an application.
+
+- Parents: none
+- Key table: `originating_institution` with the columns `id`, `created_at`, `created_by`
+- View: `originating_institution_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `name` | Institution name | Text | - | Election | 028 | The originating institution name. |
+
+### Entity `originating_office`
+
+A named office that belongs to an originating institution.
+
+- Parents: `originating_institution` (column `originating_institution_id`)
+- Key table: `originating_office` with the columns `id`, `originating_institution_id`, `created_at`, `created_by`
+- View: `originating_office_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `name` | Office name | Text | - | Election | 028 | The originating office's name. |
 
 ### Entity `party`
 
@@ -1695,6 +1826,15 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `3` | Grade 3 | - | - |
 | `4` | Grade 4 | - | - |
 | `5` | Grade 5 | - | - |
+| `6` | Grade 6 | - | - |
+| `7` | Grade 7 | - | - |
+| `8` | Grade 8 | - | - |
+| `9` | Grade 9 | - | - |
+| `10` | Grade 10 | - | - |
+| `11` | Grade 11 | - | - |
+| `12` | Grade 12 | - | - |
+| `13` | Grade 13 | - | - |
+| `14` | Grade 14 | - | - |
 
 ### Code set `credit_decision.risk_rating`
 
@@ -1715,6 +1855,23 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `13` | Grade 13 | - | - |
 | `14` | Grade 14 | - | - |
 
+### Code set `credit_enhancement.enhancement_type`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `guarantee` | Guarantee | - | - |
+| `insurance` | Insurance | - | - |
+| `other` | Other documented enhancement | - | - |
+
+### Code set `credit_enhancement.signature_basis`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `needed_additional_party` | Needed additional party | - | - |
+| `permitted_business_relationship` | Permitted business relationship | - | - |
+| `voluntary` | Voluntary | - | - |
+| `unknown` | Not established | - | - |
+
 ### Code set `credit_report.permissible_purpose`
 
 | Code | Label | External scheme | External code |
@@ -1733,6 +1890,22 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `revolving` | Revolving | - | - |
 | `construction_draws` | Construction draws | - | - |
 
+### Code set `credit_request.business_activity_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `farm_operation` | Farm operation | - | - |
+| `processing_marketing` | Processing and marketing | - | - |
+| `other_identified` | Other identified activity | - | - |
+
+### Code set `credit_request.commodity_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `grain` | Grain | - | - |
+| `livestock` | Livestock | - | - |
+| `other_identified` | Other identified commodity | - | - |
+
 ### Code set `credit_request.credit_form`
 
 | Code | Label | External scheme | External code |
@@ -1747,6 +1920,14 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `producer` | Producer lending authority | - | - |
 | `rural_home_613_3030` | Rural home authority | - | - |
 | `farm_service_613_3020` | Farm service authority | - | - |
+
+### Code set `credit_request.industry_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `agriculture` | Agriculture | - | - |
+| `local_business` | Local business | - | - |
+| `other_identified` | Other identified industry | - | - |
 
 ### Code set `credit_request.payment_frequency`
 
@@ -1767,6 +1948,27 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `operating_line` | Operating line of credit | - | - |
 | `equipment_term` | Equipment term loan | - | - |
 | `other` | Other product | - | - |
+
+### Code set `credit_risk_assessment.facility_lgd_tier`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `tier_1` | Uncalibrated tier 1 | - | - |
+| `tier_2` | Uncalibrated tier 2 | - | - |
+| `tier_3` | Uncalibrated tier 3 | - | - |
+| `tier_4` | Uncalibrated tier 4 | - | - |
+| `tier_5` | Uncalibrated tier 5 | - | - |
+| `tier_6` | Uncalibrated tier 6 | - | - |
+
+### Code set `credit_risk_assessment.ucs_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `acceptable` | Acceptable | - | - |
+| `special_mention` | Special Mention | - | - |
+| `substandard` | Substandard | - | - |
+| `doubtful` | Doubtful | - | - |
+| `loss` | Loss | - | - |
 
 ### Code set `document.document_type`
 

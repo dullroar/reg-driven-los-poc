@@ -19,3 +19,13 @@
 - AT-38: completion evidence.
 - AT-39: decision and report evidence.
 - AT-40: HMDA property-use fact.
+
+## B01 credit structure
+
+- EV-20: authorized HVCRE reclassification after both findings are established.
+- AT-41: guarantee signature basis, with permitted and impermissible branches.
+- AT-42: liability limits, independent attribution bases and exclusion evidence.
+- AT-43: evidenced HVCRE reclassification and retained history.
+- AT-44: originating organization and actual primary mortgage originator.
+- AT-45: local activity classification and reconciliation of booked principal.
+- AT-46: one decision grade scale, separate facility LGD and actual exposure classification.
