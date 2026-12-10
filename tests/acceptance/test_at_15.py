@@ -219,6 +219,6 @@ def test_g05_blocked_until_policy_and_n06_receipt(seeded_rt, policy: bool, recei
 def test_g05_compares_the_policy_amount_with_the_required_coverage(seeded_rt, coverage, short: bool) -> None:
     _run_ar16(seeded_rt)
     _record_policy(seeded_rt, coverage)
-    assert condition_state(seeded_rt, APPLICATION_ID, "DL-28") == "met"
+    assert condition_state(seeded_rt, APPLICATION_ID, "DL-28") == ("open" if short else "met")
     codes = {b.code for b in check(seeded_rt, "G-05", APPLICATION_ID).blockers}
     assert ("G05_FLOOD_COVERAGE_SHORT" in codes) is short
