@@ -1,4 +1,9 @@
 rule,outcome,applies
+G-03,not_joint,N
+G-03,joint_intent_proved,Y
+G-03,late_joint_intent,Unknown
+G-03,indeterminate,Unknown
+G-03,late_demo_exception,Unknown
 AR-03,covered,Y
 AR-03,exempt_business_or_agricultural_purpose,N
 AR-03,exempt_not_a_natural_person,N
