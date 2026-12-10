@@ -219,3 +219,35 @@ def test_the_package_imports_only_the_operations():
                 found.update(alias.name for alias in node.names)
     inside = {name for name in found if name == "los" or name.startswith("los.")}
     assert inside <= {"los.operations", "los.demo.runner"}
+
+
+def test_portfolio_saved_values_keep_numeric_type_for_operation_inputs():
+    from los.demo.runner import Step, _fill
+
+    step = Step("fixture", 1, "2027-03-01T09:00:00-06:00", "u-officer", "example")
+    names = {"deadline": 42, "request": "loan-1"}
+    assert _fill(
+        {"deadline_id": "{deadline}", "label": "Duty {deadline}", "path": "{request}"}, step, names, preserve_type=True
+    ) == {
+        "deadline_id": 42,
+        "label": "Duty 42",
+        "path": "loan-1",
+    }
+
+
+def test_the_flood_determinations_use_their_exact_form_and_building(portfolio):
+    db, apps, saved = portfolio
+    for name in ("08-booked-home", "13-flood-no-insurance"):
+        events = of_application(db, "events.list", apps[name])["items"]
+        (completed,) = [event for event in events if event["event_type"] == "flood_determination_completed"]
+        payload = completed["payload"]
+        assert payload["flood_determination_id"] == saved[name]["sfhdf_form"]
+        assert payload["evidence_document_id"] == saved[name]["sfhdf_document"]
+        assert payload["deadline_id"] == saved[name]["flood_duty"]
+        assert payload["credit_request_id"] == saved[name]["request"]
+        (row,) = [
+            r
+            for r in of_application(db, "deadlines.list", apps[name])["legal"]
+            if r["deadline_id"] == payload["deadline_id"]
+        ]
+        assert row["status"] == "met" and row["satisfied_by_event_id"] == completed["event_id"]

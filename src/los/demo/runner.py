@@ -75,14 +75,14 @@ def _read(path: Path) -> list[Step]:
     return steps
 
 
-def run_portfolio(db_path: str | Path, folder: str | Path = DEFAULT_PORTFOLIO) -> dict[str, dict[str, str]]:
+def run_portfolio(db_path: str | Path, folder: str | Path = DEFAULT_PORTFOLIO) -> dict[str, dict[str, Any]]:
     """Run the portfolio on a database that `los load` made. Return the saved values of each file.
 
     Stop with `PortfolioError` at the first answer that is not expected.
     """
     steps = load_portfolio(folder)
     _refuse_a_second_portfolio(db_path, steps)
-    saved: dict[str, dict[str, str]] = {step.file: {} for step in steps}
+    saved: dict[str, dict[str, Any]] = {step.file: {} for step in steps}
     for moment, group in _by_time(steps):
         _set_clock(db_path, moment)
         # A new session reads the new time of the clock.
@@ -123,14 +123,14 @@ def _refuse_a_second_portfolio(db_path: str | Path, steps: list[Step]) -> None:
         raise PortfolioError(f"the database holds a portfolio already (for example {held[0]}). Load it again first.")
 
 
-def _run_step(session: Any, step: Step, names: dict[str, str]) -> None:
+def _run_step(session: Any, step: Step, names: dict[str, Any]) -> None:
     outcome = call_operation(
         session,
         step.user,
         step.op,
         path=_fill(step.path, step, names),
         query=_fill(step.query, step, names),
-        body=_fill(step.body, step, names),
+        body=_fill(step.body, step, names, preserve_type=True),
     )
     wanted = step.expect.get("status", 200)
     if outcome.status != wanted:
@@ -143,14 +143,22 @@ def _run_step(session: Any, step: Step, names: dict[str, str]) -> None:
         names[name] = _pick(outcome.data, key, step)
 
 
-def _fill(value: Any, step: Step, names: dict[str, str]) -> Any:
+def _fill(value: Any, step: Step, names: dict[str, Any], *, preserve_type: bool = False) -> Any:
     """Put the saved values in the place of the names in braces."""
     if isinstance(value, dict):
-        return {_fill(key, step, names): _fill(item, step, names) for key, item in value.items()}
+        return {
+            _fill(key, step, names): _fill(item, step, names, preserve_type=preserve_type)
+            for key, item in value.items()
+        }
     if isinstance(value, list):
-        return [_fill(item, step, names) for item in value]
+        return [_fill(item, step, names, preserve_type=preserve_type) for item in value]
     if not isinstance(value, str):
         return value
+    whole = NAME.fullmatch(value)
+    if whole and preserve_type:
+        if whole[1] not in names:
+            raise PortfolioError(f"{step.where}: no earlier step saved the name `{whole[1]}`")
+        return names[whole[1]]
 
     def replace(match: re.Match) -> str:
         if match[1] not in names:
