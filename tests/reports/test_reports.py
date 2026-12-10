@@ -576,3 +576,82 @@ def test_board_report_lists_an_override_an_exception_and_a_compensating_control(
     assert items[1]["details"]["exception"]["standard"] == "DSCR"
     assert board.overrides_and_exceptions(hrt, date(2027, 1, 1), date(2027, 3, 31)) == items
     assert board.overrides_and_exceptions(hrt, date(2027, 4, 1), date(2027, 6, 30)) == []
+
+
+@pytest.mark.spec("104", "AR-14")
+@pytest.mark.parametrize(
+    "flags",
+    [
+        {"young": True, "beginning": False, "small": True},
+        {"young": "unknown", "beginning": False, "small": True},
+    ],
+)
+def test_ybs_unresolved_snapshot_never_counts_stale_flags(hrt, flags):
+    _row(hrt, "loan", "UNRESOLVED", credit_request_id=CR)
+    content = {
+        "credit_request_id": CR,
+        "determinations": [
+            {"rule_id": "AR-14", "subject_id": CR, "effective_outcome": "indeterminate", "details": flags}
+        ],
+        "term_sets": {"booked": {"amount": "200000.00"}},
+    }
+    hrt.conn.execute(
+        "INSERT INTO origination_snapshot (loan_id, written_at, written_by, content) VALUES (?,?,?,?)",
+        ("UNRESOLVED", hrt.clock.now().isoformat(), "u-book", json.dumps(content)),
+    )
+    report = ybs.ybs_report(hrt, date(2027, 1, 1), date(2027, 3, 31))
+    assert report["loans"] == 0 and report["unflagged"] == ["UNRESOLVED"]
+    assert report["amount"] == Decimal(0)
+
+
+@pytest.mark.spec("104", "AR-14")
+def test_ybs_report_requires_strict_boolean_flags_even_for_decided_scope(hrt):
+    _row(hrt, "loan", "MALFORMED", credit_request_id=CR)
+    content = {
+        "credit_request_id": CR,
+        "determinations": [
+            {
+                "rule_id": "AR-14",
+                "subject_id": CR,
+                "effective_outcome": "ybs",
+                "details": {"young": "unknown", "beginning": False, "small": True},
+            }
+        ],
+        "term_sets": {"booked": {"amount": "200000.00"}},
+    }
+    hrt.conn.execute(
+        "INSERT INTO origination_snapshot (loan_id, written_at, written_by, content) VALUES (?,?,?,?)",
+        ("MALFORMED", hrt.clock.now().isoformat(), "u-book", json.dumps(content)),
+    )
+    report = ybs.ybs_report(hrt, date(2027, 1, 1), date(2027, 3, 31))
+    assert report["loans"] == 0 and report["unflagged"] == ["MALFORMED"]
+
+
+@pytest.mark.spec("104", "AR-14")
+def test_ybs_report_keeps_legacy_boolean_snapshot_without_outcome(hrt):
+    _book(hrt, "LEGACY", flags={"young": True, "beginning": False, "small": True}, amount="200000.00")
+    report = ybs.ybs_report(hrt, date(2027, 1, 1), date(2027, 3, 31))
+    assert report["loans"] == 1 and report["young"]["count"] == 1 and not report["unflagged"]
+
+
+@pytest.mark.spec("104", "AR-14")
+def test_ybs_report_counts_consumer_producer_and_excludes_verified_nonfarmer(hrt):
+    for loan, outcome, details in (
+        ("FARMER", "ybs", {"young": True, "beginning": False, "small": True}),
+        ("NONFARM", "not_applicable", {}),
+    ):
+        _row(hrt, "loan", loan, credit_request_id=CR)
+        content = {
+            "credit_request_id": CR,
+            "determinations": [
+                {"rule_id": "AR-01", "subject_id": CR, "effective_outcome": "consumer"},
+                {"rule_id": "AR-14", "subject_id": CR, "effective_outcome": outcome, "details": details},
+            ],
+            "term_sets": {"booked": {"amount": "200000.00"}},
+        }
+        hrt.conn.execute(
+            "INSERT INTO origination_snapshot (loan_id, written_at, written_by, content) VALUES (?,?,?,?)",
+            (loan, hrt.clock.now().isoformat(), "u-book", json.dumps(content)),
+        )
+    report = ybs.ybs_report(hrt, date(2027, 1, 1), date(2027, 3, 31))
+    assert report["loans"] == 1 and report["young"]["count"] == 1 and not report["unflagged"]
