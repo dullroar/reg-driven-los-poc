@@ -177,6 +177,7 @@ The link between a credit request and a collateral, with the lien position.
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `appraisal_exemption_claimed` | Appraisal exemption claimed | Code | `valuation.appraisal_exemption_basis` | Legal requirement | 046 | The exemption of 12 CFR 614.4260(c) that the institution claims for this lien. The basis must be in the file. |
+| `income_capacity_basis` | Property income documentation basis | Record | - | Legal requirement | 053 | Document integral_to_primary_repayment, supports_primary_repayment, rental_market_appeal, integral_to_agricultural_or_aquatic_operation, and a supporting document identifier. |
 | `lien_position` | Lien position | Int | - | Legal requirement | 015 | 1 is first. Confirm it at closing from the title evidence. |
 | `lien_position_confirmed` | Lien position confirmed | Bool | - | Election | 015 | The lien position was confirmed at closing from the title evidence. Gate G-06 reads it. |
 | `senior_lien_flood_coverage_adequate` | Senior lien has adequate flood coverage | Tri | - | Legal requirement | 164 | For a subordinate lien: the senior lien holder already requires adequate flood insurance. |
@@ -284,6 +285,7 @@ One request for a credit facility inside an application.
 | `dwelling_share_of_collateral_value` | Dwelling share of collateral value | Ratio | - | Legal requirement | 141 | For 1-4 family residential property: the dwelling as a share of the appraised collateral value. |
 | `existing_borrower_new_note` | Existing borrower new note | Bool | - | Legal requirement | 071 | A new note of an existing borrower triggers a new effective interest rate disclosure. |
 | `expected_closing_date` | Expected closing date | Date | - | Election | - | The planned loan transaction date. Rules that test a date use it; without it they use the evaluation date. |
+| `fca_business_loan_evidence` | FCA business loan evidence | Record | - | Legal requirement | 016 | Document category (business_entity, farming_individual, or not_business) and a supporting document identifier for the FCA appraisal exemption. |
 | `fca_lending_authority` | FCA lending authority | Code | `credit_request.fca_lending_authority` | Legal requirement | DL-18 | The documented lending authority for the loan. |
 | `fiduciary_capacity` | Fiduciary capacity | Bool | - | Legal requirement | - | The institution acts as a fiduciary (for example a trustee); excluded from HMDA. |
 | `first_payment_date` | First payment date | Date | - | Legal requirement | 024 | The date of the first payment. |
@@ -700,9 +702,11 @@ One ranked source of repayment of a credit request.
 
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
+| `depends_on_cash_rental_of_real_estate` | Depends on cash rental of real estate | Tri | - | Legal requirement | 016 | Whether the primary repayment source depends on income from cash rental of real estate. |
 | `depends_on_collateral_sale` | Depends on collateral sale | Tri | - | Legal requirement | 019, 139 | The source depends on the sale of the collateral. |
 | `depends_on_future_income_of_property` | Depends on future income of property | Tri | - | Legal requirement | 019, 139 | The source depends on the future income of the property. |
 | `depends_on_real_estate_rental` | Depends on real estate rental | Tri | - | Legal requirement | 019, 139 | The source depends on the rental of real estate. |
+| `depends_on_real_estate_sale` | Depends on real estate sale | Tri | - | Legal requirement | 016 | Whether this repayment source depends on income from sale of real estate, including property other than the collateral. |
 | `depends_on_refinancing` | Depends on refinancing | Tri | - | Legal requirement | 019, 139 | The source depends on a refinancing. |
 | `description` | Description | Text | - | Legal requirement | 019, 139 | What the source of repayment is. |
 | `rank` | Rank | Int | - | Legal requirement | 019, 139 | The rank of the source of repayment. |

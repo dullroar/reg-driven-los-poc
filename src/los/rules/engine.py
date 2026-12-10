@@ -53,6 +53,13 @@ _FLOOD_SCOPE_INPUTS = {
     ("flood_determination", "structure_id"),
 }
 
+# A first exemption claim has no prior version ID. Positive cash-rental evidence can decide the exemption
+# while a missing sale-of-real-estate fact is still the first reported dependency.
+_APPRAISAL_SCOPE_INPUTS = {
+    ("collateral_link", "appraisal_exemption_claimed"),
+    ("repayment_source", "depends_on_cash_rental_of_real_estate"),
+}
+
 # An application that a run is working on, for each runtime: a fact that the run itself derives does
 # not start a second run inside the first.
 _RUNNING: set[tuple[int, str]] = set()
@@ -408,7 +415,8 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     """Run the rules again for each application that relied on the fact. Record EV-19 for a changed value."""
     key = _fact_key(new)
     applications = _reliant(rt, key)
-    if (new.entity, new.attribute) in _FLOOD_SCOPE_INPUTS:
+    facet = (new.entity, new.attribute)
+    if facet in _FLOOD_SCOPE_INPUTS or facet in _APPRAISAL_SCOPE_INPUTS:
         for application_id in application_of(rt, new.entity, new.entity_id):
             applications.setdefault(application_id, [])
     for application_id, relied in applications.items():

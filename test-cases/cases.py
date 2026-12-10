@@ -56,8 +56,36 @@ def case(case_id: str, title: str):
 def hp01(c: Case):
     p = d.LINDQVIST
     set_clock(c, "2027-03-01")  # a Monday
-    ids = build_consumer_home(c, p)
+    ids = build_consumer_home(c, p, include_repayment_source=False)
     app, request = ids["app"], ids["request"]
+    evaluation = determinations(c, app).get("AR-13", {})
+    c.expect(
+        evaluation.get("outcome") == "appraisal_licensed_or_certified",
+        "the 285,000 consumer loan has its evaluation type without a repayment source",
+        evaluation,
+    )
+    evaluation_detail = c.ok(
+        c.api.get(f"/determinations/{evaluation['determination_id']}", OFFICER), "read the evaluation details"
+    )
+    c.expect(
+        evaluation_detail["details"]["income_capacity_documentation_required"] is None,
+        "the separate property income documentation question remains undecided",
+        evaluation_detail["details"],
+    )
+    child(
+        c,
+        "credit_request",
+        request,
+        "repayment_source",
+        {
+            "rank": "1",
+            "description": "Wage income",
+            "depends_on_collateral_sale": "N",
+            "depends_on_real_estate_rental": "N",
+            "depends_on_future_income_of_property": "N",
+        },
+        user=OFFICER,
+    )
     overview = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application date")
     application_day = datetime.fromisoformat(overview["received_at"]).astimezone(ZoneInfo("America/Chicago")).date()
     record(
@@ -626,6 +654,31 @@ def ec05(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, d.ECKHOFF)
     app, request = ids["app"], ids["request"]
+    record(
+        c,
+        "credit_request",
+        request,
+        {
+            "fca_business_loan_evidence": json.dumps(
+                {"category": "farming_individual", "reference": "EC-05 farming loan record"}
+            )
+        },
+        source="document",
+    )
+    record(
+        c,
+        "collateral_link",
+        ids["link"],
+        {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"},
+        source="document",
+    )
+    record(
+        c,
+        "repayment_source",
+        ids["repayment_source"],
+        {"depends_on_real_estate_sale": "N", "depends_on_cash_rental_of_real_estate": "Y"},
+        source="document",
+    )
     for value, wanted in (
         ("250000.00", "valuation"),
         ("250000.01", "appraisal_licensed_or_certified"),
@@ -636,6 +689,31 @@ def ec05(c: Case):
         got = outcomes(c, app).get("AR-13")
         c.expect(got == wanted, f"transaction value {value} gives {wanted}", got)
     other = build_business(c, {**d.VANDER_PLOEG, "transaction_value": "600000.00"})
+    record(
+        c,
+        "credit_request",
+        other["request"],
+        {
+            "fca_business_loan_evidence": json.dumps(
+                {"category": "farming_individual", "reference": "EC-05 farm operation record"}
+            )
+        },
+        source="document",
+    )
+    record(
+        c,
+        "collateral_link",
+        other["link"],
+        {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"},
+        source="document",
+    )
+    record(
+        c,
+        "repayment_source",
+        other["repayment_source"],
+        {"depends_on_real_estate_sale": "N", "depends_on_cash_rental_of_real_estate": "N"},
+        source="document",
+    )
     got = determinations(c, other["app"]).get("AR-13", {})
     c.expect(
         got.get("outcome") == "valuation",

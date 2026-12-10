@@ -53,7 +53,9 @@ def outcomes(c: Case, app) -> dict:
     return {rule: d["outcome"] for rule, d in determinations(c, app).items()}
 
 
-def build_consumer_home(c: Case, p: dict, channel="in_person", user=OFFICER, before_pricing=None) -> dict:
+def build_consumer_home(
+    c: Case, p: dict, channel="in_person", user=OFFICER, before_pricing=None, include_repayment_source=True
+) -> dict:
     """Take a consumer rural home application to the point where the six TRID elements are on file."""
     ids: dict = {}
     created = c.ok(c.api.post("/applications", {"channel": channel}, user), "take the application")
@@ -144,20 +146,21 @@ def build_consumer_home(c: Case, p: dict, channel="in_person", user=OFFICER, bef
         },
         user=user,
     )
-    child(
-        c,
-        "credit_request",
-        request,
-        "repayment_source",
-        {
-            "rank": "1",
-            "description": p.get("repayment", "Wage income"),
-            "depends_on_collateral_sale": "N",
-            "depends_on_real_estate_rental": "N",
-            "depends_on_future_income_of_property": "N",
-        },
-        user=user,
-    )
+    if include_repayment_source:
+        child(
+            c,
+            "credit_request",
+            request,
+            "repayment_source",
+            {
+                "rank": "1",
+                "description": p.get("repayment", "Wage income"),
+                "depends_on_collateral_sale": "N",
+                "depends_on_real_estate_rental": "N",
+                "depends_on_future_income_of_property": "N",
+            },
+            user=user,
+        )
     child(
         c,
         "collateral",
@@ -421,7 +424,7 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
         c.api.post(f"/applications/{app}/credit-requests", {"facts": p["request"], "purposes": p["purposes"]}, OFFICER),
         "add the credit request",
     )["credit_request_id"]
-    child(
+    ids["repayment_source"] = child(
         c,
         "credit_request",
         request,

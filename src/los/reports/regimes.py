@@ -297,6 +297,16 @@ class _Application:
                 citation = "; ".join(current.cites) or regime.citation
                 outcome = str(determinations.effective_outcome(conn, rule_id, subject_id))
                 value = self.outcomes.get((rule_id, outcome), APPLIES_UNKNOWN)
+                if regime.regime_id == "collateral_evaluation" and rule_id == "AR-13":
+                    duty = current.details.get("income_capacity_documentation_required", "not_recorded")
+                    if duty is None or duty is True:
+                        text = (
+                            "The property income and debt-servicing capacity duty is not decided."
+                            if duty is None
+                            else "The property income and debt-servicing capacity documentation is required; "
+                            "its completion is not verified."
+                        )
+                        problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                 if (
                     regime.regime_id == "hpml"
                     and rule_id == "AR-05"

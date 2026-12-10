@@ -14,8 +14,9 @@ Acceptance tests: AT-07 and AT-14.
 ## How AR-13 follows the transaction value (AT-14)
 
 The primary repayment source of this loan is the income of the farm. It is not the sale or the rent of real
-estate. Thus the business-loan exemption of 12 CFR 614.4260(c) applies to a transaction value of 1000000.00 or
-less.
+estate. The seed records the farming-individual basis and its supporting reference, a business-loan exemption
+claim on the collateral link, and both sale and rental dependencies as negative. These facts support the
+business-loan exemption of 12 CFR 614.4260(c) for a transaction value of 1000000.00 or less.
 
 | Transaction value | Repayment source as in the seed | Repayment source depends on the rent of real estate |
 | --- | --- | --- |
