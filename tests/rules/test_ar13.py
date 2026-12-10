@@ -54,6 +54,7 @@ def context(
     sources=((1, "N", "N"),),
     link_facts=None,
     amounts=None,
+    sale_real_estate=None,
 ):
     """One collateral link CL1 from credit request CR1 to collateral C1.
 
@@ -85,6 +86,8 @@ def context(
             "depends_on_real_estate_rental": rental,
             "depends_on_future_income_of_property": future_income[0] if future_income else "N",
         }
+        if sale_real_estate is not None:
+            facts[("repayment_source", source_id)]["depends_on_real_estate_sale"] = sale_real_estate
 
     outcomes = {}
     if purpose is not None:
@@ -107,6 +110,43 @@ def context(
 
 def run(ctx):
     return evaluate("AR-13", ctx, "CL1")
+
+
+def test_unclaimed_consumer_home_does_not_wait_for_repayment_source():
+    result = run(context(value="285000.00", collateral_type="dwelling_1_4", purpose="consumer", sources=()))
+    assert result.outcome == "appraisal_licensed_or_certified"
+    assert not result.details["exemption_basis"]
+
+
+def test_ar01_business_purpose_alone_does_not_prove_fca_business_exemption():
+    result = run(context(value="900000.00", purpose="agricultural"))
+    assert result.outcome == "appraisal_licensed_or_certified"
+    assert not result.details["exemption_basis"]
+
+
+def test_claimed_fca_business_exemption_requires_rank_one_source():
+    claim = {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"}
+    proof = {"fca_business_loan_evidence": {"category": "business_entity", "reference": "DOC-1"}}
+    result = run(context(value="900000.00", purpose="consumer", sources=(), link_facts=claim, amounts=proof))
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:child:repayment_source:rank_1" in result.missing_facts
+
+
+def test_claimed_fca_business_exemption_requires_all_real_estate_sale_evidence():
+    claim = {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"}
+    proof = {"fca_business_loan_evidence": {"category": "business_entity", "reference": "DOC-1"}}
+    ctx = context(value="900000.00", purpose="consumer", link_facts=claim, amounts=proof)
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert "repayment_source:RS1:depends_on_real_estate_sale" in result.missing_facts
+
+
+def test_claimed_fca_business_exemption_uses_explicit_all_real_estate_sale_and_cash_rental():
+    claim = {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"}
+    proof = {"fca_business_loan_evidence": {"category": "farming_individual", "reference": "DOC-1"}}
+    result = run(context(value="900000.00", purpose="consumer", link_facts=claim, amounts=proof, sale_real_estate="N"))
+    assert result.outcome == "valuation"
+    assert result.details["exemption_basis"] == "business_loan_not_real_estate_dependent"
 
 
 @pytest.mark.parametrize(("required", "outcome"), [(True, "appraisal_certified"), (None, "indeterminate")])
