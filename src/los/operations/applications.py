@@ -34,6 +34,7 @@ _OWN_OPERATION = frozenset(
         "credit_request",
         "originating_office",
         "credit_enhancement",
+        "hvcre_reclassification",
         "mortgage_originator_involvement",
         "purpose_allocation",
         "pricing_terms",

@@ -53,11 +53,12 @@ def _target(call: Call, *, reading: bool = False) -> tuple[str, str]:
         and not set(REGISTRY["guarantees.list"].roles).intersection(call.user["roles"])
     ):
         raise NotFound(f"there is no entity {entity}")
-    originator_read = {
+    scoped_read = {
         "mortgage_originator_involvement": "originators.involvements",
         "loan_officer_originator_profile": "originators.profiles",
+        "hvcre_reclassification": "hvcre.reclassifications",
     }.get(entity)
-    if reading and originator_read and not set(REGISTRY[originator_read].roles).intersection(call.user["roles"]):
+    if reading and scoped_read and not set(REGISTRY[scoped_read].roles).intersection(call.user["roles"]):
         raise NotFound(f"there is no entity {entity}")
     row = call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone()  # read model
     if row is None:

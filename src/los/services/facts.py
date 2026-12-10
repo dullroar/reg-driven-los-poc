@@ -132,6 +132,8 @@ def record_facts(
     on file, the function records EV-02 for the element (once for each application); the sixth element gives EV-03.
     """
     facts: list[Fact] = []
+    if entity == "hvcre_reclassification":
+        raise FactError("Use the authorized HVCRE reclassification operation.", spec_ids=("150",))
     if entity == "credit_request" and "primary_purpose_analysis" in values:
         raise FactError("Use the purpose analysis operation to record or confirm the analysis.", spec_ids=("AR-01",))
     if entity == "credit_request" and {

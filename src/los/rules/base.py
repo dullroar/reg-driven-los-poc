@@ -114,6 +114,11 @@ class RuleContext:
         self.params_read[name] = version
         return value
 
+    def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
+        """Find a verified HVCRE act, if supported by the source."""
+        lookup = getattr(self._source, "reclassification_event", None)
+        return lookup(request_id, record_id) if lookup else None
+
     def outcome(self, rule_id: str, subject_id: str) -> Result:
         """Return the result of an earlier rule. An absent result counts as `indeterminate`."""
         found = self._source.outcome(rule_id, subject_id) or Result(INDETERMINATE)
