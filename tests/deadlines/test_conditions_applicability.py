@@ -1,6 +1,7 @@
 """A condition is open only when its rule says that it applies (finding F-06, DT-1, gate G-05)."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,16 @@ def test_s07_after_the_rules_shows_the_hpml_escrow_as_not_applicable(s07_rt):
     assert found["DL-17"]["state"] == "not_applicable"
     assert "AR-05" in found["DL-17"]["reason"]
     assert found["DL-14a"]["state"] != "open"
+
+
+@pytest.mark.spec("DL-17")
+def test_s07_seed_denial_ends_duties_only_at_recorded_occurrence(s07_rt):
+    s07_rt.clock.set(datetime.fromisoformat("2027-04-01T09:59:59-05:00"))
+    assert conditions(s07_rt, "s07-app")["DL-17"]["state"] == "not_determined"
+    s07_rt.clock.set(datetime.fromisoformat("2027-04-01T10:00:00-05:00"))
+    result = conditions(s07_rt, "s07-app")["DL-17"]
+    assert result["state"] == "not_applicable"
+    assert "denied" in result["reason"]
 
 
 # -- the states -----------------------------------------------------------------------------------

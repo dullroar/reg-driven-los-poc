@@ -36,7 +36,7 @@ def test_decisions_on_several_scenarios_all_have_a_delegation(crt):
     assert decisions_without_delegation(crt) == []
     # the query finds a decision whose delegation row is too small
     crt.conn.execute("UPDATE delegation SET max_exposure = '1.00' WHERE delegation_id = 'DEL-AP1'")
-    assert decisions_without_delegation(crt) == [first]
+    assert set(decisions_without_delegation(crt)) == {first, SEEDED_DENIAL}
 
 
 def test_a_decision_outside_the_authority_can_not_be_recorded(crt):
