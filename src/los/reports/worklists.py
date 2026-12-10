@@ -402,7 +402,7 @@ SECTIONS = (
         "analyst",
         ("underwriter",),
         "Applications to analyse",
-        "These applications are complete and have no credit decision.",
+        "These applications need credit analysis or review of a purpose analysis.",
         (
             *COMMON_COLUMNS,
             ("requested_amount", "Amount"),

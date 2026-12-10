@@ -30,7 +30,7 @@
 {%- elif key == "regimes" -%}
   <ul>{% for item in row.regimes %}<li>{{ item.label }}: {{ compliance_mark(item.mark) }}</li>{% endfor %}</ul>
 {%- elif key == "purpose_reviews" -%}
-  {%- if row.purpose_reviews %}<a href="/applications/{{ row.application_id }}/tasks">Review the purpose analysis</a>{% else %}None{% endif -%}
+  {%- if row.purpose_reviews %}<a href="/applications/{{ row.application_id }}/tasks">Review the purpose analysis</a>{% else %}No review needed{% endif -%}
 {%- elif key == "missing_items" -%}
   {{ row.missing_items | yes_no }}
 {%- elif key in ("requested_amount", "amount") -%}
