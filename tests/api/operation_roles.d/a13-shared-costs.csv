@@ -1,0 +1,4 @@
+method,operation,roles
+POST,closing_groups.record,loan_officer compliance
+GET,closing_groups.list,loan_officer customer_service_rep compliance examiner
+GET,closing_groups.get,loan_officer customer_service_rep compliance examiner

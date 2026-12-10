@@ -641,6 +641,340 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/applications/{application_id}/closing-groups": {
+      "get": {
+        "description": "List planned closing group revisions.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist, Examiner.\n\nResult: `{\"items\": [group]}` with immutable group revisions. 404 if application is unknown.",
+        "operationId": "closing_groups.list",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List planned closing group revisions",
+        "tags": [
+          "closing_groups"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance",
+          "examiner"
+        ]
+      },
+      "post": {
+        "description": "Record a planned closing group and its allocated costs.\n\nRoles: Loan Officer, Compliance Specialist.\n\nRecord planned, same-application group evidence and reconciled shares.\n\nResult: `{\"group_id\": id}`. Uses authenticated actor and current policy and principal versions.\n404 if the application is unknown; 422 if scope, evidence, eligible costs or shares are invalid.\nActual co-closing is not certified by this operation.",
+        "operationId": "closing_groups.record",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "actual_document_id": "example-id",
+                "borrower_party_id": "example-id",
+                "closing_date": "2027-03-01",
+                "closing_evidence": "Example text",
+                "costs": [],
+                "members": [],
+                "replaces_group_id": "example-id",
+                "status": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "actual_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "borrower_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "closing_date": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "closing_evidence": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "costs": {
+                    "description": "A JSON list. The description of the operation says more.",
+                    "items": {},
+                    "type": "array"
+                  },
+                  "members": {
+                    "description": "A JSON list. The description of the operation says more.",
+                    "items": {},
+                    "type": "array"
+                  },
+                  "replaces_group_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "status": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "borrower_party_id",
+                  "closing_date",
+                  "closing_evidence",
+                  "members",
+                  "costs"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record a planned closing group and its allocated costs",
+        "tags": [
+          "closing_groups"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/closing-groups/{group_id}": {
+      "get": {
+        "description": "Read one planned closing group revision.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist, Examiner.\n\nResult: group with recorded evidence, policy and principal versions, shares and replacement IDs.\n\n404 if the group or application is unknown.",
+        "operationId": "closing_groups.get",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The value of `group_id` in the path.",
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read one planned closing group revision",
+        "tags": [
+          "closing_groups"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/commitment/accept": {
       "post": {
         "description": "The applicant accepted the commitment.\n\nRoles: Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"application_id\", \"status\"}`. The status is `closing_prep`. 404 for an unknown\napplication. 409 `workflow` when the application is not `approved`.",
@@ -4011,7 +4345,7 @@
     },
     "/api/v1/applications/{application_id}/notices/{notice_id}/preview": {
       "get": {
-        "description": "Show the text that a notice would have now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"notice_id\", \"template_version\", \"text\", \"data_snapshot\"}`. It stores nothing.\nFor N-01, optional query `recipient_party_id` selects that recipient's copy. For N-12 and N-13 use\n`credit_request_id` and `recipient_party_id` when there is more than one choice. `joint_recipient_party_id`\nis for a score-free N-12 addressed to two consumers at the same address. For N-06 and N-07, use\n`credit_request_id` to select the credit request. 404 for an unknown application or\nnotice. 400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence.",
+        "description": "Show the text that a notice would have now.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"notice_id\", \"template_version\", \"text\", \"data_snapshot\"}`. It stores nothing.\nFor N-01, optional query `recipient_party_id` selects that recipient's copy. For N-12 and N-13 use\n`credit_request_id` and `recipient_party_id` when there is more than one choice. `joint_recipient_party_id`\nis for a score-free N-12 addressed to two consumers at the same address. For N-04, N-06 and N-07, use\n`credit_request_id` to select the credit request. 404 for an unknown application or\nnotice. 400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence.",
         "operationId": "notices.preview",
         "parameters": [
           {
@@ -4140,7 +4474,7 @@
     },
     "/api/v1/applications/{application_id}/notices/{notice_id}/send": {
       "post": {
-        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer\nat the same address. All other score notices go to one consumer. A retry with a valid send already on file\nreturns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).\nN-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written\ndelivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
+        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer\nat the same address. All other score notices go to one consumer. A retry with a valid send already on file\nreturns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).\nN-04 uses `credit_request_id` for the selected loan; grouped disclosures need written delivery.\nN-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written\ndelivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
         "operationId": "notices.send",
         "parameters": [
           {
@@ -15180,6 +15514,9 @@
     },
     {
       "name": "closing"
+    },
+    {
+      "name": "closing_groups"
     },
     {
       "name": "compliance_file"

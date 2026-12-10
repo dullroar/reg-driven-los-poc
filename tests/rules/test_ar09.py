@@ -52,12 +52,12 @@ def test_covered_is_not_required():
     assert evaluate("AR-09", context("covered"), "CR1").outcome == "not_required"
 
 
-def test_two_credit_requests_put_the_allocation_method_in_the_details():
+def test_two_credit_requests_keep_the_disclosure_required():
     ctx = context(EXEMPT_PURPOSE, credit_requests=("CR1", "CR2"))
     result = evaluate("AR-09", ctx, "CR1")
     assert result.outcome == "required"
-    assert result.details["allocation_method"] == "pro_rata_by_principal"
-    assert "eir_allocation_method" in ctx.params_read
+    assert result.details["allocation_method"] == ""
+    assert "eir_allocation_method" not in ctx.params_read
 
 
 def test_ar03_indeterminate_is_indeterminate():
@@ -68,11 +68,11 @@ def test_no_ar03_determination_is_indeterminate():
     assert evaluate("AR-09", context(None), "CR1").outcome == "indeterminate"
 
 
-def test_a_missing_allocation_method_with_two_credit_requests_is_indeterminate_and_names_it():
+def test_a_missing_allocation_method_does_not_change_applicability():
     ctx = context(EXEMPT_PURPOSE, credit_requests=("CR1", "CR2"), method=None)
     result = evaluate("AR-09", ctx, "CR1")
-    assert result.outcome == "indeterminate"
-    assert result.missing_facts == ("parameter:eir_allocation_method:value",)
+    assert result.outcome == "required"
+    assert not result.missing_facts
 
 
 def test_one_credit_request_does_not_read_the_allocation_method():
@@ -103,3 +103,36 @@ def test_the_context_records_the_ar03_outcome_that_the_rule_read():
     ctx = context(EXEMPT_PURPOSE)
     evaluate("AR-09", ctx, "CR1")
     assert ctx.outcomes_read == {"AR-03:CR1": EXEMPT_PURPOSE}
+
+
+EXEMPT = "exempt_business_or_agricultural_purpose"
+
+
+def separate_requests(*, method=None):
+    return RuleContext.for_test(
+        facts={
+            ("credit_request", "CR1"): {},
+            ("credit_request", "CR2"): {},
+            ("credit_request", "CR3"): {},
+        },
+        children={("application", "APP1", "credit_request"): ["CR1", "CR2", "CR3"]},
+        parents={("credit_request", "CR1", "application"): "APP1"},
+        params={"eir_allocation_method": method} if method is not None else {},
+        outcomes={("AR-03", "CR1"): EXEMPT},
+    )
+
+
+def test_shared_sibling_requests_without_group_do_not_claim_an_allocation_method():
+    ctx = separate_requests(method="pro_rata_by_principal")
+    result = evaluate("AR-09", ctx, "CR1")
+    assert result.outcome == "required"
+    assert result.details["allocation_method"] == ""
+    assert "eir_allocation_method" not in ctx.params_read
+
+
+def test_closing_group_absent_siblings_do_not_require_allocation_parameter():
+    ctx = separate_requests()
+    result = evaluate("AR-09", ctx, "CR1")
+    assert result.outcome == "required"
+    assert result.details["allocation_method"] == ""
+    assert "eir_allocation_method" not in ctx.params_read

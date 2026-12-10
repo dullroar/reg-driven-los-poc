@@ -207,11 +207,45 @@ def _adjustable_terms(rt: Runtime, terms_id: str) -> dict[str, Any]:
 def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
     """Build the data of N-04, the FCA initial disclosure, for one credit request."""
     request_id = _credit_request(rt, application_id, credit_request_id)
+    if effective_outcome(rt.conn, "AR-09", request_id) == "not_required":
+        raise ControlError("The FCA disclosure does not apply to this credit request.", spec_ids=("AR-09",))
     terms_id = _pricing_terms(rt, request_id)
     rate_type = _fact(rt, "pricing_terms", terms_id, "rate_type")
-    stock = []
-    for stock_id in _children(rt, "stock_purchase", "credit_request_id", request_id):
-        stock.append(
+    from los.services.pricing import assess_current_eir
+
+    assessment = assess_current_eir(rt, request_id)
+    group_id = assessment.group.group_id
+    if group_id and assessment.terms_id != terms_id:
+        raise ControlError("The current pricing terms need review.", spec_ids=("N-04",))
+    if group_id:
+        if assessment.status != "current" or assessment.eir is None or not assessment.fingerprint:
+            raise ControlError(assessment.reason or "The shared closing costs need review.", spec_ids=("N-04",))
+        stock = [
+            {
+                "stock_class": _label(
+                    rt, "stock_purchase.stock_class", _fact(rt, "stock_purchase", item.source_id, "stock_class")
+                ),
+                "amount": item.amount,
+                "included_in_eir": True,
+            }
+            for item in assessment.local_stock
+        ]
+        charges = [
+            {
+                "fee_type": _label(rt, "fee.fee_type", _fact(rt, "fee", item.source_id, "fee_type")),
+                "amount": item.amount,
+            }
+            for item in assessment.local_origination
+        ]
+        stock.extend(
+            {"stock_class": "Shared required stock", "amount": item.amount, "included_in_eir": True}
+            for item in assessment.shared_stock
+        )
+        charges.extend(
+            {"fee_type": "Shared origination charge", "amount": item.amount} for item in assessment.shared_origination
+        )
+    else:
+        stock = [
             {
                 "stock_class": _label(
                     rt, "stock_purchase.stock_class", _fact(rt, "stock_purchase", stock_id, "stock_class")
@@ -219,16 +253,17 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
                 "amount": _fact(rt, "stock_purchase", stock_id, "amount"),
                 "included_in_eir": bool(_fact(rt, "stock_purchase", stock_id, "included_in_eir")),
             }
-        )
-    charges = []
-    for fee_id in _children(rt, "fee", "credit_request_id", request_id):
-        if _fact(rt, "fee", fee_id, "origination_charge_for_eir"):
-            charges.append(
-                {
-                    "fee_type": _label(rt, "fee.fee_type", _fact(rt, "fee", fee_id, "fee_type")),
-                    "amount": _fact(rt, "fee", fee_id, "amount"),
-                }
-            )
+            for stock_id in _children(rt, "stock_purchase", "credit_request_id", request_id)
+        ]
+        charges = [
+            {
+                "fee_type": _label(rt, "fee.fee_type", _fact(rt, "fee", fee_id, "fee_type")),
+                "amount": _fact(rt, "fee", fee_id, "amount"),
+            }
+            for fee_id in _children(rt, "fee", "credit_request_id", request_id)
+            if _fact(rt, "fee", fee_id, "origination_charge_for_eir")
+        ]
+
     options = []
     for option_id in _children(rt, "credit_request", "application_id", application_id):
         prepayment = _optional(rt, "credit_request", option_id, "prepayment_terms")
@@ -246,8 +281,11 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
         )
     return {
         "creditor_name": _param(rt, "institution_name"),
+        "credit_request_id": request_id,
+        "closing_group_id": group_id,
+        "eir_fingerprint": assessment.fingerprint if group_id else None,
         "note_rate": _fact(rt, "pricing_terms", terms_id, "note_rate"),
-        "eir": _fact(rt, "pricing_terms", terms_id, "eir"),
+        "eir": assessment.eir if group_id else _fact(rt, "pricing_terms", terms_id, "eir"),
         "stock": stock,
         "stock_total": sum((item["amount"] for item in stock), Decimal("0")),
         "stock_in_eir_total": sum((item["amount"] for item in stock if item["included_in_eir"]), Decimal("0")),

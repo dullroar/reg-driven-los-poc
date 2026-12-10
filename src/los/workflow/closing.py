@@ -329,13 +329,28 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
         for pricing in rt.conn.execute(
             "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY id", (request_id,)
         ).fetchall():
-            content["pricing"].append(
-                {
-                    "id": pricing["id"],
-                    "credit_request_id": request_id,
-                    "facts": snapshot_facts("pricing_terms", pricing["id"]),
-                }
-            )
+            from los.services.pricing import assess_current_eir
+
+            assessment = assess_current_eir(rt, request_id)
+            facts = snapshot_facts("pricing_terms", pricing["id"])
+            item = {"id": pricing["id"], "credit_request_id": request_id, "facts": facts}
+            if assessment.group.status != "not_grouped":
+                selected = pricing["id"] == assessment.terms_id
+                facts["eir"] = assessment.eir if selected else None
+                item["eir_status"] = assessment.status if selected else "not_available"
+                item["eir_fingerprint"] = assessment.fingerprint if selected else None
+                item["eir_group_id"] = assessment.group.group_id
+                item["eir_shared_costs"] = [
+                    {
+                        "cost_id": share.cost_id,
+                        "kind": share.kind,
+                        "amount": share.amount,
+                        "policy_version_id": share.policy_version_id,
+                        "source_reference": share.source_reference,
+                    }
+                    for share in (*assessment.shared_stock, *assessment.shared_origination)
+                ]
+            content["pricing"].append(item)
         content["terms"][request_id] = {stage: current_terms(rt, request_id, stage) for stage in STAGES}
         for link in links_of(rt, request_id):
             subjects.extend([link["id"], link["collateral_id"]])

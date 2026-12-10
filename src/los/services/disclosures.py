@@ -488,7 +488,19 @@ def send_fca_disclosure(
 ) -> list[str]:
     """Send the FCA initial disclosure (N-04). The event `notice_sent:N-04` meets DL-24."""
     data = content.n04_data(rt, application_id, credit_request_id)
-    return _send(rt, application_id, "N-04", data, by=by, method=method, sent_at=sent_at)
+    if data.get("closing_group_id") and method == "oral":
+        raise ControlError("The grouped FCA disclosure requires written delivery.", spec_ids=("N-04",))
+    return send_notice(
+        rt,
+        application_id,
+        "N-04",
+        recipient_party_ids=recipients_of(rt, application_id),
+        method=method,
+        by=by,
+        data=data,
+        sent_at=sent_at,
+        event_details={"credit_request_id": data["credit_request_id"], "closing_group_id": data["closing_group_id"]},
+    )
 
 
 def send_rate_review_notice(

@@ -65,7 +65,7 @@ def _snapshot(value: Any, known: dict[str, str], label: str = "") -> list[tuple[
     if isinstance(value, dict):
         lines = []
         for key, item in value.items():
-            if key == "code" and "label" in value:
+            if (key == "code" and "label" in value) or key in {"closing_group_id", "eir_fingerprint"}:
                 continue
             name = plain(words(key))
             lines += _snapshot(item, known, f"{label}: {name}" if label else name)
@@ -144,7 +144,7 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
 async def send(request: Request, application_id: str, notice_id: str, _user: UserDep):
     posted = _posted(await request.form())
     body = {"recipient_party_id": posted.get("recipient_party_id", ""), "method": posted.get("method", "")}
-    if notice_id in {"N-12", "N-13"} and posted.get("credit_request_id"):
+    if notice_id in {"N-04", "N-12", "N-13"} and posted.get("credit_request_id"):
         body["credit_request_id"] = posted["credit_request_id"]
     if posted.get("valuation_id"):
         body["valuation_id"] = posted["valuation_id"]

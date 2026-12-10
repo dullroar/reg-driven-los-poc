@@ -24,12 +24,13 @@ def effective_interest_rate(
     """Return the effective interest rate as a percent with 3 places.
 
     The borrower receives the principal less the stock bought and the origination charges. The borrower pays
-    the payments. The borrower gets the stock back with the last payment when `stock_retired_at_end` is true.
+    the payments. This demo assumes the stock is redeemed with the last payment when `stock_retired_at_end` is true;
+    redemption is a borrower inflow and is not guaranteed.
     """
     net = principal - stock_amount - origination_charges
     flows = list(payments)
     if stock_retired_at_end and flows:
-        flows[-1] = flows[-1] + stock_amount
+        flows[-1] = flows[-1] - stock_amount
     return internal_rate(net, flows, payments_per_year)
 
 

@@ -115,6 +115,20 @@ def current_values(call: Call, entity: str, entity_id: str) -> dict[str, Any]:
     return {name: fact.value for name, fact in call.rt.store.current(entity, entity_id).items()}
 
 
+def _current_pricing(call: Call, request_id: str, terms_id: str) -> dict[str, Any]:
+    values = current_values(call, "pricing_terms", terms_id)
+    assessment = pricing_service.assess_current_eir(call.rt, request_id)
+    if assessment.group.status != "not_grouped":
+        if assessment.terms_id and assessment.terms_id != terms_id:
+            values = current_values(call, "pricing_terms", assessment.terms_id)
+            values["pricing_terms_id"] = assessment.terms_id
+        values["eir"] = assessment.eir
+        values["eir_status"] = assessment.status
+        if assessment.reason:
+            values["eir_review_reason"] = assessment.reason
+    return values
+
+
 def _application(call: Call) -> str:
     application_id = call.path["application_id"]
     row = call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone()  # read model
@@ -310,7 +324,7 @@ def get_application(call: Call) -> dict:
                 **current_values(call, "credit_request", request_id),
                 "purposes": purposes,
                 "collateral": collateral,
-                "pricing": {"pricing_terms_id": terms[0], **current_values(call, "pricing_terms", terms[0])}
+                "pricing": {"pricing_terms_id": terms[0], **_current_pricing(call, request_id, terms[0])}
                 if terms
                 else None,
             }
@@ -548,8 +562,13 @@ def price(call: Call) -> dict:
         by=call.user["user_id"],
         change_reason=body.get("change_reason"),
     )
-    values = current_values(call, "pricing_terms", terms_id)
-    return {"ok": True, "pricing_terms_id": terms_id, **{name: values.get(name) for name in _PRICING_RESULTS}}
+    values = _current_pricing(call, request_id, terms_id)
+    return {
+        "ok": True,
+        "pricing_terms_id": terms_id,
+        **{name: values.get(name) for name in _PRICING_RESULTS},
+        **{name: values[name] for name in ("eir_status", "eir_review_reason") if name in values},
+    }
 
 
 @operation(

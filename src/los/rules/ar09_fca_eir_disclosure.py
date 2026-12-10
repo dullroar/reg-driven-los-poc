@@ -10,8 +10,7 @@ So the effective interest rate (EIR) and the Regulation Z APR are alternatives f
 decides Regulation Z coverage, so this rule follows its outcome and does not test the facts again.
 
 Subject: a credit request. Reads: the AR-03 outcome of the same credit request; `existing_borrower_new_note`
-of the credit request (an absent fact counts as false); the credit requests of the application; the parameter
-`eir_allocation_method`, only when the application has more than one credit request.
+of the credit request (an absent fact counts as false). Closing-group evidence is assessed separately for pricing.
 
 This rule decides only that the disclosure is required. The calculation of the rate is in `los.calc`.
 """
@@ -55,12 +54,8 @@ def fca_eir_disclosure(ctx: RuleContext, credit_request_id: str) -> Result:
     new_note = ctx.fact("credit_request", credit_request_id, "existing_borrower_new_note", default=False)
     existing_borrower_trigger = new_note is True
 
-    # Stock and charges must be allocated by a documented method when several loans close together
-    # (12 CFR 617.7125(c), OI-06). Other credit requests of the same application are the stand-in for that.
-    application_id = ctx.parent("credit_request", credit_request_id, "application")
+    # Allocation belongs to documented closing-group evidence, not sibling request count.
     allocation_method = ""
-    if len(ctx.children("application", application_id, "credit_request")) > 1:
-        allocation_method = str(ctx.param("eir_allocation_method"))
 
     rationale = (
         f"Regulation Z does not cover this loan ({reg_z.outcome}), "
