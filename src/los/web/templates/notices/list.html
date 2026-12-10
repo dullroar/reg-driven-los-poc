@@ -1,6 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Notices{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
+{% block title %}Notices
+{% if can("trid.record_corrected_disclosure") %}
+<h2>Record a correction already delivered</h2>
+<p>Record the existing document and delivery; this does not send a notice.</p>
+<form method="post" action="/applications/{{ application_id }}/trid-record/corrected-disclosure" class="stack">
+  <label>Credit request ID <input name="credit_request_id" required></label>
+  <label>Recipient <select name="recipient_party_id">{% for p in parties if p.role in ("applicant", "co_applicant", "borrower", "co_borrower") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}</select></label>
+  <label>Delivery method <select name="method"><option value="in_person">In person</option><option value="us_mail">US mail</option><option value="courier">Courier</option></select></label>
+  <label>Delivery time with UTC offset <input name="delivered_at" placeholder="2027-05-19T10:00:00-05:00" required></label>
+  <label>Evidence document ID <input name="evidence_document_id" required></label>
+  <label>Disclosure version reference <input name="version_reference" required></label>
+  <label>Correction <select name="change_kind"><option value="refund_amount">Refund amount</option><option value="settlement_change">Settlement change</option></select></label>
+  <label>Amount or changed item <input name="change_value" required></label>
+  <label>Settlement information event ID (for a settlement change) <input name="information_event_id"></label><button>Record delivery</button>
+</form>
+<h2>Record completed correction</h2>
+{% for action, title, fields in [
+  ("tolerance-cure", "Refund and corrected disclosure", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("excess_evidence_document_id", "Excess charge evidence document ID"), ("refund_amount", "Refund amount"), ("refund_occurred_at", "Refund time with UTC offset"), ("refund_evidence_document_id", "Refund evidence document ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID")]),
+  ("post-consummation-info", "Settlement change information", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("settlement_event_on", "Settlement event date (YYYY-MM-DD)"), ("information_received_at", "Information receipt time with UTC offset"), ("amount_change_evidence_document_id", "Evidence document ID"), ("description", "Description"), ("amount_change", "Changed item")]),
+  ("post-consummation-correction", "Corrected disclosure after settlement", [("credit_request_id", "Credit request ID"), ("information_event_id", "Information event ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID"), ("correction_evidence_document_id", "Correction evidence document ID")])
+] %}
+<details><summary>{{ title }}</summary><form method="post" action="/applications/{{ application_id }}/trid-record/{{ action }}" class="stack">
+{% for key, label in fields %}<label>{{ label }} <input name="{{ key }}" required></label>{% endfor %}
+{% if action == "post-consummation-info" %}<label><input type="checkbox" name="consumer_amount_changed" value="yes" required> A consumer-paid amount changed</label><label><input type="checkbox" name="not_per_diem" value="yes" required> This change is more than per-diem interest</label>{% endif %}
+<button>Record evidence</button></form></details>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">
+{% if can("trid.record_corrected_disclosure") %}
+<h2>Record a correction already delivered</h2>
+<p>Record the existing document and delivery; this does not send a notice.</p>
+<form method="post" action="/applications/{{ application_id }}/trid-record/corrected-disclosure" class="stack">
+  <label>Credit request ID <input name="credit_request_id" required></label>
+  <label>Recipient <select name="recipient_party_id">{% for p in parties if p.role in ("applicant", "co_applicant", "borrower", "co_borrower") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}</select></label>
+  <label>Delivery method <select name="method"><option value="in_person">In person</option><option value="us_mail">US mail</option><option value="courier">Courier</option></select></label>
+  <label>Delivery time with UTC offset <input name="delivered_at" placeholder="2027-05-19T10:00:00-05:00" required></label>
+  <label>Evidence document ID <input name="evidence_document_id" required></label>
+  <label>Disclosure version reference <input name="version_reference" required></label>
+  <label>Correction <select name="change_kind"><option value="refund_amount">Refund amount</option><option value="settlement_change">Settlement change</option></select></label>
+  <label>Amount or changed item <input name="change_value" required></label>
+  <label>Settlement information event ID (for a settlement change) <input name="information_event_id"></label><button>Record delivery</button>
+</form>
+<h2>Record completed correction</h2>
+{% for action, title, fields in [
+  ("tolerance-cure", "Refund and corrected disclosure", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("excess_evidence_document_id", "Excess charge evidence document ID"), ("refund_amount", "Refund amount"), ("refund_occurred_at", "Refund time with UTC offset"), ("refund_evidence_document_id", "Refund evidence document ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID")]),
+  ("post-consummation-info", "Settlement change information", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("settlement_event_on", "Settlement event date (YYYY-MM-DD)"), ("information_received_at", "Information receipt time with UTC offset"), ("amount_change_evidence_document_id", "Evidence document ID"), ("description", "Description"), ("amount_change", "Changed item")]),
+  ("post-consummation-correction", "Corrected disclosure after settlement", [("credit_request_id", "Credit request ID"), ("information_event_id", "Information event ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID"), ("correction_evidence_document_id", "Correction evidence document ID")])
+] %}
+<details><summary>{{ title }}</summary><form method="post" action="/applications/{{ application_id }}/trid-record/{{ action }}" class="stack">
+{% for key, label in fields %}<label>{{ label }} <input name="{{ key }}" required></label>{% endfor %}
+{% if action == "post-consummation-info" %}<label><input type="checkbox" name="consumer_amount_changed" value="yes" required> A consumer-paid amount changed</label><label><input type="checkbox" name="not_per_diem" value="yes" required> This change is more than per-diem interest</label>{% endif %}
+<button>Record evidence</button></form></details>
+{% endfor %}
+{% endif %}
+{% endblock %}
 {% block content %}
 {% from "compliance/_macros.html" import notice, requirement with context %}
 {% from "authority.html" import official_citation %}
@@ -49,4 +103,31 @@
   {% else %}<tr><td colspan="6">No notice is sent.</td></tr>{% endfor %}
   </tbody>
 </table>
+
+{% if can("trid.record_corrected_disclosure") %}
+<h2>Record a correction already delivered</h2>
+<p>Record the existing document and delivery; this does not send a notice.</p>
+<form method="post" action="/applications/{{ application_id }}/trid-record/corrected-disclosure" class="stack">
+  <label>Credit request ID <input name="credit_request_id" required></label>
+  <label>Recipient <select name="recipient_party_id">{% for p in parties if p.role in ("applicant", "co_applicant", "borrower", "co_borrower") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}</select></label>
+  <label>Delivery method <select name="method"><option value="in_person">In person</option><option value="us_mail">US mail</option><option value="courier">Courier</option></select></label>
+  <label>Delivery time with UTC offset <input name="delivered_at" placeholder="2027-05-19T10:00:00-05:00" required></label>
+  <label>Evidence document ID <input name="evidence_document_id" required></label>
+  <label>Disclosure version reference <input name="version_reference" required></label>
+  <label>Correction <select name="change_kind"><option value="refund_amount">Refund amount</option><option value="settlement_change">Settlement change</option></select></label>
+  <label>Amount or changed item <input name="change_value" required></label>
+  <label>Settlement information event ID (for a settlement change) <input name="information_event_id"></label><button>Record delivery</button>
+</form>
+<h2>Record completed correction</h2>
+{% for action, title, fields in [
+  ("tolerance-cure", "Refund and corrected disclosure", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("excess_evidence_document_id", "Excess charge evidence document ID"), ("refund_amount", "Refund amount"), ("refund_occurred_at", "Refund time with UTC offset"), ("refund_evidence_document_id", "Refund evidence document ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID")]),
+  ("post-consummation-info", "Settlement change information", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("settlement_event_on", "Settlement event date (YYYY-MM-DD)"), ("information_received_at", "Information receipt time with UTC offset"), ("amount_change_evidence_document_id", "Evidence document ID"), ("description", "Description"), ("amount_change", "Changed item")]),
+  ("post-consummation-correction", "Corrected disclosure after settlement", [("credit_request_id", "Credit request ID"), ("information_event_id", "Information event ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID"), ("correction_evidence_document_id", "Correction evidence document ID")])
+] %}
+<details><summary>{{ title }}</summary><form method="post" action="/applications/{{ application_id }}/trid-record/{{ action }}" class="stack">
+{% for key, label in fields %}<label>{{ label }} <input name="{{ key }}" required></label>{% endfor %}
+{% if action == "post-consummation-info" %}<label><input type="checkbox" name="consumer_amount_changed" value="yes" required> A consumer-paid amount changed</label><label><input type="checkbox" name="not_per_diem" value="yes" required> This change is more than per-diem interest</label>{% endif %}
+<button>Record evidence</button></form></details>
+{% endfor %}
+{% endif %}
 {% endblock %}

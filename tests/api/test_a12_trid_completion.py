@@ -45,6 +45,43 @@ def trid_completion_setup(api):
             "INSERT INTO document (id, created_at, created_by) VALUES (?, ?, ?)",
             (document, when(3, 1).isoformat(), OFFICER),
         )
+    close = record_event(
+        rt, APP, "EV-16", by=OFFICER, occurred_at=when(3, 20), payload={"credit_request_id": CR, "subject_id": CR}
+    )
+    info = record_event(
+        rt,
+        APP,
+        "post_consummation_event_info",
+        by=OFFICER,
+        occurred_at=when(5, 1),
+        payload={
+            "credit_request_id": CR,
+            "subject_id": CR,
+            "consummation_event_id": close.event_id,
+            "settlement_event_on": "2027-04-19",
+            "amount_change": "recording_fee",
+            "consumer_amount_changed": True,
+            "per_diem_interest_only": False,
+        },
+        evidence=("DOC-SETTLEMENT",),
+    )
+    info2 = record_event(
+        rt,
+        APP,
+        "post_consummation_event_info",
+        by=OFFICER,
+        occurred_at=when(5, 2),
+        payload={
+            "credit_request_id": CR,
+            "subject_id": CR,
+            "consummation_event_id": close.event_id,
+            "settlement_event_on": "2027-04-18",
+            "amount_change": "recording_fee",
+            "consumer_amount_changed": True,
+            "per_diem_interest_only": False,
+        },
+        evidence=("DOC-SETTLEMENT",),
+    )
     content = "Corrected closing disclosure with refund and settlement correction."
     for label, sent in (
         ("CD-ON", when(5, 19)),
@@ -63,42 +100,18 @@ def trid_completion_setup(api):
                 sent.isoformat(),
                 content,
                 hashlib.sha256(content.encode()).hexdigest(),
-                json.dumps({"credit_request_id": CR, "refund_amount": "75.00", "settlement_change": "recording_fee"}),
+                json.dumps(
+                    {
+                        "credit_request_id": CR,
+                        "refund_amount": "75.00",
+                        "settlement_change": "recording_fee",
+                        "information_event_id": info.event_id,
+                    }
+                ),
                 sent.isoformat(),
                 OFFICER,
             ),
         )
-    close = record_event(
-        rt, APP, "EV-16", by=OFFICER, occurred_at=when(3, 20), payload={"credit_request_id": CR, "subject_id": CR}
-    )
-    info = record_event(
-        rt,
-        APP,
-        "post_consummation_event_info",
-        by=OFFICER,
-        occurred_at=when(5, 1),
-        payload={
-            "credit_request_id": CR,
-            "subject_id": CR,
-            "settlement_event_on": "2027-04-19",
-            "amount_change": "recording_fee",
-        },
-        evidence=("DOC-SETTLEMENT",),
-    )
-    info2 = record_event(
-        rt,
-        APP,
-        "post_consummation_event_info",
-        by=OFFICER,
-        occurred_at=when(5, 2),
-        payload={
-            "credit_request_id": CR,
-            "subject_id": CR,
-            "settlement_event_on": "2027-04-18",
-            "amount_change": "transfer_tax",
-        },
-        evidence=("DOC-SETTLEMENT",),
-    )
     for label, sent in (
         ("CD-ON", when(5, 19)),
         ("CD-LATE", when(5, 20)),
@@ -182,6 +195,9 @@ def test_completion_dl07b_records_settlement_date_separately_from_info_receipt(a
         "information_received_at": "2027-05-01T10:00:00-05:00",
         "amount_change_evidence_document_id": "DOC-SETTLEMENT",
         "description": "Recording fee paid by the consumer changed after settlement",
+        "amount_change": "recording_fee",
+        "consumer_amount_changed": True,
+        "per_diem_interest_only": False,
     }
     response = api.post(f"/applications/{APP}/trid/post-consummation-info", body, OFFICER)
     assert response.status_code == 200, response.text
@@ -202,3 +218,74 @@ def test_completion_dl07b_correction_does_not_complete_other_information_event(a
     second = deadline_row(api, "DL-07b", trid_completion_setup["info2"])
     assert first["status"] == "met"
     assert second["status"] in ("open", "missed") and second["satisfied_by_event_id"] is None
+    body["information_event_id"] = trid_completion_setup["info2"]
+    assert api.post(f"/applications/{APP}/trid/post-consummation-correction", body, OFFICER).status_code != 200
+
+
+def test_completion_external_corrected_disclosure_can_support_refund(api, trid_completion_setup):
+    recipient_rt = open_runtime(api.db, clock=FixedClock(when(6, 10)), reference_dir=REFERENCE_DIR)
+    recipient = recipient_rt.conn.execute(
+        "SELECT party_id FROM application_party WHERE application_id = ? ORDER BY id LIMIT 1", (APP,)
+    ).fetchone()[0]
+    close_runtime(recipient_rt)
+    recorded = api.post(
+        f"/applications/{APP}/trid/corrected-disclosure",
+        {
+            "credit_request_id": CR,
+            "recipient_party_id": recipient,
+            "method": "us_mail",
+            "delivered_at": when(5, 19).isoformat(),
+            "evidence_document_id": "DOC-CORRECTED-CD",
+            "version_reference": "corrected version 2",
+            "change_kind": "refund_amount",
+            "change_value": "75.00",
+        },
+        OFFICER,
+    )
+    assert recorded.status_code == 200, recorded.text
+    response = api.post(
+        f"/applications/{APP}/trid/tolerance-cure",
+        {
+            "credit_request_id": CR,
+            "consummation_event_id": trid_completion_setup["close"],
+            "excess_evidence_document_id": "DOC-EXCESS",
+            "refund_amount": "75.00",
+            "refund_occurred_at": when(5, 18).isoformat(),
+            "refund_evidence_document_id": "DOC-REFUND",
+            "corrected_cd_communication_id": recorded.json()["communication_id"],
+        },
+        OFFICER,
+    )
+    assert response.status_code == 200, response.text
+    assert deadline_row(api, "DL-07a", trid_completion_setup["close"])["status"] == "met"
+
+
+def test_completion_rejects_wrong_external_evidence_and_reuses_identical_cure(api, trid_completion_setup):
+    bad = api.post(
+        f"/applications/{APP}/trid/corrected-disclosure",
+        {
+            "credit_request_id": "OTHER",
+            "recipient_party_id": "OTHER",
+            "method": "us_mail",
+            "delivered_at": when(5, 19).isoformat(),
+            "evidence_document_id": "DOC-CORRECTED-CD",
+            "version_reference": "version 2",
+            "change_kind": "refund_amount",
+            "change_value": "75.00",
+        },
+        OFFICER,
+    )
+    assert bad.status_code != 200
+    body = {
+        "credit_request_id": CR,
+        "consummation_event_id": trid_completion_setup["close"],
+        "excess_evidence_document_id": "DOC-EXCESS",
+        "refund_amount": "75.00",
+        "refund_occurred_at": when(5, 18).isoformat(),
+        "refund_evidence_document_id": "DOC-REFUND",
+        "corrected_cd_communication_id": "CD-ON",
+    }
+    first = api.post(f"/applications/{APP}/trid/tolerance-cure", body, OFFICER)
+    second = api.post(f"/applications/{APP}/trid/tolerance-cure", body, OFFICER)
+    assert first.status_code == second.status_code == 200
+    assert first.json()["event_id"] == second.json()["event_id"]

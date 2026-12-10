@@ -189,3 +189,26 @@ async def receipt(request: Request, communication_id: str, _user: UserDep):
     if outcome.status == 404:
         raise _fail(outcome)
     return _communication_page(request, communication_id, error=error_context(outcome), status_code=outcome.status)
+
+
+@router.post("/applications/{application_id}/trid-record/{action}")
+async def record_trid_completion(request: Request, application_id: str, action: str, _user: UserDep):
+    """Record evidence of an act that already happened."""
+    operations = {
+        "corrected-disclosure": "trid.record_corrected_disclosure",
+        "tolerance-cure": "trid.tolerance_cure",
+        "post-consummation-info": "trid.post_consummation_info",
+        "post-consummation-correction": "trid.post_consummation_correction",
+    }
+    if action not in operations:
+        raise HTTPException(status_code=404)
+    body = _posted(await request.form())
+    if action == "corrected-disclosure" and not body.get("information_event_id"):
+        body.pop("information_event_id", None)
+    if action == "post-consummation-info":
+        body["consumer_amount_changed"] = body.get("consumer_amount_changed") == "yes"
+        body["per_diem_interest_only"] = body.pop("not_per_diem", "") != "yes"
+    outcome = operate(request, operations[action], path={"application_id": application_id}, body=body)
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}/notices", flash="The evidence was recorded.")
+    return _list_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
