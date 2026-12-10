@@ -1174,12 +1174,17 @@ def ec15(c: Case):
         "mixed purposes with no analysis: AR-01 asks for the analysis (OI-07)",
         first.get("AR-01"),
     )
-    analysis = {
-        "conclusion": "agricultural",
-        "reasons": "58 percent machinery for the farm; family living is secondary.",
-        "analyst_user_id": OFFICER,
-    }
-    record(c, "credit_request", request, {"primary_purpose_analysis": json.dumps(analysis)})
+    c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/purpose-analysis",
+            {
+                "conclusion": "agricultural",
+                "reasons": "Machinery supports the applicant's farm work; family living is secondary.",
+            },
+            OFFICER,
+        ),
+        "record the named purpose analysis",
+    )
     second = outcomes(c, app)
     c.expect(
         second.get("AR-03") == "exempt_business_or_agricultural_purpose",
@@ -1189,26 +1194,61 @@ def ec15(c: Case):
     purposes = ids["overview"]["credit_requests"][0]["purposes"]
     machine = [x for x in purposes if x["use_of_proceeds"] == "machinery_equipment"][0]["purpose_allocation_id"]
     family = [x for x in purposes if x["use_of_proceeds"] == "family_living"][0]["purpose_allocation_id"]
+    history_url = f"/entities/purpose_allocation/{machine}/facts/amount/history"
+    before = c.ok(c.api.get(history_url, OFFICER), "read the allocation history")["items"]
+    record(c, "purpose_allocation", machine, {"amount": "70000.00"})
+    after = c.ok(c.api.get(history_url, OFFICER), "read unchanged allocation history")["items"]
+    c.expect(
+        [x["fact_id"] for x in before] == [x["fact_id"] for x in after],
+        "recording the same allocation creates no new fact version",
+        after,
+    )
+    open_tasks = c.ok(c.api.get(f"/applications/{app}/tasks", OFFICER), "read current tasks")["items"]
+    c.expect(
+        not any(t["kind"] == "review_purpose_analysis" for t in open_tasks),
+        "the same allocation creates no purpose review task",
+        open_tasks,
+    )
     record(c, "purpose_allocation", machine, {"amount": "30000.00"}, reason="Applicant changed the use of funds")
     record(c, "purpose_allocation", family, {"amount": "90000.00"}, reason="Applicant changed the use of funds")
     third = outcomes(c, app)
     c.note(f"After the edit to 25 percent farm: AR-01 {third.get('AR-01')}, AR-03 {third.get('AR-03')}")
     c.expect(
-        third.get("AR-01") != "agricultural",
-        "the old analysis (made at 58 percent farm use) does not still decide after the edit",
-        third.get("AR-01"),
+        third.get("AR-01") == "indeterminate" and third.get("AR-03") == "indeterminate",
+        "both purpose and Regulation Z wait for a new analysis",
+        third,
     )
-    new = {
-        "conclusion": "personal_family_household",
-        "reasons": "75 percent of the proceeds now pay family living costs.",
-        "analyst_user_id": OFFICER,
-    }
-    record(c, "credit_request", request, {"primary_purpose_analysis": json.dumps(new)}, reason="Purposes changed")
+    tasks = c.ok(c.api.get(f"/applications/{app}/tasks", OFFICER), "read the purpose review task")["items"]
+    c.expect(
+        any(t["kind"] == "review_purpose_analysis" and t["ref"] == f"AR-01:{request}" for t in tasks),
+        "a named purpose review task is open",
+        tasks,
+    )
+    c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/purpose-analysis",
+            {
+                "conclusion": "consumer",
+                "reasons": "The applicant says the larger request is for family living; machinery is secondary.",
+            },
+            OFFICER,
+        ),
+        "record a new named purpose analysis",
+    )
     fourth = outcomes(c, app)
     c.expect(fourth.get("AR-01") == "consumer", "with a new analysis AR-01 is consumer", fourth.get("AR-01"))
     c.expect(fourth.get("AR-03") == "covered", "AR-03 re-evaluates to covered", fourth.get("AR-03"))
     tasks = c.ok(c.api.get(f"/applications/{app}/tasks", OFFICER), "tasks").get("items", [])
     c.note(f"Tasks after the change: {[t.get('title') for t in tasks]}")
+    history = c.ok(
+        c.api.get(f"/entities/credit_request/{request}/facts/primary_purpose_analysis/history", OFFICER),
+        "read the analysis history",
+    )["items"]
+    c.expect(
+        len(history) == 2 and all(item["value"]["analyst_user_id"] == OFFICER for item in history),
+        "both named analyses remain in history",
+        history,
+    )
 
 
 @case("EC-16", "Incomplete application: notice of incompleteness and the daily job")

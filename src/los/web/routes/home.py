@@ -25,7 +25,10 @@ EMPTY = {
     "compliance": "No application has one of these two marks.",
 }
 # The screen standard does not allow some words of a text of the operation. The screen says the same with other words.
-DESCRIPTIONS = {"approver": "These applications in underwriting have a recorded standard or an exception."}
+DESCRIPTIONS = {
+    "approver": "These applications in underwriting have a recorded standard or an exception.",
+    "analyst": "These applications need credit analysis or review of a purpose analysis.",
+}
 TITLE_WORDS = (("right to request", "right to ask for"), ("on request", "when the applicant asks"))
 
 

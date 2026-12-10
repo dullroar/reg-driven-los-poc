@@ -7810,6 +7810,142 @@
         ]
       }
     },
+    "/api/v1/credit-requests/{credit_request_id}/purpose-analysis": {
+      "post": {
+        "description": "Record or confirm the primary-purpose analysis.\n\nRoles: Loan Officer, Credit Analyst.\n\nRecord a conclusion and reasons, or set `confirm_previous` to true to confirm the prior analysis.\n\nThe acting user and current allocation versions are recorded by the server. Result: `ok`,\n`credit_request_id`, `fact_id`, and `changed`. 404 for an unknown request; 422 for invalid inputs.",
+        "operationId": "purpose_analysis.record",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "conclusion": "Example text",
+                "confirm_previous": true,
+                "reasons": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "conclusion": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "confirm_previous": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "reasons": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record or confirm the primary-purpose analysis",
+        "tags": [
+          "purpose_analysis"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "underwriter"
+        ]
+      }
+    },
     "/api/v1/credit-requests/{credit_request_id}/scorecard": {
       "get": {
         "description": "The recommendation of the scorecard for a credit request.\n\nRoles: Loan Officer, Credit Analyst, Approver, Compliance Specialist, Examiner.\n\nResult: `{\"application_id\", \"credit_request_id\", \"recommendation\", \"reason\", \"amount\", \"scores\" (a list of\n`{\"party_id\", \"score\", \"credit_report_id\"}`, one for each borrower), \"limits\" (`{\"enabled\", \"max_amount\",\n\"approve_min_score\", \"refer_min_score\"}` or null), \"denial_reasons\" (codes of `DenialReason` for `decline`)}`.\n`recommendation` is `approve`, `refer`, `decline` or `not_scored`. It is not a decision. `amount` is the total\nof all credit requests of the application. 404 for an unknown credit request.",
@@ -13261,6 +13397,9 @@
     },
     {
       "name": "parties"
+    },
+    {
+      "name": "purpose_analysis"
     },
     {
       "name": "regimes"

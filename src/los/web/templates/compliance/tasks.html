@@ -13,7 +13,9 @@
   {% for t in items %}
   <tr><td>{{ t.title }}</td><td>{% if t.spec_id %}{{ requirement(t.spec_id) }}{% else %}Not recorded{% endif %}</td>
     <td>{{ t.due_at | datetime }}</td><td>{{ t.status | words }}</td>
-    <td>{% if t.status == "open" and can("tasks.close") %}
+    <td>{% if t.status == "open" and t.kind == "review_purpose_analysis" %}
+      {% if t.purpose_request and can("purpose_analysis.record") %}<a href="/applications/{{ application_id }}/credit-requests/{{ t.purpose_request }}/purpose-analysis">Review the purpose analysis</a>{% else %}A Loan Officer or Credit Analyst must review the purpose analysis.{% endif %}
+    {% elif t.status == "open" and can("tasks.close") %}
       <form method="post" action="/applications/{{ application_id }}/tasks/{{ t.task_id }}/close" class="inline"><button type="submit">Close</button></form>
     {% else %}No act{% endif %}</td></tr>
   {% else %}<tr><td colspan="5">No task.</td></tr>{% endfor %}
