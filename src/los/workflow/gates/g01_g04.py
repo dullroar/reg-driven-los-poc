@@ -307,6 +307,12 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
         )
     if context.get("decision") == "deny":
         return result_of(blockers)
+    from los.workflow.gates.mla_mapr_draft import mapr_blockers
+
+    blockers.extend(mapr_blockers(rt, application_id, "G-03", context.get("proposed_terms")))
+    from los.workflow.gates.mla_terms_draft import terms_blockers
+
+    blockers.extend(terms_blockers(rt, application_id, "G-03", context.get("proposed_terms")))
     from los.services.organizations import valid_pair
 
     institution = _fact(rt, "application", application_id, "originating_institution_id")

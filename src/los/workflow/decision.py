@@ -41,7 +41,7 @@ from los.spec import implements
 from los.types import money, new_id
 from los.workflow.events import events_of, record_event
 from los.workflow.states import allowed_next, state_for_decision, status_of, transition
-from los.workflow.terms import FIELDS, record_terms
+from los.workflow.terms import FIELDS, _text, record_terms
 
 DECISION_EVENT = "EV-10"
 DECISION_GATE = "G-03"
@@ -156,7 +156,7 @@ def _exposure(rt: Runtime, application_id: str, amounts: Mapping[str, Decimal]) 
 # -- the gate -------------------------------------------------------------------------------------
 
 
-def _gate_blockers(rt: Runtime, application_id: str, decision: str) -> list[str]:
+def _gate_blockers(rt: Runtime, application_id: str, decision: str, proposed_terms=None) -> list[str]:
     """The blockers of gate G-03, if the gate is registered at call time. This step does not write the gate."""
     try:
         module = importlib.import_module("los.workflow.gates")
@@ -169,7 +169,7 @@ def _gate_blockers(rt: Runtime, application_id: str, decision: str) -> list[str]
     function = entry if callable(entry) else getattr(entry, "function", None)
     if function is None:
         return []
-    result = function(rt, application_id, decision=decision)
+    result = function(rt, application_id, decision=decision, proposed_terms=proposed_terms)
     if getattr(result, "passed", True):
         return []
     return [str(getattr(b, "text", b)) for b in getattr(result, "blockers", ())] or ["The gate G-03 blocks."]
@@ -371,6 +371,46 @@ def _approved_terms(
     return result
 
 
+def normalize_proposed_terms(terms):
+    """Canonicalize the complete economic fields; missing or invalid evidence remains unknown."""
+    if not isinstance(terms, Mapping) or not terms:
+        return None
+    try:
+        return (
+            {
+                request: {field: _text(field, values[field]) for field in FIELDS}
+                for request, values in terms.items()
+                if isinstance(request, str) and isinstance(values, Mapping)
+            }
+            if all(
+                isinstance(v, Mapping) and all(k in v and v[k] not in (None, "") for k in FIELDS)
+                for v in terms.values()
+            )
+            else None
+        )
+    except (FactError, ValueError, TypeError, ArithmeticError):
+        return None
+
+
+def proposed_decision_terms(
+    rt, application_id, decision, approved_terms=None, counteroffer_terms=None, applicant_requested_lower_amount=False
+):
+    """Build the same terms destined for recording; absence is not a complete proposal."""
+    state = state_for_decision(decision, applicant_requested_lower_amount, rt=rt)
+    if state not in ("approved", "counter_offered"):
+        return None
+    ids = _request_ids(rt, application_id)
+    try:
+        approved = _overrides(approved_terms, ids, "approved_terms")
+        counter = _overrides(counteroffer_terms, ids, "counteroffer_terms")
+        overrides = {**approved, **counter} if state == "approved" else counter
+        if state == "counter_offered" and not counter:
+            return None
+        return normalize_proposed_terms(_approved_terms(rt, ids, overrides))
+    except (FactError, TypeError, ValueError):
+        return None
+
+
 def _atomic_decision(function):
     @wraps(function)
     def wrapped(rt, *args, **kwargs):
@@ -433,7 +473,14 @@ def record_decision(
     reports_used = _reports_used(rt, application_id, credit_report_ids, credit_score_ids_by_report)
 
     # (1) the decision gate
-    blockers = _gate_blockers(rt, application_id, decision)
+    blockers = _gate_blockers(
+        rt,
+        application_id,
+        decision,
+        proposed_decision_terms(
+            rt, application_id, decision, approved_terms, counteroffer_terms, applicant_requested_lower_amount
+        ),
+    )
     if blockers:
         raise ControlError(f"The decision gate {DECISION_GATE} blocks: {'; '.join(blockers)}", spec_ids=("G-03",))
     joint_exception_id = None

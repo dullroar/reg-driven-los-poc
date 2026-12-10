@@ -39,6 +39,7 @@ DOCUMENTARY_PREVIEWS = {
     "N-16": "DL-37",
     "N-17": "DL-38",
     "N-18": "DL-39",
+    "N-20": "DL-41",
 }
 # {notice: the deadline row whose `applies_when` says whether the notice applies}
 APPLICABILITY_ROWS = {

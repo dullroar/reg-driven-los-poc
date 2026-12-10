@@ -439,6 +439,7 @@ def sync(rt: Runtime, application_id: str) -> None:
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
     from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
     from los.deadlines.flood_duties import building_scopes, register_duties
+    from los.deadlines.mla_disclosure_occurrence_private import sync_mla
     from los.deadlines.respa_counseling import sync_counseling
     from los.deadlines.respa_referral_projection import sync_referrals
     from los.deadlines.respa_x_projection import sync as sync_respa_x
@@ -448,9 +449,12 @@ def sync(rt: Runtime, application_id: str) -> None:
     file_lifecycle = lifecycle(rt, application_id)
     with transaction(rt.conn):
         register_duties(rt, application_id)
+        sync_mla(rt, application_id, now)
         scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
         _retire_replaced_triggers(rt, application_id)
         for rule in rules:
+            if rule.spec_id == "DL-41":
+                continue
             if rule.spec_id == "DL-35":
                 sync_counseling(rt, application_id, now)
                 continue
@@ -984,9 +988,10 @@ def _sync_one(
 def _sync_on_event(rt: Runtime, event: Event) -> None:
     from los.deadlines.flood_duties import ASSESSED as FLOOD_ASSESSED
     from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+    from los.deadlines.mla_disclosure_occurrence_private import OPENED as MLA_OPENED
     from los.deadlines.score_duties import ASSESSED, OPENED, register_duties
 
-    if event.event_type in (ASSESSED, OPENED, FLOOD_OPENED, FLOOD_ASSESSED):
+    if event.event_type in (ASSESSED, OPENED, FLOOD_OPENED, FLOOD_ASSESSED, MLA_OPENED):
         return  # Project once, after the registrar has recorded the full set.
     register_duties(rt, event.application_id)
     sync(rt, event.application_id)

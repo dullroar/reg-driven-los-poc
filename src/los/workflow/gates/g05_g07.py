@@ -528,7 +528,39 @@ def _terms_blockers(rt: Runtime, credit_request_ids: list[str], stage_a: str, st
 def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
     """Stop consummation until each condition of G-05 holds. `context["consummation_date"]` defaults to today."""
     blockers = _indeterminate_blockers(rt, application_id)
+    from los.workflow.gates.mla_mapr_draft import mapr_blockers, prepayment_blockers
+
     consummation_date = _day(context.get("consummation_date"), rt.clock.today())
+    blockers.extend(mapr_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
+    blockers.extend(prepayment_blockers(rt, application_id))
+    from los.workflow.gates.mla_terms_draft import terms_blockers
+
+    blockers.extend(terms_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
+    if consummation_date < rt.clock.today():
+        from los.workflow.gates.mla_coverage_draft import coverage_state
+
+        scoped_events = events_of(rt, application_id, "mla_transaction_attested_draft")
+        for request_row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=?", (application_id,)):
+            request = request_row["id"]
+            scoped = any(
+                event.payload.get("credit_request_id") == request
+                and event.occurred_at <= rt.clock.now()
+                and event.recorded_at <= rt.clock.now()
+                and event.evidence_document_ids
+                for event in scoped_events
+            )
+            prior_covered = rt.conn.execute(
+                "SELECT 1 FROM determination WHERE rule_id='AR-21' AND subject_id=? AND outcome='covered' LIMIT 1",
+                (request,),
+            ).fetchone()
+            if scoped or prior_covered or coverage_state(rt, application_id, request) in ("covered", "review"):
+                blockers.append(
+                    Blocker(
+                        "G05_MLA_HISTORICAL_REVIEW",
+                        f"Review historical military lending coverage, rate and contract evidence for '{request}'.",
+                        "240",
+                    )
+                )
     blockers.extend(_hpml_appraisal_blockers(rt, application_id, consummation_date))
     from los.deadlines.fca_eir_evidence import grouped_notice_status
 
@@ -542,6 +574,38 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             )
         )
     ids = request_ids(rt, application_id)
+    from los.deadlines.ended_duties import lifecycle
+    from los.deadlines.mla_disclosure_evidence_private import assess_party, obligation_time
+    from los.deadlines.mla_disclosure_occurrence_private import active_scopes, covered_requests
+
+    mla_epoch = lifecycle(rt, application_id).epoch
+    mla_when = obligation_time(
+        rt, application_id, requested_day=consummation_date, candidate=context.get("consummation_at")
+    )
+    mla_scopes = active_scopes(rt, application_id)
+    for request in covered_requests(rt, application_id):
+        if not any(scope[0] == request for scope in mla_scopes):
+            blockers.append(Blocker("DL-41_NOT_MET", f"The covered borrowers for '{request}' need review.", "DL-41"))
+    from los.deadlines.mla_regz_evidence_draft import assessed as assessed_regz
+    from los.workflow.gates.mla_coverage_draft import coverage_state
+
+    for request, party, _ in mla_scopes:
+        if (
+            coverage_state(rt, application_id, request) == "covered"
+            and assessed_regz(rt, application_id, request, party, mla_when) is None
+        ):
+            blockers.append(
+                Blocker(
+                    "G05_MLA_REGZ_REVIEW",
+                    f"The Regulation Z disclosure for '{party}' on '{request}' needs separate evidence.",
+                    "244",
+                )
+            )
+        assessment = assess_party(rt, application_id, request, party, obligation_at=mla_when, not_before=mla_epoch)
+        if assessment.status != "met":
+            blockers.append(
+                Blocker("DL-41_NOT_MET", f"The MLA disclosure for '{party}' on '{request}' needs evidence.", "DL-41")
+            )
     waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
     recorded_waits = {
         d.deadline_rule_id

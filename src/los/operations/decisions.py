@@ -99,7 +99,19 @@ def record_decision(call: Call) -> dict:
         )
     except ControlError as error:
         if "G-03" in error.spec_ids:
-            raise GateBlocked(check(call.rt, "G-03", application_id, decision=body["decision"])) from error
+            from los.workflow.decision import proposed_decision_terms
+
+            proposal = proposed_decision_terms(
+                call.rt,
+                application_id,
+                body["decision"],
+                body.get("approved_terms"),
+                body.get("counteroffer_terms"),
+                body.get("applicant_requested_lower_amount", False),
+            )
+            raise GateBlocked(
+                check(call.rt, "G-03", application_id, decision=body["decision"], proposed_terms=proposal)
+            ) from error
         raise
     return {**_state(call, application_id), "decision_id": decision_id}
 

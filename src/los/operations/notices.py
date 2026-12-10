@@ -269,7 +269,7 @@ def _item(
     "/applications/{application_id}/notices/{notice_id}/preview",
     summary="Show the text that a notice would have now",
 )
-@implements("N-14", "N-15", "N-16", "N-17", "N-18")
+@implements("N-14", "N-15", "N-16", "N-17", "N-18", "N-20")
 def preview_notice(call: Call) -> dict:
     """Result: `{"notice_id", "template_version", "text", "data_snapshot"}`. It stores nothing.
     For N-01, optional query `recipient_party_id` selects that recipient's copy. For N-12 and N-13 use
@@ -280,7 +280,13 @@ def preview_notice(call: Call) -> dict:
     400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence."""
     application_id = _application(call)
     notice_id = call.path["notice_id"]
-    if notice_id in DOCUMENTARY_PREVIEWS:
+    if notice_id == "N-20":
+        from los.operations.mla_disclosure_private import n20_preview_data
+
+        data = n20_preview_data(
+            call.rt, application_id, call.query.get("credit_request_id"), call.query.get("recipient_party_id")
+        )
+    elif notice_id in DOCUMENTARY_PREVIEWS:
         data = {"mode": "simulation"}
     else:
         _, kind = _kind(call)
@@ -348,6 +354,8 @@ def send_notice(call: Call) -> dict:
     409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.
     A missing or `indeterminate` determination does not stop the send."""
     application_id = _application(call)
+    if call.path["notice_id"] == "N-20":
+        raise ControlError("This fictional summary cannot be sent or used as disclosure evidence.", spec_ids=("N-20",))
     notice_id, kind = _kind(call)
     body = call.body
     if body.get("joint_recipient_party_id") and notice_id not in SCORE_NOTICES:

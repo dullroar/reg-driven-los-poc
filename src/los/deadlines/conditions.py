@@ -122,6 +122,13 @@ def _predicate(rule_id: str) -> Callable[[Predicate], Predicate]:
     return register
 
 
+@_predicate("DL-41")
+def _mla_disclosure_predicate(rt: Runtime, application_id: str) -> str:
+    from los.deadlines.mla_disclosure_occurrence_private import covered_requests
+
+    return APPLIES if covered_requests(rt, application_id) else NOT_APPLICABLE
+
+
 @_predicate("DL-03")
 def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> str:
     # f03-review-deadlines-shopping-evidence: a partial fee list does not prove that nobody may shop.
@@ -233,6 +240,33 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     event is on file. `open`: the duty exists (or the determination is missing or `indeterminate`, DT-1) and no stop
     event is on file.
     """
+    if rule_id == "DL-41":
+        from los.deadlines.ended_duties import lifecycle
+        from los.deadlines.mla_disclosure_evidence_private import assess_party, obligation_time
+        from los.deadlines.mla_disclosure_occurrence_private import active_scopes, covered_requests
+
+        if not covered_requests(rt, application_id):
+            return NOT_APPLICABLE
+        scopes = active_scopes(rt, application_id)
+        if not scopes:
+            return OPEN
+        epoch = lifecycle(rt, application_id).epoch
+        return (
+            MET
+            if all(
+                assess_party(
+                    rt,
+                    application_id,
+                    request,
+                    party,
+                    obligation_at=obligation_time(rt, application_id),
+                    not_before=epoch,
+                ).status
+                == "met"
+                for request, party, _ in scopes
+            )
+            else OPEN
+        )
     if rule_id in ("DL-30", "DL-30 score"):
         state, _ = score_condition(rt, application_id, rule_id)
         return OPEN if state == NOT_DETERMINED else state

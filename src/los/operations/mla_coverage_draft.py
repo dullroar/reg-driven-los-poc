@@ -1,4 +1,4 @@
-"""Isolated C05 prototype; source claims are staff attestations, no MLA lookup occurs."""
+"""Scoped military lending evidence; staff attestations do not perform an MLA lookup."""
 
 from datetime import datetime, timedelta
 
@@ -357,7 +357,7 @@ def _check_timing(event):
 )
 @implements("240", "241", "AR-21")
 def assess(call: Call) -> dict:
-    """Inspect the current prototype scope and source-labeled screening evidence for one request."""
+    """Inspect current scope and source-labeled screening evidence for one request."""
     app, request = _request(call)
     rt = call.rt
     mortgage = _mortgage(rt, request)
@@ -400,3 +400,256 @@ def assess(call: Call) -> dict:
             for e in bureau
         ],
     }
+
+
+register_event_type(
+    "mla_mapr_attested_draft", "Staff documented a proposed regular MAPR schedule and charge inventory."
+)
+
+
+@operation(
+    "mla_draft.mapr_evidence",
+    "POST",
+    "/applications/{application_id}/credit-requests/{credit_request_id}/mla/mapr-evidence",
+    summary="Record a documented MAPR schedule for review",
+    roles=("loan_officer", "underwriter", "compliance"),
+    body={
+        "terms": "Object",
+        "months": "Int",
+        "fee_inventory": "List",
+        "document_id": "Id",
+        "source_reference": "Text",
+        "advance_on": "Date",
+    },
+)
+def mapr_evidence(call: Call) -> dict:
+    """Staff-attested complete fee inventory, not external verification or an MLA determination."""
+    from datetime import date
+
+    from los.calc.mapr_wrapper_private import KINDS
+    from los.workflow.decision import normalize_proposed_terms
+
+    app, req = _request(call)
+    b = call.body
+    _doc(call.rt, b["document_id"])
+    if not isinstance(b["source_reference"], str) or not b["source_reference"].strip():
+        raise FactError("Identify the reviewed contract and fee inventory.")
+    terms = normalize_proposed_terms({req: b["terms"]})
+    if not terms or b["months"] != 1 or not isinstance(b["fee_inventory"], list):
+        raise FactError("This assessment supports one monthly payment and a documented fee inventory.")
+    known = [r["id"] for r in call.rt.conn.execute("SELECT id FROM fee WHERE credit_request_id=? ORDER BY id", (req,))]
+    supplied = b["fee_inventory"]
+    if (
+        any(
+            not isinstance(item, dict) or set(item) != {"fee_id", "kind", "source_document_id", "timing"}
+            for item in supplied
+        )
+        or sorted(item["fee_id"] for item in supplied) != known
+    ):
+        raise FactError("Document each current fee once for this credit request.")
+    fees = []
+    for item in supplied:
+        if item["kind"] not in KINDS - {"application_fee"} or item["timing"] != "prepaid_from_proceeds":
+            raise FactError("Document a supported prepaid charge. Application fees need a lender classification.")
+        _doc(call.rt, item["source_document_id"])
+        fee_id = item["fee_id"]
+        amount = call.rt.store.get("fee", fee_id, "amount")
+        if amount is None:
+            raise FactError("The fee amount needs evidence.")
+        versions = {
+            r["attribute"]: r["fact_id"]
+            for r in call.rt.conn.execute(
+                "SELECT attribute, fact_id FROM fact WHERE entity='fee' AND entity_id=? AND superseded_at IS NULL",
+                (fee_id,),
+            )
+        }
+        fees.append({**item, "amount": str(amount.value), "versions": versions})
+    try:
+        start = b["advance_on"] if isinstance(b["advance_on"], date) else date.fromisoformat(b["advance_on"])
+        y, m = divmod(start.year * 12 + start.month, 12)
+        due = date(y, m + 1, start.day)
+        if (
+            start.day > 28
+            or terms[req]["first_payment_date"] != due.isoformat()
+            or terms[req]["maturity_date"] != due.isoformat()
+            or terms[req]["payment_frequency"] != "monthly"
+        ):
+            raise ValueError
+    except (ValueError, TypeError):
+        raise FactError("The documented single advance and payment must be one regular month apart.") from None
+    payload = {
+        "credit_request_id": req,
+        "terms": terms[req],
+        "months": 1,
+        "advance_on": start.isoformat(),
+        "fee_ids": known,
+        "fees": fees,
+        "document_id": b["document_id"],
+        "source_reference": b["source_reference"],
+    }
+    docs = tuple(dict.fromkeys([b["document_id"]] + [fee["source_document_id"] for fee in fees]))
+    with transaction(call.rt.conn):
+        event = next(
+            (
+                e
+                for e in events_of(call.rt, app, "mla_mapr_attested_draft")
+                if e.payload == payload and e.evidence_document_ids == docs
+            ),
+            None,
+        )
+        if event is None:
+            event = record_event(
+                call.rt, app, "mla_mapr_attested_draft", by=call.user["user_id"], payload=payload, evidence=list(docs)
+            )
+    return {"event_id": event.event_id, "verification": "staff_attested_not_independently_authenticated"}
+
+
+@operation(
+    "mla_draft.mapr_assessment",
+    "GET",
+    "/applications/{application_id}/credit-requests/{credit_request_id}/mla/mapr-assessment",
+    summary="Read the military lending rate assessment",
+    roles=("loan_officer", "customer_service_rep", "underwriter", "approver", "closer", "compliance", "examiner"),
+)
+def mapr_assessment(call: Call) -> dict:
+    """Read-only, scope-specific calculation from current documented evidence."""
+    from los.workflow.gates.mla_coverage_draft import coverage_evaluation
+    from los.workflow.gates.mla_mapr_draft import assessed_quote
+    from los.workflow.terms import current_terms
+
+    app, req = _request(call)
+    coverage, consumer_review = coverage_evaluation(call.rt, app, req)
+    if coverage == "not_covered":
+        return {
+            "status": "not_applicable",
+            "basis": None,
+            "mapr": None,
+            "consumer_review": False,
+            "reason": "The current credit request is outside the modeled military lending scope.",
+        }
+    if coverage != "covered":
+        return {
+            "status": "review",
+            "basis": None,
+            "mapr": None,
+            "consumer_review": consumer_review,
+            "reason": "The current military lending coverage needs review.",
+        }
+    basis = "executed"
+    terms = current_terms(call.rt, req, "executed")
+    if terms is None:
+        basis = "approved"
+        terms = current_terms(call.rt, req, "approved")
+    if terms is None:
+        basis = "documented_offer"
+        event = next(
+            (
+                e
+                for e in reversed(events_of(call.rt, app, "mla_mapr_attested_draft"))
+                if e.payload.get("credit_request_id") == req
+            ),
+            None,
+        )
+        terms = event.payload.get("terms") if event else None
+    result = assessed_quote(call.rt, app, req, {req: terms} if terms else None)
+    if result is None or result.status == "review":
+        return {
+            "status": "review",
+            "basis": basis if terms else None,
+            "mapr": None,
+            "consumer_review": consumer_review,
+            "reason": "The current terms or rate evidence need review.",
+        }
+    return {
+        "status": result.status,
+        "basis": basis,
+        "mapr": str(result.display_percent),
+        "consumer_review": consumer_review,
+        "reason": "Staff-attested rate assessment; source records have not been independently authenticated.",
+    }
+
+
+register_event_type("mla_terms_attested_draft", "Staff documented an exact offer or executed note for MLA term review.")
+
+
+@operation(
+    "mla_draft.terms_evidence",
+    "POST",
+    "/applications/{application_id}/credit-requests/{credit_request_id}/mla/terms-evidence",
+    summary="Record documented military lending contract clauses",
+    roles=("loan_officer", "underwriter", "compliance"),
+    body={
+        "stage": "Text",
+        "terms": "Object?",
+        "term_set_id": "Int?",
+        "document_id": "Id",
+        "source_reference": "Text",
+        "clauses": "Object",
+    },
+)
+def terms_evidence(call: Call) -> dict:
+    """A staff-reviewed note, not independently verified or a legal conclusion."""
+    from los.workflow.decision import normalize_proposed_terms
+
+    app, req = _request(call)
+    b = call.body
+    _doc(call.rt, b["document_id"])
+    if not isinstance(b["source_reference"], str) or not b["source_reference"].strip():
+        raise FactError("Identify the reviewed contract document.")
+    allowed = {
+        "waiver_legal_recourse",
+        "mandatory_arbitration",
+        "onerous_legal_notice",
+        "unreasonable_legal_action_notice",
+        "prepayment_prohibited",
+        "prepayment_penalty",
+        "required_allotment",
+        "account_access",
+        "vehicle_title_security",
+        "same_creditor_rollover",
+        "payday_creditor",
+        "bank_savings_or_credit_union",
+        "prior_covered",
+        "rollover_action",
+        "other_law_permits",
+        "eft_is_repayment",
+        "deposit_is_eligibility_condition",
+        "account_established_with_credit",
+        "funds_deposited_after_extension",
+        "borrower_controls_payment",
+        "military_or_service_relief_society",
+    }
+    if not isinstance(b["clauses"], dict) or not set(b["clauses"]) <= allowed:
+        raise FactError("Use the supported contract clause fields.")
+    stage = b["stage"]
+    if stage == "offer":
+        if "term_set_id" in b or "terms" not in b:
+            raise FactError("Supply the exact proposed terms.")
+        terms = normalize_proposed_terms({req: b["terms"]})
+        if not terms:
+            raise FactError("The proposed terms are incomplete.")
+        snapshot = terms[req]
+        term_id = None
+    elif stage == "executed":
+        term_id = b.get("term_set_id")
+        row = call.rt.conn.execute(
+            "SELECT * FROM term_set WHERE credit_request_id=? AND stage='executed' ORDER BY term_set_id DESC LIMIT 1",
+            (req,),
+        ).fetchone()
+        if row is None or term_id != row["term_set_id"] or "terms" in b:
+            raise FactError("Select the current executed term set for this credit request.")
+        snapshot = None
+    else:
+        raise FactError("Choose offer or executed terms.")
+    payload = {
+        "credit_request_id": req,
+        "stage": stage,
+        "terms": snapshot,
+        "term_set_id": term_id,
+        "document_id": b["document_id"],
+        "source_reference": b["source_reference"],
+        "clauses": b["clauses"],
+    }
+    with transaction(call.rt.conn):
+        event = _event(call, "mla_terms_attested_draft", payload, b["document_id"])
+    return {"event_id": event.event_id, "verification": "staff_attested_not_independently_authenticated"}
