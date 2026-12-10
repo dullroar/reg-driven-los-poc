@@ -218,3 +218,16 @@ def test_a_reversal_goes_to_underwriting_and_keeps_the_first_action_taken(denied
     assert denied.store.get("application", APP, "action_taken_date").value == first_date.value
     text = denied.conn.execute("SELECT content FROM communication WHERE template_id = 'N-09'").fetchone()["content"]
     assert "Denial reversed" in text
+
+
+def test_evaluator_list_scope_does_not_reuse_a_prior_review_request(denied):
+    from los.workflow.events import record_event
+
+    to_review(denied)
+    denied.clock.set(datetime(2027, 5, 6, 12, tzinfo=ZoneInfo(INSTITUTION_ZONE)))
+    review.request_independent_evaluation(denied, APP, by=USER)
+    record_event(denied, APP, "EV-13", by=USER, payload={"party_id": "P1"})
+    sent = review.evaluator_list_sent(denied, APP, ["A", "B", "C"], by=USER)
+    assert review.evaluator_list_scope(denied, APP, sent) is None
+    with pytest.raises(FactError):
+        review.evaluator_list_received(denied, APP, sent.event_id, "P1", date(2027, 5, 6), "receipt", by=USER)

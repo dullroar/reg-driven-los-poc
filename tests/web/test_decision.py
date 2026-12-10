@@ -256,8 +256,52 @@ def test_review_completion_screen_records_specific_reasons_request(client, db_pa
     )
     assert response.status_code == 303, response.text
     assert last_event(db_path, "statement_of_reasons_requested")
-    set_status(db_path, "under_review")
-    evaluation_page = client.get(PAGE)
-    assert evaluation_page.status_code == 200
-    assert "Record written contract" in evaluation_page.text
-    assert screen_problems(evaluation_page.text) == []
+    page = client.get(PAGE)
+    assert "Record delivery of reasons" in page.text
+    assert client.post(f"{PAGE}/notice-receipt", data={"received_on": "2027-03-02"}).status_code == 303
+    assert client.post(f"/applications/{APP}/review/request", data={"received_on": "2027-03-02"}).status_code == 303
+    page = client.get(PAGE)
+    assert "Record receipt of list" not in page.text and "Record written contract" not in page.text
+    assert client.post(f"/applications/{APP}/review/evaluation").status_code == 303
+    sent = client.post(f"/applications/{APP}/review/evaluation/list-sent", data={"evaluators": "A\nB\nC"})
+    assert sent.status_code == 303
+    list_id = last_event(db_path, "evaluator_list_provided")
+    page = client.get(PAGE)
+    assert "Record receipt of list" in page.text and "Record written contract" not in page.text
+    assert screen_problems(page.text) == []
+    received = client.post(
+        f"/applications/{APP}/review/list-received",
+        data={
+            "list_event_id": str(list_id),
+            "party_id": PARTY,
+            "received_on": "2027-03-02",
+            "evidence_reference": "receipt",
+        },
+    )
+    assert received.status_code == 303, received.text
+    page = client.get(PAGE)
+    assert "Record receipt of list" not in page.text and "Record written contract" in page.text
+    assert screen_problems(page.text) == []
+    # Browser middleware uses session authorization, so inspect the exact row directly.
+    conn = connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT deadline_id FROM deadline WHERE application_id = ? AND deadline_rule_id = 'DL-23'", (APP,)
+        ).fetchone()
+        deadline_id = row["deadline_id"]
+    finally:
+        conn.close()
+    contract = client.post(
+        f"/applications/{APP}/review/contract-entered",
+        data={
+            "deadline_id": str(deadline_id),
+            "evaluator": "B",
+            "entered_on": "2027-03-02",
+            "contract_reference": "written contract",
+            "lender_standards_attested": "yes",
+        },
+    )
+    assert contract.status_code == 303, contract.text
+    page = client.get(PAGE)
+    assert "Record written contract" not in page.text
+    assert screen_problems(page.text) == []

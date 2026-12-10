@@ -257,14 +257,25 @@ def completion_options(call: Call) -> dict:
                 notices.append(
                     {"event_id": event.event_id, "party_id": party, "date": event.occurred_at.date().isoformat()}
                 )
-    lists = [
-        {
-            "event_id": event.event_id,
-            "date": event.occurred_at.date().isoformat(),
-            "evaluators": event.payload.get("evaluators", []),
-        }
-        for event in events_of(call.rt, aid, "evaluator_list_provided")
-    ]
+    received = {
+        (event.payload.get("list_event_id"), event.payload.get("party_id"))
+        for event in events_of(call.rt, aid, "evaluator_list_received")
+    }
+    lists = []
+    for event in events_of(call.rt, aid, "evaluator_list_provided"):
+        scope = review_service.evaluator_list_scope(call.rt, aid, event)
+        if scope is None:
+            continue
+        party_id = scope[0].payload["party_id"]
+        if (event.event_id, party_id) not in received:
+            lists.append(
+                {
+                    "event_id": event.event_id,
+                    "date": event.occurred_at.date().isoformat(),
+                    "evaluators": event.payload.get("evaluators", []),
+                    "party_id": party_id,
+                }
+            )
     deadlines = [
         {
             "deadline_id": row.deadline_id,
@@ -273,6 +284,9 @@ def completion_options(call: Call) -> dict:
             "due_at": row.due_at.isoformat() if row.due_at else None,
         }
         for row in deadlines_of(call.rt, aid)
-        if row.deadline_rule_id in ("DL-11", "DL-23") and row.cls == "M" and row.status in ("open", "missed")
+        if row.deadline_rule_id in ("DL-11", "DL-23")
+        and row.cls == "M"
+        and row.status in ("open", "missed")
+        and row.satisfied_by_event_id is None
     ]
     return {"notices": notices, "lists": lists, "deadlines": deadlines}

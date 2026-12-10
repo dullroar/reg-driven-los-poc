@@ -172,7 +172,7 @@ def request_independent_evaluation(rt: Runtime, application_id: str, *, by: str)
 
 @implements("079")
 def evaluator_list_sent(rt: Runtime, application_id: str, evaluators: Sequence[str], *, by: str) -> Event:
-    """Record that the list of three approved evaluators went to the applicant (meets DL-22, starts DL-23)."""
+    """Record the list of three evaluators sent to the applicant (meets DL-22)."""
     names = [name.strip() for name in evaluators if name and name.strip()]
     if len(set(names)) != EVALUATORS_REQUIRED or len(names) != EVALUATORS_REQUIRED:
         raise FactError(f"The list needs exactly {EVALUATORS_REQUIRED} different approved evaluators.")
@@ -181,7 +181,7 @@ def evaluator_list_sent(rt: Runtime, application_id: str, evaluators: Sequence[s
 
 @implements("079")
 def evaluator_engaged(rt: Runtime, application_id: str, evaluator: str, *, by: str) -> Event:
-    """Record that the applicant engaged an evaluator from the list (meets DL-23)."""
+    """Record evaluator selection; receipt and a written contract govern DL-23."""
     if not evaluator.strip():
         raise FactError("Name the evaluator.")
     listed = last_event(rt, application_id, "evaluator_list_provided")
@@ -356,6 +356,30 @@ def reasons_delivered(
     return _review_record(rt, application_id, "statement_of_reasons_delivered", delivered_on, payload, by=by)
 
 
+def evaluator_list_scope(rt: Runtime, application_id: str, sent: Event) -> tuple[Event, Event] | None:
+    """Find the review applicant and evaluation request that preceded this particular sent list."""
+    from los.workflow.events import events_of
+
+    if sent.application_id != application_id or sent.event_type != "evaluator_list_provided":
+        return None
+    reviews = [
+        e
+        for e in events_of(rt, application_id, REVIEW_REQUEST)
+        if e.event_id < sent.event_id and e.occurred_at <= sent.occurred_at
+    ]
+    if not reviews or not isinstance(reviews[-1].payload.get("party_id"), str):
+        return None
+    review = reviews[-1]
+    requests = [
+        e
+        for e in events_of(rt, application_id, "independent_evaluation_requested")
+        if review.event_id < e.event_id < sent.event_id and review.occurred_at <= e.occurred_at <= sent.occurred_at
+    ]
+    if not requests:
+        return None
+    return review, requests[-1]
+
+
 def evaluator_list_received(
     rt: Runtime,
     application_id: str,
@@ -366,21 +390,11 @@ def evaluator_list_received(
     *,
     by: str,
 ) -> Event:
-    from los.workflow.events import events_of
-
     sent = _review_event(rt, application_id, list_event_id, "evaluator_list_provided")
-    reviews = [
-        e
-        for e in events_of(rt, application_id, REVIEW_REQUEST)
-        if e.event_id < sent.event_id and e.occurred_at <= sent.occurred_at
-    ]
-    requests = [
-        e
-        for e in events_of(rt, application_id, "independent_evaluation_requested")
-        if e.event_id < sent.event_id and e.occurred_at <= sent.occurred_at
-    ]
-    if not reviews or reviews[-1].payload.get("party_id") != party_id or not requests:
+    scope = evaluator_list_scope(rt, application_id, sent)
+    if scope is None or scope[0].payload.get("party_id") != party_id:
         raise FactError("The list must belong to the applicant's independent evaluation request.")
+    review, request = scope
     _review_day(rt, received_on, sent)
     return _review_record(
         rt,
@@ -389,8 +403,8 @@ def evaluator_list_received(
         received_on,
         {
             "list_event_id": list_event_id,
-            "evaluation_request_event_id": requests[-1].event_id,
-            "review_request_event_id": reviews[-1].event_id,
+            "evaluation_request_event_id": request.event_id,
+            "review_request_event_id": review.event_id,
             "party_id": party_id,
             "subject_id": party_id,
             "evidence_reference": _review_reference(evidence_reference),
