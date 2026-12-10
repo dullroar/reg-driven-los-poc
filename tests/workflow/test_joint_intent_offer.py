@@ -11,10 +11,12 @@ from los.rules.ar_joint_intent import assess_joint_intent
 from los.rules.base import RuleContext
 from los.rules.sources import DatabaseSource
 from los.workflow.gates import check
+from tests.organization_support import assign_office
 from tests.workflow.test_gates_g01_g04 import APP, PARTY, _fact, _row, full, grt  # noqa: F401
 
 
 def _applicants(rt, *, joint):
+    assign_office(rt, APP)
     _fact(rt, "application", APP, "received_at", datetime(2027, 2, 1, 12, tzinfo=UTC))
     _fact(rt, "application_party", "AP1", "role", "applicant")
     if joint:

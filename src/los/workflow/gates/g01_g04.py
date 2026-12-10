@@ -306,6 +306,12 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
         )
     if context.get("decision") == "deny":
         return result_of(blockers)
+    from los.services.organizations import valid_pair
+
+    institution = _fact(rt, "application", application_id, "originating_institution_id")
+    office = _fact(rt, "application", application_id, "originating_office_id")
+    if not valid_pair(rt, institution, office):
+        blockers.append(Blocker("G03_ORGANIZATION_MISSING", "Record the institution and its office.", "028"))
     joint_outcome, exception_id = joint_offer_exception(rt, application_id)
     if joint_outcome == "late_joint_intent":
         if exception_id is None:

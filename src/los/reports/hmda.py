@@ -529,6 +529,11 @@ def build_row(
         credit_request_id=credit_request_id,
         evidence=evidence,
     )
+    from los.reports.hmda_originator import originator_cell
+
+    originator = originator_cell(rt, credit_request_id, action_date, evidence)
+    if originator is not None:
+        row["fig_values"]["95"] = originator
     reverse = (
         evidence.fact(rt, "credit_request", credit_request_id, "reverse_mortgage", "fig:59", "fig:108")
         if evidence

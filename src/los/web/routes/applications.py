@@ -341,6 +341,7 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         panels.append({"template": f"applications/panels/{name}", "panel": function(request, application_id)})
     codes = _description(request, "application")
     methods = next((a.get("codes", []) for a in codes["attributes"] if a["attribute"] == "channel"), [])
+    organizations = operate(request, "organizations.list")
     return render(
         request,
         "applications/show.html",
@@ -352,6 +353,7 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         can_intent=data["status"] in ("inquiry", "received"),
         can_supply=data["status"] == "incomplete" and "received" in allowed,
         methods=methods,
+        organizations=organizations.data["items"] if organizations.ok else [],
         document_types=_document_types(request),
         party_children=PARTY_CHILDREN,
         collateral_children=COLLATERAL_CHILDREN,
@@ -363,6 +365,21 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
 @router.get("/applications/{application_id}")
 async def show(request: Request, application_id: str, _user: UserDep):
     return _overview_page(request, application_id)
+
+
+@router.post("/applications/{application_id}/organization")
+async def assign_organization(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    institution, separator, office = form.get("office", "").partition("|")
+    if not separator:
+        return _overview_page(request, application_id, error={"message": "Select an office."}, status_code=400)
+    body = {"originating_institution_id": institution, "originating_office_id": office}
+    if form.get("change_reason"):
+        body["change_reason"] = form["change_reason"]
+    outcome = operate(request, "organizations.assign", path={"application_id": application_id}, body=body)
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}")
+    return _overview_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
 
 
 # ------------------------------------------------------------------------------------------------ transitions

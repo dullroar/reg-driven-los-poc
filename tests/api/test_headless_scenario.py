@@ -433,6 +433,16 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
     # ------------------------------------------------------------------------------------------------
     # Stage 4. The application is complete. The decision comes from a user with authority.
     # ------------------------------------------------------------------------------------------------
+    ok(
+        api.post(
+            f"/applications/{app}/organization",
+            {
+                "originating_institution_id": "demo-originating-institution",
+                "originating_office_id": "demo-originating-office",
+            },
+            officer,
+        )
+    )
     blocked = ok(api.get(f"/applications/{app}/gates/G-03", officer))
     assert blocked["passed"] is False
     assert "G03_STATUS" in codes(blocked["blockers"])  # the application is not complete yet

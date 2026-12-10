@@ -17,7 +17,7 @@
 </form>
 {% if items %}
 <table class="work-list">
-  <thead><tr><th>Application number</th><th>Principal applicant</th><th>Status</th><th class="num">Amount</th><th>Loan Officer</th><th>Next legal deadline</th><th class="num">Open tasks</th></tr></thead>
+  <thead><tr><th>Application number</th><th>Principal applicant</th><th>Status</th><th class="num">Amount</th><th>Loan Officer</th><th>Office</th><th>Next legal deadline</th><th class="num">Open tasks</th></tr></thead>
   <tbody>
   {% for item in items %}
   <tr>
@@ -26,6 +26,7 @@
     <td><span class="status status-{{ item.status }}">{{ item.status | label("AppStatus") }}</span></td>
     <td class="num">{{ item.requested_amount | money }}</td>
     <td>{{ item.assigned_officer_name | or_not_recorded }}</td>
+    <td>{{ item.originating_office_name | or_not_recorded }}</td>
     <td>
       {% set next = item.next_deadline %}
       {% if next %}{% set base = next.deadline_rule_id.split(" ")[0] %}

@@ -10,6 +10,21 @@
 <p>Status: <span class="status status-{{ app.status }}">{{ app.status | label("AppStatus") }}</span>
   · Channel: {{ app.channel | label("application.channel") }}
   · Received: {{ app.received_at | datetime }}</p>
+<p>Office: {{ app.originating_office_name or "Not recorded" }}</p>
+{% if open and can("organizations.assign") %}
+<form method="post" action="/applications/{{ aid }}/organization" class="inline-form">
+  <label for="office">Originating office</label>
+  <select id="office" name="office" required>
+    <option value="">Select an office</option>
+    {% for organization in organizations %}
+    <option value="{{ organization.institution_id }}|{{ organization.office_id }}"{% if organization.office_id == app.originating_office_id %} selected{% endif %}>{{ organization.institution_name }} — {{ organization.office_name }}</option>
+    {% endfor %}
+  </select>
+  <label for="office_reason">Reason for change</label>
+  <input id="office_reason" name="change_reason" type="text">
+  <button type="submit">Record office</button>
+</form>
+{% endif %}
 <p class="panel-links"><a href="/applications/{{ aid }}/compliance-file">Compliance file</a>
   · <a href="/e/application/{{ aid }}">Record of the application</a></p>
 

@@ -16,6 +16,7 @@ from tests.api.test_decisions import (
     set_fact,
     set_status,
 )
+from tests.organization_support import assign_office_api
 
 
 def add_joint_applicant(api, db_path):
@@ -54,15 +55,16 @@ def restore_joint_prerequisites(api, db_path):
     determine(db_path, "AR-17", "not_required")
 
 
-def ready_joint_offer(db_path):
+def ready_joint_offer(api, db_path):
     set_status(db_path, "underwriting")
     prepare(db_path, g03=True)
+    assign_office_api(api, APP)
 
 
 @pytest.mark.operation("decisions.record")
 @pytest.mark.spec("055", "G-03")
 def test_joint_offer_without_joint_evidence_is_blocked(api, db_path):
-    ready_joint_offer(db_path)
+    ready_joint_offer(api, db_path)
     add_joint_applicant(api, db_path)
     response = api.post(
         f"/applications/{APP}/decision",
@@ -79,7 +81,7 @@ def test_joint_offer_without_joint_evidence_is_blocked(api, db_path):
 
 @pytest.mark.operation("decisions.record")
 def test_joint_single_applicant_offer_remains_available(api, db_path):
-    ready_joint_offer(db_path)
+    ready_joint_offer(api, db_path)
     response = api.post(
         f"/applications/{APP}/decision",
         {"decision": "approve", "risk_rating": 7, "approved_terms": {REQUEST: TERMS}},
@@ -90,7 +92,7 @@ def test_joint_single_applicant_offer_remains_available(api, db_path):
 
 @pytest.mark.operation("decisions.record", "decisions.confirm_reasons", "decisions.send_notice")
 def test_joint_denial_and_notice_do_not_require_joint_intent(api, db_path):
-    ready_joint_offer(db_path)
+    ready_joint_offer(api, db_path)
     add_joint_applicant(api, db_path)
     decision = deny(api)
     assert decision.status_code == 200, decision.text
@@ -106,7 +108,7 @@ def test_joint_denial_and_notice_do_not_require_joint_intent(api, db_path):
 def test_joint_late_exception_is_demo_only_and_reviewer_approved(api, db_path):
     import json
 
-    ready_joint_offer(db_path)
+    ready_joint_offer(api, db_path)
     second = add_joint_applicant(api, db_path)
     offer = {"decision": "approve", "risk_rating": 7, "approved_terms": {REQUEST: TERMS}}
     evidence = {
@@ -161,7 +163,7 @@ def test_joint_late_exception_is_demo_only_and_reviewer_approved(api, db_path):
 def test_joint_late_capture_of_application_day_proof_allows_offer(api, db_path):
     import json
 
-    ready_joint_offer(db_path)
+    ready_joint_offer(api, db_path)
     second = add_joint_applicant(api, db_path)
     evidence = {
         "method": "signed_joint_application_form",

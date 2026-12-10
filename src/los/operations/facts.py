@@ -53,6 +53,12 @@ def _target(call: Call, *, reading: bool = False) -> tuple[str, str]:
         and not set(REGISTRY["guarantees.list"].roles).intersection(call.user["roles"])
     ):
         raise NotFound(f"there is no entity {entity}")
+    originator_read = {
+        "mortgage_originator_involvement": "originators.involvements",
+        "loan_officer_originator_profile": "originators.profiles",
+    }.get(entity)
+    if reading and originator_read and not set(REGISTRY[originator_read].roles).intersection(call.user["roles"]):
+        raise NotFound(f"there is no entity {entity}")
     row = call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone()  # read model
     if row is None:
         raise NotFound(f"there is no {entity} {entity_id}")
@@ -111,9 +117,20 @@ def record_facts(call: Call) -> dict:
     credit narrative, or a changed value with no `change_reason`. 404 for an unknown or restricted entity.
     """
     entity, entity_id = _target(call)
-    if entity in {"disbursement", "loan", "credit_decision", "credit_enhancement"}:
+    if entity in {
+        "disbursement",
+        "loan",
+        "credit_decision",
+        "credit_enhancement",
+        "mortgage_originator_involvement",
+        "loan_officer_originator_profile",
+    }:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
+    if entity in {"originating_institution", "originating_office"}:
+        raise FactError("Organization reference data cannot be changed through generic facts.")
+    if entity == "application" and {"originating_institution_id", "originating_office_id"}.intersection(body["values"]):
+        raise FactError("Use the organization assignment operation.")
     if entity == "application" and "credit_narrative" in body["values"]:
         raise FactError("Use the credit narrative operation to write the narrative.", spec_ids=("042",))
     if entity == "valuation" and {"value", "valuation_kind", "completed_at", "evaluator_party_id"}.intersection(

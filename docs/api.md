@@ -238,6 +238,12 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `notices.preview` | GET | `/api/v1/applications/{application_id}/notices/{notice_id}/preview` | any user |  | Show the text that a notice would have now |
 | `notices.record_receipt` | POST | `/api/v1/communications/{communication_id}/receipt` | loan_officer, customer_service_rep, compliance | `received_on`: Date, `evidence`: Text?, `receipt_note`: Text? | Record that the recipient received a communication |
 | `notices.send` | POST | `/api/v1/applications/{application_id}/notices/{notice_id}/send` | loan_officer, customer_service_rep, compliance | `recipient_party_id`: Id, `method`: Code, `valuation_id`: Id?, `credit_request_id`: Id?, `joint_recipient_party_id`: Id? | Send one notice and store the text as sent |
+| `organizations.assign` | POST | `/api/v1/applications/{application_id}/organization` | loan_officer, customer_service_rep, compliance | `originating_institution_id`: Id, `originating_office_id`: Id, `change_reason`: Text? | Record the originating institution and office |
+| `organizations.list` | GET | `/api/v1/organizations` | any user |  | List originating institutions and offices |
+| `originators.involvements` | GET | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/originator-involvements` | loan_officer, compliance, underwriter, approver, closer, customer_service_rep, examiner |  | Read originator involvement |
+| `originators.profiles` | GET | `/api/v1/officers/{user_id}/originator-profile` | loan_officer, compliance, underwriter, approver, closer, customer_service_rep, examiner |  | Read attested originator profiles |
+| `originators.record_involvement` | POST | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/originator-involvements` | loan_officer, compliance | `originator_user_id`: Id, `nmlsr_identifier`: Text?, `reporting_basis`: Object | Record documented originator involvement |
+| `originators.record_profile` | POST | `/api/v1/officers/{user_id}/originator-profile` | compliance | `nmlsr_identifier`: Text, `assignment_evidence`: Object | Record attested originator profile |
 | `parameters.approve` | POST | `/api/v1/parameter-changes/{change_id}/approve` | administrator |  | Approve a proposed change of a parameter (another user than the proposer) |
 | `parameters.delegations` | GET | `/api/v1/delegations` | any user |  | List the table of delegated authority |
 | `parameters.history` | GET | `/api/v1/parameters/{name}` | any user |  | List each version of one parameter |

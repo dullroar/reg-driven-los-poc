@@ -17,6 +17,7 @@ from los.services import credit_bureau, review, underwriting
 from los.services import decision as service
 from los.workflow.events import events_of
 from los.workflow.states import status_of
+from tests.organization_support import assign_office
 
 pytestmark = pytest.mark.spec("061", "094")
 
@@ -101,6 +102,7 @@ def drt(rt):
     for party in ("P1", "P2"):
         fact(rt, "party", party, "identity_verification", {"method": "id", "result": "verified"})
         fact(rt, "party", party, "alert_status", "none")
+    assign_office(rt, APP)
     return rt
 
 
