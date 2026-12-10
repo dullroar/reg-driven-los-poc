@@ -1,0 +1,5 @@
+method,operation,roles
+POST,respa.record_counseling_trigger,loan_officer compliance
+POST,respa.record_counseling_provision,loan_officer compliance
+GET,respa.preview_counseling_summary,loan_officer compliance examiner
+POST,respa.record_heloc_anchor,loan_officer compliance

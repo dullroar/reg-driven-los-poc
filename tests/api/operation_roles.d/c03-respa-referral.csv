@@ -1,0 +1,6 @@
+method,operation,roles
+POST,respa_referral.record,loan_officer compliance
+POST,respa_referral.record_delivery,loan_officer compliance
+POST,respa_referral.record_compensation,loan_officer compliance
+GET,respa_referral.list,loan_officer customer_service_rep underwriter approver closer compliance examiner
+GET,respa_referral.preview,loan_officer compliance examiner

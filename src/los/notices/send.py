@@ -33,6 +33,13 @@ METHODS = ("in_person", "us_mail", "courier", "electronic", "oral")
 BASES = ("actual", "presumed")
 RECEIPT_EVENT_OF_N01 = "EV-11"
 NATURAL_PERSON_KIND = "individual"
+DOCUMENTARY_PREVIEWS = {
+    "N-14": "DL-35",
+    "N-15": "DL-36",
+    "N-16": "DL-37",
+    "N-17": "DL-38",
+    "N-18": "DL-39",
+}
 # {notice: the deadline row whose `applies_when` says whether the notice applies}
 APPLICABILITY_ROWS = {
     "N-04": "DL-24",
@@ -225,6 +232,10 @@ def send_notice(
     if not by:
         raise FactError("Say who sent the notice (by).")
     row = _notice(rt, notice_id)
+    if notice_id in DOCUMENTARY_PREVIEWS:
+        raise ControlError(
+            "This fictional example cannot be sent or used as provision evidence.", spec_ids=(notice_id,)
+        )
     check_applies(rt, application_id, notice_id)
     recipients = list(recipient_party_ids)
     if notice_id == "N-11" and recipients != territory_recipients(rt, application_id):

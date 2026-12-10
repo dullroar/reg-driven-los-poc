@@ -20,6 +20,7 @@ from flows import (
     fund_and_book,
     outcomes,
     record,
+    record_respa_counseling_provision,
     record_respa_home_evidence,
     set_clock,
 )
@@ -255,6 +256,7 @@ def hp01(c: Case):
         "record the receipt of the Closing Disclosure",
     )
     record_respa_home_evidence(c, ids)
+    record_respa_counseling_provision(c, ids)
     seen = clear_closing_gate(c, app, ids, notice)
     c.note(f"G-05 blockers cleared, in order: {seen}")
     loan = fund_and_book(c, app, ids, p)

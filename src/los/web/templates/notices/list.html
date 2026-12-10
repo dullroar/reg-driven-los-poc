@@ -18,7 +18,8 @@
     <td>{{ n.due_at | date }}</td><td>{{ n.status | words }}</td><td>{{ n.sent_count }}</td>
     <td>
       <a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview{% if n.recipient_party_id is defined %}?credit_request_id={{ n.credit_request_id | urlencode }}&amp;recipient_party_id={{ n.recipient_party_id | urlencode }}{% endif %}">Preview</a>
-      {% if n.ready_to_send is defined and not n.ready_to_send %}<p>Review the information before sending.</p>{% endif %}
+      {% if n.documentary_only %}<p>This example cannot be sent. Record evidence of the actual provision separately.</p>
+      {% elif n.ready_to_send is defined and not n.ready_to_send %}<p>Review the information before sending.</p>{% endif %}
       {% if can("notices.send") and (n.ready_to_send is not defined or n.ready_to_send) %}
       <form method="post" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/send" class="inline-form">
         {% if n.notice_id == "N-11" %}<p>All identified territory institutions receive this notice.</p>{% endif %}
