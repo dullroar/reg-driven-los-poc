@@ -4,9 +4,12 @@ import json
 
 import pytest
 
+import los.workflow.decision  # noqa: F401 - registers delegation reference loading
 from los.db.connection import connect
+from tests.api.conftest import Api
 from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, determine, prepare, set_fact, set_status
 from tests.api.test_scorecard import ready_for_offer
+from tests.organization_support import assign_office_api
 from tests.web.conftest import sign_in
 from tests.web.screen_text import screen_problems, visible_text
 
@@ -145,6 +148,7 @@ def test_a_scored_approval_on_the_screen(client, db_path):
     pull(client, db_path, "000-00-0750")
     set_status(db_path, "underwriting")
     ready_for_offer(db_path)
+    assign_office_api(Api(client, db_path), APP)
     sign_in(client, APPR1)
     text = visible_text(client.get(PAGE).text)
     assert "Recommendation\nApprove" in text and ACT in text

@@ -3,7 +3,7 @@
 import json
 
 from cases import case, deny, record_ybs_scope, to_underwriting
-from flows import build_consumer_home, child, determinations, record, set_clock
+from flows import assign_originating_office, build_consumer_home, child, determinations, record, set_clock
 from harness import OFFICER
 
 import data as d
@@ -256,6 +256,7 @@ def score_notice_scope(c):
 
     ids = build_consumer_home(c, d.LINDQVIST, before_pricing=pull_before_pricing)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     record(c, "collateral", ids["collateral"], {"attached_to_real_property": "Y"}, source="staff_observed")
     first, second = ids["parties"]
     c.need(reports[first]["score"] != reports[second]["score"], "consumers have different scores", reports)
@@ -626,6 +627,7 @@ def joint_demo_exception(c):
     set_clock(c, "2027-03-01")
     ids = build_consumer_home(c, d.LINDQVIST)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     set_clock(c, "2027-03-02")
     evidence = {
         "method": "signed_joint_application_form",

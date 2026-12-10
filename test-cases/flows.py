@@ -20,6 +20,21 @@ def today(c: Case) -> str:
     return c.ok(c.api.get("/about"), "read the clock")["now"][:10]
 
 
+def assign_originating_office(c: Case, app: str):
+    """Record the named fictional institution and office for a planned offer."""
+    return c.ok(
+        c.api.post(
+            f"/applications/{app}/organization",
+            {
+                "originating_institution_id": "demo-originating-institution",
+                "originating_office_id": "demo-originating-office",
+            },
+            OFFICER,
+        ),
+        "record the originating institution and office",
+    )
+
+
 def record(c: Case, entity, entity_id, values, source="applicant_stated", user=OFFICER, reason=None):
     body = {"values": values, "source": source}
     if reason:

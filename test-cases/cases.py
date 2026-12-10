@@ -11,6 +11,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from flows import (
+    assign_originating_office,
     build_business,
     build_consumer_home,
     child,
@@ -76,6 +77,7 @@ def hp01(c: Case):
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p, include_repayment_source=False)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "HP-01 rural home record")
     evaluation = determinations(c, app).get("AR-13", {})
     c.expect(
@@ -254,6 +256,7 @@ def hp02(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, p)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     record_ybs_scope(c, request, "producer", "production_intermediate_term", "included", "HP-02 producer loan record")
     for owner in ids["owners"]:
         record(c, "party", owner, {"produces_agricultural_products": "Y"}, source="applicant_stated")
@@ -632,6 +635,7 @@ def ec04(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, d.TWIN_RIVERS)
     app = ids["app"]
+    assign_originating_office(c, app)
     c.expect(
         outcomes(c, app).get("AR-15") == "over_limit",
         "3,000,000 more gives 30,500,000: over the 30,000,000 limit",
@@ -1064,6 +1068,7 @@ def ec13(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_consumer_home(c, p)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     found = determinations(c, app)
     c.expect(
         found.get("AR-16", {}).get("outcome") == "designated_loan",
@@ -1329,6 +1334,7 @@ def ec17(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, d.JEPSEN)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     outcomes(c, app)
     to_underwriting(c, app)
     c.ok(
@@ -1647,6 +1653,7 @@ def rc04(c: Case):
     p = d.SORENSEN
     ids = build_consumer_home(c, p, before_pricing=pricing_with_report)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "RC-04 rural home record")
     c.expect(ids["score"] == "765", "the tax ID gives the score 765 (P-14)", ids["score"])
     report = last_report(c, ids["primary"])

@@ -2104,6 +2104,243 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/originator-involvements": {
+      "get": {
+        "description": "Read originator involvement.\n\nRoles: Loan Officer, Compliance Specialist, Credit Analyst, Approver, Closer, Customer Service Representative, Examiner.\n\nList the assessed originator involvement and sources for the exact request.",
+        "operationId": "originators.involvements",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read originator involvement",
+        "tags": [
+          "originators"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance",
+          "underwriter",
+          "approver",
+          "closer",
+          "customer_service_rep",
+          "examiner"
+        ]
+      },
+      "post": {
+        "description": "Record documented originator involvement.\n\nRoles: Loan Officer, Compliance Specialist.\n\nRecord an individual's actual involvement on the specified request from documented evidence.\n\nThe sources and dates are staff attestations, not a check against a registry. A later\nassessment can document earlier responsibility without changing a locked register.\nExact replays return the original involvement ID and retain its actor and time.",
+        "operationId": "originators.record_involvement",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "nmlsr_identifier": "Example text",
+                "originator_user_id": "example-id",
+                "reporting_basis": {}
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "nmlsr_identifier": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "originator_user_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "reporting_basis": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "originator_user_id",
+                  "reporting_basis"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record documented originator involvement",
+        "tags": [
+          "originators"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/deadlines": {
       "get": {
         "description": "List the legal deadlines, the internal warnings and the conditions of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"legal\": [row], \"internal_warnings\": [row], \"earliest_consummation\": {\"date\", \"rows\": [row]},\n\"conditions\": [{\"deadline_rule_id\", \"title\", \"citation\", \"state\", \"reason\"}], \"condition_events\":\n[{\"condition\", \"label\"}], \"scoped_insurance\", \"insurance_options\" (eligible exact duties)}`.\nA scoped flood row has `flood_scope` with the request ID and a display label. A row has `deadline_id`,\n`deadline_rule_id`, `title`, `due_at` (a date or null), `status`, `class`, `method`, `trigger_event_id`,\n`trigger_event`, `satisfied_by_event_id`, `subject_id`, `calendar`, `citation` and `note`. `legal` has only\nclass M rows and `internal_warnings` has only class O rows (DL-R1). `earliest_consummation.date` is null\nwhen no waiting row exists. `state` of a condition is `not_applicable`, `not_determined` (no determination,\nor an `indeterminate` one; a gate blocks it as it blocks `open`), `open`, `met` or `waived`. `reason` is one\nsentence that says why, with the rule ID. 404 for an unknown application.",
@@ -5358,6 +5595,147 @@
         "summary": "Send one notice and store the text as sent",
         "tags": [
           "notices"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/organization": {
+      "post": {
+        "description": "Record the originating institution and office.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nRecord the paired institution and office with authenticated staff provenance.",
+        "operationId": "organizations.assign",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "change_reason": "Example text",
+                "originating_institution_id": "example-id",
+                "originating_office_id": "example-id"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "change_reason": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "originating_institution_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "originating_office_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "originating_institution_id",
+                  "originating_office_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record the originating institution and office",
+        "tags": [
+          "organizations"
         ],
         "x-los-public": false,
         "x-los-roles": [
@@ -12843,6 +13221,219 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/officers/{user_id}/originator-profile": {
+      "get": {
+        "description": "Read attested originator profiles.\n\nRoles: Loan Officer, Compliance Specialist, Credit Analyst, Approver, Closer, Customer Service Representative, Examiner.\n\nList an officer's documented profile records without asserting registry verification.",
+        "operationId": "originators.profiles",
+        "parameters": [
+          {
+            "description": "The ID of the demonstration user.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read attested originator profiles",
+        "tags": [
+          "originators"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance",
+          "underwriter",
+          "approver",
+          "closer",
+          "customer_service_rep",
+          "examiner"
+        ]
+      },
+      "post": {
+        "description": "Record attested originator profile.\n\nRoles: Compliance Specialist.\n\nRecord an officer profile with a documentary identifier and its effective evidence.\n\nA current profile alone does not establish the originator of any specific request.",
+        "operationId": "originators.record_profile",
+        "parameters": [
+          {
+            "description": "The ID of the demonstration user.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "assignment_evidence": {},
+                "nmlsr_identifier": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "assignment_evidence": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "nmlsr_identifier": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nmlsr_identifier",
+                  "assignment_evidence"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record attested originator profile",
+        "tags": [
+          "originators"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/operations": {
       "get": {
         "description": "List each operation of the API.\n\nRoles: no user is needed.\n\nResult: `{\"items\": [{\"name\", \"method\", \"path\", \"roles\": [text], \"public\": bool, \"summary\", \"body\": {}}]}`.\n\n`path` is below `/api/v1`. `body` maps each field to its type text (a `?` at the end: optional).",
@@ -12868,6 +13459,58 @@
           "system"
         ],
         "x-los-public": true,
+        "x-los-roles": []
+      }
+    },
+    "/api/v1/organizations": {
+      "get": {
+        "description": "List originating institutions and offices.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nList named offices and their parent institutions.",
+        "operationId": "organizations.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List originating institutions and offices",
+        "tags": [
+          "organizations"
+        ],
+        "x-los-public": false,
         "x-los-roles": []
       }
     },
@@ -16315,6 +16958,12 @@
     },
     {
       "name": "notices"
+    },
+    {
+      "name": "organizations"
+    },
+    {
+      "name": "originators"
     },
     {
       "name": "parameters"

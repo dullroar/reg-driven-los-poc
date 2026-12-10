@@ -1,0 +1,6 @@
+method,operation,roles
+POST,organizations.assign,loan_officer customer_service_rep compliance
+POST,originators.record_involvement,loan_officer compliance
+GET,originators.involvements,loan_officer compliance underwriter approver closer customer_service_rep examiner
+POST,originators.record_profile,compliance
+GET,originators.profiles,loan_officer compliance underwriter approver closer customer_service_rep examiner

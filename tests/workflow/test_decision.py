@@ -23,6 +23,7 @@ from los.workflow.decision import decisions_without_delegation, record_decision
 from los.workflow.events import events_of
 from los.workflow.states import status_of
 from los.workflow.terms import reconcile, record_terms
+from tests.organization_support import assign_office
 
 pytestmark = pytest.mark.spec("CD-1", "CD-2", "IC-1", "IC-2")
 
@@ -88,6 +89,7 @@ def drt(rt):
     _fact(rt, "application_party", "AP1", "liability", "primary")
     _fact(rt, "party", "P1", "identity_verification", {"method": "id", "result": "verified"})
     _fact(rt, "party", "P1", "alert_status", "none")
+    assign_office(rt, APP)
     return rt
 
 

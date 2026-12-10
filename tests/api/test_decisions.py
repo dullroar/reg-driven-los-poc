@@ -349,6 +349,15 @@ def test_a_decision_is_refused_by_role_gate_and_reason(api, db_path):
 def test_an_offer_with_a_standard_that_is_not_met_needs_an_exception(api, db_path):
     set_status(db_path, "underwriting")
     prepare(db_path, g03=True)
+    assigned = api.post(
+        f"/applications/{APP}/organization",
+        {
+            "originating_institution_id": "demo-originating-institution",
+            "originating_office_id": "demo-originating-office",
+        },
+        OFFICER,
+    )
+    assert assigned.status_code == 200, assigned.text
     api.post(f"/applications/{APP}/underwriting/standards", {"standards": [{"standard": "dscr", "met": False}]}, UW1)
     offer = {
         "decision": "counteroffer",
@@ -489,6 +498,15 @@ def test_at16_the_review_window_through_the_api(api, db_path, asked_on, timely, 
 def test_a_counteroffer_can_be_accepted(api, db_path):
     set_status(db_path, "underwriting")
     prepare(db_path, g03=True)
+    assigned = api.post(
+        f"/applications/{APP}/organization",
+        {
+            "originating_institution_id": "demo-originating-institution",
+            "originating_office_id": "demo-originating-office",
+        },
+        OFFICER,
+    )
+    assert assigned.status_code == 200, assigned.text
     offered = api.post(
         f"/applications/{APP}/decision",
         {
@@ -520,6 +538,15 @@ def test_a_counteroffer_answer_needs_an_open_counteroffer(api):
 def test_a_counteroffer_can_be_refused(api, db_path):
     set_status(db_path, "underwriting")
     prepare(db_path, g03=True)
+    assigned = api.post(
+        f"/applications/{APP}/organization",
+        {
+            "originating_institution_id": "demo-originating-institution",
+            "originating_office_id": "demo-originating-office",
+        },
+        OFFICER,
+    )
+    assert assigned.status_code == 200, assigned.text
     api.post(
         f"/applications/{APP}/decision",
         {

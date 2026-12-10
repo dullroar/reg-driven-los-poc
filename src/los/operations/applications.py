@@ -20,7 +20,7 @@ from los.errors import FactError
 from los.flood_facts import validate_flood_fact
 from los.operations.registry import BadRequest, Call, NotFound, operation
 from los.rules.engine import initial_structure_facts, run_rules
-from los.services import intake
+from los.services import intake, organizations
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
 from los.types import decode, new_id
@@ -32,7 +32,9 @@ from los.workflow.tasks import tasks_of
 _OWN_OPERATION = frozenset(
     {
         "credit_request",
+        "originating_office",
         "credit_enhancement",
+        "mortgage_originator_involvement",
         "purpose_allocation",
         "pricing_terms",
         "valuation",
@@ -46,6 +48,17 @@ _PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_sp
 
 
 # ------------------------------------------------------------------------------------------------ helpers
+
+
+def _office_name(call: Call, facts: dict) -> str | None:
+    """Show inconsistent office evidence as needing review."""
+    institution = facts.get("originating_institution_id")
+    office = facts.get("originating_office_id")
+    if not institution and not office:
+        return None
+    if not organizations.valid_pair(call.rt, institution, office):
+        return "Needs review"
+    return call.rt.store.get("originating_office", office, "name").value
 
 
 _ADDRESS = re.compile(
@@ -240,6 +253,8 @@ def list_applications(call: Call) -> dict:
                 if deadline
                 else None,
                 "open_tasks": len(tasks_of(rt, application_id)),
+                "originating_office_id": facts.get("originating_office_id"),
+                "originating_office_name": _office_name(call, facts),
                 "assigned_officer_user_id": officer,
                 "assigned_officer_name": names.get(officer),
                 "assigned_csr_user_id": csr,
@@ -346,6 +361,9 @@ def get_application(call: Call) -> dict:
     return {
         "application_id": application_id,
         "application_number": facts.get(intake.NUMBER),
+        "originating_institution_id": facts.get("originating_institution_id"),
+        "originating_office_id": facts.get("originating_office_id"),
+        "originating_office_name": _office_name(call, facts),
         "status": status,
         "channel": facts.get("channel"),
         "received_at": facts.get("received_at"),

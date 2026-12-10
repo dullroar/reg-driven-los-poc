@@ -33,7 +33,7 @@ _NEEDS_LATER_SOURCE = {
     76: "No discount points amount or affirmative no-points record is present (plan step t10-hmda-cost-fields).",
     77: "No lender credit amount or affirmative no-credit record is present (plan step t10-hmda-cost-fields).",
     80: "No decision-time debt-to-income ratio or evidence that none was used is recorded (plan step t11-dti).",
-    95: "No originator NMLSR ID or evidence that none was required is recorded (plan step b03-organization).",
+    95: "No action-date originator ID or evidence it was neither assigned nor required (b03-organization).",
 }
 
 

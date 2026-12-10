@@ -9,6 +9,7 @@ from los.errors import WorkflowError
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, Blocker, GateResult, check, condition_blocker, determination_blockers
 from los.workflow.states import status_of
+from tests.organization_support import assign_office
 
 APP = "APP1"
 REQUEST = "CR1"
@@ -238,6 +239,7 @@ def test_impose_fee_refuses_a_blocked_fee_and_writes_nothing(grt):
 @pytest.fixture
 def full(grt):
     """Everything that G-03 reads is in order."""
+    assign_office(grt, APP)
     _determine(grt, "AR-10", APP, "farmer_rancher_aquatic")
     _determine(grt, "AR-11", APP, "full_time")
     _determine(grt, "AR-12", APP, "in_territory", record_on_file=True)
