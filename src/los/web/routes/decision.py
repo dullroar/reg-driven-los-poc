@@ -17,6 +17,7 @@ from los.web.deps import (
     error_context,
     helpers_for,
     money,
+    nominal_from_recorded,
     operate,
     redirect,
     render,
@@ -180,6 +181,10 @@ def _authority(request: Request, delegation_id: str | None) -> str:
         f"Delegated authority of the role {role}: exposure up to {amount}, "
         f"risk rating up to {ratings.get(weakest, 'Grade ' + weakest)}."
     )
+    with helpers_for(request):
+        ceiling_class = nominal_from_recorded(row["weakest_risk_rating"])
+    if ceiling_class:
+        text += f" Current demo nominal class at this authority ceiling: {ceiling_class}."
     if row["user_id"]:
         user = operate(request, "users.get", path={"user_id": row["user_id"]})
         if user.ok:

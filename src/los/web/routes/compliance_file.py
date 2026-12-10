@@ -73,4 +73,9 @@ async def compliance_file_page(request: Request, application_id: str, _user: Use
         raise HTTPException(status_code=outcome.status, detail=error_context(outcome)["message"])
     found = _readable(outcome.data)
     enrich_reasons(request, application_id, found["regimes"])
-    return render(request, "compliance_file/show.html", application_id=application_id, found=found)
+    return render(
+        request,
+        "compliance_file/show.html",
+        application_id=application_id,
+        found=found,
+    )

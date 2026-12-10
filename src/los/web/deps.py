@@ -194,12 +194,25 @@ def _words(code: str) -> str:
     return str(code).replace("_", " ").capitalize()
 
 
-def _codes(code_set: str) -> dict[str, str]:
-    def read(request: Request) -> dict[str, str]:
+def _code_items(code_set: str) -> list[dict]:
+    def read(request: Request) -> list[dict]:
         outcome = operate(request, "catalog.code_set", path={"code_set": code_set})
-        return {item["code"]: item["label"] for item in outcome.data["items"]} if outcome.ok else {}
+        return outcome.data["items"] if outcome.ok else []
 
-    return _once(("codes", code_set), read)
+    return _once(("code_items", code_set), read)
+
+
+def _codes(code_set: str) -> dict[str, str]:
+    return {item["code"]: item["label"] for item in _code_items(code_set)}
+
+
+def nominal_from_recorded(value: Any) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    text = str(value)
+    return next(
+        (item.get("nominal_class") for item in _code_items("credit_decision.risk_rating") if item["code"] == text), None
+    )
 
 
 def _roles() -> dict[str, str]:
@@ -376,7 +389,12 @@ TEMPLATES.env.filters.update(
     or_not_recorded=or_not_recorded,
     class_label=class_label,
 )
-TEMPLATES.env.globals.update(can=_can, compliance_mark=compliance_mark, official_citation_parts=official_citation_parts)
+TEMPLATES.env.globals.update(
+    can=_can,
+    compliance_mark=compliance_mark,
+    official_citation_parts=official_citation_parts,
+    nominal_from_recorded=nominal_from_recorded,
+)
 
 
 # ------------------------------------------------------------------------------------------------------ errors

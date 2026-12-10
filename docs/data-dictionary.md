@@ -360,7 +360,9 @@ An assessed borrower and facility with documented rating evidence.
 
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
+| `analysis_basis` | Assessment analysis | Record | - | Election | 042 | The documented borrower analysis and its scope and date. |
 | `analysis_document_id` | Supporting analysis | Id | - | Election | 042 | The analysis supporting the borrower and facility assessment. |
+| `facility_lgd_basis` | Loss tier evidence | Record | - | Election | 042 | The independent support for an uncalibrated facility loss tier. |
 | `facility_lgd_tier` | Facility loss tier | Code | `credit_risk_assessment.facility_lgd_tier` | Election | 042 | A separate facility LGD tier with no calibrated interpretation. |
 | `pd_grade` | Borrower PD grade | Code | `credit_decision.risk_rating` | Election | 042 | The documented borrower grade on the 1 to 14 scale. |
 | `rated_party_id` | Rated borrower | Id | - | Election | 042 | The documented borrower whose default risk has been assessed. |

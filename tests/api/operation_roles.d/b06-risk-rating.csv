@@ -1,0 +1,3 @@
+method,operation,roles
+POST,risk_assessments.record,underwriter
+GET,risk_assessments.list,loan_officer customer_service_rep underwriter approver closer compliance examiner
