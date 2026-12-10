@@ -194,7 +194,22 @@ def deadlines_panel(request: Request, application_id: str) -> dict:
                     and event["payload"].get("version_event_id") in names
                 ],
             }
-    return {"application_id": application_id, "error": "", "valuation_evidence": options, **data}
+    flood_options = []
+    typed_flood = any(
+        row["deadline_rule_id"] == "DL-26" and row["trigger_event"] == "flood_duty_opened" for row in data["legal"]
+    )
+    if typed_flood and set(user.get("roles", ())) & {"loan_officer", "compliance"}:
+        result = operate(request, "flood.determination_completion_options", path={"application_id": application_id})
+        if result.ok:
+            flood_options = [item for item in result.data["items"] if item.get("forms")]
+    return {
+        "application_id": application_id,
+        "error": "",
+        "valuation_evidence": options,
+        "flood_evidence": flood_options,
+        "typed_flood": typed_flood,
+        **data,
+    }
 
 
 PANELS = {"20_determinations.html": determinations_panel, "30_deadlines.html": deadlines_panel}
