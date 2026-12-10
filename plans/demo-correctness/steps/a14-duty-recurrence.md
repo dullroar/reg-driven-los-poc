@@ -51,4 +51,7 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Seven focused tests failed before implementation. The tests exposed a missing new building duty, one duty for two requests, missing scoped completion, and previous notice and insurance proof that cleared unrelated current conditions. Three controls passed, including repeated score evaluations without new duties.
+- DL-26 uses the request and physical building. Completion needs the current duty, matching form and supporting document. The product records the link and the actor. It does not inspect the document contents. After a reversal, the demo requires a new dated form when it cannot prove the conditions for lawful reuse. See [FCA SFHDF guidance](https://www.fca.gov/bank-oversight/guidance-faqs/flood-insurance).
+- DL-27 uses the current notice scope and an actual, matching receipt. DL-28 uses sufficient current policy evidence for the named duty. A confirmed building outside the special flood hazard area does not reopen another building's notice. Retain past evidence and dates. DL-30 uses the existing request and consumer occurrence model.
+- Local preflight passed 1,325 integrated checks, 38 protected and focused browser checks, and 30 of 30 system-test cases. The unchanged plan gate is separate.
