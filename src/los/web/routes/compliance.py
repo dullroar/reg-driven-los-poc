@@ -195,19 +195,25 @@ def deadlines_panel(request: Request, application_id: str) -> dict:
                 ],
             }
     flood_options = []
-    typed_flood = any(
-        row["deadline_rule_id"] == "DL-26" and row["trigger_event"] == "flood_duty_opened" for row in data["legal"]
-    )
-    if typed_flood and set(user.get("roles", ())) & {"loan_officer", "compliance"}:
+    flood_labels = {
+        row["deadline_id"]: row["flood_scope"]["label"]
+        for row in data["legal"]
+        if row["deadline_rule_id"] == "DL-26" and row.get("flood_scope")
+    }
+    if flood_labels and set(user.get("roles", ())) & {"loan_officer", "compliance"}:
         result = operate(request, "flood.determination_completion_options", path={"application_id": application_id})
         if result.ok:
-            flood_options = [item for item in result.data["items"] if item.get("forms")]
+            flood_options = [
+                {**item, "building_label": flood_labels.get(item["deadline_id"], item["building_label"])}
+                for item in result.data["items"]
+                if item.get("forms")
+            ]
     return {
         "application_id": application_id,
         "error": "",
         "valuation_evidence": options,
         "flood_evidence": flood_options,
-        "typed_flood": typed_flood,
+        "typed_flood": bool(flood_labels),
         **data,
     }
 

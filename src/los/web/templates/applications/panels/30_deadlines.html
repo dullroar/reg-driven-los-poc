@@ -104,7 +104,7 @@
       <option value="">Select a completed form</option>
       {% for duty in panel.flood_evidence %}
       {% for form in duty.forms %}
-      <option value="{{ duty.deadline_id }}/{{ form.flood_determination_id }}/{{ form.evidence_document_id }}">{{ ("credit_request:" ~ duty.credit_request_id) | name }} — {{ duty.building_label | plain }} — {{ form.document_label | plain }}</option>
+      <option value="{{ duty.deadline_id }}/{{ form.flood_determination_id }}/{{ form.evidence_document_id }}">{{ ("credit_request:" ~ duty.credit_request_id) | name }} — {{ duty.building_label | plain }} — {{ form.parcel_label | plain }} — {{ form.document_label | plain }}</option>
       {% endfor %}
       {% endfor %}
     </select>
