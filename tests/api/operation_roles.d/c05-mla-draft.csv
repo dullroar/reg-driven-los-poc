@@ -1,0 +1,7 @@
+method,operation,roles
+POST,mla_draft.check,loan_officer underwriter compliance
+POST,mla_draft.own_status,loan_officer underwriter compliance
+POST,mla_draft.purchase,loan_officer underwriter compliance
+POST,mla_draft.transaction,loan_officer underwriter compliance
+GET,mla_draft.assess,loan_officer customer_service_rep underwriter approver closer compliance examiner
+POST,mla_draft.spouse_status,loan_officer underwriter compliance

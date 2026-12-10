@@ -26,7 +26,7 @@ def test_a_booked_loan_has_its_compliance_file(tmp_path):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["head"]["status"] == "booked"
-    assert len(body["regimes"]) == 14
+    assert len(body["regimes"]) == 15
     assert any(item["regime_id"] == "respa" for item in body["regimes"])
     assert body["decision"]["items"][0]["decision"] == "approve"
     assert body["people"]["released_funds"]

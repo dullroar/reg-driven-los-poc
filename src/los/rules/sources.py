@@ -7,10 +7,12 @@ monitoring information (MI-2).
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from los.catalog import Catalog
 from los.clock import default_clock
@@ -56,6 +58,90 @@ class DatabaseSource:
         self._check(entity)
         found = self.facts.get(entity, entity_id, attribute)
         return (found.value, str(found.fact_id)) if found else None
+
+    def mla_draft_events(self, app: str, request: str, as_of: date) -> list[dict]:
+        """Read current-day fictional source events; never used as legal safe-harbor proof."""
+        rows = self.conn.execute(
+            "SELECT event_id,event_type,occurred_at,payload,evidence_document_ids FROM event "
+            "WHERE application_id=? AND event_type IN "
+            "('mla_check_attested_draft','mla_transaction_attested_draft',"
+            "'mla_fictional_bureau_indicator','mla_own_status_attested_draft','mla_purchase_attested_draft',"
+            "'mla_spouse_status_attested_draft') "
+            "ORDER BY event_id",
+            (app,),
+        ).fetchall()
+        out = []
+        for row in rows:
+            try:
+                when = datetime.fromisoformat(row["occurred_at"])
+                payload = json.loads(row["payload"])
+                docs = json.loads(row["evidence_document_ids"])
+                if (
+                    when.tzinfo is None
+                    or when.astimezone(ZoneInfo("America/Chicago")).date() != as_of
+                    or payload.get("credit_request_id") != request
+                    or (not docs and row["event_type"] != "mla_fictional_bureau_indicator")
+                ):
+                    continue
+                if row["event_type"] == "mla_transaction_attested_draft" and payload.get("purpose") == "personal_loan":
+                    agreement = payload.get("written_agreement_document_id")
+                    title = payload.get("title_evidence_document_id")
+                    if not isinstance(agreement, str) or agreement not in docs:
+                        continue
+                    if payload.get("secured_object"):
+                        if not isinstance(title, str) or title not in docs or title == agreement or title == docs[0]:
+                            continue
+                        title_type = self.facts.get("document", title, "document_type")
+                        if (
+                            title_type is None
+                            or title_type.value != "title_evidence"
+                            or title_type.fact_id != payload.get("title_document_type_fact_id")
+                        ):
+                            continue
+                if row["event_type"] == "mla_spouse_status_attested_draft":
+                    relationship = payload.get("relationship_document_id")
+                    order = payload.get("order_document_id")
+                    member = payload.get("member_party_id")
+                    if (
+                        not isinstance(relationship, str)
+                        or not isinstance(order, str)
+                        or relationship == order
+                        or docs != [relationship, order]
+                        or not isinstance(member, str)
+                        or member == payload.get("party_id")
+                        or not self.conn.execute("SELECT 1 FROM party WHERE id=?", (member,)).fetchone()
+                        or not all(
+                            isinstance(payload.get(key), str) and payload[key].strip()
+                            for key in ("relationship_source_reference", "order_source_reference")
+                        )
+                    ):
+                        continue
+                if row["event_type"] == "mla_fictional_bureau_indicator":
+                    report = self.conn.execute(
+                        "SELECT party_id FROM credit_report WHERE id=?", (payload.get("credit_report_id"),)
+                    ).fetchone()
+                    received = self.conn.execute(
+                        "SELECT payload FROM event WHERE application_id=? "
+                        "AND event_type='credit_report_received' AND occurred_at=?",
+                        (app, row["occurred_at"]),
+                    ).fetchall()
+                    if (
+                        not report
+                        or report[0] != payload.get("party_id")
+                        or not any(
+                            json.loads(item[0]).get("credit_report_id") == payload.get("credit_report_id")
+                            and json.loads(item[0]).get("party_id") == payload.get("party_id")
+                            and json.loads(item[0]).get("source") == "third_party"
+                            for item in received
+                        )
+                    ):
+                        continue
+                if any(not self.conn.execute("SELECT 1 FROM document WHERE id=?", (doc,)).fetchone() for doc in docs):
+                    continue
+                out.append({"id": row["event_id"], "kind": row["event_type"], "payload": payload})
+            except (ValueError, TypeError):
+                continue
+        return out
 
     def documented_request_fact(self, request_id: str, attribute: str, version: str, value: dict) -> bool:
         """Verify documentary attestation provenance, not the contents of the document."""
@@ -172,6 +258,10 @@ class DatabaseSource:
         value, version = found
         prefix = "annual:" if name.count(".") == 2 else ""
         return value, f"{prefix}{version}"
+
+    def raw_outcome(self, rule_id: str, subject_id: str) -> Result | None:
+        determination = determinations.current(self.conn, rule_id, subject_id)
+        return determination.to_result() if determination else None
 
     def outcome(self, rule_id: str, subject_id: str) -> Result | None:
         determination = determinations.current(self.conn, rule_id, subject_id)

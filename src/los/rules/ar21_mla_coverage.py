@@ -1,0 +1,233 @@
+"""Conservative C05 draft: support a proved narrow dwelling lien, hold other scope in review."""
+
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from los.rules import mla_asset_purchase_draft, mla_personal_scope, respa_property, respa_transaction
+from los.rules.base import INDETERMINATE, Result, RuleContext, rule
+from los.rules.mla_order_period import longer_than_thirty_days
+from los.spec import implements
+
+
+@rule(
+    "AR-21",
+    subject="credit_request",
+    depends_on=("AR-01",),
+    outcomes=("not_covered", "covered", INDETERMINATE),
+)
+@implements("AR-21", "240", "241")
+def mla_coverage(ctx: RuleContext, request: str) -> Result:
+    purpose = ctx.raw_outcome("AR-01", request).outcome
+    if purpose in ("agricultural", "business_commercial"):
+        return Result(
+            "not_covered",
+            details={"basis": "nonconsumer_primary_purpose"},
+            rationale="The recorded primary purpose is business or agricultural.",
+            cites=("32 CFR 232.3(f)(1)",),
+        )
+    # A documented individual cooperative interest can secure a dwelling even
+    # when it is not attached to real property. This reads only the property
+    # evidence, not Regulation X coverage or its geographic exceptions.
+    record = ctx.fact("credit_request", request, "respa_property_basis", default=None)
+    if isinstance(record, dict):
+        evidence_date = respa_transaction.iso_date(record.get("as_of_date"))
+        if (
+            record.get("request_id") == request
+            and isinstance(record.get("source"), str)
+            and record["source"].strip()
+            and evidence_date is not None
+            and evidence_date <= ctx.as_of
+            and ctx.documented_request_fact(request, "respa_property_basis", record)
+        ):
+            scope = respa_property.current_scope(ctx, request)
+            if record.get("scope_snapshot") == scope and respa_property.valid_shape(record, scope):
+                for item in record["liens"]:
+                    current = scope[item["collateral_link_id"]]
+                    position = current["lien_position"]
+                    if (
+                        item.get("mode") == "present"
+                        and item.get("structure_type") == "individual_cooperative"
+                        and item.get("individual_occupancy_interest") is True
+                        and current.get("has_structure") == "Y"
+                        and type(position) is int
+                        and position > 0
+                    ):
+                        return Result(
+                            "not_covered",
+                            details={
+                                "basis": "cooperative_dwelling_lien",
+                                "collateral_link_id": item["collateral_link_id"],
+                            },
+                            rationale="The documented lien secures an individual cooperative dwelling interest.",
+                            cites=("32 CFR 232.3(f)(2)(i)",),
+                        )
+    for link in ctx.children("credit_request", request, "collateral_link"):
+        collateral = ctx.parent("collateral_link", link, "collateral")
+        position = ctx.fact("collateral_link", link, "lien_position", default=None)
+        kind = ctx.fact("collateral", collateral, "collateral_type", default=None)
+        present = ctx.fact("collateral", collateral, "has_structure", default=None)
+        units = ctx.fact("collateral", collateral, "residential_units", default=None)
+        if (
+            type(position) is int
+            and position > 0
+            and kind == "dwelling_1_4"
+            and present == "Y"
+            and type(units) is int
+            and 1 <= units <= 4
+        ):
+            return Result(
+                "not_covered",
+                details={"basis": "dwelling_lien", "collateral_link_id": link},
+                rationale="The credit is secured by an interest in a one-to-four-unit dwelling.",
+                cites=("32 CFR 232.3(f)(2)(i)",),
+            )
+    if purpose != "consumer":
+        return Result(
+            INDETERMINATE,
+            details={"basis": "primary_purpose_unresolved"},
+            rationale="The primary purpose needs review.",
+            missing_facts=(f"determination:AR-01:{request}",),
+            cites=("32 CFR 232.3(f)(1)",),
+        )
+    app = ctx.parent("credit_request", request, "application")
+    primary = set()
+    for link in ctx.children("application", app, "application_party"):
+        role = ctx.fact("application_party", link, "role", default=None)
+        liability = ctx.fact("application_party", link, "liability", default=None)
+        if role in ("applicant", "co_applicant", "borrower", "co_borrower") and liability == "primary":
+            primary.add(ctx.parent("application_party", link, "party"))
+    events = ctx.mla_draft_events(app, request)
+    purchase = next((e for e in reversed(events) if e["kind"] == "mla_purchase_attested_draft"), None)
+    if purchase and mla_asset_purchase_draft.proves(ctx, request, purchase["payload"]):
+        return Result(
+            "not_covered",
+            details={"basis": "purchased_secured_property", "purchase_event_id": purchase["id"]},
+            rationale="The documented credit purchases the same personal property securing it.",
+            cites=("32 CFR 232.3(f)(2)(ii)", "32 CFR 232.3(f)(2)(iii)"),
+        )
+    tx = next((e for e in reversed(events) if e["kind"] == "mla_transaction_attested_draft"), None)
+    checks = [e for e in events if e["kind"] in ("mla_check_attested_draft", "mla_fictional_bureau_indicator")]
+    latest = {}
+    for event in checks:
+        latest[event["payload"].get("party_id")] = event
+    consumers = []
+    if (
+        tx
+        and mla_personal_scope.same_scope(ctx, request, tx["payload"])
+        and (
+            mla_personal_scope.cash_out_proved(ctx, request, tx["payload"])
+            or mla_personal_scope.current(ctx, request, tx["payload"])
+        )
+        and tx["payload"].get("consumer_credit") is True
+        and tx["payload"].get("reg_z_disclosures_apply") is True
+    ):
+        for party in sorted(primary):
+            item = {"party_id": party, "status": "unknown", "safe_harbor": "not_established"}
+            if ctx.fact("party", party, "party_kind", default=None) != "individual":
+                consumers.append(item)
+                continue
+            own = next(
+                (
+                    e
+                    for e in reversed(events)
+                    if e["kind"] == "mla_own_status_attested_draft" and e["payload"].get("party_id") == party
+                ),
+                None,
+            )
+            if own:
+                try:
+                    start = datetime.fromisoformat(own["payload"]["order_start"])
+                    end = datetime.fromisoformat(own["payload"]["order_end"])
+                    day = datetime.combine(ctx.as_of, time.min, ZoneInfo("America/Chicago"))
+                    if (
+                        start.tzinfo
+                        and end.tzinfo
+                        and longer_than_thirty_days(start, end)
+                        and start <= day
+                        and end >= day + timedelta(days=1)
+                        and own["payload"].get("authority") in ("title_10", "title_14", "title_32")
+                    ):
+                        item.update(
+                            status="covered",
+                            status_event_id=own["id"],
+                            source_confidence="staff_attestation_not_independently_authenticated",
+                        )
+                except (ValueError, KeyError, TypeError):
+                    pass
+            spouse = next(
+                (
+                    e
+                    for e in reversed(events)
+                    if e["kind"] == "mla_spouse_status_attested_draft" and e["payload"].get("party_id") == party
+                ),
+                None,
+            )
+            if spouse and item["status"] == "unknown":
+                try:
+                    p = spouse["payload"]
+                    rs, re, start, end = (
+                        datetime.fromisoformat(p[key])
+                        for key in ("relationship_start", "relationship_end", "order_start", "order_end")
+                    )
+                    day = datetime.combine(ctx.as_of, time.min, ZoneInfo("America/Chicago"))
+                    if (
+                        p.get("relationship") == "spouse"
+                        and p.get("authority") in ("title_10", "title_14", "title_32")
+                        and all(x.tzinfo and x.utcoffset() is not None for x in (rs, re, start, end))
+                        and rs <= day
+                        and start <= day
+                        and re >= day + timedelta(days=1)
+                        and end >= day + timedelta(days=1)
+                        and longer_than_thirty_days(start, end)
+                    ):
+                        item.update(
+                            status="covered",
+                            status_event_id=spouse["id"],
+                            source_confidence="staff_attestation_not_independently_authenticated",
+                        )
+                except (ValueError, KeyError, TypeError):
+                    pass
+            check = latest.get(party)
+            if (
+                item["status"] == "unknown"
+                and check
+                and check["payload"].get("method") in ("simulation", "fictional_bureau")
+                and check["payload"].get("result") == "covered"
+            ):
+                item.update(status="covered_simulation", check_event_id=check["id"])
+            consumers.append(item)
+        actual = next((item for item in consumers if item["status"] == "covered"), None)
+        if actual:
+            return Result(
+                "covered",
+                details={**actual, "consumers": consumers, "transaction_event_id": tx["id"]},
+                rationale="Staff documented a covered consumer using the institution's own method.",
+                cites=("32 CFR 232.3(g)", "32 CFR 232.5(a)"),
+            )
+        simulated = next((item for item in consumers if item["status"] == "covered_simulation"), None)
+        if simulated:
+            return Result(
+                INDETERMINATE,
+                details={
+                    **simulated,
+                    "consumers": consumers,
+                    "basis": "fictional_only",
+                    "transaction_event_id": tx["id"],
+                },
+                rationale="Fictional screening indicates a covered consumer; real status is unverified.",
+                cites=("32 CFR 232.3(f)", "32 CFR 232.5"),
+            )
+    if consumers:
+        return Result(
+            INDETERMINATE,
+            details={"basis": "unresolved", "consumers": consumers, "transaction_event_id": tx["id"]},
+            rationale="Each consumer status needs evidence.",
+            cites=("32 CFR 232.3(g)", "32 CFR 232.5"),
+        )
+    return Result(
+        INDETERMINATE,
+        details={"basis": "unresolved"},
+        rationale="Military lending coverage and the consumer status need evidence.",
+        missing_facts=(f"credit_request:{request}:mla_transaction_evidence",),
+        cites=("32 CFR 232.3(f)", "32 CFR 232.5"),
+    )

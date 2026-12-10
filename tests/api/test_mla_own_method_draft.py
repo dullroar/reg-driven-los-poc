@@ -5,12 +5,19 @@ import pytest
 from tests.api.test_mla_coverage_draft import APP, OFFICER, PARTY, doc
 
 
+@pytest.mark.spec("AR-21", "241")
 @pytest.mark.operation("mla_draft.own_status")
 def test_mla_own_method_positive_requires_scoped_primary_and_exact_order(api):
     made = api.post(
         f"/applications/{APP}/credit-requests",
         {
-            "facts": {"requested_amount": "25000.00", "credit_form": "closed_end", "product_id": "other"},
+            "facts": {
+                "requested_amount": "25000.00",
+                "credit_form": "closed_end",
+                "product_id": "other",
+                "term_months": "24",
+                "payment_frequency": "monthly",
+            },
             "purposes": [
                 {"use_of_proceeds": "other", "amount": "25000.00", "purpose_class": "personal_family_household"}
             ],
@@ -20,10 +27,12 @@ def test_mla_own_method_positive_requires_scoped_primary_and_exact_order(api):
     request = made.json()["credit_request_id"]
     path = f"/applications/{APP}/credit-requests/{request}/mla"
     transaction = {
-        "purpose": "vehicle_purchase",
-        "financed_object": "fictional-car",
-        "secured_object": "fictional-car",
-        "cash_out": True,
+        "purpose": "personal_loan",
+        "financed_object": "",
+        "secured_object": "",
+        "cash_out": False,
+        "written_installment_count": 24,
+        "written_agreement_document_id": doc(api),
         "reg_z_disclosures_apply": True,
         "consumer_credit": True,
         "source_document_id": doc(api),
@@ -59,7 +68,13 @@ def test_mla_own_method_partial_day_cannot_prove_full_day_action(api):
     made = api.post(
         f"/applications/{APP}/credit-requests",
         {
-            "facts": {"requested_amount": "25000.00", "credit_form": "closed_end", "product_id": "other"},
+            "facts": {
+                "requested_amount": "25000.00",
+                "credit_form": "closed_end",
+                "product_id": "other",
+                "term_months": "24",
+                "payment_frequency": "monthly",
+            },
             "purposes": [
                 {"use_of_proceeds": "other", "amount": "25000.00", "purpose_class": "personal_family_household"}
             ],
@@ -69,10 +84,12 @@ def test_mla_own_method_partial_day_cannot_prove_full_day_action(api):
     request = made.json()["credit_request_id"]
     path = f"/applications/{APP}/credit-requests/{request}/mla"
     transaction = {
-        "purpose": "vehicle_purchase",
-        "financed_object": "fictional-car",
-        "secured_object": "fictional-car",
-        "cash_out": True,
+        "purpose": "personal_loan",
+        "financed_object": "",
+        "secured_object": "",
+        "cash_out": False,
+        "written_installment_count": 24,
+        "written_agreement_document_id": doc(api),
         "reg_z_disclosures_apply": True,
         "consumer_credit": True,
         "source_document_id": doc(api),
@@ -98,7 +115,13 @@ def test_mla_fourteen_day_order_is_not_a_noncovered_determination(api):
     made = api.post(
         f"/applications/{APP}/credit-requests",
         {
-            "facts": {"requested_amount": "25000.00", "credit_form": "closed_end", "product_id": "other"},
+            "facts": {
+                "requested_amount": "25000.00",
+                "credit_form": "closed_end",
+                "product_id": "other",
+                "term_months": "24",
+                "payment_frequency": "monthly",
+            },
             "purposes": [
                 {"use_of_proceeds": "other", "amount": "25000.00", "purpose_class": "personal_family_household"}
             ],

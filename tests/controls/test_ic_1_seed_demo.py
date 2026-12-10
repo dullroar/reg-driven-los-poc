@@ -40,7 +40,7 @@ def test_seed_decisions_have_delegation_and_seed_event(tmp_path):
 def test_demo_decisions_have_delegation(tmp_path):
     db = tmp_path / "los.sqlite3"
     assert main(["load", "--db", str(db)]) == 0
-    assert len(run_portfolio(db)) == 18
+    assert len(run_portfolio(db)) == 19
     with open_session(db) as rt:
         assert len(rt.conn.execute("SELECT id FROM credit_decision").fetchall()) >= 8
         assert decisions_without_delegation(rt) == []

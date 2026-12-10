@@ -13,9 +13,12 @@ FCRA = "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024
 USCODE_SECTIONS = {
     "15:1681m": FCRA,
     "15:1681g": "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681g.htm",
+    "10:987": "https://www.govinfo.gov/content/pkg/USCODE-2024-title10/html/USCODE-2024-title10-subtitleA-partII-chap49-sec987.htm",
     "5:6103": "https://www.govinfo.gov/content/pkg/USCODE-2024-title5/html/USCODE-2024-title5-partIII-subpartE-chap61-subchapI-sec6103.htm",
 }
 YBS = "https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-040%20REVISED.pdf"
+MLA = "https://www.govinfo.gov/content/pkg/CFR-2025-title32-vol2/pdf/CFR-2025-title32-vol2-part232.pdf"
+MLA_PAGES = {"232.3": 2, "232.4": 4, "232.5": 6, "232.6": 7, "232.8": 8}
 
 # Each section was checked against the official source. Only these paragraph IDs were found in its page.
 CFPB_PARAGRAPHS = {
@@ -78,11 +81,13 @@ FCA_SECTIONS = frozenset(
     ).split()
 )
 _CITATION = re.compile(
-    r"(?<![\w./])(?:(?P<appendix>Reg(?:ulation)?\s+B\s+Appendix\s+A|Reg(?:ulation)?\s+C\s+Appendix\s+B)|"
+    r"(?<![\w./])(?:(?P<mla_part>32\s+CFR\s+part\s+232)(?![\w.])|"
+    r"(?P<mla>(?:(?:32\s+CFR\s+(?:§+\s*)?)|(?:§+\s*))(?P<mla_section>232\.(?:3|4|5|6|8))(?![\w.]))|"
+    r"(?P<appendix>Reg(?:ulation)?\s+B\s+Appendix\s+A|Reg(?:ulation)?\s+C\s+Appendix\s+B)|"
     r"(?P<comment>Regulation\s+Z\s+comment\s+3\(a\)-3)|(?P<prefix>12\s+CFR\s+|§{1,2}\s*)?"
     r"(?P<section>(?:1002|1003|1022|1024|1026|613|614|617|628)\.\d+)"
     r"(?P<paragraph>(?:\([A-Za-z0-9]+\))*)|(?P<short>\([A-Za-z0-9]+\))|(?P<abbrev>\d{3,4})(?![\w.])|"
-    r"(?P<statute>(?P<title>5|15)\s+U\.?S\.?C\.?\s*§?\s*(?P<usc>1681m|1681g|6103)(?:\([a-z0-9]+\))*)|"
+    r"(?P<statute>(?P<title>5|10|15)\s+U\.?S\.?C\.?\s*§?\s*(?P<usc>1681m|1681g|6103|987)(?:\([a-z0-9]+\))*)|"
     r"(?P<part>12\s+CFR\s+part\s+(?:1024|613|617|628))|(?P<guidance>FCA YBS reporting guidance))",
     re.IGNORECASE,
 )
@@ -111,7 +116,17 @@ def resolve_citation(citation: str) -> list[dict[str, Any]]:
         section, short = match.group("section"), match.group("short")
         gap = citation[previous_end : match.start()] if previous_end >= 0 else ""
         continued = previous_end >= 0 and bool(_CONTINUATION.fullmatch(gap))
-        if match.group("appendix"):
+        if match.group("mla_part"):
+            target = f"{MLA}#page=1"
+            previous_section, previous_paragraphs = "", []
+        elif match.group("mla"):
+            if match.group("mla").lstrip().startswith("§") and re.search(
+                r"\b\d+\s+CFR\s*$", citation[: match.start()], re.IGNORECASE
+            ):
+                continue
+            target = f"{MLA}#page={MLA_PAGES[match.group('mla_section')]}"
+            previous_section, previous_paragraphs = "", []
+        elif match.group("appendix"):
             appendix = match.group("appendix").upper()
             target = f"{CFPB}/1002/a/" if " B " in appendix else f"{CFPB}/1003/b/"
             previous_section, previous_paragraphs = "", []
@@ -159,8 +174,9 @@ def resolve_citation(citation: str) -> list[dict[str, Any]]:
             continue
         if match.start() > position:
             parts.append({"text": citation[position : match.start()], "url": None})
-        parts.append({"text": match.group(), "url": target})
-        position = match.end()
+        end = match.end("usc") if match.group("statute") and match.group("title") == "10" else match.end()
+        parts.append({"text": citation[match.start() : end], "url": target})
+        position = end
         previous_end = position
     if position < len(citation) or not parts:
         parts.append({"text": citation[position:], "url": None})

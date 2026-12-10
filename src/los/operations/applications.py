@@ -90,6 +90,14 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
             "respa_transaction_basis",
         }:
             raise FactError("Use respa.record_evidence for documentary evidence.", field=where)
+        if entity == "credit_request" and attribute in {
+            "mla_transaction_evidence",
+            "mla_consumer_checks",
+            "mla_mapr_evidence",
+            "mla_terms_evidence",
+            "mla_disclosure_evidence",
+        }:
+            raise FactError("Use the dedicated military lending evidence operation.", field=where)
         try:
             attr = call.rt.catalog.attribute(entity, attribute)
         except KeyError:

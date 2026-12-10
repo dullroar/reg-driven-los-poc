@@ -503,8 +503,23 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     ):
         for application_id in application_of(rt, new.entity, new.entity_id):
             applications.setdefault(application_id, [])
+    if (
+        new.entity == "credit_request"
+        and new.attribute in {"credit_form", "requested_amount", "term_months", "payment_frequency"}
+    ) or facet == ("party", "party_kind"):
+        for application_id in application_of(rt, new.entity, new.entity_id):
+            if any(
+                determinations.current(rt.conn, "AR-21", request) is not None
+                for request in subjects(rt, application_id, "credit_request")
+            ):
+                applications.setdefault(application_id, [])
     if facet in _RESPA_PROPERTY_INPUTS:
         for application_id in application_of(rt, new.entity, new.entity_id):
+            if any(
+                determinations.current(rt.conn, "AR-21", request) is not None
+                for request in subjects(rt, application_id, "credit_request")
+            ):
+                applications.setdefault(application_id, [])
             if any(
                 rt.store.get("credit_request", request, "respa_property_basis") is not None
                 for request in subjects(rt, application_id, "credit_request")

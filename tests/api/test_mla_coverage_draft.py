@@ -122,11 +122,41 @@ def test_mla_check_old_and_future_dont_claim_current_safe_harbor(api):
     assert api.post(PATH + "/checks", {**data, "checked_at": "2028-01-01T08:00:00-06:00"}, OFFICER).status_code == 422
 
 
+@pytest.mark.spec("AR-21", "240")
+def test_mla_registered_rule_uses_real_dwelling_lien_and_recomputes(api):
+    run = api.post(f"/applications/{APP}/determinations/run", {}, OFFICER)
+    assert run.status_code == 200, run.text
+    rows = api.get(f"/applications/{APP}/determinations", OFFICER).json()["items"]
+    rule = next(r for r in rows if r["rule_id"] == "AR-21" and r["subject_id"] == REQUEST)
+    assert rule["outcome"] == "not_covered"
+    changed = api.post(
+        "/entities/collateral_link/s01-cl-1/facts",
+        {"values": {"lien_position": "0"}, "source": "document", "change_reason": "Corrected security status"},
+        OFFICER,
+    )
+    assert changed.status_code == 200, changed.text
+    rows = api.get(f"/applications/{APP}/determinations", OFFICER).json()["items"]
+    assert next(r for r in rows if r["rule_id"] == "AR-21" and r["subject_id"] == REQUEST)["outcome"] == "indeterminate"
+
+
+def test_mla_generic_evidence_writes_refused(api):
+    import json
+
+    body = {"values": {"mla_consumer_checks": json.dumps({"result": "not_covered"})}, "source": "document"}
+    assert api.post(f"/entities/credit_request/{REQUEST}/facts", body, OFFICER).status_code == 422
+
+
 def test_mla_simulated_primary_consumer_is_distinct_from_unknown(api):
     made = api.post(
         f"/applications/{APP}/credit-requests",
         {
-            "facts": {"requested_amount": "25000.00", "credit_form": "closed_end", "product_id": "rural_home"},
+            "facts": {
+                "requested_amount": "25000.00",
+                "credit_form": "closed_end",
+                "product_id": "rural_home",
+                "term_months": "24",
+                "payment_frequency": "monthly",
+            },
             "purposes": [
                 {
                     "use_of_proceeds": "purchase_dwelling",
@@ -141,10 +171,12 @@ def test_mla_simulated_primary_consumer_is_distinct_from_unknown(api):
     request = made.json()["credit_request_id"]
     path = f"/applications/{APP}/credit-requests/{request}/mla"
     terms = {
-        "purpose": "vehicle_purchase",
-        "financed_object": "fictional-car",
-        "secured_object": "fictional-car",
-        "cash_out": True,
+        "purpose": "personal_loan",
+        "financed_object": "",
+        "secured_object": "",
+        "cash_out": False,
+        "written_installment_count": 24,
+        "written_agreement_document_id": doc(api),
         "reg_z_disclosures_apply": True,
         "consumer_credit": True,
         "source_document_id": doc(api),
@@ -174,7 +206,13 @@ def test_mla_fictional_bureau_indicator_is_report_request_and_consumer_scoped(ap
     created = api.post(
         f"/applications/{APP}/credit-requests",
         {
-            "facts": {"requested_amount": "25000.00", "credit_form": "closed_end", "product_id": "rural_home"},
+            "facts": {
+                "requested_amount": "25000.00",
+                "credit_form": "closed_end",
+                "product_id": "rural_home",
+                "term_months": "24",
+                "payment_frequency": "monthly",
+            },
             "purposes": [
                 {
                     "use_of_proceeds": "purchase_dwelling",
@@ -189,10 +227,12 @@ def test_mla_fictional_bureau_indicator_is_report_request_and_consumer_scoped(ap
     request = created.json()["credit_request_id"]
     path = f"/applications/{APP}/credit-requests/{request}/mla"
     terms = {
-        "purpose": "vehicle_purchase",
-        "financed_object": "fictional-car",
-        "secured_object": "fictional-car",
-        "cash_out": True,
+        "purpose": "personal_loan",
+        "financed_object": "",
+        "secured_object": "",
+        "cash_out": False,
+        "written_installment_count": 24,
+        "written_agreement_document_id": doc(api),
         "reg_z_disclosures_apply": True,
         "consumer_credit": True,
         "source_document_id": doc(api),
