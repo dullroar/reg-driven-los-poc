@@ -12,6 +12,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any
 
+from los import monitoring
 from los.errors import FactError
 from los.reports import hmda
 from los.rules import determinations
@@ -74,6 +75,126 @@ class ValueLineage:
     lineage: Lineage | None
     fact: FactSource | None
     facts: tuple[FactSource, ...] = ()
+    parameters: tuple[ParameterVersion, ...] = ()
+    references: tuple[dict[str, Any], ...] = ()
+
+
+def _locked_hmda_value(
+    rt: Runtime, key: str, field: str, quarter: str | None, *, by: str, user_roles: tuple[str, ...]
+) -> ValueLineage | None:
+    """Read the stored row and its captured IDs, never current source versions."""
+    rows = rt.conn.execute(
+        'SELECT r.quarter, r.application_id, r."row" FROM hmda_register_row r '
+        "JOIN hmda_quarter_lock l ON l.quarter = r.quarter "
+        "WHERE r.credit_request_id = ? ORDER BY r.quarter",
+        (key,),
+    ).fetchall()
+    if quarter is not None:
+        rows = [row for row in rows if row["quarter"] == quarter]
+        if not rows:
+            raise FactError(f"The register has no locked row for quarter '{quarter}'.")
+    elif len(rows) > 1:
+        raise FactError("The register has more than one locked row; specify the quarter.")
+    if not rows:
+        return None
+    row = rows[0]
+    if field == "monitoring":
+        raise FactError("Choose one party and one monitoring field for lineage.")
+    if field.startswith("monitoring:"):
+        parts = field.split(":")
+        if len(parts) != 3 or not parts[1] or not parts[2]:
+            raise FactError("Choose one party and one monitoring field for lineage.")
+        monitoring.authorize_lineage_read(rt, row["application_id"], parts[1], by=by, user_roles=user_roles)
+    has_table = rt.conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hmda_register_lineage'"
+    ).fetchone()
+    captured = (
+        rt.conn.execute(
+            "SELECT sources FROM hmda_register_lineage WHERE credit_request_id = ? AND quarter = ?",
+            (key, row["quarter"]),
+        ).fetchone()
+        if has_table
+        else None
+    )
+    if captured is None:
+        raise FactError("Lineage was not captured for this legacy locked register row.")
+    sources = json.loads(captured["sources"])
+    references = sources.get(field)
+    if not isinstance(references, list) or not references:
+        raise FactError(f"Lineage for the locked register field '{field}' is unavailable.")
+    value: Any = json.loads(row["row"])
+    path = (
+        ["monitoring", *field.split(":")[1:]]
+        if field.startswith("monitoring:")
+        else (["fig_values", field.split(":", 1)[1]] if field.startswith("fig:") else field.split("."))
+    )
+    for part in path:
+        if not isinstance(value, dict) or part not in value:
+            raise FactError(f"The locked register field '{field}' is unavailable.")
+        value = value[part]
+    if field.startswith("fig:") and isinstance(value, list):
+        value = value[0] if value else None
+    facts: list[FactSource] = []
+    params: list[ParameterVersion] = []
+    captured_lineage = None
+    for ref in references:
+        if ref.get("kind") == "fact":
+            fact_scope = rt.conn.execute(
+                "SELECT entity, entity_id FROM fact WHERE fact_id = ?", (ref.get("id"),)
+            ).fetchone()
+            if fact_scope and fact_scope["entity"] == "monitoring_information":
+                if not field.startswith("monitoring:"):
+                    raise FactError("Restricted monitoring lineage requires a party-qualified field.")
+                owner = rt.conn.execute(
+                    "SELECT application_id, party_id FROM monitoring_information WHERE id = ?",
+                    (fact_scope["entity_id"],),
+                ).fetchone()
+                if owner is None or owner["application_id"] != row["application_id"] or owner["party_id"] != parts[1]:
+                    raise FactError("The captured monitoring source does not match this party.")
+            found_fact = _fact_version(rt, str(ref.get("id")))
+            if found_fact is None:
+                raise FactError("A captured fact version is unavailable.")
+            facts.append(found_fact)
+        elif ref.get("kind") == "parameter":
+            found_parameter = _parameter_version(rt, str(ref.get("name", "")), str(ref.get("id")))
+            if found_parameter is None:
+                raise FactError("A captured parameter version is unavailable.")
+            params.append(found_parameter)
+        elif ref.get("kind") == "determination" and captured_lineage is None:
+            found = rt.conn.execute(
+                "SELECT * FROM determination WHERE determination_id = ?", (ref.get("id"),)
+            ).fetchone()
+            if found is None:
+                raise FactError("A captured determination version is unavailable.")
+            # Direct fact and parameter IDs were saved by the determination itself.
+            # Earlier determination IDs are not saved there; do not infer them.
+            captured = determinations._from_row(found)  # noqa: SLF001
+            direct_facts_list = []
+            for fact_id in captured.facts_read.values():
+                scope = rt.conn.execute("SELECT entity FROM fact WHERE fact_id = ?", (fact_id,)).fetchone()
+                if scope and scope["entity"] == "monitoring_information":
+                    raise FactError("Restricted monitoring lineage requires a party-qualified field.")
+                item = _fact_version(rt, str(fact_id))
+                if item is not None:
+                    direct_facts_list.append(item)
+            direct_facts = tuple(direct_facts_list)
+            direct_params = tuple(
+                item
+                for name, version in captured.params_read.items()
+                if (item := _parameter_version(rt, name, str(version))) is not None
+            )
+            captured_lineage = Lineage(captured, direct_facts, direct_params, ())
+    return ValueLineage(
+        "hmda",
+        key,
+        field,
+        value,
+        captured_lineage,
+        facts[0] if facts else None,
+        tuple(facts),
+        tuple(params),
+        tuple(references),
+    )
 
 
 def _source_of(row: sqlite3.Row) -> FactSource:
@@ -245,13 +366,25 @@ def _ybs_value(rt: Runtime, loan_id: str, field: str) -> ValueLineage:
 
 
 @implements("IC-4")
-def lineage_of_report_value(rt: Runtime, report: str, key: str, field: str) -> ValueLineage:
+def lineage_of_report_value(
+    rt: Runtime,
+    report: str,
+    key: str,
+    field: str,
+    *,
+    quarter: str | None = None,
+    by: str = "",
+    user_roles: tuple[str, ...] = (),
+) -> ValueLineage:
     """Resolve one value of a report to its determination and its fact.
 
     `report` is `hmda` (`key` is a credit request ID, `field` a register field) or `ybs` (`key` is a loan ID,
     `field` is `young`, `beginning` or `small`).
     """
     if report == "hmda":
+        locked = _locked_hmda_value(rt, key, field, quarter, by=by, user_roles=user_roles)
+        if locked is not None:
+            return locked
         return _hmda_value(rt, key, field)
     if report == "ybs":
         return _ybs_value(rt, key, field)
