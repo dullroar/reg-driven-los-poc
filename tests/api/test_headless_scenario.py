@@ -115,8 +115,18 @@ def codes(blockers):
     "loans.snapshot",
     "events.list",
     "system.about",
+    "reports.ybs",
 )
 def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_with):
+    _exercise_home_booking(api, user_with, eligible_farmer=False)
+
+
+@pytest.mark.spec("AR-14", "104")
+def test_eligible_farmer_consumer_loan_books_and_counts_in_the_ybs_report(api, user_with):
+    _exercise_home_booking(api, user_with, eligible_farmer=True)
+
+
+def _exercise_home_booking(api, user_with, *, eligible_farmer):
     officer = user_with("loan_officer")
     underwriter = user_with("underwriter")
     approver = user_with("approver")
@@ -223,12 +233,15 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     # The facts that the rules read: the notice recipient, the farmer tests, the rural home tests, the
     # use of the proceeds, the identity check, the property address and the dates of the note.
     record("application", app, {"notice_recipient_party_id": party})
+    if eligible_farmer:
+        record("application", app, {"speculation_attestation": "Y"}, source="document")
     record(
         "party",
         party,
         {
             "owns_agricultural_land": "N",
-            "produces_agricultural_products": "N",
+            "produces_agricultural_products": "Y" if eligible_farmer else "N",
+            **({"year_began_farming": "2022", "farming_posture": "part_time"} if eligible_farmer else {}),
             "other_fcs_rural_home_loan": "N",
             "existing_exposure": "0.00",
             "identity_verification": '{"method": "id", "result": "verified"}',
@@ -256,15 +269,17 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
         "credit_request",
         request,
         {
-            "fca_lending_authority": "rural_home_613_3030",
+            "fca_lending_authority": "producer" if eligible_farmer else "rural_home_613_3030",
             "ybs_reporting_basis": json.dumps(
                 {
                     "filing_year": 2027,
                     "lending_title": "title_ii",
-                    "loan_type": "rural_home",
+                    "loan_type": "real_estate_mortgage" if eligible_farmer else "rural_home",
                     "record_type": "loan",
-                    "filing_treatment": "excluded",
-                    "supporting_document": "DEMO-HEADLESS-2027-RURAL",
+                    "filing_treatment": "included" if eligible_farmer else "excluded",
+                    "supporting_document": "DEMO-HEADLESS-2027-PRODUCER"
+                    if eligible_farmer
+                    else "DEMO-HEADLESS-2027-RURAL",
                 }
             ),
         },
@@ -313,6 +328,20 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             "ownership_share_pct": "1.0",
         },
     )
+    if eligible_farmer:
+        entity_child(
+            "financial_statement",
+            statement,
+            "income_line",
+            {
+                "source_category": "crop_sales",
+                "amount": "32500.00",
+                "agricultural": "true",
+                "recurring": "true",
+                "ownership_share_pct": "1.0",
+            },
+            source="document",
+        )
     pricing = ok(
         api.post(
             f"/credit-requests/{request}/pricing",
@@ -540,10 +569,22 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
         for item in snapshot["content"]["determinations"]
         if item["rule_id"] == "AR-14" and item["subject_id"] == request
     )
-    assert ybs_scope["outcome"] == ybs_scope["effective_outcome"] == "not_applicable"
-    assert ybs_scope["details"]["scope_status"] == "excluded"
+    assert ybs_scope["outcome"] == ybs_scope["effective_outcome"] == ("ybs" if eligible_farmer else "not_applicable")
+    assert ybs_scope["details"]["scope_status"] == ("included" if eligible_farmer else "excluded")
     assert f"credit_request:{request}:ybs_reporting_basis" in ybs_scope["facts_read"]
-    assert all(f"ybs_{name}" not in snapshot["content"]["loan"] for name in ("young", "beginning", "small"))
+    if eligible_farmer:
+        assert snapshot["content"]["loan"]["ybs_beginning"] is True
+    else:
+        assert all(f"ybs_{name}" not in snapshot["content"]["loan"] for name in ("young", "beginning", "small"))
+    reg_z_purpose = next(
+        item
+        for item in snapshot["content"]["determinations"]
+        if item["rule_id"] == "AR-01" and item["subject_id"] == request
+    )
+    assert reg_z_purpose["outcome"] == "consumer"
+    report = ok(api.get("/reports/ybs", officer, period_start="2027-01-01", period_end="2027-12-31"))
+    assert report["loans"] == report["beginning"]["count"] == int(eligible_farmer)
+    assert report["unflagged"] == []
     assert snapshot["content"]["terms"][request]["approved"]["amount"] == "250000.00"
     events = ok(api.get(f"/applications/{app}/events", officer))["items"]
     chronological = [event["event_type"] for event in reversed(events)]
