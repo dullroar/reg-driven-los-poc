@@ -115,6 +115,24 @@ def test_hpml_shared_collateral_needs_request_scoped_appraisals(grt):  # noqa: F
 
 
 @pytest.mark.spec("AR-05", "G-05")
+def test_hpml_latest_appraisal_assigned_to_another_request_does_not_clear(grt):  # noqa: F811
+    _hpml(grt, status="required")
+    _row(grt, "credit_request", "CR2", application_id=APP)
+    _valuation(grt, "V1", "APPRAISER1")
+    _valuation(grt, "V2", "APPRAISER2")
+    assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" not in _codes(_g05(grt))
+    record_event(
+        grt,
+        APP,
+        "EV-08",
+        by="setup",
+        occurred_at=datetime(2027, 2, 16, tzinfo=UTC),
+        payload={"valuation_id": "V2", "credit_request_id": "CR2"},
+    )
+    assert "G05_HPML_SECOND_APPRAISAL_REQUIRED" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("AR-05", "G-05")
 def test_hpml_unknown_first_appraisal_and_escrow_block_independently(grt):  # noqa: F811
     _determine(
         grt,

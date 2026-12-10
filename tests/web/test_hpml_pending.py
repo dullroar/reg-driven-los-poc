@@ -15,7 +15,7 @@ def test_hpml_pending_second_appraisal_is_named_on_determination_screen(client):
     assert priced.status_code == 200
     assert client.post("/applications/s01-app-1/determinations/run").status_code == 303
     page = client.get("/applications/s01-app-1").text
-    match = re.search(r'/applications/s01-app-1/determinations/(\d+)\">AR-05<', page)
+    match = re.search(r"/applications/s01-app-1/determinations/(\d+)\">AR-05<", page)
     assert match
     detail = client.get(f"/applications/s01-app-1/determinations/{match.group(1)}")
     assert detail.status_code == 200

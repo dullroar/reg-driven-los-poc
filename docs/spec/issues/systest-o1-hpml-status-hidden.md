@@ -33,4 +33,6 @@ Applied in revision 4 under owner decision D-2 and implemented in `a07-hpml-stat
 
 Escrow and the first appraisal keep their own tests. G-05 stops closing while the second appraisal is pending. When the rule requires a second appraisal, G-05 checks for two separate completed appraisals of the relied-on dwelling, with distinct recorded evaluators, recorded licensed or certified credential types, and documented interior visits. That evidence does not by itself verify a license or prove independence. It does not check the added appraisal's comparative analysis or whether the consumer was charged for it.
 
+The appraisal check uses each valuation's latest completion. If requests share the dwelling and the completion record does not identify the applicable request, the demo does not guess. A completion marked for another request cannot meet the check.
+
 Under [12 CFR 1026.35(c)(4)(vi)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/#c-4-vi), a creditor that cannot rule out the duty after reasonable diligence can meet the applicable two-appraisal requirements instead. The demo does not model the evidence of exhausted diligence or that alternative. Its pending state stays blocked. See `plans/demo-correctness/records/a01-source-audit.md` for other scope and counsel questions.

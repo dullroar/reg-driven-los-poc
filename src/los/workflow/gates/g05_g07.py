@@ -18,7 +18,7 @@ Blocker codes (the part before `{n}` is fixed; a determination or a condition ad
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -31,7 +31,7 @@ from los.errors import ControlError, WorkflowError
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
-from los.workflow.events import events_of
+from los.workflow.events import Event, events_of
 from los.workflow.gates import Blocker, GateResult, condition_blocker, determination_blockers, gate, result_of
 from los.workflow.gates.valuation_copy import valuation_copy_assessment
 from los.workflow.states import status_of
@@ -306,8 +306,9 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
 def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) -> list[Blocker]:
     """Check modeled second-appraisal evidence against each actual request result."""
     blockers = []
-    versions = events_of(rt, application_id, "EV-08")
-    for request_id in request_ids(rt, application_id):
+    versions: dict[str, Event] | None = None
+    requests = request_ids(rt, application_id)
+    for request_id in requests:
         actual = determinations.current(rt.conn, "AR-05", request_id)
         if actual is None or actual.outcome != "hpml":
             continue
@@ -338,28 +339,23 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
             collateral = None
         shared = collateral is not None and any(
             collateral in {link["collateral_id"] for link in links_of(rt, other)}
-            for other in request_ids(rt, application_id)
+            for other in requests
             if other != request_id
         )
+        if versions is None:
+            versions = {}
+            for event in events_of(rt, application_id, "EV-08"):
+                valuation_id = event.payload.get("valuation_id")
+                if not isinstance(valuation_id, str):
+                    continue
+                prior = versions.get(valuation_id)
+                if prior is None or (event.occurred_at, event.event_id) > (prior.occurred_at, prior.event_id):
+                    versions[valuation_id] = event
         evaluators: set[str] = set()
-        seen: set[str] = set()
-        later_versions = {
-            e.payload["valuation_id"]
-            for e in versions
-            if event_day(e) > closing and isinstance(e.payload.get("valuation_id"), str)
-        }
-        for version in versions:
-            valuation_id = version.payload.get("valuation_id")
-            if shared and version.payload.get("credit_request_id") != request_id:
+        for valuation_id, version in versions.items():
+            scoped = version.payload.get("credit_request_id")
+            if event_day(version) > closing or (scoped != request_id and (shared or scoped is not None)):
                 continue
-            if (
-                not isinstance(valuation_id, str)
-                or valuation_id in seen
-                or valuation_id in later_versions
-                or event_day(version) > closing
-            ):
-                continue
-            seen.add(valuation_id)
             row = rt.conn.execute("SELECT collateral_id FROM valuation WHERE id = ?", (valuation_id,)).fetchone()
             if row is None or collateral is None or row["collateral_id"] != collateral:
                 continue
@@ -368,18 +364,14 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
             completed = values.get("completed_at")
             evaluator = values.get("evaluator_party_id")
             if not (
-                hasattr(completed, "astimezone")
-                and completed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing
-                and isinstance(evaluator, str)
-                and evaluator
-                and evaluator != "Unknown"
+                isinstance(completed, datetime) and isinstance(evaluator, str) and evaluator and evaluator != "Unknown"
             ):
                 continue
             if rt.conn.execute("SELECT 1 FROM party WHERE id = ?", (evaluator,)).fetchone() is None:
                 continue
             expiry = values.get("credential_expiry")
             completion_day = completed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
-            if isinstance(expiry, date) and expiry < completion_day:
+            if completion_day > closing or (isinstance(expiry, date) and expiry < completion_day):
                 continue
             if (
                 values.get("valuation_kind") == "appraisal"
@@ -388,11 +380,14 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
             ):
                 evaluators.add(evaluator)
         if len(evaluators) < 2:
+            scope = (
+                " Identify which appraisals support this request when requests share the dwelling." if shared else ""
+            )
             blockers.append(
                 Blocker(
                     "G05_HPML_SECOND_APPRAISAL_REQUIRED",
                     f"The request '{request_id}' needs two completed appraisals for its dwelling, "
-                    "with different evaluators and recorded licensed or certified credentials.",
+                    f"with different evaluators and recorded licensed or certified credentials.{scope}",
                     "AR-05",
                 )
             )
