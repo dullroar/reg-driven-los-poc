@@ -33,6 +33,12 @@ def test_recur_screen_offers_an_act_only_for_the_linked_current_form(client):
     sign_in(client, OFFICER)
     no_form = client.get(APP)
     assert no_form.status_code == 200 and f'action="{ACTION}"' not in no_form.text
+    events = client.get(f"{APP}/events")
+    assert events.status_code == 200
+    event_text = visible_text(events.text)
+    assert "Flood duty opened\nThe system" in event_text
+    assert "Flood duties assessed\nThe system" in event_text
+    assert "Not found" not in event_text
 
     document = _post(
         client, "/documents", {"document_type": "flood_determination_form", "source": "Demonstration flood provider"}
