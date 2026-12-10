@@ -96,14 +96,6 @@ def meet_the_closing_conditions(rt, application_id: str, request_id: str) -> Non
         rt.store.set(
             "stock_purchase", row["id"], "at_risk_disclosure_id", "DISC-1", source="document", collected_by="u-closer"
         )
-    rt.store.set(
-        "application",
-        application_id,
-        "joint_intent_evidence",
-        "Signed statement of joint intent",
-        source="document",
-        collected_by="u-closer",
-    )
     for row in rt.conn.execute("SELECT id FROM collateral_link WHERE credit_request_id = ?", (request_id,)):
         rt.store.set(
             "collateral_link", row["id"], "lien_position_confirmed", True, source="document", collected_by="u-closer"

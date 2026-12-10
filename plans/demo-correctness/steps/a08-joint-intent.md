@@ -49,6 +49,10 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- The test-only baseline produced seven intended failures. An actual HTTP offer to two applicants without joint evidence returned 200. Denial and notice remained available. At closing, any nonempty joint-intent record had passed, including an unrelated applicant or a note signature.
+- The factual test uses the application-day evidence and the current applicant roles. Collection after that date does not turn genuine original evidence into a late statement. The demo records a calendar date in the institution's time zone, not minute-by-minute signature timing.
+- The existing two-person override handles only a supported late-evidence finding. G-03 checks the latest evidence, date and applicant roster before honoring it. G-05 checks the actual evidence independently. See [official comment 7(d)(1)-3](https://www.consumerfinance.gov/rules-policy/regulations/1002/7/#7-d-1-Interp-3).
+
 ## Resume notes
 
 (none)

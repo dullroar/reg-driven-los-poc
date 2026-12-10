@@ -1,7 +1,7 @@
 """The gates G-05 to G-07: each condition of the specification gives one blocker code."""
 
 import json
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -269,9 +269,26 @@ def test_g05_two_applicants_need_the_joint_intent_evidence(grt):
     _row(grt, "party", "P2")
     _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
     _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    _fact(grt, "application", APP, "received_at", datetime(2027, 1, 5, 15, tzinfo=UTC))
     assert _codes(_g05(grt)) == ["G05_JOINT_INTENT_EVIDENCE_MISSING"]
-    _fact(grt, "application", APP, "joint_intent_evidence", {"how": "signed statement", "when": "2027-01-05"})
+    _file_signed_joint_intent(grt)
     assert _g05(grt).passed
+
+
+def _file_signed_joint_intent(rt):
+    _fact(
+        rt,
+        "application",
+        APP,
+        "joint_intent_evidence",
+        {
+            "method": "signed_joint_application_form",
+            "date": "2027-01-05",
+            "applicant_party_ids": ["P1", "P2"],
+            "reference": "Joint application form DOC-1",
+        },
+        source="document",
+    )
 
 
 @pytest.mark.spec("G-05")
@@ -288,7 +305,8 @@ def test_g05_legal_entity_needs_signing_evidence_even_without_entity_type(grt):
     _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
     _fact(grt, "application_party", "AP2", "role", "co_applicant")
     _fact(grt, "party", "P2", "party_kind", "legal_entity")
-    _fact(grt, "application", APP, "joint_intent_evidence", "Signed by both applicants")
+    _fact(grt, "application", APP, "received_at", datetime(2027, 1, 5, 15, tzinfo=UTC))
+    _file_signed_joint_intent(grt)
     assert _codes(_g05(grt)) == ["G05_SIGNING_AUTHORITY_MISSING"]
 
 
