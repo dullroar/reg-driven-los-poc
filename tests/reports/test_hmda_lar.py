@@ -316,6 +316,7 @@ def test_fig_reportability_uses_reg_z_spread_evidence_not_hpml(hrt):  # noqa: F8
 
 @pytest.mark.spec("080")
 def test_proved_application_disposition_is_not_a_missing_cd_or_score(hrt):  # noqa: F811
+    _fact(hrt, "application", APP, "status", "withdrawn", source="system_derived")
     _fact(hrt, "application", APP, "action_taken", "withdrawn", source="system_derived")
     outcome = make(hrt, draft=True)
     line = fields_of(outcome["content"])[1]

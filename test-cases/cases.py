@@ -415,9 +415,12 @@ def hp05(c: Case):
     seed_number = seed["application_number"] or "s09-app-1"
     blockers = lock.error.get("blockers", [])
     c.need(
-        lock.status == 409 and any(
-            item["code"] == "AR-08_MISSING" and "s09-cr-1" in item["text"]
-            and seed_number in item["text"] and "Run determinations for this application." in item["text"]
+        lock.status == 409
+        and any(
+            item["code"] == "AR-08_MISSING"
+            and "s09-cr-1" in item["text"]
+            and seed_number in item["text"]
+            and "Run determinations for this application." in item["text"]
             for item in blockers
         ),
         "the seeded final action waits for its missing AR-08 determination",

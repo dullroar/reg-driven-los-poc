@@ -214,11 +214,13 @@ def classify_final_actions(rt: Runtime, quarter: str) -> list[FinalAction]:
         if not action and not valid_date and state not in TERMINAL_STATES:
             continue
         assessment, reason = "consistent", ""
-        if not valid_date or not action:
+        if not valid_date:
             assessment, reason = (
                 "unverified",
-                "The final action or its date is missing, so its quarter is not established.",
+                "No valid final action date is recorded. The reporting quarter is not established.",
             )
+        elif not action:
+            assessment, reason = "unverified", "A date is recorded for this quarter, but the final action is missing."
         elif action == "denied" and state == "under_review":
             if not _denial_under_review(rt, application_id, taken_on):
                 assessment, reason = (

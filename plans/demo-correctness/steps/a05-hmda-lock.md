@@ -50,6 +50,10 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- The two new HTTP refusal tests ran before the product change. The old code reported the workflow disagreement as missing AR-08. For a consistent action with no AR-08 decision, it omitted the next act.
+- HP-05 used to allow any lock refusal if the blocker did not name the HP-01 loan. The revised case expects the named seed refusal, resolves the seed determination and monitoring record, checks both valid rows, locks the quarter and proves a rebuild is not possible after lock. An otherwise consistent resolved application still needs its applicable register row or documented exclusion.
+- The status check is product policy D-4. It does not select a date on behalf of the institution, rewrite a locked row, or change the FIG draft and filing review rules.
+
 ## Resume notes
 
 (none)

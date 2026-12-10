@@ -147,8 +147,13 @@ def document_exclusion(call: Call) -> dict:
     body={},
 )
 def hmda_lock(call: Call) -> dict:
-    """Result: `{"ok": true, "quarter", "locked": true}`. 409 `gate_blocked` with the `blockers` of G-08 (a final
-    action with no valid row or exclusion, a quarter that is locked already, a text that is not a quarter)."""
+    """Result: `{"ok": true, "quarter", "locked": true}`. 409 `gate_blocked` gives the reasons G-08 refuses a lock.
+
+    `G08_ACTION_STATE_CONFLICT` names an application whose recorded final action disagrees with its workflow status.
+    `G08_ACTION_UNVERIFIED` names unresolved final action evidence. `AR-08_MISSING` names the application and credit
+    request and directs the caller to run determinations. A consistent reportable action still needs a valid current
+    register row or a documented exclusion. An invalid quarter or a quarter that is locked already is refused.
+    """
     quarter = call.path["quarter"]
     if not quarter:
         raise BadRequest("send a quarter")
