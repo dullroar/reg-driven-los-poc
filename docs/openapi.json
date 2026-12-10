@@ -11257,6 +11257,245 @@
         ]
       }
     },
+    "/api/v1/credit-requests/{credit_request_id}/risk-assessments": {
+      "get": {
+        "description": "Read scoped borrower and exposure assessments.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Approver, Closer, Compliance Specialist, Examiner.\n\nList distinct assessments, with missing documentary assessment evidence marked for review.",
+        "operationId": "risk_assessments.list",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read scoped borrower and exposure assessments",
+        "tags": [
+          "risk_assessments"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "underwriter",
+          "approver",
+          "closer",
+          "compliance",
+          "examiner"
+        ]
+      },
+      "post": {
+        "description": "Record scoped borrower and exposure assessment.\n\nRoles: Credit Analyst.",
+        "operationId": "risk_assessments.record",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "analysis": {},
+                "facility_lgd_tier": "Example text",
+                "lgd_basis": {},
+                "pd_grade": 12,
+                "rated_party_id": "example-id",
+                "ucs_basis": {},
+                "ucs_class": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "analysis": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "facility_lgd_tier": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "lgd_basis": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "pd_grade": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "rated_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "ucs_basis": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "ucs_class": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rated_party_id",
+                  "pd_grade",
+                  "analysis"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record scoped borrower and exposure assessment",
+        "tags": [
+          "risk_assessments"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "underwriter"
+        ]
+      }
+    },
     "/api/v1/credit-requests/{credit_request_id}/scorecard": {
       "get": {
         "description": "The recommendation of the scorecard for a credit request.\n\nRoles: Loan Officer, Credit Analyst, Approver, Compliance Specialist, Examiner.\n\nResult: `{\"application_id\", \"credit_request_id\", \"recommendation\", \"reason\", \"amount\", \"scores\" (a list of\n`{\"party_id\", \"score\", \"credit_report_id\"}`, one for each borrower), \"limits\" (`{\"enabled\", \"max_amount\",\n\"approve_min_score\", \"refer_min_score\"}` or null), \"denial_reasons\" (codes of `DenialReason` for `decline`)}`.\n`recommendation` is `approve`, `refer`, `decline` or `not_scored`. It is not a decision. `amount` is the total\nof all credit requests of the application. 404 for an unknown credit request.",
@@ -17419,6 +17658,9 @@
     },
     {
       "name": "reviews"
+    },
+    {
+      "name": "risk_assessments"
     },
     {
       "name": "score_notice_basis"

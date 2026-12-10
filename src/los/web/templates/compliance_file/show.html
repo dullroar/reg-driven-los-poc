@@ -154,8 +154,9 @@
     <dt>Basis</dt><dd>{{ bases.get(d.basis, d.basis) }}</dd>
     <dt>Decided by</dt><dd>{{ people(d.decided_by) }}</dd>
     <dt>Delegated authority</dt>
-    <dd>{% if d.delegation %}{{ d.delegation.role | role_label }}, up to {{ d.delegation.max_exposure | money }}, weakest risk rating {{ d.delegation.weakest_risk_rating | or_not_recorded }}{% else %}Not recorded{% endif %}</dd>
+    <dd>{% if d.delegation %}{{ d.delegation.role | role_label }}, up to {{ d.delegation.max_exposure | money }}, weakest risk rating {{ d.delegation.weakest_risk_rating | or_not_recorded }}{% if nominal_from_recorded(d.delegation.weakest_risk_rating) %}; current demo nominal class at the authority ceiling: {{ nominal_from_recorded(d.delegation.weakest_risk_rating) }}{% endif %}{% else %}Not recorded{% endif %}</dd>
     <dt>Risk rating</dt><dd>{{ d.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    {% if nominal_from_recorded(d.risk_rating) %}<dt>Current demo nominal class</dt><dd>{{ nominal_from_recorded(d.risk_rating) }}; not the assessed exposure classification.</dd>{% endif %}
     <dt>Reasons</dt>
     <dd>{% for r in d.reasons %}{{ r.rank }}. {{ r.code | label("DenialReason") }}{{ "; " if not loop.last }}{% else %}No adverse reason applies.{% endfor %}</dd>
     {% if d.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{{ people(d.reasons_reviewed_by) }}</dd>{% endif %}

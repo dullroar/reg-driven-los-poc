@@ -70,6 +70,7 @@
 
 <section class="decision-section" aria-label="Scorecard">
   <h2>Scorecard</h2>
+  <p class="help">The credit score and the risk rating are different.</p>
   <p>The recommendation is not a decision. A user with delegated authority decides.</p>
   {% if not can("underwriting.scorecard") %}
   <p class="help">Only these roles can read the scorecard: {{ allowed_roles["underwriting.scorecard"] }}.</p>
@@ -213,9 +214,11 @@
     <dt>Decided by</dt><dd>{% for u in decision.decided_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</dd>
     <dt>Authority</dt><dd>{{ authority }}</dd>
     <dt>Risk rating</dt><dd>{{ decision.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    {% if nominal_from_recorded(decision.risk_rating) %}<dt>Nominal class (current demo map)</dt><dd>{{ nominal_from_recorded(decision.risk_rating) }}</dd>{% endif %}
     {% if decision.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{% for u in decision.reasons_reviewed_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Nobody yet{% endfor %}</dd>{% endif %}
     {% if decision.counteroffer_expires_at %}<dt>Counteroffer expires on</dt><dd>{{ decision.counteroffer_expires_at | date }}</dd>{% endif %}
   </dl>
+  {% if decision and nominal_from_recorded(decision.risk_rating) %}<p class="help">Nominal class is not the assessed exposure classification.</p>{% endif %}
   {% if decision.reasons %}
   <ol>{% for r in decision.reasons %}<li>{{ reason_labels.get(r.code) or (r.code | words) }}</li>{% endfor %}</ol>
   {% endif %}

@@ -5,16 +5,17 @@
 <h1>Delegated authority</h1>
 <p><a href="/admin">Back to administration</a></p>
 <div class="table-wrap">
+<p class="help">Ceiling classes describe authority limits, not borrowers.</p>
 <table>
-  <thead><tr><th>Role</th><th>User</th><th>Largest amount</th><th>Weakest risk rating</th><th>Can approve exceptions</th><th>From</th><th>To</th><th>Requirement</th></tr></thead>
+  <thead><tr><th>Role</th><th>User</th><th>Largest amount</th><th>Weakest risk rating</th><th>Nominal class at ceiling (current demo map)</th><th>Can approve exceptions</th><th>From</th><th>To</th><th>Requirement</th></tr></thead>
   <tbody>
   {% for d in items %}
   <tr><td>{{ d.role | role_label }}</td><td>{% if d.user_id %}{{ d.user_id | user_name }}{% else %}Each user of the role{% endif %}</td>
-    <td>{{ d.max_exposure | money }}</td><td>{{ d.weakest_risk_rating | or_not_recorded }}</td>
+    <td>{{ d.max_exposure | money }}</td><td>{{ d.weakest_risk_rating | or_not_recorded }}</td><td>{{ nominal_from_recorded(d.weakest_risk_rating) or "Not recorded" }}</td>
     <td>{{ d.can_approve_exceptions | yes_no }}</td><td>{{ d.effective_from | date }}</td>
     <td>{% if d.effective_to %}{{ d.effective_to | date }}{% else %}No end date{% endif %}</td>
     <td>{% if not d.spec_id %}No requirement{% elif d.spec_id.isdigit() %}<a href="/trace/{{ d.spec_id }}">Requirement {{ d.spec_id }}</a>{% else %}{{ d.spec_id | spec_ref }}{% endif %}</td></tr>
-  {% else %}<tr><td colspan="8">No delegation.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="9">No delegation.</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>

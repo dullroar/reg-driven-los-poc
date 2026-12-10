@@ -21,7 +21,10 @@
     <dt>Young farmer</dt><dd>{% if loan.get("ybs_young") is not none %}{{ loan.get("ybs_young") | yes_no }}{% else %}Not recorded{% endif %}</dd>
     <dt>Beginning farmer</dt><dd>{% if loan.get("ybs_beginning") is not none %}{{ loan.get("ybs_beginning") | yes_no }}{% else %}Not recorded{% endif %}</dd>
     <dt>Small farmer</dt><dd>{% if loan.get("ybs_small") is not none %}{{ loan.get("ybs_small") | yes_no }}{% else %}Not recorded{% endif %}</dd>
-    {% for rating in content.ratings %}<dt>Risk rating</dt><dd>{{ rating.risk_rating | label("credit_decision.risk_rating") }}</dd>{% endfor %}
+    {% for rating in content.ratings %}
+    <dt>Risk rating</dt><dd>{{ rating.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    {% if nominal_from_recorded(rating.risk_rating) %}<dt>Current demo nominal class</dt><dd>{{ nominal_from_recorded(rating.risk_rating) }}. This is not the assessed exposure classification.</dd>{% endif %}
+    {% endfor %}
   </dl>
 </section>
 

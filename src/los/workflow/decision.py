@@ -5,8 +5,7 @@ credit decision. Nothing else in the product writes a `credit_decision` row.
 
 Risk rating scale (PD scale): the integers 1 (best) to 14 (worst). A delegation has a weakest risk rating:
 the largest number that the role can approve. A rating of 9 is inside a weakest rating of 10 and outside 8.
-(The code set `credit_decision.risk_rating` has only the grades 1 to 5. See the issue file
-`docs/spec/issues/c08-decision-risk-rating-scale.md`.)
+The current catalog supplies the permitted decision grades.
 
 Shapes of the inputs:
 
@@ -256,6 +255,7 @@ def _find_delegation(
     """The delegation row of a role of the user that holds the exposure, the rating and the exception status."""
     roles = _roles_of(rt, user_id)
     today = rt.clock.now().date().isoformat()
+    approved_grades = {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}
     rows = rt.conn.execute("SELECT * FROM delegation").fetchall()
     fitting = [
         dict(row)
@@ -265,6 +265,7 @@ def _find_delegation(
         and (not row["effective_from"] or row["effective_from"] <= today)
         and (not row["effective_to"] or today <= row["effective_to"])
         and Decimal(row["max_exposure"]) >= exposure
+        and str(row["weakest_risk_rating"]) in approved_grades
         and row["weakest_risk_rating"] >= rating
         and (row["can_approve_exceptions"] == 1 or not exceptions)
     ]
@@ -416,8 +417,10 @@ def record_decision(
         raise WorkflowError(f"The application '{application_id}' does not exist.")
     if not by:
         raise ControlError("Say who decided (by).", spec_ids=("IC-1",))
-    if isinstance(risk_rating, bool) or risk_rating not in RATING_RANGE:
-        raise FactError(f"The risk rating must be an integer from {RATING_RANGE.start} to {RATING_RANGE.stop - 1}.")
+    if type(risk_rating) is not int or str(risk_rating) not in {
+        code.code for code in rt.catalog.codes("credit_decision.risk_rating")
+    }:
+        raise FactError("The risk rating must be an integer in the decision grade catalog.")
     state = state_for_decision(decision, applicant_requested_lower_amount, rt=rt)
     status = status_of(rt, application_id)
     if state not in allowed_next(status):
@@ -487,8 +490,7 @@ def record_decision(
             source=DECISION_SOURCE,
             collected_by=narrative_author or by,
         )
-    if str(risk_rating) in {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}:
-        put("risk_rating", str(risk_rating))
+    put("risk_rating", str(risk_rating))
     if standard_list:
         put("underwriting_standard_results", standard_list)
     if exception_list:

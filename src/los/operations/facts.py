@@ -57,6 +57,7 @@ def _target(call: Call, *, reading: bool = False) -> tuple[str, str]:
         "mortgage_originator_involvement": "originators.involvements",
         "loan_officer_originator_profile": "originators.profiles",
         "hvcre_reclassification": "hvcre.reclassifications",
+        "credit_risk_assessment": "risk_assessments.list",
     }.get(entity)
     if reading and scoped_read and not set(REGISTRY[scoped_read].roles).intersection(call.user["roles"]):
         raise NotFound(f"there is no entity {entity}")
@@ -123,6 +124,7 @@ def record_facts(call: Call) -> dict:
         "loan",
         "credit_decision",
         "credit_enhancement",
+        "credit_risk_assessment",
         "mortgage_originator_involvement",
         "loan_officer_originator_profile",
     }:
