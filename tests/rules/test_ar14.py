@@ -30,6 +30,7 @@ DETAIL_KEYS = {
     "primary_obligor_party_ids",
     "aggregate_income",
     "transaction_date",
+    "scope_status",
 }
 
 
@@ -37,7 +38,13 @@ def person(
     party_id, *, role="borrower", liability="primary", signs_note=True, born=OLD, began=1990, income="500000.00"
 ):
     """An individual on the application. `income` is a text, None (no statement) or [(period_end, text)]."""
-    facts = {"party_kind": "individual", "date_of_birth": born, "year_began_farming": began}
+    facts = {
+        "party_kind": "individual",
+        "date_of_birth": born,
+        "year_began_farming": began,
+        "owns_agricultural_land": "Y",
+        "produces_agricultural_products": "N",
+    }
     return {
         "id": party_id,
         "link": {"role": role, "liability": liability, "signs_note": signs_note},
@@ -51,7 +58,12 @@ def entity(party_id, *, closely_held="Y", income="500000.00", role="borrower"):
     return {
         "id": party_id,
         "link": {"role": role, "liability": "primary", "signs_note": True},
-        "facts": {"party_kind": "legal_entity", "closely_held": closely_held},
+        "facts": {
+            "party_kind": "legal_entity",
+            "closely_held": closely_held,
+            "owns_agricultural_land": "Y",
+            "produces_agricultural_products": "N",
+        },
         "income": income,
     }
 
@@ -61,7 +73,13 @@ def owner(party_id, entity_id, *, born=OLD, began=1990, influence="Y", relations
     return {
         "id": party_id,
         "entity": entity_id,
-        "facts": {"party_kind": "individual", "date_of_birth": born, "year_began_farming": began},
+        "facts": {
+            "party_kind": "individual",
+            "date_of_birth": born,
+            "year_began_farming": began,
+            "owns_agricultural_land": "Y",
+            "produces_agricultural_products": "N",
+        },
         "relationship": {"relationship_type": relationship_type, "material_influence": influence},
     }
 
@@ -80,7 +98,9 @@ def context(*parties, owners=(), on=DATE, as_of=None, closing=True, purpose="agr
     `purpose` is the AR-01 outcome of the credit request.
     """
     facts = {("credit_request", "CR1"): {"expected_closing_date": on} if closing else {}}
-    facts[("credit_request", "CR1")].update(request_facts or {})
+    facts[("credit_request", "CR1")].update(
+        scoped_request(basis=ybs_scope(filing_year=(as_of or on).year)) if request_facts is None else request_facts
+    )
     links = []
     children = {("application", "APP1", "application_party"): links}
     parents = {("credit_request", "CR1", "application"): "APP1"}
@@ -206,21 +226,35 @@ def test_ybs_proved_scope_does_not_depend_on_reg_z_purpose_outcome():
     assert result.outcome == "ybs" and result.details["young"] is True
 
 
-def test_a_consumer_loan_is_not_applicable_and_asks_for_no_farming_fact():
-    ctx = context(person("P1", born=None, began=None, income=None), purpose="consumer")
+def test_ybs_scope_included_is_distinct_from_missing_flag_input():
+    party = farmer("P1", produces="Y", born=None)
+    result = run(context(party, purpose="consumer", request_facts=scoped_request(basis=ybs_scope())))
+    assert result.outcome == "indeterminate"
+    assert result.details["scope_status"] == "included"
+    assert "party:P1:date_of_birth" in result.missing_facts
+
+
+def test_ybs_scope_missing_filing_basis_names_first_missing_input():
+    party = farmer("P1", produces="Y")
+    result = run(context(party, purpose="consumer", request_facts=scoped_request()))
+    assert result.outcome == "indeterminate"
+    assert result.details["scope_status"] == "unresolved"
+    assert result.missing_facts == ("credit_request:CR1:ybs_reporting_basis",)
+
+
+def test_documented_nonfarmer_consumer_loan_is_not_applicable():
+    party = farmer("P1", born=None, began=None, income=None)
+    basis = ybs_scope(loan_type="rural_home", filing_treatment="excluded")
+    ctx = context(party, purpose="consumer", request_facts=scoped_request(authority="rural_home_613_3030", basis=basis))
     result = run(ctx)
     assert result.outcome == "not_applicable"
-    assert "AR-01" in result.rationale
+    assert result.details["scope_status"] == "excluded"
     assert result.missing_facts == ()
-    assert result.details == {}
-    assert ctx.facts_read == {}
-    assert ctx.outcomes_read == {"AR-01:CR1": "consumer"}
 
 
-def test_an_undecided_primary_purpose_is_indeterminate():
+def test_an_undecided_primary_purpose_does_not_override_ybs_scope():
     result = run(context(person("P1"), purpose="indeterminate"))
-    assert result.outcome == "indeterminate"
-    assert result.missing_facts == ("determination:AR-01:CR1",)
+    assert result.outcome == "not_ybs"
 
 
 def test_a_business_loan_is_tested_as_before():
@@ -332,10 +366,44 @@ def test_an_entity_that_is_not_closely_held_adds_nobody():
 
 
 def test_an_entity_that_signs_alone_gives_its_own_income():
-    result = run(context(entity("E1", income="300000.00")))
+    result = run(context(entity("E1", income="300000.00"), owners=[owner("O1", "E1")]))
     assert result.details["small"] is True
     assert result.details["aggregate_income"] == "300000.00"
     assert result.outcome == "ybs"
+
+
+def test_ybs_public_entity_does_not_qualify_even_with_low_income():
+    result = run(context(entity("E1", closely_held="N", income="100000.00")))
+    assert result.outcome == "not_ybs"
+    assert not any(result.details[flag] for flag in ("young", "beginning", "small"))
+
+
+def test_ybs_nonfarmer_influential_owner_does_not_qualify_entity():
+    item = owner("O1", "E1", born=date(2000, 1, 1))
+    item["facts"].update(owns_agricultural_land="N", produces_agricultural_products="N")
+    result = run(context(entity("E1", income="100000.00"), owners=[item]))
+    assert result.outcome == "not_ybs" and result.details["young"] is False and result.details["small"] is False
+
+
+def test_ybs_unknown_influential_owner_farmer_status_is_unresolved():
+    item = owner("O1", "E1", born=date(2000, 1, 1))
+    item["facts"].pop("owns_agricultural_land")
+    item["facts"]["produces_agricultural_products"] = "N"
+    result = run(context(entity("E1", income="100000.00"), owners=[item]))
+    assert result.outcome == "indeterminate" and result.details["scope_status"] == "included"
+
+
+def test_ybs_closely_held_entity_with_no_owner_records_is_unresolved():
+    result = run(context(entity("E1", income="100000.00")))
+    assert result.outcome == "indeterminate" and result.details["scope_status"] == "included"
+    assert "party:E1:child:party_relationship" in result.missing_facts
+
+
+@pytest.mark.parametrize("loan_type", [[], {}])
+def test_ybs_malformed_loan_type_is_unresolved(loan_type):
+    party = farmer("P1", produces="Y")
+    result = run(context(party, request_facts=scoped_request(basis=ybs_scope(loan_type=loan_type))))
+    assert result.outcome == "indeterminate" and result.details["scope_status"] == "unresolved"
 
 
 @pytest.mark.parametrize("liability", ["primary", "secondary"])

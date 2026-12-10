@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,ybs_reporting_basis,Record,,M,095 103,5 AR-14,YBS reporting basis,"Document filing_year, lending_title, loan_type, record_type, filing_treatment and supporting_document for the applicable filing scope."

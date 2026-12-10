@@ -313,6 +313,7 @@ One request for a credit facility inside an application.
 | `term_months` | Term in months | Int | - | Legal requirement | 024 | The term of the credit. |
 | `transaction_value` | Transaction value | Money | - | Legal requirement | 016 | The value of the real estate-related transaction under 12 CFR 614.4240. Without it the loan amount is used. |
 | `unconditionally_cancellable` | Unconditionally cancellable | Bool | - | Legal requirement | 188 | For the CECL treatment of the commitment off the balance sheet. |
+| `ybs_reporting_basis` | YBS reporting basis | Record | - | Legal requirement | 095, 103 | Document filing_year, lending_title, loan_type, record_type, filing_treatment and supporting_document for the applicable filing scope. |
 
 ### Entity `credit_score`
 
