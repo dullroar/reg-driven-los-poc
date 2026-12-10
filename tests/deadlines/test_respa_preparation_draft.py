@@ -1,4 +1,4 @@
-from los.deadlines.respa_preparation_draft import assess
+from los.deadlines.respa_preparation import assess
 
 
 def record():

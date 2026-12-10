@@ -33,6 +33,7 @@ The data of the demonstration is fictional. Nothing here is legal advice.
 | ADC | Acquisition, development and construction: financing that the HVCRE rule examines. |  | abbreviation |
 | Administrator | The role that manages users, parameters, delegated authority and the demonstration clock. |  | role |
 | adverse action | A refusal of credit, or a change of terms that the applicant did not ask for, as Regulation B defines it. |  | term |
+| affiliated business disclosure | The statement about a settlement provider's relationship to the referring firm and its estimated charges. |  | term |
 | annual percentage rate | The yearly cost of the credit as a percent, which includes certain charges, as Regulation Z defines it. |  | term |
 | API | Application programming interface: the way for a program to use the product without the screens. |  | abbreviation |
 | APOR | Average prime offer rate: a published rate that the HPML test compares with the annual percentage rate. |  | abbreviation |
@@ -131,10 +132,13 @@ The data of the demonstration is fictional. Nothing here is legal advice.
 | Funding Releaser | The role that releases the money of an authorized disbursement. |  | role |
 | gate | A check that stops an act until its conditions are met. | `block`, `blocks`, `stop` | term |
 | general ledger account | The account of the accounting system in which the loan is booked. |  | term |
+| GFE | Good faith estimate: the Regulation X estimate for a loan to which that requirement applies. |  | abbreviation |
 | GIIN | Global Intermediary Identification Number: a tax number of a financial institution outside the United States. |  | abbreviation |
 | HMDA | Home Mortgage Disclosure Act. Regulation C carries it out. |  | abbreviation |
+| homeownership counseling list | The list of relevant housing counseling organizations for the applicant's location. A preview contains fictional organizations. |  | term |
 | HPML | Higher-priced mortgage loan: a loan on a home whose annual percentage rate is above the APOR by a set margin. |  | abbreviation |
 | HTML | HyperText Markup Language: the form of a web page. |  | technical name |
+| HUD-1 | A settlement statement for a transaction to which the Regulation X requirement applies. |  | technical name |
 | HVCRE | High volatility commercial real estate: a class of loan with a higher capital weight. |  | abbreviation |
 | ID | Identifier: a value that names one record or one item of the specification. |  | abbreviation |
 | In compliance | The compliance mark that shows that the regime applies and the product finds no problem in it. |  | term |

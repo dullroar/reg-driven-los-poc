@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from los.deadlines.respa_referral_draft import assess
+from los.deadlines.respa_referral import assess
 
 T = datetime(2027, 3, 1, 15, tzinfo=UTC)
 

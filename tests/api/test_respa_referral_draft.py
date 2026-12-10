@@ -1,4 +1,6 @@
-"""C03 scratch: scoped referral and delivered-document evidence; no external send."""
+"""Scoped referral and delivered-document evidence without an external send."""
+
+import pytest
 
 APP = "s01-app-1"
 REQUEST = "s01-cr-1"
@@ -7,6 +9,7 @@ OFFICER = "u-officer"
 PATH = f"/applications/{APP}/respa-referrals"
 
 
+@pytest.mark.operation("respa_referral.record", "respa_referral.record_delivery", "respa_referral.list")
 def test_respa_referral_exact_event_lineage_and_roles(api):
     doc = api.post("/documents", {"document_type": "other", "source": "Fictional referral"}, OFFICER).json()[
         "document_id"

@@ -47,6 +47,9 @@ NOTICE_STOPS = frozenset(
         "risk_based_pricing_notice_sent",
         "committee_notice_sent",
         "evaluator_list_provided",
+        "respa_counseling_list_provided",
+        "respa_referral_delivery_attested",
+        "respa_x_documentary_provision",
     }
 )
 NOTICE_STOP_PREFIXES = ("notice_sent:", "notice_received:")
@@ -190,14 +193,15 @@ class _Reader:
 
 
 def _officer(read: _Reader) -> list[Row]:
-    return [
-        read.row(
-            application_id,
-            next_deadline=read.next_deadline(application_id),
-            open_tasks=len(tasks_of(read.rt, application_id)),
-        )
-        for application_id in read.assigned("assigned_officer_user_id")
-    ]
+    rows = []
+    for application_id in read.assigned("assigned_officer_user_id", final_too=True):
+        tasks = tasks_of(read.rt, application_id)
+        if is_terminal(read.status[application_id]):
+            tasks = [task for task in tasks if task.kind == "respa_disclosure"]
+            if not tasks:
+                continue
+        rows.append(read.row(application_id, next_deadline=read.next_deadline(application_id), open_tasks=len(tasks)))
+    return rows
 
 
 def _representative(read: _Reader) -> list[Row]:

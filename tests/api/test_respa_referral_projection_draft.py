@@ -28,7 +28,7 @@ def _coverage(api, outcome):
     return req
 
 
-def _run(api, outcome="covered", sent="2027-03-01T07:59:00-06:00"):
+def _run(api, outcome="covered", sent="2027-03-01T07:59:00-06:00", provider="Prairie Benchmark Appraisal LLC"):
     req = _coverage(api, outcome)
     doc = api.post("/documents", {"document_type": "other", "source": "Fictional signed disclosure"}, OFFICER).json()[
         "document_id"
@@ -57,17 +57,18 @@ def _run(api, outcome="covered", sent="2027-03-01T07:59:00-06:00"):
         "separate_paper": True,
         "delivery_evidence_document_id": delivery_doc,
         "delivery_method": "in_person",
-        "actual_content": "25 percent interest; estimated charge $100.00 to $200.00.",
+        "actual_content": f"{provider}; 25 percent interest; estimated charge $100.00 to $200.00.",
         "relationship_text": "25 percent interest",
         "charge_min": "100.00",
         "charge_max": "200.00",
     }
     provided = api.post(PATH + "/delivery", proof, OFFICER)
-    assert provided.status_code == 200, provided.text
+    assert provided.status_code == (200 if provider == "Prairie Benchmark Appraisal LLC" else 422), provided.text
     rows = api.get(f"/applications/{APP}/deadlines", OFFICER).json()["legal"]
     return next(r for r in rows if r["deadline_rule_id"] == "DL-39")
 
 
+@pytest.mark.spec("DL-39", "229")
 def test_respa_referral_projection_timely(api):
     assert _run(api)["status"] == "met"
 
@@ -78,6 +79,51 @@ def test_respa_referral_projection_late(api):
 
 def test_respa_referral_projection_exempt(api):
     assert _run(api, outcome="exempt")["status"] == "not_applicable"
+
+
+def test_respa_referral_wrong_provider_in_disclosure_is_not_valid(api):
+    assert _run(api, provider="Unrelated Provider")["status"] != "met"
+
+
+@pytest.mark.spec("AT-51", "DL-39", "229")
+def test_respa_referral_distinguishes_referred_people_and_required_lender_route(api):
+    first = _run(api)
+    added = api.post(
+        f"/applications/{APP}/parties",
+        {
+            "party": {"party_kind": "individual", "legal_name": "Synthetic Second Applicant"},
+            "role": "co_applicant",
+            "liability": "primary",
+            "signs_note": True,
+        },
+        OFFICER,
+    )
+    assert added.status_code == 200, added.text
+    doc = api.post(
+        "/documents", {"document_type": "other", "source": "Synthetic lender referral instructions"}, OFFICER
+    ).json()["document_id"]
+    referral = api.post(
+        PATH,
+        {
+            "credit_request_id": REQUEST,
+            "recipient_party_id": added.json()["party_id"],
+            "provider_party_id": "inst-party-appraiser",
+            "referral_at": "2027-03-01T08:05:00-06:00",
+            "source_document_id": doc,
+            "relationship_evidence": "25 percent interest",
+            "required_use": True,
+            "referrer_type": "lender",
+        },
+        OFFICER,
+    )
+    assert referral.status_code == 200, referral.text
+    items = {r["referral_event_id"]: r for r in api.get(PATH, "u-exam").json()["items"]}
+    assert len(items) == 2
+    assert items[first["trigger_event_id"]]["status"] == "met"
+    second = items[referral.json()["referral_event_id"]]
+    assert second["status"] == "review"
+    assert second["delivery_event_ids"] == []
+    assert "timing alternative" in second["status_note"]
 
 
 @pytest.mark.operation("respa_referral.preview")

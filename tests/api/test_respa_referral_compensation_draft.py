@@ -6,6 +6,7 @@ from tests.api.test_respa_referral_draft import APP, OFFICER, PATH, PERSON, REQU
 
 
 @pytest.mark.parametrize("amount", ["0.00", "125.50"])
+@pytest.mark.operation("respa_referral.record_compensation")
 def test_respa_referral_compensation_scope_and_examiner(api, amount):
     def doc(source):
         response = api.post("/documents", {"document_type": "other", "source": source}, OFFICER)

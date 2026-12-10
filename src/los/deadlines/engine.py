@@ -439,6 +439,9 @@ def sync(rt: Runtime, application_id: str) -> None:
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
     from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
     from los.deadlines.flood_duties import building_scopes, register_duties
+    from los.deadlines.respa_counseling import sync_counseling
+    from los.deadlines.respa_referral_projection import sync_referrals
+    from los.deadlines.respa_x_projection import sync as sync_respa_x
 
     rules = _rules(rt)
     now = rt.clock.now().isoformat()
@@ -448,6 +451,16 @@ def sync(rt: Runtime, application_id: str) -> None:
         scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
         _retire_replaced_triggers(rt, application_id)
         for rule in rules:
+            if rule.spec_id == "DL-35":
+                sync_counseling(rt, application_id, now)
+                continue
+            if rule.spec_id == "DL-39":
+                sync_referrals(rt, application_id, now)
+                continue
+            if rule.spec_id in ("DL-36", "DL-37", "DL-38"):
+                if rule.spec_id == "DL-36":
+                    sync_respa_x(rt, application_id, now)
+                continue
             if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
                 continue
             triggers = events_of(rt, application_id, rule.trigger)

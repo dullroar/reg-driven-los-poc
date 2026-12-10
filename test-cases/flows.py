@@ -322,6 +322,68 @@ def record_respa_home_evidence(c: Case, ids: dict):
     c.expect(len(matches) == 1 and matches[0]["outcome"] == "covered", "AR-20 covers this home request", matches)
 
 
+def record_respa_counseling_provision(c: Case, ids: dict) -> None:
+    """Show the distinction between a synthetic preview and attested provision."""
+    app, request, recipient = ids["app"], ids["request"], ids["primary"]
+    path = f"/applications/{app}/credit-requests/{request}"
+
+    def doc(source):
+        return c.ok(
+            c.api.post("/documents", {"document_type": "other", "source": source}, OFFICER),
+            "record a synthetic counseling evidence document",
+        )["document_id"]
+
+    trigger = c.ok(
+        c.api.post(
+            f"{path}/respa-counseling-triggers",
+            {
+                "trigger_kind": "sufficient_information",
+                "received_at": "2027-03-01T09:00:00-06:00",
+                "received_by": "lender",
+                "evidence_document_id": doc("Synthetic home loan information receipt"),
+                "calendar_document_id": doc("Synthetic March office-open calendar"),
+                "calendar_through": "2027-03-04",
+                "office_open_dates": ["2027-03-02", "2027-03-03", "2027-03-04"],
+            },
+            OFFICER,
+        ),
+        "record when the lender received enough information for the counseling list",
+    )["event_id"]
+
+    def deadline():
+        rows = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read the counseling duty")["legal"]
+        return next(row for row in rows if row["deadline_rule_id"] == "DL-35" and row["trigger_event_id"] == trigger)
+
+    before = deadline()
+    c.expect(before["due_at"] == "2027-03-04", "the office calendar puts the counseling list due Thursday", before)
+    preview = c.ok(c.api.get(f"/applications/{app}/notices/N-14/preview", OFFICER), "preview the fictional list")
+    c.expect(preview["text"].count("(fictional)") == 10, "all ten sample organizations are labeled fictional", preview)
+    c.expect(deadline() == before, "a preview does not meet the duty")
+    actual = c.ok(
+        c.api.post(
+            f"{path}/respa-counseling-provisions",
+            {
+                "trigger_event_id": trigger,
+                "recipient_party_id": recipient,
+                "provided_at": "2027-03-01T09:00:00-06:00",
+                "delivery_method": "in_person",
+                "list_document_id": doc("Controlled list evidence for a synthetic loan"),
+                "delivery_document_id": doc("Controlled proof of provision for a synthetic loan"),
+                "source_kind": "cfpb_website",
+                "source_acquired_on": "2027-03-01",
+            },
+            OFFICER,
+        ),
+        "record attested distinct proof of prior provision for this synthetic loan",
+    )
+    after = deadline()
+    c.expect(
+        after["status"] == "met" and after["satisfied_by_event_id"] == actual["event_id"],
+        "the distinct provision evidence meets the original counseling duty",
+        after,
+    )
+
+
 def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
     """Satisfy each blocker of gate G-05 with the act that the blocker names. Return the codes, in order."""
     seen: list[str] = []

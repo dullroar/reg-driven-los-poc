@@ -6,13 +6,16 @@ written.
 
 from __future__ import annotations
 
+from los.db.connection import transaction
 from los.errors import ControlError, FactError
 from los.runtime import Runtime
 from los.spec import implements
 from los.types import money, new_id
+from los.workflow.events import record_event, register_event_type
 from los.workflow.gates import check
 
 FEE_SOURCE = "staff_observed"
+register_event_type("respa_fee_assessed", "Staff documented a proposed fee purpose and scope.")
 
 
 @implements("058")
@@ -24,6 +27,8 @@ def impose_fee(
     *,
     by: str,
     payee_party_id: str | None = None,
+    respa_fee_proposal: dict | None = None,
+    application_id: str | None = None,
 ) -> str:
     """Check G-01, then create the `fee` entity with `imposed_at`. Return the `fee_id`.
 
@@ -44,19 +49,34 @@ def impose_fee(
             "The fee gate G-01 blocks: " + "; ".join(f"{b.text} [{b.code}]" for b in result.blockers),
             spec_ids=("G-01", "058"),
         )
-    fee_id = new_id()
-    now = rt.clock.now()
-    rt.conn.execute(
-        "INSERT INTO fee (id, credit_request_id, created_at, created_by) VALUES (?, ?, ?, ?)",
-        (fee_id, credit_request_id, now.isoformat(), by),
-    )
+    if application_id is not None and application_id != request["application_id"]:
+        raise FactError("The credit request does not belong to this application.")
+    from los.workflow.respa_fee_guard import check_proposal
 
-    def put(attribute: str, content: object) -> None:
-        rt.store.set("fee", fee_id, attribute, content, source=FEE_SOURCE, collected_by=by)
+    with transaction(rt.conn):
+        check_proposal(rt, request["application_id"], credit_request_id, respa_fee_proposal)
+        fee_id = new_id()
+        now = rt.clock.now()
+        rt.conn.execute(
+            "INSERT INTO fee (id, credit_request_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+            (fee_id, credit_request_id, now.isoformat(), by),
+        )
 
-    put("fee_type", fee_type)
-    put("amount", value)
-    put("imposed_at", now)
-    if payee_party_id:
-        put("payee_party_id", payee_party_id)
-    return fee_id
+        def put(attribute: str, content: object) -> None:
+            rt.store.set("fee", fee_id, attribute, content, source=FEE_SOURCE, collected_by=by)
+
+        put("fee_type", fee_type)
+        put("amount", value)
+        put("imposed_at", now)
+        if payee_party_id:
+            put("payee_party_id", payee_party_id)
+        if respa_fee_proposal is not None:
+            record_event(
+                rt,
+                request["application_id"],
+                "respa_fee_assessed",
+                by=by,
+                payload={"credit_request_id": credit_request_id, "fee_id": fee_id, **respa_fee_proposal},
+                evidence=[respa_fee_proposal["document_id"]],
+            )
+        return fee_id

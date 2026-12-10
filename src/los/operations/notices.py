@@ -20,13 +20,14 @@ from los.deadlines.score_duties import active_duties
 from los.errors import ControlError, FactError, LosError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
-from los.notices.send import check_applies, load_notices, territory_recipients
+from los.notices.send import DOCUMENTARY_PREVIEWS, check_applies, load_notices, territory_recipients
 from los.notices.send import record_receipt as record_communication_receipt
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
 from los.services import decision as decision_service
 from los.services import disclosures
+from los.spec import implements
 from los.workflow.gates import check
 from los.workflow.states import status_of
 
@@ -207,6 +208,18 @@ def applicable_notices(call: Call) -> dict:
                 if row.deadline_rule_id == rule.spec_id:
                     due = row.due_at.isoformat() if row.due_at else None
                     items.append(_item(notice_id, notices, rule.spec_id, due, row.status, sent))
+    for notice_id, rule_id in DOCUMENTARY_PREVIEWS.items():
+        for row in open_rows:
+            if row.deadline_rule_id == rule_id:
+                due = row.due_at.isoformat() if row.due_at else None
+                item = _item(notice_id, notices, rule_id, due, "review", 0)
+                item.update(
+                    ready_to_send=False,
+                    documentary_only=True,
+                    credit_request_id=row.subject_id,
+                    trigger_event_id=row.trigger_event_id,
+                )
+                items.append(item)
     return {"items": items, "sent": _sent(call, application_id, notices)}
 
 
@@ -256,15 +269,32 @@ def _item(
     "/applications/{application_id}/notices/{notice_id}/preview",
     summary="Show the text that a notice would have now",
 )
+@implements("N-14", "N-15", "N-16", "N-17", "N-18")
 def preview_notice(call: Call) -> dict:
     """Result: `{"notice_id", "template_version", "text", "data_snapshot"}`. It stores nothing.
     For N-01, optional query `recipient_party_id` selects that recipient's copy. For N-12 and N-13 use
     `credit_request_id` and `recipient_party_id` when there is more than one choice. `joint_recipient_party_id`
     is for a score-free N-12 addressed to two consumers at the same address. For N-04, N-06 and N-07, use
     `credit_request_id` to select the credit request. 404 for an unknown application or
-    notice. 400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence."""
+    notice. N-14 through N-18 show fictional examples and do not create proof of provision.
+    400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence."""
     application_id = _application(call)
-    notice_id, kind = _kind(call)
+    notice_id = call.path["notice_id"]
+    if notice_id in DOCUMENTARY_PREVIEWS:
+        data = {"mode": "simulation"}
+    else:
+        _, kind = _kind(call)
+        data = _preview_data(call, application_id, notice_id, kind)
+    rendered = render(notice_id, data)
+    return {
+        "notice_id": notice_id,
+        "template_version": rendered.template_version,
+        "text": rendered.text,
+        "data_snapshot": rendered.data_snapshot,
+    }
+
+
+def _preview_data(call: Call, application_id: str, notice_id: str, kind: NoticeKind) -> dict:
     if notice_id == "N-01":
         data = notice_of_action_data(
             call.rt,
@@ -286,13 +316,7 @@ def preview_notice(call: Call) -> dict:
         data = kind.data(call.rt, application_id, call.query.get("credit_request_id"))
     else:
         data = kind.data(call.rt, application_id)
-    rendered = render(notice_id, data)
-    return {
-        "notice_id": notice_id,
-        "template_version": rendered.template_version,
-        "text": rendered.text,
-        "data_snapshot": rendered.data_snapshot,
-    }
+    return data
 
 
 @operation(

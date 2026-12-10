@@ -61,6 +61,7 @@ def decide(
     attested=True,
     stale=False,
     second_property=None,
+    second_request=None,
 ):
     from los.rules.ar20_respa_coverage import respa_coverage
     from los.rules.respa_property import current_scope
@@ -101,6 +102,15 @@ def decide(
                 second.update(mode="no_qualifying_security", negative_reason="outside_defined_state", country_code="CA")
             records["respa_property_basis"]["liens"].append(second)
     outcomes = {("AR-01", "R"): purpose, ("AR-04", "R"): trid}
+    if second_request is not None:
+        outcomes.update({("AR-01", "R2"): "consumer", ("AR-04", "R2"): "covered"})
+        facts["credit_request", "R2"] = {key: {**deepcopy(value), "request_id": "R2"} for key, value in records.items()}
+        facts["credit_request", "R2"]["respa_property_basis"]["liens"][0]["collateral_link_id"] = "L2"
+        facts["collateral_link", "L2"] = {} if second_request == "missing_lien" else {"lien_position": 1}
+        children["credit_request", "R2", "collateral_link"] = ("L2",)
+        parents["collateral_link", "L2", "collateral"] = "P"
+        if second_request == "missing_lender":
+            del facts["credit_request", "R2"]["respa_lender_basis"]
     source = _AttestedTestSource(facts, children, parents, {}, outcomes)
     records["respa_transaction_basis"]["scope_snapshot"] = scope_versions(
         RuleContext(source, date(2027, 3, 1)), "R", records["respa_transaction_basis"]
@@ -108,6 +118,14 @@ def decide(
     if not stale:
         records["respa_property_basis"]["scope_snapshot"] = current_scope(RuleContext(source, date(2027, 3, 1)), "R")
     ctx = RuleContext(source, date(2027, 3, 1))
+    if second_request is not None:
+        sibling = facts["credit_request", "R2"]
+        sibling["respa_transaction_basis"]["scope_snapshot"] = scope_versions(
+            ctx, "R2", sibling["respa_transaction_basis"]
+        )
+        sibling["respa_property_basis"]["scope_snapshot"] = current_scope(ctx, "R2")
+        assert respa_coverage(RuleContext(source, ctx.as_of), "R2").outcome == "indeterminate"
+        ctx = RuleContext(source, ctx.as_of)
     return respa_coverage(ctx, "R"), ctx
 
 
@@ -265,6 +283,7 @@ def test_respa_bridge_construction_boundaries():
         assert decide(tx={**CONSTRUCTION, "term_end": "2028-03-01", condition: True})[0].outcome == "covered"
 
 
+@pytest.mark.spec("AT-53")
 def test_respa_vacant_placement_does_not_require_a_fictitious_existing_home():
     collateral = {"collateral_type": "unimproved_land", "has_structure": "N", "residential_units": None}
     future = {**LIEN, "mode": "future_structure", "financed_by_loan": True}
@@ -302,6 +321,7 @@ def test_respa_vacant_placement_does_not_require_a_fictitious_existing_home():
     assert result.outcome == "exempt"
 
 
+@pytest.mark.spec("AT-53")
 def test_respa_assumption_conversion_and_secondary_market_are_distinct():
     assumption = {"kind": "assumption", "existing_federally_related_loan": True, "approval_right": False}
     assert decide(tx=assumption)[0].outcome == "exempt"
@@ -320,6 +340,12 @@ def test_respa_assumption_conversion_and_secondary_market_are_distinct():
     assert decide(tx=transfer)[0].outcome == "exempt"
     assert decide(tx={**transfer, "table_funded": True})[0].outcome == "covered"
     assert decide(tx={**transfer, "first_dealer_assignment": True})[0].outcome == "covered"
+
+
+@pytest.mark.spec("AT-53")
+@pytest.mark.parametrize("missing", ("missing_lien", "missing_lender"))
+def test_respa_two_requests_share_a_property_not_each_others_evidence(missing):
+    assert decide(second_request=missing)[0].outcome == "covered"
 
 
 def test_respa_assistance_route_is_a_separate_strict_conjunction():
