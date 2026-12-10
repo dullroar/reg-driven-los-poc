@@ -25,10 +25,12 @@ import json
 from collections.abc import Iterable, Mapping
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
 from los.controls import ENTER_FACTS_VS_APPROVE, ORDER_VALUATION_VS_DECIDE, check_duty_pair, who_entered
+from los.db.connection import transaction
 from los.db.loader import reference_loader
 from los.errors import ControlError, FactError, WorkflowError
 from los.rules import determinations
@@ -366,7 +368,17 @@ def _approved_terms(
     return result
 
 
+def _atomic_decision(function):
+    @wraps(function)
+    def wrapped(rt, *args, **kwargs):
+        with transaction(rt.conn):
+            return function(rt, *args, **kwargs)
+
+    return wrapped
+
+
 @implements("CD-1", "IC-1", "199")
+@_atomic_decision
 def record_decision(
     rt: Runtime,
     application_id: str,
@@ -418,6 +430,11 @@ def record_decision(
     blockers = _gate_blockers(rt, application_id, decision)
     if blockers:
         raise ControlError(f"The decision gate {DECISION_GATE} blocks: {'; '.join(blockers)}", spec_ids=("G-03",))
+    joint_exception_id = None
+    if decision != "deny":
+        from los.workflow.gates.g01_g04 import joint_offer_exception
+
+        _, joint_exception_id = joint_offer_exception(rt, application_id)
 
     # the amounts that this decision sets
     overrides = {**approved, **counter} if state == "approved" else counter if state == "counter_offered" else {}
@@ -527,6 +544,7 @@ def record_decision(
             "approved_request_ids": sorted(terms_by_request),
             "affected_request_ids": sorted(request_ids),
             "primary_applicant_ids": required_notice_recipients(rt, application_id),
+            **({"joint_intent_demo_override_id": joint_exception_id} if joint_exception_id is not None else {}),
         },
     )
     transition(rt, application_id, state, by=by, reason=f"credit decision {decision_id}: {decision}")

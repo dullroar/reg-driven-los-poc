@@ -291,6 +291,9 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
             (subject,),
         ).fetchall()
         for row in rows:
+            if row["rule_id"] == "G-03":
+                # Joint intent at closing is assessed from current facts below, not an offer exception.
+                continue
             outcome = determinations.effective_outcome(rt.conn, row["rule_id"], subject)
             if determinations.is_blocking(outcome):
                 blockers.append(
@@ -438,11 +441,17 @@ def _party_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     applicants = [
         r for r in rows if set(_roles(fact_value(rt, "application_party", r["id"], "role"))) & set(APPLICANT_ROLES)
     ]
-    if len(applicants) >= 2 and not _present(fact_value(rt, "application", application_id, "joint_intent_evidence")):
+    from los.rules.ar_joint_intent import assess_joint_intent
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+
+    context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+    assessment = assess_joint_intent(context, application_id)
+    if assessment.outcome not in {"not_joint", "joint_intent_proved"}:
         blockers.append(
             Blocker(
                 "G05_JOINT_INTENT_EVIDENCE_MISSING",
-                "The application has two or more applicants. The evidence of joint intent is not on file.",
+                "The application does not establish joint intent at application for each applicant.",
                 "G-05",
             )
         )

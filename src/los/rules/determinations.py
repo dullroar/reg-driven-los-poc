@@ -130,12 +130,21 @@ def request_override(
     """Record a request to override a determination. Return the override ID. Another user must approve it."""
     if not requested_by or not reason or not outcome:
         raise ControlError("an override needs an outcome, a reason and a requester", spec_ids=("F-3",))
-    found = conn.execute("SELECT rule_id FROM determination WHERE determination_id = ?", (determination_id,)).fetchone()
+    found = conn.execute(
+        "SELECT rule_id, outcome, superseded_at FROM determination WHERE determination_id = ?", (determination_id,)
+    ).fetchone()
     if found is None:
         raise FactError(f"unknown determination {determination_id}")
     rule_info = RULES.get(found[0])
     if rule_info is None or outcome not in rule_info.outcomes:
         raise FactError(f"Select a valid outcome of {found[0]}.", field="outcome", spec_ids=("F-3",))
+    if found[0] == "G-03" and (
+        found[1] != "late_joint_intent" or found[2] is not None or outcome != "late_demo_exception"
+    ):
+        raise ControlError(
+            "Only a current late joint-intent assessment can receive a demo exception request.",
+            spec_ids=("F-3", "G-03"),
+        )
     cursor = conn.execute(
         "INSERT INTO determination_override (determination_id, outcome, reason, requested_by, requested_at)"
         " VALUES (?,?,?,?,?)",
