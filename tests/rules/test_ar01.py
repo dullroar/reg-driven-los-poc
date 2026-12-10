@@ -51,6 +51,52 @@ def analysis(conclusion):
     return {"conclusion": conclusion, "reasons": "Reasons.", "analyst_user_id": "u-1"}
 
 
+def test_purpose_stale_analysis_stays_indeterminate_when_allocation_becomes_single_class():
+    record = {
+        **analysis("agricultural"),
+        "allocation_versions": {"PA1": {"amount": "1", "purpose_class": "1", "use_of_proceeds": None}},
+    }
+    result = primary_purpose(
+        context(("personal_family_household", "100"), analysis=record, versions={("PA1", "purpose_class"): 101}), "CR1"
+    )
+    assert result.outcome == INDETERMINATE
+    assert result.details["analysis_status"] == "stale"
+    assert "purpose_class" in str(result.details)
+
+
+def test_purpose_snapshot_detects_removed_allocation_even_when_versions_are_older():
+    record = {
+        **analysis("agricultural"),
+        "allocation_versions": {
+            "PA1": {"amount": "1", "purpose_class": "1", "use_of_proceeds": None},
+            "PA2": {"amount": "1", "purpose_class": "1", "use_of_proceeds": None},
+        },
+    }
+    result = primary_purpose(context(("agricultural", "100"), analysis=record), "CR1")
+    assert result.outcome == INDETERMINATE
+    assert result.details["analysis_status"] == "stale"
+
+
+def test_purpose_snapshot_detects_new_optional_use_even_when_version_id_is_older():
+    record = {
+        **analysis("agricultural"),
+        "allocation_versions": {"PA1": {"amount": "1", "purpose_class": "1", "use_of_proceeds": None}},
+    }
+    result = primary_purpose(context(("agricultural", "100"), analysis=record, uses=("machinery_equipment",)), "CR1")
+    assert result.outcome == INDETERMINATE
+    assert result.details["analysis_status"] == "stale"
+
+
+def test_purpose_snapshot_matching_exact_versions_is_current():
+    record = {
+        **analysis("agricultural"),
+        "allocation_versions": {"PA1": {"amount": "1", "purpose_class": "1", "use_of_proceeds": None}},
+    }
+    result = primary_purpose(context(("agricultural", "100"), analysis=record), "CR1")
+    assert result.outcome == AGRICULTURAL
+    assert result.details["analysis_status"] == "current"
+
+
 def test_a_single_class():
     result = primary_purpose(context(("agricultural", "100000")), "CR1")
     assert result.outcome == AGRICULTURAL
