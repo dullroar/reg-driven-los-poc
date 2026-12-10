@@ -174,6 +174,19 @@ These cases cover the eight findings and owner decisions D-2 to D-10 for the fir
 | DC-D09 | Older follow-ups | YBS includes an eligible consumer producer. Real report receipt and scoped reasons-request and delivery acts leave their own evidence. Controlled acceptance tests also exercise seed authority and locked source versions. |
 | DC-D10 | Shared closing costs and recurring duties | Allocated charges reconcile and spare the separate closing. Another physical building opens exactly one distinct duty that cannot use the first building's proof. |
 
+### Credit structure checkpoint cases
+
+The [cycle 5 summary](./results/cycle-5-summary.md) records the run and its limits.
+The five cases use the ordinary API and the original 47 cases are unchanged.
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| CB-02 | Scoped guarantee | Only the documented covered amount is attributed. Stale evidence requires review, disallowed spouse requirements are refused, and ending the guarantee preserves its history. |
+| CB-03 | Office and actual originator | Staff assignment does not substitute for transaction involvement. The fictional Q4 lock has the correct NMLSR identifier at position 95 in the annual draft and preserves it after later changes. |
+| CB-04 | Local activity classification | A sourced class is needed for the offer. The $425,000 booked loan changes the activity bucket and total by the same amount. A later live correction does not change the booking record or report. |
+| CB-05 | HVCRE reclassification | The $2 million project is booked at 150%. An insufficient finding is refused. The authorized later EV-20 records the evidence and the supported new class and current weight without changing the booking record. |
+| CB-06 | Nominal grade and scoped assessment | The catalog has grades 1–14. Grade 11 persists only with the required authority, and the nominal class does not establish the actual class or a facility loss tier. |
+
 ## Entry and exit criteria
 
 - Entry: `python3 scripts/dev.py check` passes on the branch under test.

@@ -251,6 +251,15 @@ These sentences show no citation.
 | Read the values of the monitoring information. | "Only a Compliance Specialist can read the values." | The institution keeps these values apart from the credit work. | Use the access log. Ask a Compliance Specialist for a summary. |
 | Change an application with a final status. | "This application has a final status. No act can change it." | A booked or denied application is a closed record. | Read the records as they are. |
 
+## Reconcile original booked principal by activity
+
+Open **Reports**, then **Original booked principal by activity**. The activity and principal are from
+the loan's saved booking record. **Unclassified** is included in the total. In this demonstration,
+$315,000 is classified as farm activity and $186,000 is unclassified, for $501,000 total. This is not
+today's outstanding balance or a Call Report.
+
+![The examiner's read-only classification report](images/examiner/21-classification.png)
+
 ## What you cannot do in this role
 
 | You cannot | The role that does it |

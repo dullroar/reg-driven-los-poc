@@ -214,5 +214,17 @@
       { "expect": "The change was approved." },
       { "shot": "parameter-approved", "caption": "An approved change" }
     ]
+  },
+  {
+    "title": "Review HVCRE history on a booked snapshot",
+    "actions": [
+      { "start_as": "Corin Cedar" },
+      { "open": { "application": "A-2027-0015" } },
+      { "click": "Booking" },
+      { "click": "Origination snapshot" },
+      { "expect": "HVCRE history" },
+      { "expect": "No reclassification recorded" },
+      { "shot": "hvcre-history", "caption": "The separate HVCRE history on the snapshot page" }
+    ]
   }
 ]

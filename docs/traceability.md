@@ -30,8 +30,8 @@
 | 024 | Loan product, term, amortization, maturity and payment frequency | done | data/reference/attributes.csv | - |
 | 025 | Interest rate, rate type, index, margin and adjustment terms | done | data/reference/attributes.csv | - |
 | 026 | Fees, points, charges, credits and third-party costs | done | data/reference/attributes.csv | - |
-| 027 | Guarantees, insurance and other credit enhancements | deferred: The proof of concept stores guarantor roles but has no guarantee or credit-enhancement logic; a real system needs guarantee terms, insurer data and valuation of the enhancement. | - | - |
-| 028 | Originating institution, branch, loan officer and approval authority | deferred: Built: approval authority (delegations, IC-1), and the loan officer and customer service representative of an application as facts. Not built: the originating institution and branch as facts of an application; a real system needs an organization model. | data/reference/attributes.d/c03-assignment.csv, src/los/services/intake.py | tests/api/test_assignment.py, tests/services/test_intake.py, tests/test_catalog.py |
+| 027 | Guarantees, insurance and other credit enhancements | done | data/reference/attributes.d/b01-spec-credit-structure.csv, data/reference/attributes.d/b02-guarantees.csv, src/los/services/guarantees.py | tests/api/test_b02_guarantee_lineage.py |
+| 028 | Originating institution, branch, loan officer and approval authority | done | data/reference/attributes.d/b01-spec-credit-structure.csv, data/reference/attributes.d/c03-assignment.csv, src/los/services/intake.py, src/los/services/organizations.py | tests/api/test_assignment.py, tests/api/test_b03_organization.py, tests/services/test_intake.py, tests/test_catalog.py |
 | 029 | Supporting documentation, source, effective date and verification status | done | src/los/facts.py | - |
 | 030 | Regulatory applicability, exemptions and documented rationale | done | src/los/rules/determinations.py, src/los/rules/engine.py | tests/rules/test_determinations.py |
 | 031 | Open-end versus closed-end credit | done | data/reference/attributes.csv | - |
@@ -44,8 +44,8 @@
 | 038 | Debt-to-income ratio, where applicable | deferred: The proof of concept does not compute a debt-to-income ratio; a real system needs a standard for monthly debt and income. | - | - |
 | 039 | Debt-service coverage and repayment capacity | done | data/reference/attributes.csv, data/reference/attributes.d/h05a-decision-services.csv, src/los/services/underwriting.py | tests/services/test_underwriting.py |
 | 040 | Borrower equity and capital contributions | done | src/los/rules/ar19_hvcre.py | - |
-| 041 | Industry, agricultural commodity and business activity classifications | deferred: No industry, commodity or business-activity classification is kept; a real system needs the institution code lists. | - | - |
-| 042 | Credit risk rating and supporting analysis | done | data/reference/attributes.csv, data/reference/attributes.d/d04-scorecard.csv, src/los/services/decision.py | tests/api/test_a15_receipt_narrative.py, tests/api/test_scorecard.py, tests/services/test_decision.py, tests/test_catalog.py, tests/web/test_decision.py |
+| 041 | Industry, agricultural commodity and business activity classifications | done | data/reference/attributes.d/b01-spec-credit-structure.csv, src/los/reports/classification.py | tests/demo/test_compliance_marks.py, tests/reports/test_b04_classification_report.py |
+| 042 | Credit risk rating and supporting analysis | done | data/reference/attributes.csv, data/reference/attributes.d/b01-spec-credit-structure.csv, data/reference/attributes.d/b06-risk-rating.csv, data/reference/attributes.d/d04-scorecard.csv, src/los/operations/risk_assessments.py, src/los/services/decision.py | tests/api/test_a15_receipt_narrative.py, tests/api/test_b06_rating_assessment.py, tests/api/test_scorecard.py, tests/services/test_b06_rating.py, tests/services/test_decision.py, tests/test_catalog.py, tests/web/test_decision.py |
 | 043 | Probability of default and loss severity inputs, where methodology requires them | done | data/reference/attributes.csv | - |
 | 044 | Total borrower and related-party credit exposure | done | data/reference/attributes.csv, data/reference/attributes.d/a09-rules-base.csv, src/los/rules/ar15_lending_limit.py | - |
 | 045 | Lending limit calculation and available capacity | done | src/los/rules/ar15_lending_limit.py | - |
@@ -114,7 +114,7 @@
 | 111 | Purchaser type | deferred: The HMDA purchaser type is not built; a real system needs the sale record and the field. | - | - |
 | 112 | Credit scoring model | done | data/reference/attributes.csv | - |
 | 113 | Automated underwriting system and result | deferred: The automated underwriting system and its result are not recorded; a real system needs the field and the HMDA edit. | - | - |
-| 114 | Mortgage loan originator NMLSR identifier | deferred: The mortgage loan originator NMLSR identifier is not recorded; a real system needs the originator register. | - | - |
+| 114 | Mortgage loan originator NMLSR identifier | done | data/reference/attributes.d/b01-spec-credit-structure.csv, src/los/operations/originators.py | tests/api/test_b03_originator_recording.py |
 | 115 | Direct versus indirect application channel | done | data/reference/attributes.csv | - |
 | 116 | Initially payable to reporting institution indicator | deferred: The HMDA initially-payable indicator is not built; a real system needs the field and its edit. | - | - |
 | 117 | Reverse mortgage indicator | deferred: The reverse mortgage indicator is not built; a real system needs the product flag and the HMDA field. | - | - |
@@ -149,7 +149,7 @@
 | 147 | Contractual retention of required contributed capital | done | data/reference/attributes.d/a09-rules-base.csv | - |
 | 148 | HVCRE classification and exclusion rationale, including the under-$500,000 and pre-2025 ex | done | src/los/rules/ar19_hvcre.py | - |
 | 149 | Regulatory risk weight | done | src/los/rules/ar19_hvcre.py | - |
-| 150 | HVCRE reclassification criteria and evidence | deferred: HVCRE reclassification after a later event is not built (AR-19 states this); a real system needs the substantial-completion and cash-flow evidence and a re-run of the rule. | - | - |
+| 150 | HVCRE reclassification criteria and evidence | done | data/reference/attributes.d/b01-spec-credit-structure.csv, data/reference/attributes.d/b05-hvcre-reclassification.csv, src/los/services/hvcre_reclassification.py | tests/services/test_b07_hvcre_effective.py |
 | 151 | Building or mobile-home collateral indicator | done | data/reference/attributes.csv, src/los/rules/ar16_flood.py | - |
 | 152 | Standard Flood Hazard Determination Form | done | data/reference/attributes.csv | - |
 | 153 | FEMA map/panel identifier and effective date | done | data/reference/attributes.csv | - |
@@ -227,7 +227,7 @@
 | 225 | Accounts and exposures reporting data | deferred: The accounts and exposures reporting data are not built; a real system needs the full Call Report extract. | - | - |
 | F-1 | Every collected value is stored as a fact with: value, as_of_date, source (applicant-state | done | src/los/facts.py | tests/api/test_facts.py, tests/api/test_purpose_analysis.py, tests/test_facts.py |
 | F-2 | Facts are never overwritten. A change creates a new version with superseded_at, changed_by | done | src/los/facts.py | tests/db/test_schema.py, tests/db/test_views.py, tests/test_facts.py |
-| F-3 | No regulatory classification is keyed in directly. Each is produced by a rule (Section 5)  | done | src/los/facts.py, src/los/rules/determinations.py, src/los/workflow/tasks.py | tests/api/test_application_number.py, tests/api/test_determinations.py, tests/api/test_override_transition_race.py, tests/rules/test_determinations.py, tests/test_facts.py, tests/workflow/test_tasks.py |
+| F-3 | No regulatory classification is keyed in directly. Each is produced by a rule (Section 5)  | done | src/los/facts.py, src/los/rules/determinations.py, src/los/workflow/tasks.py | tests/api/test_application_number.py, tests/api/test_determinations.py, tests/api/test_override_transition_race.py, tests/rules/test_determinations.py, tests/services/test_b07_hvcre_effective.py, tests/test_facts.py, tests/workflow/test_tasks.py |
 | F-4 | When a fact changes, every determination that used it is re-evaluated, and any change in o | done | src/los/rules/engine.py | tests/api/test_notices_fees.py, tests/api/test_purpose_analysis.py, tests/deadlines/test_rows_once.py, tests/rules/test_engine.py |
 | MI-1 | Whether to request is decided by AR-07 and AR-08, never by staff discretion. | done | src/los/monitoring.py, src/los/services/disclosures.py | tests/services/test_disclosures.py, tests/test_monitoring.py, tests/web/test_decision.py |
 | MI-2 | No underwriting, pricing or decision rule, screen or report may read this store. Read acce | done | src/los/monitoring.py, src/los/rules/sources.py | tests/api/test_compliance_file.py, tests/api/test_monitoring.py, tests/api/test_operation_roles.py, tests/db/test_views.py, tests/reports/test_compliance_file.py, tests/reports/test_hmda_lar.py, tests/reports/test_hmda_lineage_locked.py, tests/reports/test_reports.py, tests/rules/test_sources.py, tests/test_monitoring.py, tests/web/test_compliance_file.py |
@@ -372,3 +372,9 @@
 | AT-38 | Each of DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31 and DL-32 has a matching duty | done | - | tests/api/test_a12_hmda_completion.py, tests/api/test_a12_review_completion.py, tests/api/test_a12_trid_completion.py, tests/api/test_a12_valuation_completion.py, tests/api/test_a16_at38.py |
 | AT-39 | Key-factor denial reason, analyst narrative and received credit report | done | - | tests/api/test_at_39.py |
 | AT-40 | Securing dwelling on real property with unknown primary agricultural use; FCA agricultural | done | - | tests/acceptance/test_a16_focused_evidence.py |
+| AT-41 | Qualifying individual and a required spouse guarantee. Separate examples with an applicant | done | - | tests/api/test_b02_guarantee_signatures.py |
+| AT-42 | A guarantees $500,000 of B's $2,000,000 exposure. Separate cases have documented same-term | done | - | tests/api/test_b02_guarantee_lineage.py |
+| AT-43 | A previously classified $2 million commercial HVCRE facility, with completion and property | done | - | tests/services/test_b05_hvcre_reclassification.py |
+| AT-44 | The same request has an assigned officer and two actual originators. Evidence establishes  | done | - | tests/api/test_b03_organization.py, tests/api/test_b03_originator_recording.py |
+| AT-45 | Booked principal of $100,000 and $200,000 in separate documented classes and $50,000 with  | done | - | tests/reports/test_b04_classification_report.py, tests/workflow/test_b04_classification_offer.py |
+| AT-46 | A scoped borrower and facility assessment, authority through grade 11, independent UCS evi | done | - | tests/api/test_b06_rating_assessment.py, tests/services/test_b06_rating.py |

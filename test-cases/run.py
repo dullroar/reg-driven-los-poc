@@ -26,6 +26,9 @@ sys.path.insert(0, str(HERE))
 import cycle4_clock_register  # noqa: E402, F401
 import cycle4_duties  # noqa: E402, F401
 import cycle4_regulatory  # noqa: E402, F401
+import cycle5_credit  # noqa: E402, F401
+import cycle5_hvcre  # noqa: E402, F401
+import cycle5_rating  # noqa: E402, F401
 from cases import CASES  # noqa: E402
 from harness import Api, Case, CaseResult  # noqa: E402
 

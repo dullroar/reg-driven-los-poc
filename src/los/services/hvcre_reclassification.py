@@ -81,7 +81,11 @@ def _reclassify(
     ):
         raise FactError("Select the financed collateral on the booked request.")
     prior = determinations.current(rt.conn, "AR-19", request_id)
-    if prior is None or prior.outcome != "hvcre":
+    if (
+        prior is None
+        or prior.outcome != "hvcre"
+        or determinations.effective_outcome(rt.conn, "AR-19", request_id) != "hvcre"
+    ):
         raise FactError("An existing HVCRE determination is required.")
     try:
         if (
@@ -223,6 +227,7 @@ def reclassifications(rt, request_id):
 
     source = DatabaseSource(rt.conn, rt.catalog, rt.params)
     current = determinations.current(rt.conn, "AR-19", request_id)
+    effective = determinations.effective_outcome(rt.conn, "AR-19", request_id)
     records = rt.conn.execute(
         "SELECT id FROM hvcre_reclassification WHERE credit_request_id=? ORDER BY created_at,id", (request_id,)
     ).fetchall()
@@ -243,6 +248,7 @@ def reclassifications(rt, request_id):
         applied = bool(
             current
             and current.outcome == "not_hvcre"
+            and effective == "not_hvcre"
             and current.details.get("exclusion") == "reclassified"
             and f"hvcre_reclassification:{rid}:prior_determination_id" in current.facts_read
         )
