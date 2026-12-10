@@ -442,6 +442,7 @@ def sync(rt: Runtime, application_id: str) -> None:
     now = rt.clock.now().isoformat()
     file_lifecycle = lifecycle(rt, application_id)
     with transaction(rt.conn):
+        _retire_replaced_triggers(rt, application_id)
         for rule in rules:
             if rule.spec_id in SCORE_RULES.values():
                 continue
@@ -467,6 +468,21 @@ def sync(rt: Runtime, application_id: str) -> None:
 
 def _subject_of(application_id: str, trigger: Event) -> str:
     return str(trigger.payload.get("subject_id") or application_id)
+
+
+def _retire_replaced_triggers(rt: Runtime, application_id: str | None = None) -> None:
+    """Keep old rows for audit, but stop presenting a send or a decision as the current clock."""
+    sql = (
+        "UPDATE deadline SET status = 'not_applicable', note = note || ' Earlier trigger replaced.'"
+        " WHERE status <> 'not_applicable' AND deadline_rule_id IN ('DL-23', 'DL-31')"
+        " AND EXISTS (SELECT 1 FROM event WHERE event_id = deadline.trigger_event_id AND ("
+        " (deadline.deadline_rule_id = 'DL-23' AND event_type = 'evaluator_list_provided') OR"
+        " (deadline.deadline_rule_id = 'DL-31' AND event_type = 'EV-10')))"
+    )
+    if application_id is not None:
+        rt.conn.execute(sql + " AND application_id = ?", (application_id,))
+    else:
+        rt.conn.execute(sql)
 
 
 def event_order(event: Event) -> tuple[datetime, int]:
@@ -852,6 +868,7 @@ def mark_missed(rt: Runtime, today: date) -> int:
     waiting = {r.spec_id for r in _rules(rt) if r.method == NOT_BEFORE}
     count = 0
     with transaction(rt.conn):
+        _retire_replaced_triggers(rt)
         for row in rt.conn.execute(
             "SELECT deadline_id, deadline_rule_id FROM deadline WHERE status = 'open' AND due_at IS NOT NULL"
             " AND due_at < ?",

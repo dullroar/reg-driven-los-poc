@@ -374,6 +374,23 @@ def test_dl23_applicant_engages_evaluator(app_rt):
     assert rows(app_rt, "DL-23")[0].status == "open"
 
 
+@pytest.mark.spec("DL-23", "DL-31")
+def test_completion_replaces_legacy_trigger_rows_without_changing_their_evidence(app_rt):
+    sent = record(app_rt, "evaluator_list_provided", at(2027, 3, 1))
+    approval = record(app_rt, "EV-10", at(2027, 3, 1), decision="approve")
+    for rule_id, trigger in [("DL-23", sent), ("DL-31", approval)]:
+        app_rt.conn.execute(
+            "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
+            " note, created_at) VALUES (?, ?, ?, ?, '2027-03-31', 'open', 'Earlier note.', ?)",
+            (APP, rule_id, trigger.event_id, APP, app_rt.clock.now().isoformat()),
+        )
+    mark_missed(app_rt, date(2027, 4, 1))
+    for rule_id, trigger in [("DL-23", sent), ("DL-31", approval)]:
+        (historical,) = rows(app_rt, rule_id)
+        assert (historical.trigger_event_id, historical.due_at) == (trigger.event_id, date(2027, 3, 31))
+        assert historical.status == "not_applicable" and historical.note == "Earlier note. Earlier trigger replaced."
+
+
 @pytest.mark.spec("DL-31")
 def test_dl31_register_row_after_the_quarter(app_rt):
     record(app_rt, "EV-10", at(2027, 1, 10), decision="approve")
