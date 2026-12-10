@@ -18,6 +18,7 @@ from los.workflow.closing import authorize_disbursement, consummate, record_exec
 from los.workflow.decision import record_decision
 from los.workflow.events import record_event
 from los.workflow.gates import check
+from tests.organization_support import assign_office
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
 
@@ -72,6 +73,7 @@ def prepare_for_decision(rt, application_id: str) -> None:
         collected_by="u-uw1",
         change_reason="ready for the decision",
     )
+    assign_office(rt, application_id)
     result = check(rt, "G-03", application_id)
     assert result.passed, [blocker.code for blocker in result.blockers]
 
