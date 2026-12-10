@@ -276,8 +276,12 @@ def test_an_open_task_names_the_fact_that_is_missing_now(app_rt):
     _set(app_rt, "party", "P1", "date_of_birth", date(1980, 1, 1))
     run_rules(app_rt, APP)
 
-    found = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
-    assert all(f"{label} of Pat Example" not in t.title for t in found)
+    (found,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
+    assert found.task_id == first.task_id
+    assert f"{label} of Pat Example" not in found.title
+    assert found.fact_paths == ("party:P1:year_began_farming",)
+    began_label = app_rt.catalog.attribute("party", "year_began_farming").label
+    assert f"{began_label} of Pat Example" in found.title
 
 
 def _flood_link(rt, link_id, request_id):
