@@ -78,7 +78,8 @@ def record_decision(call: Call) -> dict:
     itself say the report was used. Omitted evidence requires review. `decision_basis` is `scored` or `judgmental`
     (the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of
     `underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes
-    the reasons of the score. `credit_narrative` replaces the narrative on file for this decision.
+    the reasons of the score. `credit_narrative` replaces the draft for this decision and records the decider as
+    its author. If the decision inherits the draft, it keeps the draft author's identity.
     404 for an unknown application.
     403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a
     duty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`

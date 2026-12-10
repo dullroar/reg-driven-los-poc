@@ -39,7 +39,9 @@ def _factors(stored: Any, codes: dict[str, str]) -> list[dict[str, str | None]]:
 )
 def pull(call: Call) -> dict:
     """Result: `{"ok": true, "credit_report_id", "credit_score_id", "score"}`. The bureau is fictional and no call
-    leaves the computer. 404 for an unknown party or application. 422 `invalid_fact` (nothing written) for a party
+    leaves the computer. A successful pull records `credit_report_received` for the originating application, with
+    the party and report IDs, source, and receipt time. 404 for an unknown party or application.
+    422 `invalid_fact` (nothing written) for a party
     that is not on the application, is not a person or has no tax ID, and for an unknown purpose."""
     party_id = _exists(call, "party", call.path["party_id"])
     application_id = _exists(call, "application", call.body["application_id"])

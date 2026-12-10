@@ -95,7 +95,7 @@ One request for credit, from first contact to a final state.
 | `assigned_officer_user_id` | Loan Officer | Id | - | Election | 028 | The user who is the Loan Officer of the application. The assignment act sets it. |
 | `channel` | Channel | Code | `application.channel` | Legal requirement | 109, 115 | How the application came in. |
 | `completed_at` | Completed at | Timestamp | - | Legal requirement | 059 | When the institution received all the information that it regularly obtains and considers. |
-| `credit_narrative` | Credit narrative before the decision | Text | - | Derived | 042 | The text of the analyst before the decision. Only the credit narrative operation writes it. The decision keeps a copy. |
+| `credit_narrative` | Credit narrative before the decision | Text | - | Election | 042 | The text of the analyst before the decision. Only the credit narrative operation writes it. The decision keeps a copy. |
 | `joint_intent_evidence` | Joint intent evidence | Record | - | Legal requirement | 055 | Use a JSON object with method, date, applicant_party_ids and reference. Include every joint applicant ID and the date of the original joint intent at application, even if recorded later. Signatures on a note or financial statement do not establish joint intent. |
 | `notice_recipient_party_id` | Notice recipient | Id | - | Legal requirement | 061 | The applicant that receives the notices. It must be a primary applicant where one is apparent. |
 | `received_at` | Received at | Timestamp | - | Legal requirement | 021 | When the institution first received a request for credit under its own procedures. |

@@ -26,4 +26,4 @@ None to the specification. The check is a task for a person.
 
 ## Resolution
 
-Deferred. The compliance officer (or counsel) must compare the template `N-07.txt.j2` with the model clause of 12 CFR Part 614 Subpart S Appendix A. This project cannot do it: no text of the clause was read. Section 8 now says that the template follows the clause in substance only and that a person must compare it.
+Deferred for a compliance officer or counsel to compare the finished notice with the model clause. The automated comparison on 2026-12-10 used [12 CFR 614.4935(a) and (b) and Subpart S Appendix A](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-614/subpart-S). The demo template now says when and for how long the premiums and fees are collected, and who is paid from the escrow account. This applies both when escrow is required and when the lender may require it later. The text does not promise a separate account dedicated to flood insurance. Template version 3 applies to new notices and does not change previously sent texts or the N-06 delivery pairing. The source comparison and automated tests do not complete the deferred human review.

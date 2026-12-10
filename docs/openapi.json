@@ -2395,7 +2395,7 @@
         "x-los-roles": []
       },
       "post": {
-        "description": "Record the credit decision.\n\nRoles: Credit Analyst, Approver.\n\nResult: `{\"application_id\", \"status\", \"decision_id\"}`. `decision` is `approve`, `approve_reduced`,\n`counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard\nresults and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the\ncredit reports that the decision used (`credit_reports.list`). `credit_score_ids_by_report` maps each report\nto the complete list of its scores used; an empty list says no score was used. A declaration does not by\nitself say the report was used. Omitted evidence requires review. `decision_basis` is `scored` or `judgmental`\n(the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of\n`underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes\nthe reasons of the score. `credit_narrative` replaces the narrative on file for this decision.\n404 for an unknown application.\n403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a\nduty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`\nwhen the state does not allow the decision. 422 `invalid_fact` for a bad value, a credit report that is not\na report of a party of the application, or a `scored` decision that the scorecard does not support.",
+        "description": "Record the credit decision.\n\nRoles: Credit Analyst, Approver.\n\nResult: `{\"application_id\", \"status\", \"decision_id\"}`. `decision` is `approve`, `approve_reduced`,\n`counteroffer` or `deny`. `reasons` is a ranked list of codes of `DenialReason`, never free text. The standard\nresults and the exceptions on file are used (`underwriting.record_standards`). `credit_report_ids` are the\ncredit reports that the decision used (`credit_reports.list`). `credit_score_ids_by_report` maps each report\nto the complete list of its scores used; an empty list says no score was used. A declaration does not by\nitself say the report was used. Omitted evidence requires review. `decision_basis` is `scored` or `judgmental`\n(the default). A `scored` decision is `approve` or `deny`, equal to the recommendation of\n`underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes\nthe reasons of the score. `credit_narrative` replaces the draft for this decision and records the decider as\nits author. If the decision inherits the draft, it keeps the draft author's identity.\n404 for an unknown application.\n403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a\nduty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`\nwhen the state does not allow the decision. 422 `invalid_fact` for a bad value, a credit report that is not\na report of a party of the application, or a `scored` decision that the scorecard does not support.",
         "operationId": "decisions.record",
         "parameters": [
           {
@@ -7656,7 +7656,7 @@
     },
     "/api/v1/applications/{application_id}/underwriting/narrative": {
       "post": {
-        "description": "Write or change the credit narrative before the decision.\n\nRoles: Credit Analyst.\n\nResult: `{\"ok\": true, \"application_id\"}`. The decision keeps a copy of the text (requirement 042). 404 for an\nunknown application. 409 `workflow` after the decision. 422 `invalid_fact` for an empty text.",
+        "description": "Write or change the credit narrative before the decision.\n\nRoles: Credit Analyst.\n\nResult: `{\"ok\": true, \"application_id\"}`. In the fact history the source is `staff_observed` and the\nauthenticated writer is `collected_by`. A decision inherits the author when it copies that text (requirement\n042). 404 for an unknown application. 409 `workflow` after the decision. 422 `invalid_fact` for an empty text.",
         "operationId": "underwriting.record_narrative",
         "parameters": [
           {
@@ -11169,7 +11169,7 @@
         "x-los-roles": []
       },
       "post": {
-        "description": "Record facts of one entity row with their source.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Compliance Specialist.\n\nResult: `{\"ok\": true, \"facts\": {attribute: <fact as in facts.get>}}` for the values that were sent.\n\n`values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID.\n422 `invalid_fact` (nothing written) for a\nvalue that does not decode, an unknown attribute, a derived attribute (class D) or a changed value with no\n`change_reason`. 404 for an unknown or restricted entity.",
+        "description": "Record facts of one entity row with their source.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Compliance Specialist.\n\nResult: `{\"ok\": true, \"facts\": {attribute: <fact as in facts.get>}}` for the values that were sent.\n\n`values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID.\nUse `underwriting.record_narrative` for the application credit narrative. 422 `invalid_fact` (nothing written)\nfor a value that does not decode, an unknown attribute, a derived attribute (class D), a write to the\ncredit narrative, or a changed value with no `change_reason`. 404 for an unknown or restricted entity.",
         "operationId": "facts.record",
         "parameters": [
           {
@@ -13130,7 +13130,7 @@
     },
     "/api/v1/parties/{party_id}/credit-reports/pull": {
       "post": {
-        "description": "Get a credit report from the simulated credit bureau.\n\nRoles: Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"credit_report_id\", \"credit_score_id\", \"score\"}`. The bureau is fictional and no call\nleaves the computer. 404 for an unknown party or application. 422 `invalid_fact` (nothing written) for a party\nthat is not on the application, is not a person or has no tax ID, and for an unknown purpose.",
+        "description": "Get a credit report from the simulated credit bureau.\n\nRoles: Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"credit_report_id\", \"credit_score_id\", \"score\"}`. The bureau is fictional and no call\nleaves the computer. A successful pull records `credit_report_received` for the originating application, with\nthe party and report IDs, source, and receipt time. 404 for an unknown party or application.\n422 `invalid_fact` (nothing written) for a party\nthat is not on the application, is not a person or has no tax ID, and for an unknown purpose.",
         "operationId": "credit_reports.pull",
         "parameters": [
           {
