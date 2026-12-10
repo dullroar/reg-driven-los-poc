@@ -1,6 +1,6 @@
 ---
 id: b06-risk-rating
-status: pending
+status: done
 depends_on: [b05-hvcre-reclassification]
 touches:
   - src/los
@@ -20,9 +20,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/api tests/services tests/controls -k 'rating' && python3 scripts/trace.py require 042 && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T17:43:08Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Use one risk-rating scale of 14 grades
