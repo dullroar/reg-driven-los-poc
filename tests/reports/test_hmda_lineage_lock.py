@@ -58,4 +58,16 @@ def test_hmda_lineage_missing_blocks_new_lock_until_rebuilt(hrt):  # noqa: F811
     assert register_lock_gate(hrt, "", quarter="2027Q1").passed
 
 
+def test_hmda_legacy_lineage_does_not_ask_to_rebuild_a_locked_quarter(hrt):  # noqa: F811
+    from los.reports import hmda
+    from los.workflow.gates.g08 import register_lock_gate
+
+    hmda.build_quarter(hrt, "2027Q1", by="u-compliance", user_roles=["compliance"])
+    hrt.conn.execute("DELETE FROM hmda_register_lineage WHERE quarter = '2027Q1'")
+    hrt.conn.execute(
+        "INSERT INTO hmda_quarter_lock VALUES ('2027Q1', ?, 'u-compliance')", (hrt.clock.now().isoformat(),)
+    )
+    assert [b.code for b in register_lock_gate(hrt, "", quarter="2027Q1").blockers] == ["G08_ALREADY_LOCKED"]
+
+
 from tests.reports.test_reports import hrt  # noqa: E402, F401

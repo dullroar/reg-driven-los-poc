@@ -7,10 +7,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from los.reports.hmda_register_evidence import Evidence
 from los.workflow.events import events_of
 
 
-def _scoped_decision(rt: Any, application_id: str, credit_request_id: str) -> str | None:
+def _scoped_decision(
+    rt: Any, application_id: str, credit_request_id: str, evidence: Evidence | None, targets: tuple[str, ...]
+) -> str | None:
     """Select only a unique decision whose immutable event names this credit request."""
     found = set()
     for event in events_of(rt, application_id, "EV-10"):
@@ -22,17 +25,31 @@ def _scoped_decision(rt: Any, application_id: str, credit_request_id: str) -> st
             "SELECT 1 FROM credit_decision WHERE id = ? AND application_id = ?", (decision_id, application_id)
         ).fetchone():
             found.add(decision_id)
+            if evidence is not None:
+                for target in targets:
+                    evidence.add(target, "record", event.event_id, name="event")
+                    evidence.add(target, "record", decision_id, name="credit_decision")
     return next(iter(found)) if len(found) == 1 else None
 
 
-def applicant_slots(rt: Any, application_id: str, fact_value: Any) -> dict[str, Any]:
+def applicant_slots(
+    rt: Any, application_id: str, fact_value: Any, *, evidence: Evidence | None = None
+) -> dict[str, Any]:
     primary: set[str] = set()
     secondary: set[str] = set()
     unknown = False
+
+    def read(entity: str, entity_id: str, attribute: str) -> Any:
+        if evidence is None:
+            return fact_value(rt, entity, entity_id, attribute)
+        return evidence.fact(rt, entity, entity_id, attribute, "applicant_slots")
+
     for link in rt.conn.execute(
         "SELECT id, party_id FROM application_party WHERE application_id = ?", (application_id,)
     ):
-        role = fact_value(rt, "application_party", link["id"], "role")
+        role = read("application_party", link["id"], "role")
+        if evidence is not None:
+            evidence.add("applicant_slots", "record", link["id"], name="application_party")
         roles = {role} if isinstance(role, str) else set(role or [])
         if not roles or "Unknown" in roles:
             unknown = True
@@ -49,9 +66,9 @@ def applicant_slots(rt: Any, application_id: str, fact_value: Any) -> dict[str, 
         "applicant_id": applicant,
         "co_applicant_id": co,
         "co_applicant_state": state,
-        "applicant_kind": fact_value(rt, "party", applicant, "party_kind") if applicant else None,
-        "co_applicant_kind": fact_value(rt, "party", co, "party_kind") if co else None,
-        "application_channel": fact_value(rt, "application", application_id, "channel"),
+        "applicant_kind": read("party", applicant, "party_kind") if applicant else None,
+        "co_applicant_kind": read("party", co, "party_kind") if co else None,
+        "application_channel": read("application", application_id, "channel"),
         "reason": ""
         if applicant and state != "unknown"
         else "Applicant or first co-applicant order is not established.",
@@ -59,15 +76,41 @@ def applicant_slots(rt: Any, application_id: str, fact_value: Any) -> dict[str, 
 
 
 def fig_values(
-    rt: Any, application_id: str, slots: dict[str, Any], action: str, fact_value: Any, *, credit_request_id: str
+    rt: Any,
+    application_id: str,
+    slots: dict[str, Any],
+    action: str,
+    fact_value: Any,
+    *,
+    credit_request_id: str,
+    evidence: Evidence | None = None,
 ) -> dict[str, list[str]]:
     """Return position -> [text, reason]; blank reason and text means an eligible blank."""
     cells: dict[str, list[str]] = {}
 
     def put(number: int, value: str = "", reason: str = "") -> None:
         cells[str(number)] = [value, reason]
+        if evidence is not None:
+            target = f"fig:{number}"
+            evidence.include(target, "action_taken")
+            if 62 <= number <= 67 and action not in {"4", "5", "6"}:
+                evidence.include(target, "applicant_slots")
+            evidence.add(target, "missing" if reason else "basis", reason or "FIG score/model or denial mapping")
 
-    decision_id = _scoped_decision(rt, application_id, credit_request_id) if action not in {"4", "5", "6"} else None
+    def read(entity: str, identifier: str, attribute: str, *targets: str) -> Any:
+        if evidence is None:
+            return fact_value(rt, entity, identifier, attribute)
+        return evidence.fact(rt, entity, identifier, attribute, *targets)
+
+    score_targets = tuple(f"fig:{n}" for n in (62, 64, 65))
+    if slots["co_applicant_state"] != "none":
+        score_targets += tuple(f"fig:{n}" for n in (63, 66, 67))
+    denial_targets = tuple(f"fig:{n}" for n in range(68, 73)) if action in {"3", "7"} else ()
+    decision_id = (
+        _scoped_decision(rt, application_id, credit_request_id, evidence, score_targets + denial_targets)
+        if action not in {"4", "5", "6"}
+        else None
+    )
     if action in {"4", "5", "6"}:
         for number in (62, 63):
             put(number, "8888")
@@ -76,13 +119,14 @@ def fig_values(
         for number in (65, 67):
             put(number)
     else:
-        uses = fact_value(rt, "credit_decision", decision_id, "credit_reports_used") if decision_id else None
+        uses = read("credit_decision", decision_id, "credit_reports_used", *score_targets) if decision_id else None
         for person, score_field, model_field in ((slots["applicant_id"], 62, 64), (slots["co_applicant_id"], 63, 66)):
             if score_field == 63 and slots["co_applicant_state"] == "none":
                 put(score_field, "9999")
                 put(model_field, "10")
                 put(model_field + 1)
                 continue
+            targets = tuple(f"fig:{n}" for n in (score_field, model_field, model_field + 1))
             matches: set[str] = set()
             if person and isinstance(uses, list):
                 for use in uses:
@@ -91,20 +135,27 @@ def fig_values(
                     report_id = use.get("credit_report_id")
                     report = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report_id,)).fetchone()
                     if report and report["party_id"] == person:
+                        if evidence is not None:
+                            for target in targets:
+                                evidence.add(target, "record", report_id, name="credit_report")
                         for score_id in use.get("credit_score_ids", []):
                             if rt.conn.execute(
                                 "SELECT 1 FROM credit_score WHERE id = ? AND credit_report_id = ?",
                                 (score_id, report_id),
                             ).fetchone():
                                 matches.add(score_id)
+                                if evidence is not None:
+                                    for target in targets:
+                                        evidence.add(target, "record", score_id, name="credit_score")
             if len(matches) != 1:
                 for number in (score_field, model_field, model_field + 1):
                     put(number, reason="A unique score used for this applicant is not established.")
                 continue
             score_id = next(iter(matches))
-            score = fact_value(rt, "credit_score", score_id, "score")
-            model = fact_value(rt, "credit_score", score_id, "model_name")
-            version = fact_value(rt, "credit_score", score_id, "model_version")
+            score = read("credit_score", score_id, "score", f"fig:{score_field}")
+            model_targets = (f"fig:{model_field}", f"fig:{model_field + 1}")
+            model = read("credit_score", score_id, "model_name", *model_targets)
+            version = read("credit_score", score_id, "model_version", *model_targets)
             valid_score = (
                 isinstance(score, int) and not isinstance(score, bool) and score not in {1111, 7777, 8888, 9999}
             )
@@ -140,7 +191,7 @@ def fig_values(
         for number in range(69, 73):
             put(number)
     elif action in {"3", "7"}:
-        reasons = fact_value(rt, "credit_decision", decision_id, "adverse_reasons") if decision_id else None
+        reasons = read("credit_decision", decision_id, "adverse_reasons", *denial_targets) if decision_id else None
         mapping = {
             "credit_history": "3",
             "collateral_value": "4",

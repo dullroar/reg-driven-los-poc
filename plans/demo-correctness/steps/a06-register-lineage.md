@@ -49,6 +49,10 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- The test ran first and reproduced drift. After the quarter locked, the old lineage query returned the later census tract instead of the tract stored in the row.
+- Capture evidence at build time, in the transaction that stores the row. The lock checks the capture. It does not re-read current data to fill lineage. Previously locked rows without a capture stay unchanged and report lineage as unavailable.
+- The stored version IDs do not grant access to monitoring records. A read of a locked monitoring value requires the same role and access log as any other monitoring read.
+
 ## Resume notes
 
 (none)

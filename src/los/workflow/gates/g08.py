@@ -78,9 +78,9 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
         hmda.quarter_bounds(quarter)
     except FactError as error:
         return result_of([Blocker("G08_QUARTER_INVALID", error.message, "G-08")])
-    blockers: list[Blocker] = []
     if hmda.is_locked(rt, quarter):
-        blockers.append(Blocker("G08_ALREADY_LOCKED", f"The quarter {quarter} is locked already.", "G-08"))
+        return result_of([Blocker("G08_ALREADY_LOCKED", f"The quarter {quarter} is locked already.", "G-08")])
+    blockers: list[Blocker] = []
     reportable = set()
     uncertain = set()
     for item in hmda.classify_final_actions(rt, quarter):
@@ -176,11 +176,11 @@ def lock_quarter(rt: Runtime, quarter: str, *, by: str) -> None:
     """Lock the register of a quarter. Refuse with `ControlError` and the blockers when G-08 fails."""
     if not by:
         raise ControlError("Say who locks the quarter (by).", spec_ids=("G-08",))
-    result = register_lock_gate(rt, "", quarter=quarter)
-    if not result.passed:
-        details = "; ".join(f"{b.code}: {b.text}" for b in result.blockers)
-        raise ControlError(f"The gate G-08 blocks the lock of {quarter}: {details}", spec_ids=("G-08",))
     with transaction(rt.conn):
+        result = register_lock_gate(rt, "", quarter=quarter)
+        if not result.passed:
+            details = "; ".join(f"{b.code}: {b.text}" for b in result.blockers)
+            raise ControlError(f"The gate G-08 blocks the lock of {quarter}: {details}", spec_ids=("G-08",))
         rt.conn.execute(
             "INSERT INTO hmda_quarter_lock (quarter, locked_at, locked_by) VALUES (?,?,?)",
             (quarter, rt.clock.now().isoformat(), by),

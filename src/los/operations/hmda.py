@@ -152,7 +152,8 @@ def hmda_lock(call: Call) -> dict:
     `G08_ACTION_STATE_CONFLICT` names an application whose recorded final action disagrees with its workflow status.
     `G08_ACTION_UNVERIFIED` names unresolved final action evidence. `AR-08_MISSING` names the application and credit
     request and directs the caller to run determinations. A consistent reportable action still needs a valid current
-    register row or a documented exclusion. An invalid quarter or a quarter that is locked already is refused.
+    register row or a documented exclusion. `G08_LINEAGE_MISSING` directs the caller to rebuild an open register row
+    without captured evidence. An invalid quarter or a quarter that is locked already is refused.
     """
     quarter = call.path["quarter"]
     if not quarter:
