@@ -24,6 +24,7 @@ from los.rules.engine import install_listener, run_rules
 from los.runtime import Runtime
 from los.services.daily import run_daily
 from los.services.facts import create_row, record_facts
+from los.services.purpose_analysis import record_analysis
 from los.workflow.events import TRID_ELEMENTS, Event, events_of, first_event, record_trid_element
 from los.workflow.tasks import tasks_of
 
@@ -112,15 +113,7 @@ def test_change_runs_ar03_trid_hpml_and_eir_again_and_raises_tasks(seeded_rt: Ru
 
 
 def _record_analysis(rt: Runtime, conclusion: str, reasons: str) -> None:
-    record_facts(
-        rt,
-        "credit_request",
-        CREDIT_REQUEST,
-        {"primary_purpose_analysis": {"conclusion": conclusion, "reasons": reasons, "analyst_user_id": OFFICER}},
-        by=OFFICER,
-        source="staff_observed",
-        change_reason="The loan officer records the primary purpose analysis.",
-    )
+    record_analysis(rt, CREDIT_REQUEST, by=OFFICER, conclusion=conclusion, reasons=reasons)
 
 
 def _set_amount(rt: Runtime, allocation_id: str, amount: str) -> None:
@@ -139,18 +132,20 @@ def _outcomes(rt: Runtime) -> tuple[str | None, str | None]:
     return tuple(determinations.effective_outcome(rt.conn, rule_id, CREDIT_REQUEST) for rule_id in ("AR-01", "AR-03"))
 
 
-def test_an_analysis_on_file_does_not_hide_a_single_consumer_purpose(seeded_rt: Runtime) -> None:
+def test_a_stale_purpose_analysis_requires_review_even_for_a_single_consumer_purpose(seeded_rt: Runtime) -> None:
     _given(seeded_rt)
     _record_analysis(seeded_rt, "agricultural", "The proceeds buy a farm.")
 
     _make_consumer_primary(seeded_rt, CHANGE_AFTER_DUE)
 
+    assert _outcomes(seeded_rt) == ("indeterminate", "indeterminate")
+    _record_analysis(seeded_rt, "consumer", "The changed use is to meet the household's needs, not fund the farm.")
     assert _outcomes(seeded_rt) == ("consumer", "covered")
 
 
 def test_an_analysis_on_file_goes_stale_when_the_mixed_allocation_changes(seeded_rt: Runtime) -> None:
     """The sequence of system test case EC-15 (finding SYS-D04)."""
-    _given(seeded_rt)
+    ev03 = _given(seeded_rt)
     family = create_row(seeded_rt, "purpose_allocation", by=OFFICER, parents={"credit_request_id": CREDIT_REQUEST})
     record_facts(
         seeded_rt,
@@ -174,13 +169,16 @@ def test_an_analysis_on_file_goes_stale_when_the_mixed_allocation_changes(seeded
     assert determination is not None
     assert determination.outcome == "indeterminate"
     assert determination.missing_facts == (f"credit_request:{CREDIT_REQUEST}:primary_purpose_analysis",)
-    assert _outcomes(seeded_rt)[1] != EXEMPT
+    assert _outcomes(seeded_rt) == ("indeterminate", "indeterminate")
     raised = [task for task in tasks_of(seeded_rt, APPLICATION) if task.task_id not in tasks_before]
-    assert [task for task in raised if task.ref == f"AR-01:{CREDIT_REQUEST}"]
+    (review,) = [task for task in raised if task.ref == f"AR-01:{CREDIT_REQUEST}"]
+    assert review.kind == "review_purpose_analysis"
 
     _record_analysis(seeded_rt, "personal_family_household", "Most of the proceeds now pay family living costs.")
 
     assert _outcomes(seeded_rt) == ("consumer", "covered")
+    assert _dl01(seeded_rt).trigger_event_id == ev03.event_id
+    assert all(task.task_id != review.task_id for task in tasks_of(seeded_rt, APPLICATION))
 
 
 def test_dl01_from_original_ev03_is_missed(seeded_rt: Runtime) -> None:

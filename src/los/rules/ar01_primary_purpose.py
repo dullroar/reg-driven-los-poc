@@ -36,12 +36,13 @@ def allocation_snapshot(ctx: RuleContext, credit_request_id: str) -> dict[str, d
     """Capture current allocation membership and each selected fact version, including absence."""
     snapshot: dict[str, dict[str, str | None]] = {}
     for allocation_id in sorted(ctx.children("credit_request", credit_request_id, "purpose_allocation")):
-        fields: dict[str, str | None] = {}
-        for attribute in ALLOCATION_FACTS:
-            # The attribute is drawn from the fixed catalog list above.
-            ctx.fact("purpose_allocation", allocation_id, attribute, default=None)  # check_rule_reads: ignore
-            fields[attribute] = ctx.facts_read.get(f"purpose_allocation:{allocation_id}:{attribute}")
-        snapshot[allocation_id] = fields
+        ctx.fact("purpose_allocation", allocation_id, "amount", default=None)
+        ctx.fact("purpose_allocation", allocation_id, "purpose_class", default=None)
+        ctx.fact("purpose_allocation", allocation_id, "use_of_proceeds", default=None)
+        snapshot[allocation_id] = {
+            attribute: ctx.facts_read.get(f"purpose_allocation:{allocation_id}:{attribute}")
+            for attribute in ALLOCATION_FACTS
+        }
     return snapshot
 
 
@@ -82,6 +83,11 @@ def primary_purpose(ctx: RuleContext, credit_request_id: str) -> Result:
     changes = _changes(analysis.get("allocation_versions") if isinstance(analysis, dict) else None, snapshot)
     stale = concluded is not None and any(changes.values())
     if stale:
+        reason = (
+            "The analysis has no reliable record of the allocation versions it reviewed."
+            if changes["provenance_missing"]
+            else "The purpose analysis is older than a change of the purpose allocations."
+        )
         return Result(
             INDETERMINATE,
             details={
@@ -91,7 +97,7 @@ def primary_purpose(ctx: RuleContext, credit_request_id: str) -> Result:
                 "analysis_stale": True,
                 "allocation_changes": changes,
             },
-            rationale="The purpose analysis is older than a change of the purpose allocations. Confirm or replace it.",
+            rationale=f"{reason} Confirm or replace it.",
             cites=CITES,
             missing_facts=(f"credit_request:{credit_request_id}:primary_purpose_analysis",),
         )

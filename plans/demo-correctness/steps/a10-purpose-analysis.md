@@ -50,6 +50,10 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- The test-only baseline reproduced five failures. A stale analysis could pass when one use remained, the rule could ignore allocation membership or an optional use first recorded later, and the generic fact API accepted a caller-supplied analyst ID.
+- A named analyst uses the dedicated purpose analysis act. The server records the exact allocation membership and fact version IDs in the new analysis. When the allocation is unchanged, affirming the current analysis does not add a duplicate version. No timestamp trick or caller-provided hash substitutes for the actual snapshot.
+- Stale analysis is an underwriting task with the changed item named. The task closes on actual current evidence. A local rule override or manual task closure does not make the old analysis current.
+
 ## Resume notes
 
 (none)
