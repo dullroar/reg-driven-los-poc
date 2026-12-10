@@ -698,8 +698,15 @@ An attribute of type `Id` that is named like the key of its entity (`party_id`, 
 | `application_number` | Text | A unique number that a person can read. The system sets it. A user cannot record or change it. It does not change, it is never used again, and it holds no applicant-identifying data. It does not replace `application_id`. The institution sets the form **[P]** | D | 001 |
 | `assigned_officer_user_id` | Id | The loan officer of the application. The user must have the role `loan_officer`. A change needs a reason (F-2). Only the act of assignment writes it. An assignment gives no approval authority (IC-1) | E | 028 |
 | `assigned_csr_user_id` | Id | The customer service representative of the application, with the same rules and the role `customer_service_rep`. A choice of the institution **[P: adopted for the proof of concept; counsel to confirm]** | E | 028 |
+| `originating_institution_id`, `originating_office_id` | Id, Id | Record both with source and effective history. An office belongs to its recorded institution. It identifies local responsibility, not the actual mortgage loan originator. **[P: demo working choice; counsel to confirm]** | E | 028 |
 
-The originating institution and the branch of requirement 028 are not specified here. They stay open.
+The institution and office are local reference data. The originating association is material where § 614.4470(a) requires a territory or prior-approval assessment. That rule does not require this office code. Current assignment can change without rewriting who acted on the application at an earlier time. The local office requirement in G-03 is an offer control, not a condition of accepting an application or giving an adverse-action notice. **[P: demo working choice; counsel to confirm]**
+
+The optional `LOAN_OFFICER_ORIGINATOR_PROFILE` keeps the officer's assigned identifier with its source and effective history. `MORTGAGE_ORIGINATOR_INVOLVEMENT` records an actual individual's involvement for one credit request: `originator_user_id`, `nmlsr_identifier` (an effective assigned ID, not an invented value), and `reporting_basis` (the role, period, sources, and basis for the primary-responsibility selection or a supported absence). Neither the current officer profile nor the current application assignment proves who acted at an earlier time. Preserve the selected originator and the source effective on the action date in the applicable register snapshot. Demo evidence uses clearly marked fictional actors and identifiers and attests to no registration. **[P: demo working choice; counsel to confirm]**
+
+For a covered HMDA record, report the NMLSR ID when assigned even if it was not required for that transaction. If several originators acted, identify the one with primary responsibility as of the action date under a reasonable policy. Use `NA` for documented absence of both an assignment and a requirement, subject to the specified older purchased-loan exceptions. Unknown is not `NA`. An `Exempt` value requires established partial-exemption eligibility and election. Follow the applicable data-year FIG rules. **[V]** [Regulation C § 1003.4(a)(34) and interpretation](https://www.consumerfinance.gov/rules-policy/regulations/1003/interp-4/#4-a-34-Interp).
+
+Regulation G applies to covered lenders and qualifying employees. The definition of a mortgage loan originator requires both taking a residential mortgage application and offering or negotiating residential mortgage terms for compensation or gain, subject to the definition's exclusions. Purely clerical work is not sufficient. The de minimis exception is limited to an employee who has never been registered or licensed and acted as originator on no more than five qualifying loans in the preceding 12 months. Regulation Z § 1026.36(g) separately provides for applicable names and assigned IDs on its specified documents. These rules do not assign IDs to all officers. **[V]** [Regulation G §§ 1007.101–.103](https://www.consumerfinance.gov/rules-policy/regulations/1007/101/), [Regulation Z § 1026.36(g)](https://www.consumerfinance.gov/rules-policy/regulations/1026/36/#g).
 
 Mark an application complete (added in revision 3). Before a user can mark an application complete, the system requires at least one party and at least one credit request on the application. It refuses the mark when one is missing, and it says which one. **[P: owner decision 2026-12-08; counsel to confirm]** The system does not check any other content of a complete application. The institution decides by its procedures what it regularly obtains and considers. A checklist of that information, which the institution gives and the system checks, is a later step. This specification does not set it yet.
 
@@ -729,6 +736,11 @@ Mark an application complete (added in revision 3). Before a user can mark an ap
 | `advance_structure` | Code | `single`, `multiple_advance`, `revolving`, `construction_draws` | M | 137, 187 |
 | `unconditionally_cancellable` | Bool | For CECL off-balance-sheet treatment | M | 188 |
 | `existing_borrower_new_note` | Bool | Triggers a new EIR disclosure for existing borrowers | M | 071 |
+| `industry_class`, `commodity_class`, `business_activity_class` | Code | Separate local classification fields. The classification basis records source and effective date. Missing evidence stays missing. **[P: demo working choice; counsel to confirm]** | E | 041 |
+
+The demo uses the fictional lists of section 4. A business or agricultural offer needs a supported business activity class. This does not require commodity or industry at intake. For the demo portfolio report, group original booked principal once per loan by its request's supported activity class and show unclassified amounts separately. The sum reconciles to the included booked loans. This is an origination measure, not a reconstruction of current exposure or the Call Report. **[P: demo working choice; counsel to confirm]**
+
+Section 614.4362 requires policies and measures for significant and reasonably foreseeable concentrations, including those in industry sectors. Section 620.5(a)(8) separately governs annual concentration disclosure. Neither cited section prescribes the demo lists. The applicable specialized reporting dictionaries and mappings are not verified **[U]**. [FCA § 614.4362](https://www.ecfr.gov/current/title-12/section-614.4362), [FCA § 620.5](https://www.ecfr.gov/current/title-12/section-620.5).
 
 `PURPOSE_ALLOCATION` (one or more per request; amounts must sum to the requested amount):
 
@@ -833,7 +845,9 @@ Request for a credit report (added in revision 3). **[U]**
 
 Record of use (added in revision 3). A credit decision holds the reports and scores that it used (`credit_reports_used`, 3.11). The pricing terms hold the report and the score that set them (3.7). The reading of section 5 (AR-17) says how the rules read these records.
 
-#### 3.7 Pricing, fees and borrower stock (025, 026, 049–052, 091–093)
+`HVCRE_RECLASSIFICATION` (150) belongs to the credit request and financed property. It records the actual substantial-completion finding and its evidence, property-generated cash flow and its supporting analysis, the applicable version of the permanent-financing criterion, the result of that test, and the authorized decision and its time. The evidence identifies the property, version and relevant dates or period. The original decision and any booked result stay in history. The choice of authorized role and supporting records is institution policy, not a federally prescribed document type, test period or numerical ratio. No second reviewer is required by this specification just from the federal test. **[P: demo working choice; counsel to confirm]**
+
+#### 3.7 Pricing, fees, borrower stock and credit enhancements (025–027, 049–052, 091–093)
 
 `PRICING_TERMS` (versioned; each version records what changed and why):
 
@@ -886,6 +900,8 @@ A creditor fee that is not a finance charge is shown as one. This is the more re
 | `funding_method` | Code | `cash`, `added_to_loan` | M | 092 |
 | `included_in_eir` | Bool | True when purchased in connection with this loan (§ 617.7110) | D | 093 |
 | `at_risk_disclosure_id` | Communication | Statement that stock is at risk and retired only at board discretion | M | 092 |
+
+`CREDIT_ENHANCEMENT` (027) belongs to a credit request. It records the provider or guarantor, protected obligor and identified obligation, kind of support, covered amount or percentage and its base, applicable conditions, effective and end dates, and supporting agreement. If both amount and percentage are recorded, they must agree for the identified exposure and terms. An aggregate balance alone does not identify the protected obligation. Record the actual liability, not the full loan by default. Keep changes, ends and supporting versions. Separately document why a guarantee is requested. A signature needed only to reach collateral is not itself a guarantee record or personal liability. Unknown terms cannot establish exclusions or give credit for protection. These evidence and consistency controls are **[P: demo working choice; counsel to confirm]**. Capital recognition of enhancements stays outside scope (OI-11).
 
 #### 3.8 Monitoring information (108, 109, 121–127)
 
@@ -968,7 +984,9 @@ Refusal of an override (added in revision 3). A second user, who is not the user
 | `authority_basis` | Ref | Delegation row that authorized the approver at this exposure and risk level | M | 199 |
 | `adverse_reasons[]` | Code(DenialReason) | Specific, principal reasons actually relied on, ranked. Not "internal standards" or "failed to score" | M | 023 |
 | `counteroffer_terms`, `counteroffer_expires_at` | Record, Date | | M | 063 |
-| `risk_rating`, `pd_rating`, `lgd_rating` | Code | With the analysis document. The grade scale is set by the institution **[P]**. The proof of concept has the grades 1 to 5 in each set (section 4). The decision step accepts the grades 1 to 14 of a PD scale; the sets must be widened, or 1 to 5 must be defined as a map to that scale, before real use | M | 042, 043 |
+| `risk_rating` | Code | Decision grade on the 14-grade PD scale, with supporting analysis. Grade 1 is strongest and 14 weakest. Delegation uses the same ordering. **[P: owner decision 2026-12-09; counsel to confirm]** | M | 042, 043 |
+| `pd_rating` | Code | Explicit PD grade 1 through 14, with the assessed borrower and evidence identified. It cannot identify a borrower by position alone. **[P: owner decision 2026-12-09; counsel to confirm]** | M | 042, 043 |
+| `lgd_rating` | Code | Legacy numeric 1 through 5 only. Keep the as-recorded value, with no conversion into a facility tier. **[U]** | M | 042, 043 |
 | `reasons_reviewed_by` | Record | List of user IDs who reviewed the adverse reasons against the file. G-04 needs one user who is not in `decided_by` | E | 023 |
 | `underwriting_standard_results[]` | Record | Standard, measured value, threshold, met | M | 039 |
 | `exceptions[]` | Record | Standard not met, compensating factors, approver | M | 046 |
@@ -976,6 +994,10 @@ Refusal of an override (added in revision 3). A second user, who is not the user
 | `decision_basis` | Code | `scored`, `judgmental`. See the scored path below | M | 042 |
 | `credit_narrative` | Text | The text of the analyst that supports the decision. Record the author identity in provenance (`collected_by`) with an allowed source kind, not `system_derived`. It does not replace the analysis document of `risk_rating` | M | 042 |
 | `credit_reports_used` | Record | The credit reports and scores that the decision used | M | 173 |
+
+The decision grade and `delegation.weakest_risk_rating` use the same 1–14 order. A worse numerical grade fails that grade limit. Effective date, exposure, exception authority and separation checks still apply independently. The grade threshold is local policy, not a rule that federal law fixes at a particular grade (§ 614.4150(e)). **[P: owner decision 2026-12-09; counsel to confirm]**
+
+A scoped `CREDIT_RISK_ASSESSMENT` links one assessed borrower to one request, with the grade, assessment date, source and analysis. A facility LGD tier measures loss on that facility given default, not borrower PD. Actual asset classification is supported by evidence for the exposure. Record who made it and why, including the basis for any difference from the nominal demo map. Do not assign one borrower's assessment to a different borrower, infer an LGD from an old numeric grade, or treat a nominal map as an actual classification. Show missing evidence as review, not as a filed classification or numeric estimate. Split classifications of portions and exact System calibration are not modeled **[U]**. A payment guarantee and a collection guarantee can have different PD/LGD and classification effects. **[P: demo working choice; counsel to confirm]** [FCA risk-identification FAQ, questions 16–17](https://www.fca.gov/bank-oversight/guidance-faqs/risk-identification).
 
 Scored path (added in revision 3). An institution can use a scorecard for small requests. The limits, the score model and the use of a scorecard are institution policy **[P: adopted for the proof of concept; counsel to confirm]** (`docs/institution/decisions.md`, P-15).
 
@@ -1151,9 +1173,31 @@ Sets for the `Code` attributes of section 3 that had no values (added in revisio
 | `flood_determination.flood_zone` | `a`, `ae`, `ah`, `ao`, `ar`, `a99`, `v`, `ve`, `x`, `d` |
 | `flood_determination.escrow_exception_basis` | `none`, `business_agricultural`, `subordinate_senior_coverage`, `association_policy`, `home_equity_line`, `nonperforming`, `short_term`, `small_lender` |
 | `insurance_policy.policy_kind` | `nfip`, `private` |
-| `credit_decision.risk_rating`, `pd_rating`, `lgd_rating` **[P]** | Grades `1` to `5` for the proof of concept. The institution sets the real scale (3.11) |
+| `credit_decision.risk_rating` **[P]** | Grades 1 through 14. Same ordering for the decision and delegated grade limit (3.11). |
+| `credit_decision.pd_rating` **[P]** | Grades 1 through 14 for the assessed borrower. |
+| `credit_decision.lgd_rating` **[U]** | Historical grades 1 through 5. No conversion or new meanings. |
+| `credit_risk_assessment.facility_lgd_tier` **[P] [U]** | `tier_1`, `tier_2`, `tier_3`, `tier_4`, `tier_5`, `tier_6`. Local placeholders for six distinct tiers. No meaning, external code or breakpoints are assigned. |
+| `credit_risk_assessment.ucs_class` | `acceptable`, `special_mention`, `substandard`, `doubtful`, `loss`. Record the actual exposure class only with supporting analysis. |
+| `credit_enhancement.enhancement_type` **[P]** | `guarantee`, `insurance`, `other`. The kind alone does not prove the liability or an exclusion. |
+| `credit_enhancement.signature_basis` **[P]** | `needed_additional_party`, `permitted_business_relationship`, `voluntary`, `unknown`. Security-only actions remain separate. |
+| `credit_request.industry_class` **[P]** | `agriculture`, `local_business`, `other_identified`. Fictional list. |
+| `credit_request.commodity_class` **[P]** | `grain`, `livestock`, `other_identified`. Fictional list. |
+| `credit_request.business_activity_class` **[P]** | `farm_operation`, `processing_marketing`, `other_identified`. Fictional list. |
 | `document.document_type` | `application_form`, `identity_document`, `tax_return`, `financial_statement`, `appraisal_report`, `credit_report`, `flood_determination_form`, `title_evidence`, `note`, `notice`, `other`. DL-R3 also needs `preprinted_waiver_form`: a waiver that is a pre-printed form is refused. The reference data does not hold this value yet |
 | `party.farming_posture` | `full_time`, `part_time`, `essentially_other_than_farming` (§ 613.3005) |
+
+Nominal demonstration risk map **[P: owner decision 2026-12-09; counsel to confirm]**. It gives a starting class, not the actual asset classification or a nonaccrual or loss determination.
+
+| PD grade | Nominal Uniform Classification System class |
+|---|---|
+| 1–9 | Acceptable |
+| 10 | Special Mention (Other Assets Especially Mentioned) |
+| 11 | Substandard, viable |
+| 12 | Substandard, nonviable |
+| 13 | Doubtful |
+| 14 | Loss |
+
+The range and labels match a first-party institution disclosure, not a federally mandated grade-to-class table. FCA guidance names PD 10 as Special Mention and PD 12 as nonviable Substandard. It does not make PD 12 automatically nonaccrual. The basis, thresholds and exact tier labels in the underlying System guidance remain unverified **[U]**. [AgFirst 2025 annual report, printed p. 54](https://www.agfirst.com/sites/default/files/PDFs/financials/2025%20AgFirst%20Farm%20Credit%20Bank%20Annual%20Report.pdf#page=62), [FCA risk-identification FAQ, questions 22 and 24](https://www.fca.gov/bank-oversight/guidance-faqs/risk-identification).
 
 HMDA register file (added in revision 3). **[U]** This specification does not give the file layout, the codes or the full field list of the Filing Instructions Guide, and the internal codes do not cover all of them.
 
@@ -1320,6 +1364,10 @@ Three independent flags per loan, evaluated at the loan transaction date and fro
 - Block the commitment if `borrower_total` after the new commitment exceeds 15% of the lending limit base. A stricter internal hold limit is a **[P]** parameter.
 - "Makes a loan" includes entering a commitment, advancing new funds, substituting a borrower, or adding another person's liability (§ 614.4350(c)). Each of those re-runs this rule.
 
+Apply the signature rule separately from the exposure rule. If an individual applicant qualifies, do not require another person's signature on a credit instrument merely because of their relationship, subject to the specific exceptions in § 1002.7(d). If additional liability is actually necessary, the applicant may offer a spouse, but the creditor cannot require that spouse to be the additional party. A signature needed to make property available relies on an applicable-law basis and is not automatically a guarantee. For a qualifying business, the official commentary allows certain guarantees tied to the person's role or ownership. It does not automatically require the spouse of that guarantor. Joint applicants must have contemporaneous joint intent. **[V]** [Regulation B § 1002.7(d) and interpretation](https://www.consumerfinance.gov/rules-policy/regulations/1002/7/#d).
+
+Apply the liability basis only to the actual primary or secondary liability under § 614.4359(a)(1)(i). An abundance-of-caution exception needs documented support for the same credit on the same basic terms without that guarantee. It does not negate a separately established control or financial-interdependence basis. Interruption of receipts must affect ability to service debts for the gross-receipts test, and commingling must materially affect survival or repayment. Test exclusions under § 614.4358 independently, not on a product name or a government guarantee flag alone. **[V]** The demo must show unresolved evidence separately from an established exception. **[P: demo working choice; counsel to confirm]** [FCA § 614.4359](https://www.ecfr.gov/current/title-12/section-614.4359), [FCA § 614.4358](https://www.ecfr.gov/current/title-12/section-614.4358).
+
 #### AR-16 Flood (151–165) **[V]**
 
 Revision 4: determine the coverage for the loan across all covered buildings, not separately for each collateral link. Count a building once even if several links name it. The total minimum is the lesser of the outstanding principal and the sum, across unique covered buildings, of the lesser of each building’s applicable NFIP limit and insurable value. Allocate coverage to every required building and check each allocation against its applicable limit and insurable value. A positive amount alone does not prove adequacy. See interagency flood Q&A Amount 6 and 7. The building identity is a data rule, not a rule stated in the Q&A. Allocation evidence and policy require review **[U]**.
@@ -1359,7 +1407,9 @@ HVCRE exposure when all hold:
    - acquisition, refinance or improvement of existing income-producing property whose cash flow supports debt service and expenses under permanent-financing criteria;
    - commercial real property project where LTV is within the Part 628 Appendix A limit, the borrower contributed at least 15% of "as completed" value (cash, unencumbered readily marketable assets, paid out-of-pocket development expenses, or contributed real property) before any non-nominal advance, and the contribution is contractually required to stay in the project until reclassification.
 
-Outcome sets `risk_weight = 150%`. Reclassification (150) requires substantial completion and sufficient cash flow; record both with evidence.
+An HVCRE exposure gets a 150% risk weight. Reclassification of an existing HVCRE exposure is permitted when both the development or construction of the financed real property is substantially complete and the cash flow it generates is sufficient under the institution's permanent-financing underwriting criteria for the property's debt service and expenses. One condition alone does not establish eligibility. Eligibility does not itself change the class. **[V]** [12 CFR 628.2 and 628.32(j), final rule](https://www.govinfo.gov/content/pkg/FR-2024-04-10/pdf/2024-07060.pdf).
+
+The authorized decision records EV-20 with both scoped findings and evidence. Run AR-19 again and keep the prior determination and any prior booked values. Missing, negative or out-of-scope evidence cannot support that decision. A valid change ends the HVCRE 150% basis. Assign the new weight only if the applicable post-reclassification exposure rule is supported. Do not assume a universal 100% weight or apply a preferential weight solely because a guarantee was recorded. Choices of authorized role and evidence controls are **[P: demo working choice; counsel to confirm]**. Modeling other capital treatments and uncovered exposure classes remains **[U]** (OI-11).
 
 ### 6. Workflow
 
@@ -1422,6 +1472,7 @@ stateDiagram-v2
 | EV-17 | Funds disbursed | | |
 | EV-18 | Loan booked | DL-31 (quarter of final action) | |
 | EV-19 | Fact changed after a determination relied on it | Re-evaluation task (F-4) | |
+| EV-20 | Authorized HVCRE reclassification | Rerun AR-19 for the facility using the two property-specific findings and their immutable evidence | Retain the actor, decision time, underwriting criterion, and prior determination. Eligibility alone does not record this event. **[P: demo working choice; counsel to confirm]** |
 
 Event types without an EV ID (added in revision 1). The triggers of section 7.2 that were written in words have these names. The final action of DL-31 is EV-10. An event may carry a payload; the payload keys are named here.
 
@@ -1584,6 +1635,7 @@ Readings of the gates (added in revision 2).
 
 - **G-03 for a denial.** A failed condition can be the reason for a denial. If every condition applied to a denial, the system would block the denial and its notice. The conditions that apply to every credit decision, offer or denial, are: the workflow state allows a decision; the approver has authority (IC-1); the duties are separate (IC-2); and, for a denial, the adverse reasons are selected (G-04 then controls the notice). The conditions that apply only to a decision to offer credit are: application complete; AR-10, AR-11 and AR-12 resolved; AR-15 within limit; identity verified; underwriting standards met or exceptions approved (CD-1); valuation meets AR-13 and AR-05. An authorized denial is recorded with no exposure approved. **[U]**
 - **G-03 joint intent.** For an offer with two or more applicants, require evidence of joint intent at application. An application record that shows each applicant stated joint intent at application satisfies this condition. A joint financial statement or later note signatures do not prove it. Late capture of evidence of contemporaneous intent is distinct from a later statement of intent. An approved override is the only route past the demo G-03 exception for late intent evidence. It retains actor, reason and history; it does not establish the missing legal fact, represent legal compliance, cure a statutory defect or permit a prohibited signature. Do not block a denial or its notice on this offer condition. G-05 retains its independent check. **[P: owner decision 2026-12-09; counsel to confirm]**
+- **G-03 organization and activity.** For an offer, require the originating institution and an originating office of that institution. For a business or agricultural request require a supported local activity class. Name the missing or inconsistent item. These checks do not block intake, an authorized denial or its notice. A generic exception is not evidence of an office or classification. **[P: demo working choice; counsel to confirm]**
 - **G-08 final action.** Use recorded final action and its action date, with consistent workflow state. Refuse the lock and identify the application and disagreement when state and action conflict. Refuse when AR-08 is missing or indeterminate; otherwise require a validated row or documented exclusion. For withdrawal, the action date can be the date of express withdrawal receipt or the date on the written notification. Approved but not accepted has its own reasonable date rule; origination has its own filing-year rule. These lock refusals are policy. **[P: owner decision 2026-12-09; counsel to confirm]**
 - **G-05 and DL-30.** The list of G-05 includes DL-30. A DL-30 completion by a risk-based pricing notice is accepted only after the approval is communicated. A completion by a credit score disclosure follows the timing of § 1022.74(d)(3) (7.2).
 - **G-05, DL-33 and DL-34 (revision 3).** DL-33 is due before the extension of credit and DL-34 before commitment. G-05 checks both. When the state of a listed condition is `open`, G-05 blocks, also when an older row passes.
@@ -1804,6 +1856,12 @@ Dates assume offices open Monday to Friday and no federal holiday in the window.
 | AT-38 | Each of DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31 and DL-32 has a matching duty | Matching completion act with evidence is recorded | Only that duty is met; DL-07a requires refund and corrected disclosure, and valuation duties require every completed copy |
 | AT-39 | Key-factor denial reason, analyst narrative and received credit report | Decision evidence is recorded | Reason has HMDA code and sample wording; narrative source is its author; report receipt event identifies the report |
 | AT-40 | Securing dwelling on real property with unknown primary agricultural use; FCA agricultural_land is true | AR-08 runs | The HMDA use fact remains unknown; the HVCRE fact does not establish it |
+| AT-41 | Qualifying individual and a required spouse guarantee. Separate examples with an applicant-offered additional party, a lawful security-only signature, and a qualifying business with a permitted officer guarantee. | Assess the signature basis | Refuse the impermissible requirement. Preserve the independently supported permitted actions. A security-only signature is not personal liability and a business guarantor does not make a spouse a required guarantor. |
+| AT-42 | A guarantees $500,000 of B's $2,000,000 exposure. Separate cases have documented same-terms underwriting, an independent control basis, or incomplete exception proof. | Evaluate A's lending limit | Attribute $500,000 when only the confirmed guarantee links the exposures. Without that basis, attribute only when a separate basis is established. Missing proof does not prove an exception. Evaluate a documented qualifying federal exclusion and a failed exclusion separately. |
+| AT-43 | A previously classified $2 million commercial HVCRE facility, with completion and property income evidence under dated permanent-financing criteria. Separate cases omit one finding, use another property's evidence or omit approval. | Run AR-19 before and after the authorized act | No reclassification on eligibility alone or insufficient evidence. Both proven findings and authorized action record EV-20 and retain the original 150% result. The new class ends that risk-weight basis. Compute the new weight only with a supported exposure rule. Verify the initial 2025-01-01 and $500,000 inclusive boundaries separately. |
+| AT-44 | The same request has an assigned officer and two actual originators. Evidence establishes a primary originator on the final action date. Separate cases omit the office or prove no ID assignment and no requirement. | Attempt an offer, then construct the covered register row | Missing or inconsistent office blocks only the offer. The row holds the primary originator's actual ID after reassignment. Documented lack of ID and obligation supports `NA`; missing proof does not. A purely clerical participant is not substituted. |
+| AT-45 | Booked principal of $100,000 and $200,000 in separate documented classes and $50,000 with no supported class. A new business request lacks activity. | Read the class report and attempt the new offer | Report $350,000 total with the two class amounts and $50,000 unclassified. Block the incomplete business offer by name, but not intake or authorized denial. Do not invent an industry or commodity. |
+| AT-46 | A scoped borrower and facility assessment, authority through grade 11, independent UCS evidence that differs from the nominal map, and no established LGD tier. | Record decision grades and review the evidence | Grades 9 to 14 give the stated nominal classes. Grade 11 is within the grade limit, grade 12 exceeds it, and grade 15 is not a value. Actual supported UCS remains distinct. LGD stays unknown and no numeric historical rating is translated. The scope, author and evidence remain traceable. |
 
 ### 12. Traceability
 
@@ -1901,7 +1959,7 @@ Working answers adopted for the proof of concept (revision 1). Counsel and the c
 | ID | Item | What to do |
 |---|---|---|
 | OI-09 | Everything marked **[U]** in Part II: FCRA adverse action content (15 U.S.C. 1681m), the credit-score-disclosure exception in § 1022.74, HMDA numeric code values, the annually adjusted thresholds (conforming loan limit, HPML appraisal exemption amount, NFIP coverage limits), Loan Estimate and Closing Disclosure content, E-SIGN consent, the lending limit base definition in § 614.4351, and the exact wording of the YBS age and experience tests | Compliance confirms each against the current source before the related rule is signed off |
-| OI-10 | Regimes this document set aside: OFAC screening, SAFE Act registration (the source of the NMLSR identifier in requirement 114), RESPA servicing and escrow rules, the Military Lending Act and SCRA, state law | Counsel confirms which apply. The data model leaves room; data and gates will be added, not redesigned |
+| OI-10 | Regimes this document set aside: OFAC screening, full SAFE Act registration and ongoing compliance, RESPA servicing and escrow rules, the Military Lending Act and SCRA, state law | Counsel confirms which apply. Recording an assigned NMLSR identifier for a supported use (114) is not registration or external registry verification. |
 | OI-11 | CECL (requirements 183–197) and Call Report (216–225) data dictionaries | Listed as attributes only. Needs the funding bank's and FCA's reporting specifications |
 
 Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Also: the HMDA numeric codes are not mapped to the Filing Instructions Guide (the register keeps internal codes), and the APR calculation covers regular periods only (one advance at the start, no odd first or last period). Both need work before a real filing or a construction loan.

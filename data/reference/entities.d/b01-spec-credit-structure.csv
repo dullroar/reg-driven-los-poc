@@ -1,0 +1,8 @@
+entity,parents,spec_section,restricted,description
+credit_enhancement,credit_request_id,3.7,N,Documented protection and terms for one credit request.
+credit_risk_assessment,credit_request_id,3.11,N,An assessed borrower and facility with documented rating evidence.
+hvcre_reclassification,credit_request_id,3.6,N,Evidence and decision for a reclassified HVCRE facility.
+loan_officer_originator_profile,,3.3,N,An officer's assigned originator identifier with evidence.
+mortgage_originator_involvement,credit_request_id,3.3,N,An individual's recorded origination involvement with a credit request.
+originating_institution,,3.3,N,The institution that can originate an application.
+originating_office,originating_institution_id,3.3,N,A named office that belongs to an originating institution.

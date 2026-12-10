@@ -2,7 +2,7 @@
 id: c08-decision-risk-rating-scale
 spec_ids: ["3.11", "IC-1", "199", "042"]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -24,4 +24,6 @@ Widen the code set to 14 grades, or define 1 to 5 as a map to the PD scale.
 
 ## Resolution
 
-Deferred. The rating scale is an institution choice. Section 3.11 now says so, and says that the proof of concept has 1 to 5 and that the decision step accepts 1 to 14. The institution must set the scale and the data step must widen the code sets, or define the map, before real use.
+Applied to the specification in B01. The accepted demo policy uses one 1–14 decision and delegation ordering. The existing decision-grade codes remain. The explicit borrower PD code set gains grades 6 through 14. A facility's LGD and actual exposure classification are separate evidence, not outcomes silently inferred from the nominal map. Historical numeric LGD ratings keep their original values.
+
+B06 still owns runtime use, protected decision and delegation checks, displays and history. The calibration and verification gap remains in [b01-lgd-calibration](./b01-lgd-calibration.md). This status does not assert real implementation or legal approval.
