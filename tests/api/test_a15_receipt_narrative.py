@@ -104,3 +104,52 @@ def test_narrative_decision_preserves_draft_author_or_records_explicit_decider(a
     assert actor.status_code == 200, actor.text
     assert actor.json()["items"][-1]["value"] == [APPR1]
     assert actor.json()["items"][-1]["collected_by"] == APPR1
+
+
+@pytest.mark.operation("catalog.entity")
+def test_narrative_catalog_is_human_evidence_but_generic_screen_keeps_it_read_only(api):
+    from los.web.forms import fields_for
+
+    description = api.get("/catalog/entities/application", "u-officer")
+    assert description.status_code == 200
+    (item,) = [f for f in fields_for(description.json(), {}) if f.attribute == "credit_narrative"]
+    assert item.obligation_class == "E" and not item.editable
+
+
+@pytest.mark.operation("decisions.record", "facts.history")
+def test_narrative_legacy_draft_preserves_recorded_source_and_author(api, db_path):
+    from los.clock import FixedClock
+    from los.runtime import close_runtime, open_runtime
+    from tests.api.conftest import NOW, REFERENCE_DIR
+    from tests.api.test_decisions import APP, APPR1, UW1, set_status
+
+    set_status(db_path, "underwriting")
+    rt = open_runtime(api.db, clock=FixedClock(NOW), reference_dir=REFERENCE_DIR)
+    try:
+        rt.store.set(
+            "application", APP, "credit_narrative", "Legacy analyst draft.", source="system_derived", collected_by=UW1
+        )
+    finally:
+        close_runtime(rt)
+    result = api.post(
+        f"/applications/{APP}/decision", {"decision": "deny", "risk_rating": 7, "reasons": ["credit_history"]}, APPR1
+    )
+    assert result.status_code == 200, result.text
+    decision_id = result.json()["decision_id"]
+    history = api.get(f"/entities/credit_decision/{decision_id}/facts/credit_narrative/history", UW1)
+    assert history.status_code == 200, history.text
+    (fact,) = history.json()["items"]
+    assert (fact["source"], fact["collected_by"]) == ("system_derived", UW1)
+
+
+@pytest.mark.operation("decisions.record")
+def test_narrative_author_cannot_be_supplied_in_decision_body(api):
+    body = {
+        "decision": "deny",
+        "risk_rating": 7,
+        "reasons": ["credit_history"],
+        "credit_narrative": "Decision text.",
+        "narrative_author": "someone-else",
+    }
+    response = api.post("/applications/s01-app-1/decision", body, "u-appr1")
+    assert response.status_code == 400

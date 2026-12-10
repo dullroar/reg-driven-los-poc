@@ -116,7 +116,8 @@ def fields_for(
                 obligation_class=attr["obligation_class"],
                 class_name=CLASS_NAMES.get(attr["obligation_class"], attr["obligation_class"]),
                 spec_ids=list(attr.get("spec_ids", [])),
-                editable=attr["obligation_class"] != "D",
+                editable=attr["obligation_class"] != "D"
+                and not (entity_description.get("entity") == "application" and name == "credit_narrative"),
                 value=(local_field(fact["value"]) or fact["value"])
                 if fact and fact.get("value") is not None and type_name == "Timestamp"
                 else fact["value"]

@@ -101,8 +101,8 @@ def narrative(rt: Runtime, application_id: str) -> str | None:
 def record_narrative(rt: Runtime, application_id: str, text: str, *, by: str) -> None:
     """Write or change the credit narrative before the decision. The history stays.
 
-    The catalog gives the attribute the class `D`, so that the generic fact operation can not write it. Thus the
-    source is `system_derived`. `collected_by` names the analyst.
+    The dedicated operation records the authenticated analyst as the author.
+    The generic fact operation does not write this field.
     """
     if not text.strip():
         raise FactError("The credit narrative has no text.", field="credit_narrative")
@@ -114,7 +114,7 @@ def record_narrative(rt: Runtime, application_id: str, text: str, *, by: str) ->
         application_id,
         "credit_narrative",
         text.strip(),
-        source="system_derived",
+        source="staff_observed",
         collected_by=by,
         change_reason="credit narrative changed",
     )
@@ -138,7 +138,17 @@ def decide(rt: Runtime, application_id: str, decision: str, *, by: str, **detail
     details["decision_basis"] = basis
     if basis == SCORED:
         _follow_scorecard(rt, application_id, decision, details)
-    details["credit_narrative"] = (details.get("credit_narrative") or "").strip() or narrative(rt, application_id)
+    explicit_narrative = (details.get("credit_narrative") or "").strip()
+    if explicit_narrative:
+        details["credit_narrative"] = explicit_narrative
+        details["narrative_author"] = by
+        details["narrative_source"] = "staff_observed"
+    else:
+        draft = rt.store.get("application", application_id, "credit_narrative")
+        details["credit_narrative"] = draft.value if draft else None
+        if draft:
+            details["narrative_author"] = draft.collected_by
+            details["narrative_source"] = draft.source
     on_file = underwriting.get(rt, application_id)
     standards = [dict(s) for s in details.get("standards") or on_file["standards"]]
     details["standards"] = standards

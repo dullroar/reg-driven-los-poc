@@ -108,6 +108,8 @@ def record_facts(call: Call) -> dict:
     if entity in {"disbursement", "loan", "credit_decision"}:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
+    if entity == "application" and "credit_narrative" in body["values"]:
+        raise FactError("Use the credit narrative operation to write the narrative.", spec_ids=("042",))
     if entity == "valuation" and {"value", "valuation_kind", "completed_at", "evaluator_party_id"}.intersection(
         body["values"]
     ):
