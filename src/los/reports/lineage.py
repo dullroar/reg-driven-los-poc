@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from los import monitoring
@@ -66,7 +66,7 @@ class Lineage:
 
 @dataclass(frozen=True)
 class ValueLineage:
-    """The origin of one value on a report: a determination (`lineage`), a fact (`fact`), or both."""
+    """A report value and its sources. Locked views omit later supersession timestamps."""
 
     report: str
     key: str
@@ -77,6 +77,7 @@ class ValueLineage:
     facts: tuple[FactSource, ...] = ()
     parameters: tuple[ParameterVersion, ...] = ()
     references: tuple[dict[str, Any], ...] = ()
+    determinations: tuple[Lineage, ...] = ()
 
 
 def _locked_hmda_value(
@@ -98,7 +99,7 @@ def _locked_hmda_value(
     if not rows:
         return None
     row = rows[0]
-    if field == "monitoring":
+    if field == "monitoring" or field.startswith("monitoring."):
         raise FactError("Choose one party and one monitoring field for lineage.")
     if field.startswith("monitoring:"):
         parts = field.split(":")
@@ -136,7 +137,7 @@ def _locked_hmda_value(
         value = value[0] if value else None
     facts: list[FactSource] = []
     params: list[ParameterVersion] = []
-    captured_lineage = None
+    captured_lineages: list[Lineage] = []
     for ref in references:
         if ref.get("kind") == "fact":
             fact_scope = rt.conn.execute(
@@ -154,13 +155,13 @@ def _locked_hmda_value(
             found_fact = _fact_version(rt, str(ref.get("id")))
             if found_fact is None:
                 raise FactError("A captured fact version is unavailable.")
-            facts.append(found_fact)
+            facts.append(replace(found_fact, superseded_at=None))
         elif ref.get("kind") == "parameter":
             found_parameter = _parameter_version(rt, str(ref.get("name", "")), str(ref.get("id")))
             if found_parameter is None:
                 raise FactError("A captured parameter version is unavailable.")
             params.append(found_parameter)
-        elif ref.get("kind") == "determination" and captured_lineage is None:
+        elif ref.get("kind") == "determination":
             found = rt.conn.execute(
                 "SELECT * FROM determination WHERE determination_id = ?", (ref.get("id"),)
             ).fetchone()
@@ -168,32 +169,35 @@ def _locked_hmda_value(
                 raise FactError("A captured determination version is unavailable.")
             # Direct fact and parameter IDs were saved by the determination itself.
             # Earlier determination IDs are not saved there; do not infer them.
-            captured = determinations._from_row(found)  # noqa: SLF001
+            captured = replace(determinations._from_row(found), superseded_at=None)  # noqa: SLF001
             direct_facts_list = []
             for fact_id in captured.facts_read.values():
                 scope = rt.conn.execute("SELECT entity FROM fact WHERE fact_id = ?", (fact_id,)).fetchone()
                 if scope and scope["entity"] == "monitoring_information":
                     raise FactError("Restricted monitoring lineage requires a party-qualified field.")
                 item = _fact_version(rt, str(fact_id))
-                if item is not None:
-                    direct_facts_list.append(item)
+                if item is None:
+                    raise FactError("A captured determination fact version is unavailable.")
+                direct_facts_list.append(replace(item, superseded_at=None))
             direct_facts = tuple(direct_facts_list)
-            direct_params = tuple(
-                item
-                for name, version in captured.params_read.items()
-                if (item := _parameter_version(rt, name, str(version))) is not None
-            )
-            captured_lineage = Lineage(captured, direct_facts, direct_params, ())
+            direct_params_list = []
+            for name, version in captured.params_read.items():
+                item = _parameter_version(rt, name, str(version))
+                if item is None:
+                    raise FactError("A captured determination parameter version is unavailable.")
+                direct_params_list.append(item)
+            captured_lineages.append(Lineage(captured, direct_facts, tuple(direct_params_list), ()))
     return ValueLineage(
         "hmda",
         key,
         field,
         value,
-        captured_lineage,
+        captured_lineages[0] if captured_lineages else None,
         facts[0] if facts else None,
         tuple(facts),
         tuple(params),
         tuple(references),
+        tuple(captured_lineages),
     )
 
 
