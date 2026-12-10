@@ -1,0 +1,5 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,fca_business_loan_evidence,Record,,M,016,5 AR-13,FCA business loan evidence,"Document category (business_entity, farming_individual, or not_business) and a supporting reference for the FCA appraisal exemption."
+repayment_source,depends_on_real_estate_sale,Tri,,M,016,5 AR-13,Depends on real estate sale,"Whether this repayment source depends on income from sale of real estate, including property other than the collateral."
+collateral_link,income_capacity_basis,Record,,M,053,5 AR-13,Property income documentation basis,"Document integral_to_primary_repayment, supports_primary_repayment, rental_market_appeal, integral_to_agricultural_or_aquatic_operation, and a supporting reference."
+repayment_source,depends_on_cash_rental_of_real_estate,Tri,,M,016,5 AR-13,Depends on cash rental of real estate,"Whether the primary repayment source depends on income from cash rental of real estate."

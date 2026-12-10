@@ -89,7 +89,7 @@ Do not add real personal data. The repository check `security.personal-data` sca
 | `CASTANEDA` | Luis Castañeda | Acreage near Woodward, 176,000 at the HPML line | EC-02 |
 | `BRANDT` | Cody Brandt, born 1991-06-15, Ogden | Used combine, 86,500 | EC-03 |
 | `TWIN_RIVERS` | Twin Rivers Agri-Holdings, Inc., Fort Dodge; 27,500,000 exposure | Operating loan, 3,000,000 then 2,500,000 | EC-04 |
-| `ECKHOFF` | Marilyn Eckhoff, retired, cash-rents her land | 80 acres near Stanhope, value moved across the thresholds | EC-05 |
+| `ECKHOFF` | Marilyn Eckhoff, part-time farmer, cash-rents her land | 80 acres near Stanhope, value moved across the thresholds | EC-05 |
 | `PETERSEN` | Shawna Petersen, Bayard | Feeder cattle, 165,000, denied | EC-06 |
 | `AMUNDSON` | Wesley Amundson | A telephone application with bad input | EC-09 |
 | `SCHROEDER` | Devin Schroeder, Boone | Livestock, 74,000, withdrawn | EC-10 |
