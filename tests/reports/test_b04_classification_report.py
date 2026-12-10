@@ -3,6 +3,7 @@ import sqlite3
 from types import SimpleNamespace
 
 import pytest
+
 from los.reports.classification import classification_report
 
 

@@ -1,8 +1,8 @@
 from datetime import date
 
 import pytest
-from los.services.classification import record_classifications
 
+from los.services.classification import record_classifications
 from los.workflow.gates import check
 from tests.workflow.test_gates_g01_g04 import APP, REQUEST, _determine, full, grt  # noqa: F401
 
@@ -101,7 +101,6 @@ def test_classification_generic_fact_path_rejects_forged_basis(full):  # noqa: F
 
 def test_classification_actual_booking_snapshot_retains_original_evidence(full):  # noqa: F811
     from los.reports.classification import classification_report
-
     from los.workflow.closing import write_snapshot
     from los.workflow.terms import record_terms
     from tests.workflow.test_closing import TERMS
