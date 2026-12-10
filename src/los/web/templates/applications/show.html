@@ -109,6 +109,13 @@
     <p>Note rate: {{ cr.pricing.note_rate | rate }} · Rate type: {{ cr.pricing.rate_type | label("pricing_terms.rate_type") }}
       {% if cr.pricing.apr %}· APR: {{ cr.pricing.apr | rate }}{% endif %}
       {% if cr.pricing.eir %}· EIR: {{ cr.pricing.eir | rate }}{% endif %}</p>
+    {% if cr.pricing.eir_status == "current" %}
+    <p class="help">Includes the share of costs for the planned closing.</p>
+    {% elif cr.pricing.eir_status == "review" %}
+    <p class="help">Review shared closing costs before using the effective interest rate.</p>
+    {% elif cr.pricing.eir_status == "not_available" %}
+    <p class="help">The effective interest rate is not available for this planned closing.</p>
+    {% endif %}
     {% else %}<p>Not priced yet.</p>{% endif %}
     {% if open and can("applications.price") %}
     <p><a href="/applications/{{ aid }}/credit-requests/{{ cr.credit_request_id }}/pricing">{{ "Change the pricing" if cr.pricing else "Set the pricing" }}</a></p>
