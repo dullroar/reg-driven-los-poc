@@ -3,15 +3,13 @@
 from los.operations.registry import Call, operation
 from los.services import trid_completion
 
-ROLES = ("loan_officer", "compliance")
-
 
 @operation(
     "trid.tolerance_cure",
     "POST",
     "/applications/{application_id}/trid/tolerance-cure",
     summary="Record a tolerance refund and corrected disclosure",
-    roles=ROLES,
+    roles=("loan_officer", "compliance"),
     body={
         "credit_request_id": "Id",
         "consummation_event_id": "Int",
@@ -45,7 +43,7 @@ def tolerance_cure(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/trid/post-consummation-info",
     summary="Record information about a settlement change",
-    roles=ROLES,
+    roles=("loan_officer", "compliance"),
     body={
         "credit_request_id": "Id",
         "consummation_event_id": "Int",
@@ -85,7 +83,7 @@ def post_info(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/trid/post-consummation-correction",
     summary="Record a corrected disclosure after settlement",
-    roles=ROLES,
+    roles=("loan_officer", "compliance"),
     body={
         "credit_request_id": "Id",
         "information_event_id": "Int",
@@ -113,7 +111,7 @@ def post_correction(call: Call) -> dict:
     "POST",
     "/applications/{application_id}/trid/corrected-disclosure",
     summary="Record delivery of an external corrected Closing Disclosure",
-    roles=ROLES,
+    roles=("loan_officer", "compliance"),
     body={
         "credit_request_id": "Id",
         "recipient_party_id": "Id",

@@ -155,6 +155,7 @@ def deadline_row(api, rule, trigger):
     ("refund", "cd", "status"),
     [("2027-05-18T10:00:00-05:00", "CD-ON", "met"), ("2027-05-19T10:00:00-05:00", "CD-LATE", "missed")],
 )
+@pytest.mark.operation("trid.tolerance_cure")
 def test_completion_dl07a_uses_later_actual_refund_and_corrected_cd(api, trid_completion_setup, refund, cd, status):
     body = {
         "credit_request_id": CR,
@@ -173,6 +174,7 @@ def test_completion_dl07a_uses_later_actual_refund_and_corrected_cd(api, trid_co
 
 
 @pytest.mark.parametrize(("cd", "status"), [("CD-INFO-ON", "met"), ("CD-INFO-LATE", "missed")])
+@pytest.mark.operation("trid.post_consummation_correction")
 def test_completion_dl07b_uses_info_trigger_and_actual_corrected_cd(api, trid_completion_setup, cd, status):
     body = {
         "credit_request_id": CR,
@@ -187,6 +189,7 @@ def test_completion_dl07b_uses_info_trigger_and_actual_corrected_cd(api, trid_co
     assert row["satisfied_by_event_id"] == response.json()["event_id"]
 
 
+@pytest.mark.operation("trid.post_consummation_info")
 def test_completion_dl07b_records_settlement_date_separately_from_info_receipt(api, trid_completion_setup):
     body = {
         "credit_request_id": CR,
@@ -205,6 +208,7 @@ def test_completion_dl07b_records_settlement_date_separately_from_info_receipt(a
     assert row["due_at"] == "2027-05-31" and row["status"] in ("open", "missed")
 
 
+@pytest.mark.operation("trid.post_consummation_correction")
 def test_completion_dl07b_correction_does_not_complete_other_information_event(api, trid_completion_setup):
     body = {
         "credit_request_id": CR,
@@ -222,6 +226,7 @@ def test_completion_dl07b_correction_does_not_complete_other_information_event(a
     assert api.post(f"/applications/{APP}/trid/post-consummation-correction", body, OFFICER).status_code != 200
 
 
+@pytest.mark.operation("trid.record_corrected_disclosure", "trid.tolerance_cure")
 def test_completion_external_corrected_disclosure_can_support_refund(api, trid_completion_setup):
     recipient_rt = open_runtime(api.db, clock=FixedClock(when(6, 10)), reference_dir=REFERENCE_DIR)
     recipient = recipient_rt.conn.execute(
@@ -260,6 +265,7 @@ def test_completion_external_corrected_disclosure_can_support_refund(api, trid_c
     assert deadline_row(api, "DL-07a", trid_completion_setup["close"])["status"] == "met"
 
 
+@pytest.mark.operation("trid.record_corrected_disclosure", "trid.tolerance_cure")
 def test_completion_rejects_wrong_external_evidence_and_reuses_identical_cure(api, trid_completion_setup):
     bad = api.post(
         f"/applications/{APP}/trid/corrected-disclosure",
