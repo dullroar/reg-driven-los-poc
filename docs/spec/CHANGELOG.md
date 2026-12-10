@@ -4,6 +4,8 @@ Newest first. Each line names the issue files (in `issues/`) that caused the cha
 
 ## Revision 4 (2026-12-09)
 
+- Specify bounded MLA coverage, evidence, MAPR and disclosure requirements; reserve AR-21, DL-41, N-20 and AT-54–60. (c04-mla-counsel)
+
 - Specify request-scoped RESPA coverage and separate origination duties, source and simulated-delivery boundaries; reserve AR-20, DL-35–40, N-14–19 and AT-47–53. (c01-respa-evidence-and-scope)
 
 - Specify bounded guarantee attribution, origination office and originator evidence, local activity classification, HVCRE reclassification and separate rating dimensions. Add EV-20 and AT-41 through AT-46. Keep existing deferrals until the later implementation steps have evidence. (b01-guarantee-attribution, b01-hvcre-other-risk-weights, b01-specialized-classification, c08-decision-risk-rating-scale, b01-lgd-calibration)

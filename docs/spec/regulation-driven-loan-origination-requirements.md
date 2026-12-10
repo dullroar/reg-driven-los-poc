@@ -381,6 +381,21 @@ Sources: [IRC §§ 1471–1474 and IRS withholding guidance](https://www.irs.gov
 
 **Important distinction:** FATCA primarily concerns financial-account reporting and withholding on qualifying payments. It does not independently impose a universal set of borrower-data collection requirements on ordinary domestic loan originations. Its applicability may arise through borrower equity, patronage distributions, funding relationships or other payment arrangements.
 
+#### Military Lending Act (240–247)
+
+| ID | Requirement | Authority |
+| --- | --- | --- |
+| 240 | Assess consumer credit and each obligated consumer at the transaction, with recorded evidence and an unknown outcome. | 32 CFR 232.3(e)–(g) |
+| 241 | Preserve the source, date, method and outcome of each covered-borrower check, and assess any claimed safe harbor independently. | 32 CFR 232.5 |
+| 242 | Calculate MAPR on the prescribed charges; a covered extension must not exceed 36 percent. | 32 CFR 232.4 |
+| 243 | Assess each applicable prohibited term from actual terms and evidence. | 32 CFR 232.8 |
+| 244 | Provide required written and oral disclosures at or before obligation. | 32 CFR 232.6 |
+| 245 | Preserve request, consumer, actor, source and delivery lineage; distinguish simulated evidence. | 32 CFR 232.5, 232.6 |
+| 246 | Apply coverage and unresolved evidence to offer and closing gates. | 32 CFR 232.4, 232.6, 232.8 |
+| 247 | Surface applicable MLA duties and evidence gaps in the compliance file. | 32 CFR 232.4–.8 |
+
+SCRA is outside this MLA scope.
+
 ### F. Financial accounting, capital and internal controls
 
 CECL and ICFR differ from the consumer compliance regimes in that they do not prescribe a universal loan application form. Instead, they drive data, accounting, reconciliation and control requirements.
@@ -1153,6 +1168,20 @@ The build found these attributes. A rule or a gate reads each one, and no table 
 
 Also added: `credit_decision.reasons_reviewed_by` (3.11), `insurance_policy.coverage_type` (3.12), and `disbursement.nominal`, `disbursement.released_at` and `loan.ybs_*` (3.13).
 
+#### 3.4 MLA request and per-consumer evidence (240–247)
+
+The following request-level records are versioned evidence, not blanket legal conclusions. Each relevant item carries its source, date, authenticated recorder and exact request and consumer identity where applicable. Record versions and prior decisions remain auditable. Collection and access remain subject to existing roles.
+
+| Attribute | Type | Obligation | Meaning |
+| --- | --- | --- | --- |
+| `mla_transaction_evidence` | Record | E | Consumer purpose, financing, secured-property identity, purchase allocations, applicable exclusion evidence and sources. |
+| `mla_consumer_checks` | Record | E | Per-consumer actual-status evidence and distinct source/method/result, check and response timestamps, initiation/application or offer/response links and maintained-record identity; mark simulation. |
+| `mla_mapr_evidence` | Record | E | Cash flows and itemized charges, inclusion/exclusion basis and source version; retain enough precision to compare to the cap. |
+| `mla_terms_evidence` | Record | E | Contract-specific facts for each prohibition and any applicable exception. |
+| `mla_disclosure_evidence` | Record | E | Per-recipient actual retainable written delivery and oral delivery or qualified toll-free provision; exact content, method, source and timestamps. |
+
+Fields within a record do not substitute for the underlying auditable evidence. Fictional-source checks are simulation, never a real DoD or bureau safe-harbor claim.
+
 ### 4. Code sets
 
 Codes are versioned. Where a regulator publishes codes, store the internal code and map to the external one; do not store only the external code. HMDA numeric codes below are **[U]** and must be checked against the current Filing Instructions Guide.
@@ -1439,6 +1468,28 @@ Assess each exception on its own evidence: bridge/swing financing; temporary con
 
 The §1024.5(d) integrated-disclosure or fully evidenced §1026.3(h) assistance route removes §§1024.6, .7, .8, .10 and .33(a), not the entire RESPA regime. Track the disclosure route separately from overall coverage. Do not infer §1026.3(h) from zero interest alone. GFE/HUD applicability outside those routes and the lender's exact assistance disclosure election require independent evidence **[U]**. The relationship between the lender GFE alternative in §1024.15 and an integrated Loan Estimate is not established. A Loan Estimate is not automatically an affiliated-business disclosure or a substitute for its delivery **[U]**.
 
+#### AR-21 — Military Lending Act coverage and assessment (240–247)
+
+For each request, decide consumer-credit scope, each obligated natural person's transaction-specific covered status, and separately whether an eligible and maintained §232.5 check satisfies a safe-harbor method and timing. Missing facts are indeterminate, not a negative status. The §232.5(b) safe-harbor path has an initiation/application or preceding-30-day branch, and a distinct firm-offer branch with a response within 60 days. DoD 2017 Q20 discusses checks during processing; retain exact event and timing proof rather than invent a blanket validity period. Retain exact source response and event links. Simulation cannot prove a real statutory safe harbor.
+
+Consumer credit for this purpose is primarily personal, family or household credit with a finance charge or with a written agreement for more than four installments. Resolve the creditor and its affiliates' transaction standard for credit to covered borrowers, or a qualifying assignee, separately. Determine covered status when the person becomes obligated or opens the account. A later change in military or dependent status does not erase the origination assessment. [32 CFR 232.3](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.3).
+
+The optional conclusive route uses documented Department database information obtained directly or indirectly, or the status indicator in a report from a nationwide consumer reporting agency or its qualifying reseller. The institution's own method is separate. Preserve the response, actor and matching consumer, request and timestamps. The product has no live Department or bureau connection. Do not obtain a historic Department result after obligation or account establishment. A response beyond the 60-day firm-offer window cannot reuse the first result and can serve as a new initiation or application. [32 CFR 232.5](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.5) and [DoD 2017 Q20](https://www.federalregister.gov/documents/2017/12/14/2017-26974/military-lending-act-limitations-on-terms-of-consumer-credit-extended-to-service-members-and).
+
+The dwelling exception applies to a transaction secured by an interest in a dwelling, including a 1–4 unit cooperative or manufactured home whether attached to real property. Vehicle or personal-property purchase exceptions require the financed purchase and security in the very property purchased; an unrelated cash-out component defeats that purchase-only exception. Preserve uncertainty around ancillary products **[U]**. The Reg Z exemption branch must preserve §1026.29's express exception and the separate transaction-not-subject-to-Reg-Z-disclosure clause; a generic Reg Z flag alone does not decide coverage. A negative qualifying §232.5(b) determination has its own transaction-scoped exception and recordkeeping; a simulation does not establish it.
+
+For covered extensions, compute MAPR using §232.4's charge set and applicable exclusions, not only Regulation Z finance charges. Apply an appropriate Regulation Z APR calculation method to supported cash flows; do not accept a displayed rounded rate as proof that the unrounded value is at most 36%. Unsupported cash-flow patterns require review **[P: owner decision 2026-12-09; counsel to confirm]**. Open-end cycles and no-balance participation fee treatment are distinct; do not represent an uncomputable rate as zero.
+
+Include applicable credit-insurance premiums and charges, debt cancellation and suspension fees, credit-related ancillary product fees, finance charges, application fees and participation fees. A named charge is not excluded just because Regulation Z excludes it. The application-fee exception requires the specified institution and short-term small-amount loan, and no more than one such fee per consumer in a rolling 12-month period. The separate reasonable bona fide fee route is for specified non-home-secured open-end credit cards, not a generic loan-fee exemption. It cannot exclude a periodic rate, credit insurance, debt cancellation or suspension, or a credit-related ancillary product. With no open-end balance, do not impose a charge unless it is a qualifying participation fee at most $100 annually or the separate bona fide card participation exception is established. [32 CFR 232.4](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.4).
+
+Assess each §232.8 term on concrete evidence, including legal-recourse waiver, mandatory arbitration and notice, account access, vehicle title, military allotment and prepayment. The same-creditor rollover and lender-class exceptions are conditional, not universal. Iowa ACA institutional characterization and application of its specific exceptions require counsel **[U]**.
+
+Keep each paragraph separate. The rollover rule covers the specified class of payday creditors and a same-creditor transaction, subject to the prior noncovered renewal or refinance exception and the bank, savings association and credit-union exclusion. Test waiver of legal recourse, mandatory arbitration or onerous dispute notice, and unreasonable notice before legal action separately. Where the MAPR complies, an otherwise lawful repayment EFT, salary direct deposit condition, or security interest in later deposits may meet the account-access exception. Vehicle-title security has its own bank, savings association or credit-union exclusion. Required allotment has a distinct military welfare or service relief society exception. Both a prohibition on prepayment and any penalty on prepayment are prohibited. [32 CFR 232.8](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.8).
+
+Actual written MAPR statement, applicable Regulation Z disclosures and payment obligation description, plus oral statement and payment description, are due before or at obligation or account establishment. The compliant toll-free provision is an oral method; it does not require a fabricated completed call. Match recipient, request and timing. Generated notice text alone proves no delivery.
+
+The MAPR statement describes possible costs and need not give a numeric rate or amount. The covered borrower must be able to keep the written statement and payment description. The toll-free method places the number on the creditor-directed application or the required written disclosure and supports provision when the borrower contacts the creditor. It does not replace the written duties. Regulation Z keeps its own disclosure rules. For a renewal or refinance, a new MLA disclosure is required only when the transaction requires new Regulation Z disclosures. [32 CFR 232.6](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.6).
+
 ### 6. Workflow
 
 #### 6.1 Application states
@@ -1589,6 +1640,7 @@ A legal holiday that falls on a weekend is observed on the nearest weekday. The 
 | DL-37 | X good faith estimate, when applicable | Application | Within 3 business days under §1024.2; applicability and alternatives independently assessed **[U]** | M | §1024.7 | 228 |
 | DL-38 | X HUD-1 settlement statement, when applicable | Settlement | At or before settlement; independently assess covered parties and exemptions **[U]** | M | §§1024.8, .10 | 228 |
 | DL-39 | Affiliated-business disclosure | Each supported referral; lender-required-use timing separately assessed | At or before referral, with statutory application/GFE alternatives only where proven **[U]** | M | §1024.15(b)(1) | 229 |
+| DL-41 | Written and oral MLA disclosures | Covered consumer and credit request, tracked before obligation or account establishment | At or before obligation or account establishment; each relevant recipient | M | 32 CFR 232.6 | 244 |
 | DL-40 | Initial escrow statement | Covered account established | At settlement or within 45 calendar days of settlement for account established as a loan condition; otherwise within 45 calendar days of establishment | M | §1024.17(g)(1) | 232 |
 
 For DL-35, an applicable early denial or withdrawal before the end of the applicable period may remove the duty; a later denial or withdrawal does not erase a missed or completed occurrence. Keep exact occurrence, request and actual event ordering. The other duties apply their own conditions; no application-wide generic close completes a sibling duty. A `BD-G` date is valid only where the institution's actual offices-open schedule is established; otherwise the legal due date needs review. E-SIGN conditions are separate for electronic delivery. **[P: owner decision 2026-12-09; counsel to confirm]**
@@ -1670,6 +1722,8 @@ A gate is a hard stop. Passing it requires each listed item to be `met`, `not_ap
 | G-08 | HMDA register lock for the quarter | Every final action in the quarter has a complete, validated register row or a documented exclusion |
 
 Readings of the gates (added in revision 2).
+
+- **G-03 and G-05 MLA origination checks.** Before an offer, resolve applicable MLA scope, the MAPR limit and prohibited terms. The offer condition does not block a denial or its notice. At consummation, check against the actual obligation terms and require timely written and oral evidence for each covered recipient. Recognize the independently proven applicable oral route without imposing a waiting period that §232.6 does not prescribe. A generic override does not establish evidence of provision. **[P: owner decision 2026-12-09; counsel to confirm]**.
 
 - **G-03 for a denial.** A failed condition can be the reason for a denial. If every condition applied to a denial, the system would block the denial and its notice. The conditions that apply to every credit decision, offer or denial, are: the workflow state allows a decision; the approver has authority (IC-1); the duties are separate (IC-2); and, for a denial, the adverse reasons are selected (G-04 then controls the notice). The conditions that apply only to a decision to offer credit are: application complete; AR-10, AR-11 and AR-12 resolved; AR-15 within limit; identity verified; underwriting standards met or exceptions approved (CD-1); valuation meets AR-13 and AR-05. An authorized denial is recorded with no exposure approved. **[U]**
 - **G-03 joint intent.** For an offer with two or more applicants, require evidence of joint intent at application. An application record that shows each applicant stated joint intent at application satisfies this condition. A joint financial statement or later note signatures do not prove it. Late capture of evidence of contemporaneous intent is distinct from a later statement of intent. An approved override is the only route past the demo G-03 exception for late intent evidence. It retains actor, reason and history; it does not establish the missing legal fact, represent legal compliance, cure a statutory defect or permit a prohibited signature. Do not block a denial or its notice on this offer condition. G-05 retains its independent check. **[P: owner decision 2026-12-09; counsel to confirm]**
@@ -1769,6 +1823,10 @@ Readings of the proof of concept **[U]**: the milestones are an offer of credit 
 
 Determine coverage for each Part 617 right independently. AR-09 and its EIR result do not decide Subpart D coverage. For covered decisions, § 617.7300 requires prompt written notice to all primary applicants; adverse decisions also require reasons and the review procedure. The 30-day review request period starts on receipt. The FCA examination manual excludes rural-home loans under § 613.3030 and farm-related service business loans under § 613.3020 from Subpart D decision notices. Do not extend that exclusion to all Part 617 rights or infer it from consumer purpose alone. Apply the limited waiver and secondary-market exceptions of §§ 617.7010 and 617.7015 separately. Missing coverage facts require attention **[U]**. A favorable review requires a new evaluation of closing duties; it does not prove closing.
 
+#### 7.5 MLA regime and gate evidence (240–247)
+
+Regime `mla` is assessed per request and consumer. Unknown scope or needed proof is attention, not not-applicable. G-03 checks covered credit's MAPR and prohibited terms before offer where applicable; G-05 checks them again and verifies recipient-specific written/oral evidence by obligation. A no-coverage finding needs positive evidence. Preserve other regime assessments and historical records.
+
 ### 8. Notices and disclosures
 
 Each template lists the content the rule requires. Templates are versioned; the rendered copy is stored (3.10).
@@ -1821,9 +1879,13 @@ A simulated list, booklet or disclosure is labeled fictional and is not evidence
 
 For §1024.17, aggregate analysis precedes establishment; the cushion is no greater than one-sixth of estimated annual payments, subject to a lower contractual or state limit; monthly charges follow §1024.17(c). The initial statement and calculation are specified here and deferred to `t07-escrow-estimate`. Establishment of an account is a separate predicate; this section does not itself require one. §1024.12 prohibits the specified disclosure-preparation charges. A record of a referral, relationship and compensation can support review under §1024.14; it does not detect or determine a kickback. §1024.16 concerns a seller's required title insurer and is not a universal lender title-provider ban.
 
+| N-20 | Military Lending Act disclosures | Retainable MAPR statement, applicable Regulation Z disclosures and payment-obligation description; separately prove oral method and actual timing for each consumer | 32 CFR 232.6 |
+
 ### 9. Record retention (082)
 
 The period for a record is the longest that applies to it. A legal hold suspends disposal.
+
+The optional MLA safe-harbor method requires timely creation and subsequent maintenance of the transaction-specific information obtained. Section 232.5(b)(3) does not give a numeric retention term. Preserve the response and event links without assigning a disposal date from that provision. [32 CFR 232.5](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.5).
 
 | Record | Minimum period | Runs from | Source |
 |---|---|---|---|
@@ -1924,6 +1986,14 @@ Dates assume offices open Monday to Friday and no federal holiday in the window.
 | AT-51 | Two distinct referrals and persons; separate required-use and GFE-alternative evidence | Assess N-18/DL-39 | Each referral needs its own supported disclosure and timing; a Loan Estimate alone is not a substitute. |
 | AT-52 | $2,400 tax and $1,200 insurance annual disbursements, conditional escrow established at settlement | Assess §1024.17 and N-19 | Monthly estimated payments $300 before cushion; cushion no greater than $600 subject to lower limit; initial statement at settlement or within 45 calendar days; actual content and delivery need proof. |
 | AT-53 | Same collateral in two requests, one missing an actual lien or lender source; separate assumption, conversion, secondary transfer and vacant-build scenarios | Run AR-20 | Scope and timing evidence remain request-specific; unknown is review; no assumption or exemption is fabricated from a missing fact. |
+
+| AT-54 | Two consumers, one covered; unknown and later status change | Assess AR-21 | Scope and historical results remain request/person specific; unknown is review. |
+| AT-55 | Qualifying check 30 vs 31 days before application; firm offer response 60 vs 61 days; later processing | Assess check | Evaluate the actual timing route and retained source; no blanket validity period or fabricated safe harbor. |
+| AT-56 | Purchased car secured by itself, different car, and unrelated cash-out; secured cooperative | Assess AR-21 | Only supported same-property purchase exemption applies; covered dwelling exception does not depend on real-property attachment. |
+| AT-57 | Supported closed-end MAPR 36.000 vs 36.001 percent; unrounded 36.0004 displayed as 36.000 | Assess MAPR | Equality passes, higher values fail; display rounding does not create a pass. |
+| AT-58 | Arbitration, prepayment and account access; qualifying direct debit versus unauthorized access | Assess terms | Each restriction and exception has its own evidence; unknown is review. |
+| AT-59 | Written and oral before/equal/after obligation; compliant toll-free number, no call, distinct recipients | Assess N-20 | Retainable delivery and valid oral route must be timely and recipient-specific; toll-free route does not require a completed call. |
+| AT-60 | No-balance open-end cycle and participation fees $100/$100.01 annually | Assess applicable cycle rule | No synthetic zero MAPR; apply the statutory participation-fee test and its separate card exception. |
 
 ### 12. Traceability
 

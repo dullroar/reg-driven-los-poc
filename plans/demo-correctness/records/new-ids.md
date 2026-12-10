@@ -37,3 +37,11 @@
 - DL-35: counseling list; DL-36: X booklet; DL-37: GFE; DL-38: HUD-1; DL-39: affiliated disclosure; DL-40: initial escrow statement.
 - N-14: counseling list; N-15: X booklet; N-16: GFE; N-17: HUD-1; N-18: affiliated disclosure; N-19: initial escrow statement.
 - AT-47: acreage and purpose; AT-48: construction, bridge and cooperative; AT-49: partial exceptions; AT-50: counseling timing and proof; AT-51: referral scope; AT-52: escrow; AT-53: distinct requests and transaction exceptions.
+
+## C04 MLA (draft; reconcile after C03)
+
+- 240–247: coverage, status check, MAPR, terms, disclosures, provenance, gates and regime.
+- AR-21: request and consumer MLA assessment.
+- DL-41: MLA written and oral disclosure timing before or at obligation or account establishment.
+- N-20: written and oral MLA disclosures; timing is before or at obligation.
+- AT-54–60: scope, check timing, exceptions, MAPR, terms, delivery and open-end cycle.
