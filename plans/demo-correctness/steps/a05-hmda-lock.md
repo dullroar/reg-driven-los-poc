@@ -1,6 +1,6 @@
 ---
 id: a05-hmda-lock
-status: pending
+status: done
 depends_on: [s12-fig-export]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/workflow tests/api tests/reports -k 'g08 or lock' && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T00:10:53Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Make the lock of the HMDA quarter read final actions correctly
