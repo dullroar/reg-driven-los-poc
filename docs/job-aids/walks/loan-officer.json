@@ -186,5 +186,15 @@
       { "expect": "Rule text" },
       { "shot": "requirement", "caption": "The requirement of the specification" }
     ]
+  },
+  {
+    "title": "Review the guarantee record",
+    "actions": [
+      { "start_as": "Oscar Orchard" },
+      { "open": { "application": "A-2027-0017" } },
+      { "expect": "Guarantees" },
+      { "expect": "No documented guarantee." },
+      { "shot": "guarantee-review", "caption": "The read view when the application has no documented guarantee" }
+    ]
   }
 ]

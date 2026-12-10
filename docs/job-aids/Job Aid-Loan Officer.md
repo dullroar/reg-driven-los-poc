@@ -326,6 +326,31 @@ Result: the page shows the text of the requirement in the specification.
 
 ![The requirement of the specification](images/loan-officer/21-requirement.png)
 
+## Record and review a documented guarantee
+
+Open the protected application and read **Guarantees**. The borrower and credit request named in this panel
+are the ones protected by that guarantee. A person's role on an application does not prove a signed
+guarantee. When the panel says **No documented guarantee**, check the record before drawing a conclusion.
+
+![The read view when the application has no documented guarantee](images/loan-officer/22-guarantee-review.png)
+
+To record the guarantee in this demo, the Loan Officer uses the documented guarantee API. The panel is
+read-only. Prepare the exact credit request, provider, protected party, covered obligation, effective date,
+amount or percentage, and document. The signature basis is recorded separately. If the guarantee is
+being used for attribution, give the supported exposure amount and the current fact version on which
+you relied. Do not treat a spouse's relationship alone as a reason to require a signature.
+
+Rehearse with **CB-02** from the repository root. Use an unused path for the fictional database.
+
+```sh
+python3 test-cases/run.py --only CB-02 --db /tmp/los-guarantee-rehearsal.sqlite3
+```
+
+The rehearsal reports one pass. It records a $500,000 guarantee on a $2 million obligation, checks the
+provider's attributed total, and tests why stale evidence must be refreshed. Ending the guarantee
+does not erase the earlier calculation. The demo records staff evidence and does not verify the
+signed document itself. See the [guarantee API](../api.md).
+
 ## What the product stops, and why
 
 | What you do | What you see | Why | What to do next |

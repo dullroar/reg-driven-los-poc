@@ -10,18 +10,18 @@ A lender with many regulatory duties can build a working loan origination system
 
 ## 2. The proof
 
-Run each command from the root of the repository. The figures are from checkpoint A on 2026-12-10. The [cycle 4 summary](../test-cases/results/cycle-4-summary.md) records the evidence and its limits.
+Run each command from the root of the repository. The figures are from checkpoint B on 2026-12-10. The [cycle 5 summary](../test-cases/results/cycle-5-summary.md) records the evidence and its limits.
 
 | What | Number | Command |
 | --- | --- | --- |
-| Requirements | 225, with 189 built and 36 deferred | `python3 scripts/trace.py reqs --strict` |
-| Rule and acceptance identifiers tracked by strict coverage | 147 of 147 | `python3 scripts/trace.py coverage --strict` |
+| Requirements | 225, with 194 built and 31 deferred | `python3 scripts/trace.py reqs --strict` |
+| Rule and acceptance identifiers tracked by strict coverage | 153 of 153 | `python3 scripts/trace.py coverage --strict` |
 | Applicability rules, deadlines, notices in the specification | 19, 38, 11 | `python3 scripts/trace.py ids` |
 | Notice templates | 14 | `rg -c '^N-' data/reference/notices.csv` |
-| Operations of the API | 147 | `python3 scripts/dev.py los api list` |
-| Automated tests | 3,943 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
-| System test cases that pass | 47 of 47, with 2,129 API calls | `python3 test-cases/run.py` |
-| Applications that the system test makes | 56. Among all 66, 3 are booked and 8 denied. | A, below |
+| Operations of the API | 163 | `python3 scripts/dev.py los api list` |
+| Automated tests | 4,163 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
+| System test cases that pass | 52 of 52, with 2,432 API calls | `python3 test-cases/run.py` |
+| Applications that the system test makes | 68. Among all 78, 5 are booked and 9 denied. | A, below |
 | Applications of the demonstration | 28 | B, below |
 | Job aids that a browser walk can run again | 7, plus the sample walk | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 
@@ -41,19 +41,19 @@ Each role has a [job aid](./job-aids/README.md) that a browser tool can run on a
 
 | Role | What the tester does |
 | --- | --- |
-| Loan Officer | Takes and prices an application, gives the Loan Estimate and orders a valuation. |
+| Loan Officer | Takes and prices an application, gives the Loan Estimate, orders a valuation and can record a supported guarantee through the API. |
 | Customer Service Representative | Enters an application, gets a fictional credit report and sends notices. |
 | Credit Analyst | Reads the scorecard, writes the credit narrative and records a decision with reasons. |
 | Appraiser | Records a value and certifies independence, without the amount asked. |
 | Compliance Specialist | Reads the compliance dashboard, approves an override and builds the HMDA register. |
-| Examiner | Follows a determination to its facts and citation, and changes no data. |
-| Approver, Closer, funding roles, Administrator | Approve, close, fund and book a loan. Move the demonstration clock and change a parameter. |
+| Examiner | Follows a determination to its facts and citation, reads original booked principal by activity, and changes no credit data. |
+| Approver, Closer, funding roles, Administrator | Approve, close, fund and book a loan. An Approver can record an evidenced HVCRE reclassification through the API. An Administrator can move the demonstration clock and change a parameter. |
 
 ## 3. What it does not prove
 
 - **No lawyer reviewed it.** No lawyer and no compliance officer reviewed the specification, the code or the working answers of the institution.
 - **Questions are open.** The owner decided the four older system-test questions. Other issues remain in the [issue folder](./spec/issues/), including later valuation-revision authoring and creation of the annual HMDA reporting-year event.
-- **Parts are not built.** `docs/spec/deferred.csv` lists 36 requirements with reasons, among them HMDA fields, CECL, Call Report items and guarantees.
+- **Parts are not built.** `docs/spec/deferred.csv` lists 31 requirements with reasons, among them HMDA fields, CECL and Call Report items. The booked-principal report is not current exposure. The demo ratings are not a calibrated loss scale.
 - **Regimes are set aside.** Item OI-10 names them: OFAC screening, the SAFE Act and NMLS, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
 - **Some output is partial.** The Loan Estimate and the Closing Disclosure are summary sheets, not the official forms. The HMDA register data file can show gaps and pending edits. It is not a filing or platform validation.
 - **No real connection.** There is no link to a credit bureau, flood vendor, document store, signature service or general ledger. The credit bureau is a fictional simulator.
@@ -82,7 +82,7 @@ The project refused each item that does not help a tester of one role, a complia
 | Not built | Why the proof does not need it |
 | --- | --- |
 | Real connections to other systems | Each one needs a contract and private data. A simulator or a record shows where it fits. |
-| Authentication, single sign-on, branches, teams | Each institution has its own. The role check on each operation is the part that matters. |
+| Authentication, single sign-on, full branch and team administration | Each institution has its own. The demo records the originating office separately from the staff assignment. |
 | A portal for applicants, electronic mail, text messages, a mobile layout | The proof is about the work of the staff. |
 | Loan servicing, the general ledger, the Call Report, CECL | They are outside origination. |
 | A pricing engine | The Loan Officer enters the rate. Pricing is a business choice. |
