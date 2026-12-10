@@ -2,11 +2,18 @@
 
 import pytest
 
+from los.operations import all_operations
 from tests.web.conftest import sign_in
 from tests.web.screen_text import screen_problems, visible_text
 
 APP = "/applications/s01-app-1"
 OFFICER = "u-officer"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def operation_reference_loaders():
+    # Register the stored event types before the isolated web database loads reference data.
+    all_operations()
 
 
 def _post(client, path, body):
