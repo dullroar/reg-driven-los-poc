@@ -22,6 +22,8 @@ DETAIL_KEYS = {
     "interior_visit_required",
     "second_appraisal_required",
     "income_capacity_documentation_required",
+    "income_capacity_documentation_reason",
+    "business_loan_exemption_reason",
 }
 
 NO_HPML = Result(
@@ -55,6 +57,7 @@ def context(
     link_facts=None,
     amounts=None,
     sale_real_estate=None,
+    cash_rental=None,
 ):
     """One collateral link CL1 from credit request CR1 to collateral C1.
 
@@ -88,6 +91,8 @@ def context(
         }
         if sale_real_estate is not None:
             facts[("repayment_source", source_id)]["depends_on_real_estate_sale"] = sale_real_estate
+        if cash_rental is not None:
+            facts[("repayment_source", source_id)]["depends_on_cash_rental_of_real_estate"] = cash_rental
 
     outcomes = {}
     if purpose is not None:
@@ -110,6 +115,27 @@ def context(
 
 def run(ctx):
     return evaluate("AR-13", ctx, "CL1")
+
+
+def business_context(**kwargs):
+    return context(
+        link_facts={"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"},
+        amounts={"fca_business_loan_evidence": {"category": "business_entity", "reference": "DOC-1"}},
+        sale_real_estate=kwargs.pop("sale_real_estate", "N"),
+        **kwargs,
+    )
+
+
+def income_basis(integral, supports, rental=False, agriculture=False):
+    return {
+        "income_capacity_basis": {
+            "integral_to_primary_repayment": integral,
+            "supports_primary_repayment": supports,
+            "rental_market_appeal": rental,
+            "integral_to_agricultural_or_aquatic_operation": agriculture,
+            "reference": "DOC-INCOME",
+        }
+    }
 
 
 def test_unclaimed_consumer_home_does_not_wait_for_repayment_source():
@@ -149,6 +175,20 @@ def test_claimed_fca_business_exemption_uses_explicit_all_real_estate_sale_and_c
     assert result.details["exemption_basis"] == "business_loan_not_real_estate_dependent"
 
 
+def test_claimed_fca_business_exemption_rejects_unproved_category():
+    claim = {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"}
+    result = run(context(value="900000.00", purpose="agricultural", link_facts=claim))
+    assert result.outcome == "appraisal_licensed_or_certified"
+    assert "review" in result.details["business_loan_exemption_reason"]
+    assert "credit_request:CR1:fca_business_loan_evidence" in result.missing_facts
+
+
+def test_claimed_fca_business_exemption_does_not_choose_between_rank_one_sources():
+    result = run(business_context(value="900000.00", sources=((1, "N", "N"), (1, "N", "N"))))
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:child:repayment_source:unique_rank_1" in result.missing_facts
+
+
 @pytest.mark.parametrize(("required", "outcome"), [(True, "appraisal_certified"), (None, "indeterminate")])
 def test_lien_not_required_exemption_requires_evidence(required, outcome):
     link = {"appraisal_exemption_claimed": "lien_not_required_other_reasons"}
@@ -158,7 +198,7 @@ def test_lien_not_required_exemption_requires_evidence(required, outcome):
 
 
 def test_future_property_income_requires_documentation():
-    result = run(context(value="600000.00", sources=((1, "N", "N", "Y"),)))
+    result = run(context(value="600000.00", sources=((1, "N", "N", "Y"),), link_facts=income_basis(True, True)))
     assert result.details["income_capacity_documentation_required"] is True
 
 
@@ -209,31 +249,44 @@ def test_without_a_transaction_value_the_note_amount_comes_before_the_requested_
 
 @pytest.mark.parametrize("purpose", ["agricultural", "business_commercial"])
 def test_a_business_loan_that_does_not_depend_on_real_estate_needs_only_a_valuation(purpose):
-    result = run(context(value="900000.00", purpose=purpose))
+    result = run(business_context(value="900000.00", purpose=purpose))
     assert result.outcome == "valuation"
     assert result.details["exemption_basis"] == "business_loan_not_real_estate_dependent"
 
 
 def test_a_business_loan_that_depends_on_cash_rental_gets_no_exemption():
-    result = run(context(value="900000.00", purpose="agricultural", sources=((1, "N", "Y"),)))
+    result = run(business_context(value="900000.00", purpose="agricultural", sources=((1, "N", "Y"),), cash_rental="Y"))
     assert result.outcome == "appraisal_licensed_or_certified"
     assert not result.details["exemption_basis"]
 
 
+def test_business_claim_distinguishes_cash_rental_from_other_rental():
+    sources = ((1, "N", "Y"),)
+    pending = run(business_context(value="900000.00", sources=sources))
+    assert pending.outcome == "indeterminate"
+    assert "repayment_source:RS1:depends_on_cash_rental_of_real_estate" in pending.missing_facts
+    noncash = run(business_context(value="900000.00", sources=sources, cash_rental="N"))
+    assert noncash.outcome == "valuation"
+
+
 def test_a_business_loan_that_depends_on_the_sale_of_real_estate_gets_no_exemption():
-    result = run(context(value="900000.00", purpose="business_commercial", sources=((1, "Y", "N"),)))
+    result = run(
+        business_context(
+            value="900000.00", purpose="business_commercial", sources=((1, "Y", "N"),), sale_real_estate="Y"
+        )
+    )
     assert result.outcome == "appraisal_licensed_or_certified"
     assert not result.details["exemption_basis"]
 
 
 def test_the_business_loan_exemption_includes_the_exact_limit():
-    result = run(context(value="1000000.00", purpose="agricultural"))
+    result = run(business_context(value="1000000.00", purpose="agricultural"))
     assert result.outcome == "valuation"
     assert result.details["exemption_basis"] == "business_loan_not_real_estate_dependent"
 
 
 def test_the_business_loan_exemption_ends_above_the_limit():
-    result = run(context(value="1000000.01", purpose="agricultural"))
+    result = run(business_context(value="1000000.01", purpose="agricultural"))
     assert result.outcome == "appraisal_certified"
     assert not result.details["exemption_basis"]
 
@@ -246,14 +299,14 @@ def test_a_consumer_loan_gets_no_business_loan_exemption():
 
 def test_only_the_rank_1_repayment_source_counts_for_the_exemption():
     sources = ((2, "N", "Y"), (1, "N", "N"))
-    result = run(context(value="900000.00", purpose="agricultural", sources=sources))
+    result = run(business_context(value="900000.00", purpose="agricultural", sources=sources))
     assert result.outcome == "valuation"
     assert result.details["exemption_basis"] == "business_loan_not_real_estate_dependent"
 
 
 def test_a_rank_1_source_that_depends_on_rental_blocks_the_exemption_even_when_rank_2_does_not():
     sources = ((1, "N", "Y"), (2, "N", "N"))
-    result = run(context(value="900000.00", purpose="agricultural", sources=sources))
+    result = run(business_context(value="900000.00", purpose="agricultural", sources=sources, cash_rental="Y"))
     assert result.outcome == "appraisal_licensed_or_certified"
 
 
@@ -377,13 +430,13 @@ def test_real_estate_types_are_evaluated_by_value(collateral_type):
 
 
 def test_a_loan_over_the_licensed_threshold_that_depends_on_rental_needs_income_documentation():
-    result = run(context(value="300000.00", sources=((1, "N", "Y"),)))
+    result = run(context(value="300000.00", sources=((1, "N", "Y"),), link_facts=income_basis(True, True)))
     assert result.outcome == "appraisal_licensed_or_certified"
     assert result.details["income_capacity_documentation_required"] is True
 
 
 def test_a_loan_over_the_licensed_threshold_that_depends_on_sale_needs_income_documentation():
-    result = run(context(value="300000.00", sources=((1, "Y", "N"),)))
+    result = run(context(value="300000.00", sources=((1, "Y", "N"),), link_facts=income_basis(True, True)))
     assert result.details["income_capacity_documentation_required"] is True
 
 
@@ -394,7 +447,7 @@ def test_a_loan_at_the_licensed_threshold_needs_no_income_documentation():
 
 
 def test_a_loan_that_does_not_depend_on_real_estate_needs_no_income_documentation():
-    result = run(context(value="300000.00", sources=((1, "N", "N"),)))
+    result = run(context(value="300000.00", sources=((1, "N", "N"),), link_facts=income_basis(False, False)))
     assert result.details["income_capacity_documentation_required"] is False
 
 

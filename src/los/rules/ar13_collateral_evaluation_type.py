@@ -21,6 +21,7 @@ of the rank 1 repayment source; the AR-01 outcome and the AR-05 result of the cr
 
 from decimal import Decimal
 
+from los.rules.ar13_income_capacity import income_capacity_duty
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
 from los.spec import implements
 
@@ -34,7 +35,6 @@ OUTCOMES = (APPRAISAL_CERTIFIED, APPRAISAL_LICENSED_OR_CERTIFIED, VALUATION, NOT
 # attached to the land. "other" is not on the list: see the notes of step b13.
 REAL_ESTATE_TYPES = ("farm_real_estate", "dwelling_1_4", "multifamily", "commercial_real_estate", "unimproved_land")
 DWELLING_TYPES = ("dwelling_1_4", "manufactured_home")
-BUSINESS_PURPOSES = ("agricultural", "business_commercial")
 
 BUSINESS_LOAN = "business_loan_not_real_estate_dependent"
 ABUNDANCE_OF_CAUTION = "abundance_of_caution"
@@ -79,19 +79,14 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
     else:
         outcome = VALUATION
 
-    # The income documentation and the business-loan exemption both depend on the primary repayment source.
-    # Only a value over the licensed threshold needs the answer.
-    depends_on_real_estate = income_documentation = False
-    if value > licensed:
-        source_id = _rank_one_source(ctx, credit_request_id)
-        depends_on_real_estate = _depends_on_real_estate(ctx, source_id)
-        income_documentation = depends_on_real_estate or (
-            ctx.fact("repayment_source", source_id, "depends_on_future_income_of_property") == "Y"
-        )
+    income_documentation, income_reason, income_missing = income_capacity_duty(
+        ctx, collateral_link_id, applicable=value > licensed
+    )
 
     exemption_basis = ""
+    exemption_reason = ""
     if outcome != VALUATION:
-        exemption_basis = _exemption_basis(ctx, collateral_link_id, credit_request_id, value, depends_on_real_estate)
+        exemption_basis, exemption_reason = _exemption_basis(ctx, collateral_link_id, credit_request_id, value)
         if exemption_basis:
             outcome = VALUATION
 
@@ -120,16 +115,36 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
         extras.append("an interior visit (HPML rule)")
     if second_appraisal:
         extras.append("a second appraisal by a different appraiser (HPML rule)")
-    if income_documentation:
+    if income_documentation is True:
         extras.append("documentation of the income and debt-servicing capacity of the property")
     if extras:
         text += " Also required: " + " and ".join(extras) + "."
 
     return Result(
         outcome,
-        details=_details(str(value), exemption_basis, hpml_applies, second_appraisal, income_documentation),
+        details=_details(
+            str(value),
+            exemption_basis,
+            hpml_applies,
+            second_appraisal,
+            income_documentation,
+            income_reason,
+            exemption_reason,
+        ),
         rationale=text,
         cites=CITES,
+        missing_facts=tuple(
+            dict.fromkeys(
+                (
+                    *income_missing,
+                    *(
+                        (f"credit_request:{credit_request_id}:fca_business_loan_evidence",)
+                        if exemption_reason.startswith("The FCA business-loan category")
+                        else ()
+                    ),
+                )
+            )
+        ),
     )
 
 
@@ -155,44 +170,69 @@ def _transaction_value(ctx: RuleContext, credit_request_id: str) -> Decimal:
     return value
 
 
-def _depends_on_real_estate(ctx: RuleContext, source_id: str) -> bool:
-    """Say if the rank 1 repayment source depends on the sale or the rental of real estate."""
-    if ctx.fact("repayment_source", source_id, "depends_on_collateral_sale") == "Y":
-        return True
-    return ctx.fact("repayment_source", source_id, "depends_on_real_estate_rental") == "Y"
-
-
 def _rank_one_source(ctx: RuleContext, credit_request_id: str) -> str:
+    found = []
     for source_id in ctx.children("credit_request", credit_request_id, "repayment_source"):
         if ctx.fact("repayment_source", source_id, "rank") == 1:
-            return source_id
-    # Without a primary repayment source the rule can not apply 614.4260(c)(2) or 614.4265(c).
-    raise MissingFact("credit_request", credit_request_id, "child:repayment_source:rank_1")
+            found.append(source_id)
+    if len(found) == 1:
+        return found[0]
+    raise MissingFact(
+        "credit_request",
+        credit_request_id,
+        "child:repayment_source:rank_1" if not found else "child:repayment_source:unique_rank_1",
+    )
 
 
 def _exemption_basis(
-    ctx: RuleContext, collateral_link_id: str, credit_request_id: str, value: Decimal, depends_on_real_estate: bool
-) -> str:
+    ctx: RuleContext, collateral_link_id: str, credit_request_id: str, value: Decimal
+) -> tuple[str, str]:
     """Return the 12 CFR 614.4260(c) exemption that applies, or an empty text."""
-    purpose = ctx.outcome("AR-01", credit_request_id).outcome
-    # An undecided purpose gives no business-loan exemption: an appraisal is the more restrictive reading.
-    if (
-        purpose in BUSINESS_PURPOSES
-        and value <= ctx.param("fca_business_loan_appraisal_exemption")
-        and not depends_on_real_estate
-    ):
-        return BUSINESS_LOAN
-
     claim = ctx.fact("collateral_link", collateral_link_id, "appraisal_exemption_claimed", default=None)
+    if claim == BUSINESS_LOAN:
+        if value > ctx.param("fca_business_loan_appraisal_exemption"):
+            return "", "The transaction exceeds the business-loan exemption limit."
+        proof = ctx.fact("credit_request", credit_request_id, "fca_business_loan_evidence", default=None)
+        if (
+            isinstance(proof, dict)
+            and proof.get("category") == "not_business"
+            and isinstance(proof.get("reference"), str)
+            and proof["reference"].strip()
+        ):
+            return "", "The recorded FCA category is not a business loan."
+        if (
+            not isinstance(proof, dict)
+            or proof.get("category") not in ("business_entity", "farming_individual")
+            or not isinstance(proof.get("reference"), str)
+            or not proof["reference"].strip()
+        ):
+            return "", "The FCA business-loan category is not established; review the claim."
+        source_id = _rank_one_source(ctx, credit_request_id)
+        sale = ctx.fact("repayment_source", source_id, "depends_on_real_estate_sale", default=None)
+        rental = ctx.fact("repayment_source", source_id, "depends_on_real_estate_rental", default=None)
+        if sale == "Y":
+            return "", "The principal repayment source may depend on real estate sale or rental."
+        cash_rental = ctx.fact("repayment_source", source_id, "depends_on_cash_rental_of_real_estate", default=None)
+        if cash_rental is None and rental == "N":
+            cash_rental = "N"
+        if cash_rental == "Y":
+            return "", "The principal repayment source may depend on real estate sale or rental."
+        if sale != "N":
+            raise MissingFact("repayment_source", source_id, "depends_on_real_estate_sale")
+        if cash_rental != "N":
+            raise MissingFact("repayment_source", source_id, "depends_on_cash_rental_of_real_estate")
+        return BUSINESS_LOAN, ""
     if claim == ABUNDANCE_OF_CAUTION:
         taken = ctx.fact("collateral_link", collateral_link_id, "taken_in_abundance_of_caution", default=False)
-        return ABUNDANCE_OF_CAUTION if taken is True else ""
+        return (ABUNDANCE_OF_CAUTION if taken is True else ""), ""
     if claim == LIEN_NOT_REQUIRED:
-        return claim if ctx.fact("collateral_link", collateral_link_id, "statutorily_required_lien") is False else ""
+        return (
+            claim if ctx.fact("collateral_link", collateral_link_id, "statutorily_required_lien") is False else ""
+        ), ""
     if claim in CLAIMS_TAKEN_AS_STATED:
-        return claim
+        return claim, ""
     # A claim of the business-loan exemption that fails the test above gives no exemption.
-    return ""
+    return "", ""
 
 
 def _requirement_text(
@@ -217,7 +257,15 @@ def _requirement_text(
     return f"The transaction value {value} is not over {licensed}, so a valuation by a qualified evaluator is enough."
 
 
-def _details(value: str, basis: str, hpml_applies: bool, second: bool, income: bool) -> dict[str, object]:
+def _details(
+    value: str,
+    basis: str,
+    hpml_applies: bool,
+    second: bool,
+    income: bool | None,
+    income_reason: str = "",
+    exemption_reason: str = "",
+) -> dict[str, object]:
     return {
         "transaction_value": value,
         "exemption_basis": basis,
@@ -225,4 +273,6 @@ def _details(value: str, basis: str, hpml_applies: bool, second: bool, income: b
         "interior_visit_required": hpml_applies,
         "second_appraisal_required": second,
         "income_capacity_documentation_required": income,
+        "income_capacity_documentation_reason": income_reason,
+        "business_loan_exemption_reason": exemption_reason,
     }
