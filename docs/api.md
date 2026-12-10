@@ -212,6 +212,10 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `flood.determination_completion_options` | GET | `/api/v1/applications/{application_id}/flood-determination-completion-options` | loan_officer, customer_service_rep, compliance, examiner |  | List flood determination completion evidence |
 | `flood.record_determination_completion` | POST | `/api/v1/applications/{application_id}/flood-determination-completions` | loan_officer, compliance | `deadline_id`: Int, `flood_determination_id`: Id, `evidence_document_id`: Id | Record completion of a flood determination |
 | `gates.check` | GET | `/api/v1/applications/{application_id}/gates/{gate_id}` | any user |  | The result of one gate now: passed and the blockers |
+| `guarantees.change` | POST | `/api/v1/applications/{application_id}/guarantees/{guarantee_id}/change` | loan_officer, underwriter | `values`: Object, `reason`: Text | Change documented guarantee terms |
+| `guarantees.end` | POST | `/api/v1/applications/{application_id}/guarantees/{guarantee_id}/end` | loan_officer, underwriter | `end_date`: Date, `reason`: Text | Record the end of a guarantee |
+| `guarantees.list` | GET | `/api/v1/applications/{application_id}/guarantees` | loan_officer, customer_service_rep, underwriter, approver, closer, compliance, examiner |  | List the guarantees for an application |
+| `guarantees.record` | POST | `/api/v1/applications/{application_id}/guarantees` | loan_officer, underwriter | `credit_request_id`: Id, `provider_party_id`: Id, `protected_party_id`: Id, `values`: Object | Record a guarantee for a credit request |
 | `hmda.build` | POST | `/api/v1/reports/hmda/{quarter}/build` | compliance |  | Store the register rows of an open quarter |
 | `hmda.document_exclusion` | POST | `/api/v1/reports/hmda/{quarter}/exclusions` | compliance | `credit_request_id`: Id, `reason`: Text | Document why a credit request is not on the register |
 | `hmda.external_submission` | GET | `/api/v1/reports/hmda/{year}/external-submission` | compliance, examiner |  | Read recorded evidence of an external annual submission |

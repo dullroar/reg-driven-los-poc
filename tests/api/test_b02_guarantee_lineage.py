@@ -46,35 +46,48 @@ def test_guarantee_changed_and_ended_in_one_application_refreshes_the_providers_
         "already_in_provider_exposure": False,
     }
     prefix = f"/applications/{obligor_app}/guarantees"
-    result = ok(
-        api.post(
-            prefix,
-            {
-                "credit_request_id": obligation,
-                "provider_party_id": provider,
-                "protected_party_id": obligor,
-                "values": {
-                    "covered_amount": "500000",
-                    "effective_date": "2027-02-28",
-                    "document_id": doc,
-                    "conditions": "Bounded documented liability",
-                    "signature_basis": "voluntary",
-                    "coverage_base": coverage,
-                    "signature_evidence": {
-                        "document_id": doc,
-                        "applicant_qualifies": True,
-                        "additional_liability_needed": False,
-                        "applicant_selected_provider": True,
-                        "creditor_required": False,
-                        "business_role": None,
-                        "relationship": "none",
-                    },
-                },
+    body = {
+        "credit_request_id": obligation,
+        "provider_party_id": provider,
+        "protected_party_id": obligor,
+        "values": {
+            "covered_amount": "500000",
+            "effective_date": "2027-02-28",
+            "document_id": doc,
+            "conditions": "Bounded documented liability",
+            "signature_basis": "voluntary",
+            "coverage_base": coverage,
+            "signature_evidence": {
+                "document_id": doc,
+                "applicant_qualifies": True,
+                "additional_liability_needed": False,
+                "applicant_selected_provider": True,
+                "creditor_required": False,
+                "business_role": None,
+                "relationship": "none",
             },
-            OFFICER,
-        )
+        },
+    }
+    contradictions = (
+        {"covered_percent": "0.10"},
+        {"covered_amount": "2500000"},
+        {"coverage_base": {**coverage, "as_of": "2027-03-02"}},
+        {
+            "signature_basis": "unknown",
+            "signature_evidence": {**body["values"]["signature_evidence"], "creditor_required": True},
+        },
     )
+    for invalid in contradictions:
+        response = api.post(prefix, {**body, "values": {**body["values"], **invalid}}, OFFICER)
+        assert response.status_code == 422, response.text
+    assert ok(api.get(prefix, OFFICER))["items"] == []
+    result = ok(api.post(prefix, body, OFFICER))
     guarantee = result["guarantee_id"]
+    generic = f"/entities/credit_enhancement/{guarantee}/facts"
+    assert api.get(prefix, "u-admin").status_code == 403
+    assert api.get(generic, "u-admin").status_code == 404
+    assert api.get(f"{generic}/coverage_base/history", "u-admin").status_code == 404
+    assert ok(api.get(generic, "u-exam"))["facts"]["document_id"]["value"] == doc
     partial = determination(api, provider_app, "AR-15")
     assert _total(partial) == Decimal("11500000")
     assert partial["details"]["attributed_party_ids"] == [obligor]

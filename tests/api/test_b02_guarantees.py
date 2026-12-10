@@ -82,8 +82,18 @@ def test_guarantee_record_change_end_and_identity_guard(api):
     contradicted["values"]["signature_evidence"]["creditor_required"] = True
     assert api.post(f"/applications/{app}/guarantees", contradicted, "u-officer").status_code == 422
     assert ok(api.get(f"/applications/{app}/guarantees", "u-officer"))["items"] == []
+    unneeded = copy.deepcopy(body)
+    unneeded["values"]["signature_basis"] = "needed_additional_party"
+    unneeded["values"]["signature_evidence"]["creditor_required"] = True
+    assert api.post(f"/applications/{app}/guarantees", unneeded, "u-officer").status_code == 422
+    false_business = copy.deepcopy(body)
+    false_business["values"]["signature_basis"] = "permitted_business_relationship"
+    false_business["values"]["signature_evidence"]["business_role"] = "officer"
+    assert api.post(f"/applications/{app}/guarantees", false_business, "u-officer").status_code == 422
     result = ok(api.post(f"/applications/{app}/guarantees", body, "u-officer"))
     guarantee = result["guarantee_id"]
+    replay = ok(api.post(f"/applications/{app}/guarantees", body, "u-officer"))
+    assert replay["guarantee_id"] == guarantee
     bypass = api.post(
         f"/entities/credit_enhancement/{guarantee}/facts",
         {"values": {"covered_amount": "1"}, "source": "staff_observed", "change_reason": "Bypass"},

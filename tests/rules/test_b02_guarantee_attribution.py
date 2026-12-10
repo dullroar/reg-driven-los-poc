@@ -4,8 +4,19 @@ from decimal import Decimal
 from tests.rules.test_ar15 import context, relation, run
 
 
-def guarantee_case(*, amount="500000", basis=None, control=False, extra=None, duplicate=None, legacy=False):
+def guarantee_case(
+    *,
+    amount="500000",
+    basis=None,
+    control=False,
+    extra=None,
+    duplicate=None,
+    legacy=False,
+    duplicate_request="CR-B",
+    relationships=(),
+):
     rels = [relation("R1", "A", "B", "guarantees")] if legacy else []
+    rels.extend(relationships)
     if control:
         rels.append(relation("R2", "A", "B", "owns", ownership_pct="0.60"))
     ctx = context({"A": "10000000", "B": "2000000"}, relationships=rels, requests=("1000000",))
@@ -33,7 +44,7 @@ def guarantee_case(*, amount="500000", basis=None, control=False, extra=None, du
     source._facts[("credit_enhancement", "G1")].update(extra or {})
     if duplicate is not None:
         source._children[("party", "A", "credit_enhancement")].append("G2")
-        source._parents[("credit_enhancement", "G2", "credit_request")] = "CR-B"
+        source._parents[("credit_enhancement", "G2", "credit_request")] = duplicate_request
         source._facts[("credit_enhancement", "G2")] = {**source._facts[("credit_enhancement", "G1")], **duplicate}
     return run(ctx)
 
@@ -205,3 +216,69 @@ def test_guarantee_stale_protected_exposure_version_is_indeterminate():
         "within_protected_exposure": True,
     }
     assert guarantee_case(basis=basis).outcome == "indeterminate"
+
+
+def test_guarantee_request_and_booked_loan_same_scope_count_once():
+    basis = {
+        "obligation_id": "CR-B",
+        "outstanding_amount": "2000000",
+        "as_of": "2027-03-01",
+        "provider_exposure_fact_id": "test:party:A:existing_exposure",
+        "already_in_provider_exposure": False,
+    }
+    second = {**basis, "obligation_id": "LOAN-B"}
+    result = guarantee_case(basis=basis, duplicate={"coverage_base": second})
+    assert result.outcome == "within_limit"
+    assert Decimal(result.details["by_party"]["A"]) == Decimal("11500000")
+
+
+def test_guarantee_distinct_requests_count_independently():
+    basis = {
+        "obligation_id": "CR-B",
+        "outstanding_amount": "2000000",
+        "as_of": "2027-03-01",
+        "provider_exposure_fact_id": "test:party:A:existing_exposure",
+        "already_in_provider_exposure": False,
+    }
+    second = {**basis, "obligation_id": "CR-C"}
+    result = guarantee_case(basis=basis, duplicate={"coverage_base": second}, duplicate_request="CR-C")
+    assert result.outcome == "within_limit"
+    assert Decimal(result.details["by_party"]["A"]) == Decimal("12000000")
+
+
+def test_guarantee_unproved_interdependence_same_target_requires_review():
+    ctx = context(
+        {"A": "10000000", "B": "2000000"},
+        relationships=[
+            relation("R1", "A", "B", "guarantees"),
+            relation("R2", "A", "B", "supplies_receipts_to", receipts_share_pct="0.50"),
+        ],
+        requests=("1000000",),
+    )
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("party_relationship:R2:interdependence_evidence",)
+
+
+def test_guarantee_independent_control_precedes_unproved_interdependence():
+    ctx = context(
+        {"A": "10000000", "B": "2000000"},
+        relationships=[
+            relation("R1", "A", "B", "guarantees"),
+            relation("R2", "A", "B", "commingled_with"),
+            relation("R3", "A", "B", "owns", ownership_pct="0.60"),
+        ],
+        requests=("1000000",),
+    )
+    result = run(ctx)
+    assert result.outcome == "within_limit"
+    assert Decimal(result.details["by_party"]["A"]) == Decimal("13000000")
+
+
+def test_guarantee_typed_interdependence_requires_review_below_threshold_does_not():
+    high = relation("R4", "A", "B", "supplies_receipts_to", receipts_share_pct="0.50")
+    result = guarantee_case(relationships=[high])
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("party_relationship:R4:interdependence_evidence",)
+    low = relation("R4", "A", "B", "supplies_receipts_to", receipts_share_pct="0.49")
+    assert Decimal(guarantee_case(relationships=[low]).details["by_party"]["A"]) == Decimal("11500000")

@@ -256,9 +256,12 @@ Documented protection and terms for one credit request.
 | `effective_date` | Effective date | Date | - | Election | 027 | When protection begins under the agreement. |
 | `end_date` | End date | Date | - | Election | 027 | When this protection ends if established. |
 | `enhancement_type` | Enhancement type | Code | `credit_enhancement.enhancement_type` | Election | 027 | The type of documented protection. |
+| `federal_exclusion_evidence` | Federal exclusion evidence | Record | - | Election | 027 | Documented basis for an exclusion from attribution. |
 | `protected_party_id` | Protected obligor | Id | - | Election | 027 | The obligor whose identified liability the enhancement protects. |
 | `provider_party_id` | Protection provider | Id | - | Election | 027 | The party providing the enhancement. |
+| `same_terms_evidence` | Same terms evidence | Record | - | Election | 027 | Documented assessment of terms without the guarantee. |
 | `signature_basis` | Signature basis | Code | `credit_enhancement.signature_basis` | Election | 027 | The separately documented reason for a guarantee signature. |
+| `signature_evidence` | Signature evidence | Record | - | Election | 027 | Staff recorded evidence for the signature assessment. |
 
 ### Entity `credit_report`
 
@@ -1105,6 +1108,25 @@ SQL file: `src/los/db/schema/45_decision.sql`. It is a `STRICT` table.
 
 - Trigger `compensating_control_no_delete` (delete): a compensating control row is never deleted
 - Trigger `compensating_control_no_update` (update): a compensating control row is never changed
+
+### Table `credit_guarantee_scope`
+
+The immutable request and party identity of a documented guarantee. Versioned terms are facts of the credit enhancement.
+
+SQL file: `src/los/db/schema/53_credit_guarantee_scope.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `enhancement_id` | TEXT | `PRIMARY KEY REFERENCES credit_enhancement(id)` | The credit enhancement whose evidence carries the guarantee terms. |
+| `credit_request_id` | TEXT | `NOT NULL REFERENCES credit_request(id)` | The credit request for the covered obligation. |
+| `provider_party_id` | TEXT | `NOT NULL REFERENCES party(id)` | The party that bears the documented liability. |
+| `protected_party_id` | TEXT | `NOT NULL REFERENCES party(id)` | The obligor whose obligation the guarantee covers. |
+
+- Table constraint: `CHECK (provider_party_id <> protected_party_id)`
+- Trigger `credit_guarantee_scope_no_delete` (delete): guarantee identity is immutable
+- Trigger `credit_guarantee_scope_no_replace` (insert): guarantee identity is immutable
+- Trigger `credit_guarantee_scope_no_update` (update): guarantee identity is immutable
+- Trigger `credit_guarantee_scope_request_match` (insert): guarantee request must match its enhancement
 
 ### Table `deadline`
 

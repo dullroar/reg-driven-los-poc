@@ -19,7 +19,7 @@ from los.errors import RestrictedError
 from los.facts import FactStore
 from los.params import Params
 from los.rules import determinations
-from los.rules.base import Result
+from los.rules.base import MissingFact, Result
 from los.spec import implements
 
 _PREFIXES = ("from_", "to_")
@@ -60,6 +60,24 @@ class DatabaseSource:
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)
         self._check(child_entity)
+        if parent_entity == "party" and child_entity == "credit_enhancement":
+            rows = self.conn.execute(
+                "SELECT enhancement_id, credit_request_id, provider_party_id, protected_party_id "
+                "FROM credit_guarantee_scope WHERE provider_party_id = ? ORDER BY enhancement_id",
+                (parent_id,),
+            ).fetchall()
+            for eid, request_id, provider_id, protected_id in rows:
+                provider = self.fact("credit_enhancement", eid, "provider_party_id")
+                protected = self.fact("credit_enhancement", eid, "protected_party_id")
+                if (
+                    self.parent("credit_enhancement", eid, "credit_request") != request_id
+                    or provider is None
+                    or provider[0] != provider_id
+                    or protected is None
+                    or protected[0] != protected_id
+                ):
+                    raise MissingFact("credit_enhancement", eid, "scope")
+            return [row[0] for row in rows]
         columns = [
             column for column in self.catalog.entity(child_entity).parents if _parent_entity(column) == parent_entity
         ]

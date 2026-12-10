@@ -13,7 +13,7 @@ from los.db.connection import transaction
 from los.errors import FactError
 from los.facts import Fact
 from los.operations.applications import decode_values
-from los.operations.registry import Call, NotFound, operation
+from los.operations.registry import REGISTRY, Call, NotFound, operation
 from los.services import facts as fact_service
 from los.services import pricing
 
@@ -47,6 +47,12 @@ def _target(call: Call, *, reading: bool = False) -> tuple[str, str]:
                 reason="Generic fact read.",
             )
         raise NotFound(f"there is no entity {entity}")  # restricted data has no facts here
+    if (
+        reading
+        and entity == "credit_enhancement"
+        and not set(REGISTRY["guarantees.list"].roles).intersection(call.user["roles"])
+    ):
+        raise NotFound(f"there is no entity {entity}")
     row = call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone()  # read model
     if row is None:
         raise NotFound(f"there is no {entity} {entity_id}")
@@ -105,7 +111,7 @@ def record_facts(call: Call) -> dict:
     credit narrative, or a changed value with no `change_reason`. 404 for an unknown or restricted entity.
     """
     entity, entity_id = _target(call)
-    if entity in {"disbursement", "loan", "credit_decision"}:
+    if entity in {"disbursement", "loan", "credit_decision", "credit_enhancement"}:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
     if entity == "application" and "credit_narrative" in body["values"]:

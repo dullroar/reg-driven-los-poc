@@ -1,0 +1,5 @@
+method,operation,roles
+POST,guarantees.record,loan_officer underwriter
+POST,guarantees.change,loan_officer underwriter
+POST,guarantees.end,loan_officer underwriter
+GET,guarantees.list,loan_officer customer_service_rep underwriter approver closer compliance examiner

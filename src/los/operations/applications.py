@@ -32,6 +32,7 @@ from los.workflow.tasks import tasks_of
 _OWN_OPERATION = frozenset(
     {
         "credit_request",
+        "credit_enhancement",
         "purpose_allocation",
         "pricing_terms",
         "valuation",
