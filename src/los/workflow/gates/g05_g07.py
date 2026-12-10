@@ -295,7 +295,7 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
                 # Joint intent at closing is assessed from current facts below, not an offer exception.
                 continue
             outcome = determinations.effective_outcome(rt.conn, row["rule_id"], subject)
-            current = determinations.current(rt.conn, row["rule_id"], subject)
+            current = determinations.current(rt.conn, "AR-14", subject) if row["rule_id"] == "AR-14" else None
             actual_ybs_unknown = (
                 row["rule_id"] == "AR-14"
                 and current is not None
