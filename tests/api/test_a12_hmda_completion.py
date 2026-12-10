@@ -132,6 +132,7 @@ def test_hmda_completion_annual_projection_matches_only_reporting_year(api):
     assert len(sql(api, "SELECT 1 FROM event WHERE event_type='annual_register_submitted'", fetch=True)) == 1
 
 
+@pytest.mark.operation("hmda.record_row_evidence")
 def test_hmda_completion_row_needs_real_row_and_matching_action(api):
     take_action(api)
     determine(api, "AR-08", "reportable", collect_demographics=True)
@@ -147,6 +148,7 @@ def test_hmda_completion_row_needs_real_row_and_matching_action(api):
     assert len(sql(api, "SELECT 1 FROM event WHERE event_type='register_row_recorded'", fetch=True)) == 1
 
 
+@pytest.mark.operation("hmda.record_external_submission")
 def test_hmda_completion_annual_requires_proof_and_cannot_be_replaced(api):
     move(api, "2027-03-03T09:00:00-06:00")
     path = "/reports/hmda/2026/external-submission"
@@ -164,6 +166,7 @@ def test_hmda_completion_annual_requires_proof_and_cannot_be_replaced(api):
     assert len(sql(api, "SELECT 1 FROM hmda_external_submission", fetch=True)) == 1
 
 
+@pytest.mark.operation("hmda.external_submission")
 def test_hmda_completion_existing_annual_proof_applies_to_later_occurrence(api):
     from datetime import datetime
     from zoneinfo import ZoneInfo
