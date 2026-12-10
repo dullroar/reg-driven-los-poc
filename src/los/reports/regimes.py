@@ -298,7 +298,9 @@ class _Application:
                 outcome = str(determinations.effective_outcome(conn, rule_id, subject_id))
                 value = self.outcomes.get((rule_id, outcome), APPLIES_UNKNOWN)
                 waiting = conn.execute(
-                    "SELECT 1 FROM determination_override WHERE determination_id = ? AND approved_by IS NULL",
+                    "SELECT 1 FROM determination_override o WHERE determination_id = ? AND approved_by IS NULL "
+                    "AND NOT EXISTS (SELECT 1 FROM determination_override_refusal r "
+                    "WHERE r.override_id = o.override_id)",
                     (current.determination_id,),
                 ).fetchone()
                 if waiting is not None:

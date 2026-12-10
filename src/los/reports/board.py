@@ -28,20 +28,23 @@ def _in_period(day: date, start: date, end: date) -> bool:
 def overrides_and_exceptions(rt: Runtime, period_start: date, period_end: date) -> list[dict[str, Any]]:
     """The items of the period, oldest first. Each item has `kind`, `date`, `subject` and `details`.
 
-    - `determination_override`: dated by its request. It is in the period when the request or the approval is.
-      `details` gives `requested_on` and `approved_on`. A row with no time of request uses the determination.
+    - `determination_override`: dated by its request. Include it when the request, approval or refusal is in the period.
+      `details` gives the dates and reviewer. A row with no time of request uses the determination.
     - `decision_exception`: one item for each exception of a credit decision, dated by the decision.
     - `compensating_control`: dated by its approval.
     """
     items: list[dict[str, Any]] = []
     overrides = rt.conn.execute(
-        "SELECT o.*, d.rule_id, d.subject_id, d.outcome AS original_outcome, d.evaluated_at"
-        " FROM determination_override o JOIN determination d USING (determination_id) ORDER BY o.override_id"
+        "SELECT o.*, d.rule_id, d.subject_id, d.outcome AS original_outcome, d.evaluated_at, "
+        "r.refused_by, r.refused_at, r.reason AS refusal_reason "
+        "FROM determination_override o JOIN determination d USING (determination_id) "
+        "LEFT JOIN determination_override_refusal r ON r.override_id = o.override_id ORDER BY o.override_id"
     ).fetchall()
     for row in overrides:
         day = _day(row["requested_at"] or row["evaluated_at"])
         approved = _day(row["approved_at"]) if row["approved_at"] else None
-        if any(_in_period(item, period_start, period_end) for item in (day, approved) if item):
+        refused = _day(row["refused_at"]) if row["refused_at"] else None
+        if any(_in_period(item, period_start, period_end) for item in (day, approved, refused) if item):
             items.append(
                 {
                     "kind": OVERRIDE,
@@ -58,6 +61,10 @@ def overrides_and_exceptions(rt: Runtime, period_start: date, period_end: date) 
                         "approved_by": row["approved_by"],
                         "approved_on": approved.isoformat() if approved else None,
                         "authority": row["authority"],
+                        "status": "approved" if row["approved_by"] else "refused" if row["refused_by"] else "pending",
+                        "refused_by": row["refused_by"],
+                        "refused_at": row["refused_at"],
+                        "refusal_reason": row["refusal_reason"],
                     },
                 }
             )
