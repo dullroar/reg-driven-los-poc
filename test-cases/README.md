@@ -11,6 +11,7 @@ The unit, rule and acceptance tests in `tests/` test parts of the product. This 
 | `README.md` | This plan and the catalog of test cases. |
 | `run.py` | The runner. It makes a new database, starts the API, runs the cases and writes a result record. |
 | `cases.py` | The test cases. Each case has an ID from the catalog below. |
+| `cycle4_*.py` | The demo-correctness checkpoint cases and their shared-cost fixture. |
 | `flows.py` | Steps that many cases share: take an application, clear a gate, fund and book a loan. |
 | `data.py` | The synthetic personas: people, businesses, properties and loan terms. |
 | `harness.py` | The HTTP client, the demonstration users and the record of checks. Standard library only. |
@@ -148,6 +149,30 @@ RC is a case of the job roles, the credit bureau, the scored decision or the com
 | RC-07 | The work lists and the application number | 001, P-13 | Each of two loan officers sees only their own applications. Each application number is unique and has the form `A-<year>-<four digits>`. |
 
 The personas of the role cases are in `data.py`: `THORSEN`, `MEIER`, `SORENSEN` (score 765), `VOSS` (score 540), `HAUGEN` and `BAKKE`. Each one buys a small house in Slater for 198,500. The last three digits of the tax ID choose the score of the fictional credit bureau.
+
+### Demo-correctness checkpoint cases
+
+These cases cover the eight findings and owner decisions D-2 to D-10 for the first checkpoint. A controlled acceptance test or a real browser walk supplies evidence for boundaries the HTTP client alone cannot demonstrate. The [cycle 4 summary](./results/cycle-4-summary.md) identifies those boundaries. No case makes an external filing.
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| DC-F01 | HMDA property use | Personal loan purpose does not remove the agricultural-property exclusion. Unknown HMDA property use is not a reportable finding. |
+| DC-F02 | Valuation copy timing | An ordinary late waiver does not shorten the wait. A valid Regulation B waiver does not remove the independent HPML duty. The API does not author the positive clerical-revision scenario. |
+| DC-F03 | Score notice scope | Evidence belongs to an identified consumer and credit request. Another consumer or request cannot use it. |
+| DC-F04 | FCA borrower rights | A covered consumer request can have borrower rights without an EIR duty. Documented receipt starts the review clock. |
+| DC-F05 | Flood coverage over three buildings | Three insurable buildings of 100,000 securing one 150,000 loan do not each require the full loan amount. The total and building-level proof hold across insertion orders. |
+| DC-F06 | Application completeness | A party and a credit request are both required to mark an application complete. This is separate from TRID's six facts. |
+| DC-F07 | Annual HMDA reporting calendar | An annual official weekend due date moves to Monday. External evidence is retained by year. It is not a submission or a public year-end trigger. |
+| DC-F08 | Time and evidence | UTC instants and repeated-hour offsets are distinct. Compliance and Examiner receive the same exact reasons. The browser separately proves formatted time and keyboard navigation. |
+| DC-D02 | HPML with pending appraisal facts | The threshold establishes HPML independently of missing facts about the second appraisal. |
+| DC-D03 | Joint applicant intent | A late statement does not prove joint application. The bounded demo exception does not falsify the evidence or remove the closing check. |
+| DC-D04 | HMDA quarter lock | An unresolved final-action determination blocks the quarter. Correct evidence permits the lock and later fact updates cannot change the stored row. |
+| DC-D05 | Appraisal type and repayment source | A consumer loan without a business exemption can determine the evaluation type while separate income-capacity evidence remains incomplete. |
+| DC-D06 | Stale purpose analysis | The allocation edit needs a named reassessment. A fresh analysis reruns coverage without changing the original TRID application event. |
+| DC-D07 | Closing duties after denial or withdrawal | Preserve existing evidence while ending future obligations when there is no resulting extension. The controlled cases prove the historical missed and reversal branches. |
+| DC-D08 | Flood escrow exceptions | An exempt association policy does not end escrow for a required borrower policy. Missing evidence of the exemption leaves review open. |
+| DC-D09 | Older follow-ups | YBS includes an eligible consumer producer. Real report receipt and scoped reasons-request and delivery acts leave their own evidence. Controlled acceptance tests also exercise seed authority and locked source versions. |
+| DC-D10 | Shared closing costs and recurring duties | Allocated charges reconcile and spare the separate closing. Another physical building opens exactly one distinct duty that cannot use the first building's proof. |
 
 ## Entry and exit criteria
 
