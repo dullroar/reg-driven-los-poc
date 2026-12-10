@@ -92,8 +92,9 @@ def get_scorecard(call: Call) -> dict:
     body={"credit_narrative": "Text"},
 )
 def record_narrative(call: Call) -> dict:
-    """Result: `{"ok": true, "application_id"}`. The decision keeps a copy of the text (requirement 042). 404 for an
-    unknown application. 409 `workflow` after the decision. 422 `invalid_fact` for an empty text."""
+    """Result: `{"ok": true, "application_id"}`. In the fact history the source is `staff_observed` and the
+    authenticated writer is `collected_by`. A decision inherits the author when it copies that text (requirement
+    042). 404 for an unknown application. 409 `workflow` after the decision. 422 `invalid_fact` for an empty text."""
     application_id = call.path["application_id"]
     require_application(call, application_id)
     decision_service.record_narrative(call.rt, application_id, call.body["credit_narrative"], by=call.user["user_id"])

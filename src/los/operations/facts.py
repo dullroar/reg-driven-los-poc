@@ -100,14 +100,16 @@ def record_facts(call: Call) -> dict:
     """Result: `{"ok": true, "facts": {attribute: <fact as in facts.get>}}` for the values that were sent.
 
     `values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID.
-    422 `invalid_fact` (nothing written) for a
-    value that does not decode, an unknown attribute, a derived attribute (class D) or a changed value with no
-    `change_reason`. 404 for an unknown or restricted entity.
+    Use `underwriting.record_narrative` for the application credit narrative. 422 `invalid_fact` (nothing written)
+    for a value that does not decode, an unknown attribute, a derived attribute (class D), a write to the
+    credit narrative, or a changed value with no `change_reason`. 404 for an unknown or restricted entity.
     """
     entity, entity_id = _target(call)
     if entity in {"disbursement", "loan", "credit_decision"}:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
+    if entity == "application" and "credit_narrative" in body["values"]:
+        raise FactError("Use the credit narrative operation to write the narrative.", spec_ids=("042",))
     if entity == "valuation" and {"value", "valuation_kind", "completed_at", "evaluator_party_id"}.intersection(
         body["values"]
     ):

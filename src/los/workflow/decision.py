@@ -399,6 +399,7 @@ def record_decision(
     credit_score_ids_by_report: Mapping[str, Any] | None = None,
     decision_basis: str = "judgmental",
     credit_narrative: str | None = None,
+    narrative_author: str | None = None,
 ) -> str:
     """Record a credit decision. Return the `decision_id`. Every check runs before the first write.
 
@@ -478,7 +479,14 @@ def record_decision(
     put("authority_basis", basis["delegation_id"])
     put("decision_basis", decision_basis)
     if credit_narrative:
-        put("credit_narrative", credit_narrative)
+        rt.store.set(
+            "credit_decision",
+            decision_id,
+            "credit_narrative",
+            credit_narrative,
+            source=DECISION_SOURCE,
+            collected_by=narrative_author or by,
+        )
     if str(risk_rating) in {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}:
         put("risk_rating", str(risk_rating))
     if standard_list:

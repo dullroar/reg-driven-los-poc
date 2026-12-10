@@ -39,4 +39,4 @@ Add an interface to a consumer reporting agency to section 3.6. Say who may requ
 
 ## Resolution
 
-Applied in revision 3. Section 3.6, "Request for a credit report". The specification asks for the event but names no event type yet: see `s01-spec-revision-3-code-followups`, item 8.
+Applied in revision 3. Section 3.6, "Request for a credit report". Section 6.2 names `credit_report_received`. The demo now records that event with the same transaction as the report and score. It keeps the report ID, party ID, source, pull time, and authenticated recording user, on the application that made the request. A later evaluation or use of the party's report in another application does not record a new receipt on that application. The event does not duplicate the score or tax identifier. No real bureau connection is added.
