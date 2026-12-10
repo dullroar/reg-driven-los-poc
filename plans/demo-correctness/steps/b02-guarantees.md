@@ -1,6 +1,6 @@
 ---
 id: b02-guarantees
-status: pending
+status: done
 depends_on: [b01-spec-credit-structure]
 touches:
   - src/los
@@ -19,9 +19,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/rules tests/api tests/services -k guarantee && python3 scripts/trace.py require 027 && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-10T16:17:23Z"
+evidence: gate passed 2026-12-10 (driver-verified)
 ---
 
 # Record guarantees and apply them to the signature rule and the lending limit

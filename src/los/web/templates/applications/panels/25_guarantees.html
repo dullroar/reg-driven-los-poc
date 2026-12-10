@@ -1,0 +1,18 @@
+{% if panel.available %}
+<section aria-label="Guarantees">
+  <h2>Guarantees</h2>
+  <p class="help">A party's role alone does not establish a guarantee.</p>
+  {% for item in panel["items"] %}
+  <article class="card">
+    <p>Provider: {{ ("party:" ~ item.provider_party_id) | name | plain }} · Credit request: {{ ("credit_request:" ~ item.credit_request_id) | name | plain }}</p>
+    <p>Status: {{ item.status | replace("_", " ") | capitalize }}
+      {% if item.covered_amount %} · Covered amount: {{ item.covered_amount | money }}{% endif %}
+      {% if item.covered_percent %} · Covered proportion: {{ item.covered_percent }}{% endif %}</p>
+    <p>Effective: {{ item.effective_date or "Not recorded" }}{% if item.end_date %} · Ends: {{ item.end_date }}{% endif %}</p>
+    {% if item.conditions %}<p>Conditions: {{ item.conditions }}</p>{% endif %}
+    {% if item.signature_basis %}<p>Signature basis: {{ item.signature_basis | label("credit_enhancement.signature_basis") }}</p>{% endif %}
+    {% if item.document_id %}<p><a href="/e/document/{{ item.document_id }}">Supporting document</a></p>{% endif %}
+  </article>
+  {% else %}<p>No documented guarantee.</p>{% endfor %}
+</section>
+{% endif %}

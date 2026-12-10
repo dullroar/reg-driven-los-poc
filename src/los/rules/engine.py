@@ -81,6 +81,20 @@ def initial_structure_facts(rt: Runtime, structure_id: str) -> Iterator[None]:
         _INITIAL_STRUCTURES.discard(key)
 
 
+_GUARANTEE_WRITES: set[tuple[int, str]] = set()
+
+
+@contextmanager
+def guarantee_facts(rt: Runtime, enhancement_id: str) -> Iterator[None]:
+    """Defer rule assessment until the complete guarantee revision is recorded."""
+    key = (id(rt), enhancement_id)
+    _GUARANTEE_WRITES.add(key)
+    try:
+        yield
+    finally:
+        _GUARANTEE_WRITES.discard(key)
+
+
 # A change of one determination: (rule ID, subject ID, old outcome or None, new outcome).
 Change = tuple[str, str, str | None, str]
 
@@ -457,6 +471,8 @@ def _reliant(rt: Runtime, key: str) -> dict[str, list[determinations.Determinati
 def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     """Run the rules again for each application that relied on the fact. Record EV-19 for a changed value."""
     if old is None and new.entity == "structure" and (id(rt), new.entity_id) in _INITIAL_STRUCTURES:
+        return
+    if new.entity == "credit_enhancement" and (id(rt), new.entity_id) in _GUARANTEE_WRITES:
         return
     key = _fact_key(new)
     applications = _reliant(rt, key)
