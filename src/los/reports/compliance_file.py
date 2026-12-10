@@ -22,6 +22,7 @@ from los.rules import determinations
 from los.rules.base import RULES
 from los.rules.engine import subjects
 from los.runtime import Runtime
+from los.spec import implements
 from los.workflow.events import events_of
 from los.workflow.states import status_of
 
@@ -224,6 +225,7 @@ def _event_label(definitions: dict[str, str], event_type: str) -> str:
     return f"{words} ({notice_id})" if notice_id else words
 
 
+@implements("247")
 def _deadlines(rt: Runtime, application_id: str, regime: regimes.Regime) -> list[dict]:
     """The legal deadlines of a regime, with the event that met each one."""
     rules = {rule.spec_id: rule for rule in load_rules(rt.reference_dir)}
@@ -235,23 +237,39 @@ def _deadlines(rt: Runtime, application_id: str, regime: regimes.Regime) -> list
             continue
         rule = rules.get(item.deadline_rule_id)
         met = events.get(item.satisfied_by_event_id)
-        found.append(
-            {
-                "deadline_rule_id": item.deadline_rule_id,
-                "title": rule.title if rule else item.deadline_rule_id,
-                "citation": rule.cite if rule and rule.cite else regime.citation,
-                "due_at": item.due_at,
-                "status": item.status,
-                "met_by": None
-                if met is None
-                else {
-                    "event_type": met.event_type,
-                    "label": _event_label(definitions, met.event_type),
-                    "occurred_at": met.occurred_at,
-                    "recorded_by": _user(rt, met.recorded_by),
-                },
-            }
-        )
+        row = {
+            "deadline_rule_id": item.deadline_rule_id,
+            "title": rule.title if rule else item.deadline_rule_id,
+            "citation": rule.cite if rule and rule.cite else regime.citation,
+            "due_at": item.due_at,
+            "status": item.status,
+            "met_by": None
+            if met is None
+            else {
+                "event_type": met.event_type,
+                "label": _event_label(definitions, met.event_type),
+                "occurred_at": met.occurred_at,
+                "recorded_by": _user(rt, met.recorded_by),
+            },
+        }
+        if item.deadline_rule_id == "DL-41":
+            opened = events.get(item.trigger_event_id)
+            if opened is not None and opened.event_type == "mla_disclosure_duty_opened_draft":
+                request = opened.payload.get("credit_request_id")
+                recipient = opened.payload.get("party_id")
+                if isinstance(request, str) and isinstance(recipient, str) and recipient == item.subject_id:
+                    exact_stop = (
+                        met is not None
+                        and met.payload.get("credit_request_id") == request
+                        and met.payload.get("party_id") == recipient
+                    )
+                    row["mla_scope"] = {
+                        "credit_request_id": request,
+                        "recipient_party_id": recipient,
+                        "recipient": _party_name(rt, recipient),
+                        "satisfaction_event_id": met.event_id if exact_stop else None,
+                    }
+        found.append(row)
     return found
 
 

@@ -12,8 +12,11 @@ from los.workflow.events import events_of
 
 @implements("DL-39", "229")
 def sync_referrals(rt, app, now):
+    triggers = events_of(rt, app, "respa_referral_attested")
+    if not triggers:
+        return
     deliveries = events_of(rt, app, "respa_referral_delivery_attested")
-    for trigger in events_of(rt, app, "respa_referral_attested"):
+    for trigger in triggers:
         request = trigger.payload.get("credit_request_id")
         row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id=?", (request,)).fetchone()
         if not row or row[0] != app or trigger.occurred_at > rt.clock.now():

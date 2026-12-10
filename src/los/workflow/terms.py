@@ -81,7 +81,22 @@ def record_terms(rt: Runtime, credit_request_id: str, stage: str, terms: dict[st
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (credit_request_id, stage, *values, by, rt.clock.now().isoformat()),
         )
-    return int(cursor.lastrowid)  # type: ignore[arg-type]
+        term_id = int(cursor.lastrowid)  # type: ignore[arg-type]
+        if stage == "executed":
+            basis = rt.store.get("credit_request", credit_request_id, "respa_transaction_basis")
+            if (
+                basis is not None
+                and isinstance(basis.value, dict)
+                and isinstance(basis.value.get("assistance_3h"), dict)
+            ):
+                from los.rules.engine import run_rules
+
+                row = rt.conn.execute(
+                    "SELECT application_id FROM credit_request WHERE id=?", (credit_request_id,)
+                ).fetchone()
+                if row:
+                    run_rules(rt, row[0], by=by)
+    return term_id
 
 
 def current_terms(rt: Runtime, credit_request_id: str, stage: str) -> dict[str, Any] | None:

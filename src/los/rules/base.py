@@ -124,6 +124,11 @@ class RuleContext:
         lookup = getattr(self._source, "mla_draft_events", None)
         return lookup(app, request, self.as_of) if lookup else []
 
+    def respa_executed_amount(self, request_id: str) -> dict | None:
+        """Read the exact immutable executed amount where the source supports it."""
+        lookup = getattr(self._source, "respa_executed_amount", None)
+        return lookup(request_id, self.as_of) if lookup else None
+
     def documented_request_fact(self, request_id: str, attribute: str, value: dict) -> bool:
         """Check saved document, scope, date and actor against this exact fact version."""
         version = self.facts_read.get(f"credit_request:{request_id}:{attribute}")

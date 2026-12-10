@@ -5,6 +5,7 @@ import pytest
 from tests.api.test_mla_coverage_draft import APP, OFFICER, doc
 
 
+@pytest.mark.spec("AT-56")
 @pytest.mark.operation("mla_draft.purchase")
 def test_mla_vehicle_purchase_same_car_and_changed_allocation(api):
     made = api.post(
@@ -74,6 +75,11 @@ def test_mla_vehicle_purchase_same_car_and_changed_allocation(api):
             OFFICER,
         ).status_code
         == 422
+    )
+    rejected_rows = api.get(f"/applications/{APP}/determinations", OFFICER).json()["items"]
+    assert (
+        next(r for r in rejected_rows if r["rule_id"] == "AR-21" and r["subject_id"] == request)["outcome"]
+        == "indeterminate"
     )
     assert api.post(path, {**body, "cash_out": True}, OFFICER).status_code == 422
     assert api.post(path, {**body, "purpose": "personal_property_purchase"}, OFFICER).status_code == 422

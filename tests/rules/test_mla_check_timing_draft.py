@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from los.rules import mla_check_timing_draft as policy
 
 timing = policy.timing
@@ -121,3 +123,56 @@ def test_mla_hypothetical_verified_negative_is_only_conclusive_for_one_consumer_
         {"checked_at": T - timedelta(days=45), "response_at": T - timedelta(days=45)},
     ):
         assert policy.qualifying_status({**source, **changes}, "request-a", "consumer-a")[0] == "unknown"
+
+
+@pytest.mark.spec("AT-55")
+def test_mla_at55_scoped_retained_sources_and_each_timing_route():
+    """Hypothetical authenticated source; the demo API has no verified connector or firm-offer workflow."""
+    base = event(
+        request_id="request-a",
+        party_id="consumer-a",
+        result="not_covered",
+        source_document_id="retained-verified-source",
+        obligation_at=T + timedelta(days=70),
+    )
+    initiation_30 = {**base, "checked_at": T - timedelta(days=30), "response_at": T - timedelta(days=30)}
+    initiation_31 = {**base, "checked_at": T - timedelta(days=31), "response_at": T - timedelta(days=31)}
+    offer = {
+        **base,
+        "route": "firm_offer",
+        "offer_provided_at": T,
+        "offer_considered_status": True,
+        "response_to_offer_at": T + timedelta(days=60),
+    }
+    processing = {
+        **base,
+        "route": "processing",
+        "checked_at": T + timedelta(days=2),
+        "response_at": T + timedelta(days=2),
+        "processing_evidence": True,
+    }
+    for item in (initiation_30, offer, processing):
+        assert policy.timing(item) == "eligible"
+        assert policy.qualifying_status(item, "request-a", "consumer-a") == ("not_covered", "eligible")
+        for invalid in ({"source_verified": False}, {"record_preserved": False}, {"source_document_id": None}):
+            assert policy.qualifying_status({**item, **invalid}, "request-a", "consumer-a")[0] == "unknown"
+        assert policy.qualifying_status(item, "wrong-request", "consumer-a")[0] == "unknown"
+        assert policy.qualifying_status(item, "request-a", "wrong-consumer")[0] == "unknown"
+    assert policy.qualifying_status(initiation_31, "request-a", "consumer-a")[0] == "unknown"
+    assert (
+        policy.qualifying_status({**offer, "response_to_offer_at": T + timedelta(days=61)}, "request-a", "consumer-a")[
+            0
+        ]
+        == "unknown"
+    )
+    assert (
+        policy.qualifying_status({**offer, "offer_considered_status": False}, "request-a", "consumer-a")[0] == "unknown"
+    )
+    assert (
+        policy.qualifying_status({**processing, "processing_evidence": False}, "request-a", "consumer-a")[0]
+        == "unknown"
+    )
+    assert (
+        policy.qualifying_status({**processing, "obligation_at": T + timedelta(days=1)}, "request-a", "consumer-a")[0]
+        == "unknown"
+    )

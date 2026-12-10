@@ -30,3 +30,8 @@ id,reason
 077,"Closing-cost tolerance calculation is not built; t04-tolerance is scheduled to build and verify it."
 162,"The catalog records the private flood policy acceptance basis but the product does not determine acceptance before closing."
 168,"The catalog records an address discrepancy notice and resolution but the product does not detect or resolve discrepancies."
+231,built by step t07-escrow-estimate of plan demo-correctness
+232,built by step t07-escrow-estimate of plan demo-correctness
+DL-40,built by step t07-escrow-estimate of plan demo-correctness
+N-19,built by step t07-escrow-estimate of plan demo-correctness
+AT-52,built by step t07-escrow-estimate of plan demo-correctness

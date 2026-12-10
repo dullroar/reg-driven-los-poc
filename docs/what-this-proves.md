@@ -8,25 +8,27 @@ A lender with many regulatory duties can build a working loan origination system
 
 "Working" means that fictional loans go from the first contact to a booked loan or a denial. It does not mean that the system is ready for real loans.
 
+RESPA and the Military Lending Act are modeled for origination. A documented mortgage and lender establish a Regulation X route without removing the independent counseling duty. The MLA tests distinguish the exact borrower and request, block supported rates above 36 percent, and record scoped disclosure evidence. A preview or fictional bureau indicator is not proof of delivery or a statutory safe harbor.
+
 ## 2. The proof
 
-Run each command from the root of the repository. The figures are from checkpoint B on 2026-12-10. The [cycle 5 summary](../test-cases/results/cycle-5-summary.md) records the evidence and its limits.
+Run each command from the root of the repository. The trace and system test figures are from checkpoint C on 2026-12-10. The [cycle 6 summary](../test-cases/results/cycle-6-summary.md) records the evidence and its limits.
 
 | What | Number | Command |
 | --- | --- | --- |
-| Requirements | 225, with 194 built and 31 deferred | `python3 scripts/trace.py reqs --strict` |
-| Rule and acceptance identifiers tracked by strict coverage | 153 of 153 | `python3 scripts/trace.py coverage --strict` |
-| Applicability rules, deadlines, notices in the specification | 19, 38, 11 | `python3 scripts/trace.py ids` |
-| Notice templates | 14 | `rg -c '^N-' data/reference/notices.csv` |
-| Operations of the API | 163 | `python3 scripts/dev.py los api list` |
-| Automated tests | 4,163 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
-| System test cases that pass | 52 of 52, with 2,432 API calls | `python3 test-cases/run.py` |
-| Applications that the system test makes | 68. Among all 78, 5 are booked and 9 denied. | A, below |
-| Applications of the demonstration | 28 | B, below |
+| Requirements | 240, with 207 built and 33 deferred | `python3 scripts/trace.py reqs --strict` |
+| Rule and acceptance identifiers tracked by strict coverage | 180 done, 3 deferred | `python3 scripts/trace.py coverage --strict` |
+| Applicability rules, deadlines, notices in the specification | 21, 45, 18 | `python3 scripts/trace.py ids` |
+| Notice templates | 20 | `rg -c '^N-' data/reference/notices.csv` |
+| Operations of the API | 190 | `python3 scripts/dev.py los api list` |
+| Automated tests | 4,466 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
+| System test cases that pass | 56 of 56, with 2,600 API calls | `python3 test-cases/run.py` |
+| Applications after the system test | 82, including 5 booked and 9 denied | A, below |
+| Applications after loading the demonstration | 29 total, including 19 added by the demonstration | B, below |
 | Job aids that a browser walk can run again | 7, plus the sample walk | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 
 ```bash
-# A: after the system test, list its applications (10 of the 66 are seeded scenarios)
+# A: after the system test, list its applications
 python3 scripts/dev.py los api call applications.list --user u-comp --db var/system-test.sqlite3
 # B: make the demonstration, then list its applications
 python3 scripts/dev.py los demo --prepare-only
@@ -53,8 +55,9 @@ Each role has a [job aid](./job-aids/README.md) that a browser tool can run on a
 
 - **No lawyer reviewed it.** No lawyer and no compliance officer reviewed the specification, the code or the working answers of the institution.
 - **Questions are open.** The owner decided the four older system-test questions. Other issues remain in the [issue folder](./spec/issues/), including later valuation-revision authoring and creation of the annual HMDA reporting-year event.
-- **Parts are not built.** `docs/spec/deferred.csv` lists 31 requirements with reasons, among them HMDA fields, CECL and Call Report items. The booked-principal report is not current exposure. The demo ratings are not a calibrated loss scale.
-- **Regimes are set aside.** Item OI-10 names them: OFAC screening, the SAFE Act and NMLS, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
+- **Parts are not built.** `docs/spec/deferred.csv` lists 33 requirements with reasons, among them HMDA fields, CECL and Call Report items. The booked-principal report is not current exposure. The demo ratings are not a calibrated loss scale.
+- **Regimes still set aside.** The product does not screen OFAC, verify SAFE Act registration or licensing, apply the Servicemembers Civil Relief Act, or determine state-law obligations. The lender identification fields do not verify NMLS registration.
+- **The origination models have boundaries.** RESPA servicing is outside the proof. The MLA evidence records do not authenticate documents or prove an actual Department or nationwide-bureau check. The supported closed-end payment and fee evidence differs from a complete open-end servicing calculation.
 - **Some output is partial.** The Loan Estimate and the Closing Disclosure are summary sheets, not the official forms. The HMDA register data file can show gaps and pending edits. It is not a filing or platform validation.
 - **No real connection.** There is no link to a credit bureau, flood vendor, document store, signature service or general ledger. The credit bureau is a fictional simulator.
 - **No authentication.** A person chooses a user and gives no password. Tax IDs are not encrypted. Do not open the product to a network or enter real data.
@@ -87,6 +90,6 @@ The project refused each item that does not help a tester of one role, a complia
 | Loan servicing, the general ledger, the Call Report, CECL | They are outside origination. |
 | A pricing engine | The Loan Officer enters the rate. Pricing is a business choice. |
 | A workflow designer or a form designer | Data and small functions are easier to read and check. |
-| The regimes of OI-10 | The specification set them aside. Counsel must say which ones apply. |
+| OFAC, SAFE Act licensing and registration, the Servicemembers Civil Relief Act and state law | These regimes remain outside the proof. Counsel must say which ones apply. |
 
 Next, take the [20-minute tour](./demo-script.md) or [run the demonstration with Docker](./run-with-docker.md).

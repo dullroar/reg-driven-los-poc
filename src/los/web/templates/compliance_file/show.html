@@ -123,7 +123,9 @@
     <tr><th>Legal deadline</th><th>Citation</th><th>Due</th><th>Status</th><th>Met by</th></tr>
     {% for d in part.deadlines %}
     <tr>
-      <td>{{ d.title }} (<a href="/trace/{{ d.deadline_rule_id.split(' ')[0] }}">{{ d.deadline_rule_id }}</a>)</td>
+      <td>{{ d.title }} (<a href="/trace/{{ d.deadline_rule_id.split(' ')[0] }}">{{ d.deadline_rule_id }}</a>)
+        {% if d.mla_scope %}<br>For {{ d.mla_scope.recipient }} · {{ ("credit_request:" ~ d.mla_scope.credit_request_id) | name }}{% endif %}
+      </td>
       <td>{{ official_citation(d.citation) }}</td>
       <td>{{ d.due_at | date }}</td>
       <td>{{ statuses.get(d.status, d.status) }}</td>

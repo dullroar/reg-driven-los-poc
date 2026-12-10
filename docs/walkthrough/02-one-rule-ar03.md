@@ -162,7 +162,10 @@ def _fact(request: Request, key: str, fact_id: Any, known: dict[str, str]) -> di
     record = words(entity)
     if entity_id in known:
         record = f"{record}: {known[entity_id]}"
-    item = {"record": record, "label": plain(attribute["label"]) if attribute else words(name), "history": ""}
+    label = plain(attribute["label"]) if attribute else words(name)
+    if (entity, name) == ("collateral", "state"):
+        label = "Property jurisdiction"
+    item = {"record": record, "label": label, "history": ""}
     if attribute is None:
         return {**item, "value": "Not shown"}
     outcome = operate(request, "facts.history", path={"entity": entity, "entity_id": entity_id, "attribute": name})
@@ -170,6 +173,10 @@ def _fact(request: Request, key: str, fact_id: Any, known: dict[str, str]) -> di
         return {**item, "value": "Not shown"}
     found = next((row["value"] for row in outcome.data["items"] if str(row["fact_id"]) == str(fact_id)), None)
     item["history"] = f"/e/{entity}/{entity_id}/{name}/history"
+    if name.startswith("respa_"):
+        from los.web.routes.facts import shown
+
+        return {**item, "value": shown(found, attribute, known)}
     return {**item, "value": _value(found, attribute, known)}
 ```
 

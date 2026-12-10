@@ -25,6 +25,22 @@ def evaluate(rt, app, request, trigger):
     if any(row is None for row in outcomes.values()):
         return Assessment("review")
     ar20 = outcomes["AR-20"]
+    if ar20.outcome == "covered" and ar20.details.get("disclosure_route") == "partial_3h":
+        from los.rules import respa_transaction
+        from los.rules.base import RuleContext
+        from los.rules.sources import DatabaseSource
+
+        fact = rt.store.get("credit_request", request, "respa_transaction_basis")
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+        value = fact.value if fact else None
+        if (
+            not isinstance(value, dict)
+            or str(fact.fact_id) != ar20.facts_read.get(f"credit_request:{request}:respa_transaction_basis")
+            or value.get("scope_snapshot") != respa_transaction.scope_versions(ctx, request, value)
+            or value.get("assistance_terms_snapshot") != ctx.respa_executed_amount(request)
+            or ctx.respa_executed_amount(request) is None
+        ):
+            return Assessment("review")
     if ar20.outcome == "exempt" or (
         ar20.outcome == "covered" and ar20.details.get("disclosure_route") in ("partial_trid", "partial_3h")
     ):
@@ -126,7 +142,10 @@ def evaluate(rt, app, request, trigger):
 
 @implements("DL-36", "DL-37", "DL-38", "228")
 def sync(rt, app, now):
-    for trigger in events_of(rt, app, OPENED):
+    triggers = events_of(rt, app, OPENED)
+    if not triggers:
+        return
+    for trigger in triggers:
         request = trigger.payload.get("credit_request_id")
         if not rt.conn.execute(
             "SELECT 1 FROM credit_request WHERE id=? AND application_id=?", (request, app)

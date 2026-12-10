@@ -50,7 +50,15 @@ def record(call: Call) -> dict:
     value = dict(call.body["evidence"])
     if not isinstance(value.get("source"), str) or not value["source"].strip():
         raise FactError("Name the documentary source reviewed by staff.")
-    reserved = {"request_id", "application_id", "document_id", "attested_by", "scope_snapshot", "as_of_date"}
+    reserved = {
+        "request_id",
+        "application_id",
+        "document_id",
+        "attested_by",
+        "scope_snapshot",
+        "as_of_date",
+        "assistance_terms_snapshot",
+    }
     if reserved.intersection(value):
         raise FactError("The service sets evidence scope, source identity and recorded date.")
     as_of = respa_transaction.iso_date(call.body["as_of_date"])
@@ -91,6 +99,8 @@ def record(call: Call) -> dict:
         elif kind == "transaction":
             context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of)
             value["scope_snapshot"] = respa_transaction.scope_versions(context, request, value)
+            if isinstance(value.get("assistance_3h"), dict):
+                value["assistance_terms_snapshot"] = context.respa_executed_amount(request)
         fact = rt.store.set(
             "credit_request",
             request,

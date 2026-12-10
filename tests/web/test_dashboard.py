@@ -97,6 +97,28 @@ def test_the_first_visit_shows_only_the_applications_with_a_problem(marked):
     assert set(rows(page)) <= set(rows(every))
 
 
+@pytest.mark.parametrize("regime", ["respa", "mla"])
+def test_report_directory_regime_query_selects_one_dashboard_column_and_reasons(marked, regime):
+    created = marked.post(
+        f"/api/v1/applications/{APPLICATION}/credit-requests",
+        json={
+            "facts": {"requested_amount": "5000.00", "credit_form": "closed_end", "product_id": "other"},
+            "purposes": [
+                {"use_of_proceeds": "other", "amount": "5000.00", "purpose_class": "personal_family_household"}
+            ],
+        },
+        headers={"X-LOS-User": "u-officer"},
+    )
+    assert created.status_code == 200, created.text
+    sign_in(marked, EXAMINER)
+    page = marked.get(PAGE, params={"show": "all", "regime": regime})
+    assert page.status_code == 200, page.text
+    assert rows(page.text) == expected(marked, EXAMINER, regime=regime)
+    reason_regimes = set(re.findall(r'id="reasons-[^"]+-(\w+)"', page.text))
+    assert reason_regimes and reason_regimes == {regime}
+    assert f"?show=problems&amp;regime={regime}" in page.text
+
+
 def test_the_legend_shows_the_four_marks_with_their_text(marked):
     sign_in(marked, COMPLIANCE)
     page = marked.get(PAGE).text

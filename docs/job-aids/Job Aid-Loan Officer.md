@@ -73,7 +73,7 @@ First, take the application.
 2. Select **In person** in **Channel**.
 3. Click **Take the application**.
 
-Result: the page shows "The application was taken." and the new application number A-2027-0028.
+Result: the page shows "The application was taken." and the new application number A-2027-0029.
 
 Next, add the party.
 
@@ -241,9 +241,9 @@ Result: the product charges the fee.
 ## Order a valuation
 
 Do this task when the loan needs a value of the property.
-Use your new application A-2027-0028.
+Use your new application A-2027-0029.
 
-1. Open the application A-2027-0028.
+1. Open the application A-2027-0029.
 2. Click **Valuations** in the line of the collateral.
 3. Select **Prairie Benchmark Appraisal LLC** in **Evaluator**.
 4. Click **Order**.

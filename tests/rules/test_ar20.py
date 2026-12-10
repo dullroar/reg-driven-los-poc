@@ -45,6 +45,9 @@ CONSTRUCTION = {
 
 
 class _AttestedTestSource(DictSource):
+    def respa_executed_amount(self, _request, _as_of):
+        return {"term_set_id": 1, "amount": "100000.00", "rate": "0"}
+
     def documented_request_fact(self, _request, _attribute, _version, value):
         return value.get("document_id") == "test-document"
 
@@ -115,6 +118,10 @@ def decide(
     records["respa_transaction_basis"]["scope_snapshot"] = scope_versions(
         RuleContext(source, date(2027, 3, 1)), "R", records["respa_transaction_basis"]
     )
+    if isinstance(records["respa_transaction_basis"].get("assistance_3h"), dict):
+        records["respa_transaction_basis"]["assistance_terms_snapshot"] = source.respa_executed_amount(
+            "R", date(2027, 3, 1)
+        )
     if not stale:
         records["respa_property_basis"]["scope_snapshot"] = current_scope(RuleContext(source, date(2027, 3, 1)), "R")
     ctx = RuleContext(source, date(2027, 3, 1))
@@ -129,6 +136,7 @@ def decide(
     return respa_coverage(ctx, "R"), ctx
 
 
+@pytest.mark.spec("AT-47")
 def test_respa_scope_independent_of_acreage_purpose_and_trid():
     for acres in (10, 30):
         result, ctx = decide(collateral={"acreage": acres})
@@ -144,6 +152,7 @@ def test_respa_scope_independent_of_acreage_purpose_and_trid():
     assert result.details["disclosure_route"] == "other"
 
 
+@pytest.mark.spec("AT-48")
 def test_respa_current_state_lien_and_exact_attestation():
     assert decide(collateral={"state": "PR"})[0].outcome == "covered"
     for case in ({"state": "ON"}, {"state": None}, {"residential_units": 5}):
@@ -265,6 +274,7 @@ def test_respa_federal_and_assignment_lender_limbs_are_separate():
     assert decide(tx=tx, lien=contract, position=None, lender={"contract_funding": funding})[0].outcome == "covered"
 
 
+@pytest.mark.spec("AT-48")
 def test_respa_bridge_construction_boundaries():
     assert decide(tx={"kind": "bridge"})[0].outcome == "indeterminate"
     bridge = {"kind": "bridge", "bridge_or_swing": True, "temporary_financing": True, "construction_financing": False}

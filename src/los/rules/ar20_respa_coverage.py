@@ -85,8 +85,12 @@ def respa_coverage(ctx: RuleContext, request: str) -> Result:
     if lender is None or respa_lender.qualifies(lender, request, contract=contract) is not True:
         return _review(request, "respa_lender_basis", "A qualifying lender or funding connection needs evidence.")
     trid = ctx.outcome("AR-04", request).outcome
+    executed_terms = ctx.respa_executed_amount(request)
+    current_assistance = transaction.get("assistance_terms_snapshot") == executed_terms and executed_terms is not None
     assist = respa_transaction.qualify_assistance(
-        transaction.get("assistance_3h"), subordinate_lien=property_result.subordinate_lien
+        transaction.get("assistance_3h"),
+        subordinate_lien=property_result.subordinate_lien,
+        executed_terms=executed_terms if current_assistance else None,
     )
     integrated = transaction.get("integrated_disclosure_applicable")
     if trid == "covered" and integrated is True:
