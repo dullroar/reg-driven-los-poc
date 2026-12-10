@@ -228,7 +228,28 @@ def test_commingled_operations_attribute_in_either_direction(from_party, to_part
 
 
 def test_a_guarantee_attributes_the_guaranteed_party_in_full():
-    assert_attributed(attributed_case(relation("R1", "A", "B", "guarantees")), True)
+    ctx = context(EXPOSURES, relationships=[relation("R1", "A", "B", "guarantees")], requests=NEW)
+    source = ctx._source
+    source._children[("party", "A", "credit_enhancement")] = ["G1"]
+    source._parents[("credit_enhancement", "G1", "credit_request")] = "B-REQUEST"
+    source._facts[("credit_enhancement", "G1")] = {
+        "provider_party_id": "A",
+        "protected_party_id": "B",
+        "enhancement_type": "guarantee",
+        "effective_date": date(2027, 2, 28),
+        "covered_amount": Decimal("5000000.00"),
+        "document_id": "FULL-LIABILITY-AGREEMENT",
+        "coverage_base": {
+            "obligation_id": "B-REQUEST",
+            "outstanding_amount": "5000000.00",
+            "as_of": "2027-03-01",
+            "provider_exposure_fact_id": "test:party:A:existing_exposure",
+            "protected_exposure_fact_id": "test:party:B:existing_exposure",
+            "already_in_provider_exposure": False,
+            "within_protected_exposure": True,
+        },
+    }
+    assert_attributed(run(ctx), True)
 
 
 # (6) A party that is related in two ways.
