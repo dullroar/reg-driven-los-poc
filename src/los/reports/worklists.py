@@ -222,11 +222,21 @@ def _analyst(read: _Reader) -> list[Row]:
     zone = ZoneInfo(INSTITUTION_ZONE)
     rows = []
     for application_id in read.applications:
-        if read.status[application_id] not in ANALYSIS_STATES:
+        purpose_reviews = [task for task in tasks_of(read.rt, application_id) if task.kind == "review_purpose_analysis"]
+        if read.status[application_id] not in ANALYSIS_STATES and not purpose_reviews:
             continue
         completed = read.facts("application", application_id).get("completed_at")
         days = (today - completed.astimezone(zone).date()).days if completed else None
-        rows.append(read.row(application_id, requested_amount=read.amount(application_id), days_since_complete=days))
+        rows.append(
+            read.row(
+                application_id,
+                requested_amount=read.amount(application_id),
+                days_since_complete=days,
+                purpose_reviews=[
+                    {"task_id": task.task_id, "ref": task.ref, "title": task.title} for task in purpose_reviews
+                ],
+            )
+        )
     return rows
 
 
@@ -393,7 +403,12 @@ SECTIONS = (
         ("underwriter",),
         "Applications to analyse",
         "These applications are complete and have no credit decision.",
-        (*COMMON_COLUMNS, ("requested_amount", "Amount"), ("days_since_complete", "Days since complete")),
+        (
+            *COMMON_COLUMNS,
+            ("requested_amount", "Amount"),
+            ("days_since_complete", "Days since complete"),
+            ("purpose_reviews", "Purpose analysis reviews"),
+        ),
         _analyst,
     ),
     _Section(

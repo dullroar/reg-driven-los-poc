@@ -132,6 +132,8 @@ def record_facts(
     on file, the function records EV-02 for the element (once for each application); the sixth element gives EV-03.
     """
     facts: list[Fact] = []
+    if entity == "credit_request" and "primary_purpose_analysis" in values:
+        raise FactError("Use the purpose analysis operation to record or confirm the analysis.", spec_ids=("AR-01",))
     if entity == "application" and not WORKFLOW_ACTION_FACTS.isdisjoint(values):
         raise FactError("Only the application workflow sets the action taken and its date.", spec_ids=("WF-2",))
     with transaction(rt.conn):
