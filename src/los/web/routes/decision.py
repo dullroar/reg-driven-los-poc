@@ -619,12 +619,23 @@ async def review_completion(request: Request, application_id: str, completion_ac
     }
     if completion_act not in acts:
         raise HTTPException(status_code=404)
-    operation_name, numbers, fields = acts[completion_act]
+    _, numbers, fields = acts[completion_act]
     body = {field: posted.get(field, "") for field in fields}
     for field in numbers:
         value = posted.get(field, "")
         body[field] = int(value) if value.isascii() and value.isdigit() and len(value) < 19 else value
     if completion_act == "contract-entered":
         body["lender_standards_attested"] = posted.get("lender_standards_attested") == "yes"
-    outcome = operate(request, operation_name, path={"application_id": application_id}, body=body)
+    if completion_act == "reasons-requested":
+        outcome = operate(request, "reviews.reasons_requested", path={"application_id": application_id}, body=body)
+    elif completion_act == "reasons-delivered":
+        outcome = operate(request, "reviews.reasons_delivered", path={"application_id": application_id}, body=body)
+    elif completion_act == "list-received":
+        outcome = operate(
+            request, "reviews.evaluator_list_received", path={"application_id": application_id}, body=body
+        )
+    else:
+        outcome = operate(
+            request, "reviews.evaluation_contract_entered", path={"application_id": application_id}, body=body
+        )
     return _done(request, application_id, outcome, "The review evidence was recorded.", posted)
