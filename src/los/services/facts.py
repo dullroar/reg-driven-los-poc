@@ -134,6 +134,13 @@ def record_facts(
     facts: list[Fact] = []
     if entity == "credit_request" and "primary_purpose_analysis" in values:
         raise FactError("Use the purpose analysis operation to record or confirm the analysis.", spec_ids=("AR-01",))
+    if entity == "credit_request" and {
+        "industry_class",
+        "commodity_class",
+        "business_activity_class",
+        "classification_basis",
+    }.intersection(values):
+        raise FactError("Use the classification operation to record sourced local classifications.", spec_ids=("041",))
     if entity == "application" and not WORKFLOW_ACTION_FACTS.isdisjoint(values):
         raise FactError("Only the application workflow sets the action taken and its date.", spec_ids=("WF-2",))
     with transaction(rt.conn):

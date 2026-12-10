@@ -167,6 +167,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `catalog.entities` | GET | `/api/v1/catalog/entities` | any user |  | List the entities of the catalog |
 | `catalog.entity` | GET | `/api/v1/catalog/entities/{entity}` | any user |  | Get the attributes of one entity |
 | `citations.resolve` | GET | `/api/v1/citations/resolve` | any user |  | Find official sources for a citation |
+| `classification.record` | POST | `/api/v1/credit-requests/{credit_request_id}/classifications` | loan_officer, underwriter | `classifications`: Object, `change_reason`: Text? | Record dated local classifications |
 | `clock.set` | POST | `/api/v1/clock` | administrator | `now`: Timestamp?, `advance_days`: Int?, `clear`: Bool? | Set, move or clear the demonstration clock (give exactly one of the three fields) |
 | `closing.consummate` | POST | `/api/v1/applications/{application_id}/consummate` | closer | `consummation_date`: Date | Consummate the loans of an application |
 | `closing.get` | GET | `/api/v1/applications/{application_id}/closing` | any user |  | The blockers of gate G-05 and the approved terms beside the executed terms |
@@ -256,6 +257,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `regimes.status` | GET | `/api/v1/applications/{application_id}/regimes` | any user |  | Show the compliance mark of each regime of an application, with the reasons |
 | `reports.board` | GET | `/api/v1/reports/board` | any user |  | Report to the board: overrides, exceptions, controls |
 | `reports.catalog` | GET | `/api/v1/reports/catalog` | any user |  | List the reports of each regime and their receivers |
+| `reports.classification` | GET | `/api/v1/reports/classification` | loan_officer, underwriter, approver, closer, compliance, examiner |  | Report original booked principal by activity |
 | `reports.lineage` | GET | `/api/v1/lineage/{determination_id}` | any user |  | Trace a determination back to its facts, sources and documents |
 | `reports.overrides` | GET | `/api/v1/reports/overrides-and-exceptions` | any user |  | List each override of a determination and each underwriting exception |
 | `reports.receive_batch` | POST | `/api/v1/interfaces/batches/{batch_id}` | administrator | `records`: List, `amount_field`: Text? | Receive an interface batch and check its count and control total |

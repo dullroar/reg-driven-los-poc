@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Original booked principal by activity{% endblock %}
+{% block content %}
+<h1>Original booked principal by activity</h1>
+<p>This report uses original booked principal and the activity recorded at booking. It is not current exposure or a Call Report.</p>
+{% if data %}
+<table>
+  <thead><tr><th scope="col">Recorded activity</th><th scope="col">Original booked principal</th></tr></thead>
+  <tbody>
+    {% for code, amount in data.classes.items() %}
+    <tr><th scope="row">{{ code | label("credit_request.business_activity_class") }}</th><td>{{ amount | money }}</td></tr>
+    {% endfor %}
+    <tr><th scope="row">Unclassified</th><td>{{ data.unclassified | money }}</td></tr>
+  </tbody>
+  <tfoot><tr><th scope="row">Total known principal</th><td>{{ data.total | money }}</td></tr></tfoot>
+</table>
+{% if not data.reconciled %}
+<h2>Loans without original booked principal</h2>
+<p>The known amounts do not establish the full portfolio total.</p>
+<ul>{% for loan in missing %}<li>{{ loan }}</li>{% endfor %}</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

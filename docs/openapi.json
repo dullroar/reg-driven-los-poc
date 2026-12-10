@@ -10331,6 +10331,140 @@
         ]
       }
     },
+    "/api/v1/credit-requests/{credit_request_id}/classifications": {
+      "post": {
+        "description": "Record dated local classifications.\n\nRoles: Loan Officer, Credit Analyst.\n\nRecord local codes with a source and effective date for each classification. Returns request ID and ok.",
+        "operationId": "classification.record",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "change_reason": "Example text",
+                "classifications": {}
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "change_reason": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "classifications": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "classifications"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record dated local classifications",
+        "tags": [
+          "classification"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "underwriter"
+        ]
+      }
+    },
     "/api/v1/credit-requests/{credit_request_id}/collateral": {
       "post": {
         "description": "Add a collateral to a credit request.\n\nRoles: Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"collateral_id\", \"collateral_link_id\"}`. `collateral` has the facts of the property and\n`link` has the facts of the link (for example `lien_position`), both as text. 404 for an unknown credit\nrequest. 422 `invalid_fact` for a value that the catalog refuses.",
@@ -14817,6 +14951,65 @@
         "x-los-roles": []
       }
     },
+    "/api/v1/reports/classification": {
+      "get": {
+        "description": "Report original booked principal by activity.\n\nRoles: Loan Officer, Credit Analyst, Approver, Closer, Compliance Specialist, Examiner.\n\nResult: `{\"classes\", \"unclassified\", \"total\", \"missing_principal\", \"reconciled\"}`.\n\nThe original booked amount and activity evidence come from each loan's immutable snapshot. Missing principal\nis listed by loan ID and makes reconciliation false. This is not current exposure or a regulatory Call Report.",
+        "operationId": "reports.classification",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Report original booked principal by activity",
+        "tags": [
+          "reports"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "underwriter",
+          "approver",
+          "closer",
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
     "/api/v1/reports/hmda-file/{year}": {
       "get": {
         "description": "Make the register file of a year in the layout of the filing guide.\n\nRoles: Compliance Specialist, Examiner.\n\nResult: `{\"year\", \"draft\": bool, \"locked\": bool, \"redacted\": bool, \"guide\", \"filing_review\",\n\"file_name\", \"content\", \"line_count\", \"gaps\": [{\"record\", \"field_number\", \"name\", \"requirement\", \"deferred\": bool,\n\"reason\"}], \"validation\": {\"ran\": [edit name], \"findings\": [{\"edit\", \"line\", \"fields\", \"reason\"}],\n\"not_run\": [{\"edit\", \"reason\"}]}}`. A finding gives one-based line and field numbers; line 0 refers to the whole\nfile. `content` is pipe-delimited with the transmittal first. An open quarter requires `draft=true` (409 otherwise).\nAn open snapshot, withheld values, gaps, failed checks or unrun published syntactical or validity edits keep the\noutput draft. `locked` and `redacted` are separate from review. `filing_review` is `unsupported_year`,\n`edits_pending`, `checks_failed`, or `checked` for the named local checks only. An unsupported year returns empty\ncontent and zero lines. This is not platform validation or a submission. 422 `invalid_fact` for a text that is not\na year. A user without the role compliance gets no monitoring value, and cannot make a draft of an open quarter\nwith rows (403, on the access log).",
@@ -16889,6 +17082,9 @@
     },
     {
       "name": "citations"
+    },
+    {
+      "name": "classification"
     },
     {
       "name": "clock"

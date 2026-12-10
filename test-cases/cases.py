@@ -71,6 +71,26 @@ def record_ybs_scope(c: Case, request: str, authority: str, loan_type: str, trea
     )
 
 
+def record_activity_for_offer(c: Case, request: str, source: str):
+    """Record the dated fictional farm activity evidence for this offer."""
+    return c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/classifications",
+            {
+                "classifications": {
+                    "business_activity_class": {
+                        "code": "farm_operation",
+                        "source": source,
+                        "effective_date": "2027-03-01",
+                    }
+                }
+            },
+            OFFICER,
+        ),
+        "record the supported farm activity",
+    )
+
+
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
 def hp01(c: Case):
     p = d.LINDQVIST
@@ -257,6 +277,7 @@ def hp02(c: Case):
     ids = build_business(c, p)
     app, request = ids["app"], ids["request"]
     assign_originating_office(c, app)
+    record_activity_for_offer(c, request, "HP02 fictional farm operating plan")
     record_ybs_scope(c, request, "producer", "production_intermediate_term", "included", "HP-02 producer loan record")
     for owner in ids["owners"]:
         record(c, "party", owner, {"produces_agricultural_products": "Y"}, source="applicant_stated")
@@ -636,6 +657,7 @@ def ec04(c: Case):
     ids = build_business(c, d.TWIN_RIVERS)
     app = ids["app"]
     assign_originating_office(c, app)
+    record_activity_for_offer(c, ids["request"], "EC04 fictional farm operating plan")
     c.expect(
         outcomes(c, app).get("AR-15") == "over_limit",
         "3,000,000 more gives 30,500,000: over the 30,000,000 limit",
@@ -1335,6 +1357,7 @@ def ec17(c: Case):
     ids = build_business(c, d.JEPSEN)
     app, request = ids["app"], ids["request"]
     assign_originating_office(c, app)
+    record_activity_for_offer(c, request, "EC17 fictional farm operating plan")
     outcomes(c, app)
     to_underwriting(c, app)
     c.ok(

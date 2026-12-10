@@ -24,6 +24,7 @@ from los.clock import INSTITUTION_ZONE
 from los.deadlines.trid import receipt_day
 from los.errors import ControlError, FactError
 from los.notices.render import _consumer_report_content
+from los.reports.classification import supported_activity
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
@@ -312,6 +313,23 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
     office = _fact(rt, "application", application_id, "originating_office_id")
     if not valid_pair(rt, institution, office):
         blockers.append(Blocker("G03_ORGANIZATION_MISSING", "Record the institution and its office.", "028"))
+    activity_codes = {item.code for item in rt.catalog.codes("credit_request.business_activity_class")}
+    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
+        request_id = row["id"]
+        purpose = determinations.effective_outcome(rt.conn, "AR-01", request_id)
+        if purpose in {"business_commercial", "agricultural"}:
+            facts = {
+                "business_activity_class": _fact(rt, "credit_request", request_id, "business_activity_class"),
+                "classification_basis": _fact(rt, "credit_request", request_id, "classification_basis"),
+            }
+            if supported_activity(facts, rt.clock.today(), activity_codes) is None:
+                blockers.append(
+                    Blocker(
+                        "G03_ACTIVITY_CLASS_MISSING",
+                        f"Credit request {request_id} needs a supported business activity class.",
+                        "041",
+                    )
+                )
     joint_outcome, exception_id = joint_offer_exception(rt, application_id)
     if joint_outcome == "late_joint_intent":
         if exception_id is None:

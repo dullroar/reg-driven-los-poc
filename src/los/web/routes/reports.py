@@ -600,6 +600,19 @@ async def hmda_lock(request: Request, quarter: str, _user: UserDep):
 # ------------------------------------------------------------------------------------------------ period reports
 
 
+@router.get("/reports/classification")
+async def classification_page(request: Request, _user: UserDep):
+    outcome = operate(request, "reports.classification")
+    if not outcome.ok:
+        return render(request, "reports/classification.html", status_code=outcome.status, error=error_context(outcome))
+    return render(
+        request,
+        "reports/classification.html",
+        data=outcome.data,
+        missing=[record_name(request, loan_id, "loan") for loan_id in outcome.data["missing_principal"]],
+    )
+
+
 @router.get("/reports/ybs")
 async def ybs_page(request: Request, _user: UserDep, period_start: str = "", period_end: str = ""):
     period = _period(request, period_start, period_end)
