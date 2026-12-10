@@ -400,7 +400,6 @@ def record_decision(
     decision_basis: str = "judgmental",
     credit_narrative: str | None = None,
     narrative_author: str | None = None,
-    narrative_source: str | None = None,
 ) -> str:
     """Record a credit decision. Return the `decision_id`. Every check runs before the first write.
 
@@ -485,7 +484,7 @@ def record_decision(
             decision_id,
             "credit_narrative",
             credit_narrative,
-            source=narrative_source or DECISION_SOURCE,
+            source=DECISION_SOURCE,
             collected_by=narrative_author or by,
         )
     if str(risk_rating) in {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}:

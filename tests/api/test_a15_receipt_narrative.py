@@ -139,7 +139,11 @@ def test_narrative_legacy_draft_preserves_recorded_source_and_author(api, db_pat
     history = api.get(f"/entities/credit_decision/{decision_id}/facts/credit_narrative/history", UW1)
     assert history.status_code == 200, history.text
     (fact,) = history.json()["items"]
-    assert (fact["source"], fact["collected_by"]) == ("system_derived", UW1)
+    assert (fact["source"], fact["collected_by"]) == ("staff_observed", UW1)
+    original = api.get(f"/entities/application/{APP}/facts/credit_narrative/history", UW1)
+    assert original.status_code == 200, original.text
+    (draft,) = original.json()["items"]
+    assert (draft["source"], draft["collected_by"], draft["value"]) == ("system_derived", UW1, "Legacy analyst draft.")
 
 
 @pytest.mark.operation("decisions.record")

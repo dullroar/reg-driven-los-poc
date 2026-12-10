@@ -142,13 +142,11 @@ def decide(rt: Runtime, application_id: str, decision: str, *, by: str, **detail
     if explicit_narrative:
         details["credit_narrative"] = explicit_narrative
         details["narrative_author"] = by
-        details["narrative_source"] = "staff_observed"
     else:
         draft = rt.store.get("application", application_id, "credit_narrative")
         details["credit_narrative"] = draft.value if draft else None
         if draft:
             details["narrative_author"] = draft.collected_by
-            details["narrative_source"] = draft.source
     on_file = underwriting.get(rt, application_id)
     standards = [dict(s) for s in details.get("standards") or on_file["standards"]]
     details["standards"] = standards
