@@ -1177,6 +1177,27 @@ SQL file: `src/los/db/schema/49_reports.sql`. It is a `STRICT` table.
 | `locked_at` | TEXT | `NOT NULL CHECK (locked_at <> '')` | The moment of the lock. |
 | `locked_by` | TEXT | `NOT NULL CHECK (locked_by <> '')` | The user who locked the quarter. |
 
+- Trigger `hmda_lock_no_delete` (delete): HMDA quarter locks cannot be deleted
+- Trigger `hmda_lock_no_update` (update): HMDA quarter locks cannot change
+
+### Table `hmda_register_lineage`
+
+The source versions captured with one HMDA register row when built.
+
+SQL file: `src/los/db/schema/50_hmda_lineage.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `credit_request_id` | TEXT | `NOT NULL` | The credit request of the register row. |
+| `quarter` | TEXT | `NOT NULL` | The quarter of the register row. |
+| `sources` | TEXT | `NOT NULL CHECK (json_valid(sources) AND json_type(sources) = 'object')` | JSON object mapping each captured field to its source version references. |
+
+- Table constraint: `PRIMARY KEY (credit_request_id, quarter)`
+- Table constraint: `FOREIGN KEY (credit_request_id, quarter) REFERENCES hmda_register_row (credit_request_id, quarter) ON DELETE CASCADE`
+- Trigger `hmda_lineage_locked_delete` (delete): locked HMDA lineage cannot change
+- Trigger `hmda_lineage_locked_insert` (insert): locked HMDA lineage cannot change
+- Trigger `hmda_lineage_locked_update` (update): locked HMDA lineage cannot change
+
 ### Table `hmda_register_row`
 
 One row of the HMDA register for each credit request and quarter.
@@ -1194,6 +1215,9 @@ SQL file: `src/los/db/schema/49_reports.sql`. It is a `STRICT` table.
 | `built_at` | TEXT | `NOT NULL CHECK (built_at <> '')` | The moment at which the row was built. |
 
 - Table constraint: `PRIMARY KEY (credit_request_id, quarter)`
+- Trigger `hmda_row_locked_delete` (delete): locked HMDA quarter cannot change
+- Trigger `hmda_row_locked_insert` (insert): locked HMDA quarter cannot change
+- Trigger `hmda_row_locked_update` (update): locked HMDA quarter cannot change
 
 ### Table `interface_batch`
 

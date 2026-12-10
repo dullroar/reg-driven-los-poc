@@ -24,6 +24,33 @@ from los.spec import implements
 from los.workflow.gates import Blocker, GateResult, determination_blockers, gate, result_of
 
 
+def _valid_lineage(text: str | None) -> bool:
+    """A captured manifest is a nonempty field-to-source-list object."""
+    try:
+        value = json.loads(text) if text is not None else None
+    except (TypeError, ValueError):
+        return False
+    return (
+        bool(value)
+        and isinstance(value, dict)
+        and all(
+            isinstance(field, str)
+            and bool(field)
+            and isinstance(sources, list)
+            and all(
+                isinstance(source, dict)
+                and isinstance(source.get("kind"), str)
+                and bool(source["kind"])
+                and isinstance(source.get("id"), (str, int))
+                and not isinstance(source.get("id"), bool)
+                and bool(source["id"])
+                for source in sources
+            )
+            for field, sources in value.items()
+        )
+    )
+
+
 @gate("G-08")
 @implements("G-08", "080", "081")
 def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) -> GateResult:
@@ -97,6 +124,20 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
                     "G-08",
                 )
             )
+        else:
+            lineage = rt.conn.execute(
+                "SELECT sources FROM hmda_register_lineage WHERE credit_request_id = ? AND quarter = ?",
+                (credit_request_id, quarter),
+            ).fetchone()
+            if lineage is None or not _valid_lineage(lineage["sources"]):
+                blockers.append(
+                    Blocker(
+                        "G08_LINEAGE_MISSING",
+                        f"Application {number}: the register row has no valid captured lineage. "
+                        "Build the register again.",
+                        "G-08",
+                    )
+                )
     stored = rt.conn.execute(
         "SELECT credit_request_id FROM hmda_register_row WHERE quarter = ? ORDER BY credit_request_id", (quarter,)
     )

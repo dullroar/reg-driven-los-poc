@@ -1,0 +1,45 @@
+"""A new HMDA lock needs a structurally valid captured lineage manifest."""
+
+import pytest
+
+from los.workflow.gates.g08 import _valid_lineage
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        "",
+        "not json",
+        "{}",
+        "[]",
+        '{"a": 1}',
+        '{"a": [1]}',
+        '{"a": [{"kind": "fact"}]}',
+        '{"a": [{"kind": "fact", "id": false}]}',
+    ],
+)
+def test_hmda_lineage_lock_rejects_incomplete_manifest(value):
+    assert not _valid_lineage(value)
+
+
+def test_hmda_lineage_lock_accepts_explicit_sources_and_empty_fields():
+    assert _valid_lineage('{"amount": [{"kind": "fact", "id": 5}], "missing": []}')
+
+
+def test_hmda_lineage_missing_blocks_new_lock_until_rebuilt(hrt):  # noqa: F811
+    from los.reports import hmda
+    from los.workflow.gates.g08 import register_lock_gate
+
+    hmda.build_quarter(hrt, "2027Q1", by="u-compliance", user_roles=["compliance"])
+    assert register_lock_gate(hrt, "", quarter="2027Q1").passed
+    hrt.conn.execute("DELETE FROM hmda_register_lineage WHERE quarter = ?", ("2027Q1",))
+    result = register_lock_gate(hrt, "", quarter="2027Q1")
+    assert any(
+        item.code == "G08_LINEAGE_MISSING" and "Build the register again" in item.text for item in result.blockers
+    )
+    hmda.build_quarter(hrt, "2027Q1", by="u-compliance", user_roles=["compliance"])
+    assert register_lock_gate(hrt, "", quarter="2027Q1").passed
+
+
+from tests.reports.test_reports import hrt  # noqa: E402, F401
