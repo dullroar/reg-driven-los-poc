@@ -807,7 +807,6 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         info = source.get("prepaid_interest_details")
         if (
             is_arm
-            or prepaid < 0
             or dated is None
             or _optional(rt, "pricing_terms", terms_id, "accrual_basis") != "actual_365"
             or not isinstance(info, dict)
@@ -853,12 +852,14 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
 
         try:
             _reconcile_dated_calculation(dated, source)
+            paid_at_closing = _fee_total(rt, request_id, "finance_charge", prepaid_only=True) + prepaid
             actual_apr = _dated_schedule_apr(
                 dated,
                 terms["loan_amount"],
-                _fee_total(rt, request_id, "finance_charge", prepaid_only=True) + prepaid,
+                paid_at_closing,
                 rt.store.current("pricing_terms", terms_id),
                 rt.store.current("credit_request", request_id),
+                allow_signed_prepaid=paid_at_closing < 0,
             )
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
             raise FactError(f"APR: the dated schedule needs review: {exc}") from exc

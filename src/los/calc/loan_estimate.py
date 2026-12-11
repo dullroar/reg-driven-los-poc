@@ -44,9 +44,9 @@ def prepaid_interest_line(
     first_payment: date,
     prepaid: Decimal,
 ) -> dict:
-    """Check a positive ACT/365 stub before a first-of-month regular schedule."""
-    if not all(value.is_finite() for value in (principal, rate, prepaid)) or min(principal, rate, prepaid) <= 0:
-        raise ValueError("A positive exact principal, rate and prepaid amount are required.")
+    """Check a signed ACT/365 stub on a first-of-month regular schedule."""
+    if not all(value.is_finite() for value in (principal, rate, prepaid)) or min(principal, rate) <= 0 or not prepaid:
+        raise ValueError("A positive exact principal and rate and a nonzero prepaid amount are required.")
     if (
         scheduled_accrual.day != 1
         or first_payment.day != 1
@@ -55,8 +55,8 @@ def prepaid_interest_line(
     ):
         raise ValueError("Scheduled interest must begin one regular month before the first payment.")
     days = (scheduled_accrual - settlement).days
-    if days <= 0:
-        raise ValueError("Settlement must precede scheduled interest accrual.")
+    if not days or settlement >= first_payment:
+        raise ValueError("Settlement must occur before the first payment and differ from the scheduled accrual date.")
     cents = Decimal("0.01")
     with localcontext() as ctx:
         ctx.prec = 50
@@ -64,10 +64,11 @@ def prepaid_interest_line(
         if (daily * days).quantize(cents, ROUND_HALF_UP) != prepaid:
             raise ValueError("The prepaid amount does not match the documented days and ACT/365 terms.")
         return {
-            "days": days,
+            "days": abs(days),
+            "is_credit": days < 0,
             "daily_display": daily.quantize(cents, ROUND_HALF_UP),
             "amount": prepaid,
-            "display_amount": _whole(prepaid),
+            "display_amount": -_whole(-prepaid) if prepaid < 0 else _whole(prepaid),
             "rate": percent(rate),
             "settlement_on": settlement,
             "scheduled_accrual_on": scheduled_accrual,
@@ -92,13 +93,15 @@ def purchase_cash_to_close(
     adjustments are signed. Refinance and purchase funds-to-borrower cases need
     separate treatment and are not accepted here.
     """
-    values = (closing_costs, loan_amount, sale_price, assumed_loans, third_party_payments, deposit, seller_credits)
-    if any(not x.is_finite() or x < 0 for x in values) or not other_adjustments.is_finite():
-        raise ValueError("Enter finite nonnegative purchase amounts and a finite signed adjustment")
+    values = (loan_amount, sale_price, assumed_loans, third_party_payments, deposit, seller_credits)
+    if any(not x.is_finite() or x < 0 for x in values) or not all(
+        x.is_finite() for x in (closing_costs, other_adjustments)
+    ):
+        raise ValueError("Enter finite nonnegative purchase amounts and finite signed costs and adjustments")
     down = sale_price - loan_amount - assumed_loans
     if down < 0:
         raise ValueError("Purchase with funds for the borrower needs separate treatment")
-    financed = min(max(loan_amount - third_party_payments, Decimal(0)), closing_costs)
+    financed = min(max(loan_amount - third_party_payments, Decimal(0)), max(closing_costs, Decimal(0)))
     return {
         "closing_costs": closing_costs,
         "closing_costs_financed": -financed,
@@ -114,14 +117,14 @@ def purchase_cash_to_close(
 @implements("N-08")
 def alternative_cash_to_close(loan_amount: Decimal, closing_costs: Decimal, payoffs: Decimal) -> dict[str, Decimal]:
     """Calculate the alternative no-seller table; a positive cash result is to the borrower."""
-    if any(not x.is_finite() or x < 0 for x in (loan_amount, closing_costs, payoffs)):
-        raise ValueError("Enter finite nonnegative loan, cost and payoff amounts")
+    if any(not x.is_finite() or x < 0 for x in (loan_amount, payoffs)) or not closing_costs.is_finite():
+        raise ValueError("Enter finite nonnegative loan and payoff amounts and finite signed closing costs")
     return {
         "loan_amount": loan_amount,
         "closing_costs": -closing_costs,
         "payoffs": -payoffs,
         "cash_to_close": loan_amount - closing_costs - payoffs,
-        "closing_costs_financed": min(max(loan_amount - payoffs, Decimal(0)), closing_costs),
+        "closing_costs_financed": min(max(loan_amount - payoffs, Decimal(0)), max(closing_costs, Decimal(0))),
     }
 
 

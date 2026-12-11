@@ -70,7 +70,7 @@ Recording Fees and Other Taxes:
 Transfer Taxes:
 Homeowner's Insurance Premium:
 Mortgage Insurance Premium:
-Prepaid Interest:{% if prepaid_interest is defined %} {{ prepaid_interest.daily_display }} per day for {{ prepaid_interest.days }} days at {{ prepaid_interest.rate }}% — {{ prepaid_interest.display_amount }}{% endif %}
+Prepaid Interest:{% if prepaid_interest is defined %} {{ prepaid_interest.daily_display }} per day for {{ prepaid_interest.days }} days at {{ prepaid_interest.rate }}% — {{ prepaid_interest.display_amount }}{% if prepaid_interest.is_credit %} (credit){% endif %}{% endif %}
 Property Taxes:
 Initial Escrow Payment at Closing:
 {% for name in ["Homeowner's Insurance", "Mortgage Insurance", "Property Taxes"] %}
