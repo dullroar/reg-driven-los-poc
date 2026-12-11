@@ -392,3 +392,13 @@ def test_loan_estimate_saved_snapshot_keeps_request_identity(app_rt):
     snapshot = json.loads(row["data_snapshot"])
     assert snapshot["request_id"] == CR
     assert snapshot["credit_request_id"] == CR
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_prints_the_institution_address_parameter(app_rt):
+    from los.notices import content
+    from los.notices.render import render
+
+    data = content.n08_le_data(app_rt, APP)
+    assert data["creditor_address"] == app_rt.params.get("institution_address", app_rt.clock.today())[0]
+    assert data["creditor_address"] in render("N-08-LE", data).text

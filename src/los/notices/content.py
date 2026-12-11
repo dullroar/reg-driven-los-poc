@@ -428,6 +428,7 @@ def n08_le_data(rt: Runtime, application_id: str, credit_request_id: str | None 
     """Build the data of the Loan Estimate summary sheet: terms, fees with tolerance buckets and dates."""
     data = _summary(rt, application_id, credit_request_id)
     expiry = _optional(rt, "pricing_terms", _pricing_terms(rt, data["request_id"]), "rate_lock_expiry")
+    data["creditor_address"] = _param(rt, "institution_address")
     data["rate_lock_expiry"] = expiry.isoformat() if expiry else "no rate lock"
     return data
 
