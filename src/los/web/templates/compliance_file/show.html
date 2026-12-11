@@ -19,7 +19,7 @@
   <tr>
     <td>{{ n.title }} (<a href="/trace/{{ n.notice_id }}">{{ n.notice_id }}</a>)</td>
     <td>{{ n.recipient | or_not_recorded }}{% if n.is_copy %} (copy){% endif %}</td>
-    <td>{{ n.sent_at | datetime_cell }}</td>
+    <td>{{ n.sent_at | datetime }}</td>
     <td>{{ methods.get(n.method, n.method) }}</td>
     <td><a href="/communications/{{ n.communication_id }}">Open the copy</a></td>
   </tr>
