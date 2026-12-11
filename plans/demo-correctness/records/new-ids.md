@@ -64,3 +64,6 @@
 - AT-89: HMDA withdrawal DTI.
 - AT-90: ATR exemption and appraisal review.
 - AT-91: conditional verification.
+- AT-92: portfolio QM underwriting payment with a rate cap.
+- AT-93: forward acquisition commitment.
+- AT-94: construction phase and agricultural-purpose scope.
