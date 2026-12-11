@@ -247,6 +247,7 @@ def test_finance_charge_financed_cost_mortgage_insurance_and_specific_credit(rt)
         "regular_monthly_timing": True,
         "prepaid_interest": "0",
         "mortgage_insurance_finance_charge": True,
+        "note_includes_financed_fees": True,
         "fee_allocations": [
             {"fee_id": fee1, "borrower_amount": "100", "financed": True, "prepaid": True},
             {"fee_id": fee2, "borrower_amount": "50", "financed": False, "prepaid": True},

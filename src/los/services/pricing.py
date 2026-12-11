@@ -537,6 +537,10 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             if amount != Decimal(facts["amount"].value) or facts["paid_by"].value != BORROWER_PAYER:
                 raise ValueError("Only complete borrower-paid fee allocations are supported.")
             included = Decimal(decision.value["included_amount"])
+            if row["financed"] and evidence.get("note_includes_financed_fees") is not True:
+                raise ValueError("Evidence must establish financed fees are included in the note face.")
+            if included and not row["prepaid"]:
+                raise ValueError("Nonprepaid fee timing needs a dated payment allocation.")
             fee_total += included
             if row["prepaid"]:
                 prepaid_fees += included
