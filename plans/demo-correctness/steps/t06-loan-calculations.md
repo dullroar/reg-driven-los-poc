@@ -47,6 +47,11 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `0114bd0` and merged it at `636d6f3`. The gate passed 15 focused tests, 4,707 tests and 23 subtests in the full suite, all 56 HTTP system cases (2,607 API calls), and the static checks. Demo preparation and protected pricing, fee and role tests also passed.
+- The first full run found the same banned screen word in three roles' pricing fact pages. The retry uses the visible label “Loan calculations” and keeps the stored key and assertions. All six booked and other fact-page checks passed before the full rerun.
+- The pricing calculation records fixed and adjustable schedules, the included amount and reason for a finance charge, each derived amount and the input fact versions. It keeps the actual nominal schedule distinct from ARM low and high ranges and separates exact values from display. The ordinary and capped official examples reproduce the published finance charges with the scheduled cent amounts.
+- Review unsupported rate, fee and allocation shapes. Keep the Reg Z decision separate from FCA EIR and MLA MAPR. See the [calculation limits](../../../docs/spec/issues/t06-calculation-scope.md) and [finance-charge evidence limits](../../../docs/spec/issues/t06-finance-charge-evidence-limits.md).
+
 ## Resume notes
 
 - Use the finance charge and payment rows in the [primary source check](../records/t-source-audit.md). Keep the contractual low/high projected-payment path separate from the rate assumptions used for the finance charge and total interest percentage. Read T05 before using dated advances or payments, and do not change its prepaid-charge evidence or FCA EIR and MLA MAPR behavior by accident.

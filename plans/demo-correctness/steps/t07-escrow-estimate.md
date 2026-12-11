@@ -52,4 +52,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- DL-17 is pre-consummation account establishment supported by an estimate. DL-40 governs when an initial statement is sent. Do not let a notice, a draft estimate or a note-only event meet DL-17. Use actual settlement for an account required as a loan condition, and establishment for an account first opened after settlement that was not a condition. Keep the two clocks separate. See the [escrow source check](../records/t-source-audit.md).
