@@ -59,6 +59,7 @@ def terms_and_projection(rt, request_id: str) -> dict:
     from decimal import Decimal, InvalidOperation
 
     from los.notices.content import _pricing_terms
+    from los.services.pricing import _principal
 
     terms = _pricing_terms(rt, request_id)
     calculation = rt.store.get("pricing_terms", terms, "loan_calculation_result")
@@ -71,7 +72,15 @@ def terms_and_projection(rt, request_id: str) -> dict:
         if not isinstance(inputs, list) or not inputs or evidence.fact_id not in inputs:
             raise ValueError("input fact versions are missing")
         for identifier in inputs:
-            row = rt.conn.execute("SELECT superseded_at FROM fact WHERE fact_id = ?", (identifier,)).fetchone()
+            row = rt.conn.execute(
+                "SELECT entity, attribute, superseded_at FROM fact WHERE fact_id = ?", (identifier,)
+            ).fetchone()
+            if (
+                row is not None
+                and row["entity"] == "pricing_terms"
+                and row["attribute"] not in {"note_rate", "rate_type", "calculation_evidence", "apr_schedule"}
+            ):
+                continue
             if row is None or row["superseded_at"] is not None:
                 raise ValueError("a calculation input changed")
         fee_ids = set(_children(rt, "fee", "credit_request_id", request_id))
@@ -99,7 +108,7 @@ def terms_and_projection(rt, request_id: str) -> dict:
     except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
         raise FactError(f"Projected Payments: the T06 calculation evidence needs review: {exc}.") from exc
     return {
-        "loan_amount": _fact(rt, "credit_request", request_id, "requested_amount"),
+        "loan_amount": _principal(rt.store.current("credit_request", request_id)),
         "interest_rate": _fact(rt, "pricing_terms", terms, "note_rate"),
         "principal_and_interest": payments[0]["principal_and_interest"],
         "scheduled_payments": payments,
@@ -156,4 +165,32 @@ def cost_rows(rt, request_id: str) -> dict:
             "display_total": cost_subtotal([line["amount"] for line in lines]),
         }
         for section, lines in sections.items()
+    }
+
+
+@implements("N-08")
+def escrow_values(evidence: dict) -> dict:
+    """Calculate sourced T07 escrow inputs; line allocation still needs review."""
+    from datetime import date
+    from decimal import Decimal, InvalidOperation
+
+    from los.calc.escrow import estimate_escrow, sourced_charge
+
+    try:
+        first_payment = date.fromisoformat(evidence["first_payment_date"])
+        charges = [sourced_charge(item) for item in evidence["charges"]]
+        limits = {}
+        for key in ("state_limit", "document_limit", "elected_cushion"):
+            if key in evidence:
+                if isinstance(evidence[key], float):
+                    raise ValueError("Enter exact cushion amounts")
+                limits[key] = Decimal(str(evidence[key]))
+        estimate = estimate_escrow(first_payment, charges, **limits)
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise FactError(f"Projected Payments: the sourced escrow estimate needs review: {exc}.") from exc
+    return {
+        "monthly": estimate.monthly,
+        "initial_deposit": estimate.initial_deposit,
+        "charges": estimate.charges,
+        "first_payment_date": first_payment,
     }

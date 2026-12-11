@@ -126,8 +126,8 @@ def test_loan_estimate_projected_payment_reads_exact_t06_schedule(rt):
     request = intake.add_credit_request(
         rt,
         app,
-        {"requested_amount": "1200", "term_months": 24, "payment_frequency": "monthly"},
-        [{"use_of_proceeds": "operating_inputs", "purpose_class": "personal_family_household", "amount": "1200"}],
+        {"requested_amount": "1300", "approved_amount": "1200", "term_months": 24, "payment_frequency": "monthly"},
+        [{"use_of_proceeds": "operating_inputs", "purpose_class": "personal_family_household", "amount": "1300"}],
         by=USER,
     )
     evidence = {
@@ -142,10 +142,48 @@ def test_loan_estimate_projected_payment_reads_exact_t06_schedule(rt):
         rt, request, {"note_rate": "0", "rate_type": "fixed", "calculation_evidence": evidence}, by=USER
     )
     result = terms_and_projection(rt, request)
+    assert result["loan_amount"] == D("1200")
     assert result["principal_and_interest"] == D("50")
     assert len(result["scheduled_payments"]) == 24
     from los.errors import FactError
 
+    rt.store.set(
+        "pricing_terms", terms, "apr", D("1"), source="system_derived", collected_by=USER, change_reason="reviewed"
+    )
+    pricing.price(rt, request, {}, by=USER)
+    rt.store.set(
+        "pricing_terms", terms, "apr", D("2"), source="system_derived", collected_by=USER, change_reason="recomputed"
+    )
+    assert terms_and_projection(rt, request)["loan_amount"] == D("1200")
     rt.store.set("pricing_terms", terms, "note_rate", D("1"), source="seed", collected_by=USER, change_reason="test")
     with pytest.raises(FactError, match="calculation evidence needs review"):
         terms_and_projection(rt, request)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_escrow_uses_t07_sourced_analysis():
+    from los.notices.loan_estimate import escrow_values
+
+    evidence = {
+        "first_payment_date": "2027-01-01",
+        "charges": [
+            {
+                "kind": "tax",
+                "amount": "2400",
+                "disbursement_date": "2027-11-01",
+                "source": "fictional tax statement",
+                "deadlines_reviewed": True,
+            },
+            {
+                "kind": "insurance",
+                "amount": "1200",
+                "disbursement_date": "2027-07-01",
+                "source": "fictional insurance quote",
+                "deadlines_reviewed": True,
+            },
+        ],
+    }
+    result = escrow_values(evidence)
+    assert result["monthly"] == D("300")
+    assert result["initial_deposit"] >= D("0")
+    assert "aggregate_adjustment" not in result
