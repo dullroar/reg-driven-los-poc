@@ -126,7 +126,7 @@ def impose_fee(
 
         if pricing.has_dated_apr_schedule(rt, credit_request_id):
             pricing.derive_fee_flags(rt, fee_id, by=by)
-            pricing.check_dated_fee_inventory(rt, credit_request_id)
+        pricing.check_dated_fee_inventory(rt, credit_request_id)
         return fee_id
 
 

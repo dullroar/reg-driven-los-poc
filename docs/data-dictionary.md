@@ -462,6 +462,8 @@ One fee or charge on a credit request.
 | `estimate_history` | Estimate history | Record | - | Election | 068, 077 | Each disclosed amount, with the disclosure ID and the changed-circumstance ID. |
 | `fee_type` | Fee type | Code | `fee.fee_type` | Legal requirement | 026 | The type of the fee. |
 | `finance_charge` | Finance charge | Bool | - | Derived | 050 | Derived from the finance charge rules of Regulation Z. |
+| `finance_charge_evidence` | Finance charge evidence | Record | - | Election | 050 | Facts used to classify the fee under Regulation Z. |
+| `finance_charge_result` | Finance charge decision | Record | - | Derived | 050 | Included amount and reason, or missing evidence. |
 | `imposed_at` | Imposed at | Timestamp | - | Legal requirement | 058 | It must not precede the intent to proceed, except a bona fide credit report fee. |
 | `on_provider_list` | On provider list | Bool | - | Legal requirement | 077 | It feeds the tolerance bucket. |
 | `origination_charge_for_eir` | Origination charge for EIR | Bool | - | Derived | 093 | A one-time charge paid to the lender for making the loan, including points (12 CFR 617.7115). |
@@ -788,12 +790,14 @@ The rate and the pricing terms of a credit request.
 | `apor_term_used` | APOR term used | Int | - | Derived | 051 | The term in years of the comparable transaction. |
 | `apr` | APR | Rate | - | Derived | 050 | Derived under Regulation Z when AR-03 applies. |
 | `apr_schedule` | APR schedule evidence | Record | - | Election | 050 | Dated gross and net advances, payments, finance start, source and pricing inputs. |
+| `calculation_evidence` | Calculation evidence | Record | - | Election | 050 | Sourced scheduled components and fee allocations. A financed fee is included in the note face. |
 | `eir` | Effective interest rate | Rate | - | Derived | 093 | Derived under 12 CFR 617.7125 when AR-09 applies. |
 | `externally_published_index` | Externally published index | Bool | - | Legal requirement | 025 | It selects which terms of 12 CFR 617.7130(b) and 617.7135 apply. |
 | `first_adjust_date` | First adjustment date | Date | - | Legal requirement | 025 | The date of the first rate adjustment. |
 | `floor` | Floor | Rate | - | Legal requirement | 025 | The lowest rate that can apply. |
 | `index_name` | Index name | Code | `pricing_terms.index_name` | Legal requirement | 025 | The index of an adjustable rate. |
 | `lifetime_cap` | Lifetime cap | Rate | - | Legal requirement | 025 | The most that the rate can rise over the life of the loan. |
+| `loan_calculation_result` | Loan calculations | Record | - | Derived | 050 | Calculated amounts and input fact versions. |
 | `margin` | Margin | Rate | - | Legal requirement | 025 | The margin over the index. |
 | `materially_less_favorable_terms` | Materially less favorable terms | Tri | - | Legal requirement | 174 | The terms are materially less favorable than the most favorable terms available to a substantial proportion of consumers. |
 | `note_rate` | Note rate | Rate | - | Legal requirement | 025 | The rate of the note, in percent. |

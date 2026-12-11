@@ -681,6 +681,7 @@ def price(call: Call) -> dict:
         "ok": True,
         "pricing_terms_id": terms_id,
         **{name: values.get(name) for name in _PRICING_RESULTS},
+        **{name: values[name] for name in ("loan_calculation_result",) if name in values},
         **{name: values[name] for name in ("eir_status", "eir_review_reason") if name in values},
     }
 
