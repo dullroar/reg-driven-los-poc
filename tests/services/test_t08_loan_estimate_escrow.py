@@ -144,3 +144,47 @@ def test_loan_estimate_escrow_saves_exact_items_and_displays_reflected_costs(loa
     assert "Insurance: 50.00 per month; partly in escrow" in row["content"]
     assert "Aggregate Adjustment" not in row["content"]
     assert "aggregate_adjustment" not in row["data_snapshot"]
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_appraisal_omission_needs_both_applicability_results(loan_estimate_fixed_app):  # noqa: F811
+    from los.notices.content import n08_le_data
+    from los.notices.render import render
+    from los.operations.loan_estimate import EVIDENCE, record_loan_estimate_evidence
+    from los.operations.registry import Call
+    from los.workflow.events import events_of
+
+    rt = loan_estimate_fixed_app
+    (source,) = events_of(rt, APP, EVIDENCE)
+    record_loan_estimate_evidence(
+        Call(
+            rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={
+                "evidence_document_id": source.evidence_document_ids[0],
+                "purchase": {**source.payload["purchase"], "appraisal_applies": False},
+            },
+        )
+    )
+
+    def determine(rule, outcome, **details):
+        stamp = rt.clock.now().isoformat()
+        rt.conn.execute(
+            "UPDATE determination SET superseded_at = ? WHERE rule_id = ? AND subject_id = ?", (stamp, rule, CR)
+        )
+        rt.conn.execute(
+            "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details,"
+            " evaluated_at) VALUES (?, '1', 'credit_request', ?, ?, ?, ?)",
+            (rule, CR, outcome, json.dumps(details), stamp),
+        )
+
+    determine("AR-07", "does_not_apply", appraisal_copies_required=False)
+    determine("AR-05", "indeterminate")
+    with pytest.raises(FactError, match="Appraisal"):
+        n08_le_data(rt, APP, CR)
+    determine("AR-05", "not_hpml")
+    snapshot = n08_le_data(rt, APP, CR)
+    assert "appraisal_statements" not in snapshot
+    assert "appraisal_statements" in snapshot["not_applicable"]
+    assert "may order an appraisal" not in render("N-08-LE", snapshot).text

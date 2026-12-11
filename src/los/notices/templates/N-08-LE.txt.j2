@@ -82,6 +82,7 @@ Initial Escrow Payment at Closing:
 {% endif %}
 Other:
 Total Other Costs: {{ other_costs_display }}
+Loan Costs plus Other Costs: {{ loan_costs_display + other_costs_display }}
 Lender Credits:
 Total Closing Costs: {{ closing_costs_display }}
 
@@ -110,6 +111,7 @@ First Change Limit: {{ adjustable_interest_rate.first_change_limit }}%
 Subsequent Change Limit: {{ adjustable_interest_rate.subsequent_change_limit }}%
 {% endif %}
 
+ADDITIONAL INFORMATION ABOUT THIS LOAN
 CONTACT INFORMATION
 Lender: {{ general.creditor_name }}
 Lender identifier: {% if contact.creditor_identifier is defined %}{{ contact.creditor_identifier }}{% endif %}
@@ -119,15 +121,19 @@ Email: {{ contact.officer_email }}
 Phone: {{ contact.officer_phone }}
 
 COMPARISONS
+Use these measures to compare this loan with other loans.
 In 5 Years: {{ comparisons.in_five_years }}
+Total paid in principal, interest, mortgage insurance, and loan costs during this period.
 Principal Paid: {{ comparisons.principal_paid }}
 Annual Percentage Rate: {{ comparisons.apr }}%
+The APR expresses your costs over the loan term as a rate. It is not your interest rate.
 Total Interest Percentage: {{ comparisons.total_interest_percentage }}%
+The TIP is your total interest over the loan term as a percentage of the loan amount.
 
 OTHER CONSIDERATIONS
-{% for statement in appraisal_statements %}{{ statement }}
+{% for statement in appraisal_statements | default([]) %}{{ statement }}
 {% endfor %}Assumption: {% if loan_terms.assumable %}The lender may allow a later buyer to assume this loan.{% else %}The lender will not allow a later buyer to assume this loan.{% endif %}
-Late Payment: A charge of {{ loan_terms.late_charge }} {{ loan_terms.late_charge_unit }} applies after {{ loan_terms.late_days }} days late.
+Late Payment: A charge of {{ loan_terms.late_charge }} {{ loan_terms.late_charge_unit }}{% if loan_terms.late_charge_unit == 'percent' %} of the late payment amount{% endif %} applies after {{ loan_terms.late_days }} days late.
 Refinance: Refinancing this loan will depend on your future financial situation, the property value, and market conditions. You may not be able to refinance this loan.
 Servicing: {% if loan_terms.servicing == 'retain' %}The creditor intends to service the loan.{% else %}The creditor intends to transfer servicing of the loan.{% endif %}
 {% if foreclosure_statement is defined %}LIABILITY AFTER FORECLOSURE

@@ -865,16 +865,29 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             raise FactError(f"APR: the dated schedule needs review: {exc}") from exc
     if disclosed_apr != actual_apr:
         raise FactError("APR: the calculation evidence does not match the current APR.")
-    determination = current(rt.conn, "AR-07", request_id)
-    copies = determination.details.get("appraisal_copies_required") if determination else None
-    if copies is not True or purchase["appraisal_applies"] is not True or determination.outcome != "applies":
+    reg_b = current(rt.conn, "AR-07", request_id)
+    hpml = current(rt.conn, "AR-05", request_id)
+    copies = reg_b.details.get("appraisal_copies_required") if reg_b else None
+    appraisal = purchase["appraisal_applies"]
+    if appraisal and copies is True and reg_b.outcome == "applies":
+        rights_results = (reg_b,)
+    elif (
+        not appraisal
+        and copies is False
+        and reg_b.outcome in {"applies", "does_not_apply"}
+        and hpml is not None
+        and hpml.outcome == "not_hpml"
+    ):
+        rights_results = (reg_b, hpml)
+    else:
         raise FactError("Appraisal: applicable appraisal-copy rights need review.")
     if as_of is not None:
         from datetime import datetime
 
-        evaluated = datetime.fromisoformat(determination.evaluated_at)
-        if evaluated.tzinfo is None or evaluated > as_of:
-            raise FactError("Appraisal: the determination was recorded after the send time.")
+        for result in rights_results:
+            evaluated = datetime.fromisoformat(result.evaluated_at)
+            if evaluated.tzinfo is None or evaluated > as_of:
+                raise FactError("Appraisal: the determination was recorded after the send time.")
     schedule = source["schedule"][:60]
     five = five_year_comparison(
         payments=[
@@ -1037,11 +1050,17 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             "total_interest_percentage_exact": Decimal(str(calculation["total_interest_percentage"])),
         },
         "contact": supp["contact"],
-        "appraisal_statements": [
-            "The lender may order an appraisal to find the property's value and may charge you for it.",
-            "The lender will promptly provide a copy of any appraisal even if the loan does not close.",
-            "You may pay for an additional appraisal for your own use.",
-        ],
+        **(
+            {
+                "appraisal_statements": [
+                    "The lender may order an appraisal to find the property's value and may charge you for it.",
+                    "The lender will promptly provide a copy of any appraisal even if the loan does not close.",
+                    "You may pay for an additional appraisal for your own use.",
+                ]
+            }
+            if appraisal
+            else {}
+        ),
         **(
             {
                 "foreclosure_statement": "Refinancing may cause you to lose protections under state law. "
@@ -1066,6 +1085,11 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         "calculation_input_fact_ids": terms["calculation_input_fact_ids"],
         "not_applicable": {
             "adjustable_payment_table": "No non-rate payment change or seasonal payment.",
+            **(
+                {}
+                if appraisal
+                else {"appraisal_statements": "No Regulation B appraisal-copy duty and not a higher-priced mortgage."}
+            ),
             **(
                 {}
                 if is_arm
