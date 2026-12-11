@@ -35,6 +35,10 @@ def _home(request: Request, *, summary=None, error=None, status_code: int = 200)
                 for key in ("closed_incomplete", "counteroffers_expired")
             },
             "escalations": len(summary["escalations"]),
+            "missed_legal_applications": [
+                {"id": item, "name": record_name(request, item, "application")}
+                for item in summary["missed_legal_applications"]
+            ],
         }
     return render(
         request, "admin/index.html", status_code=status_code, error=error, summary=summary, demo_date=DEMO_DATE

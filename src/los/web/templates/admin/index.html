@@ -50,7 +50,7 @@
 {% if summary %}
 <dl class="facts" id="daily-summary">
   <dt>Day</dt><dd>{{ summary.today | date }}</dd>
-  <dt>Missed legal deadlines</dt><dd>{{ summary.missed_legal }}</dd>
+  <dt>Missed legal deadlines</dt><dd>{{ summary.missed_legal }}{% if summary.missed_legal_applications %}<ul>{% for app in summary.missed_legal_applications %}<li><a href="/applications/{{ app.id }}">{{ app.name }}</a></li>{% endfor %}</ul>{% endif %}</dd>
   <dt>Missed internal warnings</dt><dd>{{ summary.missed_warnings }}</dd>
   <dt>Closed as incomplete</dt><dd>{{ summary.closed_incomplete | join(", ") or "0" }}</dd>
   <dt>Counteroffers expired</dt><dd>{{ summary.counteroffers_expired | join(", ") or "0" }}</dd>

@@ -184,7 +184,9 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `applications.list` | GET | `/api/v1/applications` | any user |  | List the applications with status and next deadline |
 | `applications.mark_complete` | POST | `/api/v1/applications/{application_id}/complete` | loan_officer |  | Mark an application complete and start underwriting |
 | `applications.mark_incomplete` | POST | `/api/v1/applications/{application_id}/incomplete` | loan_officer, customer_service_rep | `missing_items`: List | Mark an application incomplete and list the missing items |
+| `applications.party_contacts` | GET | `/api/v1/applications/{application_id}/party-contacts` | customer_service_rep |  | Read party contact data |
 | `applications.price` | POST | `/api/v1/credit-requests/{credit_request_id}/pricing` | loan_officer | `terms`: Object, `change_reason`: Text? | Store the pricing terms of a credit request |
+| `applications.recorded_items` | GET | `/api/v1/applications/{application_id}/recorded-items` | any user |  | List recorded items of an application |
 | `applications.withdraw` | POST | `/api/v1/applications/{application_id}/withdraw` | loan_officer, customer_service_rep |  | Record that the applicant withdrew |
 | `catalog.code_set` | GET | `/api/v1/catalog/code-sets/{code_set}` | any user |  | List the codes of one code set |
 | `catalog.entities` | GET | `/api/v1/catalog/entities` | any user |  | List the entities of the catalog |
@@ -224,7 +226,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `disbursements.change_payee` | POST | `/api/v1/disbursements/{disbursement_id}/payee` | funding_authorizer | `payee`: Text, `payee_verification`: Text, `reason`: Text | Change the payee of a disbursement that is not released |
 | `disbursements.list` | GET | `/api/v1/applications/{application_id}/disbursements` | any user |  | The disbursements of an application with their state and the blockers of gate G-06 |
 | `disbursements.release` | POST | `/api/v1/disbursements/{disbursement_id}/release` | funding_releaser |  | Release a disbursement |
-| `documents.record` | POST | `/api/v1/documents` | loan_officer, customer_service_rep, compliance | `document_type`: Code, `source`: Text | Record a received document |
+| `documents.record` | POST | `/api/v1/documents` | loan_officer, customer_service_rep, compliance | `document_type`: Code, `source`: Text, `application_id`: Id? | Record a received document |
 | `documents.request_verification` | POST | `/api/v1/applications/{application_id}/verification-requests` | loan_officer, customer_service_rep | `credit_request_id`: Id, `document_type`: Code | Request verification documents |
 | `events.list` | GET | `/api/v1/applications/{application_id}/events` | any user |  | List the event log of an application, newest first |
 | `facts.get` | GET | `/api/v1/entities/{entity}/{entity_id}/facts` | any user |  | Get the current facts of one entity row |

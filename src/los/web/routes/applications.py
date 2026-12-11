@@ -343,6 +343,8 @@ def _document_types(request: Request) -> list[dict]:
 
 
 def _overview_page(request: Request, application_id: str, *, error=None, status_code: int = 200, extra=None):
+    from los.web.routes.facts import structured
+
     data = _overview(request, application_id)
     allowed = set(data["allowed_transitions"])
     buttons = [(act, label) for act, label, transition in TRANSITION_ACTS if transition in allowed]
@@ -352,12 +354,17 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
     codes = _description(request, "application")
     methods = next((a.get("codes", []) for a in codes["attributes"] if a["attribute"] == "channel"), [])
     organizations = operate(request, "organizations.list")
+    items = operate(request, "applications.recorded_items", path={"application_id": application_id})
+    contacts = operate(request, "applications.party_contacts", path={"application_id": application_id})
     return render(
         request,
         "applications/show.html",
         status_code=status_code,
         error=error,
         app=data,
+        items=items.data if items.ok else {},
+        structured=structured,
+        contacts={p["party_id"]: p for p in contacts.data["parties"]} if contacts.ok else {},
         known=_known_names(request, data),
         buttons=buttons,
         can_intent=data["status"] in ("inquiry", "received"),
@@ -527,7 +534,11 @@ async def record_notice_recipient(request: Request, application_id: str, _user: 
 @router.post("/applications/{application_id}/documents")
 async def record_document(request: Request, application_id: str, _user: UserDep):
     form = _posted(await request.form())
-    body = {"document_type": form.get("document_type", ""), "source": form.get("source", "")}
+    body = {
+        "document_type": form.get("document_type", ""),
+        "source": form.get("source", ""),
+        "application_id": application_id,
+    }
     outcome = operate(request, "documents.record", body=body)
     return _after(request, application_id, outcome, "The document was recorded.")
 

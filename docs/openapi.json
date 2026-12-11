@@ -9429,6 +9429,154 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/party-contacts": {
+      "get": {
+        "description": "Read party contact data.\n\nRoles: Customer Service Representative.\n\nReturn the contact points and addresses of parties on the application.",
+        "operationId": "applications.party_contacts",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read party contact data",
+        "tags": [
+          "applications"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "customer_service_rep"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/recorded-items": {
+      "get": {
+        "description": "List recorded items of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nReturn fees, documents, verification requests, insurance policies and booked loans.",
+        "operationId": "applications.recorded_items",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List recorded items of an application",
+        "tags": [
+          "applications"
+        ],
+        "x-los-public": false,
+        "x-los-roles": []
+      }
+    },
     "/api/v1/applications/{application_id}/regimes": {
       "get": {
         "description": "Show the compliance mark of each regime of an application, with the reasons.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"application_number\", \"principal_applicant\", \"status\", \"assigned_officer\":\n{\"user_id\", \"display_name\"} or null, \"regimes\": [{\"regime_id\", \"label\", \"short_label\", \"regulator\",\n\"citation\", \"mark\", \"reasons\": [{\"mark\", \"rule\", \"subject_entity\", \"subject_id\", \"subject\", \"text\",\n\"citation\"}]}]}`. `mark` is `out_of_compliance`, `attention`, `in_compliance` or `not_applicable`. `rule` is a\nrule ID or a deadline ID. The regimes are in the order of `regimes.csv`. The operation changes nothing.\n404 for an unknown application.",
@@ -16772,6 +16920,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "application_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
                   "document_type": {
                     "description": "A code of a code set, as text.",
                     "type": "string"
@@ -16831,6 +16983,16 @@
               }
             },
             "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
           },
           "409": {
             "content": {
@@ -17899,7 +18061,7 @@
     },
     "/api/v1/jobs/daily": {
       "post": {
-        "description": "Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations).\n\nRoles: Administrator.\n\nBody: `today` (a date, default the clock date). Result: `{\"today\", \"missed\" (all rows), \"missed_legal\",\n\"missed_warnings\" (internal warnings, not legal deadlines), \"closed_incomplete\":\n[application ID], \"counteroffers_expired\": [application ID], \"escalations\": [task ID]}`. The job is safe to\nrun twice on one day.",
+        "description": "Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations).\n\nRoles: Administrator.\n\nBody: `today` (a date, default the clock date). Result: `{\"today\", \"missed\" (all rows), \"missed_legal\",\n\"missed_warnings\" (internal warnings), \"missed_legal_applications\" (distinct application IDs for newly missed\nlegal deadlines), \"closed_incomplete\":\n[application ID], \"counteroffers_expired\": [application ID], \"escalations\": [task ID]}`. The job is safe to\nrun twice on one day.",
         "operationId": "jobs.run_daily",
         "requestBody": {
           "content": {
