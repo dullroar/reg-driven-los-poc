@@ -63,6 +63,9 @@ The product decides TRID coverage and the nine timing rows. It prints only summa
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `b4a53fe`. The catalog, parameter, issue, dictionary, context, scope, and secret checks passed, with 4,569 tests and 23 subtests.
+- This step specifies data and content, not the official forms. It reserves AT-61 through AT-80. Existing deferred rows stay until the applicable implementation step proves the behavior. Keep exact calculation evidence separate from printed rounding. Use actual consummation for EV-16. The [source check](../records/t-source-audit.md) and `t01-trid-unverified` retain the remaining qualifications.
+
 ## Resume notes
 
 - Read the TRID rows in the [primary source check](../records/t-source-audit.md). Carry the checked boundaries into the relevant calculation and disclosure acceptance cases.
