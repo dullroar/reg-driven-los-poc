@@ -109,3 +109,15 @@ def five_year_comparison(
         "principal_exact": principal,
         "principal_disclosed": _whole(principal),
     }
+
+
+@implements("N-08")
+def adjustable_tables(
+    *, payment_changes_other_than_rate: bool, seasonal: bool, rate_may_increase: bool
+) -> tuple[bool, bool]:
+    """Return whether the AP and AIR tables apply from established contract facts."""
+    if not isinstance(payment_changes_other_than_rate, bool) or not isinstance(seasonal, bool):
+        raise ValueError("Payment change and seasonal payment evidence is required")
+    if not isinstance(rate_may_increase, bool):
+        raise ValueError("Evidence whether the interest rate may increase is required")
+    return payment_changes_other_than_rate or seasonal, rate_may_increase

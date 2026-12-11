@@ -91,3 +91,19 @@ def test_loan_estimate_five_year_comparison_rounds_after_adding_exact_amounts():
     assert result["total_disclosed"] == D("66500")
     assert result["principal_exact"] == D("30000.240")
     assert result["principal_disclosed"] == D("30000")
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_ap_and_air_have_distinct_conditions():
+    from los.calc.loan_estimate import adjustable_tables
+
+    assert adjustable_tables(payment_changes_other_than_rate=False, seasonal=False, rate_may_increase=True) == (
+        False,
+        True,
+    )
+    assert adjustable_tables(payment_changes_other_than_rate=True, seasonal=False, rate_may_increase=False) == (
+        True,
+        False,
+    )
+    with pytest.raises(ValueError, match="rate"):
+        adjustable_tables(payment_changes_other_than_rate=False, seasonal=False, rate_may_increase=None)

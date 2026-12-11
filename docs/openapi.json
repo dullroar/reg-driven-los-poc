@@ -2754,7 +2754,7 @@
     },
     "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/loan-estimate-evidence": {
       "post": {
-        "description": "Record documented supplemental Loan Estimate facts.\n\nRoles: Loan Officer, Compliance Specialist.\n\nRecord the address and cost-offer expiry; this record alone is not a complete disclosure.",
+        "description": "Record documented supplemental Loan Estimate facts.\n\nRoles: Loan Officer, Compliance Specialist.\n\nRecord lock and offer facts; this record alone is not a complete disclosure.",
         "operationId": "trid.record_loan_estimate_evidence",
         "parameters": [
           {
@@ -2781,8 +2781,9 @@
             "application/json": {
               "example": {
                 "cost_offer_expires_at": "2027-03-01T09:30:00-06:00",
-                "creditor_address": "Example text",
-                "evidence_document_id": "example-id"
+                "evidence_document_id": "example-id",
+                "rate_lock_expires_at": "2027-03-01T09:30:00-06:00",
+                "rate_locked": true
               },
               "schema": {
                 "additionalProperties": false,
@@ -2792,19 +2793,22 @@
                     "format": "date-time",
                     "type": "string"
                   },
-                  "creditor_address": {
-                    "description": "Text.",
-                    "type": "string"
-                  },
                   "evidence_document_id": {
                     "description": "The ID of a thing, as text.",
                     "type": "string"
+                  },
+                  "rate_lock_expires_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "rate_locked": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
-                  "evidence_document_id",
-                  "creditor_address",
-                  "cost_offer_expires_at"
+                  "evidence_document_id"
                 ],
                 "type": "object"
               }

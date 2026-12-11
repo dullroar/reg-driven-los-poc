@@ -15,11 +15,16 @@ register_event_type(EVIDENCE, "Supplemental Loan Estimate evidence recorded")
     "/applications/{application_id}/credit-requests/{credit_request_id}/loan-estimate-evidence",
     summary="Record documented supplemental Loan Estimate facts",
     roles=("loan_officer", "compliance"),
-    body={"evidence_document_id": "Id", "creditor_address": "Text", "cost_offer_expires_at": "Timestamp"},
+    body={
+        "evidence_document_id": "Id",
+        "cost_offer_expires_at": "Timestamp?",
+        "rate_locked": "Bool?",
+        "rate_lock_expires_at": "Timestamp?",
+    },
 )
 @implements("N-08")
 def record_loan_estimate_evidence(call: Call) -> dict:
-    """Record the address and cost-offer expiry; this record alone is not a complete disclosure."""
+    """Record lock and offer facts; this record alone is not a complete disclosure."""
     rt = call.rt
     app, request = call.path["application_id"], call.path["credit_request_id"]
     body = call.body
@@ -31,12 +36,17 @@ def record_loan_estimate_evidence(call: Call) -> dict:
     document = body["evidence_document_id"]
     if rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (document,)).fetchone() is None:
         raise FactError("The evidence document does not exist.")
-    address = body["creditor_address"]
-    expiry = body["cost_offer_expires_at"]
-    if not isinstance(address, str) or not address.strip():
-        raise FactError("The creditor address is required.")
-    if expiry.tzinfo is None or expiry.utcoffset() is None:
+    expiry = body.get("cost_offer_expires_at")
+    if expiry is not None and (expiry.tzinfo is None or expiry.utcoffset() is None):
         raise FactError("The closing cost offer expiry needs a time zone.")
+    locked = body.get("rate_locked")
+    lock_expiry = body.get("rate_lock_expires_at")
+    if locked is True and (lock_expiry is None or lock_expiry.tzinfo is None or lock_expiry.utcoffset() is None):
+        raise FactError("A locked rate needs its expiry time and time zone.")
+    if locked is not True and lock_expiry is not None:
+        raise FactError("A rate lock expiry needs an established rate lock.")
+    if locked is None and expiry is None:
+        raise FactError("Enter rate lock or cost offer evidence.")
     event = record_event(
         rt,
         app,
@@ -44,8 +54,9 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         by=call.user["user_id"],
         payload={
             "credit_request_id": request,
-            "creditor_address": address,
-            "cost_offer_expires_at": expiry.isoformat(),
+            **({"rate_locked": locked} if locked is not None else {}),
+            **({"rate_lock_expires_at": lock_expiry.isoformat()} if lock_expiry is not None else {}),
+            **({"cost_offer_expires_at": expiry.isoformat()} if expiry is not None else {}),
         },
         evidence=[document],
     )
