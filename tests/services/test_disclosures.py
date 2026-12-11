@@ -991,6 +991,12 @@ def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
         "This document has the content of the Loan Estimate, not the page layout of the official form."
     )
     assert "Cash to Close: 700" in preview.text
+    with pytest.raises(ControlError, match="written"):
+        disclosures.send_loan_estimate(app_rt, APP, by=USER, method="oral", sent_at=at(2027, 3, 1))
+    with pytest.raises(FactError, match="transaction evidence"):
+        disclosures.send_loan_estimate(
+            app_rt, APP, by=USER, method=METHOD, sent_at=datetime(2027, 3, 1, 8, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE))
+        )
     identifier = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
     row = app_rt.conn.execute(
         "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
@@ -998,8 +1004,40 @@ def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
     snapshot = json.loads(row["data_snapshot"])
     assert "Date Issued: 2027-03-01" in row["content"]
     assert snapshot["request_id"] == CR
+    assert snapshot["rate_lock_expiry"] == "no rate lock"
+    assert "specific_lender_credits" not in snapshot
+    assert "general_lender_credits" not in snapshot
     assert snapshot["cash_to_close"]["cash_to_close"] == "700.00"
     assert len(events_of(app_rt, APP, "EV-05")) == 1
+    original = tuple(row)
+    with pytest.raises(FactError, match="revision reason"):
+        disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 5))
+    from los.workflow.events import record_event, register_event_type
+
+    register_event_type("EV-06", "Intent to proceed")
+    record_event(
+        app_rt, APP, "EV-06", by=USER, occurred_at=at(2027, 3, 2), payload={"method": "in_person", "who": "P1"}
+    )
+    revised = disclosures.send_loan_estimate(
+        app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 5), revision_reason="Updated settlement information"
+    )[0]
+    saved = app_rt.conn.execute(
+        "SELECT data_snapshot FROM communication WHERE communication_id = ?", (revised,)
+    ).fetchone()
+    revised_snapshot = json.loads(saved["data_snapshot"])
+    assert "cost_offer_expires_at" not in revised_snapshot["general"]["rate_lock"]
+    revision = revised_snapshot["revision"]
+    assert revision == {"previous_communication_id": identifier, "reason": "Updated settlement information"}
+    assert (
+        tuple(
+            app_rt.conn.execute(
+                "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+            ).fetchone()
+        )
+        == original
+    )
+    assert len(events_of(app_rt, APP, "EV-05")) == 2
+    assert not events_of(app_rt, APP, "tolerance_revision_evidence_recorded")
 
 
 @pytest.mark.spec("N-08")

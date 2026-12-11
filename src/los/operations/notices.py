@@ -318,7 +318,7 @@ def _preview_data(call: Call, application_id: str, notice_id: str, kind: NoticeK
             joint_recipient_party_id=call.query.get("joint_recipient_party_id"),
         )
         data = content.score_notice_data(call.rt, application_id, notice_id, request_id, recipients)
-    elif notice_id in {"N-04", "N-06", "N-07"}:
+    elif notice_id in {"N-04", "N-06", "N-07", "N-08-LE"}:
         data = kind.data(call.rt, application_id, call.query.get("credit_request_id"))
     else:
         data = kind.data(call.rt, application_id)
@@ -337,6 +337,7 @@ def _preview_data(call: Call, application_id: str, notice_id: str, kind: NoticeK
         "valuation_id": "Id?",
         "credit_request_id": "Id?",
         "joint_recipient_party_id": "Id?",
+        "revision_reason": "Text?",
     },
 )
 def send_notice(call: Call) -> dict:
@@ -345,7 +346,8 @@ def send_notice(call: Call) -> dict:
     For N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer
     at the same address. All other score notices go to one consumer. A retry with a valid send already on file
     returns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).
-    N-04 uses `credit_request_id` for the selected loan; grouped disclosures need written delivery.
+    N-04 and N-08-LE use `credit_request_id` for the selected loan. A revised N-08-LE needs `revision_reason`.
+    Grouped disclosures need written delivery.
     N-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written
     delivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03
     only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
@@ -358,10 +360,12 @@ def send_notice(call: Call) -> dict:
         raise ControlError("This fictional summary cannot be sent or used as disclosure evidence.", spec_ids=("N-20",))
     notice_id, kind = _kind(call)
     body = call.body
+    if body.get("revision_reason") and notice_id != "N-08-LE":
+        raise BadRequest("A revision reason is for a Loan Estimate only.")
     if body.get("joint_recipient_party_id") and notice_id not in SCORE_NOTICES:
         raise BadRequest("A joint recipient is for a score notice only.")
-    if body.get("credit_request_id") and notice_id not in (*SCORE_NOTICES, "N-04", "N-06", "N-07"):
-        raise BadRequest("A credit request is for an FCA, score or flood notice only.")
+    if body.get("credit_request_id") and notice_id not in (*SCORE_NOTICES, "N-04", "N-06", "N-07", "N-08-LE"):
+        raise BadRequest("A credit request is for an FCA, score, flood or Loan Estimate notice only.")
     if notice_id == "N-11":
         if body["recipient_party_id"] not in territory_recipients(call.rt, application_id):
             raise BadRequest("Select an FCS institution identified for this territory notice.")
@@ -391,7 +395,11 @@ def send_notice(call: Call) -> dict:
     # Before the data of the notice is built: a loan that is exempt often has no data for the notice.
     check_applies(call.rt, application_id, notice_id)
     by = call.user["user_id"]
-    details = {"credit_request_id": body.get("credit_request_id")} if notice_id in {"N-04", "N-06", "N-07"} else {}
+    details = (
+        {"credit_request_id": body.get("credit_request_id")} if notice_id in {"N-04", "N-06", "N-07", "N-08-LE"} else {}
+    )
+    if notice_id == "N-08-LE":
+        details["revision_reason"] = body.get("revision_reason")
     ids = kind.send(call.rt, application_id, by=by, method=body["method"], **details)
     if valuation_id:
         disclosures.deliver_valuation_copy(call.rt, application_id, valuation_id, by=by, method=body["method"])

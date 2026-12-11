@@ -332,6 +332,7 @@ def supplemental_inputs(rt, application_id: str, request_id: str, *, as_of=None)
         for event in events_of(rt, application_id, EVIDENCE)
         if event.payload.get("credit_request_id") == request_id
         and event.occurred_at <= when
+        and event.recorded_at <= when
         and event.evidence_document_ids
         and all(
             rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (doc,)).fetchone()
@@ -597,6 +598,26 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
     from los.rules.determinations import current
 
     data = assemble_components(rt, application_id, request_id, as_of=as_of)
+    if as_of is not None:
+        from datetime import datetime
+
+        entities = [("credit_request", request_id), ("pricing_terms", _pricing_terms(rt, request_id))]
+        entities.extend(("fee", item) for item in _children(rt, "fee", "credit_request_id", request_id))
+        entities.extend(("collateral", item) for item in _collaterals(rt, request_id))
+        for party in recipients_of(rt, application_id):
+            entities.append(("party", party))
+            entities.extend(("address", item) for item in _children(rt, "address", "party_id", party))
+        entities.extend(
+            ("mortgage_originator_involvement", item)
+            for item in _children(rt, "mortgage_originator_involvement", "credit_request_id", request_id)
+        )
+        for entity, identifier in entities:
+            for fact in rt.store.current(entity, identifier).values():
+                collected = datetime.fromisoformat(fact.collected_at)
+                if collected.tzinfo is None or collected > as_of:
+                    raise FactError(
+                        f"Loan Estimate: {entity}.{fact.attribute} evidence was recorded after the send time."
+                    )
     supp, terms = data["supplemental"], data["terms"]
     transaction, purchase, contract = supp["transaction"], supp["purchase"], supp["contract"]
     if transaction["purpose"] != "Purchase" or transaction["product"] != "Fixed Rate":
@@ -623,8 +644,14 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
         raise FactError("APR: the calculation evidence does not match the current APR.")
     determination = current(rt.conn, "AR-07", request_id)
     copies = determination.details.get("appraisal_copies_required") if determination else None
-    if copies is not True or purchase["appraisal_applies"] is not True:
+    if copies is not True or purchase["appraisal_applies"] is not True or determination.outcome != "applies":
         raise FactError("Appraisal: applicable appraisal-copy rights need review.")
+    if as_of is not None:
+        from datetime import datetime
+
+        evaluated = datetime.fromisoformat(determination.evaluated_at)
+        if evaluated.tzinfo is None or evaluated > as_of:
+            raise FactError("Appraisal: the determination was recorded after the send time.")
     schedule = source["schedule"][:60]
     five = five_year_comparison(
         payments=[
@@ -701,6 +728,7 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
         "website": "www.consumerfinance.gov/mortgage-estimate",
         "request_id": request_id,
         "credit_request_id": request_id,
+        "rate_lock_expiry": data["rate_lock"].get("rate_lock_expires_at", "no rate lock"),
         "tolerance_charges": [],
         "evidence_event_ids": supp["evidence_event_ids"],
         "not_applicable": {

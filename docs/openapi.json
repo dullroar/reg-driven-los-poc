@@ -9813,7 +9813,7 @@
     },
     "/api/v1/applications/{application_id}/notices/{notice_id}/send": {
       "post": {
-        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer\nat the same address. All other score notices go to one consumer. A retry with a valid send already on file\nreturns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).\nN-04 uses `credit_request_id` for the selected loan; grouped disclosures need written delivery.\nN-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written\ndelivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
+        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer\nat the same address. All other score notices go to one consumer. A retry with a valid send already on file\nreturns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).\nN-04 and N-08-LE use `credit_request_id` for the selected loan. A revised N-08-LE needs `revision_reason`.\nGrouped disclosures need written delivery.\nN-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written\ndelivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
         "operationId": "notices.send",
         "parameters": [
           {
@@ -9859,6 +9859,10 @@
                   },
                   "recipient_party_id": {
                     "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "revision_reason": {
+                    "description": "Text.",
                     "type": "string"
                   },
                   "valuation_id": {
