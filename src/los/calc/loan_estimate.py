@@ -82,3 +82,30 @@ def alternative_cash_to_close(loan_amount: Decimal, closing_costs: Decimal, payo
         "cash_to_close": loan_amount - closing_costs - payoffs,
         "closing_costs_financed": min(max(loan_amount - payoffs, Decimal(0)), closing_costs),
     }
+
+
+@implements("N-08")
+def five_year_comparison(
+    *, payments: list[tuple[Decimal, Decimal, Decimal]], loan_costs: Decimal
+) -> dict[str, Decimal]:
+    """Sum up to 60 monthly payments, principal, and insurance before rounding.
+
+    Each tuple is principal and interest, principal included in that payment,
+    and mortgage insurance. The caller must establish the schedule and loan costs.
+    """
+    if not payments or len(payments) > 60 or not loan_costs.is_finite() or loan_costs < 0:
+        raise ValueError("Enter the scheduled payments through month 60 and nonnegative loan costs")
+    for principal_interest, principal, insurance in payments:
+        if (
+            any(not amount.is_finite() or amount < 0 for amount in (principal_interest, principal, insurance))
+            or principal > principal_interest
+        ):
+            raise ValueError("Each payment needs valid principal, interest and insurance amounts")
+    total = loan_costs + sum((pi + insurance for pi, _, insurance in payments), Decimal(0))
+    principal = sum((principal for _, principal, _ in payments), Decimal(0))
+    return {
+        "total_exact": total,
+        "total_disclosed": _whole(total),
+        "principal_exact": principal,
+        "principal_disclosed": _whole(principal),
+    }

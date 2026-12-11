@@ -77,3 +77,17 @@ def test_loan_estimate_purchase_rejects_unsupported_cash_out():
     )
     with pytest.raises(ValueError, match="funds for the borrower"):
         purchase_cash_to_close(**kwargs)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_five_year_comparison_rounds_after_adding_exact_amounts():
+    from los.calc.loan_estimate import five_year_comparison
+
+    result = five_year_comparison(
+        payments=[(D("1000.004"), D("500.004"), D("100.004"))] * 60,
+        loan_costs=D("500.004"),
+    )
+    assert result["total_exact"] == D("66500.484")
+    assert result["total_disclosed"] == D("66500")
+    assert result["principal_exact"] == D("30000.240")
+    assert result["principal_disclosed"] == D("30000")
