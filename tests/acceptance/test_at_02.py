@@ -67,6 +67,8 @@ def _prepare_fictional_loan_estimate(rt):
             "postal_code": "50000",
         },
     )
+    if rt.store.get("purpose_allocation", "s01-pa-1", "property_improved_or_acquired") is None:
+        put(rt, "purpose_allocation", "s01-pa-1", "property_improved_or_acquired", "s01-col-1")
     run_rules(rt, APPLICATION, by=OFFICER)
     calculation = {
         "source": "fictional acceptance schedule",

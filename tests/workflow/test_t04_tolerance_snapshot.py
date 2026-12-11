@@ -23,35 +23,50 @@ from tests.services.test_disclosures import (  # noqa: F401
 )  # noqa: F401
 
 
-def _support_fixture_fee(rt, fee_id, *, shoppable=False):
+def _support_fixture_fee(rt, fee_id, *, shoppable=False, points=False):
     """Give this fictional fee documented classifications and reprice it."""
     from los.services import pricing
 
     amount = rt.store.get("fee", fee_id, "amount").value
     put(rt, "fee", fee_id, "paid_by", "applicant")
-    put(rt, "fee", fee_id, "paid_to_category", "third_party")
-    put(rt, "fee", fee_id, "disclosure_section", "f3" if shoppable else "f2")
-    evidence = {
-        "kind": "service",
-        "service": "Survey" if shoppable else "Credit report",
-        "required": True,
-        "may_shop": shoppable,
-        "payee": "third_party",
-        "bona_fide": True,
-        "best_information": True,
-        "estimate_basis": "fictional quote",
-    }
-    if shoppable:
-        evidence.update(
-            {
-                "list_delivered": False,
-                "selected_off_list": False,
-                "selected_by_consumer": True,
-                "no_list_evidence": "Fictional record says no list was provided.",
-            }
-        )
+    put(rt, "fee", fee_id, "paid_to_category", "creditor" if points else "third_party")
+    put(rt, "fee", fee_id, "disclosure_section", "f1" if points else "f3" if shoppable else "f2")
+    if points:
+        evidence = {
+            "kind": "origination",
+            "bona_fide": True,
+            "best_information": True,
+            "estimate_basis": "fictional points quote",
+        }
+        finance = {
+            "cash_comparable_amount": "0",
+            "required_for_credit": True,
+            "real_estate_service": False,
+            "prepaid": True,
+        }
+    else:
+        evidence = {
+            "kind": "service",
+            "service": "Survey" if shoppable else "Credit report",
+            "required": True,
+            "may_shop": shoppable,
+            "payee": "third_party",
+            "bona_fide": True,
+            "best_information": True,
+            "estimate_basis": "fictional quote",
+        }
+        if shoppable:
+            evidence.update(
+                {
+                    "list_delivered": False,
+                    "selected_off_list": False,
+                    "selected_by_consumer": True,
+                    "no_list_evidence": "Fictional record says no list was provided.",
+                }
+            )
+        finance = {"cash_comparable_amount": str(amount), "prepaid": True}
     put(rt, "fee", fee_id, "tolerance_evidence", evidence)
-    put(rt, "fee", fee_id, "finance_charge_evidence", {"cash_comparable_amount": str(amount), "prepaid": True})
+    put(rt, "fee", fee_id, "finance_charge_evidence", finance)
     pricing.derive_fee_flags(rt, fee_id, by=USER)
     for field, value in {
         "collateral_type": "dwelling_1_4",
@@ -75,6 +90,33 @@ def _support_fixture_fee(rt, fee_id, *, shoppable=False):
         {"fee_id": fee_id, "borrower_amount": str(amount), "financed": False, "prepaid": True}
     ]
     pricing.price(rt, CR, {"calculation_evidence": calculation}, by=USER)
+    if points:
+        from los.calc.apr import apr
+
+        result = rt.store.get("pricing_terms", "PT1", "loan_calculation_result").value
+        scheduled = [Decimal(row["principal_and_interest"]) for row in result["projected_periods"]]
+        calculated = apr(Decimal(result["amount_financed"]), scheduled)
+        rt.store.set(
+            "pricing_terms",
+            "PT1",
+            "apr",
+            calculated,
+            source="system_derived",
+            collected_by=USER,
+            change_reason="Recalculated from the fictional T06 evidence.",
+        )
+    if points:
+        from los.operations.loan_estimate import record_loan_estimate_evidence
+        from los.operations.registry import Call
+
+        record_loan_estimate_evidence(
+            Call(
+                rt,
+                {"user_id": USER},
+                {"application_id": APP, "credit_request_id": CR},
+                body={"evidence_document_id": "DOC-LE", "fee_details": [{"fee_id": fee_id, "is_points": True}]},
+            )
+        )
 
 
 @pytest.fixture
@@ -538,7 +580,8 @@ def test_tolerance_expiration_uses_actual_scoped_intent_and_offer_period(histori
     assert preview(app_rt, APP, CR).refund == Decimal("0")
 
 
-def test_tolerance_rate_lock_needs_unlocked_estimate_and_documented_lock(app_rt):
+def test_tolerance_rate_lock_needs_unlocked_estimate_and_documented_lock(historical_loan_estimate_app):
+    app_rt = historical_loan_estimate_app
     from los.services.tolerance import preview
     from los.services.trid_completion import record_tolerance_evidence, record_tolerance_revision
     from tests.services.test_disclosures import at
@@ -547,11 +590,35 @@ def test_tolerance_rate_lock_needs_unlocked_estimate_and_documented_lock(app_rt)
     put(app_rt, "fee", "points", "fee_type", "origination")
     put(app_rt, "fee", "points", "amount", Decimal("100"))
     app_rt.store.set("fee", "points", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    _support_fixture_fee(app_rt, "points", points=True)
+    app_rt.clock.set(at(2027, 2, 10))
     original = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 10))[0]
+    app_rt.clock.set(at(2027, 2, 18))
     put(app_rt, "fee", "points", "amount", Decimal("200"))
-    revised = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 19))[0]
+    _support_fixture_fee(app_rt, "points", points=True)
     for document in ("lock-change", "lock-proof", "lock-final"):
         key(app_rt, "document", document)
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    record_loan_estimate_evidence(
+        Call(
+            app_rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={
+                "evidence_document_id": "lock-proof",
+                "rate_locked": True,
+                "rate_lock_expires_at": at(2027, 3, 15),
+                "cost_offer_expires_at": at(2027, 3, 15),
+            },
+        )
+    )
+    app_rt.clock.set(at(2027, 2, 19))
+    revised = disclosures.send_loan_estimate(
+        app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 19), revision_reason="Rate locked"
+    )[0]
+    app_rt.clock.set(at(2027, 3, 1))
     record_tolerance_revision(
         app_rt,
         APP,
