@@ -157,8 +157,8 @@ def test_a_condition_with_no_determination_rule_is_open(app_rt):
         assert rule_id in status.reason
 
 
-def test_met_condition(app_rt):
-    record_event(app_rt, APP, "escrow_account_established", by="u1")
+def test_met_condition(app_rt, establish_escrow):
+    establish_escrow(app_rt, APP, CR, "u1")
     status = condition_status(app_rt, APP, "DL-17")
     assert status.state == "met"
     assert "DL-17" in status.reason

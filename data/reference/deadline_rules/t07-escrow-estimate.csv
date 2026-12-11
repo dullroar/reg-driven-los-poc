@@ -1,0 +1,2 @@
+spec_id,title,trigger,stops_on,applies_when,method,days,calendar,obligation_class,cite,part_i
+DL-40,Initial escrow account statement,escrow_account_established,escrow_statement_provided,,function,45,CD,M,12 CFR 1024.17(g),232

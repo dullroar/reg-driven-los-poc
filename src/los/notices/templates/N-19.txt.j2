@@ -1,0 +1,16 @@
+{# version: 1 #}
+Initial escrow account statement
+
+Monthly mortgage payment: {{ mortgage_payment }}
+Monthly escrow payment: {{ monthly_escrow }}
+Initial deposit: {{ initial_deposit }}
+Cushion: {{ cushion }}
+
+Anticipated disbursements:
+{% for charge in charges %}{{ charge.kind }}: {{ charge.amount }} on {{ charge.disbursement_date }}
+{% endfor %}
+Trial running balance:
+{% for row in trial_balance %}{{ row.month }}: disbursement {{ row.disbursement }}, balance {{ row.balance }}
+{% endfor %}
+
+Summary for the demonstration. This is not the official form.

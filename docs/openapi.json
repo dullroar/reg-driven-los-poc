@@ -2108,6 +2108,650 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/escrow-accounts": {
+      "post": {
+        "description": "Record an established escrow account and its analysis.\n\nRoles: Loan Officer, Closer, Compliance Specialist.",
+        "operationId": "escrow.establish",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "account_document_id": "example-id",
+                "analysis_at": "2027-03-01T09:30:00-06:00",
+                "analysis_document_id": "example-id",
+                "charges": [],
+                "document_limit": "1250.50",
+                "elected_cushion": "1250.50",
+                "established_at": "2027-03-01T09:30:00-06:00",
+                "first_payment_date": "2027-03-01",
+                "loan_condition": true,
+                "mortgage_payment": "1250.50",
+                "other_monthly": "1250.50",
+                "payment_basis": "Example text",
+                "payment_document_id": "example-id",
+                "state_limit": "1250.50"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "account_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "analysis_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "analysis_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "charges": {
+                    "description": "A JSON list. The description of the operation says more.",
+                    "items": {},
+                    "type": "array"
+                  },
+                  "document_limit": {
+                    "description": "Money, as text. Never a number.",
+                    "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+                    "type": "string"
+                  },
+                  "elected_cushion": {
+                    "description": "Money, as text. Never a number.",
+                    "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+                    "type": "string"
+                  },
+                  "established_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "first_payment_date": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "loan_condition": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "mortgage_payment": {
+                    "description": "Money, as text. Never a number.",
+                    "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+                    "type": "string"
+                  },
+                  "other_monthly": {
+                    "description": "Money, as text. Never a number.",
+                    "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+                    "type": "string"
+                  },
+                  "payment_basis": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "payment_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "state_limit": {
+                    "description": "Money, as text. Never a number.",
+                    "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "established_at",
+                  "analysis_at",
+                  "analysis_document_id",
+                  "account_document_id",
+                  "first_payment_date",
+                  "charges",
+                  "loan_condition",
+                  "mortgage_payment"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record an established escrow account and its analysis",
+        "tags": [
+          "escrow"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "closer",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/escrow-accounts/{account_event_id}/statement": {
+      "get": {
+        "description": "Preview the initial escrow account statement.\n\nRoles: Loan Officer, Closer, Compliance Specialist, Examiner.",
+        "operationId": "escrow.preview_statement",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The value of `account_event_id` in the path.",
+            "in": "path",
+            "name": "account_event_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Preview the initial escrow account statement",
+        "tags": [
+          "escrow"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "closer",
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/escrow-settlements": {
+      "post": {
+        "description": "Record actual settlement for an escrow account.\n\nRoles: Loan Officer, Closer, Compliance Specialist.\n\nRecord the actual settlement independently of consummation.",
+        "operationId": "escrow.record_settlement",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "account_event_id": 12,
+                "settlement_at": "2027-03-01T09:30:00-06:00",
+                "settlement_document_id": "example-id"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "account_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "settlement_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "settlement_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "account_event_id",
+                  "settlement_at",
+                  "settlement_document_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record actual settlement for an escrow account",
+        "tags": [
+          "escrow"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "closer",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/escrow-statements": {
+      "post": {
+        "description": "Record delivery of an initial escrow account statement.\n\nRoles: Loan Officer, Closer, Compliance Specialist.",
+        "operationId": "escrow.record_statement",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "account_event_id": 12,
+                "content_confirmed": true,
+                "delivery_document_id": "example-id",
+                "delivery_method": "Example text",
+                "provided_at": "2027-03-01T09:30:00-06:00",
+                "recipient_party_id": "example-id",
+                "statement_document_id": "example-id"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "account_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "content_confirmed": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "delivery_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "delivery_method": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "provided_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "recipient_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "statement_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "account_event_id",
+                  "recipient_party_id",
+                  "provided_at",
+                  "delivery_method",
+                  "statement_document_id",
+                  "delivery_document_id",
+                  "content_confirmed"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record delivery of an initial escrow account statement",
+        "tags": [
+          "escrow"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "closer",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/mla": {
       "get": {
         "description": "Inspect military lending evidence.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Approver, Closer, Compliance Specialist, Examiner.\n\nInspect current scope and source-labeled screening evidence for one request.",
@@ -22832,6 +23476,9 @@
     },
     {
       "name": "documents"
+    },
+    {
+      "name": "escrow"
     },
     {
       "name": "events"
