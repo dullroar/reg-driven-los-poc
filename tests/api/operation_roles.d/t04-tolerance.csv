@@ -1,0 +1,4 @@
+method,operation,roles
+POST,trid.record_tolerance_evidence,loan_officer compliance
+POST,trid.record_tolerance_revision,loan_officer compliance
+GET,trid.tolerance_preview,loan_officer compliance examiner
