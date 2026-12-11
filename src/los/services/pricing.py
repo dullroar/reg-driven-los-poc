@@ -246,6 +246,8 @@ def price(
     current_id = _terms_id(rt, credit_request_id)
     current = rt.store.current("pricing_terms", current_id) if current_id else {}
     pending = {**current, **{key: SimpleNamespace(value=value) for key, value in terms.items()}}
+    if "apr_schedule" in pending and "calculation_evidence" in pending:
+        raise FactError("Dated APR and loan calculation evidence cannot yet be combined.")
     if "apr_schedule" in pending:
         for fee_id in _rows(rt, "fee", credit_request_id):
             fee = rt.store.current("fee", fee_id)
@@ -405,6 +407,8 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             or not evidence["source"].strip()
         ):
             raise ValueError("A schedule source is required.")
+        if evidence.get("regular_monthly_timing") is not True:
+            raise ValueError("Regular monthly timing must be established.")
         if "rate_type" not in terms or terms["rate_type"].value not in {"fixed", "adjustable"}:
             raise ValueError("Only fixed and adjustable schedules are supported.")
         rate_periods = [RatePeriod(1, Decimal(terms["note_rate"].value))]
@@ -435,6 +439,13 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             cap = _schedule_decimal(bounds["periodic_cap"])
             if min(floor, lifetime, cap) < 0 or floor > rate_periods[0].annual_rate:
                 raise ValueError("Invalid contract bounds.")
+            if (
+                not isinstance(bounds.get("low_rates"), list)
+                or not isinstance(bounds.get("high_rates"), list)
+                or len(bounds["low_rates"]) != len(rate_periods)
+                or len(bounds["high_rates"]) != len(rate_periods)
+            ):
+                raise ValueError("A bound is required for each rate period.")
             maximum = rate_periods[0].annual_rate + lifetime
             low = high = rate_periods[0].annual_rate
             low_path, high_path = [], []
@@ -459,6 +470,8 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             projected_bounds = [
                 {
                     "start_month": period.start_month,
+                    "low_exact": str(lows[period.start_month - 1].payment),
+                    "high_exact": str(highs[period.start_month - 1].payment),
                     "low": str(projected_payment(lows[period.start_month - 1].payment, Decimal(0)).display_total),
                     "high": str(projected_payment(highs[period.start_month - 1].payment, Decimal(0)).display_total),
                 }
@@ -489,8 +502,11 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             balance -= _schedule_decimal(row["principal"])
             if balance < 0:
                 raise ValueError("Principal payments exceed the balance.")
-        if sums["mortgage_insurance"]:
-            raise ValueError("Mortgage insurance finance charge classification is not supported yet.")
+        if projected_bounds is not None and sums["mortgage_insurance"]:
+            raise ValueError("Adjustable projections with mortgage insurance need review.")
+        mi_included = evidence.get("mortgage_insurance_finance_charge")
+        if sums["mortgage_insurance"] and type(mi_included) is not bool:
+            raise ValueError("Mortgage insurance finance charge evidence is required.")
         if sums["principal"] != principal:
             raise ValueError("Scheduled principal must match the note amount.")
         fees = _rows(rt, "fee", request_id)
@@ -507,6 +523,7 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             *(fact.fact_id for name, fact in terms.items() if name not in {"loan_calculation_result"}),
         ]
         fee_total = prepaid_fees = financed_non_finance = cash_cost = Decimal(0)
+        fee_details = {}
         for row in allocations:
             facts = rt.store.current("fee", row["fee_id"])
             decision = facts.get("finance_charge_result")
@@ -523,15 +540,37 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             fee_total += included
             if row["prepaid"]:
                 prepaid_fees += included
-            if row["financed"]:
-                raise ValueError("Financed fee allocations are not supported yet.")
-            else:
+            if not row["financed"]:
                 cash_cost += amount
+            fee_details[row["fee_id"]] = (amount, included, row["financed"])
             input_ids.extend(fact.fact_id for fact in facts.values())
         credits = evidence["specific_credits"]
-        if credits:
-            raise ValueError("Specific credits need item allocation support.")
+        if not isinstance(credits, list):
+            raise ValueError("Specific credits must be a list.")
+        credit_total = Decimal(0)
+        credited_by_fee = {}
+        credit_ids = set()
+        for credit in credits:
+            credit_id = credit["id"]
+            fee_id = credit["target_fee_id"]
+            amount = _schedule_decimal(credit["amount"])
+            if (
+                not isinstance(credit_id, str)
+                or not credit_id.strip()
+                or credit_id in credit_ids
+                or fee_id not in fee_details
+                or amount < 0
+            ):
+                raise ValueError("Each specific credit needs a unique ID and fee target.")
+            credit_ids.add(credit_id)
+            fee_amount, included, financed = fee_details[fee_id]
+            credited_by_fee[fee_id] = credited_by_fee.get(fee_id, Decimal(0)) + amount
+            if credited_by_fee[fee_id] > fee_amount or included or (financed and amount):
+                raise ValueError("Credits against finance charges or financed fees need review.")
+            credit_total += amount
         prepaid_interest = _schedule_decimal(evidence["prepaid_interest"])
+        if prepaid_interest:
+            raise ValueError("Signed prepaid interest needs dated APR reconciliation.")
         values = loan_calculations(
             principal=principal,
             financed_non_finance=financed_non_finance,
@@ -540,15 +579,32 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             scheduled_interest=sums["interest"],
             mortgage_insurance=sums["mortgage_insurance"],
             borrower_loan_costs=cash_cost,
-            specific_credits=Decimal(0),
+            specific_credits=credit_total,
             prepaid_interest=prepaid_interest,
-            additional_finance_charges={"nonprepaid_fees": fee_total - prepaid_fees},
+            additional_finance_charges={
+                "nonprepaid_fees": fee_total - prepaid_fees,
+                "mortgage_insurance": sums["mortgage_insurance"] if mi_included else Decimal(0),
+            },
         )
         result = {
             name: str(getattr(values, name))
             for name in ("amount_financed", "finance_charge", "total_of_payments", "total_interest_percentage")
         }
         result["input_fact_ids"] = sorted(set(input_ids))
+        result["projected_periods"] = [
+            {
+                "month": month,
+                "principal_and_interest": str(_schedule_decimal(row["principal"]) + _schedule_decimal(row["interest"])),
+                "mortgage_insurance": row["mortgage_insurance"],
+                "display_total": str(
+                    projected_payment(
+                        _schedule_decimal(row["principal"]) + _schedule_decimal(row["interest"]),
+                        _schedule_decimal(row["mortgage_insurance"]),
+                    ).display_total
+                ),
+            }
+            for month, row in enumerate(schedule, 1)
+        ]
         if projected_bounds is not None:
             result["projected_bounds"] = projected_bounds
         return _store_derived(rt, "pricing_terms", terms_id, {"loan_calculation_result": result}, by=by)
@@ -594,10 +650,18 @@ def _derive_apr(
                 terms["apr_schedule"].value, principal, prepaid, terms, _request_facts(rt, credit_request_id)
             )
         else:
-            if "calculation_evidence" in terms and terms.get("rate_type") and terms["rate_type"].value == "adjustable":
+            if "calculation_evidence" in terms:
+                calculation = terms["calculation_evidence"].value
+                prepaid += _schedule_decimal(calculation["prepaid_interest"])
                 payments = [
-                    _schedule_decimal(row["principal"]) + _schedule_decimal(row["interest"])
-                    for row in terms["calculation_evidence"].value["schedule"]
+                    _schedule_decimal(row["principal"])
+                    + _schedule_decimal(row["interest"])
+                    + (
+                        _schedule_decimal(row["mortgage_insurance"])
+                        if calculation.get("mortgage_insurance_finance_charge")
+                        else Decimal(0)
+                    )
+                    for row in calculation["schedule"]
                 ]
             value = apr(amount_financed(principal, prepaid), payments, per_year)
     except ValueError as error:

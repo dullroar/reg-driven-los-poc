@@ -106,6 +106,7 @@ def test_total_of_payments_product_fixed_schedule_provenance(rt):
     )
     evidence = {
         "source": "signed fixed loan schedule",
+        "regular_monthly_timing": True,
         "prepaid_interest": "0",
         "fee_allocations": [],
         "specific_credits": [],
@@ -162,6 +163,7 @@ def test_projected_adjustable_product_schedule_and_contractual_bounds(rt):
     schedule = [{"principal": p, "interest": i, "mortgage_insurance": "0"} for p, i in [("50", "0")] * 12 + second_year]
     evidence = {
         "source": "signed loan schedule",
+        "regular_monthly_timing": True,
         "prepaid_interest": "0",
         "fee_allocations": [],
         "specific_credits": [],
@@ -196,3 +198,69 @@ def test_projected_adjustable_product_schedule_and_contractual_bounds(rt):
     assert Decimal(result["total_interest_percentage"]).quantize(Decimal("0.01")) == Decimal("3.31")
     assert result["projected_bounds"][1]["low"] == "50"
     assert result["projected_bounds"][1]["high"] == "53"
+
+
+@pytest.mark.spec("050")
+def test_finance_charge_financed_cost_mortgage_insurance_and_specific_credit(rt):
+    from los.services import intake
+
+    app = intake.create_application(rt, by=USER, channel="in_person")
+    intake.add_party(rt, app, {"party_kind": "individual"}, "borrower", "primary", True, by=USER)
+    request = intake.add_credit_request(
+        rt,
+        app,
+        {"requested_amount": "1200", "term_months": 24, "payment_frequency": "monthly"},
+        [{"use_of_proceeds": "operating_inputs", "purpose_class": "personal_family_household", "amount": "1200"}],
+        by=USER,
+    )
+    fee1 = pricing.add_fee(
+        rt,
+        request,
+        {
+            "fee_type": "origination",
+            "amount": "100",
+            "paid_to_category": "creditor",
+            "paid_by": "applicant",
+            "finance_charge_evidence": {
+                "cash_comparable_amount": "0",
+                "required_for_credit": True,
+                "real_estate_service": False,
+                "prepaid": True,
+            },
+        },
+        by=USER,
+    )
+    fee2 = pricing.add_fee(
+        rt,
+        request,
+        {
+            "fee_type": "appraisal",
+            "amount": "50",
+            "paid_to_category": "third_party",
+            "paid_by": "applicant",
+            "finance_charge_evidence": {"cash_comparable_amount": "50", "prepaid": True},
+        },
+        by=USER,
+    )
+    evidence = {
+        "source": "signed loan schedule",
+        "regular_monthly_timing": True,
+        "prepaid_interest": "0",
+        "mortgage_insurance_finance_charge": True,
+        "fee_allocations": [
+            {"fee_id": fee1, "borrower_amount": "100", "financed": True, "prepaid": True},
+            {"fee_id": fee2, "borrower_amount": "50", "financed": False, "prepaid": True},
+        ],
+        "specific_credits": [{"id": "seller-appraisal-credit", "target_fee_id": fee2, "amount": "10"}],
+        "schedule": [{"principal": "50", "interest": "0", "mortgage_insurance": "10"} for _ in range(24)],
+    }
+    terms = pricing.price(
+        rt, request, {"note_rate": "0", "rate_type": "fixed", "calculation_evidence": evidence}, by=USER
+    )
+    result = rt.store.get("pricing_terms", terms, "loan_calculation_result").value
+    assert Decimal(result["amount_financed"]) == Decimal("1100")
+    assert Decimal(result["finance_charge"]) == Decimal("340")
+    assert Decimal(result["total_of_payments"]) == Decimal("1480")
+    from los.calc.apr import apr
+
+    assert rt.store.get("pricing_terms", terms, "apr").value == apr(Decimal("1100"), [Decimal("60")] * 24)
