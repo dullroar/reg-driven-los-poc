@@ -122,6 +122,11 @@ def impose_fee(
                 payload={"credit_request_id": credit_request_id, "fee_id": fee_id, **respa_fee_proposal},
                 evidence=[respa_fee_proposal["document_id"]],
             )
+        from los.services import pricing
+
+        if pricing.has_dated_apr_schedule(rt, credit_request_id):
+            pricing.derive_fee_flags(rt, fee_id, by=by)
+            pricing.check_dated_fee_inventory(rt, credit_request_id)
         return fee_id
 
 

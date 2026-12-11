@@ -787,6 +787,7 @@ The rate and the pricing terms of a credit request.
 | `apor_table_date` | APOR table date | Date | - | Derived | 051 | The date of the APOR table that was used. |
 | `apor_term_used` | APOR term used | Int | - | Derived | 051 | The term in years of the comparable transaction. |
 | `apr` | APR | Rate | - | Derived | 050 | Derived under Regulation Z when AR-03 applies. |
+| `apr_schedule` | APR schedule evidence | Record | - | Election | 050 | Dated gross and net advances, payments, finance start, source and pricing inputs. |
 | `eir` | Effective interest rate | Rate | - | Derived | 093 | Derived under 12 CFR 617.7125 when AR-09 applies. |
 | `externally_published_index` | Externally published index | Bool | - | Legal requirement | 025 | It selects which terms of 12 CFR 617.7130(b) and 617.7135 apply. |
 | `first_adjust_date` | First adjustment date | Date | - | Legal requirement | 025 | The date of the first rate adjustment. |

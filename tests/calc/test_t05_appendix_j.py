@@ -173,3 +173,57 @@ def test_dated_schedule_rejects_interleaved_advances():
 
     with pytest.raises(ValueError, match="chronology"):
         dated_monthly_apr(date(1978, 7, 1), [(date(1978, 9, 5), D("1800"))], [(date(1978, 7, 1), D("240"))])
+
+
+@pytest.mark.spec("050")
+def test_supported_unit_selection_skips_and_ties():
+    from datetime import date, timedelta
+
+    from los.calc.apr import select_appendix_j_unit
+
+    start = date(1978, 1, 25)
+    offsets = [26 + 28 * n for n in range(9)] + [292 + 28 * n for n in range(6)]
+    offsets += [474 + 28 * n for n in range(6)] + [656 + 28 * n for n in range(3)]
+    dates = [start + timedelta(days=n) for n in offsets]
+    assert select_appendix_j_unit(start, [start], dates) == ("week", 4)
+    weekly = [start + timedelta(days=n) for n in (7, 14, 28, 42)]
+    assert select_appendix_j_unit(start, [start], weekly) == ("week", 1)
+    with pytest.raises(ValueError, match="unit"):
+        select_appendix_j_unit(start, [start], [start + timedelta(days=8)])
+
+
+@pytest.mark.spec("050")
+def test_official_skipped_four_week_dated_schedule():
+    from datetime import date, timedelta
+
+    from los.calc.apr import dated_apr
+
+    start = date(1978, 1, 25)
+    offsets = [26 + 28 * n for n in range(9)] + [292 + 28 * n for n in range(6)]
+    offsets += [474 + 28 * n for n in range(6)] + [656 + 28 * n for n in range(3)]
+    rate = dated_apr(start, [(start, D("2135"))], [(start + timedelta(days=n), D("100")) for n in offsets])
+    assert rate.quantize(D(".01"), ROUND_HALF_UP) == D("12.00")
+
+
+@pytest.mark.spec("050")
+def test_end_of_month_payment_calendar_counts_full_months():
+    from datetime import date
+
+    from los.calc.apr import select_appendix_j_unit
+
+    start = date(2024, 1, 31)
+    payments = [date(2024, 2, 29), date(2024, 3, 31), date(2024, 4, 30)]
+    assert select_appendix_j_unit(start, [start], payments) == ("month", 1)
+
+
+@pytest.mark.spec("050")
+def test_odd_final_payment_alone_uses_regular_accuracy_limit():
+    from los.calc.apr import apr_within_general_tolerance
+
+    actual = appendix_j_rate([(D("5000"), 0, D(0))], flows("230", 24, 1, last="280"), D(12), (D(0), D(1)))
+    from decimal import localcontext
+
+    with localcontext() as ctx:
+        ctx.prec = 80
+        assert apr_within_general_tolerance(actual + D(".125"), actual, irregular=False)
+        assert not apr_within_general_tolerance(actual + D(".126"), actual, irregular=False)
