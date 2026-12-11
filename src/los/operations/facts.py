@@ -130,7 +130,7 @@ def record_facts(call: Call) -> dict:
     }:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
-    if entity == "pricing_terms" and "apr_schedule" in body["values"]:
+    if entity == "pricing_terms" and {"apr_schedule", "calculation_evidence"}.intersection(body["values"]):
         raise FactError("Use the pricing operation to record the APR schedule.")
     if (
         entity == "pricing_terms"

@@ -52,7 +52,7 @@ def test_amount_financed_total_of_payments_and_total_interest():
     )
     assert result.amount_financed == D("2460")
     assert result.finance_charge == D("240")
-    assert result.total_of_payments == D("2770")
+    assert result.total_of_payments == D("2765")
     assert result.total_interest_percentage == D("7.8")
 
 

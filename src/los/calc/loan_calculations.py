@@ -128,7 +128,12 @@ def loan_calculations(
     return LoanCalculations(
         principal + financed_non_finance - prepaid_finance,
         scheduled_interest + prepaid_finance + sum(charges.values(), Decimal(0)),
-        scheduled_principal + scheduled_interest + mortgage_insurance + borrower_loan_costs - specific_credits,
+        scheduled_principal
+        + scheduled_interest
+        + prepaid_interest
+        + mortgage_insurance
+        + borrower_loan_costs
+        - specific_credits,
         (scheduled_interest + prepaid_interest) * 100 / principal,
         values,
     )

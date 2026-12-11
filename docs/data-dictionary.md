@@ -790,12 +790,14 @@ The rate and the pricing terms of a credit request.
 | `apor_term_used` | APOR term used | Int | - | Derived | 051 | The term in years of the comparable transaction. |
 | `apr` | APR | Rate | - | Derived | 050 | Derived under Regulation Z when AR-03 applies. |
 | `apr_schedule` | APR schedule evidence | Record | - | Election | 050 | Dated gross and net advances, payments, finance start, source and pricing inputs. |
+| `calculation_evidence` | Calculation evidence | Record | - | Election | 050 | Sourced scheduled components and fee allocations. |
 | `eir` | Effective interest rate | Rate | - | Derived | 093 | Derived under 12 CFR 617.7125 when AR-09 applies. |
 | `externally_published_index` | Externally published index | Bool | - | Legal requirement | 025 | It selects which terms of 12 CFR 617.7130(b) and 617.7135 apply. |
 | `first_adjust_date` | First adjustment date | Date | - | Legal requirement | 025 | The date of the first rate adjustment. |
 | `floor` | Floor | Rate | - | Legal requirement | 025 | The lowest rate that can apply. |
 | `index_name` | Index name | Code | `pricing_terms.index_name` | Legal requirement | 025 | The index of an adjustable rate. |
 | `lifetime_cap` | Lifetime cap | Rate | - | Legal requirement | 025 | The most that the rate can rise over the life of the loan. |
+| `loan_calculation_result` | Loan calculation result | Record | - | Derived | 050 | Loan calculations and input fact versions. |
 | `margin` | Margin | Rate | - | Legal requirement | 025 | The margin over the index. |
 | `materially_less_favorable_terms` | Materially less favorable terms | Tri | - | Legal requirement | 174 | The terms are materially less favorable than the most favorable terms available to a substantial proportion of consumers. |
 | `note_rate` | Note rate | Rate | - | Legal requirement | 025 | The rate of the note, in percent. |

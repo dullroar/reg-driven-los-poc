@@ -20,7 +20,7 @@ from los.calc.apor import lookup_apor, rate_spread
 from los.calc.apr import amount_financed, apr, dated_apr
 from los.calc.cashflow import payment_schedule
 from los.calc.eir import effective_interest_rate
-from los.calc.loan_calculations import FeeEvidence, classify_finance_charge
+from los.calc.loan_calculations import FeeEvidence, classify_finance_charge, loan_calculations
 from los.db.connection import transaction
 from los.errors import FactError
 from los.facts import Fact
@@ -93,6 +93,16 @@ def has_dated_apr_schedule(rt: Runtime, credit_request_id: str) -> bool:
 def check_dated_fee_inventory(rt: Runtime, credit_request_id: str) -> None:
     """Reject unresolved or changed charge totals while dated evidence is on file."""
     terms_id = _terms_id(rt, credit_request_id)
+    calculation = rt.store.get("pricing_terms", terms_id, "loan_calculation_result") if terms_id else None
+    if calculation is not None:
+        recorded_ids = set(calculation.value["input_fact_ids"])
+        current_ids = {
+            fact.fact_id
+            for fee_id in _rows(rt, "fee", credit_request_id)
+            for fact in rt.store.current("fee", fee_id).values()
+        }
+        if not current_ids.issubset(recorded_ids):
+            raise FactError("Fee changes need an atomic loan calculation repricing workflow.")
     evidence = rt.store.get("pricing_terms", terms_id, "apr_schedule") if terms_id else None
     if evidence is None:
         return
@@ -366,12 +376,113 @@ def derive_pricing(rt: Runtime, credit_request_id: str, *, by: str = "system") -
     except ValueError as error:
         raise FactError(f"credit_request.term_months: {error}") from None
     stored: list[Fact] = []
+    if "calculation_evidence" in terms:
+        stored += _derive_loan_calculation(rt, credit_request_id, terms_id, request, terms, principal, by)
     if _outcome(rt, "AR-03", credit_request_id) == "covered":
         stored += _derive_apr(rt, credit_request_id, terms_id, principal, payments, per_year, by)
         stored += _derive_apor(rt, credit_request_id, terms_id, terms, request, by)
     if _outcome(rt, "AR-09", credit_request_id) == "required":
         stored += _derive_eir(rt, credit_request_id, terms_id, principal, payments, per_year, by)
     return stored
+
+
+def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal, by):
+    """Build a bounded calculation from a sourced schedule and complete fee allocations."""
+    evidence_fact = terms["calculation_evidence"]
+    evidence = evidence_fact.value
+    try:
+        if (
+            not isinstance(evidence, dict)
+            or not isinstance(evidence.get("source"), str)
+            or not evidence["source"].strip()
+        ):
+            raise ValueError("A schedule source is required.")
+        if "rate_type" not in terms or terms["rate_type"].value != "fixed":
+            raise ValueError("Only fixed-rate schedules are supported for this calculation.")
+        schedule = evidence["schedule"]
+        if not isinstance(schedule, list) or len(schedule) != int(request["term_months"].value):
+            raise ValueError("A complete monthly schedule is required.")
+        if "payment_frequency" in request and request["payment_frequency"].value != "monthly":
+            raise ValueError("Only monthly schedules are supported.")
+        sums = {name: Decimal(0) for name in ("principal", "interest", "mortgage_insurance")}
+        balance = principal
+        monthly_rate = Decimal(terms["note_rate"].value) / Decimal(1200)
+        for row in schedule:
+            if not isinstance(row, dict) or set(row) != set(sums):
+                raise ValueError("Each payment needs principal, interest and mortgage insurance.")
+            for name in sums:
+                value = _schedule_decimal(row[name])
+                if value < 0:
+                    raise ValueError("Scheduled amounts must be nonnegative.")
+                sums[name] += value
+            if abs(_schedule_decimal(row["interest"]) - balance * monthly_rate) > Decimal("0.01"):
+                raise ValueError("Scheduled interest does not match the fixed rate and balance.")
+            balance -= _schedule_decimal(row["principal"])
+            if balance < 0:
+                raise ValueError("Principal payments exceed the balance.")
+        if sums["mortgage_insurance"]:
+            raise ValueError("Mortgage insurance finance charge classification is not supported yet.")
+        if sums["principal"] != principal:
+            raise ValueError("Scheduled principal must match the note amount.")
+        fees = _rows(rt, "fee", request_id)
+        allocations = evidence["fee_allocations"]
+        if (
+            not isinstance(allocations, list)
+            or {row["fee_id"] for row in allocations} != set(fees)
+            or len(allocations) != len(fees)
+        ):
+            raise ValueError("The fee inventory must be complete and unique.")
+        input_ids = [
+            evidence_fact.fact_id,
+            *(fact.fact_id for fact in request.values()),
+            *(fact.fact_id for name, fact in terms.items() if name not in {"loan_calculation_result"}),
+        ]
+        fee_total = prepaid_fees = financed_non_finance = cash_cost = Decimal(0)
+        for row in allocations:
+            facts = rt.store.current("fee", row["fee_id"])
+            decision = facts.get("finance_charge_result")
+            if decision is None or decision.value.get("status") != "supported":
+                raise ValueError("Each fee needs a supported finance charge decision.")
+            if type(row.get("financed")) is not bool or type(row.get("prepaid")) is not bool:
+                raise ValueError("Each fee needs financing and timing evidence.")
+            if row["prepaid"] != decision.value.get("prepaid"):
+                raise ValueError("Fee timing does not match its classification.")
+            amount = _schedule_decimal(row["borrower_amount"])
+            if amount != Decimal(facts["amount"].value) or facts["paid_by"].value != BORROWER_PAYER:
+                raise ValueError("Only complete borrower-paid fee allocations are supported.")
+            included = Decimal(decision.value["included_amount"])
+            fee_total += included
+            if row["prepaid"]:
+                prepaid_fees += included
+            if row["financed"]:
+                raise ValueError("Financed fee allocations are not supported yet.")
+            else:
+                cash_cost += amount
+            input_ids.extend(fact.fact_id for fact in facts.values())
+        credits = evidence["specific_credits"]
+        if credits:
+            raise ValueError("Specific credits need item allocation support.")
+        prepaid_interest = _schedule_decimal(evidence["prepaid_interest"])
+        values = loan_calculations(
+            principal=principal,
+            financed_non_finance=financed_non_finance,
+            prepaid_finance=prepaid_fees + prepaid_interest,
+            scheduled_principal=sums["principal"],
+            scheduled_interest=sums["interest"],
+            mortgage_insurance=sums["mortgage_insurance"],
+            borrower_loan_costs=cash_cost,
+            specific_credits=Decimal(0),
+            prepaid_interest=prepaid_interest,
+            additional_finance_charges={"nonprepaid_fees": fee_total - prepaid_fees},
+        )
+        result = {
+            name: str(getattr(values, name))
+            for name in ("amount_financed", "finance_charge", "total_of_payments", "total_interest_percentage")
+        }
+        result["input_fact_ids"] = sorted(set(input_ids))
+        return _store_derived(rt, "pricing_terms", terms_id, {"loan_calculation_result": result}, by=by)
+    except (KeyError, TypeError, ValueError, InvalidOperation) as error:
+        raise FactError(f"Invalid loan calculation evidence: {error}") from None
 
 
 def _fee_total(rt: Runtime, credit_request_id: str, flag: str, *, prepaid_only: bool = False) -> Decimal:

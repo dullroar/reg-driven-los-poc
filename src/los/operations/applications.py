@@ -46,7 +46,7 @@ _OWN_OPERATION = frozenset(
         "fee",
     }
 )
-_PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_spread", "eir")
+_PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_spread", "eir", "loan_calculation_result")
 
 
 # ------------------------------------------------------------------------------------------------ helpers
