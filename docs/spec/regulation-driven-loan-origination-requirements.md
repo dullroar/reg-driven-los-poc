@@ -2003,7 +2003,7 @@ The product shall build the content below as structured data and print each appl
 
 Keep exact calculation evidence, the amounts printed under each applicable rounding rule, and the actual non-rounded estimate for later comparison as distinct values. Under § 1026.37(o)(4), sum rounded components when that rule calls for it; other totals use unrounded components before rounding, including the (l) amounts. The Closing Disclosure compares the actual non-rounded estimate with the final amount, even when its displayed Loan Estimate column is rounded. An equal amount is not a change; a one-cent difference is a change even if both display alike. Apply the standard and the alternative cash-to-close tables separately. Do not add a change narrative to a row that does not require one. **[V]**
 
-**Cash-to-close comparisons.** Each row compares the most recent provided Loan Estimate with the final amount and reports whether it changed. Print the Loan Estimate column to the nearest dollar and the final column to cents. Compare the actual non-rounded estimate, not the printed value. If equal, say no and add no change narrative. If different for a reason other than display rounding, say yes and give the applicable row statement below. The direction of a change to a negative amount is an author inference: comparing the size of the payment or credit is **[U]** (`t01-trid-unverified`).
+**Cash-to-close comparisons.** Use the most recent provided Loan Estimate. Print the Loan Estimate column to the nearest dollar and the final column to cents. Where a change statement is required, compare the actual non-rounded estimate, not the printed value. If equal, say no and add no change narrative. If different for a reason other than display rounding, say yes and give the applicable row statement below. The direction of a change to a negative amount is an author inference: comparing the size of the payment or credit is **[U]** (`t01-trid-unverified`).
 
 For the standard table (§ 1026.38(i)), the estimate column takes the corresponding § 1026.37(h)(1) row except as stated. The final column and change statement are:
 
@@ -2030,7 +2030,7 @@ For the alternative table (§ 1026.38(e)), use it only without a seller or for s
 | (e)(3) Closing Costs Paid Before Closing | Estimate: zero. Final: borrower-paid before-closing part of (h)(2), positive. | State that the consumer paid the amount before consummation. |
 | (e)(4) Total Payoffs and Payments | Estimate: § 1026.37(h)(2)(iii). Final: payoffs-and-payments table total with its sign reversed. | Refer to the payoffs-and-payments table. |
 | (e)(5) Cash to Close | Estimate: § 1026.37(h)(2)(iv), with from or to. Final: sum (e)(1) through (e)(4), displayed positive with from or to the consumer. | No narrative is required. |
-| (e)(6) Closing Costs Financed | No estimate column. Final: (e)(1)(ii) plus (e)(4)(ii), only when the sum is greater than zero and no greater than (h)(1) less borrower-paid costs before closing. | No narrative is required. |
+| (e)(6) Closing Costs Financed | No estimate column. If (e)(1)(ii) plus (e)(4)(ii) is not positive, report no financed costs. Otherwise show the positive amount, capped at (h)(1) less borrower-paid costs before closing. | No narrative is required. |
 
 The note infers that a positive sum in (e)(5) is cash to the consumer and a negative sum is cash from the consumer. This sign reading is **[U]** (`t01-trid-unverified`).
 
