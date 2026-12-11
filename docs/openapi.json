@@ -11771,7 +11771,7 @@
     },
     "/api/v1/applications/{application_id}/tasks": {
       "get": {
-        "description": "List the tasks of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nQuery: `status` is `open` (default), `done` or `all`. Result: `{\"items\": [{\"task_id\", \"application_id\",\n\"kind\", \"title\", \"spec_id\", \"ref\", \"due_at\", \"status\", \"created_at\", \"closed_at\", \"closed_by\"}]}`, oldest\nfirst. 400 `bad_request` for another status. 404 for an unknown application.",
+        "description": "List the tasks of an application.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nQuery: `status` is `open` (default), `done` or `all`. Result: `{\"items\": [{\"task_id\", \"application_id\",\n\"kind\", \"title\", \"spec_id\", \"ref\", \"due_at\", \"status\", \"created_at\", \"closed_at\", \"closed_by\"}]}`, oldest\nfirst. A role request also names its target role, requester and permitted action. 400 `bad_request` for another\nstatus. 404 for an unknown application.",
         "operationId": "tasks.list",
         "parameters": [
           {
@@ -11869,6 +11869,254 @@
         ],
         "x-los-public": false,
         "x-los-roles": []
+      }
+    },
+    "/api/v1/applications/{application_id}/tasks/request-role": {
+      "post": {
+        "description": "Ask a role to address an open application stop.\n\nRoles: Loan Officer, Credit Analyst, Customer Service Representative, Approver, Closer, Compliance Specialist.\n\nCreate one attributed task from a current mapped stop; it does not clear the stop.",
+        "operationId": "tasks.request_role",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "blocker_code": "Example text",
+                "gate_id": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "blocker_code": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "gate_id": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "gate_id",
+                  "blocker_code"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Ask a role to address an open application stop",
+        "tags": [
+          "tasks"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "underwriter",
+          "customer_service_rep",
+          "approver",
+          "closer",
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/tasks/{task_id}/request-purpose-review": {
+      "post": {
+        "description": "Ask a Loan Officer to review a current purpose-analysis task.\n\nRoles: Loan Officer, Credit Analyst, Customer Service Representative, Approver, Closer, Compliance Specialist.\n\nCreate an attributed request for an existing current purpose-analysis task.",
+        "operationId": "tasks.request_purpose_review",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The number of the task.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Ask a Loan Officer to review a current purpose-analysis task",
+        "tags": [
+          "tasks"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "underwriter",
+          "customer_service_rep",
+          "approver",
+          "closer",
+          "compliance"
+        ]
       }
     },
     "/api/v1/applications/{application_id}/trid/corrected-disclosure": {

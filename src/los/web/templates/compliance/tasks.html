@@ -15,8 +15,20 @@
     <td>{{ t.due_at | datetime }}</td><td>{{ t.status | words }}</td>
     <td>{% if t.status == "open" and t.kind == "review_purpose_analysis" %}
       {% if t.purpose_request and can("purpose_analysis.record") %}<a href="/applications/{{ application_id }}/credit-requests/{{ t.purpose_request }}/purpose-analysis">Review the purpose analysis</a>{% else %}A Loan Officer or Credit Analyst must review the purpose analysis.{% endif %}
+      {% if t.purpose_request and can("tasks.request_purpose_review") %}<form method="post" action="/applications/{{ application_id }}/tasks/{{ t.task_id }}/request-purpose-review" class="inline"><button type="submit">Ask a Loan Officer to review</button></form>{% endif %}
+    {% elif t.status == "open" and t.kind == "resolve_determination" and t.review_determination and can("determinations.get") %}
+      <a href="/applications/{{ application_id }}/determinations/{{ t.review_determination }}">Review the missing facts and determination</a>
+    {% elif t.status == "open" and t.kind == "role_request" %}
+      {% if t.role_action and can(t.repair_operation) %}<a href="{{ t.role_action }}">Open the requested action</a>{% else %}A Loan Officer can perform this action.{% endif %}
+      {% if t.target_role in user.roles and can("tasks.close") %}<form method="post" action="/applications/{{ application_id }}/tasks/{{ t.task_id }}/close" class="inline"><button type="submit">Close</button></form>{% endif %}
+    {% elif t.duty_advice == "committee" %}
+      {% if can("reviews.schedule_committee") %}<a href="/applications/{{ application_id }}/decision">Schedule the credit review committee</a> (Approver or Compliance).{% else %}An Approver or Compliance can schedule the committee.{% endif %}
+    {% elif t.duty_advice == "deadline" %}
+      <a href="/applications/{{ application_id }}">Review the deadline and its evidence</a>; Compliance can review the next act.
+    {% elif t.status == "open" and t.kind in ("committee_review", "deadline_escalation", "respa_disclosure", "resolve_determination") %}
+      The linked evidence is unavailable or no longer current. Compliance can review the application.
     {% elif t.status == "open" and can("tasks.close") %}
-      <form method="post" action="/applications/{{ application_id }}/tasks/{{ t.task_id }}/close" class="inline"><button type="submit">Close</button></form>
+      Compliance can review the application. <form method="post" action="/applications/{{ application_id }}/tasks/{{ t.task_id }}/close" class="inline"><button type="submit">Close</button></form>
     {% else %}No act{% endif %}</td></tr>
   {% else %}<tr><td colspan="5">No task.</td></tr>{% endfor %}
   </tbody>

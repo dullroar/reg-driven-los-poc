@@ -14,6 +14,15 @@
 <section class="decision-section" aria-label="Check before the decision">
   <h2>Check before the decision (<a href="/trace/G-03">G-03</a>)</h2>
   {{ gate_list(gate_blockers) }}
+  {% if can("tasks.request_role") %}
+  {% for blocker in gate_blockers %}
+  {% if blocker.code == "G03_ORGANIZATION_MISSING" %}
+  <form method="post" action="/applications/{{ aid }}/decision/request-office">
+    <button type="submit">Ask a Loan Officer to record the office</button>
+  </form>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
 </section>
 {% endif %}
 
@@ -159,6 +168,10 @@
   </form>
   {% else %}<p class="help">Only these roles can record the decision: {{ allowed_roles["decisions.record"] }}.</p>{% endif %}
 </section>
+{% endif %}
+
+{% if error and "IC-1" in error.spec_ids %}
+<p>Compensating control does not grant decision authority.</p>
 {% endif %}
 
 {% if show_control and can("decisions.record_compensating_control") %}

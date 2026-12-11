@@ -27,9 +27,9 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup
 
-from los.operations import Outcome, call_operation, open_session
+from los.operations import Outcome, all_operations, call_operation, open_session
 from los.operations.local_time import local_date, local_display
-from los.operations.registry import _outside_appraiser_reads
+from los.operations.registry import _outside_appraiser_reads, _reads_only
 from los.web.forms import CLASS_NAMES, input_kind, plain_message
 
 COOKIE = "los_user"
@@ -133,6 +133,19 @@ def require_role(*roles: str):
         return user
 
     return check
+
+
+def require_operation(request: Request, operation_name: str) -> None:
+    """Use the operation registry's role predicates before showing its write-only form."""
+    operation = next(item for item in all_operations() if item.name == operation_name)
+    user = request.state.user
+    roles = user["roles"]
+    if (
+        (operation.method == "POST" and not operation.read_only_allowed and _reads_only(request.state.session, roles))
+        or (operation.roles and not set(operation.roles) & set(roles))
+        or _outside_appraiser_reads(operation, roles)
+    ):
+        raise HTTPException(status_code=403, detail="Your role cannot perform this action.")
 
 
 def role_message(message: str, roles: list[dict]) -> str:
@@ -496,6 +509,7 @@ def error_context(outcome: Outcome) -> dict:
         "fields": error.get("fields") or {},
         "blockers": error.get("blockers") or [],
         "code": error.get("code", ""),
+        "spec_ids": error.get("spec_ids") or [],
     }
 
 

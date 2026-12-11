@@ -1565,6 +1565,22 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> proposed_by)`
 
+### Table `role_task_request`
+
+The role assignment and requester of a task for an open application stop.
+
+SQL file: `src/los/db/schema/54_role_task.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `task_id` | INTEGER | `PRIMARY KEY REFERENCES task(task_id)` | The task that carries the assigned work. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | The application of the assigned task. |
+| `requester` | TEXT | `NOT NULL REFERENCES app_user(user_id)` | The user who asked for the work. |
+| `target_role` | TEXT | `NOT NULL` | The role that can do the assigned work. |
+| `gate_id` | TEXT | `NOT NULL` | The gate or task that caused the assignment. |
+| `blocker_code` | TEXT | `NOT NULL` | The identified stop or source task for the assignment. |
+| `repair_operation` | TEXT | `NOT NULL` | The operation that can address the assigned work. |
+
 ### Table `task`
 
 A work item for a person on an application.

@@ -37,12 +37,12 @@
       {% if v.get("completed_at") %}· Value: {{ v.value | money }}{% endif %}
       · Completed: {{ v.get("completed_at") | datetime }}
       {% if v.relied_on_for_decision %}· <strong>Relied on</strong>: the decision relies on this valuation{% endif %}</p>
-    {% if not is_final and can("valuations.rely_on") %}
+    {% if not is_final and not v.relied_on_for_decision and can("valuations.rely_on") %}
     <form method="post" action="{{ base }}/{{ v.valuation_id }}/rely-on" class="inline">
       <button type="submit">Rely on this valuation</button>
     </form>
     {% endif %}
-    {% if not is_final and can("valuations.complete") %}
+    {% if not is_final and not v.get("completed_at") and can("valuations.complete") %}
     {% if not v.valuation_kind or v.valuation_kind in data_entry_kinds %}
     <details{% if posted.valuation_id == v.valuation_id %} open{% endif %}>
       <summary>Record the value</summary>

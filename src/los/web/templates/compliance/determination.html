@@ -91,6 +91,8 @@
 <p>Only a current late joint-intent record can be considered for a demonstration exception.</p>
 {% elif not can("determinations.request_override") %}
 <p>Your role cannot request an override.</p>
+{% elif d.rule_id == "AR-01" and d.details.analysis_stale %}
+<p>Ask a Loan Officer to confirm or replace the purpose analysis.</p>
 {% else %}
 {% if d.rule_id == "G-03" %}<p>A demonstration exception does not establish joint intent at application or clear the closing check.</p>{% endif %}
 <form method="post" action="{{ base }}/determinations/{{ d.determination_id }}/override" class="stack">

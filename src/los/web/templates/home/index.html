@@ -33,6 +33,8 @@
   {%- if row.purpose_reviews %}<a href="/applications/{{ row.application_id }}/tasks">Review the purpose analysis</a>{% else %}No review needed{% endif -%}
 {%- elif key == "missing_items" -%}
   {{ row.missing_items | yes_no }}
+{%- elif key == "role_task_action" and row.task_id -%}
+  <a href="{{ row.action_url }}">{{ row.role_task_action }}</a>
 {%- elif key in ("requested_amount", "amount") -%}
   {{ row[key] | money }}
 {%- else -%}

@@ -16,7 +16,16 @@ from fastapi import APIRouter, HTTPException, Request
 
 from los.operations.local_time import local_display
 from los.web import routes as route_package
-from los.web.deps import TEMPLATES, UserDep, error_context, operate, redirect, render, stop_error_context
+from los.web.deps import (
+    TEMPLATES,
+    UserDep,
+    error_context,
+    operate,
+    redirect,
+    render,
+    require_operation,
+    stop_error_context,
+)
 from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields, opens, split_fields
 from los.web.missing import facts_in_words
 
@@ -307,6 +316,7 @@ async def list_page(request: Request, _user: UserDep, status: str = "", mine: st
 
 @router.get("/applications/new")
 async def new_page(request: Request, _user: UserDep):
+    require_operation(request, "applications.create")
     groups = [_group(request, "application", "v_", "The application", only=["channel"])]
     return _form_page(
         request, title="Take a new application", action="/applications/new", back="/applications", groups=groups,
@@ -536,6 +546,7 @@ async def request_verification(request: Request, application_id: str, _user: Use
 
 @router.get("/applications/{application_id}/parties/new")
 async def party_new_page(request: Request, application_id: str, _user: UserDep, q: str = ""):
+    require_operation(request, "applications.add_party")
     _overview(request, application_id)
     return _party_page(request, application_id, q=q)
 
@@ -674,6 +685,7 @@ def _request_groups(request: Request, posted: dict[str, str] | None = None) -> l
 
 @router.get("/applications/{application_id}/credit-requests/new")
 async def request_new_page(request: Request, application_id: str, _user: UserDep):
+    require_operation(request, "applications.add_credit_request")
     _overview(request, application_id)
     return _form_page(
         request,
@@ -733,6 +745,7 @@ def _collateral_page(request: Request, application_id: str, request_id: str, pos
 
 @router.get("/applications/{application_id}/credit-requests/{request_id}/collateral/new")
 async def collateral_new_page(request: Request, application_id: str, request_id: str, _user: UserDep):
+    require_operation(request, "applications.add_collateral")
     _overview(request, application_id)
     return _collateral_page(request, application_id, request_id)
 
@@ -785,6 +798,7 @@ def _child_page(
 
 @router.get("/applications/{application_id}/add/{parent}/{parent_id}/{child}")
 async def child_page(request: Request, application_id: str, parent: str, parent_id: str, child: str, _user: UserDep):
+    require_operation(request, "applications.add_child")
     _overview(request, application_id)
     return _child_page(request, application_id, parent, parent_id, child)
 
@@ -858,6 +872,7 @@ def _pricing_page(request: Request, application_id: str, request_id: str, posted
 
 @router.get("/applications/{application_id}/credit-requests/{request_id}/pricing")
 async def pricing_page(request: Request, application_id: str, request_id: str, _user: UserDep):
+    require_operation(request, "applications.price")
     _overview(request, application_id)
     return _pricing_page(request, application_id, request_id)
 

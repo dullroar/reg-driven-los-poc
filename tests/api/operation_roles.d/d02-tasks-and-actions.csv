@@ -1,0 +1,3 @@
+method,operation,roles
+POST,tasks.request_role,loan_officer underwriter customer_service_rep approver closer compliance
+POST,tasks.request_purpose_review,loan_officer underwriter customer_service_rep approver closer compliance
