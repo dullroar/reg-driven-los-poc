@@ -164,7 +164,9 @@ def record_facts(call: Call) -> dict:
             change_reason=body.get("change_reason"),
             **options,
         )
-        if entity == "fee" and {"amount", "paid_to_category", "paid_by"}.intersection(decoded):
+        if entity == "fee" and {"amount", "paid_to_category", "paid_by", "finance_charge_evidence"}.intersection(
+            decoded
+        ):
             pricing.derive_fee_flags(call.rt, entity_id, by=call.user["user_id"])
             parent = call.rt.conn.execute("SELECT credit_request_id FROM fee WHERE id = ?", (entity_id,)).fetchone()
             pricing.check_dated_fee_inventory(call.rt, parent[0])

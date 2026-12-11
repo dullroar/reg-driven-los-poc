@@ -462,6 +462,8 @@ One fee or charge on a credit request.
 | `estimate_history` | Estimate history | Record | - | Election | 068, 077 | Each disclosed amount, with the disclosure ID and the changed-circumstance ID. |
 | `fee_type` | Fee type | Code | `fee.fee_type` | Legal requirement | 026 | The type of the fee. |
 | `finance_charge` | Finance charge | Bool | - | Derived | 050 | Derived from the finance charge rules of Regulation Z. |
+| `finance_charge_evidence` | Finance charge evidence | Record | - | Election | 050 | Facts used to classify the fee under Regulation Z. |
+| `finance_charge_result` | Finance charge decision | Record | - | Derived | 050 | Included amount and reason, or missing evidence. |
 | `imposed_at` | Imposed at | Timestamp | - | Legal requirement | 058 | It must not precede the intent to proceed, except a bona fide credit report fee. |
 | `on_provider_list` | On provider list | Bool | - | Legal requirement | 077 | It feeds the tolerance bucket. |
 | `origination_charge_for_eir` | Origination charge for EIR | Bool | - | Derived | 093 | A one-time charge paid to the lender for making the loan, including points (12 CFR 617.7115). |

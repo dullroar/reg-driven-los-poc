@@ -20,6 +20,7 @@ from los.calc.apor import lookup_apor, rate_spread
 from los.calc.apr import amount_financed, apr, dated_apr
 from los.calc.cashflow import payment_schedule
 from los.calc.eir import effective_interest_rate
+from los.calc.loan_calculations import FeeEvidence, classify_finance_charge
 from los.db.connection import transaction
 from los.errors import FactError
 from los.facts import Fact
@@ -148,6 +149,49 @@ def derive_fee_flags(rt: Runtime, fee_id: str, *, by: str = "system") -> list[Fa
     if payer is not None and payer.value != BORROWER_PAYER:
         finance = origination = False
     values = {"finance_charge": finance, "origination_charge_for_eir": origination}
+    if "finance_charge_evidence" not in facts:
+        values["finance_charge_result"] = {
+            "status": "legacy_unverified",
+            "reason": "Legacy payee-based result; finance charge evidence is missing.",
+        }
+    if "finance_charge_evidence" in facts:
+        raw = facts["finance_charge_evidence"].value
+        try:
+            if not isinstance(raw, dict) or "amount" not in facts or payer is None:
+                raise ValueError("Fee amount, payer and evidence are required.")
+            bool_fields = {
+                "required_for_credit",
+                "real_estate_service",
+                "real_estate_transaction",
+                "before_closing",
+                "bona_fide",
+                "reasonable",
+                "retained_exclusion_supported",
+            }
+            for name in bool_fields:
+                if name in raw and type(raw[name]) is not bool:
+                    raise ValueError(f"{name} must be Boolean.")
+            allowed = bool_fields | {"cash_comparable_amount", "creditor_retained", "real_estate_category"}
+            if set(raw) - allowed:
+                raise ValueError("Unknown finance charge evidence.")
+            data = dict(raw)
+            for name in ("cash_comparable_amount", "creditor_retained"):
+                if name in data:
+                    data[name] = _schedule_decimal(data[name])
+            decision = classify_finance_charge(
+                FeeEvidence(amount=Decimal(facts["amount"].value), borrower_paid=payer.value == BORROWER_PAYER, **data)
+            )
+        except (ValueError, TypeError, InvalidOperation) as error:
+            raise FactError(f"Invalid finance charge evidence: {error}") from None
+        values["finance_charge_result"] = {
+            "status": "supported" if decision.included_amount is not None else "incomplete",
+            "included_amount": str(decision.included_amount) if decision.included_amount is not None else None,
+            "reason": decision.reason,
+        }
+        if decision.included_amount is None:
+            values.pop("finance_charge")
+        else:
+            values["finance_charge"] = decision.included_amount > 0
     return _store_derived(rt, "fee", fee_id, values, by=by)
 
 
@@ -329,7 +373,16 @@ def _fee_total(rt: Runtime, credit_request_id: str, flag: str) -> Decimal:
     total = Decimal(0)
     for fee_id in _rows(rt, "fee", credit_request_id):
         facts = rt.store.current("fee", fee_id)
-        if flag in facts and facts[flag].value is True and "amount" in facts:
+        if (
+            flag == "finance_charge"
+            and "finance_charge_result" in facts
+            and facts["finance_charge_result"].value.get("status") != "legacy_unverified"
+        ):
+            amount = facts["finance_charge_result"].value["included_amount"]
+            if amount is None:
+                raise FactError("Finance charge evidence is incomplete.")
+            total += Decimal(amount)
+        elif flag in facts and facts[flag].value is True and "amount" in facts:
             total += Decimal(facts["amount"].value)
     return total
 

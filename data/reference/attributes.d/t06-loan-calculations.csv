@@ -1,0 +1,3 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+fee,finance_charge_evidence,Record,,E,050,3.7,Finance charge evidence,"Facts used to classify the fee under Regulation Z."
+fee,finance_charge_result,Record,,D,050,3.7,Finance charge decision,"Included amount and reason, or missing evidence."
