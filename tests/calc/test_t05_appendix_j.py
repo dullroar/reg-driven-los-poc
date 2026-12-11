@@ -111,3 +111,44 @@ def test_general_accuracy_limits_require_classification():
     assert not apr_within_general_tolerance(D("7"), D("7.126"), irregular=False)
     assert apr_within_general_tolerance(D("7"), D("7.25"), irregular=True)
     assert not apr_within_general_tolerance(D("7"), D("7.251"), irregular=True)
+
+
+@pytest.mark.spec("050")
+@pytest.mark.parametrize(
+    "start,end,kind,size,whole,fraction",
+    [
+        ("1978-02-10", "1978-04-01", "month", 1, 1, F(19, 30)),
+        ("1978-02-23", "1978-03-01", "semimonth", 1, 0, F(6, 15)),
+        ("1978-05-23", "1978-10-01", "month", 3, 1, F(39, 90)),
+        ("1978-03-20", "1978-04-21", "week", 1, 4, F(4, 7)),
+        ("1979-04-10", "1979-06-12", "month", 1, 2, F(2, 30)),
+        ("1979-04-10", "1979-09-18", "month", 1, 5, F(8, 30)),
+    ],
+)
+def test_official_date_coordinates(start, end, kind, size, whole, fraction):
+    from datetime import date
+
+    from los.calc.apr import appendix_j_interval
+
+    assert appendix_j_interval(date.fromisoformat(start), date.fromisoformat(end), kind, size) == (whole, fraction)
+
+
+@pytest.mark.spec("050")
+def test_comment_step_rate():
+    payments = flows("210.71", 24, 1) + flows("220.25", 24, 25) + flows("222.59", 12, 49)
+    rate = appendix_j_rate([(D("10000"), 0, D(0))], payments, D(12), (D(0), D(1)))
+    assert rate.quantize(D(".01"), ROUND_HALF_UP) == D("10.75")
+
+
+@pytest.mark.spec("050")
+@pytest.mark.parametrize("advance,payment,expected", [("47906.25", "457.37", "10.75"), ("46812.50", "457.37", "11.03")])
+def test_appendix_d_part_two_actuarial_computation(advance, payment, expected):
+    rate = appendix_j_rate([(D(advance), 0, D(0))], flows(payment, 360, 3, D(".5")), D(12), (D(0), D(1)))
+    assert rate.quantize(D(".01"), ROUND_HALF_UP) == D(expected)
+
+
+@pytest.mark.spec("050")
+@pytest.mark.parametrize("payment,expected", [("26093.75", "20.94"), ("27187.50", "31.88")])
+def test_appendix_d_part_one_estimate_equation(payment, expected):
+    rate = appendix_j_rate([(D("24000"), 0, D(0))], flows(payment, 1, 1), D(12) / 5, (D(0), D(1)))
+    assert rate.quantize(D(".01"), ROUND_HALF_UP) == D(expected)

@@ -81,3 +81,34 @@ def apr_within_general_tolerance(disclosed: Decimal, actual: Decimal, *, irregul
     if not isinstance(irregular, bool):
         raise ValueError("transaction classification is required")
     return abs(disclosed - actual) <= (Decimal("0.25") if irregular else Decimal("0.125"))
+
+
+def appendix_j_interval(start, end, kind: str, size: int = 1, *, end_of_month: bool = False) -> tuple[int, Decimal]:
+    """Measure an interval in a specified Appendix J unit period."""
+    from calendar import monthrange
+    from datetime import date
+
+    if end < start or size <= 0:
+        raise ValueError("invalid interval")
+    if kind in ("day", "week"):
+        length = size * (7 if kind == "week" else 1)
+        whole, remainder = divmod((end - start).days, length)
+        return whole, Decimal(remainder) / length
+    if kind not in ("month", "semimonth") or (kind == "semimonth" and size != 1) or size > 11:
+        raise ValueError("unsupported unit period")
+    months = (end.year - start.year) * 12 + end.month - start.month
+
+    def back(n):
+        index = end.year * 12 + end.month - 1 - n
+        year, month0 = divmod(index, 12)
+        last = monthrange(year, month0 + 1)[1]
+        day = last if end_of_month else min(end.day, last)
+        return date(year, month0 + 1, day)
+
+    if back(months) < start:
+        months -= 1
+    remainder = (back(months) - start).days
+    days = months * 30 + remainder
+    length = 15 if kind == "semimonth" else size * 30
+    whole, odd = divmod(days, length)
+    return whole, Decimal(odd) / length
