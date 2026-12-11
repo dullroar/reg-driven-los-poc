@@ -19,7 +19,9 @@ from flows import (
     determinations,
     fund_and_book,
     outcomes,
+    purchase_disclosure_persona,
     record,
+    record_purchase_disclosure_evidence,
     record_respa_counseling_provision,
     record_respa_home_evidence,
     set_clock,
@@ -95,7 +97,7 @@ def record_activity_for_offer(c: Case, request: str, source: str):
 
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
 def hp01(c: Case):
-    p = d.LINDQVIST
+    p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p, include_repayment_source=False)
     app, request = ids["app"], ids["request"]
@@ -177,6 +179,7 @@ def hp01(c: Case):
         c.api.post(f"/applications/{app}/notices/N-03/send", {**notice, "valuation_id": ids["valuation"]}, OFFICER),
         "send the appraisal copy N-03",
     )
+    record_purchase_disclosure_evidence(c, ids, p)
     le_sent = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the Loan Estimate")
     c.expect(len(le_sent["communication_ids"]) >= 1, "the Loan Estimate is stored as a communication", le_sent)
     c.ok(
@@ -821,7 +824,8 @@ def ec06(c: Case):
 @case("EC-14", "Deadlines around Independence Day 2027 (Sun 07-04, observed Mon 07-05) on both calendars")
 def ec14(c: Case):
     set_clock(c, "2027-07-01")  # a Thursday
-    ids = build_consumer_home(c, d.KIM_DELGADO)
+    p = purchase_disclosure_persona(d.KIM_DELGADO, sale_price="244000.00", first_payment="2027-09-01")
+    ids = build_consumer_home(c, p)
     app = ids["app"]
     le = deadline(c, app, "DL-01")
     c.expect(
@@ -830,6 +834,7 @@ def ec14(c: Case):
         le,
     )
     notice = {"recipient_party_id": ids["primary"], "method": "us_mail"}
+    record_purchase_disclosure_evidence(c, ids, p)
     c.ok(
         c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "mail the Loan Estimate on 2027-07-01"
     )
@@ -1103,7 +1108,7 @@ def ec12(c: Case):
 
 @case("EC-13", "Flood: home in zone AE, 400,000 loan, designated; G-05 blocked until the policy and N-06 (AT-15)")
 def ec13(c: Case):
-    p = d.OYEN
+    p = purchase_disclosure_persona(d.OYEN, sale_price="460000.00")
     set_clock(c, "2027-03-01")
     ids = build_consumer_home(c, p)
     app, request = ids["app"], ids["request"]
@@ -1117,6 +1122,7 @@ def ec13(c: Case):
     c.note(f"AR-16 rationale: {found.get('AR-16', {}).get('rationale')}")
     notice = {"recipient_party_id": ids["primary"], "method": "in_person"}
     c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, UW1), "rely on the appraisal")
+    record_purchase_disclosure_evidence(c, ids, p, flood_escrow=True)
     le = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the LE")
     c.ok(
         c.api.post(
@@ -1690,7 +1696,7 @@ def rc03(c: Case):
 @case("RC-04", "Scored approval: bureau report, recommendation, decision, score disclosure and DL-30 at closing")
 def rc04(c: Case):
     set_clock(c, "2027-03-01")
-    p = d.SORENSEN
+    p = purchase_disclosure_persona(d.SORENSEN, sale_price="230000.00")
     ids = build_consumer_home(c, p, before_pricing=pricing_with_report)
     app, request = ids["app"], ids["request"]
     assign_originating_office(c, app)
@@ -1712,6 +1718,7 @@ def rc04(c: Case):
         c.api.post(f"/applications/{app}/notices/N-03/send", {**notice, "valuation_id": ids["valuation"]}, OFFICER),
         "send the appraisal copy N-03",
     )
+    record_purchase_disclosure_evidence(c, ids, p)
     send_and_receive(c, app, "N-08-LE", notice)
     c.ok(
         c.api.post(
