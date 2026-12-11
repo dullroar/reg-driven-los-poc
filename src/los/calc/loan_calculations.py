@@ -156,3 +156,71 @@ def projected_payment(principal_and_interest: Decimal, mortgage_insurance: Decim
         principal_and_interest + mortgage_insurance,
         principal_and_interest.quantize(unit, ROUND_HALF_UP) + mortgage_insurance.quantize(unit, ROUND_HALF_UP),
     )
+
+
+@dataclass(frozen=True)
+class RatePeriod:
+    start_month: int
+    annual_rate: Decimal
+    index: Decimal | None = None
+    margin: Decimal | None = None
+    periodic_cap: Decimal | None = None
+    index_source: str | None = None
+    index_verified: bool = False
+
+
+@dataclass(frozen=True)
+class PaymentRow:
+    month: int
+    rate: Decimal
+    payment: Decimal
+    interest: Decimal
+    balance: Decimal
+
+
+@implements("050")
+def payment_path(principal: Decimal, term_months: int, rates: list[RatePeriod]) -> list[PaymentRow]:
+    """Amortize monthly on a documented rate path. Later rates need index and cap evidence."""
+    from decimal import localcontext
+
+    if principal <= 0 or term_months <= 0 or not rates or rates[0].start_month != 1:
+        raise ValueError("A principal, term, and first rate are required.")
+    if any(p.start_month < 1 or p.start_month > term_months or p.annual_rate < 0 for p in rates):
+        raise ValueError("Invalid rate period.")
+    if [p.start_month for p in rates] != sorted(set(p.start_month for p in rates)):
+        raise ValueError("Rate periods must be ordered and distinct.")
+    for previous, period in zip(rates, rates[1:], strict=False):
+        if (
+            period.index is None
+            or period.margin is None
+            or not period.index_source
+            or not period.index_source.strip()
+            or not period.index_verified
+        ):
+            raise ValueError("Each adjustment needs index and margin evidence.")
+        expected = period.index + period.margin
+        if period.periodic_cap is not None:
+            if period.periodic_cap < 0:
+                raise ValueError("Invalid rate cap.")
+            expected = max(
+                previous.annual_rate - period.periodic_cap, min(expected, previous.annual_rate + period.periodic_cap)
+            )
+        if period.annual_rate != expected:
+            raise ValueError("Adjusted rate does not match index, margin and cap.")
+    with localcontext() as context:
+        context.prec = 50
+        balance = principal
+        rows = []
+        rate_periods = {p.start_month: p for p in rates}
+        payment = Decimal(0)
+        period = rates[0]
+        for month in range(1, term_months + 1):
+            if month in rate_periods:
+                period = rate_periods[month]
+                rate = period.annual_rate / Decimal(1200)
+                remaining = term_months - month + 1
+                payment = balance / remaining if not rate else balance * rate / (1 - (1 + rate) ** -remaining)
+            interest = balance * rate
+            balance = balance + interest - payment
+            rows.append(PaymentRow(month, period.annual_rate, payment, interest, balance))
+        return rows

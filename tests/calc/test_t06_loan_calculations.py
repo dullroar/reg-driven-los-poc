@@ -93,3 +93,22 @@ def test_projected_payment_prints_rounded_lines_without_losing_exact_evidence():
     assert projection.mortgage_insurance == D("163.80")
     assert projection.exact_total == D("2164.29")
     assert projection.display_total == D("2164")
+
+
+@pytest.mark.spec("050")
+def test_projected_fixed_and_adjustable_rate_paths():
+    from los.calc.loan_calculations import RatePeriod, payment_path
+
+    fixed = payment_path(D("1200"), 24, [RatePeriod(1, D("0"))])
+    assert fixed[0].payment == D("50")
+    assert sum(row.interest for row in fixed) == D("0")
+    arm = payment_path(
+        D("1200"),
+        24,
+        [RatePeriod(1, D("0")), RatePeriod(13, D("12"), D("9"), D("3"), D("12"), "published index", True)],
+    )
+    assert arm[0].payment == D("50")
+    assert arm[12].payment.quantize(D("0.01")) == D("53.31")
+    assert sum(row.interest for row in arm).quantize(D("0.01")) == D("39.71")
+    with pytest.raises(ValueError, match="index"):
+        payment_path(D("1200"), 24, [RatePeriod(1, D("0")), RatePeriod(13, D("12"))])
