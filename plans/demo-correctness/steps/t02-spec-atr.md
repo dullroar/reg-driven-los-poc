@@ -59,6 +59,9 @@ The specification says that ability to repay is "not specified in this draft" (O
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `02a3c5b`. The catalog, parameter, issue, dictionary, context, scope, and secret checks passed, with 4,569 tests and 23 subtests.
+- AR-22 and AT-81 through AT-94 specify evidence and outcomes for later implementation. Ability to repay is separate from QM status and the QM appraisal exemption. The 2027 points-and-fees tiers are published. The 2027 small-creditor asset threshold, cross-year table selection, and unmodeled appraisal and filing details stay in `t02-atr-unverified`.
+
 ## Resume notes
 
 - Read the ability-to-repay and qualified-mortgage rows in the [primary source check](../records/t-source-audit.md). Identify conditional factors and avoid treating an unverified table as current law.
