@@ -90,7 +90,7 @@ Next, choose the valuation and write the credit narrative.
 6. Click **A-2027-0016**.
 7. Click **Valuations**.
 8. Read the evaluator, the kind, the value and the date of the valuation.
-9. Click **Rely on this valuation**.
+9. Read **Relied on: the decision relies on this valuation**. This valuation is already in use.
 
 ![The valuation page](images/credit-analyst/07-valuation.png)
 

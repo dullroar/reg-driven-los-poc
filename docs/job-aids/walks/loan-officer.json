@@ -79,8 +79,9 @@
     "title": "Price the credit request and read what the rules decided",
     "actions": [
       { "click": "Set the pricing" },
-      { "fill": "Note rate", "value": "6.375" },
       { "select": "Rate type", "value": "Fixed" },
+      { "click": "Show fields" },
+      { "fill": "Note rate", "value": "6.375" },
       { "fill": "Rate set date", "value": "2027-03-03" },
       { "select": "Accrual basis", "value": "Actual over 365" },
       { "shot": "pricing-form", "caption": "The pricing form" },

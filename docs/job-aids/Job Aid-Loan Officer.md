@@ -146,14 +146,15 @@ Do this task when you know the terms that you offer.
 Continue on the application of the task above.
 
 1. Click **Set the pricing**.
-2. Enter `6.375` in **Note rate**.
-3. Select **Fixed** in **Rate type**.
-4. Enter 2027-03-03 in **Rate set date**.
-5. Select **Actual over 365** in **Accrual basis**.
+2. Select **Fixed** in **Rate type**.
+3. Click **Show fields**.
+4. Enter `6.375` in **Note rate**.
+5. Enter 2027-03-03 in **Rate set date**.
+6. Select **Actual over 365** in **Accrual basis**.
 
 ![The pricing form](images/loan-officer/08-pricing-form.png)
 
-6. Click **Store the pricing**.
+7. Click **Store the pricing**.
 
 Result: the page shows "The pricing was stored. APR 6.375 %."
 The part **Determinations** shows each rule, its outcome, the reason and the citation.

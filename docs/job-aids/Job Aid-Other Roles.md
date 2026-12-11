@@ -203,7 +203,7 @@ The Loan Officer, Oscar Orchard, records the two missing items.
 15. Click **Applications**.
 16. Click **A-2027-0015**.
 17. Click **Add: Insurance policy**.
-18. Enter `hazard` in **Coverage type**.
+18. Select **Hazard** in **Coverage type**.
 19. Enter "Tallgrass Mutual Insurance (fictional)" in **Carrier**.
 20. Enter `HO-5510924` in **Policy number**.
 21. Enter `238000.00` in **Building coverage**.
@@ -237,8 +237,8 @@ The user is the Closer, Corin Cedar.
 4. Click **Booking**.
 5. Compare each field under **Booked** with the field under **Executed**.
 6. Enter `1100` in **General ledger account of the loan**.
-7. Enter `RC-C 1.c.(2)(a)` in **Call Report category**.
-8. Enter `residential_real_estate` in **CECL segment**.
+7. Select **RC-C 1.c.(2)(a)** in **Call Report category**.
+8. Select **Residential real estate** in **CECL segment**.
 9. Enter `50` in **Risk weight**.
 10. Click **Book the loan**.
 
