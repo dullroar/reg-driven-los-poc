@@ -768,8 +768,6 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     other_costs_display = escrow["display_total"] if escrow is not None else Decimal(0)
     closing_costs = loan_costs + other_costs
     closing_costs_display = loan_costs_display + other_costs_display
-    if purchase["specific_lender_credits"] != 0 or purchase["general_lender_credits"] != 0:
-        raise FactError("Lender Credits: nonzero credit disclosure needs review.")
     if not is_arm and purchase["third_party_payments"] < transaction["sale_price"]:
         raise FactError("Cash to Close: payments to third parties must include the sale price.")
     payments = terms["scheduled_payments"]
@@ -778,6 +776,22 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     terms_id = _pricing_terms(rt, request_id)
     calculation = _fact(rt, "pricing_terms", terms_id, "loan_calculation_result")
     source = _fact(rt, "pricing_terms", terms_id, "calculation_evidence")
+    specific = purchase["specific_lender_credits"]
+    general_credit = purchase["general_lender_credits"]
+    if any(value != value.quantize(Decimal("0.01")) for value in (specific, general_credit)):
+        raise FactError("Lender Credits: enter exact amounts in whole cents.")
+    try:
+        allocations = source["specific_credits"]
+        if not isinstance(allocations, list):
+            raise ValueError("specific allocations are missing")
+        allocated = [Decimal(str(item["amount"])) for item in allocations]
+        if any(not value.is_finite() or value < 0 or value != value.quantize(Decimal("0.01")) for value in allocated):
+            raise ValueError("specific allocations must be in whole cents")
+        if sum(allocated, Decimal(0)) != specific:
+            raise ValueError("specific allocations do not match the disclosed specific credits")
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise FactError(f"Lender Credits: documented T06 allocations need review: {exc}.") from exc
+    credit_total = specific + general_credit
     if not is_arm:
         ordinary = payments[0]["principal_and_interest"]
         if any(item["principal_and_interest"] != ordinary for item in payments[:-1]):
@@ -842,6 +856,11 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         other_costs_display += prepaid_line["display_amount"]
         closing_costs += prepaid_line["amount"]
         closing_costs_display += prepaid_line["display_amount"]
+    if credit_total:
+        if credit_total > closing_costs:
+            raise FactError("Lender Credits: credits greater than closing costs need review.")
+        closing_costs -= credit_total
+        closing_costs_display -= cost_subtotal([credit_total])
     disclosed_apr = _fact(rt, "pricing_terms", terms_id, "apr")
     if dated is None:
         actual_apr = apr(
@@ -1036,6 +1055,15 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         **({"prepaid_interest": prepaid_line} if prepaid_line is not None else {}),
         **({"points": point_line} if point_line is not None else {}),
         "closing_costs_display": closing_costs_display,
+        **(
+            {
+                "lender_credits_display": -cost_subtotal([credit_total]),
+                "specific_lender_credits": specific,
+                "general_lender_credits": general_credit,
+            }
+            if credit_total
+            else {}
+        ),
         "cash_to_close": cash,
         "cash_to_close_display": rounded_cash,
         "alternative_cash_table": is_arm,

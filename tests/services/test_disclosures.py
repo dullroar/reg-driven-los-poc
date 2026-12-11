@@ -1523,3 +1523,122 @@ def test_loan_estimate_send_rejects_expired_offer_and_lock_independently(loan_es
     record_loan_estimate_evidence(Call(rt, {"user_id": USER}, path, body=body))
     with pytest.raises(FactError, match="rate lock.*expired"):
         disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_discloses_aggregate_lender_credits_with_exact_supported_components(loan_estimate_fixed_app):
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+    from los.services import pricing
+
+    rt = loan_estimate_fixed_app
+    key(rt, "fee", "F-CREDIT", credit_request_id=CR)
+    for name, value in {
+        "fee_type": "appraisal",
+        "amount": Decimal("200.99"),
+        "paid_by": "applicant",
+        "paid_to_category": "third_party",
+        "disclosure_section": "f2",
+        "finance_charge_evidence": {"cash_comparable_amount": "200.99", "prepaid": True},
+        "tolerance_evidence": {
+            "kind": "service",
+            "service": "Appraisal",
+            "required": True,
+            "may_shop": False,
+            "payee": "third_party",
+            "bona_fide": True,
+            "best_information": True,
+            "estimate_basis": "fictional quote",
+        },
+    }.items():
+        put(rt, "fee", "F-CREDIT", name, value)
+    rt.store.set("fee", "F-CREDIT", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    pricing.derive_fee_flags(rt, "F-CREDIT", by=USER)
+    source = rt.store.get("pricing_terms", "PT1", "calculation_evidence").value
+    source["fee_allocations"] = [
+        {"fee_id": "F-CREDIT", "borrower_amount": "200.99", "financed": False, "prepaid": True}
+    ]
+    source["specific_credits"] = [{"id": "fictional-credit", "target_fee_id": "F-CREDIT", "amount": "100.49"}]
+    pricing.price(rt, CR, {"calculation_evidence": source}, by=USER)
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-07' AND subject_id = ?",
+        (rt.clock.now().isoformat(), CR),
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at) "
+        "VALUES ('AR-07', '1', 'credit_request', ?, 'applies', ?, ?)",
+        (CR, json.dumps({"appraisal_copies_required": True}), rt.clock.now().isoformat()),
+    )
+    original = next(
+        e for e in events_of(rt, APP, "loan_estimate_supplemental_evidence_recorded") if "purchase" in e.payload
+    )
+    purchase = dict(original.payload["purchase"])
+    purchase.update({"specific_lender_credits": "100.49", "general_lender_credits": "50.49"})
+    record_loan_estimate_evidence(
+        Call(
+            rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={"evidence_document_id": "DOC-LE", "purchase": purchase},
+        )
+    )
+    rt.clock.set(at(2027, 3, 1))
+    identifier = disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
+    row = rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    snapshot = json.loads(row["data_snapshot"])
+    assert snapshot["specific_lender_credits"] == "100.49"
+    assert snapshot["general_lender_credits"] == "50.49"
+    assert "Lender Credits: -151" in row["content"]
+    assert "Specific lender credits:" not in row["content"]
+    assert snapshot["cash_to_close"]["cash_to_close"] == "750.01"
+    assert "Cash to Close: 750" in row["content"]
+    assert snapshot["comparisons"]["in_five_years"] == "1401"
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence
+
+    rt.clock.set(at(2027, 3, 2))
+    record_tolerance_evidence(
+        rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "DOC-LE",
+            "charges": [{"fee_id": "F-CREDIT", "amount": "200.99", "obtained": True}],
+            "estimated_specific_credits": "100.49",
+            "estimated_general_credits": "50.49",
+            "actual_specific_credits": "100.49",
+            "actual_general_credits": "50.49",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(rt, APP, CR).refund == Decimal("0")
+    purchase["general_lender_credits"] = "40.49"
+    record_loan_estimate_evidence(
+        Call(
+            rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={"evidence_document_id": "DOC-LE", "purchase": purchase},
+        )
+    )
+    disclosures.send_loan_estimate(
+        rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 2), revision_reason="Updated credit offer"
+    )
+    assert preview(rt, APP, CR) is None
+    purchase["specific_lender_credits"] = "100.48"
+    record_loan_estimate_evidence(
+        Call(
+            rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={"evidence_document_id": "DOC-LE", "purchase": purchase},
+        )
+    )
+    from los.notices import content
+
+    with pytest.raises(FactError, match="Lender Credits.*allocations"):
+        content.n08_le_data(rt, APP, CR)

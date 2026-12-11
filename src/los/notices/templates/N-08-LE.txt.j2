@@ -1,4 +1,4 @@
-{# version: 5 #}
+{# version: 6 #}
 This document has the content of the Loan Estimate, not the page layout of the official form.
 
 LOAN ESTIMATE
@@ -83,7 +83,7 @@ Initial Escrow Payment at Closing:
 Other:
 Total Other Costs: {{ other_costs_display }}
 Loan Costs plus Other Costs: {{ loan_costs_display + other_costs_display }}
-Lender Credits:
+Lender Credits:{% if lender_credits_display is defined %} {{ lender_credits_display }}{% endif %}
 Total Closing Costs: {{ closing_costs_display }}
 
 CALCULATING CASH TO CLOSE
