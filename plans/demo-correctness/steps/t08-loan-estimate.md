@@ -52,4 +52,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Keep the request and fee identities and unrounded baseline amounts that T04 reads from each stored disclosure. On actual sent disclosures, capture `specific_lender_credits` and `general_lender_credits` when established, and retain the actual lock and offer facts separately. A construction-delay baseline can use `construction_reservation` and `construction_expected_settlement_on` only if the original notice really states them and the transaction has the documented construction facts. Do not fill missing fields in historical notices. See [the T04 review cases](../../../docs/spec/issues/t04-tolerance-review-boundaries.md).

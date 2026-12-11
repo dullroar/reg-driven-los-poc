@@ -52,3 +52,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 ## Resume notes
 
 - Use the Closing Disclosure row of the [primary source check](../records/t-source-audit.md). The APR redisclosure test is actual inaccuracy under § 1026.22, including the mortgage rules. A fee change alone can cause it.
+- Preserve T04's request-scoped provisional and locked tolerance results. In actual initial or corrected disclosures, preserve the unrounded itemized charge amounts and record `specific_lender_credits` and `general_lender_credits` when established. T04 reads these to validate revisions. The notice must distinguish the excess, remaining refund and evidence of a refund already given. See [the T04 review cases](../../../docs/spec/issues/t04-tolerance-review-boundaries.md).

@@ -49,6 +49,11 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `192ad14` and merged it at `c2f1d37`. The gate passed 72 focused tests, trace 077 and 078, 4,642 tests and 23 subtests in the full suite, all 56 HTTP system cases (2,607 API calls), and the static checks. A separate prepare-only demo run passed.
+- The first full run found that the new operations were not listed in the independent role matrix. The step-specific matrix file records two writes for Loan Officer and Compliance Specialist and one read for those roles and Examiner. The role-matrix assertions and all older entries are unchanged.
+- An actual closing records the per-request excess and opens DL-07a only from actual consummation. The vertical test gives a $150.00 refund duty with a due date 60 calendar days later. The official $185.00 and 5% plus 6% cases also pass. A preview can use documented provisional charges. It does not open a deadline.
+- Keep the exact gross excess and the remaining refund separate. Missing disclosure or settlement facts, a later settlement adjustment, or a fractional-cent refund cannot establish a final calculated cure. A known prior payment does not prove corrected-disclosure delivery. See [the remaining review cases](../../../docs/spec/issues/t04-tolerance-review-boundaries.md).
+
 ## Resume notes
 
 - The excess can be shown before consummation. It must not create EV-16. EV-16 records actual consummation. At that event, use the computed excess to open DL-07a. Meeting DL-07a needs both the refund and delivery or mailing of the corrected disclosure. See the baseline and cure row of the [primary source check](../records/t-source-audit.md).
