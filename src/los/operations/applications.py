@@ -446,7 +446,7 @@ def recorded_items(call: Call) -> dict:
     "GET",
     "/applications/{application_id}/party-contacts",
     summary="Read party contact data",
-    roles=("customer_service_rep",),
+    roles=("customer_service_rep", "examiner"),
 )
 def party_contacts(call: Call) -> dict:
     """Return the contact points and addresses of parties on the application."""

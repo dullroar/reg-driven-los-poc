@@ -184,7 +184,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `applications.list` | GET | `/api/v1/applications` | any user |  | List the applications with status and next deadline |
 | `applications.mark_complete` | POST | `/api/v1/applications/{application_id}/complete` | loan_officer |  | Mark an application complete and start underwriting |
 | `applications.mark_incomplete` | POST | `/api/v1/applications/{application_id}/incomplete` | loan_officer, customer_service_rep | `missing_items`: List | Mark an application incomplete and list the missing items |
-| `applications.party_contacts` | GET | `/api/v1/applications/{application_id}/party-contacts` | customer_service_rep |  | Read party contact data |
+| `applications.party_contacts` | GET | `/api/v1/applications/{application_id}/party-contacts` | customer_service_rep, examiner |  | Read party contact data |
 | `applications.price` | POST | `/api/v1/credit-requests/{credit_request_id}/pricing` | loan_officer | `terms`: Object, `change_reason`: Text? | Store the pricing terms of a credit request |
 | `applications.recorded_items` | GET | `/api/v1/applications/{application_id}/recorded-items` | any user |  | List recorded items of an application |
 | `applications.withdraw` | POST | `/api/v1/applications/{application_id}/withdraw` | loan_officer, customer_service_rep |  | Record that the applicant withdrew |

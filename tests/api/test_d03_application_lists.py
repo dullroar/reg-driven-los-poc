@@ -11,7 +11,7 @@ def test_documents_list_operation(api):
 
 
 @pytest.mark.operation("applications.party_contacts")
-def test_contact_operation_is_limited_to_csr(api):
+def test_contact_operation_preserves_examiner_staff_reads(api):
     path = "/applications/s01-app-1/party-contacts"
     response = api.get(path, user="u-csr")
     assert response.status_code == 200
@@ -20,4 +20,7 @@ def test_contact_operation_is_limited_to_csr(api):
         for party in response.json()["parties"]
         for address in party["addresses"]
     )
+    examiner = api.get(path, user="u-exam")
+    assert examiner.status_code == 200
+    assert examiner.json() == response.json()
     assert api.get(path, user="u-officer").status_code == 403

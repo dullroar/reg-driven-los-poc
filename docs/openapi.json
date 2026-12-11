@@ -9431,7 +9431,7 @@
     },
     "/api/v1/applications/{application_id}/party-contacts": {
       "get": {
-        "description": "Read party contact data.\n\nRoles: Customer Service Representative.\n\nReturn the contact points and addresses of parties on the application.",
+        "description": "Read party contact data.\n\nRoles: Customer Service Representative, Examiner.\n\nReturn the contact points and addresses of parties on the application.",
         "operationId": "applications.party_contacts",
         "parameters": [
           {
@@ -9500,7 +9500,8 @@
         ],
         "x-los-public": false,
         "x-los-roles": [
-          "customer_service_rep"
+          "customer_service_rep",
+          "examiner"
         ]
       }
     },
