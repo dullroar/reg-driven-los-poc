@@ -1,0 +1,110 @@
+"""Evidence-based loan calculation primitives. Amounts remain unrounded."""
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from los.spec import implements
+
+
+@dataclass(frozen=True)
+class FeeEvidence:
+    """Facts used to classify one fee, including any creditor-retained portion."""
+
+    amount: Decimal
+    borrower_paid: bool | None = None
+    cash_comparable: bool | None = None
+    required_for_credit: bool | None = None
+    real_estate_service: bool | None = None
+    bona_fide: bool | None = None
+    reasonable: bool | None = None
+    creditor_retained: Decimal | None = None
+    retained_exclusion_supported: bool | None = None
+
+
+@dataclass(frozen=True)
+class FeeDecision:
+    included_amount: Decimal | None
+    reason: str
+    evidence: FeeEvidence
+
+
+@implements("050")
+def classify_finance_charge(evidence: FeeEvidence) -> FeeDecision:
+    """Return an amount only when the supplied facts support the decision."""
+    zero = Decimal(0)
+    if evidence.amount < zero or (
+        evidence.creditor_retained is not None and not zero <= evidence.creditor_retained <= evidence.amount
+    ):
+        raise ValueError("Invalid fee or retained amount.")
+    if evidence.borrower_paid is None:
+        return FeeDecision(None, "Borrower payment evidence is missing.", evidence)
+    if not evidence.borrower_paid:
+        return FeeDecision(zero, "The borrower does not pay this fee.", evidence)
+    if evidence.cash_comparable is None:
+        return FeeDecision(None, "Comparable cash transaction evidence is missing.", evidence)
+    if evidence.cash_comparable:
+        return FeeDecision(zero, "The fee is also imposed in a comparable cash transaction.", evidence)
+    if evidence.required_for_credit is None:
+        return FeeDecision(None, "Evidence that the charge is required for credit is missing.", evidence)
+    if not evidence.required_for_credit:
+        return FeeDecision(None, "Optional charge requires separate exclusion evidence.", evidence)
+    if evidence.real_estate_service is None:
+        return FeeDecision(None, "Real estate service evidence is missing.", evidence)
+    if not evidence.real_estate_service:
+        return FeeDecision(evidence.amount, "The charge is imposed as a condition of credit.", evidence)
+    if evidence.bona_fide is None or evidence.reasonable is None:
+        return FeeDecision(None, "Bona fide and reasonable fee evidence is missing.", evidence)
+    if not evidence.bona_fide or not evidence.reasonable:
+        return FeeDecision(evidence.amount, "The real estate exclusion is not established.", evidence)
+    if evidence.creditor_retained is None:
+        return FeeDecision(None, "Creditor retention evidence is missing.", evidence)
+    if evidence.creditor_retained and evidence.retained_exclusion_supported is None:
+        return FeeDecision(None, "Evidence for the retained portion is missing.", evidence)
+    included = zero if evidence.retained_exclusion_supported else evidence.creditor_retained
+    return FeeDecision(
+        included,
+        "The qualifying real estate charge is excluded; the retained portion is assessed separately.",
+        evidence,
+    )
+
+
+@dataclass(frozen=True)
+class LoanCalculations:
+    amount_financed: Decimal
+    finance_charge: Decimal
+    total_of_payments: Decimal
+    total_interest_percentage: Decimal
+    inputs: dict[str, Decimal]
+
+
+@implements("050")
+def loan_calculations(
+    *,
+    principal: Decimal,
+    financed_non_finance: Decimal,
+    prepaid_finance: Decimal,
+    scheduled_principal: Decimal,
+    scheduled_interest: Decimal,
+    mortgage_insurance: Decimal,
+    borrower_loan_costs: Decimal,
+    specific_credits: Decimal,
+    prepaid_interest: Decimal,
+) -> LoanCalculations:
+    """Calculate exact values.
+
+    Prepaid finance includes prepaid interest. Loan costs exclude financed costs already in principal.
+    """
+    values = locals().copy()
+    if principal <= 0 or any(
+        value < 0 for name, value in values.items() if name not in {"prepaid_interest", "prepaid_finance"}
+    ):
+        raise ValueError("Amounts must be nonnegative and principal must be positive.")
+    if specific_credits > scheduled_principal + scheduled_interest + mortgage_insurance + borrower_loan_costs:
+        raise ValueError("Specific credits exceed eligible borrower payments.")
+    return LoanCalculations(
+        principal + financed_non_finance - prepaid_finance,
+        scheduled_interest + prepaid_finance,
+        scheduled_principal + scheduled_interest + mortgage_insurance + borrower_loan_costs - specific_credits,
+        (scheduled_interest + prepaid_interest) * 100 / principal,
+        values,
+    )
