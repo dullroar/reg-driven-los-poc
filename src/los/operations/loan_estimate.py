@@ -24,6 +24,7 @@ register_event_type(EVIDENCE, "Supplemental Loan Estimate evidence recorded")
         "contract": "Object?",
         "contact": "Object?",
         "purchase": "Object?",
+        "refinance": "Object?",
         "escrow_analysis": "Object?",
         "escrow_required": "Bool?",
     },
@@ -73,6 +74,13 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         from los.notices.loan_estimate import purchase_facts
 
         purchase_facts(purchase)
+    refinance = body.get("refinance")
+    if refinance is not None:
+        from los.notices.loan_estimate import refinance_facts
+
+        refinance_facts(refinance)
+    if purchase is not None and refinance is not None:
+        raise FactError("Select one cash-to-close table.")
     escrow = body.get("escrow_analysis")
     escrow_required = body.get("escrow_required")
     if escrow_required is True and escrow is None:
@@ -99,6 +107,7 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         and contract is None
         and contact is None
         and purchase is None
+        and refinance is None
         and escrow_required is None
     ):
         raise FactError("Enter supplemental Loan Estimate evidence.")
@@ -113,6 +122,7 @@ def record_loan_estimate_evidence(call: Call) -> dict:
             **({"contract": contract} if contract is not None else {}),
             **({"contact": contact} if contact is not None else {}),
             **({"purchase": purchase} if purchase is not None else {}),
+            **({"refinance": refinance} if refinance is not None else {}),
             **({"escrow_analysis": escrow} if escrow is not None else {}),
             **({"escrow_required": escrow_required} if escrow_required is not None else {}),
             **({"rate_locked": locked} if locked is not None else {}),

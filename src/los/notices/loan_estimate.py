@@ -41,9 +41,13 @@ def general_information(rt, application_id: str, request_id: str) -> dict:
         address = _optional(rt, "collateral", identifier, "address")
         if not isinstance(address, dict) or not str(address.get("postal_code") or "").strip():
             raise FactError(f"Property: the address or location of {identifier} needs a postal code.")
-        if not str(address.get("line") or address.get("location") or "").strip():
+        street = address.get("line1") or address.get("line")
+        if not str(street or address.get("location") or "").strip():
             raise FactError(f"Property: the address or location of {identifier} is required.")
-        properties.append({"collateral_id": identifier, **address})
+        state = address.get("state") or _optional(rt, "collateral", identifier, "state")
+        if street and (not str(address.get("city") or "").strip() or not str(state or "").strip()):
+            raise FactError(f"Property: the street address of {identifier} needs city and state.")
+        properties.append({"collateral_id": identifier, **address, **({"state": state} if state else {})})
     return {
         "creditor_name": _param(rt, "institution_name"),
         "creditor_address": _param(rt, "institution_address"),
@@ -277,7 +281,11 @@ def transaction_information(rt, request_id: str, evidence: dict) -> dict:
         term = f"{months} mo."
     else:
         term = f"{years} yr. {remainder} mo."
-    return {"purpose": purpose, value_field: value, "loan_type": loan_type, "product": product, "loan_term": term}
+    result = {"purpose": purpose, value_field: value, "loan_type": loan_type, "product": product, "loan_term": term}
+    if rate_type == "adjustable":
+        result["introductory_period_months"] = first
+        result["adjustment_frequency_months"] = frequency
+    return result
 
 
 @implements("N-08")
@@ -351,11 +359,21 @@ def supplemental_inputs(rt, application_id: str, request_id: str, *, as_of=None)
     contact = latest("contact", "Contact Information: documented contact evidence is required.")
     lock = latest("rate_locked", "Rate Lock: documented lock status is required.")
     account = latest("escrow_required", "Projected Payments: documented escrow account status is required.")
-    purchase = latest("purchase", "Cash to Close: documented purchase facts are required.")
+    transaction_values = transaction_information(rt, request_id, transaction.payload["transaction"])
+    if transaction_values["purpose"] == "Purchase":
+        settlement_kind = "purchase"
+        settlement = latest("purchase", "Cash to Close: documented purchase facts are required.")
+        settlement_values = purchase_facts(settlement.payload["purchase"])
+    elif transaction_values["purpose"] == "Refinance":
+        settlement_kind = "refinance"
+        settlement = latest("refinance", "Payoffs and Payments: documented refinance facts are required.")
+        settlement_values = refinance_facts(settlement.payload["refinance"])
+    else:
+        raise FactError("Cash to Close: this transaction purpose needs review.")
     result = {
-        "transaction": transaction_information(rt, request_id, transaction.payload["transaction"]),
+        "transaction": transaction_values,
         "contract": contract_information(contract.payload["contract"]),
-        "purchase": purchase_facts(purchase.payload["purchase"]),
+        settlement_kind: settlement_values,
         "contact": contact_information(rt, request_id, contact.payload["contact"], as_of=when.date()),
         "lock_evidence": lock.payload,
         "escrow_required": account.payload["escrow_required"],
@@ -365,7 +383,7 @@ def supplemental_inputs(rt, application_id: str, request_id: str, *, as_of=None)
             contact.event_id,
             lock.event_id,
             account.event_id,
-            purchase.event_id,
+            settlement.event_id,
         ],
     }
     if result["escrow_required"] is True:
@@ -392,7 +410,7 @@ def contract_information(facts: dict) -> dict:
         "seasonal",
         "assumable",
     )
-    allowed = {*boolean_fields, "late_days", "late_charge", "late_charge_unit", "servicing"}
+    allowed = {*boolean_fields, "late_days", "late_charge", "late_charge_unit", "servicing", "increase_details"}
     if not isinstance(facts, dict) or set(facts) - allowed:
         raise FactError("Loan Terms: unrecognized contract evidence.")
     for field in boolean_fields:
@@ -402,15 +420,31 @@ def contract_information(facts: dict) -> dict:
         facts[field]
         for field in (
             "principal_may_increase",
-            "rate_may_increase",
-            "payment_may_increase",
             "prepayment_penalty",
             "balloon_payment",
             "payment_changes_other_than_rate",
             "seasonal",
         )
     ):
-        raise FactError("Loan Terms: increasing terms, penalties and nonstandard payments need details.")
+        raise FactError("Loan Terms: nonstandard features need review.")
+    if facts["rate_may_increase"] != facts["payment_may_increase"]:
+        raise FactError("Loan Terms: the relationship between rate and payment increases needs review.")
+    if facts["rate_may_increase"]:
+        details = facts.get("increase_details")
+        fields = {
+            "first_rate_change_month",
+            "first_payment_change_month",
+            "maximum_rate_first_month",
+            "maximum_payment_first_month",
+        }
+        if (
+            not isinstance(details, dict)
+            or set(details) != fields
+            or any(type(details[field]) is not int or details[field] < 1 for field in fields)
+        ):
+            raise FactError("Loan Terms: establish rate and payment increase timing.")
+    elif "increase_details" in facts:
+        raise FactError("Loan Terms: increase details conflict with a fixed payment and rate.")
     if type(facts.get("late_days")) is not int or facts["late_days"] <= 0:
         raise FactError("Late Payment: establish the number of days.")
     try:
@@ -579,8 +613,8 @@ def purchase_facts(facts: dict) -> dict:
 
 
 @implements("N-08")
-def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=None) -> dict:
-    """Assemble the supported no-fee, no-escrow fixed purchase content.
+def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=None) -> dict:
+    """Assemble supported no-fee, no-escrow purchase and refinance content.
 
     Other terms and costs stop for review. This is not the official form layout.
     """
@@ -588,6 +622,7 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
 
     from los.calc.apr import apr
     from los.calc.loan_estimate import (
+        alternative_cash_to_close,
         cost_subtotal,
         five_year_comparison,
         percent,
@@ -619,19 +654,23 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
                         f"Loan Estimate: {entity}.{fact.attribute} evidence was recorded after the send time."
                     )
     supp, terms = data["supplemental"], data["terms"]
-    transaction, purchase, contract = supp["transaction"], supp["purchase"], supp["contract"]
-    if transaction["purpose"] != "Purchase" or transaction["product"] != "Fixed Rate":
-        raise FactError("Product: this disclosure builder supports a plain fixed purchase only.")
+    transaction, contract = supp["transaction"], supp["contract"]
+    is_arm = transaction["purpose"] == "Refinance" and transaction["product"].endswith("Adjustable Rate")
+    if not is_arm and (transaction["purpose"] != "Purchase" or transaction["product"] != "Fixed Rate"):
+        raise FactError("Product: this disclosure builder supports plain fixed purchase or adjustable refinance only.")
+    purchase = supp["refinance"] if is_arm else supp["purchase"]
     if supp["escrow_required"] is not False:
         raise FactError("Initial Escrow Payment: itemized escrow disclosure needs review.")
     if any(section["lines"] for section in data["costs"].values()):
         raise FactError("Closing Costs: itemized fee disclosure needs review.")
     if purchase["specific_lender_credits"] != 0 or purchase["general_lender_credits"] != 0:
         raise FactError("Lender Credits: nonzero credit disclosure needs review.")
+    if not is_arm and purchase["third_party_payments"] < transaction["sale_price"]:
+        raise FactError("Cash to Close: payments to third parties must include the sale price.")
     payments = terms["scheduled_payments"]
     if any(item["mortgage_insurance"] != 0 for item in payments):
         raise FactError("Projected Payments: mortgage insurance periods need review.")
-    if any(item["principal_and_interest"] != payments[0]["principal_and_interest"] for item in payments):
+    if not is_arm and any(item["principal_and_interest"] != payments[0]["principal_and_interest"] for item in payments):
         raise FactError("Projected Payments: payment changes need review.")
     terms_id = _pricing_terms(rt, request_id)
     calculation = _fact(rt, "pricing_terms", terms_id, "loan_calculation_result")
@@ -664,21 +703,87 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
         ],
         loan_costs=Decimal(0),
     )
-    cash = purchase_cash_to_close(
-        closing_costs=Decimal(0),
-        loan_amount=terms["loan_amount"],
-        sale_price=transaction["sale_price"],
-        assumed_loans=purchase["assumed_loans"],
-        third_party_payments=purchase["third_party_payments"],
-        deposit=purchase["deposit"],
-        seller_credits=purchase["seller_credits"],
-        other_adjustments=purchase["other_adjustments"],
-    )
+    air = None
+    ranges = []
+    if is_arm:
+        periods, bounds = source.get("rate_periods"), calculation.get("projected_bounds")
+        detail = contract.get("increase_details", {})
+        if (
+            not isinstance(periods, list)
+            or len(periods) != 2
+            or not isinstance(bounds, list)
+            or len(bounds) != 2
+            or periods[1].get("start_month") != detail.get("first_rate_change_month")
+            or detail.get("first_payment_change_month") != detail.get("first_rate_change_month")
+            or detail.get("maximum_rate_first_month") != detail.get("first_rate_change_month")
+            or detail.get("maximum_payment_first_month") != detail.get("first_payment_change_month")
+        ):
+            raise FactError("Adjustable Interest Rate: rate and payment timing evidence needs review.")
+        if (
+            _fact(rt, "pricing_terms", terms_id, "adjust_frequency") != "annual"
+            or transaction["adjustment_frequency_months"] != 12
+            or transaction["introductory_period_months"] + 1 != detail["first_rate_change_month"]
+        ):
+            raise FactError("Adjustable Interest Rate: product and adjustment periods need review.")
+        margin = _fact(rt, "pricing_terms", terms_id, "margin")
+        periodic_cap = _fact(rt, "pricing_terms", terms_id, "periodic_cap")
+        lifetime_cap = _fact(rt, "pricing_terms", terms_id, "lifetime_cap")
+        floor = _fact(rt, "pricing_terms", terms_id, "floor")
+        if (
+            Decimal(str(periods[1]["margin"])) != margin
+            or Decimal(str(periods[1]["periodic_cap"])) != periodic_cap
+            or Decimal(str(source["contract_bounds"]["lifetime_cap"])) != lifetime_cap
+            or Decimal(str(source["contract_bounds"]["floor"])) != floor
+            or Decimal(str(periods[1]["annual_rate"])) != terms["interest_rate"] + lifetime_cap
+            or contract["rate_may_increase"] is not True
+            or contract["payment_may_increase"] is not True
+        ):
+            raise FactError("Adjustable Interest Rate: calculation and contract evidence do not agree.")
+        from los.notices.content import _label
+
+        air = {
+            "index": _label(rt, "pricing_terms.index_name", _fact(rt, "pricing_terms", terms_id, "index_name")),
+            "margin": percent(margin),
+            "initial_rate": percent(terms["interest_rate"]),
+            "minimum_rate": percent(floor),
+            "maximum_rate": percent(terms["interest_rate"] + lifetime_cap),
+            "first_change_month": detail["first_rate_change_month"],
+            "subsequent_change_months": 12,
+            "first_change_limit": percent(periodic_cap),
+            "subsequent_change_limit": percent(periodic_cap),
+            "maximum_payment": Decimal(str(bounds[1]["high_exact"])),
+            "maximum_payment_display": cost_subtotal([Decimal(str(bounds[1]["high_exact"]))]),
+            "maximum_payment_first_month": detail["maximum_payment_first_month"],
+        }
+        ranges = [
+            {
+                "start_month": item["start_month"],
+                "low_exact": Decimal(str(item["low_exact"])),
+                "high_exact": Decimal(str(item["high_exact"])),
+                "low_display": Decimal(str(item["low"])),
+                "high_display": Decimal(str(item["high"])),
+            }
+            for item in bounds[1:]
+        ]
+        cash = alternative_cash_to_close(terms["loan_amount"], Decimal(0), purchase["total_payoffs"])
+    else:
+        cash = purchase_cash_to_close(
+            closing_costs=Decimal(0),
+            loan_amount=terms["loan_amount"],
+            sale_price=transaction["sale_price"],
+            assumed_loans=purchase["assumed_loans"],
+            third_party_payments=purchase["third_party_payments"],
+            deposit=purchase["deposit"],
+            seller_credits=purchase["seller_credits"],
+            other_adjustments=purchase["other_adjustments"],
+        )
     rounded_cash = {
         key: (-cost_subtotal([-value]) if value < 0 else cost_subtotal([value]))
         for key, value in cash.items()
-        if key != "cash_to_close"
+        if key not in {"cash_to_close", "closing_costs_financed"}
     }
+    if not is_arm:
+        rounded_cash["closing_costs_financed"] = -cost_subtotal([-cash["closing_costs_financed"]])
     rounded_cash["cash_to_close"] = sum(rounded_cash.values(), Decimal(0))
     monthly_taxes = purchase["property_tax_monthly"] + purchase["insurance_monthly"] + purchase["assessments_monthly"]
     return {
@@ -693,7 +798,7 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
             **contract,
         },
         "projected_payment": {
-            "years": f"1-{(len(payments) + 11) // 12}",
+            "years": f"1-{((air['first_change_month'] - 1 if air else len(payments)) + 11) // 12}",
             "principal_and_interest": terms["principal_and_interest"],
             "mortgage_insurance": Decimal(0),
             "escrow": Decimal(0),
@@ -706,10 +811,13 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
             "insurance_monthly": purchase["insurance_monthly"],
             "assessments_monthly": purchase["assessments_monthly"],
             "included_in_escrow": False,
+            "adjustable_ranges": ranges,
         },
         "costs": data["costs"],
         "cash_to_close": cash,
         "cash_to_close_display": rounded_cash,
+        "alternative_cash_table": is_arm,
+        **({"adjustable_interest_rate": air} if air is not None else {}),
         "comparisons": {
             "in_five_years": five["total_disclosed"],
             "principal_paid": five["principal_disclosed"],
@@ -723,6 +831,15 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
             "The lender will promptly provide a copy of any appraisal even if the loan does not close.",
             "You may pay for an additional appraisal for your own use.",
         ],
+        **(
+            {
+                "foreclosure_statement": "Refinancing may cause you to lose protections under state law. "
+                "If foreclosure proceeds do not cover what you owe, you may have to pay the remaining balance. "
+                "Consult an attorney for more information."
+            }
+            if is_arm
+            else {}
+        ),
         "signature_line": purchase["signature_line"],
         "homeowners_insurance_statement": purchase["homeowners_insurance_statement"],
         "website": "www.consumerfinance.gov/mortgage-estimate",
@@ -733,8 +850,60 @@ def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=N
         "evidence_event_ids": supp["evidence_event_ids"],
         "not_applicable": {
             "adjustable_payment_table": "No non-rate payment change or seasonal payment.",
-            "adjustable_rate_table": "The interest rate cannot increase.",
-            "refinance_foreclosure_statement": "This is a purchase.",
+            **(
+                {}
+                if is_arm
+                else {
+                    "adjustable_rate_table": "The interest rate cannot increase.",
+                    "refinance_foreclosure_statement": "This is a purchase.",
+                }
+            ),
             "construction_reservation": "No construction reservation is disclosed.",
         },
     }
+
+
+@implements("N-08")
+def refinance_facts(facts: dict) -> dict:
+    """Validate raw facts for the narrow no-seller alternative table."""
+    from decimal import Decimal, InvalidOperation
+
+    amounts = (
+        "total_payoffs",
+        "specific_lender_credits",
+        "general_lender_credits",
+        "property_tax_monthly",
+        "insurance_monthly",
+        "assessments_monthly",
+    )
+    flags = (
+        "all_required_settlement_costs_identified",
+        "appraisal_applies",
+        "signature_line",
+        "homeowners_insurance_statement",
+    )
+    if not isinstance(facts, dict) or set(facts) - {*amounts, *flags, "tax_basis", "insurance_basis"}:
+        raise FactError("Payoffs and Payments: unrecognized refinance evidence.")
+    result = {}
+    for field in amounts:
+        try:
+            raw = facts[field]
+            if isinstance(raw, (float, bool)):
+                raise ValueError("exact amount required")
+            value = Decimal(str(raw))
+            if not value.is_finite() or value < 0:
+                raise ValueError("nonnegative amount required")
+        except (KeyError, ValueError, InvalidOperation) as exc:
+            raise FactError(f"Payoffs and Payments: establish {field} as an exact amount.") from exc
+        result[field] = value
+    for field in flags:
+        if type(facts.get(field)) is not bool:
+            raise FactError(f"Other Considerations: establish {field}.")
+        result[field] = facts[field]
+    if not result["all_required_settlement_costs_identified"]:
+        raise FactError("Closing Costs: complete the settlement cost inventory.")
+    for field in ("tax_basis", "insurance_basis"):
+        if not isinstance(facts.get(field), str) or not facts[field].strip():
+            raise FactError(f"Taxes, Insurance & Assessments: establish {field}.")
+        result[field] = facts[field]
+    return result

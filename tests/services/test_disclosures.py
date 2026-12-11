@@ -433,7 +433,7 @@ def test_loan_estimate_general_reads_applicants_and_all_property_addresses(app_r
         "COL1",
         "address",
         {
-            "line": "Property Road",
+            "line1": "Property Road",
             "city": "Sampletown",
             "state": "ST",
             "postal_code": "00000",
@@ -442,6 +442,9 @@ def test_loan_estimate_general_reads_applicants_and_all_property_addresses(app_r
     result = general_information(app_rt, APP, CR)
     assert [person["name"] for person in result["applicants"]] == ["Sample Party P1", "Sample Party P2"]
     assert result["properties"][0]["postal_code"] == "00000"
+    put(app_rt, "collateral", "COL1", "address", {"line1": "Property Road", "postal_code": "00000"})
+    with pytest.raises(FactError, match="Property.*city and state"):
+        general_information(app_rt, APP, CR)
     assert result["creditor_address"] == app_rt.params.get("institution_address", app_rt.clock.today())[0]
 
 
@@ -850,9 +853,8 @@ def test_loan_estimate_contact_evidence_records_a_valid_request_involvement(app_
     )
 
 
-@pytest.mark.spec("N-08")
-def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
-    from los.notices.loan_estimate import assemble_components
+@pytest.fixture
+def loan_estimate_fixed_app(app_rt):
     from los.operations.loan_estimate import record_loan_estimate_evidence
     from los.operations.registry import Call
     from los.services import pricing
@@ -868,7 +870,13 @@ def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
             "postal_code": "00000",
         }.items():
             put(app_rt, "address", address, name, value)
-    put(app_rt, "collateral", "COL1", "address", {"line": "Property Road", "postal_code": "00000"})
+    put(
+        app_rt,
+        "collateral",
+        "COL1",
+        "address",
+        {"line": "Property Road", "city": "Sampletown", "state": "ST", "postal_code": "00000"},
+    )
     put(app_rt, "credit_request", CR, "requested_amount", Decimal("1200"))
     put(app_rt, "credit_request", CR, "term_months", 24)
     put(app_rt, "pricing_terms", "PT1", "note_rate", Decimal("0"))
@@ -973,13 +981,21 @@ def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
     record_loan_estimate_evidence(
         Call(app_rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=body)
     )
+    return app_rt
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_assembler_joins_fixed_purchase_sources(loan_estimate_fixed_app):
+    from los.notices.loan_estimate import assemble_components
+
+    app_rt = loan_estimate_fixed_app
     result = assemble_components(app_rt, APP, CR)
     assert result["general"]["applicants"][0]["name"] == "Sample Party P1"
     assert result["terms"]["principal_and_interest"] == Decimal("50")
     assert result["supplemental"]["transaction"]["purpose"] == "Purchase"
-    from los.notices.loan_estimate import fixed_purchase_document
+    from los.notices.loan_estimate import loan_estimate_document
 
-    document = fixed_purchase_document(app_rt, APP, CR)
+    document = loan_estimate_document(app_rt, APP, CR)
     assert document["cash_to_close"]["cash_to_close"] == Decimal("700")
     assert document["comparisons"]["principal_paid"] == Decimal("1200")
     assert document["projected_payment"]["total_monthly"] == Decimal("50")
@@ -991,6 +1007,7 @@ def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
         "This document has the content of the Loan Estimate, not the page layout of the official form."
     )
     assert "Cash to Close: 700" in preview.text
+    assert "Property Road" in preview.text
     with pytest.raises(ControlError, match="written"):
         disclosures.send_loan_estimate(app_rt, APP, by=USER, method="oral", sent_at=at(2027, 3, 1))
     with pytest.raises(FactError, match="transaction evidence"):
@@ -1008,6 +1025,55 @@ def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
     assert "specific_lender_credits" not in snapshot
     assert "general_lender_credits" not in snapshot
     assert snapshot["cash_to_close"]["cash_to_close"] == "700.00"
+    for item in (
+        "Loan Term:",
+        "Purpose:",
+        "Product:",
+        "Loan Type:",
+        "Loan ID #:",
+        "Rate Lock:",
+        "Estimated closing costs expire:",
+        "Loan Amount:",
+        "Interest Rate:",
+        "Monthly Principal & Interest:",
+        "Prepayment Penalty:",
+        "Balloon Payment:",
+        "PROJECTED PAYMENTS",
+        "Mortgage Insurance:",
+        "Estimated Escrow:",
+        "Estimated Total Monthly Payment:",
+        "Estimated Taxes, Insurance & Assessments:",
+        "Estimated Closing Costs:",
+        "Estimated Cash to Close:",
+        "Origination Charges:",
+        "Points:",
+        "Services You Cannot Shop For:",
+        "Services You Can Shop For:",
+        "Total Loan Costs:",
+        "Recording Fees and Other Taxes:",
+        "Transfer Taxes:",
+        "Prepaid Interest:",
+        "Property Taxes:",
+        "Initial Escrow Payment at Closing:",
+        "Other:",
+        "Total Other Costs:",
+        "Lender Credits:",
+        "CALCULATING CASH TO CLOSE",
+        "CONTACT INFORMATION",
+        "In 5 Years:",
+        "Principal Paid:",
+        "Annual Percentage Rate:",
+        "Total Interest Percentage:",
+        "OTHER CONSIDERATIONS",
+        "Assumption:",
+        "Late Payment:",
+        "Servicing:",
+        "LOAN ACCEPTANCE",
+        "www.consumerfinance.gov/mortgage-estimate",
+    ):
+        assert item in row["content"], item
+    assert "adjustable_rate_table" in snapshot["not_applicable"]
+    assert "adjustable_payment_table" in snapshot["not_applicable"]
     assert len(events_of(app_rt, APP, "EV-05")) == 1
     original = tuple(row)
     with pytest.raises(FactError, match="revision reason"):
@@ -1068,3 +1134,241 @@ def test_loan_estimate_purchase_facts_require_exact_amounts_and_sources():
         purchase_facts({key: value for key, value in facts.items() if key != "deposit"})
     with pytest.raises(FactError, match="Cash to Close.*deposit"):
         purchase_facts({**facts, "deposit": 100.0})
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_arm_contract_separates_air_from_ap():
+    from los.notices.loan_estimate import contract_information
+
+    facts = {
+        "principal_may_increase": False,
+        "rate_may_increase": True,
+        "payment_may_increase": True,
+        "prepayment_penalty": False,
+        "balloon_payment": False,
+        "payment_changes_other_than_rate": False,
+        "seasonal": False,
+        "assumable": False,
+        "late_days": 15,
+        "late_charge": "5",
+        "late_charge_unit": "percent",
+        "servicing": "retain",
+        "increase_details": {
+            "first_rate_change_month": 13,
+            "first_payment_change_month": 13,
+            "maximum_rate_first_month": 13,
+            "maximum_payment_first_month": 13,
+        },
+    }
+    result = contract_information(facts)
+    assert result["adjustable_payment_table"] is False
+    assert result["adjustable_rate_table"] is True
+    with pytest.raises(FactError, match="Loan Terms.*increase"):
+        contract_information({key: value for key, value in facts.items() if key != "increase_details"})
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_refinance_evidence_requires_exact_payoffs():
+    from los.notices.loan_estimate import refinance_facts
+
+    facts = {
+        "total_payoffs": "1000",
+        "specific_lender_credits": "0",
+        "general_lender_credits": "0",
+        "property_tax_monthly": "100.25",
+        "insurance_monthly": "50",
+        "assessments_monthly": "0",
+        "tax_basis": "Post-closing assessed value",
+        "insurance_basis": "Replacement cost",
+        "all_required_settlement_costs_identified": True,
+        "appraisal_applies": True,
+        "signature_line": False,
+        "homeowners_insurance_statement": False,
+    }
+    assert refinance_facts(facts)["total_payoffs"] == Decimal("1000")
+    with pytest.raises(FactError, match="Payoffs.*total_payoffs"):
+        refinance_facts({key: value for key, value in facts.items() if key != "total_payoffs"})
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_arm_refinance_saves_air_and_alternative_cash(loan_estimate_fixed_app):
+    from los.calc.apr import apr
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+    from los.services import pricing
+
+    rt = loan_estimate_fixed_app
+    second_year = [
+        ("47.31", "6.00"),
+        ("47.78", "5.53"),
+        ("48.26", "5.05"),
+        ("48.74", "4.57"),
+        ("49.23", "4.08"),
+        ("49.72", "3.59"),
+        ("50.22", "3.09"),
+        ("50.72", "2.59"),
+        ("51.23", "2.08"),
+        ("51.74", "1.57"),
+        ("52.26", "1.05"),
+        ("52.79", "0.53"),
+    ]
+    schedule = [{"principal": p, "interest": i, "mortgage_insurance": "0"} for p, i in [("50", "0")] * 12 + second_year]
+    calculation = {
+        "source": "fictional ARM schedule",
+        "regular_monthly_timing": True,
+        "prepaid_interest": "0",
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": schedule,
+        "rate_periods": [
+            {"start_month": 1, "annual_rate": "0"},
+            {
+                "start_month": 13,
+                "annual_rate": "12",
+                "index": "9",
+                "margin": "3",
+                "periodic_cap": "12",
+                "index_source": "fictional index",
+                "index_verified": True,
+            },
+        ],
+        "contract_bounds": {
+            "source": "fictional note",
+            "floor": "0",
+            "lifetime_cap": "12",
+            "periodic_cap": "12",
+            "low_rates": ["0", "0"],
+            "high_rates": ["0", "12"],
+        },
+    }
+    pricing.price(
+        rt,
+        CR,
+        {
+            "rate_type": "adjustable",
+            "index_name": "sofr",
+            "margin": "3",
+            "periodic_cap": "12",
+            "lifetime_cap": "12",
+            "floor": "0",
+            "adjust_frequency": "annual",
+            "calculation_evidence": calculation,
+        },
+        by=USER,
+    )
+    amount_list = [Decimal(row["principal"]) + Decimal(row["interest"]) for row in schedule]
+    put(rt, "pricing_terms", "PT1", "apr", apr(Decimal("1200"), amount_list))
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-07' AND subject_id = ?",
+        (rt.clock.now().isoformat(), CR),
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at) "
+        "VALUES ('AR-07', '1', 'credit_request', ?, 'applies', ?, ?)",
+        (CR, json.dumps({"appraisal_copies_required": True}), rt.clock.now().isoformat()),
+    )
+    body = {
+        "evidence_document_id": "DOC-LE",
+        "transaction": {
+            "purchases_property": False,
+            "has_seller": False,
+            "refinances_same_property": True,
+            "new_construction": False,
+            "property_value": "2000",
+            "loan_type": "Conventional",
+            "product_features": [],
+            "future_rates_known": False,
+            "first_rate_change_month": 12,
+            "adjustment_frequency_months": 12,
+        },
+        "contract": {
+            "principal_may_increase": False,
+            "rate_may_increase": True,
+            "payment_may_increase": True,
+            "prepayment_penalty": False,
+            "balloon_payment": False,
+            "payment_changes_other_than_rate": False,
+            "seasonal": False,
+            "assumable": False,
+            "late_days": 15,
+            "late_charge": "5",
+            "late_charge_unit": "percent",
+            "servicing": "retain",
+            "increase_details": {
+                "first_rate_change_month": 13,
+                "first_payment_change_month": 13,
+                "maximum_rate_first_month": 13,
+                "maximum_payment_first_month": 13,
+            },
+        },
+        "refinance": {
+            "total_payoffs": "1000",
+            "specific_lender_credits": "0",
+            "general_lender_credits": "0",
+            "property_tax_monthly": "100.25",
+            "insurance_monthly": "50",
+            "assessments_monthly": "0",
+            "tax_basis": "Post-closing assessed value",
+            "insurance_basis": "Replacement cost",
+            "all_required_settlement_costs_identified": True,
+            "appraisal_applies": True,
+            "signature_line": False,
+            "homeowners_insurance_statement": False,
+        },
+    }
+    record_loan_estimate_evidence(
+        Call(rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=body)
+    )
+    identifier = disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
+    row = rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    snapshot = json.loads(row["data_snapshot"])
+    assert snapshot["general"]["purpose"] == "Refinance"
+    assert snapshot["cash_to_close"]["cash_to_close"] == "200.00"
+    assert "to the borrower" in row["content"]
+    assert "ADJUSTABLE INTEREST RATE" in row["content"]
+    assert "ranges from 50 to 53" in row["content"]
+    for item in (
+        "Prop. Value:",
+        "Index + Margin:",
+        "Initial Interest Rate:",
+        "Minimum/Maximum Interest Rate:",
+        "First Change:",
+        "Subsequent Changes:",
+        "First Change Limit:",
+        "Subsequent Change Limit:",
+        "Total Payoffs and Payments:",
+        "to the borrower",
+    ):
+        assert item in row["content"], item
+    assert "adjustable_payment_table" in snapshot["not_applicable"]
+    assert "adjustable_rate_table" not in snapshot["not_applicable"]
+    assert snapshot["projected_payment"]["adjustable_ranges"][0]["low_exact"] != "50"
+    assert "ADJUSTABLE PAYMENT" not in row["content"]
+    assert "LIABILITY AFTER FORECLOSURE" in row["content"]
+    assert len(events_of(rt, APP, "EV-05")) == 1
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_revision_does_not_assign_unscoped_intent_to_one_of_multiple_requests(loan_estimate_fixed_app):
+    from los.workflow.events import record_event, register_event_type
+
+    rt = loan_estimate_fixed_app
+    disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, credit_request_id=CR, sent_at=at(2027, 3, 1))
+    key(rt, "credit_request", "CR2", application_id=APP)
+    register_event_type("EV-06", "Intent to proceed")
+    record_event(rt, APP, "EV-06", by=USER, occurred_at=at(2027, 3, 2), payload={"method": "in_person", "who": "P1"})
+    identifier = disclosures.send_loan_estimate(
+        rt,
+        APP,
+        by=USER,
+        method=METHOD,
+        credit_request_id=CR,
+        sent_at=at(2027, 3, 5),
+        revision_reason="Updated information",
+    )[0]
+    row = rt.conn.execute(
+        "SELECT data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    assert "cost_offer_expires_at" in json.loads(row["data_snapshot"])["general"]["rate_lock"]

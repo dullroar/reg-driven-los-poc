@@ -2789,6 +2789,7 @@
                 "purchase": {},
                 "rate_lock_expires_at": "2027-03-01T09:30:00-06:00",
                 "rate_locked": true,
+                "refinance": {},
                 "transaction": {}
               },
               "schema": {
@@ -2831,6 +2832,10 @@
                   "rate_locked": {
                     "description": "`true` or `false`.",
                     "type": "boolean"
+                  },
+                  "refinance": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
                   },
                   "transaction": {
                     "description": "A JSON object. The description of the operation says its parts.",

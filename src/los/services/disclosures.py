@@ -159,6 +159,9 @@ def send_loan_estimate(
                 raise ValueError("time zone is missing")
         except (KeyError, TypeError, ValueError) as exc:
             raise FactError("The original Loan Estimate offer expiry needs review before revision.") from exc
+        request_count = rt.conn.execute(
+            "SELECT COUNT(*) FROM credit_request WHERE application_id = ?", (application_id,)
+        ).fetchone()[0]
         intents = [
             event
             for event in events_of(rt, application_id, "EV-06")
@@ -167,6 +170,10 @@ def send_loan_estimate(
             and event.recorded_at <= when
             and event.payload.get("method")
             and event.payload.get("who")
+            and (
+                event.payload.get("credit_request_id") == data["credit_request_id"]
+                or (event.payload.get("credit_request_id") is None and request_count == 1)
+            )
         ]
         if intents:
             data["general"]["rate_lock"].pop("cost_offer_expires_at", None)

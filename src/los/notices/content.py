@@ -428,10 +428,10 @@ def n08_le_data(
     rt: Runtime, application_id: str, credit_request_id: str | None = None, *, as_of: datetime | None = None
 ) -> dict[str, Any]:
     """Build a supported structured Loan Estimate or name the missing evidence."""
-    from los.notices.loan_estimate import fixed_purchase_document
+    from los.notices.loan_estimate import loan_estimate_document
 
     request_id = _credit_request(rt, application_id, credit_request_id)
-    return fixed_purchase_document(rt, application_id, request_id, as_of=as_of)
+    return loan_estimate_document(rt, application_id, request_id, as_of=as_of)
 
 
 @implements("N-08")
