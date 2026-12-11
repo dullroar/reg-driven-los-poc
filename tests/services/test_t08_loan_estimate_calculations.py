@@ -187,3 +187,24 @@ def test_loan_estimate_escrow_uses_t07_sourced_analysis():
     assert result["monthly"] == D("300")
     assert result["initial_deposit"] >= D("0")
     assert "aggregate_adjustment" not in result
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_offer_expiry_distinguishes_initial_and_timely_revision():
+    from datetime import datetime
+
+    from los.errors import FactError
+    from los.notices.loan_estimate import rate_lock_information
+
+    lock = {"rate_locked": False, "cost_offer_expires_at": "2027-03-15T17:00:00-05:00"}
+    sent = datetime.fromisoformat("2027-03-01T10:00:00-06:00")
+    intent = datetime.fromisoformat("2027-03-05T10:00:00-06:00")
+    assert "cost_offer_expires_at" in rate_lock_information(lock)
+    revised = datetime.fromisoformat("2027-03-06T10:00:00-06:00")
+    assert "cost_offer_expires_at" not in rate_lock_information(
+        lock, prior_sent_at=sent, intent_at=intent, issued_at=revised
+    )
+    with pytest.raises(FactError, match="closing cost offer expiry"):
+        rate_lock_information({"rate_locked": False})
+    with pytest.raises(FactError, match="rate lock expiry"):
+        rate_lock_information({**lock, "rate_lock_expires_at": "2027-03-20T17:00:00-05:00"})

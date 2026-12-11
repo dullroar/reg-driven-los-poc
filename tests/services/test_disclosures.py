@@ -540,3 +540,135 @@ def test_loan_estimate_arm_refinance_needs_explicit_rate_periods(app_rt):
         transaction_information(
             app_rt, CR, {key: value for key, value in evidence.items() if key != "future_rates_known"}
         )
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_supplemental_transaction_is_documented_and_request_scoped(app_rt):
+    from los.operations.loan_estimate import EVIDENCE, record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    key(app_rt, "document", "DOC-LE")
+    transaction = {
+        "purchases_property": True,
+        "has_seller": True,
+        "refinances_same_property": False,
+        "new_construction": False,
+        "sale_price": "500000.00",
+        "loan_type": "Conventional",
+        "product_features": [],
+    }
+    call = Call(
+        app_rt,
+        {"user_id": USER},
+        {"application_id": APP, "credit_request_id": CR},
+        body={"evidence_document_id": "DOC-LE", "transaction": transaction},
+    )
+    identifier = record_loan_estimate_evidence(call)["event_id"]
+    event = next(item for item in events_of(app_rt, APP, EVIDENCE) if item.event_id == identifier)
+    assert event.payload["credit_request_id"] == CR
+    assert event.payload["transaction"] == transaction
+    assert event.evidence_document_ids == ("DOC-LE",)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_supplemental_escrow_requires_sourced_analysis(app_rt):
+    from los.operations.loan_estimate import EVIDENCE, record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    key(app_rt, "document", "DOC-ANALYSIS")
+    key(app_rt, "document", "DOC-TAX")
+    evidence = {
+        "first_payment_date": "2027-05-01",
+        "charges": [
+            {
+                "kind": "tax",
+                "amount": "1200",
+                "disbursement_date": "2028-02-01",
+                "source": "DOC-TAX",
+                "deadlines_reviewed": True,
+            }
+        ],
+    }
+    call = Call(
+        app_rt,
+        {"user_id": USER},
+        {"application_id": APP, "credit_request_id": CR},
+        body={"evidence_document_id": "DOC-ANALYSIS", "escrow_required": True, "escrow_analysis": evidence},
+    )
+    identifier = record_loan_estimate_evidence(call)["event_id"]
+    event = next(item for item in events_of(app_rt, APP, EVIDENCE) if item.event_id == identifier)
+    assert event.payload["escrow_analysis"] == evidence
+    assert set(event.evidence_document_ids) == {"DOC-ANALYSIS", "DOC-TAX"}
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_supplemental_escrow_does_not_infer_no_account(app_rt):
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    key(app_rt, "document", "DOC-LE")
+    call = Call(
+        app_rt,
+        {"user_id": USER},
+        {"application_id": APP, "credit_request_id": CR},
+        body={"evidence_document_id": "DOC-LE", "escrow_required": True},
+    )
+    with pytest.raises(FactError, match="Escrow.*analysis"):
+        record_loan_estimate_evidence(call)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_assembler_names_missing_supplemental_transaction(app_rt):
+    from los.notices.loan_estimate import supplemental_inputs
+
+    with pytest.raises(FactError, match="Purpose.*transaction evidence"):
+        supplemental_inputs(app_rt, APP, CR)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_assembler_reads_documented_request_scoped_inputs(app_rt):
+    from los.notices.loan_estimate import supplemental_inputs
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    key(app_rt, "document", "DOC-LE")
+    body = {
+        "evidence_document_id": "DOC-LE",
+        "transaction": {
+            "purchases_property": True,
+            "has_seller": True,
+            "refinances_same_property": False,
+            "new_construction": False,
+            "sale_price": "500000.00",
+            "loan_type": "Conventional",
+            "product_features": [],
+        },
+        "rate_locked": False,
+        "cost_offer_expires_at": at(2027, 3, 15),
+        "escrow_required": False,
+    }
+    call = Call(app_rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=body)
+    record_loan_estimate_evidence(call)
+    result = supplemental_inputs(app_rt, APP, CR)
+    assert result["transaction"]["purpose"] == "Purchase"
+    assert result["lock_evidence"]["rate_locked"] is False
+    assert result["escrow_required"] is False
+    assert len(result["evidence_event_ids"]) == 3
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_transaction_rejects_untyped_extra_content(app_rt):
+    from los.notices.loan_estimate import transaction_information
+
+    evidence = {
+        "purchases_property": True,
+        "has_seller": True,
+        "refinances_same_property": False,
+        "new_construction": False,
+        "sale_price": "500000",
+        "loan_type": "Conventional",
+        "product_features": [],
+        "printed_totals": "0",
+    }
+    with pytest.raises(FactError, match="Transaction.*unrecognized"):
+        transaction_information(app_rt, CR, evidence)

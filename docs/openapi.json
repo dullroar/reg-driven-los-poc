@@ -2781,9 +2781,12 @@
             "application/json": {
               "example": {
                 "cost_offer_expires_at": "2027-03-01T09:30:00-06:00",
+                "escrow_analysis": {},
+                "escrow_required": true,
                 "evidence_document_id": "example-id",
                 "rate_lock_expires_at": "2027-03-01T09:30:00-06:00",
-                "rate_locked": true
+                "rate_locked": true,
+                "transaction": {}
               },
               "schema": {
                 "additionalProperties": false,
@@ -2792,6 +2795,14 @@
                     "description": "An ISO time with an offset.",
                     "format": "date-time",
                     "type": "string"
+                  },
+                  "escrow_analysis": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "escrow_required": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
                   },
                   "evidence_document_id": {
                     "description": "The ID of a thing, as text.",
@@ -2805,6 +2816,10 @@
                   "rate_locked": {
                     "description": "`true` or `false`.",
                     "type": "boolean"
+                  },
+                  "transaction": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
                   }
                 },
                 "required": [

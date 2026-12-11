@@ -20,6 +20,9 @@ register_event_type(EVIDENCE, "Supplemental Loan Estimate evidence recorded")
         "cost_offer_expires_at": "Timestamp?",
         "rate_locked": "Bool?",
         "rate_lock_expires_at": "Timestamp?",
+        "transaction": "Object?",
+        "escrow_analysis": "Object?",
+        "escrow_required": "Bool?",
     },
 )
 @implements("N-08")
@@ -45,8 +48,34 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         raise FactError("A locked rate needs its expiry time and time zone.")
     if locked is not True and lock_expiry is not None:
         raise FactError("A rate lock expiry needs an established rate lock.")
-    if locked is None and expiry is None:
-        raise FactError("Enter rate lock or cost offer evidence.")
+    transaction = body.get("transaction")
+    if transaction is not None:
+        from los.notices.loan_estimate import transaction_information
+
+        if not isinstance(transaction, dict):
+            raise FactError("Transaction evidence must be an object.")
+        transaction_information(rt, request, transaction)
+    escrow = body.get("escrow_analysis")
+    escrow_required = body.get("escrow_required")
+    if escrow_required is True and escrow is None:
+        raise FactError("Escrow: a required account needs sourced analysis.")
+    if escrow is not None and escrow_required is not True:
+        raise FactError("Escrow: establish that an account is required for this analysis.")
+    documents = [document]
+    if escrow is not None:
+        from los.notices.loan_estimate import escrow_values
+
+        if not isinstance(escrow, dict):
+            raise FactError("Escrow analysis must be an object.")
+        escrow_values(escrow)
+        for charge in escrow["charges"]:
+            source = charge["source"]
+            if rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (source,)).fetchone() is None:
+                raise FactError("Each escrow charge needs a source document.")
+            if source not in documents:
+                documents.append(source)
+    if locked is None and expiry is None and transaction is None and escrow_required is None:
+        raise FactError("Enter supplemental Loan Estimate evidence.")
     event = record_event(
         rt,
         app,
@@ -54,10 +83,13 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         by=call.user["user_id"],
         payload={
             "credit_request_id": request,
+            **({"transaction": transaction} if transaction is not None else {}),
+            **({"escrow_analysis": escrow} if escrow is not None else {}),
+            **({"escrow_required": escrow_required} if escrow_required is not None else {}),
             **({"rate_locked": locked} if locked is not None else {}),
             **({"rate_lock_expires_at": lock_expiry.isoformat()} if lock_expiry is not None else {}),
             **({"cost_offer_expires_at": expiry.isoformat()} if expiry is not None else {}),
         },
-        evidence=[document],
+        evidence=documents,
     )
     return {"event_id": event.event_id}

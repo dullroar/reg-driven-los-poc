@@ -203,6 +203,21 @@ def transaction_information(rt, request_id: str, evidence: dict) -> dict:
 
     from los.notices.content import _pricing_terms
 
+    allowed = {
+        "purchases_property",
+        "has_seller",
+        "refinances_same_property",
+        "new_construction",
+        "sale_price",
+        "property_value",
+        "loan_type",
+        "product_features",
+        "future_rates_known",
+        "first_rate_change_month",
+        "adjustment_frequency_months",
+    }
+    if not isinstance(evidence, dict) or set(evidence) - allowed:
+        raise FactError("Transaction: unrecognized evidence field.")
     for field in ("purchases_property", "has_seller", "refinances_same_property", "new_construction"):
         if type(evidence.get(field)) is not bool:
             raise FactError(f"Purpose: establish {field}.")
@@ -263,3 +278,84 @@ def transaction_information(rt, request_id: str, evidence: dict) -> dict:
     else:
         term = f"{years} yr. {remainder} mo."
     return {"purpose": purpose, value_field: value, "loan_type": loan_type, "product": product, "loan_term": term}
+
+
+@implements("N-08")
+def rate_lock_information(evidence: dict, *, prior_sent_at=None, intent_at=None, issued_at=None) -> dict:
+    """Separate lock and offer facts; omit the offer on a timely-intent revision.
+
+    The caller must establish the prior notice and actual EV-06 event and pass
+    their times. This function does not find or validate those records.
+    """
+    from datetime import datetime
+
+    def timestamp(name):
+        try:
+            value = datetime.fromisoformat(evidence[name])
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError("time zone is missing")
+            return value
+        except (KeyError, TypeError, ValueError) as exc:
+            label = "closing cost offer expiry" if name == "cost_offer_expires_at" else "rate lock expiry"
+            raise FactError(f"Rate Lock: establish the {label} with time zone.") from exc
+
+    locked = evidence.get("rate_locked")
+    if type(locked) is not bool:
+        raise FactError("Rate Lock: establish whether the rate is locked.")
+    result = {"rate_locked": locked}
+    if locked:
+        result["rate_lock_expires_at"] = timestamp("rate_lock_expires_at").isoformat()
+    elif evidence.get("rate_lock_expires_at") is not None:
+        raise FactError("Rate Lock: an unlocked rate cannot have a rate lock expiry.")
+    offer = timestamp("cost_offer_expires_at")
+    if prior_sent_at is not None and intent_at is not None:
+        times = (prior_sent_at, intent_at, issued_at)
+        if any(not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None for value in times):
+            raise FactError("Rate Lock: prior issue, actual intent and revision times need time zones.")
+        if prior_sent_at <= intent_at <= offer and intent_at <= issued_at:
+            return result
+    result["cost_offer_expires_at"] = offer.isoformat()
+    return result
+
+
+@implements("N-08")
+def supplemental_inputs(rt, application_id: str, request_id: str, *, as_of=None) -> dict:
+    """Read the latest documented request-scoped facts, without completing a notice."""
+    from los.operations.loan_estimate import EVIDENCE
+    from los.workflow.events import events_of
+
+    when = as_of or rt.clock.now()
+    if when.tzinfo is None or when.utcoffset() is None:
+        raise FactError("Loan Estimate evidence needs an as-of time with a time zone.")
+    events = [
+        event
+        for event in events_of(rt, application_id, EVIDENCE)
+        if event.payload.get("credit_request_id") == request_id
+        and event.occurred_at <= when
+        and event.evidence_document_ids
+        and all(
+            rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (doc,)).fetchone()
+            for doc in event.evidence_document_ids
+        )
+    ]
+
+    def latest(field, label):
+        found = [event for event in events if field in event.payload]
+        if not found:
+            raise FactError(label)
+        return max(found, key=lambda event: (event.occurred_at, event.event_id))
+
+    transaction = latest("transaction", "Purpose: documented transaction evidence is required.")
+    lock = latest("rate_locked", "Rate Lock: documented lock status is required.")
+    account = latest("escrow_required", "Projected Payments: documented escrow account status is required.")
+    result = {
+        "transaction": transaction_information(rt, request_id, transaction.payload["transaction"]),
+        "lock_evidence": lock.payload,
+        "escrow_required": account.payload["escrow_required"],
+        "evidence_event_ids": [transaction.event_id, lock.event_id, account.event_id],
+    }
+    if result["escrow_required"] is True:
+        if "escrow_analysis" not in account.payload:
+            raise FactError("Projected Payments: sourced escrow analysis is required.")
+        result["escrow_analysis"] = escrow_values(account.payload["escrow_analysis"])
+    return result
