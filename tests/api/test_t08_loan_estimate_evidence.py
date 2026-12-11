@@ -70,3 +70,38 @@ def test_loan_estimate_contract_evidence_is_typed(api, trid_completion_setup):
     )
     result = api.post(path, body, OFFICER)
     assert result.status_code == 200, result.text
+
+
+@pytest.fixture
+def loan_estimate_fixed_api(api):
+    from los.clock import FixedClock
+    from los.runtime import close_runtime, open_runtime
+    from tests.api.conftest import NOW, REFERENCE_DIR
+    from tests.services.test_disclosures import build_disclosure_test_application, prepare_loan_estimate_fixed_app
+
+    rt = open_runtime(api.db, clock=FixedClock(NOW), reference_dir=REFERENCE_DIR)
+    try:
+        prepare_loan_estimate_fixed_app(build_disclosure_test_application(rt))
+    finally:
+        close_runtime(rt)
+    return api
+
+
+@pytest.mark.operation("notices.preview", "notices.send", "notices.communication")
+@pytest.mark.spec("N-08")
+def test_loan_estimate_http_preview_send_and_saved_notice(loan_estimate_fixed_api):
+    from tests.services.test_disclosures import APP, CR
+
+    api = loan_estimate_fixed_api
+    base = f"/applications/{APP}/notices/N-08-LE"
+    preview = api.get(f"{base}/preview", OFFICER, credit_request_id=CR)
+    assert preview.status_code == 200, preview.text
+    assert "Cash to Close: 700" in preview.json()["text"]
+    sent = api.post(f"{base}/send", {"recipient_party_id": "P1", "method": "us_mail", "credit_request_id": CR}, OFFICER)
+    assert sent.status_code == 200, sent.text
+    communication = api.get(f"/communications/{sent.json()['communication_ids'][0]}", OFFICER)
+    assert communication.status_code == 200, communication.text
+    data = communication.json()
+    assert data["data_snapshot"]["request_id"] == CR
+    assert data["data_snapshot"]["cash_to_close"]["cash_to_close"] == "700.00"
+    assert "Date Issued: 2027-03-01" in data["content"]

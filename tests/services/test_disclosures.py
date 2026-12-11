@@ -42,9 +42,8 @@ def at(year, month, day):
     return datetime(year, month, day, 10, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE))
 
 
-@pytest.fixture
-def app_rt(rt):
-    """An application with two primary applicants, one credit request, pricing, a collateral and a flood record."""
+def build_disclosure_test_application(rt):
+    """Create the fictional application shared by disclosure tests."""
     key(rt, "application", APP)
     for party, link in (("P1", "AP1"), ("P2", "AP2"), ("P3", "AP3")):
         key(rt, "party", party)
@@ -79,6 +78,11 @@ def app_rt(rt):
     put(rt, "flood_determination", "FD1", "flood_zone", "ae")
     put(rt, "flood_determination", "FD1", "escrow_required", True)
     return rt
+
+
+@pytest.fixture
+def app_rt(rt):
+    return build_disclosure_test_application(rt)
 
 
 def received(rt) -> str:
@@ -127,7 +131,8 @@ def test_the_incompleteness_notice_records_the_events_that_the_clocks_wait_for(a
 
 
 @pytest.mark.spec("N-08")
-def test_the_loan_estimate_records_ev05_and_its_receipt(app_rt):
+def test_the_loan_estimate_records_ev05_and_its_receipt(loan_estimate_fixed_app):
+    app_rt = loan_estimate_fixed_app
     disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))
     assert len(events_of(app_rt, APP, "EV-05")) == 1
     disclosures.record_loan_estimate_receipt(app_rt, APP, at(2027, 3, 4), by=USER)
@@ -359,24 +364,28 @@ def test_valuation_evidence_records_versions_and_requires_affirmative_evidence(a
 
 
 @pytest.mark.spec("N-08")
-def test_loan_estimate_saved_date_issued_is_the_delivery_date(app_rt):
+def test_loan_estimate_saved_date_issued_is_the_delivery_date(loan_estimate_fixed_app):
+    app_rt = loan_estimate_fixed_app
     issued_at = at(2027, 3, 1)
     identifier = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=issued_at)[0]
     row = app_rt.conn.execute(
         "SELECT data_snapshot, content FROM communication WHERE communication_id = ?", (identifier,)
     ).fetchone()
     assert json.loads(row["data_snapshot"])["date_issued"] == "2027-03-01"
-    assert "Date issued: 2027-03-01" in row["content"]
+    assert "Date Issued: 2027-03-01" in row["content"]
 
 
 @pytest.mark.spec("N-08")
-def test_loan_estimate_revision_preserves_original_saved_date(app_rt):
+def test_loan_estimate_revision_preserves_original_saved_date(loan_estimate_fixed_app):
+    app_rt = loan_estimate_fixed_app
     first = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
     original = app_rt.conn.execute(
         "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (first,)
     ).fetchone()
     original = tuple(original)
-    disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 5))
+    disclosures.send_loan_estimate(
+        app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 5), revision_reason="Updated information"
+    )
     again = app_rt.conn.execute(
         "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (first,)
     ).fetchone()
@@ -384,7 +393,8 @@ def test_loan_estimate_revision_preserves_original_saved_date(app_rt):
 
 
 @pytest.mark.spec("N-08")
-def test_loan_estimate_saved_snapshot_keeps_request_identity(app_rt):
+def test_loan_estimate_saved_snapshot_keeps_request_identity(loan_estimate_fixed_app):
+    app_rt = loan_estimate_fixed_app
     identifier = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD)[0]
     row = app_rt.conn.execute(
         "SELECT data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
@@ -395,13 +405,14 @@ def test_loan_estimate_saved_snapshot_keeps_request_identity(app_rt):
 
 
 @pytest.mark.spec("N-08")
-def test_loan_estimate_prints_the_institution_address_parameter(app_rt):
+def test_loan_estimate_prints_the_institution_address_parameter(loan_estimate_fixed_app):
+    app_rt = loan_estimate_fixed_app
     from los.notices import content
     from los.notices.render import render
 
     data = content.n08_le_data(app_rt, APP)
-    assert data["creditor_address"] == app_rt.params.get("institution_address", app_rt.clock.today())[0]
-    assert data["creditor_address"] in render("N-08-LE", data).text
+    assert data["general"]["creditor_address"] == app_rt.params.get("institution_address", app_rt.clock.today())[0]
+    assert data["general"]["creditor_address"] in render("N-08-LE", data).text
 
 
 @pytest.mark.spec("N-08")
@@ -858,8 +869,7 @@ def test_loan_estimate_contact_evidence_records_a_valid_request_involvement(app_
     )
 
 
-@pytest.fixture
-def loan_estimate_fixed_app(app_rt):
+def prepare_loan_estimate_fixed_app(app_rt):
     from los.operations.loan_estimate import record_loan_estimate_evidence
     from los.operations.registry import Call
     from los.services import pricing
@@ -987,6 +997,11 @@ def loan_estimate_fixed_app(app_rt):
         Call(app_rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=body)
     )
     return app_rt
+
+
+@pytest.fixture
+def loan_estimate_fixed_app(app_rt):
+    return prepare_loan_estimate_fixed_app(app_rt)
 
 
 @pytest.mark.spec("N-08")

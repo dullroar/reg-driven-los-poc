@@ -431,7 +431,8 @@ def test_n08_events_follow_the_notice_rows(app_rt):
 
 
 @pytest.mark.spec("N-08")
-def test_n08_send_records_ev_05_for_the_loan_estimate(app_rt):
+def test_n08_send_records_ev_05_for_the_loan_estimate(loan_estimate_ready):
+    app_rt = loan_estimate_ready
     send_notice(
         app_rt,
         APP,
@@ -516,3 +517,10 @@ def test_a_credit_request_must_be_named_when_there_are_several(app_rt):
     key(app_rt, "credit_request", "CR2", application_id=APP)
     with pytest.raises(FactError):
         content.n04_data(app_rt, APP)
+
+
+@pytest.fixture
+def loan_estimate_ready(rt):
+    from tests.services.test_disclosures import build_disclosure_test_application, prepare_loan_estimate_fixed_app
+
+    return prepare_loan_estimate_fixed_app(build_disclosure_test_application(rt))
