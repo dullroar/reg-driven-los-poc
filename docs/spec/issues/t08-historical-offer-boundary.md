@@ -19,7 +19,9 @@ These records do not establish which offer an intent accepted.
 ## What this step did (the working assumption, the more restrictive reading)
 
 The revision requires the original sent notice to contain the cost offer
-expiry. It does not infer or add one to a historical notice. An unscoped intent
+expiry. It does not infer or add one to a historical notice. A new
+request-scoped notice after an unscoped historical notice carries a baseline
+review flag and does not claim to revise that record. An unscoped intent
 can apply only when the application has one request. With several requests,
 the intent must identify the request before it removes the offer expiry.
 

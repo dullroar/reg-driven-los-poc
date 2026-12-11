@@ -894,6 +894,7 @@ def prepare_loan_estimate_fixed_app(app_rt):
     )
     put(app_rt, "credit_request", CR, "requested_amount", Decimal("1200"))
     put(app_rt, "credit_request", CR, "term_months", 24)
+    put(app_rt, "credit_request", CR, "maturity_date", date(2029, 4, 1))
     put(app_rt, "pricing_terms", "PT1", "note_rate", Decimal("0"))
     calculation = {
         "source": "fictional schedule",
@@ -935,7 +936,7 @@ def prepare_loan_estimate_fixed_app(app_rt):
             "primary_responsibility": True,
             "source": "fictional source",
             "effective_from": "2027-01-01",
-            "assessed_on": "2027-02-01",
+            "assessed_on": "2027-01-01",
         },
     )
     key(app_rt, "document", "DOC-LE")
@@ -1503,3 +1504,22 @@ def test_loan_estimate_origination_fee_requires_explicit_points_evidence(loan_es
     ).fetchone()
     assert "Origination fee: 12" in row["content"]
     assert json.loads(row["data_snapshot"])["tolerance_charges"][0]["amount"] == "12.34"
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_send_rejects_expired_offer_and_lock_independently(loan_estimate_fixed_app):
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    rt = loan_estimate_fixed_app
+    path = {"application_id": APP, "credit_request_id": CR}
+    body = {"evidence_document_id": "DOC-LE", "rate_locked": False, "cost_offer_expires_at": at(2027, 2, 28)}
+    record_loan_estimate_evidence(Call(rt, {"user_id": USER}, path, body=body))
+    with pytest.raises(FactError, match="closing cost offer.*expired"):
+        disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))
+    body.update(
+        {"rate_locked": True, "rate_lock_expires_at": at(2027, 2, 28), "cost_offer_expires_at": at(2027, 3, 15)}
+    )
+    record_loan_estimate_evidence(Call(rt, {"user_id": USER}, path, body=body))
+    with pytest.raises(FactError, match="rate lock.*expired"):
+        disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))

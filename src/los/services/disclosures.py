@@ -120,6 +120,7 @@ def send_loan_estimate(
         raise FactError("The send time needs a time zone.")
     data = content.n08_le_data(rt, application_id, credit_request_id, as_of=when)
     prior = []
+    unscoped_history = False
     for row in rt.conn.execute(
         "SELECT communication_id, sent_at, data_snapshot, content, content_sha256 FROM communication "
         "WHERE application_id = ? AND template_id = 'N-08-LE' AND is_copy = 0 ORDER BY sent_at, rowid",
@@ -132,7 +133,11 @@ def send_loan_estimate(
         if snapshot.get("credit_request_id") == data["credit_request_id"]:
             prior.append(row)
         elif not snapshot.get("credit_request_id"):
-            raise FactError("The earlier Loan Estimate does not identify its request; review it before revision.")
+            unscoped_history = True
+    if unscoped_history:
+        data["historical_baseline_review"] = True
+        if revision_reason and not prior:
+            raise FactError("The unscoped historical Loan Estimate cannot establish a revision.")
     if prior:
         if not isinstance(revision_reason, str) or not revision_reason.strip():
             raise FactError("A revised Loan Estimate needs a revision reason.")
@@ -179,6 +184,17 @@ def send_loan_estimate(
             data["general"]["rate_lock"].pop("cost_offer_expires_at", None)
     elif revision_reason:
         raise FactError("A first Loan Estimate cannot have a revision reason.")
+    lock = data["general"]["rate_lock"]
+    for field, label in (("cost_offer_expires_at", "closing cost offer"), ("rate_lock_expires_at", "rate lock")):
+        if field in lock:
+            try:
+                expiry = datetime.fromisoformat(lock[field])
+                if expiry.tzinfo is None or expiry.utcoffset() is None:
+                    raise ValueError("time zone is missing")
+            except (TypeError, ValueError) as exc:
+                raise FactError(f"The {label} expiry needs a time zone.") from exc
+            if expiry < when:
+                raise FactError(f"The {label} has expired before the send time.")
     return _send(rt, application_id, "N-08-LE", data, by=by, method=method, sent_at=when)
 
 
