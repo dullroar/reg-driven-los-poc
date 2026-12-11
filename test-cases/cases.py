@@ -190,7 +190,20 @@ def hp01(c: Case):
     c.ok(
         c.api.post(
             f"/applications/{app}/conditions",
-            {"condition": "settlement_provider_list_sent", "note": "Gave the list with the Loan Estimate."},
+            {
+                "condition": "settlement_provider_list_sent",
+                "provider_list": {
+                    "credit_request_id": ids["request"],
+                    "providers": [
+                        {"service": "Title search", "name": "Example Settlement Services", "contact": "555-0100"}
+                    ],
+                    "consumer_may_choose_other": True,
+                    "act": "delivered",
+                    "delivered_on": "2027-03-01",
+                    "received_on": "2027-03-01",
+                    "receipt_evidence": "Signed at delivery.",
+                },
+            },
             OFFICER,
         ),
         "give the written list of settlement service providers",
@@ -1703,7 +1716,20 @@ def rc04(c: Case):
     c.ok(
         c.api.post(
             f"/applications/{app}/conditions",
-            {"condition": "settlement_provider_list_sent", "note": "Given with the Loan Estimate."},
+            {
+                "condition": "settlement_provider_list_sent",
+                "provider_list": {
+                    "credit_request_id": ids["request"],
+                    "providers": [
+                        {"service": "Title search", "name": "Example Settlement Services", "contact": "555-0100"}
+                    ],
+                    "consumer_may_choose_other": True,
+                    "act": "delivered",
+                    "delivered_on": "2027-03-01",
+                    "received_on": "2027-03-01",
+                    "receipt_evidence": "Signed at delivery.",
+                },
+            },
             OFFICER,
         ),
         "give the list of settlement service providers",

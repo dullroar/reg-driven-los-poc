@@ -612,10 +612,34 @@ async def fees_page(request: Request, application_id: str, _user: UserDep):
     return _fees_page(request, application_id)
 
 
+def _fee_choice(value: str) -> bool | None:
+    return {"yes": True, "no": False}.get(value)
+
+
 @router.post("/applications/{application_id}/fees")
 async def fee_charge(request: Request, application_id: str, _user: UserDep):
     posted = _posted(await request.form())
     body = {key: posted.get(key, "") for key in ("credit_request_id", "fee_type", "amount")}
+    if posted.get("kind"):
+        body["fee_evidence"] = {
+            "kind": posted["kind"],
+            "bona_fide": _fee_choice(posted.get("bona_fide", "")),
+            "best_information": _fee_choice(posted.get("best_information", "")),
+            "estimate_basis": posted.get("estimate_basis", ""),
+        }
+        if posted.get("no_list_evidence"):
+            body["fee_evidence"]["no_list_evidence"] = posted["no_list_evidence"]
+        if posted["kind"] == "service":
+            body["fee_evidence"].update(
+                {
+                    "required": _fee_choice(posted.get("required", "")),
+                    "may_shop": _fee_choice(posted.get("may_shop", "")),
+                    "payee": posted.get("payee", ""),
+                    "provider_name": posted.get("provider_name") or None,
+                    "selected_by_consumer": _fee_choice(posted.get("selected_by_consumer", "")),
+                    "service": posted.get("service", ""),
+                }
+            )
     outcome = operate(request, "fees.charge", path={"application_id": application_id}, body=body)
     if outcome.ok:
         return redirect(f"/applications/{application_id}/fees", flash="The fee was charged.")

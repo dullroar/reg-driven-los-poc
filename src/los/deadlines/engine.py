@@ -15,7 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from los.calendars import BD_G, DEADLINE, WAITING, add_days, reg_b_business_days
+from los.calendars import BD_G, BD_P, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.deadlines.ended_duties import CLOSING_ONLY, PRIOR_TO_EXTENSION, Lifecycle, closing_duty_ended, lifecycle
@@ -924,7 +924,13 @@ def _sync_one(
             or (rule.spec_id == "DL-03" and due is not None and due < event_day(closed))
         )
     )
-    missed = cutoff_missed or late or early or ended
+    list_short_wait = (
+        rule.spec_id == "DL-03"
+        and stop is not None
+        and closed is not None
+        and add_days(event_day(stop), 7, BD_P, rt.calendars) > event_day(closed)
+    )
+    missed = cutoff_missed or late or early or ended or list_short_wait
     satisfied = stop.event_id if stop and not cutoff_missed and not early and not withdrawn else None
     if existing is not None:
         status = existing["status"]
@@ -933,6 +939,7 @@ def _sync_one(
         new = status
         if (
             status in ("open", "not_applicable")
+            or (rule.spec_id == "DL-03" and status == "met" and list_short_wait)
             or (can_invalidate and status == "met")
             or (
                 status == "missed"

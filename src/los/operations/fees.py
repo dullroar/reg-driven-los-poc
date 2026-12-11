@@ -19,6 +19,7 @@ from los.workflow.gates import check
         "amount": "Money",
         "payee_party_id": "Id?",
         "respa_fee_proposal": "Object?",
+        "fee_evidence": "Object?",
     },
 )
 def charge_fee(call: Call) -> dict:
@@ -28,7 +29,11 @@ def charge_fee(call: Call) -> dict:
     type or an amount that is not money. An optional `respa_fee_proposal` describes the statement, charge
     purpose, loan scope, imposing institution and payer with a source document. This is not inferred from
     the fee type. An explicitly prohibited preparation charge or an unresolved documented proposal is
-    refused before a fee is created."""
+    refused before a fee is created. `fee_evidence` records `kind`, `bona_fide`, `best_information` and
+    `estimate_basis`. For a service it also records `service`, `required`, `may_shop`, `payee` and, when
+    known, `provider_name` and `selected_by_consumer`. `no_list_evidence` may describe proof that no
+    list was given. The system derives the section and tolerance; a caller cannot supply the class.
+    An omitted evidence object keeps the legacy fee record without a classification."""
     application_id = call.path["application_id"]
     if call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
         raise NotFound(f"there is no application {application_id}")  # read model
@@ -47,6 +52,7 @@ def charge_fee(call: Call) -> dict:
         payee_party_id=body.get("payee_party_id"),
         respa_fee_proposal=body.get("respa_fee_proposal"),
         application_id=application_id,
+        fee_evidence=body.get("fee_evidence"),
     )
     return {
         "ok": True,

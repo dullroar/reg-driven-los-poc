@@ -1494,7 +1494,7 @@
     },
     "/api/v1/applications/{application_id}/conditions": {
       "post": {
-        "description": "Record that a condition before an act is met.\n\nRoles: Loan Officer.\n\nResult: `{\"ok\": true, \"application_id\", \"condition\", \"event_id\"}`. `condition` is the name of a plain event\nthat a deadline row waits for, for example `flood_determination_completed`, `settlement_provider_list_sent` or\n`lending_limit_checked`. `deadlines.list` shows the state of each condition. 404 for an unknown application.\nSupply a note or a document ID. 400 `bad_request` for missing evidence or an unknown condition.",
+        "description": "Record that a condition before an act is met.\n\nRoles: Loan Officer.\n\nResult: `{\"ok\": true, \"application_id\", \"condition\", \"event_id\"}`. `condition` is the name of a plain event\nthat a deadline row waits for, for example `flood_determination_completed`, `settlement_provider_list_sent` or\n`lending_limit_checked`. `deadlines.list` shows the state of each condition. 404 for an unknown application.\nSupply a note or a document ID for other conditions. For the provider list, supply `provider_list` with\n`credit_request_id`, `providers` (a list of objects with `service`, `name`, and `contact`),\n`consumer_may_choose_other` true, `act` (`delivered` or `mailed`), `delivered_on` and optional\n`received_on` and `receipt_evidence`. Receipt needs its own evidence. Dates use YYYY-MM-DD.\n400 `bad_request` for missing evidence or an unknown condition.",
         "operationId": "deadlines.record_condition",
         "parameters": [
           {
@@ -1532,6 +1532,10 @@
                   "note": {
                     "description": "Text.",
                     "type": "string"
+                  },
+                  "provider_list": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -6945,7 +6949,7 @@
     },
     "/api/v1/applications/{application_id}/fees": {
       "post": {
-        "description": "Charge a fee on a credit request.\n\nRoles: Loan Officer.\n\nResult: `{\"ok\": true, \"fee_id\", \"application_id\", \"credit_request_id\"}`. Gate G-01 runs first. 409\n`gate_blocked` with `blockers` (`code`, `text`, `spec_id`) when it stops the fee, for example an appraisal fee\nbefore the Loan Estimate is received. 404 for an unknown application. 422 `invalid_fact` for an unknown fee\ntype or an amount that is not money. An optional `respa_fee_proposal` describes the statement, charge\npurpose, loan scope, imposing institution and payer with a source document. This is not inferred from\nthe fee type. An explicitly prohibited preparation charge or an unresolved documented proposal is\nrefused before a fee is created.",
+        "description": "Charge a fee on a credit request.\n\nRoles: Loan Officer.\n\nResult: `{\"ok\": true, \"fee_id\", \"application_id\", \"credit_request_id\"}`. Gate G-01 runs first. 409\n`gate_blocked` with `blockers` (`code`, `text`, `spec_id`) when it stops the fee, for example an appraisal fee\nbefore the Loan Estimate is received. 404 for an unknown application. 422 `invalid_fact` for an unknown fee\ntype or an amount that is not money. An optional `respa_fee_proposal` describes the statement, charge\npurpose, loan scope, imposing institution and payer with a source document. This is not inferred from\nthe fee type. An explicitly prohibited preparation charge or an unresolved documented proposal is\nrefused before a fee is created. `fee_evidence` records `kind`, `bona_fide`, `best_information` and\n`estimate_basis`. For a service it also records `service`, `required`, `may_shop`, `payee` and, when\nknown, `provider_name` and `selected_by_consumer`. `no_list_evidence` may describe proof that no\nlist was given. The system derives the section and tolerance; a caller cannot supply the class.\nAn omitted evidence object keeps the legacy fee record without a classification.",
         "operationId": "fees.charge",
         "parameters": [
           {
@@ -6977,6 +6981,10 @@
                   "credit_request_id": {
                     "description": "The ID of a thing, as text.",
                     "type": "string"
+                  },
+                  "fee_evidence": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
                   },
                   "fee_type": {
                     "description": "A code of a code set, as text.",
