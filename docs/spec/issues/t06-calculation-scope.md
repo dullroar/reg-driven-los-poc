@@ -15,7 +15,7 @@ The pricing record does not yet model all payment allocations or conditional adj
 
 ## What this step did (the working assumption, the more restrictive reading)
 
-The initial calculation record accepts a complete fixed-rate monthly schedule and complete borrower-paid fee allocations. It records the input fact versions. It refuses financed fees, mortgage insurance, specific credits and adjustable-rate schedules. The separate adjustable-rate helper does not establish a disclosure projection.
+The initial calculation record accepts a complete fixed-rate monthly schedule and complete borrower-paid fee allocations. It records the input fact versions. It refuses financed fees, mortgage insurance and specific credits. The adjustable-rate path requires a sourced index and contract caps. Its conditional bounds support one periodic cap and a lifetime ceiling and floor. Other cap and payment structures need review.
 
 ## Proposed change to the specification
 

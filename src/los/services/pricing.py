@@ -20,7 +20,15 @@ from los.calc.apor import lookup_apor, rate_spread
 from los.calc.apr import amount_financed, apr, dated_apr
 from los.calc.cashflow import payment_schedule
 from los.calc.eir import effective_interest_rate
-from los.calc.loan_calculations import FeeEvidence, classify_finance_charge, loan_calculations
+from los.calc.loan_calculations import (
+    FeeEvidence,
+    RatePeriod,
+    amortize_rate_path,
+    classify_finance_charge,
+    loan_calculations,
+    payment_path,
+    projected_payment,
+)
 from los.db.connection import transaction
 from los.errors import FactError
 from los.facts import Fact
@@ -397,8 +405,65 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             or not evidence["source"].strip()
         ):
             raise ValueError("A schedule source is required.")
-        if "rate_type" not in terms or terms["rate_type"].value != "fixed":
-            raise ValueError("Only fixed-rate schedules are supported for this calculation.")
+        if "rate_type" not in terms or terms["rate_type"].value not in {"fixed", "adjustable"}:
+            raise ValueError("Only fixed and adjustable schedules are supported.")
+        rate_periods = [RatePeriod(1, Decimal(terms["note_rate"].value))]
+        projected_bounds = None
+        if terms["rate_type"].value == "adjustable":
+            raw_periods = evidence["rate_periods"]
+            rate_periods = []
+            for item in raw_periods:
+                rate_periods.append(
+                    RatePeriod(
+                        item["start_month"],
+                        _schedule_decimal(item["annual_rate"]),
+                        _schedule_decimal(item["index"]) if "index" in item else None,
+                        _schedule_decimal(item["margin"]) if "margin" in item else None,
+                        _schedule_decimal(item["periodic_cap"]) if "periodic_cap" in item else None,
+                        item.get("index_source"),
+                        item.get("index_verified", False),
+                    )
+                )
+            if not rate_periods or rate_periods[0].annual_rate != Decimal(terms["note_rate"].value):
+                raise ValueError("The initial rate must match the note rate.")
+            payment_path(principal, int(request["term_months"].value), rate_periods)
+            bounds = evidence["contract_bounds"]
+            if not isinstance(bounds.get("source"), str) or not bounds["source"].strip():
+                raise ValueError("Contract bounds need a source.")
+            floor = _schedule_decimal(bounds["floor"])
+            lifetime = _schedule_decimal(bounds["lifetime_cap"])
+            cap = _schedule_decimal(bounds["periodic_cap"])
+            if min(floor, lifetime, cap) < 0 or floor > rate_periods[0].annual_rate:
+                raise ValueError("Invalid contract bounds.")
+            maximum = rate_periods[0].annual_rate + lifetime
+            low = high = rate_periods[0].annual_rate
+            low_path, high_path = [], []
+            for idx, period in enumerate(rate_periods):
+                if idx:
+                    if period.periodic_cap != cap:
+                        raise ValueError("Rate cap does not match the contract.")
+                    low, high = max(floor, low - cap), min(maximum, high + cap)
+                if period.annual_rate < low or period.annual_rate > high:
+                    raise ValueError("The assumed rate is outside contract bounds.")
+                if (
+                    _schedule_decimal(bounds["low_rates"][idx]) != low
+                    or _schedule_decimal(bounds["high_rates"][idx]) != high
+                ):
+                    raise ValueError("Contractual extremes do not match the caps.")
+                low_path.append(RatePeriod(period.start_month, low))
+                high_path.append(RatePeriod(period.start_month, high))
+            if len(bounds["low_rates"]) != len(rate_periods) or len(bounds["high_rates"]) != len(rate_periods):
+                raise ValueError("A bound is required for each rate period.")
+            lows = amortize_rate_path(principal, int(request["term_months"].value), low_path)
+            highs = amortize_rate_path(principal, int(request["term_months"].value), high_path)
+            projected_bounds = [
+                {
+                    "start_month": period.start_month,
+                    "low": str(projected_payment(lows[period.start_month - 1].payment, Decimal(0)).display_total),
+                    "high": str(projected_payment(highs[period.start_month - 1].payment, Decimal(0)).display_total),
+                }
+                for period in rate_periods
+            ]
         schedule = evidence["schedule"]
         if not isinstance(schedule, list) or len(schedule) != int(request["term_months"].value):
             raise ValueError("A complete monthly schedule is required.")
@@ -406,8 +471,12 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             raise ValueError("Only monthly schedules are supported.")
         sums = {name: Decimal(0) for name in ("principal", "interest", "mortgage_insurance")}
         balance = principal
-        monthly_rate = Decimal(terms["note_rate"].value) / Decimal(1200)
-        for row in schedule:
+        period_map = {period.start_month: period for period in rate_periods}
+        current_rate = rate_periods[0].annual_rate
+        for month, row in enumerate(schedule, 1):
+            if month in period_map:
+                current_rate = period_map[month].annual_rate
+            monthly_rate = current_rate / Decimal(1200)
             if not isinstance(row, dict) or set(row) != set(sums):
                 raise ValueError("Each payment needs principal, interest and mortgage insurance.")
             for name in sums:
@@ -480,6 +549,8 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             for name in ("amount_financed", "finance_charge", "total_of_payments", "total_interest_percentage")
         }
         result["input_fact_ids"] = sorted(set(input_ids))
+        if projected_bounds is not None:
+            result["projected_bounds"] = projected_bounds
         return _store_derived(rt, "pricing_terms", terms_id, {"loan_calculation_result": result}, by=by)
     except (KeyError, TypeError, ValueError, InvalidOperation) as error:
         raise FactError(f"Invalid loan calculation evidence: {error}") from None
@@ -523,6 +594,11 @@ def _derive_apr(
                 terms["apr_schedule"].value, principal, prepaid, terms, _request_facts(rt, credit_request_id)
             )
         else:
+            if "calculation_evidence" in terms and terms.get("rate_type") and terms["rate_type"].value == "adjustable":
+                payments = [
+                    _schedule_decimal(row["principal"]) + _schedule_decimal(row["interest"])
+                    for row in terms["calculation_evidence"].value["schedule"]
+                ]
             value = apr(amount_financed(principal, prepaid), payments, per_year)
     except ValueError as error:
         raise FactError(f"pricing_terms.apr: {error}") from None

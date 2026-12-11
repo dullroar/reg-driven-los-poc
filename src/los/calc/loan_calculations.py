@@ -186,8 +186,6 @@ class PaymentRow:
 @implements("050")
 def payment_path(principal: Decimal, term_months: int, rates: list[RatePeriod]) -> list[PaymentRow]:
     """Amortize monthly on a documented rate path. Later rates need index and cap evidence."""
-    from decimal import localcontext
-
     if principal <= 0 or term_months <= 0 or not rates or rates[0].start_month != 1:
         raise ValueError("A principal, term, and first rate are required.")
     if any(p.start_month < 1 or p.start_month > term_months or p.annual_rate < 0 for p in rates):
@@ -212,6 +210,13 @@ def payment_path(principal: Decimal, term_months: int, rates: list[RatePeriod]) 
             )
         if period.annual_rate != expected:
             raise ValueError("Adjusted rate does not match index, margin and cap.")
+    return amortize_rate_path(principal, term_months, rates)
+
+
+def amortize_rate_path(principal: Decimal, term_months: int, rates: list[RatePeriod]) -> list[PaymentRow]:
+    """Amortize an already validated rate path."""
+    from decimal import localcontext
+
     with localcontext() as context:
         context.prec = 50
         balance = principal

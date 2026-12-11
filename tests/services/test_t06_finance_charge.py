@@ -130,3 +130,69 @@ def test_total_of_payments_product_fixed_schedule_provenance(rt):
             by=USER,
         )
     assert pricing._rows(rt, "fee", request) == []
+
+
+@pytest.mark.spec("050")
+def test_projected_adjustable_product_schedule_and_contractual_bounds(rt):
+    from los.services import intake
+
+    app = intake.create_application(rt, by=USER, channel="in_person")
+    intake.add_party(rt, app, {"party_kind": "individual"}, "borrower", "primary", True, by=USER)
+    request = intake.add_credit_request(
+        rt,
+        app,
+        {"requested_amount": "1200", "term_months": 24, "payment_frequency": "monthly"},
+        [{"use_of_proceeds": "operating_inputs", "purpose_class": "personal_family_household", "amount": "1200"}],
+        by=USER,
+    )
+    second_year = [
+        ("47.31", "6.00"),
+        ("47.78", "5.53"),
+        ("48.26", "5.05"),
+        ("48.74", "4.57"),
+        ("49.23", "4.08"),
+        ("49.72", "3.59"),
+        ("50.22", "3.09"),
+        ("50.72", "2.59"),
+        ("51.23", "2.08"),
+        ("51.74", "1.57"),
+        ("52.26", "1.05"),
+        ("52.79", "0.53"),
+    ]
+    schedule = [{"principal": p, "interest": i, "mortgage_insurance": "0"} for p, i in [("50", "0")] * 12 + second_year]
+    evidence = {
+        "source": "signed loan schedule",
+        "prepaid_interest": "0",
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": schedule,
+        "rate_periods": [
+            {"start_month": 1, "annual_rate": "0"},
+            {
+                "start_month": 13,
+                "annual_rate": "12",
+                "index": "9",
+                "margin": "3",
+                "periodic_cap": "12",
+                "index_source": "verified index",
+                "index_verified": True,
+            },
+        ],
+        "contract_bounds": {
+            "source": "signed note",
+            "floor": "0",
+            "lifetime_cap": "12",
+            "periodic_cap": "12",
+            "low_rates": ["0", "0"],
+            "high_rates": ["0", "12"],
+        },
+    }
+    terms = pricing.price(
+        rt, request, {"note_rate": "0", "rate_type": "adjustable", "calculation_evidence": evidence}, by=USER
+    )
+    result = rt.store.get("pricing_terms", terms, "loan_calculation_result").value
+    assert Decimal(result["finance_charge"]) == Decimal("39.73")
+    assert Decimal(result["total_of_payments"]) == Decimal("1239.73")
+    assert Decimal(result["total_interest_percentage"]).quantize(Decimal("0.01")) == Decimal("3.31")
+    assert result["projected_bounds"][1]["low"] == "50"
+    assert result["projected_bounds"][1]["high"] == "53"
