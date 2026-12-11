@@ -112,3 +112,32 @@ def test_projected_fixed_and_adjustable_rate_paths():
     assert sum(row.interest for row in arm).quantize(D("0.01")) == D("39.71")
     with pytest.raises(ValueError, match="index"):
         payment_path(D("1200"), 24, [RatePeriod(1, D("0")), RatePeriod(13, D("12"))])
+
+
+@pytest.mark.spec("050")
+@pytest.mark.parametrize(
+    ("payments", "expected_charge", "expected_apr"),
+    [
+        ([D("804.62")] * 12 + [D("1025.31")] * 348, D("266463.32"), D("11.630")),
+        ([D("804.62")] * 12 + [D("950.09")] * 12 + [D("1024.34")] * 336, D("265234.76"), D("11.530")),
+    ],
+)
+def test_finance_charge_official_scheduled_payments(payments, expected_charge, expected_apr):
+    from los.calc.apr import apr
+
+    principal = D("100000")
+    interest = sum(payments) - principal
+    result = loan_calculations(
+        principal=principal,
+        financed_non_finance=D("0"),
+        prepaid_finance=D("0"),
+        scheduled_principal=principal,
+        scheduled_interest=interest,
+        mortgage_insurance=D("0"),
+        borrower_loan_costs=D("0"),
+        specific_credits=D("0"),
+        prepaid_interest=D("0"),
+    )
+    assert result.finance_charge == expected_charge
+    assert result.total_of_payments == principal + expected_charge
+    assert apr(principal, payments).quantize(D("0.01")) == expected_apr.quantize(D("0.01"))
