@@ -27,7 +27,7 @@ from los.rules.ar16_flood import latest_determination_id
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
 from los.spec import implements
-from los.workflow.events import Event, last_event
+from los.workflow.events import Event, events_of, last_event
 from los.workflow.states import status_of
 
 SUMMARY_LINE = "Summary for the demonstration. This is not the regulatory form."
@@ -441,6 +441,11 @@ def n08_cd_data(rt: Runtime, application_id: str, credit_request_id: str | None 
 
     tolerance = preview(rt, application_id, request_id)
     data["tolerance_refund"] = str(tolerance.refund) if tolerance is not None else "review needed"
+    data["tolerance_basis"] = (
+        "locked at consummation"
+        if events_of(rt, application_id, "EV-16")
+        else "provisional, subject to actual consummation and settlement dates"
+    )
     consummated = _NOT_RECORDED
     for loan_id in _children(rt, "loan", "credit_request_id", request_id):
         found = _optional(rt, "loan", loan_id, "consummated_at")

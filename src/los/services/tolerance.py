@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-from los.calc.tolerance import Charge, calculate_tolerance
+from los.calc.tolerance import Charge, ToleranceResult, calculate_tolerance
 from los.calc.tolerance_revision import Revision, revised_baseline
 from los.calendars import presumed_receipt
 from los.clock import INSTITUTION_ZONE
@@ -22,6 +22,20 @@ def preview(rt, app, request, *, at=None):
     evidence is resolved. The data is never borrowed from a sibling request.
     """
     when = at or rt.clock.now()
+    closes = [event for event in events_of(rt, app, "EV-16") if event.occurred_at <= when]
+    if closes:
+        matches = [event for event in closes if request in event.payload.get("tolerance_results", {})]
+        if len(matches) != 1:
+            return None
+        result = matches[0].payload["tolerance_results"][request]
+        if not isinstance(result, dict):
+            return None
+        try:
+            return ToleranceResult(
+                *(Decimal(result[key]) for key in ("zero_excess", "group_excess", "credit_excess", "refund"))
+            )
+        except (KeyError, ValueError, TypeError, InvalidOperation):
+            return None
     rows = rt.conn.execute(
         "SELECT * FROM communication WHERE application_id = ? AND template_id = 'N-08-LE' AND is_copy = 0",
         (app,),
@@ -54,7 +68,7 @@ def preview(rt, app, request, *, at=None):
     if not disclosures:
         return None
     disclosures.sort(key=lambda item: (item[1], item[2]["communication_id"]))
-    initial, sent, _ = disclosures[0]
+    initial, sent, initial_row = disclosures[0]
     if any(instant <= sent for instant in unscoped_times):
         return None
     records = [
@@ -91,6 +105,16 @@ def preview(rt, app, request, *, at=None):
     if any(row["communication_id"] not in revised_ids for _, _, row in disclosures[1:]):
         return None
     if data.get("settlement_final") is not True:
+        return None
+    try:
+        estimated_specific = Decimal(data["estimated_specific_credits"])
+        estimated_general = Decimal(data["estimated_general_credits"])
+        if (estimated_specific or estimated_general) and (
+            Decimal(initial["specific_lender_credits"]) != estimated_specific
+            or Decimal(initial["general_lender_credits"]) != estimated_general
+        ):
+            return None
+    except (KeyError, TypeError, ValueError, InvalidOperation):
         return None
     baseline = initial.get("tolerance_charges")
     if not isinstance(baseline, list):
@@ -147,6 +171,12 @@ def preview(rt, app, request, *, at=None):
                 first_cd = min(first_cd, day) if first_cd else day
         revisions = []
         for event in revision_events:
+            if (
+                event.payload.get("reason") in {"expiration", "rate_lock"}
+                and event.payload.get("reason_details", {}).get("original_communication_id")
+                != initial_row["communication_id"]
+            ):
+                return None
             row = rt.conn.execute(
                 "SELECT * FROM communication WHERE communication_id = ? AND application_id = ? AND is_copy = 0",
                 (event.payload["communication_id"], app),

@@ -423,6 +423,9 @@ def record_tolerance_evidence(rt: Runtime, app: str, body: dict, *, by: str) -> 
     if Decimal(amounts["prior_refund"]) > 0:
         if body.get("prior_refund_reflected_in_final") is not False:
             raise FactError("The prior refund needs evidence that it is not already reflected in final charges.")
+        refunded_at = body.get("prior_refund_occurred_at")
+        if not isinstance(refunded_at, datetime) or refunded_at.tzinfo is None or refunded_at > rt.clock.now():
+            raise FactError("A prior refund needs its actual past time.")
         refund_document = body.get("prior_refund_document_id")
         if refund_document == body["evidence_document_id"]:
             raise FactError("A prior refund needs independent evidence.")
@@ -438,6 +441,9 @@ def record_tolerance_evidence(rt: Runtime, app: str, body: dict, *, by: str) -> 
             "charges": normalized,
             **amounts,
             "settlement_final": body["settlement_final"],
+            "prior_refund_occurred_at": body.get("prior_refund_occurred_at").isoformat()
+            if body.get("prior_refund_occurred_at")
+            else None,
         },
         evidence=evidence,
     )
@@ -462,6 +468,8 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
         "changed_settlement": {"unexpected_event", "relied_information_changed", "new_information"},
         "changed_eligibility": {"creditworthiness", "security_value"},
         "consumer_requested": {"consumer_terms_request", "consumer_settlement_request"},
+        "expiration": {"intent_after_offer_period"},
+        "rate_lock": {"points_changed"},
     }
     if body["reason"] not in kinds:
         raise FactError("This revision reason is not supported for automatic evaluation.")
@@ -471,6 +479,120 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
         or not body["change_description"].strip()
     ):
         raise FactError("Describe the documented cause and its kind.")
+    reason_details = body.get("reason_details") or {}
+    extra_evidence = []
+    if body["reason"] == "expiration":
+        from los.calendars import BD_G, add_days
+
+        if not isinstance(reason_details, dict) or set(reason_details) != {
+            "original_communication_id",
+            "intent_event_id",
+            "offer_expires_on",
+            "offer_period_evidence_document_id",
+        }:
+            raise FactError("Expiration needs the original estimate, intent and documented offer period.")
+        offer_document = reason_details["offer_period_evidence_document_id"]
+        _documents(rt, [offer_document])
+        original = rt.conn.execute(
+            "SELECT * FROM communication WHERE communication_id = ? AND application_id = ? "
+            "AND template_id = 'N-08-LE' AND is_copy = 0",
+            (reason_details["original_communication_id"], app),
+        ).fetchone()
+        if original is None:
+            raise FactError("The original Loan Estimate is not on file.")
+        try:
+            original_snapshot = json.loads(original["data_snapshot"])
+            original_at = datetime.fromisoformat(original["sent_at"])
+            expires = date.fromisoformat(reason_details["offer_expires_on"])
+        except (TypeError, ValueError):
+            raise FactError("The original offer evidence is invalid.") from None
+        if (
+            original_snapshot.get("credit_request_id") != request
+            or hashlib.sha256(original["content"].encode()).hexdigest() != original["content_sha256"]
+            or not any(
+                original["communication_id"] in e.payload.get("communication_ids", []) and e.occurred_at == original_at
+                for e in events_of(rt, app, "EV-05")
+            )
+        ):
+            raise FactError("The original estimate is not established for this request.")
+        initial_day = original_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        if expires < add_days(initial_day, 10, BD_G, rt.calendars):
+            raise FactError("The documented offer period ends before ten business days.")
+        intents = [e for e in events_of(rt, app, "EV-06") if e.occurred_at >= original_at]
+        count = rt.conn.execute("SELECT count(*) FROM credit_request WHERE application_id = ?", (app,)).fetchone()[0]
+        intents = [
+            e
+            for e in intents
+            if e.payload.get("credit_request_id") == request
+            or (count == 1 and e.payload.get("credit_request_id") is None)
+        ]
+        selected = next((e for e in intents if e.event_id == reason_details["intent_event_id"]), None)
+        if (
+            selected is None
+            or selected.occurred_at != body["information_received_at"]
+            or selected.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= expires
+            or any(e.occurred_at < selected.occurred_at for e in intents)
+        ):
+            raise FactError("The first documented intent must occur after the full offer period.")
+        extra_evidence.append(offer_document)
+    if body["reason"] == "rate_lock":
+        if not isinstance(reason_details, dict) or set(reason_details) != {
+            "original_communication_id",
+            "lock_occurred_at",
+            "lock_evidence_document_id",
+            "rate_dependent_charge_ids",
+        }:
+            raise FactError(
+                "A rate-lock revision needs the original unlocked LE, documented lock, and rate-dependent charges."
+            )
+        lock_document = reason_details["lock_evidence_document_id"]
+        _documents(rt, [lock_document])
+        original = rt.conn.execute(
+            "SELECT * FROM communication WHERE communication_id = ? AND application_id = ? "
+            "AND template_id = 'N-08-LE' AND is_copy = 0",
+            (reason_details["original_communication_id"], app),
+        ).fetchone()
+        try:
+            snapshot = json.loads(original["data_snapshot"]) if original else {}
+            original_at = datetime.fromisoformat(original["sent_at"]) if original else None
+            locked_at = datetime.fromisoformat(reason_details["lock_occurred_at"])
+        except (TypeError, ValueError):
+            raise FactError("The rate lock evidence is invalid.") from None
+        if (
+            original is None
+            or snapshot.get("credit_request_id") != request
+            or snapshot.get("rate_lock_expiry") != "no rate lock"
+            or original_at is None
+            or locked_at.tzinfo is None
+            or locked_at <= original_at
+            or locked_at != body["information_received_at"]
+            or hashlib.sha256(original["content"].encode()).hexdigest() != original["content_sha256"]
+            or not any(
+                original["communication_id"] in e.payload.get("communication_ids", []) and e.occurred_at == original_at
+                for e in events_of(rt, app, "EV-05")
+            )
+        ):
+            raise FactError("The original estimate and documented lock do not establish an unlocked rate.")
+        ids = reason_details["rate_dependent_charge_ids"]
+        if (
+            not isinstance(ids, list)
+            or not ids
+            or len(ids) != len(set(ids))
+            or set(ids) != set(body["affected_charges"])
+        ):
+            raise FactError("Identify each affected rate-dependent charge.")
+        for identifier in ids:
+            fee_type = rt.store.get("fee", identifier, "fee_type")
+            if (
+                fee_type is None
+                or fee_type.value != "origination"
+                or rt.conn.execute(
+                    "SELECT 1 FROM fee WHERE id = ? AND credit_request_id = ?", (identifier, request)
+                ).fetchone()
+                is None
+            ):
+                raise FactError("This rate-lock path supports documented origination points only.")
+        extra_evidence.append(lock_document)
     info = body["information_received_at"]
     if info.tzinfo is None or info > rt.clock.now():
         raise FactError("The information time must be a known past instant.")
@@ -526,6 +648,7 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
             "change_description": body["change_description"].strip(),
             "information_received_at": info.isoformat(),
             "affected_charges": normalized,
+            "reason_details": reason_details,
         },
-        evidence=[body["evidence_document_id"]],
+        evidence=[body["evidence_document_id"], *extra_evidence],
     )

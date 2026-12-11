@@ -180,3 +180,118 @@ def test_tolerance_consumer_requested_group_revision_does_not_need_threshold():
     assert revised_baseline(
         base, [revision], consummation=date(2027, 3, 19), first_cd=date(2027, 3, 11), calendars=Calendars()
     )["title"] == D("1050")
+
+
+def test_tolerance_construction_does_not_reset_without_original_reservation():
+    from datetime import date
+
+    from los.calc.tolerance_revision import Revision, revised_baseline
+    from los.calendars import Calendars
+
+    revision = Revision(
+        "construction_delay",
+        date(2027, 1, 4),
+        date(2027, 1, 5),
+        date(2027, 1, 5),
+        "CD",
+        {"fee": D("100")},
+        {"fee": D("200")},
+        "doc",
+    )
+    assert revised_baseline(
+        {"fee": ("zero", D("100"))},
+        [revision],
+        consummation=date(2027, 5, 1),
+        first_cd=date(2027, 1, 5),
+        calendars=Calendars(),
+    )["fee"] == D("100")
+
+
+def test_tolerance_construction_revision_requires_original_notice_and_timing():
+    from datetime import date
+
+    from los.calc.tolerance_revision import ConstructionEvidence, Revision, revised_baseline
+    from los.calendars import Calendars
+
+    facts = ConstructionEvidence(
+        original_on=date(2027, 1, 1),
+        expected_settlement_on=date(2027, 5, 1),
+        initial_construction=True,
+        original_reservation=True,
+        permit_issued_on=None,
+    )
+    revision = Revision(
+        "construction_delay",
+        date(2027, 1, 4),
+        date(2027, 1, 5),
+        date(2027, 1, 5),
+        "CD",
+        {"fee": D("100")},
+        {"fee": D("200")},
+        "doc",
+        construction=facts,
+    )
+    base = {"fee": ("zero", D("100"))}
+    assert revised_baseline(
+        base, [revision], consummation=date(2027, 5, 1), first_cd=date(2027, 1, 5), calendars=Calendars()
+    )["fee"] == D("200")
+    missing = ConstructionEvidence(date(2027, 1, 1), date(2027, 5, 1), True, False, None)
+    from dataclasses import replace
+
+    assert revised_baseline(
+        base,
+        [replace(revision, construction=missing)],
+        consummation=date(2027, 5, 1),
+        first_cd=date(2027, 1, 5),
+        calendars=Calendars(),
+    )["fee"] == D("100")
+
+
+def test_tolerance_credit_revision_requires_both_disclosed_credit_snapshots():
+    from datetime import date
+
+    from los.calc.tolerance_revision import CreditDisclosure, credit_revision_baseline
+    from los.calendars import Calendars
+
+    original = CreditDisclosure("initial-le", D("500"), D("250"))
+    revised = CreditDisclosure("revised-cd", D("400"), D("100"))
+    assert credit_revision_baseline(
+        original,
+        revised,
+        cause_document="lock-doc",
+        reason="rate_lock",
+        information_on=date(2027, 3, 8),
+        provided_on=date(2027, 3, 11),
+        received_on=date(2027, 3, 11),
+        disclosure_kind="CD",
+        consummation=date(2027, 3, 19),
+        first_cd=date(2027, 3, 11),
+        calendars=Calendars(),
+    ) == D("500")
+    assert (
+        credit_revision_baseline(
+            original,
+            None,
+            cause_document="lock-doc",
+            reason="rate_lock",
+            information_on=date(2027, 3, 8),
+            provided_on=date(2027, 3, 11),
+            received_on=date(2027, 3, 11),
+            disclosure_kind="CD",
+            consummation=date(2027, 3, 19),
+            first_cd=date(2027, 3, 11),
+            calendars=Calendars(),
+        )
+        is None
+    )
+
+
+def test_tolerance_unrounded_excess_is_distinct_from_remaining_refund():
+    result = calculate_tolerance(
+        [Charge("fee", "ten_percent_aggregate", D("0.05"), D("1.00"), obtained=True)],
+        estimated_credits=D("0"),
+        actual_credits=D("0"),
+        prior_refund=D("0.20"),
+    )
+    assert result.total_excess == D("0.945")
+    assert result.refund == D("0.745")

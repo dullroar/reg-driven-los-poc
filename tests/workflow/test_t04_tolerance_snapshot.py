@@ -325,3 +325,179 @@ def test_tolerance_initial_cd_can_establish_changed_baseline(app_rt):
         by=USER,
     )
     assert preview(app_rt, APP, CR).refund == Decimal("0")
+
+
+def test_tolerance_expiration_uses_actual_scoped_intent_and_offer_period(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence, record_tolerance_revision
+    from los.workflow.events import record_event
+    from tests.services.test_disclosures import at
+
+    key(app_rt, "fee", "expiry-fee", credit_request_id=CR)
+    put(app_rt, "fee", "expiry-fee", "fee_type", "credit_report")
+    put(app_rt, "fee", "expiry-fee", "amount", Decimal("100"))
+    app_rt.store.set("fee", "expiry-fee", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    original = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 1))[0]
+    intent = record_event(
+        app_rt,
+        APP,
+        "EV-06",
+        by=USER,
+        occurred_at=at(2027, 2, 18),
+        payload={"credit_request_id": CR, "method": "written", "who": "P1"},
+    )
+    put(app_rt, "fee", "expiry-fee", "amount", Decimal("200"))
+    revised = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 19))[0]
+    for document in ("expiry-cause", "offer-period", "expiry-final"):
+        key(app_rt, "document", document)
+    body = {
+        "credit_request_id": CR,
+        "communication_id": revised,
+        "evidence_document_id": "expiry-cause",
+        "reason": "expiration",
+        "circumstance_kind": "intent_after_offer_period",
+        "change_description": "Offer expired",
+        "information_received_at": at(2027, 2, 18),
+        "affected_charges": {"expiry-fee": "100"},
+        "reason_details": {
+            "original_communication_id": original,
+            "intent_event_id": intent.event_id,
+            "offer_expires_on": "2027-02-17",
+            "offer_period_evidence_document_id": "offer-period",
+        },
+    }
+    import pytest
+
+    from los.errors import FactError
+
+    with pytest.raises(FactError):
+        record_tolerance_revision(
+            app_rt,
+            APP,
+            {**body, "reason_details": {**body["reason_details"], "offer_expires_on": "2027-02-20"}},
+            by=USER,
+        )
+    record_tolerance_revision(app_rt, APP, body, by=USER)
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "expiry-final",
+            "charges": [{"fee_id": "expiry-fee", "amount": "200", "obtained": True}],
+            "estimated_specific_credits": "0",
+            "estimated_general_credits": "0",
+            "actual_specific_credits": "0",
+            "actual_general_credits": "0",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR).refund == Decimal("0")
+
+
+def test_tolerance_rate_lock_needs_unlocked_estimate_and_documented_lock(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence, record_tolerance_revision
+    from tests.services.test_disclosures import at
+
+    key(app_rt, "fee", "points", credit_request_id=CR)
+    put(app_rt, "fee", "points", "fee_type", "origination")
+    put(app_rt, "fee", "points", "amount", Decimal("100"))
+    app_rt.store.set("fee", "points", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    original = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 10))[0]
+    put(app_rt, "fee", "points", "amount", Decimal("200"))
+    revised = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 19))[0]
+    for document in ("lock-change", "lock-proof", "lock-final"):
+        key(app_rt, "document", document)
+    record_tolerance_revision(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "communication_id": revised,
+            "evidence_document_id": "lock-change",
+            "reason": "rate_lock",
+            "circumstance_kind": "points_changed",
+            "change_description": "Points changed when the rate locked",
+            "information_received_at": at(2027, 2, 18),
+            "affected_charges": {"points": "100"},
+            "reason_details": {
+                "original_communication_id": original,
+                "lock_occurred_at": at(2027, 2, 18).isoformat(),
+                "lock_evidence_document_id": "lock-proof",
+                "rate_dependent_charge_ids": ["points"],
+            },
+        },
+        by=USER,
+    )
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "lock-final",
+            "charges": [{"fee_id": "points", "amount": "200", "obtained": True}],
+            "estimated_specific_credits": "0",
+            "estimated_general_credits": "0",
+            "actual_specific_credits": "0",
+            "actual_general_credits": "0",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR).refund == Decimal("0")
+
+
+def test_tolerance_credits_without_original_disclosure_fields_need_review(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence
+
+    disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD)
+    key(app_rt, "document", "credit-proof")
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "credit-proof",
+            "charges": [],
+            "estimated_specific_credits": "500",
+            "estimated_general_credits": "250",
+            "actual_specific_credits": "400",
+            "actual_general_credits": "100",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR) is None
+
+
+def test_tolerance_current_le_has_no_construction_reservation(app_rt):
+    import pytest
+
+    from los.errors import FactError
+    from los.services.trid_completion import record_tolerance_revision
+    from tests.services.test_disclosures import at
+
+    original = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 10))[0]
+    key(app_rt, "document", "construction-proof")
+    with pytest.raises(FactError, match="not supported"):
+        record_tolerance_revision(
+            app_rt,
+            APP,
+            {
+                "credit_request_id": CR,
+                "communication_id": original,
+                "evidence_document_id": "construction-proof",
+                "reason": "construction_delay",
+                "circumstance_kind": "construction",
+                "change_description": "Delay",
+                "information_received_at": at(2027, 2, 10),
+                "affected_charges": {"fee": "100"},
+            },
+            by=USER,
+        )

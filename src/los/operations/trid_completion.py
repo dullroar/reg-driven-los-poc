@@ -160,6 +160,7 @@ def record_corrected_disclosure(call: Call) -> dict:
         "actual_general_credits": "Decimal",
         "prior_refund": "Decimal",
         "prior_refund_document_id": "Id?",
+        "prior_refund_occurred_at": "Timestamp?",
         "prior_refund_reflected_in_final": "Bool?",
         "settlement_final": "Bool",
     },
@@ -193,8 +194,16 @@ def tolerance_preview(call: Call) -> dict:
         is None
     ):
         raise FactError("The request does not belong to this application.")
+    from los.workflow.events import events_of
+
     result = preview(call.rt, app, request)
-    return {"credit_request_id": request, "status": "computed" if result else "review", "result": result}
+    closed = bool(events_of(call.rt, app, "EV-16"))
+    return {
+        "credit_request_id": request,
+        "status": "computed" if result else "review",
+        "result": result,
+        "basis": "consummation" if closed else "provisional_pending_consummation_and_settlement",
+    }
 
 
 @operation(
@@ -212,6 +221,7 @@ def tolerance_preview(call: Call) -> dict:
         "circumstance_kind": "Text",
         "change_description": "Text",
         "affected_charges": "Object",
+        "reason_details": "Object?",
     },
 )
 def record_tolerance_revision(call: Call) -> dict:

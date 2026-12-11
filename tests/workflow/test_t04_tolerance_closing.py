@@ -88,3 +88,14 @@ def test_tolerance_real_consummation_creates_150_cure_due_60_days(crt):
         if row.deadline_rule_id == "DL-07a" and row.cls == "M" and row.trigger_event_id == child.event_id
     ]
     assert duty.due_at == date(2027, 4, 30)
+
+
+def test_tolerance_after_closing_reads_locked_result(crt, monkeypatch):
+    from los.services.tolerance import preview
+
+    result = ToleranceResult(Decimal("150"), Decimal("0"), Decimal("0"), Decimal("150"))
+    monkeypatch.setattr("los.services.tolerance.preview", lambda rt, app, request, at=None: result)
+    accept_commitment(crt, APP, by="u-closer")
+    consummate(crt, APP, by="u-closer", consummation_date=DAY)
+    monkeypatch.undo()
+    assert preview(crt, APP, REQUEST).refund == Decimal("150")

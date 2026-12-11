@@ -12974,6 +12974,7 @@
                 "evidence_document_id": "example-id",
                 "prior_refund": "1.5",
                 "prior_refund_document_id": "example-id",
+                "prior_refund_occurred_at": "2027-03-01T09:30:00-06:00",
                 "prior_refund_reflected_in_final": true,
                 "settlement_final": true
               },
@@ -13020,6 +13021,11 @@
                   },
                   "prior_refund_document_id": {
                     "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "prior_refund_occurred_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
                     "type": "string"
                   },
                   "prior_refund_reflected_in_final": {
@@ -13165,7 +13171,8 @@
                 "credit_request_id": "example-id",
                 "evidence_document_id": "example-id",
                 "information_received_at": "2027-03-01T09:30:00-06:00",
-                "reason": "Example text"
+                "reason": "Example text",
+                "reason_details": {}
               },
               "schema": {
                 "additionalProperties": false,
@@ -13202,6 +13209,10 @@
                   "reason": {
                     "description": "Text.",
                     "type": "string"
+                  },
+                  "reason_details": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
                   }
                 },
                 "required": [

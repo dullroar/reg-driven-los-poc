@@ -26,6 +26,11 @@ class ToleranceResult:
     credit_excess: Decimal
     refund: Decimal
 
+    @property
+    def total_excess(self) -> Decimal:
+        """Exact unrounded excess before any separately documented refund."""
+        return self.zero_excess + self.group_excess + self.credit_excess
+
 
 def calculate_tolerance(
     charges: list[Charge],
