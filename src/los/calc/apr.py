@@ -112,3 +112,41 @@ def appendix_j_interval(start, end, kind: str, size: int = 1, *, end_of_month: b
     length = 15 if kind == "semimonth" else size * 30
     whole, odd = divmod(days, length)
     return whole, Decimal(odd) / length
+
+
+@implements("050")
+def dated_monthly_apr(start, advances, payments) -> Decimal:
+    """Price a supported monthly sequence with all advances before payments.
+
+    This narrow shape establishes the common monthly unit and a single flow
+    direction. Other chronology and unit-period patterns need review.
+    """
+    from calendar import monthrange
+
+    if not advances or not payments:
+        raise ValueError("unsupported schedule")
+    dates = [d for d, _ in advances]
+    pay_dates = [d for d, _ in payments]
+    if dates != sorted(dates) or pay_dates != sorted(pay_dates) or start > dates[0] or dates[-1] >= pay_dates[0]:
+        raise ValueError("unsupported chronology")
+    if len(advances) > 3 or len(payments) < 12:
+        raise ValueError("unsupported schedule")
+    day = pay_dates[0].day
+    eom = all(d.day == monthrange(d.year, d.month)[1] for d in pay_dates)
+    for previous, current in zip(pay_dates, pay_dates[1:], strict=False):
+        if (current.year - previous.year) * 12 + current.month - previous.month != 1:
+            raise ValueError("unsupported payment periods")
+        expected = (
+            monthrange(current.year, current.month)[1] if eom else min(day, monthrange(current.year, current.month)[1])
+        )
+        if current.day != expected:
+            raise ValueError("unsupported payment periods")
+    if any(amount <= 0 for _, amount in [*advances, *payments]):
+        raise ValueError("amounts must be positive")
+    advance_flows = [(amount, *appendix_j_interval(start, d, "month")) for d, amount in advances]
+    payment_flows = [(amount, *appendix_j_interval(start, d, "month", end_of_month=eom)) for d, amount in payments]
+    # Separated coordinates make the payment-to-advance present-value ratio
+    # strictly decrease with the rate. Thus a bracketed root is unique.
+    if max((t, f) for _, t, f in advance_flows) >= min((t, f) for _, t, f in payment_flows):
+        raise ValueError("unsupported chronology")
+    return appendix_j_rate(advance_flows, payment_flows, Decimal(12), (Decimal(0), Decimal(10)))

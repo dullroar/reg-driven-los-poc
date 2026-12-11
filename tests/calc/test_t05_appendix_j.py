@@ -152,3 +152,24 @@ def test_appendix_d_part_two_actuarial_computation(advance, payment, expected):
 def test_appendix_d_part_one_estimate_equation(payment, expected):
     rate = appendix_j_rate([(D("24000"), 0, D(0))], flows(payment, 1, 1), D(12) / 5, (D(0), D(1)))
     assert rate.quantize(D(".01"), ROUND_HALF_UP) == D(expected)
+
+
+@pytest.mark.spec("050")
+def test_dated_construction_schedule():
+    from datetime import date
+
+    from los.calc.apr import dated_monthly_apr
+
+    advances = [(date(1979, 4, 10), D("20000")), (date(1979, 6, 12), D("20000")), (date(1979, 9, 18), D("20000"))]
+    payments = [(date(1979 + (11 + n) // 12, (11 + n) % 12 + 1, 10), D("612.36")) for n in range(240)]
+    assert dated_monthly_apr(date(1979, 4, 10), advances, payments).quantize(D(".01"), ROUND_HALF_UP) == D("10.25")
+
+
+@pytest.mark.spec("050")
+def test_dated_schedule_rejects_interleaved_advances():
+    from datetime import date
+
+    from los.calc.apr import dated_monthly_apr
+
+    with pytest.raises(ValueError, match="chronology"):
+        dated_monthly_apr(date(1978, 7, 1), [(date(1978, 9, 5), D("1800"))], [(date(1978, 7, 1), D("240"))])
