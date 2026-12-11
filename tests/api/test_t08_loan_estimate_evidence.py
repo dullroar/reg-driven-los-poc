@@ -43,3 +43,30 @@ def test_loan_estimate_evidence_rate_lock_is_separate_from_cost_offer(api, trid_
     assert api.post(path, {**body, "rate_locked": False}, OFFICER).status_code in (400, 422)
     result = api.post(path, body, OFFICER)
     assert result.status_code == 200, result.text
+
+
+@pytest.mark.operation("trid.record_loan_estimate_evidence")
+@pytest.mark.spec("N-08")
+def test_loan_estimate_contract_evidence_is_typed(api, trid_completion_setup):
+    path = f"/applications/{APP}/credit-requests/{CR}/loan-estimate-evidence"
+    contract = {
+        "principal_may_increase": False,
+        "rate_may_increase": False,
+        "payment_may_increase": False,
+        "prepayment_penalty": False,
+        "balloon_payment": False,
+        "payment_changes_other_than_rate": False,
+        "seasonal": False,
+        "assumable": False,
+        "late_days": 15,
+        "late_charge": "5",
+        "late_charge_unit": "percent",
+        "servicing": "retain",
+    }
+    body = {"evidence_document_id": "DOC-SETTLEMENT", "contract": contract}
+    assert api.post(path, {**body, "contract": {**contract, "prepayment_penalty": "no"}}, OFFICER).status_code in (
+        400,
+        422,
+    )
+    result = api.post(path, body, OFFICER)
+    assert result.status_code == 200, result.text

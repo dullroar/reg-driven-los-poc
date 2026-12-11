@@ -21,6 +21,7 @@ register_event_type(EVIDENCE, "Supplemental Loan Estimate evidence recorded")
         "rate_locked": "Bool?",
         "rate_lock_expires_at": "Timestamp?",
         "transaction": "Object?",
+        "contract": "Object?",
         "escrow_analysis": "Object?",
         "escrow_required": "Bool?",
     },
@@ -55,6 +56,11 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         if not isinstance(transaction, dict):
             raise FactError("Transaction evidence must be an object.")
         transaction_information(rt, request, transaction)
+    contract = body.get("contract")
+    if contract is not None:
+        from los.notices.loan_estimate import contract_information
+
+        contract_information(contract)
     escrow = body.get("escrow_analysis")
     escrow_required = body.get("escrow_required")
     if escrow_required is True and escrow is None:
@@ -74,7 +80,7 @@ def record_loan_estimate_evidence(call: Call) -> dict:
                 raise FactError("Each escrow charge needs a source document.")
             if source not in documents:
                 documents.append(source)
-    if locked is None and expiry is None and transaction is None and escrow_required is None:
+    if locked is None and expiry is None and transaction is None and contract is None and escrow_required is None:
         raise FactError("Enter supplemental Loan Estimate evidence.")
     event = record_event(
         rt,
@@ -84,6 +90,7 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         payload={
             "credit_request_id": request,
             **({"transaction": transaction} if transaction is not None else {}),
+            **({"contract": contract} if contract is not None else {}),
             **({"escrow_analysis": escrow} if escrow is not None else {}),
             **({"escrow_required": escrow_required} if escrow_required is not None else {}),
             **({"rate_locked": locked} if locked is not None else {}),

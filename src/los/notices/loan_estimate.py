@@ -346,16 +346,77 @@ def supplemental_inputs(rt, application_id: str, request_id: str, *, as_of=None)
         return max(found, key=lambda event: (event.occurred_at, event.event_id))
 
     transaction = latest("transaction", "Purpose: documented transaction evidence is required.")
+    contract = latest("contract", "Loan Terms: documented contract evidence is required.")
     lock = latest("rate_locked", "Rate Lock: documented lock status is required.")
     account = latest("escrow_required", "Projected Payments: documented escrow account status is required.")
     result = {
         "transaction": transaction_information(rt, request_id, transaction.payload["transaction"]),
+        "contract": contract_information(contract.payload["contract"]),
         "lock_evidence": lock.payload,
         "escrow_required": account.payload["escrow_required"],
-        "evidence_event_ids": [transaction.event_id, lock.event_id, account.event_id],
+        "evidence_event_ids": [transaction.event_id, contract.event_id, lock.event_id, account.event_id],
     }
     if result["escrow_required"] is True:
         if "escrow_analysis" not in account.payload:
             raise FactError("Projected Payments: sourced escrow analysis is required.")
         result["escrow_analysis"] = escrow_values(account.payload["escrow_analysis"])
     return result
+
+
+@implements("N-08")
+def contract_information(facts: dict) -> dict:
+    """Validate simple contract facts; increasing terms need detailed evidence."""
+    from decimal import Decimal, InvalidOperation
+
+    from los.calc.loan_estimate import adjustable_tables
+
+    boolean_fields = (
+        "principal_may_increase",
+        "rate_may_increase",
+        "payment_may_increase",
+        "prepayment_penalty",
+        "balloon_payment",
+        "payment_changes_other_than_rate",
+        "seasonal",
+        "assumable",
+    )
+    allowed = {*boolean_fields, "late_days", "late_charge", "late_charge_unit", "servicing"}
+    if not isinstance(facts, dict) or set(facts) - allowed:
+        raise FactError("Loan Terms: unrecognized contract evidence.")
+    for field in boolean_fields:
+        if type(facts.get(field)) is not bool:
+            raise FactError(f"Loan Terms: establish {field}.")
+    if any(
+        facts[field]
+        for field in (
+            "principal_may_increase",
+            "rate_may_increase",
+            "payment_may_increase",
+            "prepayment_penalty",
+            "balloon_payment",
+            "payment_changes_other_than_rate",
+            "seasonal",
+        )
+    ):
+        raise FactError("Loan Terms: increasing terms, penalties and nonstandard payments need details.")
+    if type(facts.get("late_days")) is not int or facts["late_days"] <= 0:
+        raise FactError("Late Payment: establish the number of days.")
+    try:
+        raw = facts["late_charge"]
+        if isinstance(raw, (float, bool)):
+            raise ValueError("exact amount required")
+        charge = Decimal(str(raw))
+        if not charge.is_finite() or charge < 0:
+            raise ValueError("nonnegative amount required")
+    except (KeyError, ValueError, InvalidOperation) as exc:
+        raise FactError("Late Payment: establish the late charge.") from exc
+    if facts.get("late_charge_unit") not in {"percent", "dollars"}:
+        raise FactError("Late Payment: establish the unit of the late charge.")
+    if facts.get("servicing") not in {"retain", "transfer"}:
+        raise FactError("Servicing: establish the creditor's intent.")
+    ap, air = adjustable_tables(
+        payment_changes_other_than_rate=facts["payment_changes_other_than_rate"],
+        seasonal=facts["seasonal"],
+        rate_may_increase=facts["rate_may_increase"],
+    )
+    return {**facts, "late_charge": charge, "adjustable_payment_table": ap, "adjustable_rate_table": air}

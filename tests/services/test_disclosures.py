@@ -646,6 +646,20 @@ def test_loan_estimate_assembler_reads_documented_request_scoped_inputs(app_rt):
         "rate_locked": False,
         "cost_offer_expires_at": at(2027, 3, 15),
         "escrow_required": False,
+        "contract": {
+            "principal_may_increase": False,
+            "rate_may_increase": False,
+            "payment_may_increase": False,
+            "prepayment_penalty": False,
+            "balloon_payment": False,
+            "payment_changes_other_than_rate": False,
+            "seasonal": False,
+            "assumable": False,
+            "late_days": 15,
+            "late_charge": "5",
+            "late_charge_unit": "percent",
+            "servicing": "retain",
+        },
     }
     call = Call(app_rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=body)
     record_loan_estimate_evidence(call)
@@ -653,7 +667,8 @@ def test_loan_estimate_assembler_reads_documented_request_scoped_inputs(app_rt):
     assert result["transaction"]["purpose"] == "Purchase"
     assert result["lock_evidence"]["rate_locked"] is False
     assert result["escrow_required"] is False
-    assert len(result["evidence_event_ids"]) == 3
+    assert result["contract"]["prepayment_penalty"] is False
+    assert len(result["evidence_event_ids"]) == 4
 
 
 @pytest.mark.spec("N-08")
@@ -672,3 +687,29 @@ def test_loan_estimate_transaction_rejects_untyped_extra_content(app_rt):
     }
     with pytest.raises(FactError, match="Transaction.*unrecognized"):
         transaction_information(app_rt, CR, evidence)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_contract_facts_require_explicit_no_penalty_and_balloon(app_rt):
+    from los.notices.loan_estimate import contract_information
+
+    facts = {
+        "principal_may_increase": False,
+        "rate_may_increase": False,
+        "payment_may_increase": False,
+        "prepayment_penalty": False,
+        "balloon_payment": False,
+        "payment_changes_other_than_rate": False,
+        "seasonal": False,
+        "assumable": False,
+        "late_days": 15,
+        "late_charge": "5",
+        "late_charge_unit": "percent",
+        "servicing": "retain",
+    }
+    result = contract_information(facts)
+    assert result["prepayment_penalty"] is False
+    assert result["adjustable_payment_table"] is False
+    assert result["adjustable_rate_table"] is False
+    with pytest.raises(FactError, match="Loan Terms.*prepayment_penalty"):
+        contract_information({key: value for key, value in facts.items() if key != "prepayment_penalty"})
