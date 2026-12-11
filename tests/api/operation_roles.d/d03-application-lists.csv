@@ -1,0 +1,2 @@
+method,operation,roles
+GET,applications.party_contacts,customer_service_rep examiner

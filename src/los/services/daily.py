@@ -37,6 +37,8 @@ class Summary:
     closed_incomplete: list[str] = field(default_factory=list)
     counteroffers_expired: list[str] = field(default_factory=list)
     escalations: list[int] = field(default_factory=list)
+    missed_legal: int = 0
+    missed_legal_applications: list[str] = field(default_factory=list)
 
 
 def _application_ids(rt: Runtime) -> list[str]:
@@ -120,10 +122,22 @@ def _escalate(rt: Runtime, today: date) -> list[int]:
 def run_daily(rt: Runtime, today: date | None = None) -> Summary:
     """Run the daily job for `today` (default: the clock date) and return what it did."""
     day = today if today is not None else rt.clock.today()
+    open_legal = {
+        row[0] for row in rt.conn.execute("SELECT deadline_id FROM deadline WHERE status = 'open' AND class = 'M'")
+    }
     missed = mark_missed(rt, day)
+    newly_missed = [
+        row
+        for row in rt.conn.execute(
+            "SELECT deadline_id, application_id FROM deadline WHERE status = 'missed' AND class = 'M'"
+        )
+        if row[0] in open_legal
+    ]
     for application_id in _application_ids(rt):
         warnings(rt, application_id)
     closed = _close_incomplete(rt, day)
     expired = _expire_counteroffers(rt, day)
     escalations = _escalate(rt, day)
-    return Summary(day, missed, closed, expired, escalations)
+    return Summary(
+        day, missed, closed, expired, escalations, len(newly_missed), sorted({row[1] for row in newly_missed})
+    )

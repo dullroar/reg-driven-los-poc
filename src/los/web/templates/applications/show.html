@@ -88,6 +88,8 @@
     </tbody>
   </table>
   {% else %}<p>No party yet.</p>{% endif %}
+  <p>Current notice recipient: {% for p in app.parties if p.party_id == app.notice_recipient_party_id %}{{ p.legal_name | or_not_recorded }}{% else %}Not recorded{% endfor %}</p>
+  {% if contacts %}<h3>Contact data</h3><ul>{% for p in app.parties %}{% if p.party_id in contacts %}<li>{{ p.legal_name | or_not_recorded }}: {{ structured(contacts[p.party_id].contact_points, known) }}{% for address in contacts[p.party_id].addresses %}; {{ address.line1 | or_not_recorded }}, {{ address.city | or_not_recorded }}, {{ address.state | or_not_recorded }} {{ address.postal_code | or_not_recorded }}{% endfor %}</li>{% endif %}{% endfor %}</ul>{% endif %}
   {% if open and app.parties and can("applications.add_party") %}
   <form method="post" action="/applications/{{ aid }}/notice-recipient" class="inline-form">
     <label for="notice_recipient">Notice recipient of the application</label>
@@ -146,6 +148,20 @@
   {% else %}<p>No open task.</p>{% endif %}
 </section>
 
+<section aria-label="Recorded items">
+<h2>Charged fees</h2><ul>{% for f in items.fees %}<li>{{ f.fee_type | label("fee.fee_type") }}: {{ f.amount | money }}</li>{% else %}<li>No charged fee.</li>{% endfor %}</ul>
+<h2>Recorded documents</h2><ul>{% for d in items.documents %}<li>{{ d.document_type | label("document.document_type") }}: {{ d.source | or_not_recorded }}</li>{% else %}<li>No recorded document.</li>{% endfor %}</ul>
+<h2>Documents asked for</h2><ul>{% for v in items.verification_requests %}<li>{{ ("credit_request:" ~ v.credit_request_id) | name | plain }}: {{ v.document_type | label("document.document_type") }}</li>{% else %}<li>No document asked for.</li>{% endfor %}</ul>
+<h2>Insurance policies</h2><ul>{% for p in items.policies %}<li>{{ p.carrier | or_not_recorded }}: {{ p.policy_number | or_not_recorded }} · {{ p.building_coverage | money }}</li>{% else %}<li>No insurance policy.</li>{% endfor %}</ul>
+<h2>Booked classification</h2>
+<ul>
+{% for loan in items.loans %}
+  <li>{{ loan.accounting_classification | or_not_recorded | replace("_", " ") }} · {{ loan.call_report_category | or_not_recorded | replace("_", " ") }} · {{ loan.cecl_segment | or_not_recorded | replace("_", " ") }}</li>
+{% else %}
+  <li>No booked loan.</li>
+{% endfor %}
+</ul>
+</section>
 {% if open and can("documents.record") %}
 <section aria-label="Documents">
   <h2>Documents and verification</h2>

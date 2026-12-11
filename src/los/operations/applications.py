@@ -377,6 +377,7 @@ def get_application(call: Call) -> dict:
     return {
         "application_id": application_id,
         "application_number": facts.get(intake.NUMBER),
+        "notice_recipient_party_id": facts.get("notice_recipient_party_id"),
         "originating_institution_id": facts.get("originating_institution_id"),
         "originating_office_id": facts.get("originating_office_id"),
         "originating_office_name": _office_name(call, facts),
@@ -390,6 +391,77 @@ def get_application(call: Call) -> dict:
         "credit_requests": requests,
         "open_tasks": open_tasks,
     }
+
+
+@operation(
+    "applications.recorded_items",
+    "GET",
+    "/applications/{application_id}/recorded-items",
+    summary="List recorded items of an application",
+)
+def recorded_items(call: Call) -> dict:
+    """Return fees, documents, verification requests, insurance policies and booked loans."""
+    app = _application(call)
+    rt = call.rt
+
+    def fields(entity: str, entity_id: str, names: tuple[str, ...]) -> dict:
+        values = current_values(call, entity, entity_id)
+        return {key: values.get(key) for key in names}
+
+    def rows(entity: str, sql: str, names: tuple[str, ...]) -> list[dict]:
+        return [fields(entity, row[0], names) for row in rt.conn.execute(sql, (app,))]
+
+    fees = rows(
+        "fee",
+        "SELECT f.id FROM fee f JOIN credit_request c ON c.id=f.credit_request_id WHERE c.application_id=?",
+        ("fee_type", "amount"),
+    )
+    policies = rows(
+        "insurance_policy",
+        "SELECT DISTINCT p.id FROM insurance_policy p JOIN collateral_link l ON l.collateral_id=p.collateral_id "
+        "JOIN credit_request c ON c.id=l.credit_request_id WHERE c.application_id=?",
+        ("carrier", "policy_number", "building_coverage"),
+    )
+    loans = rows(
+        "loan",
+        "SELECT l.id FROM loan l JOIN credit_request c ON c.id=l.credit_request_id WHERE c.application_id=?",
+        ("accounting_classification", "call_report_category", "cecl_segment"),
+    )
+    documents = [
+        fields("document", e.payload["document_id"], ("document_type", "source"))
+        for e in events_of(rt, app, "application_document_recorded")
+    ]
+    requests = [e.payload for e in events_of(rt, app, "verification_documents_requested")]
+    return {
+        "fees": fees,
+        "policies": policies,
+        "loans": loans,
+        "documents": documents,
+        "verification_requests": requests,
+    }
+
+
+@operation(
+    "applications.party_contacts",
+    "GET",
+    "/applications/{application_id}/party-contacts",
+    summary="Read party contact data",
+    roles=("customer_service_rep", "examiner"),
+)
+def party_contacts(call: Call) -> dict:
+    """Return the contact points and addresses of parties on the application."""
+    app = _application(call)
+    rt = call.rt
+    parties = []
+    for row in rt.conn.execute("SELECT DISTINCT party_id FROM application_party WHERE application_id = ?", (app,)):
+        party_id = row[0]
+        facts = current_values(call, "party", party_id)
+        addresses = [
+            current_values(call, "address", a[0])
+            for a in rt.conn.execute("SELECT id FROM address WHERE party_id = ?", (party_id,))
+        ]
+        parties.append({"party_id": party_id, "contact_points": facts.get("contact_points"), "addresses": addresses})
+    return {"parties": parties}
 
 
 # ------------------------------------------------------------------------------------------------ commands
