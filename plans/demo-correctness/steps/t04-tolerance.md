@@ -51,4 +51,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- The excess can be shown before consummation. It must not create EV-16. EV-16 records actual consummation. At that event, use the computed excess to open DL-07a. Meeting DL-07a needs both the refund and delivery or mailing of the corrected disclosure. See the baseline and cure row of the [primary source check](../records/t-source-audit.md).

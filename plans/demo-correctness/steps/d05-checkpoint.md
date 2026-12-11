@@ -60,6 +60,9 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `41dea1e`. All 4,569 tests, 23 subtests, 56 HTTP system cases, and eight browser walks passed. The strict trace, document, scope, and secret checks passed. The driver regenerated ten screenshots during the replay.
+- The [screen ideas record](../records/screen-ideas.md) maps each of the 15 ideas to a test and page. The [cycle 7 summary](../../../test-cases/results/cycle-7-summary.md) links the generated system report. This is automated evidence only.
+
 ## Resume notes
 
 (none)
