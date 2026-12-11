@@ -1,6 +1,6 @@
 ---
 id: t02-spec-atr
-status: pending
+status: done
 depends_on: [t01-spec-trid]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-11T18:04:10Z"
+evidence: gate passed 2026-12-11 (driver-verified)
 ---
 
 # Specify ability to repay, the debt-to-income ratio and the qualified mortgage test
