@@ -188,11 +188,12 @@ def cost_rows(rt, request_id: str) -> dict:
 
 @implements("N-08")
 def escrow_values(evidence: dict) -> dict:
-    """Calculate sourced T07 escrow inputs; line allocation still needs review."""
+    """Calculate sourced T07 escrow inputs and validate documented LE collections if supplied."""
     from datetime import date
     from decimal import Decimal, InvalidOperation
 
     from los.calc.escrow import estimate_escrow, sourced_charge
+    from los.notices.loan_estimate_escrow import initial_escrow_disclosure
 
     try:
         first_payment = date.fromisoformat(evidence["first_payment_date"])
@@ -206,12 +207,15 @@ def escrow_values(evidence: dict) -> dict:
         estimate = estimate_escrow(first_payment, charges, **limits)
     except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
         raise FactError(f"Projected Payments: the sourced escrow estimate needs review: {exc}.") from exc
-    return {
+    result = {
         "monthly": estimate.monthly,
         "initial_deposit": estimate.initial_deposit,
         "charges": estimate.charges,
         "first_payment_date": first_payment,
     }
+    if "line_items" in evidence:
+        result["itemized"] = initial_escrow_disclosure(estimate.charges, estimate.monthly, evidence["line_items"])
+    return result
 
 
 @implements("N-08")
@@ -633,7 +637,7 @@ def purchase_facts(facts: dict) -> dict:
 
 @implements("N-08")
 def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=None) -> dict:
-    """Assemble supported no-fee, no-escrow purchase and refinance content.
+    """Assemble supported fixed purchase and adjustable refinance content.
 
     Other terms and costs stop for review. This is not the official form layout.
     """
@@ -678,8 +682,26 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     if not is_arm and (transaction["purpose"] != "Purchase" or transaction["product"] != "Fixed Rate"):
         raise FactError("Product: this disclosure builder supports plain fixed purchase or adjustable refinance only.")
     purchase = supp["refinance"] if is_arm else supp["purchase"]
-    if supp["escrow_required"] is not False:
-        raise FactError("Initial Escrow Payment: itemized escrow disclosure needs review.")
+    escrow = None
+    escrow_monthly = Decimal(0)
+    escrowed = {}
+    if supp["escrow_required"] is True:
+        analysis = supp["escrow_analysis"]
+        if analysis["first_payment_date"] != _optional(rt, "credit_request", request_id, "first_payment_date"):
+            raise FactError("Projected Payments: the escrow analysis needs the current first payment date.")
+        if "itemized" not in analysis:
+            raise FactError("Initial Escrow Payment: documented collection months and amounts are required.")
+        escrow = analysis["itemized"]
+        escrow_monthly = escrow["monthly_exact"]
+        monthly_items = escrow["monthly_by_category"]
+        escrowed = {
+            "property_tax_monthly": monthly_items.get("property_tax", Decimal(0)),
+            "insurance_monthly": monthly_items.get("homeowners_insurance", Decimal(0))
+            + monthly_items.get("flood_insurance", Decimal(0)),
+            "assessments_monthly": monthly_items.get("assessment", Decimal(0)),
+        }
+        if any(amount > purchase[field] for field, amount in escrowed.items()):
+            raise FactError("Taxes, Insurance & Assessments: escrowed charges exceed the documented property costs.")
     if any(data["costs"][section]["lines"] for section in ("g1", "g2", "g3", "g4")):
         raise FactError("Closing Costs: this fee section needs itemization evidence.")
     point_line = None
@@ -740,6 +762,10 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         raise FactError("Closing Costs: fee lines exceed the supported limit.")
     loan_costs = sum((data["costs"][section]["exact_total"] for section in ("f1", "f2", "f3")), Decimal(0))
     loan_costs_display = sum((data["costs"][section]["display_total"] for section in ("f1", "f2", "f3")), Decimal(0))
+    other_costs = escrow["exact_total"] if escrow is not None else Decimal(0)
+    other_costs_display = escrow["display_total"] if escrow is not None else Decimal(0)
+    closing_costs = loan_costs + other_costs
+    closing_costs_display = loan_costs_display + other_costs_display
     if purchase["specific_lender_credits"] != 0 or purchase["general_lender_credits"] != 0:
         raise FactError("Lender Credits: nonzero credit disclosure needs review.")
     if not is_arm and purchase["third_party_payments"] < transaction["sale_price"]:
@@ -841,13 +867,15 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
                 "high_exact": Decimal(str(item["high_exact"])),
                 "low_display": Decimal(str(item["low"])),
                 "high_display": Decimal(str(item["high"])),
+                "total_low_display": projected_total(Decimal(str(item["low_exact"])), Decimal(0), escrow_monthly),
+                "total_high_display": projected_total(Decimal(str(item["high_exact"])), Decimal(0), escrow_monthly),
             }
             for item in bounds[1:]
         ]
-        cash = alternative_cash_to_close(terms["loan_amount"], loan_costs, purchase["total_payoffs"])
+        cash = alternative_cash_to_close(terms["loan_amount"], closing_costs, purchase["total_payoffs"])
     else:
         cash = purchase_cash_to_close(
-            closing_costs=loan_costs,
+            closing_costs=closing_costs,
             loan_amount=terms["loan_amount"],
             sale_price=transaction["sale_price"],
             assumed_loans=purchase["assumed_loans"],
@@ -863,11 +891,20 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     }
     if not is_arm:
         rounded_cash["closing_costs_financed"] = -cost_subtotal([-cash["closing_costs_financed"]])
-        rounded_cash["closing_costs"] = loan_costs_display
+        rounded_cash["closing_costs"] = closing_costs_display
     else:
-        rounded_cash["closing_costs"] = -loan_costs_display
+        rounded_cash["closing_costs"] = -closing_costs_display
     rounded_cash["cash_to_close"] = sum(rounded_cash.values(), Decimal(0))
+    if is_arm and cash["closing_costs_financed"] > 0:
+        rounded_cash["closing_costs_financed"] = cost_subtotal([cash["closing_costs_financed"]])
     monthly_taxes = purchase["property_tax_monthly"] + purchase["insurance_monthly"] + purchase["assessments_monthly"]
+
+    def inclusion(field):
+        amount = escrowed.get(field, Decimal(0))
+        if amount == 0:
+            return "not in escrow"
+        return "in escrow" if amount == purchase[field] else "partly in escrow"
+
     return {
         "general": {**data["general"], **transaction, "rate_lock": data["rate_lock"]},
         "loan_terms": {
@@ -883,8 +920,9 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             "years": f"1-{((air['first_change_month'] - 1 if air else len(payments)) + 11) // 12}",
             "principal_and_interest": terms["principal_and_interest"],
             "mortgage_insurance": Decimal(0),
-            "escrow": Decimal(0),
-            "total_monthly": projected_total(terms["principal_and_interest"], Decimal(0), Decimal(0)),
+            "escrow": cost_subtotal([escrow_monthly]),
+            "escrow_exact": escrow_monthly,
+            "total_monthly": projected_total(terms["principal_and_interest"], Decimal(0), escrow_monthly),
             "taxes_insurance_assessments": cost_subtotal([monthly_taxes]),
             "taxes_insurance_assessments_exact": monthly_taxes,
             "tax_basis": purchase["tax_basis"],
@@ -892,13 +930,18 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             "property_tax_monthly": purchase["property_tax_monthly"],
             "insurance_monthly": purchase["insurance_monthly"],
             "assessments_monthly": purchase["assessments_monthly"],
-            "included_in_escrow": False,
+            "included_in_escrow": escrow is not None,
+            "property_tax_escrow": inclusion("property_tax_monthly"),
+            "insurance_escrow": inclusion("insurance_monthly"),
+            "assessments_escrow": inclusion("assessments_monthly"),
             "adjustable_ranges": ranges,
         },
         "costs": data["costs"],
         "loan_costs_display": loan_costs_display,
+        "other_costs_display": other_costs_display,
+        **({"initial_escrow": escrow} if escrow is not None else {}),
         **({"points": point_line} if point_line is not None else {}),
-        "closing_costs_display": loan_costs_display,
+        "closing_costs_display": closing_costs_display,
         "cash_to_close": cash,
         "cash_to_close_display": rounded_cash,
         "alternative_cash_table": is_arm,

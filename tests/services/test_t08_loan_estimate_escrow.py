@@ -1,5 +1,6 @@
 """Disclose sourced initial collections without inventing an aggregate adjustment."""
 
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -8,6 +9,7 @@ import pytest
 from los.calc.escrow import Charge, estimate_escrow
 from los.errors import FactError
 from los.notices.loan_estimate_escrow import initial_escrow_disclosure
+from tests.services.test_disclosures import APP, CR, METHOD, USER, app_rt, key, loan_estimate_fixed_app  # noqa: F401
 
 
 def _estimates():
@@ -86,3 +88,59 @@ def test_loan_estimate_escrow_refuses_missing_or_inconsistent_line_evidence(fiel
     items[0][field] = value
     with pytest.raises(FactError, match=message):
         initial_escrow_disclosure(estimate.charges, estimate.monthly, items)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_escrow_saves_exact_items_and_displays_reflected_costs(loan_estimate_fixed_app):  # noqa: F811
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+    from los.services.disclosures import send_loan_estimate
+
+    rt = loan_estimate_fixed_app
+    first = rt.store.get("credit_request", CR, "first_payment_date").value
+    key(rt, "document", "DOC-ESCROW")
+    record_loan_estimate_evidence(
+        Call(
+            rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={
+                "evidence_document_id": "DOC-ESCROW",
+                "escrow_required": True,
+                "escrow_analysis": {
+                    "first_payment_date": first.isoformat(),
+                    "charges": [
+                        {
+                            "kind": kind,
+                            "amount": amount,
+                            "disbursement_date": first.isoformat(),
+                            "source": "DOC-ESCROW",
+                            "deadlines_reviewed": True,
+                        }
+                        for kind, amount in [("tax", "1203.00"), ("insurance", "353.88")]
+                    ],
+                    "line_items": [
+                        {"category": "homeowners_insurance", "monthly_amount": "29.49", "months_at_closing": 1},
+                        {"category": "property_tax", "monthly_amount": "100.25", "months_at_closing": 1},
+                    ],
+                },
+            },
+        )
+    )
+    identifier = send_loan_estimate(rt, APP, by=USER, method=METHOD)[0]
+    row = rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    snapshot = json.loads(row["data_snapshot"])
+    assert snapshot["initial_escrow"]["exact_total"] == "129.74"
+    assert snapshot["initial_escrow"]["display_total"] == "129"
+    assert snapshot["cash_to_close"]["cash_to_close"] == "829.74"
+    assert snapshot["cash_to_close_display"]["cash_to_close"] == "829"
+    assert "Estimated Escrow: 130" in row["content"]
+    assert "Estimated Total Monthly Payment: 180" in row["content"]
+    assert "Estimated Closing Costs: 129" in row["content"]
+    assert "Homeowner's Insurance: 29.49 per month for 1 mo. — 29" in row["content"]
+    assert "Property tax: 100.25 per month; in escrow" in row["content"]
+    assert "Insurance: 50.00 per month; partly in escrow" in row["content"]
+    assert "Aggregate Adjustment" not in row["content"]
+    assert "aggregate_adjustment" not in row["data_snapshot"]
