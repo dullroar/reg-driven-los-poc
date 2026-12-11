@@ -31,3 +31,7 @@ List the required content items of §§ 1026.37 and 1026.38 that the product mus
 ## Resolution
 
 Applied, by the second option. Section 8 says that the proof of concept prints a summary sheet only and lists what the sheet shows and what is not built. The regulatory content of §§ 1026.37 and 1026.38 stays **[U]**. A product for real use needs that list; the operator must decide when to build it.
+
+## Revision 4 specification resolution
+
+Section 8 lists the planned disclosure content. Existing summary output remains a demonstration until steps `t03` through `t10` and `t13` implement and verify the applicable content. Official form layout and unchecked source readings remain outside this resolution.

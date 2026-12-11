@@ -1,0 +1,3 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+fee,disclosure_section,Text,,M,057,3.7,Disclosure section,Loan Estimate section for the fee.
+fee,tolerance_evidence,Record,,E,077,3.7,Tolerance evidence,Service and provider facts and estimate basis.

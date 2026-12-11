@@ -1,6 +1,6 @@
 ---
 id: t01-spec-trid
-status: pending
+status: done
 depends_on: [d05-checkpoint]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-11T17:42:22Z"
+evidence: gate passed 2026-12-11 (driver-verified)
 ---
 
 # Specify the content of the Loan Estimate and the Closing Disclosure, the tolerances, the APR and escrow

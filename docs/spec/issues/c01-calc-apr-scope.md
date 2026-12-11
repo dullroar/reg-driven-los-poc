@@ -2,7 +2,7 @@
 id: c01-calc-apr-scope
 spec_ids: ["050", "§ 1026.22"]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -27,3 +27,7 @@ None to the specification text. A later code step must add the other cases befor
 ## Resolution
 
 Deferred. This is a limit of the code, not an error of the specification. A later calculation step must cover the irregular cases. Part III (the note after the table of OI-09 to OI-11) now says that the APR calculation covers regular periods only.
+
+## Revision 4 specification resolution
+
+The specification now requires the irregular and multiple-advance cases. The existing implementation limit remains until step `t05-apr-irregular` builds and verifies them.

@@ -458,6 +458,7 @@ One fee or charge on a credit request.
 | `accounting_treatment` | Accounting treatment | Code | `fee.accounting_treatment` | Legal requirement | 185, 208 | Deferred net, recognized at origination or pass-through. |
 | `amount` | Amount | Money | - | Legal requirement | 026 | The amount of the fee. |
 | `consumer_may_shop` | Consumer may shop | Bool | - | Legal requirement | 077 | It feeds the tolerance bucket. |
+| `disclosure_section` | Disclosure section | Text | - | Legal requirement | 057 | Loan Estimate section for the fee. |
 | `estimate_history` | Estimate history | Record | - | Election | 068, 077 | Each disclosed amount, with the disclosure ID and the changed-circumstance ID. |
 | `fee_type` | Fee type | Code | `fee.fee_type` | Legal requirement | 026 | The type of the fee. |
 | `finance_charge` | Finance charge | Bool | - | Derived | 050 | Derived from the finance charge rules of Regulation Z. |
@@ -468,6 +469,7 @@ One fee or charge on a credit request.
 | `paid_to_category` | Paid to category | Code | `fee.paid_to_category` | Legal requirement | 026 | Creditor, affiliate or third party. |
 | `payee_party_id` | Payee | Id | - | Legal requirement | 026 | The party that gets the fee. |
 | `tolerance_bucket` | Tolerance bucket | Code | `fee.tolerance_bucket` | Derived | 077 | Zero, ten percent aggregate or no limit. |
+| `tolerance_evidence` | Tolerance evidence | Record | - | Election | 077 | Service and provider facts and estimate basis. |
 
 ### Entity `financial_statement`
 

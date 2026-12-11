@@ -45,3 +45,7 @@
 - DL-41: MLA written and oral disclosure timing before or at obligation or account establishment.
 - N-20: written and oral MLA disclosures; timing is before or at obligation.
 - AT-54–60: scope, check timing, exceptions, MAPR, terms, delivery and open-end cycle.
+
+## T01 TRID specification
+
+- AT-61–80: tolerance and cure, group reset, rounding and comparisons, APR, escrow, waiting period, list timing and amount financed.

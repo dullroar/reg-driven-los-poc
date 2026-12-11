@@ -4,6 +4,8 @@ Newest first. Each line names the issue files (in `issues/`) that caused the cha
 
 ## Revision 4 (2026-12-09)
 
+- Specify planned TRID content, fee tolerance, APR and escrow evidence, corrected-disclosure comparisons and written-list timing. Specify standard and alternative cash-to-close rows and change statements. Reserve AT-61 through AT-80. Existing demonstrations and deferred implementation remain identified. (c10-notices-rest-n08-content-deferred, c01-calc-apr-scope, t01-trid-unverified)
+
 - Specify bounded MLA coverage, evidence, MAPR and disclosure requirements; reserve AR-21, DL-41, N-20 and AT-54–60. (c04-mla-counsel)
 
 - Specify request-scoped RESPA coverage and separate origination duties, source and simulated-delivery boundaries; reserve AR-20, DL-35–40, N-14–19 and AT-47–53. (c01-respa-evidence-and-scope)
