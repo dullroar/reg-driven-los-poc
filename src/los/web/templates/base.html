@@ -36,6 +36,7 @@
     <ul class="blockers">
       {% for b in error.blockers %}
       <li>{{ b.text }}
+        {% if b.next_step %}<span>{{ b.next_step.text }}</span>{% endif %}
         {% if b.spec_id %}
         {% set link %}<a class="badge badge-block" href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>{% endset %}
         <span class="rule">Rule: {% if b.rule_name %}{{ b.rule_name }} ({{ link }}){% else %}{{ link }}{% endif %}.</span>

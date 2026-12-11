@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, date_time, error_context, operate, redirect, render, yes_no
+from los.web.deps import UserDep, date_time, error_context, operate, redirect, render, stop_error_context, yes_no
 from los.web.routes.applications import _known_names, plain, words
 
 router = APIRouter()
@@ -156,7 +156,7 @@ async def send(request: Request, application_id: str, notice_id: str, _user: Use
         return redirect(f"/communications/{outcome.data['communication_ids'][0]}", flash=sent)
     if outcome.status == 404:
         raise _fail(outcome)
-    return _list_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
+    return _list_page(request, application_id, error=stop_error_context(request, outcome), status_code=outcome.status)
 
 
 def _communication_page(request: Request, communication_id: str, *, error=None, status_code: int = 200):

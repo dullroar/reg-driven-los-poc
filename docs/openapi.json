@@ -7313,7 +7313,7 @@
     },
     "/api/v1/applications/{application_id}/gates/{gate_id}": {
       "get": {
-        "description": "The result of one gate now: passed and the blockers.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"gate_id\", \"passed\", \"blockers\"}`. `blockers` is a list of `{\"code\", \"text\",\n\"spec_id\"}`. It changes nothing. The query gives the values that the gate reads: G-01 needs `credit_request_id`\nand `fee_type`; G-02 takes `credit_request_id`; G-03 takes `decision`; G-04 needs `decision_id`; G-05 takes\n`consummation_date` (default today); G-06 needs `disbursement_id` (the releaser is the user of the call); G-07\nneeds `loan_id`. 404 for an unknown application or gate. 400 `bad_request` for a missing or bad value.",
+        "description": "The result of one gate now: passed and the blockers.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"gate_id\", \"passed\", \"blockers\"}`. `blockers` is a list of `{\"code\", \"text\",\n\"spec_id\", \"next_step\"}`. A next step suggests a review or authorized operation; it does not perform or authorize\nthe act. It changes nothing. The query gives the values that the gate reads: G-01 needs `credit_request_id`\nand `fee_type`; G-02 takes `credit_request_id`; G-03 takes `decision`; G-04 needs `decision_id`; G-05 takes\n`consummation_date` (default today); G-06 needs `disbursement_id` (the releaser is the user of the call); G-07\nneeds `loan_id`. 404 for an unknown application or gate. 400 `bad_request` for a missing or bad value.",
         "operationId": "gates.check",
         "parameters": [
           {
@@ -17316,6 +17316,100 @@
           "underwriter",
           "approver",
           "appraiser",
+          "closer",
+          "funding_authorizer",
+          "funding_releaser",
+          "compliance",
+          "examiner",
+          "administrator"
+        ]
+      }
+    },
+    "/api/v1/gates/stop-advice": {
+      "get": {
+        "description": "Read suggested review steps for gate blockers.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Approver, Closer, Funding Authorizer, Funding Releaser, Compliance Specialist, Examiner, Administrator.\n\nRead a suggested role and operation for a blocker code; this does not authorize or perform an act.",
+        "operationId": "gates.stop_advice",
+        "parameters": [
+          {
+            "description": "Gate blocker code. Unknown codes receive general review guidance.",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read suggested review steps for gate blockers",
+        "tags": [
+          "gates"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "customer_service_rep",
+          "underwriter",
+          "approver",
           "closer",
           "funding_authorizer",
           "funding_releaser",

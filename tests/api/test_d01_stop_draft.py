@@ -1,7 +1,30 @@
 """Next-step advice is tied to an operation's actual authority."""
 
+import pytest
+
 from tests.api.test_closing import closing  # noqa: F401 - shared API fixture
 from tests.api.test_decisions import APP, set_status
+
+
+@pytest.mark.operation("gates.stop_advice")
+def test_stop_advice_read_is_available_to_examiner_and_preserves_fallback(api):
+    response = api.get("/gates/stop-advice", "u-exam", code="G03_ORGANIZATION_MISSING")
+    assert response.status_code == 200
+    assert response.json()["next_step"]["operation"] == "organizations.assign"
+    fallback = api.get("/gates/stop-advice", "u-comp", code="unknown")
+    assert fallback.json()["next_step"]["operation"] == "gates.check"
+
+
+def test_stop_loan_estimate_review_is_distinct_from_intent_and_role_can_read(api):
+    estimate = api.get("/gates/stop-advice", "u-officer", code="G02_NO_LOAN_ESTIMATE").json()["next_step"]
+    assert estimate["text"] == "Ask a Loan Officer to review the Loan Estimate delivery evidence."
+    assert "intent" not in estimate["text"].lower()
+    assert estimate["role"] == "loan_officer" and estimate["operation"] == "events.list"
+    operations = api.get("/operations", "u-officer").json()["items"]
+    event_read = next(item for item in operations if item["name"] == "events.list")
+    assert not event_read["roles"] or "loan_officer" in event_read["roles"]
+    already_locked = api.get("/gates/stop-advice", "u-comp", code="G08_ALREADY_LOCKED").json()["next_step"]
+    assert already_locked["operation"] == "hmda.quarter" and "review" in already_locked["text"]
 
 
 def test_stop_gate_advice_identifies_authorized_office_act(api, db_path):

@@ -497,3 +497,21 @@ def error_context(outcome: Outcome) -> dict:
         "blockers": error.get("blockers") or [],
         "code": error.get("code", ""),
     }
+
+
+def stop_error_context(request: Request, outcome: Outcome, *, hmda: bool = False) -> dict:
+    """Enrich a refusal using the authorized read operation, preserving its API envelope."""
+    error = error_context(outcome)
+    if error["message"] == "a gate blocks this act":
+        error["message"] = "A gate stops this act."
+    error["blockers"] = [dict(blocker) for blocker in error["blockers"]]
+    for blocker in error["blockers"]:
+        code = blocker.get("code", "")
+        if code == "G04_REASONS_NOT_REVIEWED":
+            blocker["text"] = blocker.get("text", "").replace("against the file", "against the application")
+        if hmda and blocker.get("spec_id") == "AR-08" and not code.startswith("G08_"):
+            code = "G08_REVIEW"
+        found = operate(request, "gates.stop_advice", query={"code": code})
+        if found.ok:
+            blocker["next_step"] = found.data.get("next_step")
+    return error

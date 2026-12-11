@@ -118,8 +118,10 @@ Do this task to prove that an outcome is correct.
 
 10. Click **AR-05** in the first heading.
 11. Read **Rule text**. This is the requirement of the specification.
+12. Open **Code and tests** to inspect the code and tests.
 
-Result: the trace page shows the requirement AR-05, the code and the tests.
+Result: the trace page shows the requirement AR-05. Code and tests are in a closed section until you open it.
+
 The product does not show the text of the regulation.
 To read it, search for the citation of step 3 on the official site `https://www.ecfr.gov`.
 In "12 CFR 1026.35(a)(1)", 12 is the title, 1026 is the part and 35 is the section.

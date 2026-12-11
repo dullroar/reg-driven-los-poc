@@ -12,6 +12,7 @@ from typing import Any
 
 from los.errors import WorkflowError
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
+from los.operations.stop_advice import advice
 from los.workflow import closing as closing_workflow
 from los.workflow.gates import Blocker, GateResult, check
 from los.workflow.states import status_of
@@ -38,9 +39,11 @@ def require_application(call: Call, application_id: str) -> None:
         raise NotFound(f"there is no application {application_id}")
 
 
-def blocker_data(result: GateResult) -> list[dict[str, str]]:
+def blocker_data(result: GateResult) -> list[dict[str, Any]]:
     """The blockers of a gate result as plain data: `code`, `text`, `spec_id`."""
-    return [{"code": b.code, "text": b.text, "spec_id": b.spec_id} for b in result.blockers]
+    return [
+        {"code": b.code, "text": b.text, "spec_id": b.spec_id, "next_step": advice(b.code)} for b in result.blockers
+    ]
 
 
 def gate_blocked_from(message: str, gate_id: str) -> GateBlocked:
@@ -63,8 +66,8 @@ def _day(call: Call, text: str | None) -> date:
         raise BadRequest("consummation_date is not a date", {"consummation_date": "use YYYY-MM-DD"}) from None
 
 
-def _group(blockers: list[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
-    groups: dict[str, list[dict[str, str]]] = {name: [] for name, _ in GROUPS}
+def _group(blockers: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    groups: dict[str, list[dict[str, Any]]] = {name: [] for name, _ in GROUPS}
     groups["other"] = []
     for blocker in blockers:
         for name, starts in GROUPS:

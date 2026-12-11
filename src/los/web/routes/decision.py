@@ -22,6 +22,7 @@ from los.web.deps import (
     redirect,
     render,
     require_role,
+    stop_error_context,
 )
 from los.web.routes.applications import _known_names, plain, words
 
@@ -320,7 +321,7 @@ def _done(request: Request, application_id: str, outcome, flash: str, posted: di
     if outcome.status == 404:
         raise _fail(outcome)
     return _decision_page(
-        request, application_id, error=error_context(outcome), status_code=outcome.status, posted=posted
+        request, application_id, error=stop_error_context(request, outcome), status_code=outcome.status, posted=posted
     )
 
 

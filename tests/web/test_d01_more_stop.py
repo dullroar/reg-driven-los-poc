@@ -5,6 +5,7 @@ from tests.api.conftest import Api
 from tests.api.test_decisions import APP, PARTY, deny, set_status
 from tests.api.test_notices_fees import prepare
 from tests.web.conftest import sign_in
+from tests.web.screen_text import screen_problems, visible_text
 
 
 def test_stop_fee_names_responsible_review(client, db_path):
@@ -14,7 +15,9 @@ def test_stop_fee_names_responsible_review(client, db_path):
         f"/applications/{APP}/fees", data={"credit_request_id": "s01-cr-1", "fee_type": "appraisal", "amount": "450.00"}
     )
     assert response.status_code == 409
+    assert "A gate stops this act." in response.text
     assert "Ask a Loan Officer to review" in response.text
+    assert screen_problems(response.text) == [], visible_text(response.text)
 
 
 def test_stop_verification_names_responsible_review(client, db_path):
@@ -28,6 +31,7 @@ def test_stop_verification_names_responsible_review(client, db_path):
     )
     assert response.status_code == 409
     assert "Ask a Loan Officer to review the Loan Estimate delivery evidence." in response.text
+    assert screen_problems(response.text) == []
 
 
 def test_stop_notice_names_responsible_review(client, db_path):
@@ -40,6 +44,7 @@ def test_stop_notice_names_responsible_review(client, db_path):
     )
     assert response.status_code == 409
     assert "Ask a Compliance Specialist to review this gate." in response.text
+    assert screen_problems(response.text) == [], visible_text(response.text)
 
 
 def test_stop_hmda_names_responsible_review(client, db_path):
@@ -48,4 +53,6 @@ def test_stop_hmda_names_responsible_review(client, db_path):
     sign_in(client, "u-comp")
     response = client.post("/reports/hmda/2027Q1/lock")
     assert response.status_code == 409
+    assert "A gate stops this act." in response.text
     assert "Ask a Compliance Specialist to review the register quarter" in response.text
+    assert screen_problems(response.text) == []

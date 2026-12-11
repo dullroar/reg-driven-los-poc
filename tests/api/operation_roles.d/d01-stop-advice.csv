@@ -1,0 +1,2 @@
+method,operation,roles
+GET,gates.stop_advice,loan_officer customer_service_rep underwriter approver closer funding_authorizer funding_releaser compliance examiner administrator

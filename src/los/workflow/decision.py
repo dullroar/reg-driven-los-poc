@@ -156,21 +156,34 @@ def _exposure(rt: Runtime, application_id: str, amounts: Mapping[str, Decimal]) 
 # -- the gate -------------------------------------------------------------------------------------
 
 
-def _gate_blockers(rt: Runtime, application_id: str, decision: str, proposed_terms=None) -> list[str]:
-    """The blockers of gate G-03, if the gate is registered at call time. This step does not write the gate."""
+class _GateControlError(ControlError):
+    """Retain the exact gate result that caused a decision refusal."""
+
+    def __init__(self, result: Any) -> None:
+        texts = [str(getattr(b, "text", b)) for b in getattr(result, "blockers", ())]
+        super().__init__(f"The decision gate {DECISION_GATE} blocks: {'; '.join(texts)}", spec_ids=("G-03",))
+        self.gate_result = result
+
+
+def _gate_result(rt: Runtime, application_id: str, decision: str, proposed_terms=None) -> Any:
     try:
         module = importlib.import_module("los.workflow.gates")
     except ModuleNotFoundError as error:
         if (error.name or "").startswith("los.workflow.gates"):
-            return []
+            return None
         raise
     registry = getattr(module, "GATES", None)
     entry = registry.get(DECISION_GATE) if isinstance(registry, dict) else None
     function = entry if callable(entry) else getattr(entry, "function", None)
     if function is None:
-        return []
-    result = function(rt, application_id, decision=decision, proposed_terms=proposed_terms)
-    if getattr(result, "passed", True):
+        return None
+    return function(rt, application_id, decision=decision, proposed_terms=proposed_terms)
+
+
+def _gate_blockers(rt: Runtime, application_id: str, decision: str, proposed_terms=None) -> list[str]:
+    """Compatibility view of the decision gate's blocker text."""
+    result = _gate_result(rt, application_id, decision, proposed_terms)
+    if result is None or getattr(result, "passed", True):
         return []
     return [str(getattr(b, "text", b)) for b in getattr(result, "blockers", ())] or ["The gate G-03 blocks."]
 
@@ -249,25 +262,33 @@ def _check_separation(rt: Runtime, application_id: str, decider: str) -> None:
     check_duty_pair(rt, application_id, ORDER_VALUATION_VS_DECIDE, valuation, decider)
 
 
-def _find_delegation(
-    rt: Runtime, user_id: str, exposure: Decimal, rating: int, *, exceptions: bool
-) -> dict[str, Any] | None:
-    """The delegation row of a role of the user that holds the exposure, the rating and the exception status."""
+def _eligible_delegations(rt: Runtime, user_id: str, rating: int, *, exceptions: bool) -> list[dict[str, Any]]:
+    """Delegations matching the actor and all conditions other than exposure."""
     roles = _roles_of(rt, user_id)
     today = rt.clock.now().date().isoformat()
     approved_grades = {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}
     rows = rt.conn.execute("SELECT * FROM delegation").fetchall()
-    fitting = [
+    return [
         dict(row)
         for row in rows
         if row["role"] in roles
         and row["user_id"] in ("", user_id)
         and (not row["effective_from"] or row["effective_from"] <= today)
         and (not row["effective_to"] or today <= row["effective_to"])
-        and Decimal(row["max_exposure"]) >= exposure
         and str(row["weakest_risk_rating"]) in approved_grades
         and row["weakest_risk_rating"] >= rating
         and (row["can_approve_exceptions"] == 1 or not exceptions)
+    ]
+
+
+def _find_delegation(
+    rt: Runtime, user_id: str, exposure: Decimal, rating: int, *, exceptions: bool
+) -> dict[str, Any] | None:
+    """The smallest matching delegation that also covers the exposure."""
+    fitting = [
+        row
+        for row in _eligible_delegations(rt, user_id, rating, exceptions=exceptions)
+        if Decimal(row["max_exposure"]) >= exposure
     ]
     if not fitting:
         return None
@@ -278,11 +299,23 @@ def _find_delegation(
 def _authority(rt: Runtime, decider: str, exposure: Decimal, rating: int, has_exceptions: bool) -> dict[str, Any]:
     row = _find_delegation(rt, decider, exposure, rating, exceptions=has_exceptions)
     if row is None:
-        raise ControlError(
+        message = (
             f"The user {decider} has no delegated authority for the exposure {exposure:,.2f} USD, "
-            f"the risk rating {rating} and {'with' if has_exceptions else 'no'} exceptions.",
-            spec_ids=("IC-1", "199"),
+            f"the risk rating {rating} and {'with' if has_exceptions else 'no'} exceptions."
         )
+        eligible = _eligible_delegations(rt, decider, rating, exceptions=has_exceptions)
+        if eligible:
+            limit = max(Decimal(item["max_exposure"]) for item in eligible)
+            message += f" The highest applicable exposure limit is {limit:,.2f} USD."
+            users = rt.conn.execute("SELECT user_id FROM app_user WHERE user_id != ?", (decider,)).fetchall()
+            for user in users:
+                other = _find_delegation(rt, user["user_id"], exposure, rating, exceptions=has_exceptions)
+                if other is not None and other["role"] == "approver":
+                    message += " Ask an approver with suitable delegated authority to decide."
+                    break
+            else:
+                message += " Ask a person with suitable delegated authority to review the decision."
+        raise ControlError(message, spec_ids=("IC-1", "199"))
     return row
 
 
@@ -473,7 +506,7 @@ def record_decision(
     reports_used = _reports_used(rt, application_id, credit_report_ids, credit_score_ids_by_report)
 
     # (1) the decision gate
-    blockers = _gate_blockers(
+    gate_result = _gate_result(
         rt,
         application_id,
         decision,
@@ -481,8 +514,8 @@ def record_decision(
             rt, application_id, decision, approved_terms, counteroffer_terms, applicant_requested_lower_amount
         ),
     )
-    if blockers:
-        raise ControlError(f"The decision gate {DECISION_GATE} blocks: {'; '.join(blockers)}", spec_ids=("G-03",))
+    if gate_result is not None and not getattr(gate_result, "passed", True):
+        raise _GateControlError(gate_result)
     joint_exception_id = None
     if decision != "deny":
         from los.workflow.gates.g01_g04 import joint_offer_exception
