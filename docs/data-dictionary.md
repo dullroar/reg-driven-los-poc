@@ -797,7 +797,7 @@ The rate and the pricing terms of a credit request.
 | `floor` | Floor | Rate | - | Legal requirement | 025 | The lowest rate that can apply. |
 | `index_name` | Index name | Code | `pricing_terms.index_name` | Legal requirement | 025 | The index of an adjustable rate. |
 | `lifetime_cap` | Lifetime cap | Rate | - | Legal requirement | 025 | The most that the rate can rise over the life of the loan. |
-| `loan_calculation_result` | Loan calculation result | Record | - | Derived | 050 | Loan calculations and input fact versions. |
+| `loan_calculation_result` | Loan calculations | Record | - | Derived | 050 | Calculated amounts and input fact versions. |
 | `margin` | Margin | Rate | - | Legal requirement | 025 | The margin over the index. |
 | `materially_less_favorable_terms` | Materially less favorable terms | Tri | - | Legal requirement | 174 | The terms are materially less favorable than the most favorable terms available to a substantial proportion of consumers. |
 | `note_rate` | Note rate | Rate | - | Legal requirement | 025 | The rate of the note, in percent. |
