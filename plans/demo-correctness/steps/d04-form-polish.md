@@ -51,6 +51,10 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `454c1ce`. It passed 39 focused tests, 4,569 full-suite tests, 23 subtests, and all 56 HTTP system cases. The scope and secret checks passed.
+- For the Loan Officer walk, choose the rate type and select **Show fields** before filling in the pricing terms. On the HMDA register, select **Confirm the exclusion** or **Confirm the lock** before submitting the corresponding form. These confirmations are in the browser and do not change the API.
+- The exclusion list is a live list. Its records do not identify a quarter or a locked snapshot. The booking choices are examples from this demonstration. Empty date cells show **No date set**, but a sent notice has a required date and uses its original formatter.
+
 ## Resume notes
 
 (none)
