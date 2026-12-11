@@ -66,6 +66,21 @@ def hmda_lar_file(call: Call) -> dict:
 
 
 @operation(
+    "hmda.exclusions",
+    "GET",
+    "/reports/hmda-exclusions",
+    summary="List documented HMDA exclusions",
+    roles=("compliance", "examiner"),
+)
+def exclusions(call: Call) -> dict:
+    """Return all documented exclusions. The records do not store a quarter or a lock snapshot."""
+    rows = call.rt.conn.execute(
+        "SELECT credit_request_id, reason, documented_by FROM hmda_exclusion ORDER BY credit_request_id"
+    ).fetchall()
+    return {"items": [dict(row) for row in rows]}
+
+
+@operation(
     "hmda.quarter",
     "GET",
     "/reports/hmda/{quarter}",

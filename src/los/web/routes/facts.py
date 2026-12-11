@@ -17,6 +17,7 @@ from los.web.deps import UserDep, error_context, operate, redirect, render, requ
 from los.web.forms import (
     SOURCE_CHOICES,
     VERIFICATION_CHOICES,
+    coverage_choices,
     fields_for,
     form_values,
     message_fields,
@@ -276,6 +277,7 @@ def _edit_page(request, entity, entity_id, description, facts, posted, *, outcom
         fields = with_errors(fields, messages, posted.get("values", {}))
         # Field messages show at their field; keep only the rest in the general block.
         error["fields"] = {}
+    coverage_choices(entity, fields)
     first, later = split_fields(fields)
     return render(
         request,

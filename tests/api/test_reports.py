@@ -343,3 +343,14 @@ def test_hmda_property_use_change_rebuilds_draft(api):
     rebuilt = api.post("/reports/hmda/2027Q1/build", {}, COMPLIANCE)
     assert rebuilt.status_code == 200 and rebuilt.json()["row_count"] == 0
     assert not sql(api, "SELECT 1 FROM hmda_register_row WHERE quarter = '2027Q1'", fetch=True)
+
+
+@pytest.mark.operation("hmda.exclusions")
+def test_exclusions_list_is_available_to_examiner(api):
+    excluded = api.post(
+        "/reports/hmda/2027Q1/exclusions", {"credit_request_id": CR, "reason": "Example reason"}, COMPLIANCE
+    )
+    assert excluded.status_code == 200
+    listed = api.get("/reports/hmda-exclusions", "u-exam")
+    assert listed.status_code == 200
+    assert any(item["reason"] == "Example reason" for item in listed.json()["items"])

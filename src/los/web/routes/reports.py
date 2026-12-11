@@ -446,6 +446,24 @@ def _hmda_problem(text: str, known: dict[str, str]) -> str:
     return say(text, known)
 
 
+@router.get("/reports/hmda/exclusions")
+async def hmda_exclusions_page(request: Request, _user: UserDep):
+    outcome = operate(request, "hmda.exclusions")
+    data = _data(outcome)
+    items = [
+        {
+            **item,
+            "name": record_name(request, item["credit_request_id"], "credit_request"),
+            "applications": [
+                (aid, record_name(request, aid, "application"))
+                for aid in records(request)["applications"].get(item["credit_request_id"], [])
+            ],
+        }
+        for item in data["items"]
+    ]
+    return render(request, "reports/hmda_exclusions.html", items=items)
+
+
 def _hmda_page(request: Request, quarter: str, *, error=None, status_code: int = 200):
     outcome = operate(request, "hmda.quarter", path={"quarter": quarter})
     if not outcome.ok:
@@ -473,6 +491,10 @@ def _hmda_page(request: Request, quarter: str, *, error=None, status_code: int =
         problems=[
             {
                 "name": record_name(request, item["credit_request_id"], "credit_request"),
+                "applications": [
+                    (aid, record_name(request, aid, "application"))
+                    for aid in records(request)["applications"].get(item["credit_request_id"], [])
+                ],
                 "problems": [_hmda_problem(text, known) for text in item["problems"]],
             }
             for item in data["problems"]

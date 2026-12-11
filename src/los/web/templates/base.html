@@ -22,6 +22,7 @@
     {% if user %}
       {% set who = user.display_name ~ " (" ~ user.role_labels | join(", ") ~ ")" %}
       <span class="user" title="{{ who }}">{{ who }}</span>
+      <a href="/sign-in">Change user</a>
       <form method="post" action="/sign-out" class="inline"><button type="submit">Sign out</button></form>
     {% endif %}
   </div>

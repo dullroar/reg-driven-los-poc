@@ -54,7 +54,7 @@
   <tbody>
   {% for e in d.earlier_versions %}
   <tr><td><a href="{{ base }}/determinations/{{ e.determination_id }}">Version of {{ e.evaluated_at | datetime }}</a></td><td>{{ e.outcome | words }}</td>
-    <td>{{ e.rationale | plain(known) | or_not_recorded }}</td><td>{{ e.superseded_at | datetime }}</td></tr>
+    <td>{{ e.rationale | plain(known) | or_not_recorded }}</td><td>{{ e.superseded_at | datetime_cell }}</td></tr>
   {% else %}<tr><td colspan="4">No older version.</td></tr>{% endfor %}
   </tbody>
 </table>

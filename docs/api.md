@@ -245,6 +245,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `guarantees.record` | POST | `/api/v1/applications/{application_id}/guarantees` | loan_officer, underwriter | `credit_request_id`: Id, `provider_party_id`: Id, `protected_party_id`: Id, `values`: Object | Record a guarantee for a credit request |
 | `hmda.build` | POST | `/api/v1/reports/hmda/{quarter}/build` | compliance |  | Store the register rows of an open quarter |
 | `hmda.document_exclusion` | POST | `/api/v1/reports/hmda/{quarter}/exclusions` | compliance | `credit_request_id`: Id, `reason`: Text | Document why a credit request is not on the register |
+| `hmda.exclusions` | GET | `/api/v1/reports/hmda-exclusions` | compliance, examiner |  | List documented HMDA exclusions |
 | `hmda.external_submission` | GET | `/api/v1/reports/hmda/{year}/external-submission` | compliance, examiner |  | Read recorded evidence of an external annual submission |
 | `hmda.lar_file` | GET | `/api/v1/reports/hmda-file/{year}` | compliance, examiner |  | Make the register file of a year in the layout of the filing guide |
 | `hmda.lock` | POST | `/api/v1/reports/hmda/{quarter}/lock` | compliance |  | Lock the register of a quarter (gate G-08) |

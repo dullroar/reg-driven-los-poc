@@ -13,8 +13,8 @@
       <td>{{ loop.index }}{% if not item.superseded_at %} (current){% endif %}</td>
       <td>{{ item.value }}</td>
       <td>{{ item.source }}</td>
-      <td>{{ item.as_of | date }}</td>
-      <td>{{ item.collected_at | datetime }}</td>
+      <td>{{ item.as_of | date_cell }}</td>
+      <td>{{ item.collected_at | datetime_cell }}</td>
       <td>{{ item.by }}</td>
       <td>{{ item.reason | or_not_recorded }}</td>
       <td>{% if item.superseded_at %}{{ item.superseded_at | datetime }}{% else %}Not replaced{% endif %}</td>

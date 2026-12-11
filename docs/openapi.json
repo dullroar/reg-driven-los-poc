@@ -20202,6 +20202,61 @@
         ]
       }
     },
+    "/api/v1/reports/hmda-exclusions": {
+      "get": {
+        "description": "List documented HMDA exclusions.\n\nRoles: Compliance Specialist, Examiner.\n\nReturn all documented exclusions. The records do not store a quarter or a lock snapshot.",
+        "operationId": "hmda.exclusions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "List documented HMDA exclusions",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
     "/api/v1/reports/hmda-file/{year}": {
       "get": {
         "description": "Make the register file of a year in the layout of the filing guide.\n\nRoles: Compliance Specialist, Examiner.\n\nResult: `{\"year\", \"draft\": bool, \"locked\": bool, \"redacted\": bool, \"guide\", \"filing_review\",\n\"file_name\", \"content\", \"line_count\", \"gaps\": [{\"record\", \"field_number\", \"name\", \"requirement\", \"deferred\": bool,\n\"reason\"}], \"validation\": {\"ran\": [edit name], \"findings\": [{\"edit\", \"line\", \"fields\", \"reason\"}],\n\"not_run\": [{\"edit\", \"reason\"}]}}`. A finding gives one-based line and field numbers; line 0 refers to the whole\nfile. `content` is pipe-delimited with the transmittal first. An open quarter requires `draft=true` (409 otherwise).\nAn open snapshot, withheld values, gaps, failed checks or unrun published syntactical or validity edits keep the\noutput draft. `locked` and `redacted` are separate from review. `filing_review` is `unsupported_year`,\n`edits_pending`, `checks_failed`, or `checked` for the named local checks only. An unsupported year returns empty\ncontent and zero lines. This is not platform validation or a submission. 422 `invalid_fact` for a text that is not\na year. A user without the role compliance gets no monitoring value, and cannot make a draft of an open quarter\nwith rows (403, on the access log).",

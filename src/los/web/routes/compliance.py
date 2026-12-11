@@ -404,11 +404,25 @@ def _event(event: dict) -> dict:
     return {**event, "spec_id": spec_id, "text": text, "by_system": by_system}
 
 
+def _event_groups(items: list[dict]) -> list[list[dict]]:
+    groups: list[list[dict]] = []
+    for item in items:
+        if (
+            item["event_type"] == "determinations_changed"
+            and groups
+            and groups[-1][-1]["event_type"] == item["event_type"]
+        ):
+            groups[-1].append(item)
+        else:
+            groups.append([item])
+    return groups
+
+
 @router.get("/applications/{application_id}/events")
 async def events_page(request: Request, application_id: str, _user: UserDep):
     data = _data(operate(request, "events.list", path={"application_id": application_id}))
     items = [_event(item) for item in data["items"]]
-    return render(request, "compliance/events.html", application_id=application_id, items=items)
+    return render(request, "compliance/events.html", application_id=application_id, items=_event_groups(items))
 
 
 def _tasks_page(request: Request, application_id: str, status: str, *, error=None, status_code: int = 200):

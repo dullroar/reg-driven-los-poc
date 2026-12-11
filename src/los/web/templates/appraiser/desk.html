@@ -14,9 +14,9 @@
     <tr>
       <td>{{ row.collateral }}</td>
       <td>{{ row.property_address | or_not_recorded }}</td>
-      <td>{{ row.ordered_at | datetime }}</td>
+      <td>{{ row.ordered_at | datetime_cell }}</td>
       <td>{{ row.ordered_by | or_not_recorded }}</td>
-      {% if with_value %}<td>{{ row.completed_at | datetime }}</td><td>{{ row.value | money }}</td>{% endif %}
+      {% if with_value %}<td>{{ row.completed_at | datetime_cell }}</td><td>{{ row.value | money }}</td>{% endif %}
       <td><a href="/appraiser/{{ row.valuation_id }}">{{ "Show the value" if with_value else "Record the value" }}</a></td>
     </tr>
     {% endfor %}
