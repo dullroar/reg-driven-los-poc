@@ -48,4 +48,4 @@
 
 ## T01 TRID specification
 
-- AT-61–75: tolerance and cure, group reset, rounding and comparisons, APR, escrow, waiting period, list timing and amount financed.
+- AT-61–80: tolerance and cure, group reset, rounding and comparisons, APR, escrow, waiting period, list timing and amount financed.
