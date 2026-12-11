@@ -25,6 +25,7 @@ register_event_type(EVIDENCE, "Supplemental Loan Estimate evidence recorded")
         "contact": "Object?",
         "purchase": "Object?",
         "refinance": "Object?",
+        "fee_details": "List?",
         "escrow_analysis": "Object?",
         "escrow_required": "Bool?",
     },
@@ -81,6 +82,32 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         refinance_facts(refinance)
     if purchase is not None and refinance is not None:
         raise FactError("Select one cash-to-close table.")
+    fee_details = body.get("fee_details")
+    if fee_details is not None:
+        if not isinstance(fee_details, list) or not fee_details:
+            raise FactError("Origination Charges: supply the points classification for each fee.")
+        seen = set()
+        for item in fee_details:
+            if (
+                not isinstance(item, dict)
+                or set(item) != {"fee_id", "is_points"}
+                or type(item["is_points"]) is not bool
+                or not isinstance(item["fee_id"], str)
+                or item["fee_id"] in seen
+                or rt.conn.execute(
+                    "SELECT 1 FROM fee WHERE id = ? AND credit_request_id = ?", (item["fee_id"], request)
+                ).fetchone()
+                is None
+            ):
+                raise FactError(
+                    "Origination Charges: each points classification needs a unique request fee and yes/no."
+                )
+            section = rt.store.get("fee", item["fee_id"], "disclosure_section")
+            if section is None or section.value != "f1":
+                raise FactError("Origination Charges: points evidence must identify an origination charge.")
+            seen.add(item["fee_id"])
+        if sum(item["is_points"] for item in fee_details) > 1:
+            raise FactError("Origination Charges: multiple points lines need review.")
     escrow = body.get("escrow_analysis")
     escrow_required = body.get("escrow_required")
     if escrow_required is True and escrow is None:
@@ -108,6 +135,7 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         and contact is None
         and purchase is None
         and refinance is None
+        and fee_details is None
         and escrow_required is None
     ):
         raise FactError("Enter supplemental Loan Estimate evidence.")
@@ -123,6 +151,7 @@ def record_loan_estimate_evidence(call: Call) -> dict:
             **({"contact": contact} if contact is not None else {}),
             **({"purchase": purchase} if purchase is not None else {}),
             **({"refinance": refinance} if refinance is not None else {}),
+            **({"fee_details": fee_details} if fee_details is not None else {}),
             **({"escrow_analysis": escrow} if escrow is not None else {}),
             **({"escrow_required": escrow_required} if escrow_required is not None else {}),
             **({"rate_locked": locked} if locked is not None else {}),

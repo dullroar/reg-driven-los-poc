@@ -161,10 +161,24 @@ def cost_rows(rt, request_id: str) -> dict:
         if not isinstance(amount, Decimal) or not amount.is_finite() or amount < 0:
             raise FactError(f"Closing Costs: fee {fee} needs a nonnegative exact amount.")
         name = _label(rt, "fee.fee_type", _fact(rt, "fee", fee, "fee_type"))
-        sections[section].append({"fee_id": fee, "name": name, "amount": amount, "tolerance_bucket": bucket})
+        if name == "Other fee":
+            if not isinstance(evidence.get("service"), str) or not evidence["service"].strip():
+                raise FactError(f"Closing Costs: fee {fee} needs a specific service name.")
+            name = evidence["service"].strip()
+        if name.casefold().startswith("title"):
+            name = "Title — " + name[5:].lstrip(" —-")
+        sections[section].append(
+            {
+                "fee_id": fee,
+                "name": name,
+                "amount": amount,
+                "display_amount": cost_subtotal([amount]),
+                "tolerance_bucket": bucket,
+            }
+        )
     return {
         section: {
-            "lines": lines,
+            "lines": sorted(lines, key=lambda item: item["name"].casefold()),
             "exact_total": sum((line["amount"] for line in lines), Decimal(0)),
             "display_total": cost_subtotal([line["amount"] for line in lines]),
         }
@@ -217,6 +231,7 @@ def transaction_information(rt, request_id: str, evidence: dict) -> dict:
         "loan_type",
         "product_features",
         "future_rates_known",
+        "initial_rate_known",
         "first_rate_change_month",
         "adjustment_frequency_months",
     }
@@ -262,6 +277,10 @@ def transaction_information(rt, request_id: str, evidence: dict) -> dict:
             raise FactError("Product: establish future_rates_known.")
         if evidence["future_rates_known"]:
             raise FactError("Product: known future rates need step-rate review.")
+        if evidence.get("initial_rate_known") is not True:
+            raise FactError(
+                "Product: establish initial_rate_known; an unknown initial rate needs fully indexed review."
+            )
         first = evidence.get("first_rate_change_month")
         frequency = evidence.get("adjustment_frequency_months")
         if type(first) is not int or first < 0 or type(frequency) is not int or frequency <= 0:
@@ -661,8 +680,66 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     purchase = supp["refinance"] if is_arm else supp["purchase"]
     if supp["escrow_required"] is not False:
         raise FactError("Initial Escrow Payment: itemized escrow disclosure needs review.")
-    if any(section["lines"] for section in data["costs"].values()):
-        raise FactError("Closing Costs: itemized fee disclosure needs review.")
+    if any(data["costs"][section]["lines"] for section in ("g1", "g2", "g3", "g4")):
+        raise FactError("Closing Costs: this fee section needs itemization evidence.")
+    point_line = None
+    origination = data["costs"]["f1"]["lines"]
+    if origination:
+        from los.operations.loan_estimate import EVIDENCE
+        from los.workflow.events import events_of
+
+        when = as_of or rt.clock.now()
+        candidates = [
+            event
+            for event in events_of(rt, application_id, EVIDENCE)
+            if event.payload.get("credit_request_id") == request_id
+            and "fee_details" in event.payload
+            and event.occurred_at <= when
+            and event.recorded_at <= when
+            and event.evidence_document_ids
+            and all(
+                rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (doc,)).fetchone()
+                for doc in event.evidence_document_ids
+            )
+        ]
+        if not candidates:
+            raise FactError("Origination Charges: documented points classification is required.")
+        fee_event = max(candidates, key=lambda event: (event.occurred_at, event.event_id))
+        details = fee_event.payload["fee_details"]
+        if (
+            not isinstance(details, list)
+            or any(
+                not isinstance(item, dict)
+                or set(item) != {"fee_id", "is_points"}
+                or not isinstance(item["fee_id"], str)
+                or type(item["is_points"]) is not bool
+                for item in details
+            )
+            or len({item["fee_id"] for item in details}) != len(details)
+            or sum(item["is_points"] for item in details) > 1
+        ):
+            raise FactError("Origination Charges: points classification needs review.")
+        if {item["fee_id"] for item in details} != {item["fee_id"] for item in origination}:
+            raise FactError("Origination Charges: points classification is required for each origination fee.")
+        flags = {item["fee_id"]: item["is_points"] for item in details}
+        for line in origination:
+            line["is_points"] = flags[line["fee_id"]]
+            if line["is_points"]:
+                decision = _optional(rt, "fee", line["fee_id"], "finance_charge_result")
+                if (
+                    not isinstance(decision, dict)
+                    or decision.get("status") != "supported"
+                    or decision.get("prepaid") is not True
+                    or decision.get("included_amount") is None
+                    or Decimal(str(decision.get("included_amount"))) != line["amount"]
+                ):
+                    raise FactError("Origination Charges: points need matching prepaid finance charge evidence.")
+                point_line = {**line, "percentage": percent(line["amount"] * 100 / terms["loan_amount"])}
+        supp["evidence_event_ids"].append(fee_event.event_id)
+    if any(len(data["costs"][section]["lines"]) > limit for section, limit in (("f1", 13), ("f2", 13), ("f3", 14))):
+        raise FactError("Closing Costs: fee lines exceed the supported limit.")
+    loan_costs = sum((data["costs"][section]["exact_total"] for section in ("f1", "f2", "f3")), Decimal(0))
+    loan_costs_display = sum((data["costs"][section]["display_total"] for section in ("f1", "f2", "f3")), Decimal(0))
     if purchase["specific_lender_credits"] != 0 or purchase["general_lender_credits"] != 0:
         raise FactError("Lender Credits: nonzero credit disclosure needs review.")
     if not is_arm and purchase["third_party_payments"] < transaction["sale_price"]:
@@ -678,7 +755,9 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     if Decimal(str(source["prepaid_interest"])) != 0:
         raise FactError("Prepaid Interest: the amount and days need review.")
     disclosed_apr = _fact(rt, "pricing_terms", terms_id, "apr")
-    actual_apr = apr(terms["loan_amount"], [item["principal_and_interest"] for item in payments])
+    actual_apr = apr(
+        Decimal(str(calculation["amount_financed"])), [item["principal_and_interest"] for item in payments]
+    )
     if disclosed_apr != actual_apr:
         raise FactError("APR: the calculation evidence does not match the current APR.")
     determination = current(rt.conn, "AR-07", request_id)
@@ -701,7 +780,7 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             )
             for row in schedule
         ],
-        loan_costs=Decimal(0),
+        loan_costs=loan_costs,
     )
     air = None
     ranges = []
@@ -765,10 +844,10 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             }
             for item in bounds[1:]
         ]
-        cash = alternative_cash_to_close(terms["loan_amount"], Decimal(0), purchase["total_payoffs"])
+        cash = alternative_cash_to_close(terms["loan_amount"], loan_costs, purchase["total_payoffs"])
     else:
         cash = purchase_cash_to_close(
-            closing_costs=Decimal(0),
+            closing_costs=loan_costs,
             loan_amount=terms["loan_amount"],
             sale_price=transaction["sale_price"],
             assumed_loans=purchase["assumed_loans"],
@@ -784,6 +863,9 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     }
     if not is_arm:
         rounded_cash["closing_costs_financed"] = -cost_subtotal([-cash["closing_costs_financed"]])
+        rounded_cash["closing_costs"] = loan_costs_display
+    else:
+        rounded_cash["closing_costs"] = -loan_costs_display
     rounded_cash["cash_to_close"] = sum(rounded_cash.values(), Decimal(0))
     monthly_taxes = purchase["property_tax_monthly"] + purchase["insurance_monthly"] + purchase["assessments_monthly"]
     return {
@@ -814,6 +896,9 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             "adjustable_ranges": ranges,
         },
         "costs": data["costs"],
+        "loan_costs_display": loan_costs_display,
+        **({"points": point_line} if point_line is not None else {}),
+        "closing_costs_display": loan_costs_display,
         "cash_to_close": cash,
         "cash_to_close_display": rounded_cash,
         "alternative_cash_table": is_arm,
@@ -846,7 +931,11 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         "request_id": request_id,
         "credit_request_id": request_id,
         "rate_lock_expiry": data["rate_lock"].get("rate_lock_expires_at", "no rate lock"),
-        "tolerance_charges": [],
+        "tolerance_charges": [
+            {"fee_id": line["fee_id"], "amount": line["amount"], "bucket": line["tolerance_bucket"]}
+            for section in ("f1", "f2", "f3", "g1", "g2", "g3", "g4")
+            for line in data["costs"][section]["lines"]
+        ],
         "evidence_event_ids": supp["evidence_event_ids"],
         "not_applicable": {
             "adjustable_payment_table": "No non-rate payment change or seasonal payment.",

@@ -2786,6 +2786,7 @@
                 "escrow_analysis": {},
                 "escrow_required": true,
                 "evidence_document_id": "example-id",
+                "fee_details": [],
                 "purchase": {},
                 "rate_lock_expires_at": "2027-03-01T09:30:00-06:00",
                 "rate_locked": true,
@@ -2819,6 +2820,11 @@
                   "evidence_document_id": {
                     "description": "The ID of a thing, as text.",
                     "type": "string"
+                  },
+                  "fee_details": {
+                    "description": "A JSON list. The description of the operation says more.",
+                    "items": {},
+                    "type": "array"
                   },
                   "purchase": {
                     "description": "A JSON object. The description of the operation says its parts.",

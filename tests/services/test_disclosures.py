@@ -533,12 +533,17 @@ def test_loan_estimate_arm_refinance_needs_explicit_rate_periods(app_rt):
         "loan_type": "Conventional",
         "product_features": [],
         "future_rates_known": False,
+        "initial_rate_known": True,
         "first_rate_change_month": 60,
         "adjustment_frequency_months": 12,
     }
     info = transaction_information(app_rt, CR, evidence)
     assert info["purpose"] == "Refinance"
     assert info["product"] == "5/1 Adjustable Rate"
+    with pytest.raises(FactError, match="Product.*initial_rate_known"):
+        transaction_information(
+            app_rt, CR, {key: value for key, value in evidence.items() if key != "initial_rate_known"}
+        )
     with pytest.raises(FactError, match="Product.*future_rates_known"):
         transaction_information(
             app_rt, CR, {key: value for key, value in evidence.items() if key != "future_rates_known"}
@@ -1007,6 +1012,8 @@ def test_loan_estimate_assembler_joins_fixed_purchase_sources(loan_estimate_fixe
         "This document has the content of the Loan Estimate, not the page layout of the official form."
     )
     assert "Cash to Close: 700" in preview.text
+    assert "Closing Costs Financed: 0" in preview.text
+    assert "Seller Credits: 0" in preview.text
     assert "Property Road" in preview.text
     with pytest.raises(ControlError, match="written"):
         disclosures.send_loan_estimate(app_rt, APP, by=USER, method="oral", sent_at=at(2027, 3, 1))
@@ -1278,6 +1285,7 @@ def test_loan_estimate_arm_refinance_saves_air_and_alternative_cash(loan_estimat
             "loan_type": "Conventional",
             "product_features": [],
             "future_rates_known": False,
+            "initial_rate_known": True,
             "first_rate_change_month": 12,
             "adjustment_frequency_months": 12,
         },
@@ -1372,3 +1380,111 @@ def test_loan_estimate_revision_does_not_assign_unscoped_intent_to_one_of_multip
         "SELECT data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
     ).fetchone()
     assert "cost_offer_expires_at" in json.loads(row["data_snapshot"])["general"]["rate_lock"]
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_fee_rows_keep_exact_tolerance_snapshot(loan_estimate_fixed_app):
+    from los.services import pricing
+
+    rt = loan_estimate_fixed_app
+    key(rt, "fee", "F-LE", credit_request_id=CR)
+    for name, value in {
+        "fee_type": "appraisal",
+        "amount": Decimal("100.49"),
+        "paid_by": "applicant",
+        "paid_to_category": "third_party",
+        "disclosure_section": "f2",
+        "finance_charge_evidence": {"cash_comparable_amount": "100.49", "prepaid": True},
+        "tolerance_evidence": {
+            "kind": "service",
+            "service": "Appraisal",
+            "required": True,
+            "may_shop": False,
+            "payee": "third_party",
+            "bona_fide": True,
+            "best_information": True,
+            "estimate_basis": "fictional quote",
+        },
+    }.items():
+        put(rt, "fee", "F-LE", name, value)
+    rt.store.set("fee", "F-LE", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    pricing.derive_fee_flags(rt, "F-LE", by=USER)
+    evidence = rt.store.get("pricing_terms", "PT1", "calculation_evidence").value
+    evidence["fee_allocations"] = [{"fee_id": "F-LE", "borrower_amount": "100.49", "financed": False, "prepaid": True}]
+    pricing.price(rt, CR, {"calculation_evidence": evidence}, by=USER)
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-07' AND subject_id = ?",
+        (rt.clock.now().isoformat(), CR),
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at) "
+        "VALUES ('AR-07', '1', 'credit_request', ?, 'applies', ?, ?)",
+        (CR, json.dumps({"appraisal_copies_required": True}), rt.clock.now().isoformat()),
+    )
+    identifier = disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
+    row = rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    snapshot = json.loads(row["data_snapshot"])
+    assert snapshot["tolerance_charges"] == [{"fee_id": "F-LE", "amount": "100.49", "bucket": "zero"}]
+    assert "Appraisal fee: 100" in row["content"]
+    assert "Total Loan Costs: 100" in row["content"]
+    assert snapshot["cash_to_close"]["cash_to_close"] == "800.49"
+    assert "Cash to Close: 800" in row["content"]
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_origination_fee_requires_explicit_points_evidence(loan_estimate_fixed_app):
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+    from los.services import pricing
+
+    rt = loan_estimate_fixed_app
+    key(rt, "fee", "F-ORIG", credit_request_id=CR)
+    for name, value in {
+        "fee_type": "origination",
+        "amount": Decimal("12.34"),
+        "paid_by": "applicant",
+        "paid_to_category": "creditor",
+        "disclosure_section": "f1",
+        "finance_charge_evidence": {"cash_comparable_amount": "12.34", "prepaid": True},
+        "tolerance_evidence": {
+            "kind": "origination",
+            "bona_fide": True,
+            "best_information": True,
+            "estimate_basis": "fictional quote",
+        },
+    }.items():
+        put(rt, "fee", "F-ORIG", name, value)
+    rt.store.set("fee", "F-ORIG", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    pricing.derive_fee_flags(rt, "F-ORIG", by=USER)
+    evidence = rt.store.get("pricing_terms", "PT1", "calculation_evidence").value
+    evidence["fee_allocations"] = [{"fee_id": "F-ORIG", "borrower_amount": "12.34", "financed": False, "prepaid": True}]
+    pricing.price(rt, CR, {"calculation_evidence": evidence}, by=USER)
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-07' AND subject_id = ?",
+        (rt.clock.now().isoformat(), CR),
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at) "
+        "VALUES ('AR-07', '1', 'credit_request', ?, 'applies', ?, ?)",
+        (CR, json.dumps({"appraisal_copies_required": True}), rt.clock.now().isoformat()),
+    )
+    with pytest.raises(FactError, match="Origination Charges.*points"):
+        disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))
+    points = {"evidence_document_id": "DOC-LE", "fee_details": [{"fee_id": "F-ORIG", "is_points": True}]}
+    record_loan_estimate_evidence(
+        Call(rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=points)
+    )
+    with pytest.raises(FactError, match="points.*finance charge"):
+        disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))
+    body = {"evidence_document_id": "DOC-LE", "fee_details": [{"fee_id": "F-ORIG", "is_points": False}]}
+    record_loan_estimate_evidence(
+        Call(rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=body)
+    )
+    identifier = disclosures.send_loan_estimate(rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
+    row = rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    assert "Origination fee: 12" in row["content"]
+    assert json.loads(row["data_snapshot"])["tolerance_charges"][0]["amount"] == "12.34"

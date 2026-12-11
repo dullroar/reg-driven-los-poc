@@ -43,16 +43,19 @@ Insurance: {{ projected_payment.insurance_monthly }} per month; not in escrow. B
 Assessments: {{ projected_payment.assessments_monthly }} per month; not in escrow.
 
 COSTS AT CLOSING
-Estimated Closing Costs: 0
+Estimated Closing Costs: {{ closing_costs_display }}
 Estimated Cash to Close: {{ cash_to_close_display.cash_to_close }}{% if alternative_cash_table %} {% if cash_to_close_display.cash_to_close >= 0 %}to the borrower{% else %}from the borrower{% endif %}{% endif %}
 See {{ website }} for more information.
 
 LOAN COSTS
 Origination Charges:
-Points:
-Services You Cannot Shop For:
-Services You Can Shop For:
-Total Loan Costs: 0
+Points:{% if points is defined %} {{ points.percentage }}% of Loan Amount (Points): {{ points.display_amount }}{% endif %}
+{% for fee in costs.f1.lines if not fee.is_points %}{{ fee.name }}: {{ fee.display_amount }}
+{% endfor %}Services You Cannot Shop For:
+{% for fee in costs.f2.lines %}{{ fee.name }}: {{ fee.display_amount }}
+{% endfor %}Services You Can Shop For:
+{% for fee in costs.f3.lines %}{{ fee.name }}: {{ fee.display_amount }}
+{% endfor %}Total Loan Costs: {{ loan_costs_display }}
 
 OTHER COSTS
 Recording Fees and Other Taxes:
@@ -65,7 +68,7 @@ Initial Escrow Payment at Closing:
 Other:
 Total Other Costs: 0
 Lender Credits:
-Total Closing Costs: 0
+Total Closing Costs: {{ closing_costs_display }}
 
 CALCULATING CASH TO CLOSE
 {% if alternative_cash_table %}Loan Amount: {{ cash_to_close_display.loan_amount }}
