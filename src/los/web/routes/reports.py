@@ -12,7 +12,18 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 
 from los.operations.local_time import local_date
-from los.web.deps import UserDep, date_time, error_context, money, operate, rate, redirect, render, yes_no
+from los.web.deps import (
+    UserDep,
+    date_time,
+    error_context,
+    money,
+    operate,
+    rate,
+    redirect,
+    render,
+    stop_error_context,
+    yes_no,
+)
 from los.web.routes.applications import words
 from los.web.routes.compliance import _data, _posted, _worded
 from los.web.routes.facts import (
@@ -594,7 +605,8 @@ async def hmda_lock(request: Request, quarter: str, _user: UserDep):
     outcome = operate(request, "hmda.lock", path={"quarter": quarter}, body={})
     if outcome.ok:
         return redirect(f"/reports/hmda/{quarter}", flash="The register is locked.")
-    return _hmda_page(request, quarter, error=error_context(outcome), status_code=outcome.status)
+    error = stop_error_context(request, outcome, hmda=True)
+    return _hmda_page(request, quarter, error=error, status_code=outcome.status)
 
 
 # ------------------------------------------------------------------------------------------------ period reports

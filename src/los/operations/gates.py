@@ -35,7 +35,8 @@ CONTEXT: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 )
 def check_gate(call: Call) -> dict:
     """Result: `{"application_id", "gate_id", "passed", "blockers"}`. `blockers` is a list of `{"code", "text",
-    "spec_id"}`. It changes nothing. The query gives the values that the gate reads: G-01 needs `credit_request_id`
+    "spec_id", "next_step"}`. A next step suggests a review or authorized operation; it does not perform or authorize
+    the act. It changes nothing. The query gives the values that the gate reads: G-01 needs `credit_request_id`
     and `fee_type`; G-02 takes `credit_request_id`; G-03 takes `decision`; G-04 needs `decision_id`; G-05 takes
     `consummation_date` (default today); G-06 needs `disbursement_id` (the releaser is the user of the call); G-07
     needs `loan_id`. 404 for an unknown application or gate. 400 `bad_request` for a missing or bad value."""

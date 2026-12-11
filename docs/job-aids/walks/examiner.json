@@ -68,7 +68,11 @@
       { "click": "AR-05" },
       { "expect": "AR-05: HPML" },
       { "expect": "Rule text" },
-      { "shot": "trace", "caption": "The trace page of the requirement AR-05" }
+      { "expect": "Code and tests" },
+      { "shot": "trace", "caption": "The trace page of the requirement AR-05" },
+      { "click": "Code and tests" },
+      { "expect": "Code" },
+      { "expect": "Tests" }
     ]
   },
   {

@@ -7,6 +7,7 @@
 <ul class="blockers">
   {% for b in list %}
   <li>{{ b.text }}
+    {% if b.next_step %}<span>{{ b.next_step.text }}</span>{% endif %}
     <span class="rule">Rule: {% if b.rule_name %}{{ b.rule_name }} (<a href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>){% else %}<a href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>{% endif %}.</span>
     {% if b.citation %}<span class="citation">Citation: {{ official_citation(b.citation) }}.</span>{% endif %}
   </li>

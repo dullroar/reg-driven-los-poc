@@ -98,6 +98,8 @@ def record_decision(call: Call) -> dict:
             call.rt, application_id, body["decision"], by=call.user["user_id"], **details
         )
     except ControlError as error:
+        if getattr(error, "gate_result", None) is not None:
+            raise GateBlocked(error.gate_result) from error
         if "G-03" in error.spec_ids:
             from los.workflow.decision import proposed_decision_terms
 

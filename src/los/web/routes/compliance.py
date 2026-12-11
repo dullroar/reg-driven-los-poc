@@ -9,7 +9,18 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, date_time, error_context, money, operate, rate, redirect, render, yes_no
+from los.web.deps import (
+    UserDep,
+    date_time,
+    error_context,
+    money,
+    operate,
+    rate,
+    redirect,
+    render,
+    stop_error_context,
+    yes_no,
+)
 from los.web.routes.applications import _known_names, plain, words
 
 router = APIRouter()
@@ -508,4 +519,6 @@ async def fee_charge(request: Request, application_id: str, _user: UserDep):
     outcome = operate(request, "fees.charge", path={"application_id": application_id}, body=body)
     if outcome.ok:
         return redirect(f"/applications/{application_id}/fees", flash="The fee was charged.")
-    return _fees_page(request, application_id, posted=posted, error=error_context(outcome), status_code=outcome.status)
+    return _fees_page(
+        request, application_id, posted=posted, error=stop_error_context(request, outcome), status_code=outcome.status
+    )

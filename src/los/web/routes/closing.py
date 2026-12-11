@@ -15,7 +15,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from los.web.deps import UserDep, error_context, operate, redirect, render, require_role
+from los.web.deps import UserDep, error_context, operate, redirect, render, require_role, stop_error_context
 from los.web.forms import plain_message
 from los.web.routes.applications import plain
 
@@ -212,6 +212,7 @@ def _points(request: Request, blockers: list[dict], known: dict[str, str]) -> li
         points.append(
             {
                 "text": _point_text(request, blocker, known),
+                "next_step": blocker.get("next_step"),
                 "spec_id": blocker["spec_id"],
                 "rule_name": plain(rule["text"].split(" [")[0]) if rule.get("found") else "",
                 "citation": rule.get("citation", ""),
@@ -238,12 +239,12 @@ def _message(request: Request, message: str, known: dict[str, str]) -> str:
 
 def _error(request: Request, outcome, known: dict[str, str]) -> dict:
     """The error of a failed act. A refusal by a gate lists each open point (screen standard, part 4)."""
-    error = error_context(outcome)
+    error = stop_error_context(request, outcome)
     if error["code"] == "role":
         return error  # the shared helper names the roles
     message, blockers = error["message"], error["blockers"]
     gate = _GATE_MESSAGE.match(message)
-    if gate:
+    if gate and not blockers:
         blockers = []
         for piece in filter(None, _GATE_CODE.split(message[gate.end() :])):
             code, _, text = piece.partition(": ")
@@ -251,7 +252,13 @@ def _error(request: Request, outcome, known: dict[str, str]) -> dict:
     if blockers:
         error["message"] = "The gate does not permit this act now."
         error["blockers"] = [
-            {"code": b["code"], "text": _point_text(request, b, known), "spec_id": b["spec_id"]} for b in blockers
+            {
+                "code": b["code"],
+                "text": _point_text(request, b, known),
+                "spec_id": b["spec_id"],
+                "next_step": b.get("next_step"),
+            }
+            for b in blockers
         ]
     else:
         error["message"] = _message(request, message, known)
