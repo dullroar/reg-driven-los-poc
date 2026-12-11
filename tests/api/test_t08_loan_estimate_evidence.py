@@ -105,3 +105,20 @@ def test_loan_estimate_http_preview_send_and_saved_notice(loan_estimate_fixed_ap
     assert data["data_snapshot"]["request_id"] == CR
     assert data["data_snapshot"]["cash_to_close"]["cash_to_close"] == "700.00"
     assert "Date Issued: 2027-03-01" in data["content"]
+
+
+@pytest.mark.operation("notices.preview")
+@pytest.mark.spec("N-08")
+def test_loan_estimate_http_preview_names_missing_applicant_postal_code(loan_estimate_fixed_api):
+    from tests.services.test_disclosures import APP, CR
+
+    api = loan_estimate_fixed_api
+    update = api.post(
+        "/entities/address/ADDR-P1/facts",
+        {"values": {"postal_code": "Unknown"}, "source": "document", "change_reason": "Fictional address review"},
+        OFFICER,
+    )
+    assert update.status_code == 200, update.text
+    preview = api.get(f"/applications/{APP}/notices/N-08-LE/preview", OFFICER, credit_request_id=CR)
+    assert preview.status_code == 422, preview.text
+    assert "Applicants" in preview.text and "postal code" in preview.text

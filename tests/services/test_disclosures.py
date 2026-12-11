@@ -1591,6 +1591,7 @@ def test_loan_estimate_discloses_aggregate_lender_credits_with_exact_supported_c
     assert snapshot["specific_lender_credits"] == "100.49"
     assert snapshot["general_lender_credits"] == "50.49"
     assert "Lender Credits: -151" in row["content"]
+    assert "Lender Credits of -151" in row["content"]
     assert "Specific lender credits:" not in row["content"]
     assert snapshot["cash_to_close"]["cash_to_close"] == "750.01"
     assert "Cash to Close: 750" in row["content"]
@@ -1641,4 +1642,15 @@ def test_loan_estimate_discloses_aggregate_lender_credits_with_exact_supported_c
     from los.notices import content
 
     with pytest.raises(FactError, match="Lender Credits.*allocations"):
+        content.n08_le_data(rt, APP, CR)
+    purchase.update({"specific_lender_credits": "100.49", "general_lender_credits": "1e1000"})
+    record_loan_estimate_evidence(
+        Call(
+            rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={"evidence_document_id": "DOC-LE", "purchase": purchase},
+        )
+    )
+    with pytest.raises(FactError, match="Lender Credits.*cents"):
         content.n08_le_data(rt, APP, CR)

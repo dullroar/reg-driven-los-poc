@@ -1,4 +1,4 @@
-{# version: 6 #}
+{# version: 7 #}
 This document has the content of the Loan Estimate, not the page layout of the official form.
 
 LOAN ESTIMATE
@@ -50,7 +50,7 @@ See Initial Escrow Payment at Closing for escrowed property costs. You must pay 
 
 COSTS AT CLOSING
 Estimated Closing Costs: {{ closing_costs_display }}
-Includes Loan Costs of {{ loan_costs_display }}, Other Costs of {{ other_costs_display }}, and any Lender Credits. See Loan Costs and Other Costs for details.
+Includes Loan Costs of {{ loan_costs_display }}, Other Costs of {{ other_costs_display }}, and {% if lender_credits_display is defined %}Lender Credits of {{ lender_credits_display }}{% else %}any Lender Credits{% endif %}. See Loan Costs and Other Costs for details.
 Estimated Cash to Close: {% if alternative_cash_table %}{{ cash_to_close_display.cash_to_close | abs }} {% if cash_to_close_display.cash_to_close >= 0 %}to the borrower{% else %}from the borrower{% endif %}{% else %}{{ cash_to_close_display.cash_to_close }}{% endif %}
 Includes Closing Costs. See Calculating Cash to Close for details.
 Visit {{ website }} for general information and tools.

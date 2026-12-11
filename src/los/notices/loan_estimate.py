@@ -778,8 +778,11 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     source = _fact(rt, "pricing_terms", terms_id, "calculation_evidence")
     specific = purchase["specific_lender_credits"]
     general_credit = purchase["general_lender_credits"]
-    if any(value != value.quantize(Decimal("0.01")) for value in (specific, general_credit)):
-        raise FactError("Lender Credits: enter exact amounts in whole cents.")
+    try:
+        if any(value != value.quantize(Decimal("0.01")) for value in (specific, general_credit)):
+            raise ValueError("fractional cents")
+    except (InvalidOperation, ValueError) as exc:
+        raise FactError("Lender Credits: enter supported exact amounts in whole cents.") from exc
     try:
         allocations = source["specific_credits"]
         if not isinstance(allocations, list):
