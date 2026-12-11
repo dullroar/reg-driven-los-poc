@@ -194,3 +194,72 @@ def escrow_values(evidence: dict) -> dict:
         "charges": estimate.charges,
         "first_payment_date": first_payment,
     }
+
+
+@implements("N-08")
+def transaction_information(rt, request_id: str, evidence: dict) -> dict:
+    """Read supported general transaction facts; complex product features need review."""
+    from decimal import Decimal, InvalidOperation
+
+    from los.notices.content import _pricing_terms
+
+    for field in ("purchases_property", "has_seller", "refinances_same_property", "new_construction"):
+        if type(evidence.get(field)) is not bool:
+            raise FactError(f"Purpose: establish {field}.")
+    purchase, seller = evidence["purchases_property"], evidence["has_seller"]
+    if purchase and not seller:
+        raise FactError("Purpose: purchase without a seller needs review.")
+    purpose = (
+        "Purchase"
+        if purchase
+        else "Refinance"
+        if evidence["refinances_same_property"]
+        else "Construction"
+        if evidence["new_construction"]
+        else "Home Equity Loan"
+    )
+    value_field = "sale_price" if seller else "property_value"
+    try:
+        raw = evidence[value_field]
+        if isinstance(raw, (float, bool)):
+            raise ValueError("use exact decimal text")
+        value = Decimal(str(raw))
+        if not value.is_finite() or value <= 0:
+            raise ValueError("use a positive amount")
+    except (KeyError, ValueError, InvalidOperation) as exc:
+        raise FactError(f"{'Sale Price' if seller else 'Property Value'}: establish {value_field}.") from exc
+    loan_type = evidence.get("loan_type")
+    if loan_type not in {"Conventional", "FHA", "VA"}:
+        raise FactError("Loan Type: establish a supported insurance or guarantee type.")
+    features = evidence.get("product_features")
+    if features != []:
+        raise FactError("Product: establish product features; nonstandard features need review.")
+    terms = _pricing_terms(rt, request_id)
+    rate_type = _fact(rt, "pricing_terms", terms, "rate_type")
+    if rate_type == "fixed":
+        product = "Fixed Rate"
+    elif rate_type == "adjustable":
+        if type(evidence.get("future_rates_known")) is not bool:
+            raise FactError("Product: establish future_rates_known.")
+        if evidence["future_rates_known"]:
+            raise FactError("Product: known future rates need step-rate review.")
+        first = evidence.get("first_rate_change_month")
+        frequency = evidence.get("adjustment_frequency_months")
+        if type(first) is not int or first < 0 or type(frequency) is not int or frequency <= 0:
+            raise FactError("Product: establish the first rate change and adjustment frequency in months.")
+        if first % 12 or frequency % 12:
+            raise FactError("Product: fractional-year adjustment periods need review.")
+        product = f"{first // 12}/{frequency // 12} Adjustable Rate"
+    else:
+        raise FactError("Product: the rate type needs review.")
+    months = _fact(rt, "credit_request", request_id, "term_months")
+    if not isinstance(months, int) or months <= 0:
+        raise FactError("Loan Term: establish a positive term in months.")
+    years, remainder = divmod(months, 12)
+    if remainder == 0:
+        term = f"{years} {'year' if years == 1 else 'years'}"
+    elif months < 24:
+        term = f"{months} mo."
+    else:
+        term = f"{years} yr. {remainder} mo."
+    return {"purpose": purpose, value_field: value, "loan_type": loan_type, "product": product, "loan_term": term}

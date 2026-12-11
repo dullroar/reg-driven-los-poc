@@ -486,3 +486,57 @@ def test_loan_estimate_cost_rows_keep_exact_fee_identity_and_rounded_display(app
     assert [line["fee_id"] for line in rows["f1"]["lines"]] == ["F1", "F2"]
     assert rows["f1"]["exact_total"] == Decimal("200.98")
     assert rows["f1"]["display_total"] == Decimal("200")
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_transaction_general_uses_explicit_purpose_and_sale_price(app_rt):
+    from los.notices.loan_estimate import transaction_information
+
+    evidence = {
+        "purchases_property": True,
+        "has_seller": True,
+        "refinances_same_property": False,
+        "new_construction": False,
+        "sale_price": "500000.00",
+        "loan_type": "Conventional",
+        "product_features": [],
+    }
+    info = transaction_information(app_rt, CR, evidence)
+    assert info["purpose"] == "Purchase"
+    assert info["sale_price"] == Decimal("500000.00")
+    assert info["loan_term"] == "20 years"
+    assert info["product"] == "Fixed Rate"
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_transaction_general_refuses_missing_purpose_fact(app_rt):
+    from los.notices.loan_estimate import transaction_information
+
+    with pytest.raises(FactError, match="Purpose.*purchases_property"):
+        transaction_information(app_rt, CR, {})
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_arm_refinance_needs_explicit_rate_periods(app_rt):
+    from los.notices.loan_estimate import transaction_information
+
+    put(app_rt, "pricing_terms", "PT1", "rate_type", "adjustable")
+    evidence = {
+        "purchases_property": False,
+        "has_seller": False,
+        "refinances_same_property": True,
+        "new_construction": False,
+        "property_value": "450000",
+        "loan_type": "Conventional",
+        "product_features": [],
+        "future_rates_known": False,
+        "first_rate_change_month": 60,
+        "adjustment_frequency_months": 12,
+    }
+    info = transaction_information(app_rt, CR, evidence)
+    assert info["purpose"] == "Refinance"
+    assert info["product"] == "5/1 Adjustable Rate"
+    with pytest.raises(FactError, match="Product.*future_rates_known"):
+        transaction_information(
+            app_rt, CR, {key: value for key, value in evidence.items() if key != "future_rates_known"}
+        )
