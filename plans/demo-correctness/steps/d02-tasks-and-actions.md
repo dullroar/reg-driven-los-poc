@@ -51,6 +51,10 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `20a29af`. It passed 61 focused tests, 4,540 full-suite tests, 23 subtests, and all 56 HTTP system cases. The scope and secret checks passed.
+- The two approved fixture repairs keep the existing assertions. They supply an office for the role-matrix cases and trigger the separation-of-duties refusal instead of an authority refusal. Separate tests cover the request when the office is missing and the hidden form when authority is missing.
+- An assigned role task is a referral. It does not clear the missing fact or gate. The work list shows the requester and links to the action.
+
 ## Resume notes
 
 (none)
