@@ -55,7 +55,10 @@ def _record_items(db_path):
                 "policy_number": "P-123",
                 "building_coverage": Decimal("123000"),
             },
-            "loan": {"accounting_classification": "Example classification"},
+            "loan": {
+                "accounting_classification": "Example classification",
+                "cecl_segment": "residential_real_estate",
+            },
         }.items():
             for attribute, value in values.items():
                 store.set(entity, "d03-" + entity, attribute, value, source="staff_observed", collected_by="u-officer")
@@ -77,6 +80,7 @@ def test_policies_and_booked_classification_show_recorded_items(client, db_path)
     page = client.get("/applications/s01-app-1").text
     assert "Example Mutual" in page and "P-123" in page
     assert "Example classification" in page
+    assert "residential real estate" in page and "residential_real_estate" not in page
 
 
 def test_job_summary_names_missed_applications(client, db_path):

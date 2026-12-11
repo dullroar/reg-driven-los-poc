@@ -153,7 +153,14 @@
 <h2>Recorded documents</h2><ul>{% for d in items.documents %}<li>{{ d.document_type | label("document.document_type") }}: {{ d.source | or_not_recorded }}</li>{% else %}<li>No recorded document.</li>{% endfor %}</ul>
 <h2>Documents asked for</h2><ul>{% for v in items.verification_requests %}<li>{{ ("credit_request:" ~ v.credit_request_id) | name | plain }}: {{ v.document_type | label("document.document_type") }}</li>{% else %}<li>No document asked for.</li>{% endfor %}</ul>
 <h2>Insurance policies</h2><ul>{% for p in items.policies %}<li>{{ p.carrier | or_not_recorded }}: {{ p.policy_number | or_not_recorded }} · {{ p.building_coverage | money }}</li>{% else %}<li>No insurance policy.</li>{% endfor %}</ul>
-<h2>Booked classification</h2><ul>{% for loan in items.loans %}<li>{{ loan.accounting_classification | or_not_recorded }} · {{ loan.call_report_category | or_not_recorded }} · {{ loan.cecl_segment | or_not_recorded }}</li>{% else %}<li>No booked loan.</li>{% endfor %}</ul>
+<h2>Booked classification</h2>
+<ul>
+{% for loan in items.loans %}
+  <li>{{ loan.accounting_classification | or_not_recorded | replace("_", " ") }} · {{ loan.call_report_category | or_not_recorded | replace("_", " ") }} · {{ loan.cecl_segment | or_not_recorded | replace("_", " ") }}</li>
+{% else %}
+  <li>No booked loan.</li>
+{% endfor %}
+</ul>
 </section>
 {% if open and can("documents.record") %}
 <section aria-label="Documents">
