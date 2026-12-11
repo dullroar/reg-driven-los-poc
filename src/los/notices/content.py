@@ -387,7 +387,15 @@ def _summary(rt: Runtime, application_id: str, credit_request_id: str | None) ->
     request_id = _credit_request(rt, application_id, credit_request_id)
     terms_id = _pricing_terms(rt, request_id)
     fees = []
+    tolerance_charges = []
     for fee_id in _children(rt, "fee", "credit_request_id", request_id):
+        tolerance_charges.append(
+            {
+                "fee_id": fee_id,
+                "amount": _fact(rt, "fee", fee_id, "amount"),
+                "bucket": _optional(rt, "fee", fee_id, "tolerance_bucket"),
+            }
+        )
         fees.append(
             {
                 "fee_type": _label(rt, "fee.fee_type", _fact(rt, "fee", fee_id, "fee_type")),
@@ -406,6 +414,8 @@ def _summary(rt: Runtime, application_id: str, credit_request_id: str | None) ->
             rt, "credit_request.payment_frequency", _fact(rt, "credit_request", request_id, "payment_frequency")
         ),
         "fees": fees,
+        "credit_request_id": request_id,
+        "tolerance_charges": tolerance_charges,
         "fees_total": sum((item["amount"] for item in fees), Decimal("0")),
         "first_payment_date": _fact(rt, "credit_request", request_id, "first_payment_date").isoformat(),
         "maturity_date": _fact(rt, "credit_request", request_id, "maturity_date").isoformat(),
