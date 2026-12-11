@@ -246,6 +246,13 @@ def send_notice(
         raise FactError("Recipient-specific notice data must name exactly the notice recipients.")
     now = rt.clock.now()
     when = _aware(sent_at if sent_at is not None else now, "The send time")
+    if notice_id == "N-08-LE":
+        issued = when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
+        data = {**data, "date_issued": issued}
+        if data_by_recipient is not None:
+            data_by_recipient = {
+                party: {**values, "date_issued": issued} for party, values in data_by_recipient.items()
+            }
     consents: dict[str, str | None] = {
         party_id: _consent_for(rt, party_id, when) if method == "electronic" else None for party_id in recipients
     }

@@ -356,3 +356,28 @@ def test_valuation_evidence_records_versions_and_requires_affirmative_evidence(a
             evidence=" ",
             affirmative=True,
         )
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_saved_date_issued_is_the_delivery_date(app_rt):
+    issued_at = at(2027, 3, 1)
+    identifier = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=issued_at)[0]
+    row = app_rt.conn.execute(
+        "SELECT data_snapshot, content FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    assert json.loads(row["data_snapshot"])["date_issued"] == "2027-03-01"
+    assert "Date issued: 2027-03-01" in row["content"]
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_revision_preserves_original_saved_date(app_rt):
+    first = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
+    original = app_rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (first,)
+    ).fetchone()
+    original = tuple(original)
+    disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 5))
+    again = app_rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (first,)
+    ).fetchone()
+    assert tuple(again) == original

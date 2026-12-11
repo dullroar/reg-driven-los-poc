@@ -1,4 +1,4 @@
-{# version: 1 #}
+{# version: 2 #}
 {{ summary_line }}
 
 LOAN ESTIMATE (SUMMARY SHEET)
@@ -20,5 +20,6 @@ FEES AND TOLERANCE BUCKETS
 Total fees: {{ fees_total }}
 
 DATES
-First payment: {{ first_payment_date }}
+{% if date_issued is defined %}Date issued: {{ date_issued }}
+{% endif %}First payment: {{ first_payment_date }}
 Maturity: {{ maturity_date }}
