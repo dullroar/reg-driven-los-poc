@@ -1,0 +1,113 @@
+"""Appendix J examples, checked before disclosure rounding."""
+
+from decimal import ROUND_HALF_UP
+from decimal import Decimal as D
+
+import pytest
+
+from los.calc.apr import appendix_j_rate
+
+
+def flows(amount, count, t, fraction="0", first=None, last=None):
+    return [
+        (D(first if j == 0 and first else last if j == count - 1 and last else amount), t + j, D(fraction))
+        for j in range(count)
+    ]
+
+
+def F(a, b):
+    return D(a) / D(b)
+
+
+@pytest.mark.spec("050")
+@pytest.mark.parametrize(
+    "advance,payments,w,expected",
+    [
+        ("1000", flows("33.61", 36, 1), D(12), "12.83"),
+        ("5000", flows("230", 24, 1), D(12), "9.69"),
+        ("6000", flows("200", 36, 1, F(19, 30)), D(12), "11.82"),
+        ("5000", flows("219.17", 24, 0, F(6, 15)), D(24), "10.34"),
+        ("10000", flows("385", 40, 1, F(39, 90)), D(4), "8.97"),
+        ("500", flows("17.60", 30, 4, F(4, 7)), D(52), "14.96"),
+        ("5000", flows("230", 24, 1, first="250"), D(12), "10.08"),
+        ("400", flows("38.31", 12, 1, F(5, 28), first="39.50"), D(13), "28.50"),
+        ("5000", flows("230", 24, 1, last="280"), D(12), "10.50"),
+        ("200", flows("9.50", 20, 0, F(8, 14), last="30"), D(26), "12.22"),
+        ("5000", flows("230", 24, 1, first="250", last="280"), D(12), "10.90"),
+        ("8000", flows("465", 20, 0, F(52, 60), first="449.36", last="200"), D(6), "7.30"),
+        ("1000", flows("1080", 1, 1), D(365) / 255, "11.45"),
+        ("1000", flows("1044", 1, 1), D(2), "8.80"),
+        ("1000", flows("1135.19", 1, 1, F(6, 12)), D(1), "8.76"),
+        ("1000", flows("1240", 1, 2), D(1), "11.36"),
+        (
+            "2135",
+            flows("100", 9, 0, F(26, 28))
+            + flows("100", 6, 10, F(12, 28))
+            + flows("100", 6, 16, F(26, 28))
+            + flows("100", 3, 23, F(12, 28)),
+            D(13),
+            "12.00",
+        ),
+        (
+            "7350",
+            flows("1000", 3, 6, F(12, 30))
+            + flows("2000", 1, 12, F(12, 30))
+            + flows("750", 3, 18, F(12, 30))
+            + flows("1000", 1, 22, F(29, 30)),
+            D(12),
+            "10.22",
+        ),
+        (
+            "39688.56",
+            sum(
+                (
+                    flows(x, 12, 1 + 12 * j, F(21, 30))
+                    for j, x in enumerate(
+                        (
+                            "291.81 300.18 308.78 317.61 326.65 335.92 345.42 355.15 365.12 375.33 "
+                            "385.76 385.42 385.03 384.62 384.17 383.67 383.13 382.54 381.90 381.20 "
+                            "380.43 379.60 378.68 377.69 376.60 375.42 374.13 372.72 371.18 369.50"
+                        ).split()
+                    )
+                ),
+                [],
+            ),
+            D(12),
+            "9.80",
+        ),
+    ],
+)
+def test_official_single_advance(advance, payments, w, expected):
+    result = appendix_j_rate([(D(advance), 0, D(0))], payments, w, (D("0"), D("1")))
+    assert result.quantize(D(".01"), ROUND_HALF_UP) == D(expected)
+
+
+@pytest.mark.spec("050")
+def test_official_construction():
+    advances = [(D("20000"), 0, D(0)), (D("20000"), 2, F(2, 30)), (D("20000"), 5, F(8, 30))]
+    assert appendix_j_rate(advances, flows("612.36", 240, 8), D(12), (D(0), D(1))).quantize(
+        D(".01"), ROUND_HALF_UP
+    ) == D("10.25")
+
+
+@pytest.mark.spec("050")
+def test_official_student_loan_has_two_positive_roots():
+    advances = [
+        (D(amount), t, F(4, 30))
+        for amount, offsets in [("1800", (2, 14, 26, 38)), ("1000", (6, 18, 30, 42))]
+        for t in offsets
+    ]
+    payments = flows("240", 50, 0)
+    first = appendix_j_rate(advances, payments, D(12), (D(".02"), D(".03")))
+    second = appendix_j_rate(advances, payments, D(12), (D(".7"), D(".8")))
+    assert first.quantize(D(".01"), ROUND_HALF_UP) == D("32.04")
+    assert second.quantize(D(".01"), ROUND_HALF_UP) == D("922.11")
+
+
+def test_general_accuracy_limits_require_classification():
+    from los.calc.apr import apr_within_general_tolerance
+
+    assert apr_within_general_tolerance(D("7"), D("7.125"), irregular=False)
+    assert not apr_within_general_tolerance(D("7"), D("7.126"), irregular=False)
+    assert apr_within_general_tolerance(D("7"), D("7.25"), irregular=True)
+    assert not apr_within_general_tolerance(D("7"), D("7.251"), irregular=True)

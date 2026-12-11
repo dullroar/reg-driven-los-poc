@@ -29,3 +29,55 @@ def apr(amount_financed: Decimal, payments: Sequence[Decimal], payments_per_year
     multiple advances are not covered.
     """
     return internal_rate(amount_financed, payments, payments_per_year)
+
+
+@implements("050")
+def appendix_j_rate(advances, payments, periods_per_year: Decimal, bracket: tuple[Decimal, Decimal]) -> Decimal:
+    """Solve the Appendix J equation on an explicit bracket; return unrounded annual percent.
+
+    Each flow is (positive amount, whole unit periods, fractional unit period).
+    A bracket identifies a root, but does not establish that it is unique.
+    """
+    from decimal import localcontext
+
+    if not advances or not payments or periods_per_year <= 0:
+        raise ValueError("positive advances, payments and periods per year are required")
+    for amount, periods, fraction in [*advances, *payments]:
+        if amount <= 0 or not isinstance(periods, int) or periods < 0 or not 0 <= fraction < 1:
+            raise ValueError("invalid Appendix J flow")
+    low, high = bracket
+    if low <= -1 or low >= high:
+        raise ValueError("invalid rate bracket")
+    with localcontext() as ctx:
+        ctx.prec = 60
+
+        def balance(rate):
+            def pv(flows):
+                return sum(
+                    amount / ((1 + fraction * rate) * (1 + rate) ** periods) for amount, periods, fraction in flows
+                )
+
+            return pv(advances) - pv(payments)
+
+        left, right = balance(low), balance(high)
+        if left == 0:
+            return low * periods_per_year * 100
+        if right == 0:
+            return high * periods_per_year * 100
+        if (left > 0) == (right > 0):
+            raise ValueError("rate bracket does not contain a root")
+        for _ in range(200):
+            mid = (low + high) / 2
+            value = balance(mid)
+            if (value > 0) == (left > 0):
+                low, left = mid, value
+            else:
+                high = mid
+        return (low + high) / 2 * periods_per_year * 100
+
+
+def apr_within_general_tolerance(disclosed: Decimal, actual: Decimal, *, irregular: bool) -> bool:
+    """Check the general tolerance only; mortgage-specific rules need separate assessment."""
+    if not isinstance(irregular, bool):
+        raise ValueError("transaction classification is required")
+    return abs(disclosed - actual) <= (Decimal("0.25") if irregular else Decimal("0.125"))
