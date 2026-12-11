@@ -22,6 +22,18 @@
   </select>
   <label for="amount">Amount (USD)</label>
   <input type="text" id="amount" name="amount" inputmode="decimal" value="{{ posted.amount or '' }}" required>
+  <label for="kind">What is this charge for?</label>
+  <select id="kind" name="kind" required>
+    <option value="">Choose a charge</option>
+    {% for value, label in [("origination", "Origination"), ("service", "Service"), ("recording", "Recording"), ("transfer_tax", "Transfer tax"), ("prepaid_interest", "Prepaid interest"), ("property_insurance", "Property insurance"), ("property_tax", "Property tax"), ("escrow", "Escrow deposit"), ("other", "Other")] %}<option value="{{ value }}"{% if posted.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="service">Service, if applicable</label><input id="service" name="service" value="{{ posted.service or '' }}">
+  <label for="provider_name">Selected provider, if known</label><input id="provider_name" name="provider_name" value="{{ posted.provider_name or '' }}">
+  <label for="selected_by_consumer">Did the consumer select the provider?</label><select id="selected_by_consumer" name="selected_by_consumer"><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select>
+  <label for="payee">Payee relationship for a service</label><select id="payee" name="payee"><option value="">Select</option><option value="creditor">Creditor</option><option value="affiliate">Affiliate</option><option value="broker">Broker</option><option value="third_party">Unaffiliated third party</option></select>
+  {% for field, label in [("required", "Is the service required?"), ("may_shop", "May the consumer shop?"), ("bona_fide", "Is the charge bona fide?"), ("best_information", "Does the estimate use the best information available?")] %}<label for="{{ field }}">{{ label }}</label><select id="{{ field }}" name="{{ field }}" required><option value="">Choose</option><option value="yes"{% if posted.get(field) == "yes" %} selected{% endif %}>Yes</option><option value="no"{% if posted.get(field) == "no" %} selected{% endif %}>No</option></select>{% endfor %}
+  <label for="no_list_evidence">Evidence that no provider list was given, if known</label><textarea id="no_list_evidence" name="no_list_evidence">{{ posted.no_list_evidence or "" }}</textarea>
+  <label for="estimate_basis">Basis of the estimate</label><textarea id="estimate_basis" name="estimate_basis" required>{{ posted.estimate_basis or "" }}</textarea>
   <button type="submit">Charge the fee</button>
 </form>
 {% endif %}

@@ -447,6 +447,22 @@ def _after(request: Request, application_id: str, outcome, flash: str):
 async def record_condition(request: Request, application_id: str, _user: UserDep):
     form = _posted(await request.form())
     body: dict[str, Any] = {"condition": form.get("condition", ""), "note": form.get("note", "")}
+    if body["condition"] == "settlement_provider_list_sent":
+        body["provider_list"] = {
+            "credit_request_id": form.get("credit_request_id", ""),
+            "providers": [
+                {
+                    "service": form.get("service", ""),
+                    "name": form.get("provider_name", ""),
+                    "contact": form.get("contact", ""),
+                }
+            ],
+            "consumer_may_choose_other": form.get("choice") == "yes",
+            "act": form.get("act", ""),
+            "delivered_on": form.get("delivered_on", ""),
+            "received_on": form.get("received_on") or None,
+            "receipt_evidence": form.get("receipt_evidence") or None,
+        }
     if form.get("deadline_id"):
         try:
             body["deadline_id"] = int(form["deadline_id"])

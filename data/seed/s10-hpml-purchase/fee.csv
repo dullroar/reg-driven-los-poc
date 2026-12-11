@@ -1,0 +1,4 @@
+id,credit_request_id,fee_type,amount,paid_by,paid_to_category,tolerance_evidence
+s10-fee-origination,s10-cr-1,origination,1200,applicant,creditor,"{""kind"":""origination"",""bona_fide"":true,""best_information"":true,""estimate_basis"":""Fictional estimate""}"
+s10-fee-recording,s10-cr-1,recording,125,applicant,third_party,"{""kind"":""recording"",""bona_fide"":true,""best_information"":true,""estimate_basis"":""Fictional estimate""}"
+s10-fee-interest,s10-cr-1,other,75,applicant,creditor,"{""kind"":""prepaid_interest"",""bona_fide"":true,""best_information"":true,""estimate_basis"":""Fictional estimate""}"
