@@ -80,6 +80,54 @@ def codes(blockers):
     return [blocker["code"] for blocker in blockers]
 
 
+def _fictional_signed_stub_terms():
+    """Build exact monthly and dated evidence for the existing ACT/365 dates."""
+    from datetime import date
+    from decimal import ROUND_HALF_UP, Decimal, localcontext
+
+    principal, annual, monthly = Decimal("250000"), Decimal("6.5"), Decimal("1580.17")
+    settlement, accrual, first = date(2027, 3, 20), date(2027, 3, 1), date(2027, 4, 1)
+    with localcontext() as context:
+        context.prec = 50
+        stub = (principal * annual / Decimal(36500) * (accrual - settlement).days).quantize(
+            Decimal("0.01"), ROUND_HALF_UP
+        )
+        balance = principal
+        schedule, dated = [], []
+        for month in range(360):
+            interest = (balance * annual / Decimal(1200)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            paid_principal = monthly - interest if month < 359 else balance
+            balance -= paid_principal
+            schedule.append({"principal": str(paid_principal), "interest": str(interest), "mortgage_insurance": "0"})
+            year, number = divmod(first.year * 12 + first.month - 1 + month, 12)
+            dated.append({"date": date(year, number + 1, 1).isoformat(), "amount": str(paid_principal + interest)})
+    calculation = {
+        "source": "Fictional equal-month schedule with signed ACT/365 stub",
+        "regular_monthly_timing": True,
+        "prepaid_interest": str(stub),
+        "prepaid_interest_details": {
+            "source": "Fictional settlement and accrual worksheet",
+            "settlement_on": settlement.isoformat(),
+            "scheduled_accrual_on": accrual.isoformat(),
+        },
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": schedule,
+    }
+    dated_apr = {
+        "source": "Fictional signed-stub and scheduled payment worksheet",
+        "note_rate": str(annual),
+        "term_months": 360,
+        "payment_frequency": "monthly",
+        "all_finance_charges_prepaid": True,
+        "prepaid_finance_charges": str(stub),
+        "finance_start": settlement.isoformat(),
+        "advances": [{"date": settlement.isoformat(), "gross": str(principal), "net": str(principal - stub)}],
+        "payments": dated,
+    }
+    return {"calculation_evidence": json.dumps(calculation), "apr_schedule": json.dumps(dated_apr)}
+
+
 @pytest.mark.operation(
     "applications.create",
     "applications.add_party",
@@ -366,6 +414,7 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
     )
     assert pricing["apr"] == "6.500"
     assert pricing["apor"] is not None
+    ok(api.post(f"/credit-requests/{request}/pricing", {"terms": _fictional_signed_stub_terms()}, officer))
 
     # ------------------------------------------------------------------------------------------------
     # Stage 2. The valuation gives the sixth TRID element (the estimated value). Then the six elements are
@@ -419,6 +468,95 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
     # ------------------------------------------------------------------------------------------------
     # Stage 3. The Loan Estimate goes out. The applicant receives it and says that they want to proceed.
     # ------------------------------------------------------------------------------------------------
+    entity_child(
+        "party",
+        party,
+        "address",
+        {
+            "address_type": "mailing",
+            "line1": "100 Example Lane",
+            "city": "Exampleton",
+            "state": "IA",
+            "postal_code": "50000",
+            "county_fips": COUNTY,
+        },
+    )
+    source_document = ok(
+        api.post("/documents", {"document_type": "other", "source": "Fictional Loan Estimate evidence"}, officer)
+    )["document_id"]
+    involvement = ok(
+        api.post(
+            f"/applications/{app}/credit-requests/{request}/originator-involvements",
+            {
+                "originator_user_id": officer,
+                "nmlsr_identifier": "123456",
+                "reporting_basis": {
+                    "source": "Fictional origination record",
+                    "effective_from": day_one,
+                    "assessed_on": day_one,
+                    "acted_as_mlo": True,
+                    "primary_responsibility": True,
+                    "identifier_source": "Fictional record",
+                },
+            },
+            officer,
+        )
+    )["involvement_id"]
+    evidence = {
+        "evidence_document_id": source_document,
+        "rate_locked": False,
+        "escrow_required": False,
+        "cost_offer_expires_at": "2027-03-15T17:00:00-05:00",
+        "transaction": {
+            "purchases_property": True,
+            "has_seller": True,
+            "refinances_same_property": False,
+            "new_construction": False,
+            "sale_price": "300000",
+            "loan_type": "Conventional",
+            "product_features": [],
+        },
+        "contract": {
+            "principal_may_increase": False,
+            "rate_may_increase": False,
+            "payment_may_increase": False,
+            "prepayment_penalty": False,
+            "balloon_payment": False,
+            "payment_changes_other_than_rate": False,
+            "seasonal": False,
+            "assumable": False,
+            "late_days": 15,
+            "late_charge": "5",
+            "late_charge_unit": "percent",
+            "servicing": "retain",
+        },
+        "contact": {
+            "involvement_id": involvement,
+            "officer_email": "officer@example.invalid",
+            "officer_phone": "555-0100",
+            "creditor_identifier_status": "not_assigned",
+            "broker_present": False,
+        },
+        "purchase": {
+            "assumed_loans": "0",
+            "third_party_payments": "300000",
+            "deposit": "0",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "specific_lender_credits": "0",
+            "general_lender_credits": "0",
+            "property_tax_monthly": "100",
+            "insurance_monthly": "50",
+            "assessments_monthly": "0",
+            "tax_basis": "Post-closing assessed value",
+            "insurance_basis": "Replacement cost",
+            "all_required_settlement_costs_identified": True,
+            "appraisal_applies": True,
+            "signature_line": False,
+            "homeowners_insurance_statement": False,
+        },
+    }
+    ok(api.post(f"/applications/{app}/credit-requests/{request}/loan-estimate-evidence", evidence, officer))
     loan_estimate = ok(api.post(f"/applications/{app}/notices/N-08-LE/send", notice_body, officer))
     ok(
         api.post(
