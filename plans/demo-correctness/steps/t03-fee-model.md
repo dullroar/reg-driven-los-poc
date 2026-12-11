@@ -48,6 +48,10 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `7079fab` and merged it at `da67531`. The gate passed 20 focused tests, 4,589 tests and 23 subtests in the full suite, all 56 HTTP system cases (2,604 API calls), and all static checks.
+- Derive the disclosure section and tolerance class from documented fee facts. The provider list records a request, service, provider contact, consumer choice, and delivery or mailing. Receipt is separate. DL-03 reads that evidence and checks the lead time against consummation. The seeded demo shows each tolerance class.
+- The first full run found four demo recipes using an obsolete note-only provider-list call. The retry changed those inputs to typed fictional evidence and kept the assertions unchanged. Calculating the tolerance excess, validating revisions, and determining the refund are still T04 work.
+
 ## Resume notes
 
 (none)
