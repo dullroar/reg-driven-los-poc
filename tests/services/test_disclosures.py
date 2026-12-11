@@ -381,3 +381,14 @@ def test_loan_estimate_revision_preserves_original_saved_date(app_rt):
         "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (first,)
     ).fetchone()
     assert tuple(again) == original
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_saved_snapshot_keeps_request_identity(app_rt):
+    identifier = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD)[0]
+    row = app_rt.conn.execute(
+        "SELECT data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    snapshot = json.loads(row["data_snapshot"])
+    assert snapshot["request_id"] == CR
+    assert snapshot["credit_request_id"] == CR
