@@ -25,12 +25,14 @@ from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
 from los.types import money, new_id
-from los.workflow.events import record_event
+from los.workflow.events import record_event, register_event_type
 from los.workflow.gates import GateResult, check
 from los.workflow.gates.g05_g07 import fact_value, links_of, loan_request, request_ids  # registers G-05 to G-07
 from los.workflow.states import status_of, transition
 from los.workflow.terms import STAGES, current_terms, record_terms
 
+TOLERANCE_OCCURRENCE = "tolerance_cure_occurrence"
+register_event_type(TOLERANCE_OCCURRENCE, "Request-scoped tolerance cure occurrence at consummation")
 CONSUMMATION_EVENT = "EV-16"
 DISBURSEMENT_EVENT = "EV-17"
 BOOKING_EVENT = "EV-18"
@@ -95,16 +97,47 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
         raise WorkflowError("Consummation cannot be recorded for a future date.")
     when = _at(rt, consummation_date)
     _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
+    from los.services.tolerance import preview as tolerance_preview
+
     loan_ids: list[str] = []
     with transaction(rt.conn):
-        record_event(
+        tolerance_results = {}
+        for request in request_ids(rt, application_id):
+            result = tolerance_preview(rt, application_id, request, at=when, require_final=True)
+            tolerance_results[request] = (
+                {
+                    "zero_excess": str(result.zero_excess),
+                    "group_excess": str(result.group_excess),
+                    "credit_excess": str(result.credit_excess),
+                    "refund": str(result.refund),
+                    "zero_charge_excesses": {key: str(value) for key, value in result.zero_charge_excesses.items()},
+                }
+                if result is not None
+                else None
+            )
+        close = record_event(
             rt,
             application_id,
             CONSUMMATION_EVENT,
             by=by,
             occurred_at=when,
-            payload={"consummation_date": consummation_date.isoformat()},
+            payload={"consummation_date": consummation_date.isoformat(), "tolerance_results": tolerance_results},
         )
+        for request, result in tolerance_results.items():
+            if result is not None and Decimal(result["refund"]) > 0:
+                record_event(
+                    rt,
+                    application_id,
+                    TOLERANCE_OCCURRENCE,
+                    by=by,
+                    occurred_at=when,
+                    payload={
+                        "credit_request_id": request,
+                        "subject_id": request,
+                        "consummation_event_id": close.event_id,
+                        "refund": result["refund"],
+                    },
+                )
         for credit_request_id in request_ids(rt, application_id):
             loan_id = new_id()
             rt.conn.execute(

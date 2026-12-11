@@ -27,7 +27,7 @@ from los.rules.ar16_flood import latest_determination_id
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
 from los.spec import implements
-from los.workflow.events import Event, last_event
+from los.workflow.events import Event, events_of, last_event
 from los.workflow.states import status_of
 
 SUMMARY_LINE = "Summary for the demonstration. This is not the regulatory form."
@@ -387,7 +387,15 @@ def _summary(rt: Runtime, application_id: str, credit_request_id: str | None) ->
     request_id = _credit_request(rt, application_id, credit_request_id)
     terms_id = _pricing_terms(rt, request_id)
     fees = []
+    tolerance_charges = []
     for fee_id in _children(rt, "fee", "credit_request_id", request_id):
+        tolerance_charges.append(
+            {
+                "fee_id": fee_id,
+                "amount": _fact(rt, "fee", fee_id, "amount"),
+                "bucket": _optional(rt, "fee", fee_id, "tolerance_bucket"),
+            }
+        )
         fees.append(
             {
                 "fee_type": _label(rt, "fee.fee_type", _fact(rt, "fee", fee_id, "fee_type")),
@@ -406,6 +414,8 @@ def _summary(rt: Runtime, application_id: str, credit_request_id: str | None) ->
             rt, "credit_request.payment_frequency", _fact(rt, "credit_request", request_id, "payment_frequency")
         ),
         "fees": fees,
+        "credit_request_id": request_id,
+        "tolerance_charges": tolerance_charges,
         "fees_total": sum((item["amount"] for item in fees), Decimal("0")),
         "first_payment_date": _fact(rt, "credit_request", request_id, "first_payment_date").isoformat(),
         "maturity_date": _fact(rt, "credit_request", request_id, "maturity_date").isoformat(),
@@ -423,10 +433,21 @@ def n08_le_data(rt: Runtime, application_id: str, credit_request_id: str | None 
 
 
 @implements("N-08")
-def n08_cd_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
+def n08_cd_data(
+    rt: Runtime, application_id: str, credit_request_id: str | None = None, *, as_of: datetime | None = None
+) -> dict[str, Any]:
     """Build the data of the Closing Disclosure summary sheet: terms, fees with tolerance buckets and dates."""
     data = _summary(rt, application_id, credit_request_id)
     request_id = data.pop("request_id")
+    from los.services.tolerance import preview
+
+    tolerance = preview(rt, application_id, request_id, at=as_of)
+    data["tolerance_refund"] = str(tolerance.refund) if tolerance is not None else "review needed"
+    data["tolerance_basis"] = (
+        "locked at consummation"
+        if events_of(rt, application_id, "EV-16")
+        else "provisional, subject to actual consummation and settlement dates"
+    )
     consummated = _NOT_RECORDED
     for loan_id in _children(rt, "loan", "credit_request_id", request_id):
         found = _optional(rt, "loan", loan_id, "consummated_at")
