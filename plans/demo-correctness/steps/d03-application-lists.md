@@ -50,6 +50,10 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `1c48759`. It passed 18 focused tests, 4,553 full-suite tests, 23 subtests, and all 56 HTTP system cases. The scope and secret checks passed.
+- The application lists documents explicitly recorded for it. Do not infer ownership of older standalone documents from restricted evidence links. The contact read is available to the Customer Service Representative and the Examiner under the role matrix.
+- The daily job lists the applications from the legal deadline rows that this run marked missed. It excludes warnings and earlier misses. Booked classifications show plain words. The appraiser work list already showed the application number and principal applicant.
+
 ## Resume notes
 
 (none)
