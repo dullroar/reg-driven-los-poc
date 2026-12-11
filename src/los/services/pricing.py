@@ -122,7 +122,11 @@ def check_dated_fee_inventory(rt: Runtime, credit_request_id: str) -> None:
         expected = _schedule_decimal(evidence.value["prepaid_finance_charges"])
     except (KeyError, TypeError, ValueError, InvalidOperation):
         raise FactError("The dated APR prepaid charge evidence is invalid.") from None
-    if _fee_total(rt, credit_request_id, "finance_charge", prepaid_only=True) != expected:
+    total = _fee_total(rt, credit_request_id, "finance_charge", prepaid_only=True)
+    calc = rt.store.get("pricing_terms", terms_id, "calculation_evidence")
+    if calc:
+        total += _schedule_decimal(calc.value["prepaid_interest"])
+    if total != expected:
         raise FactError("Finance charge changes need an atomic dated APR repricing workflow.")
 
 
@@ -246,8 +250,6 @@ def price(
     current_id = _terms_id(rt, credit_request_id)
     current = rt.store.current("pricing_terms", current_id) if current_id else {}
     pending = {**current, **{key: SimpleNamespace(value=value) for key, value in terms.items()}}
-    if "apr_schedule" in pending and "calculation_evidence" in pending:
-        raise FactError("Dated APR and loan calculation evidence cannot yet be combined.")
     if "apr_schedule" in pending:
         for fee_id in _rows(rt, "fee", credit_request_id):
             fee = rt.store.current("fee", fee_id)
@@ -258,14 +260,21 @@ def price(
         if principal is None or "note_rate" not in pending or "term_months" not in request:
             raise FactError("pricing_terms.apr_schedule: current amount, rate and term are required")
         try:
+            prepaid = _fee_total(rt, credit_request_id, "finance_charge", prepaid_only=True)
+            combined = "calculation_evidence" in pending
+            if combined:
+                calc = pending["calculation_evidence"].value
+                prepaid += _schedule_decimal(calc["prepaid_interest"])
+                _reconcile_dated_calculation(pending["apr_schedule"].value, calc)
             _dated_schedule_apr(
                 pending["apr_schedule"].value,
                 principal,
-                _fee_total(rt, credit_request_id, "finance_charge", prepaid_only=True),
+                prepaid,
                 pending,
                 request,
+                allow_signed_prepaid=combined and prepaid < 0,
             )
-        except ValueError as error:
+        except (KeyError, TypeError, ValueError, InvalidOperation) as error:
             raise FactError(f"pricing_terms.apr_schedule: {error}") from None
     with transaction(rt.conn):
         terms_id = _terms_id(rt, credit_request_id) or create_row(
@@ -407,7 +416,7 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
             or not evidence["source"].strip()
         ):
             raise ValueError("A schedule source is required.")
-        if evidence.get("regular_monthly_timing") is not True:
+        if "apr_schedule" not in terms and evidence.get("regular_monthly_timing") is not True:
             raise ValueError("Regular monthly timing must be established.")
         if "rate_type" not in terms or terms["rate_type"].value not in {"fixed", "adjustable"}:
             raise ValueError("Only fixed and adjustable schedules are supported.")
@@ -573,7 +582,7 @@ def _derive_loan_calculation(rt, request_id, terms_id, request, terms, principal
                 raise ValueError("Credits against finance charges or financed fees need review.")
             credit_total += amount
         prepaid_interest = _schedule_decimal(evidence["prepaid_interest"])
-        if prepaid_interest:
+        if prepaid_interest and "apr_schedule" not in terms:
             raise ValueError("Signed prepaid interest needs dated APR reconciliation.")
         values = loan_calculations(
             principal=principal,
@@ -650,8 +659,18 @@ def _derive_apr(
     try:
         terms = rt.store.current("pricing_terms", terms_id)
         if "apr_schedule" in terms:
+            combined = "calculation_evidence" in terms
+            if combined:
+                calc = terms["calculation_evidence"].value
+                prepaid += _schedule_decimal(calc["prepaid_interest"])
+                _reconcile_dated_calculation(terms["apr_schedule"].value, calc)
             value = _dated_schedule_apr(
-                terms["apr_schedule"].value, principal, prepaid, terms, _request_facts(rt, credit_request_id)
+                terms["apr_schedule"].value,
+                principal,
+                prepaid,
+                terms,
+                _request_facts(rt, credit_request_id),
+                allow_signed_prepaid=combined and prepaid < 0,
             )
         else:
             if "calculation_evidence" in terms:
@@ -682,7 +701,21 @@ def _schedule_decimal(value):
     return result
 
 
-def _dated_schedule_apr(evidence, principal, prepaid, terms, request):
+def _reconcile_dated_calculation(dated, calc):
+    """Require matching scheduled cash flows for the bounded combined path."""
+    if len(dated["advances"]) != 1 or len(dated["payments"]) != len(calc["schedule"]):
+        raise ValueError("Combined evidence requires one advance and matching payment counts.")
+    for payment, row in zip(dated["payments"], calc["schedule"], strict=True):
+        mi = _schedule_decimal(row["mortgage_insurance"])
+        if mi:
+            raise ValueError("Combined dated evidence with mortgage insurance needs review.")
+        if _schedule_decimal(payment["amount"]) != _schedule_decimal(row["principal"]) + _schedule_decimal(
+            row["interest"]
+        ):
+            raise ValueError("Dated and calculation payments do not match.")
+
+
+def _dated_schedule_apr(evidence, principal, prepaid, terms, request, *, allow_signed_prepaid=False):
     """Validate the schedule against the current pricing facts before calculation."""
     try:
         if (
@@ -706,7 +739,7 @@ def _dated_schedule_apr(evidence, principal, prepaid, terms, request):
         gross, net, advances = Decimal(0), Decimal(0), []
         for row in evidence["advances"]:
             g, n = _schedule_decimal(row["gross"]), _schedule_decimal(row["net"])
-            if not g.is_finite() or not n.is_finite() or not 0 < n <= g:
+            if not g.is_finite() or not n.is_finite() or n <= 0 or g <= 0 or (n > g and not allow_signed_prepaid):
                 raise ValueError("invalid gross or net advance")
             gross, net = gross + g, net + n
             advances.append((date.fromisoformat(row["date"]), n))

@@ -46,7 +46,7 @@ _OWN_OPERATION = frozenset(
         "fee",
     }
 )
-_PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_spread", "eir", "loan_calculation_result")
+_PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_spread", "eir")
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -681,6 +681,7 @@ def price(call: Call) -> dict:
         "ok": True,
         "pricing_terms_id": terms_id,
         **{name: values.get(name) for name in _PRICING_RESULTS},
+        **{name: values[name] for name in ("loan_calculation_result",) if name in values},
         **{name: values[name] for name in ("eir_status", "eir_review_reason") if name in values},
     }
 

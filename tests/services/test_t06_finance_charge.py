@@ -265,3 +265,56 @@ def test_finance_charge_financed_cost_mortgage_insurance_and_specific_credit(rt)
     from los.calc.apr import apr
 
     assert rt.store.get("pricing_terms", terms, "apr").value == apr(Decimal("1100"), [Decimal("60")] * 24)
+
+
+@pytest.mark.spec("050")
+def test_total_interest_and_amount_financed_signed_prepaid_dated_schedule(rt):
+    from los.services import intake
+
+    app = intake.create_application(rt, by=USER, channel="in_person")
+    intake.add_party(rt, app, {"party_kind": "individual"}, "borrower", "primary", True, by=USER)
+    request = intake.add_credit_request(
+        rt,
+        app,
+        {"requested_amount": "1000", "term_months": 2, "payment_frequency": "monthly"},
+        [{"use_of_proceeds": "operating_inputs", "purpose_class": "personal_family_household", "amount": "1000"}],
+        by=USER,
+    )
+    calc = {
+        "source": "signed loan schedule",
+        "prepaid_interest": "-5",
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": [
+            {"principal": "500", "interest": "10", "mortgage_insurance": "0"},
+            {"principal": "500", "interest": "5", "mortgage_insurance": "0"},
+        ],
+    }
+    dated = {
+        "source": "dated contract",
+        "finance_start": "2025-12-01",
+        "note_rate": "12",
+        "prepaid_finance_charges": "-5",
+        "all_finance_charges_prepaid": True,
+        "term_months": 2,
+        "payment_frequency": "monthly",
+        "advances": [{"date": "2025-12-01", "gross": "1000", "net": "1005"}],
+        "payments": [{"date": "2026-01-01", "amount": "510"}, {"date": "2026-02-01", "amount": "505"}],
+    }
+    terms = pricing.price(
+        rt,
+        request,
+        {"note_rate": "12", "rate_type": "fixed", "calculation_evidence": calc, "apr_schedule": dated},
+        by=USER,
+    )
+    result = rt.store.get("pricing_terms", terms, "loan_calculation_result").value
+    assert Decimal(result["amount_financed"]) == Decimal("1005")
+    assert Decimal(result["finance_charge"]) == Decimal("10")
+    assert Decimal(result["total_of_payments"]) == Decimal("1010")
+    assert Decimal(result["total_interest_percentage"]) == Decimal("1")
+    assert rt.store.get("pricing_terms", terms, "apr") is not None
+    from los.errors import FactError
+
+    dated["payments"][0]["amount"] = "509"
+    with pytest.raises(FactError, match="payments do not match"):
+        pricing.price(rt, request, {"apr_schedule": dated}, by=USER)

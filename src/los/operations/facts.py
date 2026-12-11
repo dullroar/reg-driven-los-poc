@@ -134,10 +134,13 @@ def record_facts(call: Call) -> dict:
         raise FactError("Use the pricing operation to record the APR schedule.")
     if (
         entity == "pricing_terms"
-        and "note_rate" in body["values"]
-        and call.rt.store.get("pricing_terms", entity_id, "apr_schedule") is not None
+        and {"note_rate", "rate_type"}.intersection(body["values"])
+        and any(
+            call.rt.store.get("pricing_terms", entity_id, name) is not None
+            for name in ("apr_schedule", "calculation_evidence")
+        )
     ):
-        raise FactError("Use the pricing operation to change the rate with dated APR evidence.")
+        raise FactError("Use the pricing operation to change the rate with calculation evidence.")
     if entity in {"originating_institution", "originating_office"}:
         raise FactError("Organization reference data cannot be changed through generic facts.")
     if entity == "application" and {"originating_institution_id", "originating_office_id"}.intersection(body["values"]):
