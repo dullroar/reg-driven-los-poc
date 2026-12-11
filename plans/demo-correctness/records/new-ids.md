@@ -49,3 +49,18 @@
 ## T01 TRID specification
 
 - AT-61–80: tolerance and cure, group reset, rounding and comparisons, APR, escrow, waiting period, list timing and amount financed.
+
+## T02 ability to repay
+
+- AR-22: ability to repay and small-creditor portfolio QM.
+- AT-81: ATR numerical ratio.
+- AT-82: adjustable-rate ATR payment.
+- AT-83: 2026 points and fees boundary.
+- AT-84: 2027 points and fees and year review.
+- AT-85: portfolio QM presumption boundary.
+- AT-86: small-creditor asset lookback.
+- AT-87: small-creditor loan count boundary.
+- AT-88: portfolio QM product exclusions.
+- AT-89: HMDA withdrawal DTI.
+- AT-90: ATR exemption and appraisal review.
+- AT-91: conditional verification.
