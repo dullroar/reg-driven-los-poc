@@ -12,16 +12,21 @@ def test_finance_charge_requires_evidence_and_splits_retention():
     missing = classify_finance_charge(FeeEvidence(amount=D("200")))
     assert missing.included_amount is None
     assert missing.reason
-    excluded = classify_finance_charge(FeeEvidence(amount=D("200"), borrower_paid=True, cash_comparable=True))
+    excluded = classify_finance_charge(
+        FeeEvidence(amount=D("200"), borrower_paid=True, cash_comparable_amount=D("200"))
+    )
     assert excluded.included_amount == D("0")
     assert excluded.reason
     partial = classify_finance_charge(
         FeeEvidence(
             amount=D("200"),
             borrower_paid=True,
-            cash_comparable=False,
+            cash_comparable_amount=D("0"),
             required_for_credit=True,
             real_estate_service=True,
+            real_estate_category="appraisal",
+            real_estate_transaction=True,
+            before_closing=True,
             bona_fide=True,
             reasonable=True,
             creditor_retained=D("25"),
@@ -49,3 +54,31 @@ def test_amount_financed_total_of_payments_and_total_interest():
     assert result.finance_charge == D("240")
     assert result.total_of_payments == D("2770")
     assert result.total_interest_percentage == D("7.8")
+
+
+@pytest.mark.spec("050")
+def test_finance_charge_comparable_cash_and_unpaid_fee_components():
+    partial = classify_finance_charge(
+        FeeEvidence(
+            amount=D("200"),
+            borrower_paid=True,
+            cash_comparable_amount=D("80"),
+            required_for_credit=True,
+            real_estate_service=False,
+        )
+    )
+    assert partial.included_amount == D("120")
+    result = loan_calculations(
+        principal=D("2500"),
+        financed_non_finance=D("0"),
+        prepaid_finance=D("40"),
+        scheduled_principal=D("2500"),
+        scheduled_interest=D("200"),
+        mortgage_insurance=D("30"),
+        borrower_loan_costs=D("50"),
+        specific_credits=D("10"),
+        prepaid_interest=D("-5"),
+        additional_finance_charges={"mortgage_insurance": D("30"), "fee-1": D("20")},
+    )
+    assert result.finance_charge == D("290")
+    assert result.amount_financed == D("2460")

@@ -12,9 +12,12 @@ class FeeEvidence:
 
     amount: Decimal
     borrower_paid: bool | None = None
-    cash_comparable: bool | None = None
+    cash_comparable_amount: Decimal | None = None
     required_for_credit: bool | None = None
     real_estate_service: bool | None = None
+    real_estate_category: str | None = None
+    real_estate_transaction: bool | None = None
+    before_closing: bool | None = None
     bona_fide: bool | None = None
     reasonable: bool | None = None
     creditor_retained: Decimal | None = None
@@ -40,9 +43,12 @@ def classify_finance_charge(evidence: FeeEvidence) -> FeeDecision:
         return FeeDecision(None, "Borrower payment evidence is missing.", evidence)
     if not evidence.borrower_paid:
         return FeeDecision(zero, "The borrower does not pay this fee.", evidence)
-    if evidence.cash_comparable is None:
+    if evidence.cash_comparable_amount is None:
         return FeeDecision(None, "Comparable cash transaction evidence is missing.", evidence)
-    if evidence.cash_comparable:
+    if not zero <= evidence.cash_comparable_amount <= evidence.amount:
+        raise ValueError("Invalid comparable cash amount.")
+    credit_amount = evidence.amount - evidence.cash_comparable_amount
+    if not credit_amount:
         return FeeDecision(zero, "The fee is also imposed in a comparable cash transaction.", evidence)
     if evidence.required_for_credit is None:
         return FeeDecision(None, "Evidence that the charge is required for credit is missing.", evidence)
@@ -51,16 +57,29 @@ def classify_finance_charge(evidence: FeeEvidence) -> FeeDecision:
     if evidence.real_estate_service is None:
         return FeeDecision(None, "Real estate service evidence is missing.", evidence)
     if not evidence.real_estate_service:
-        return FeeDecision(evidence.amount, "The charge is imposed as a condition of credit.", evidence)
+        return FeeDecision(
+            credit_amount,
+            "The charge exceeds the comparable cash charge and is imposed as a condition of credit.",
+            evidence,
+        )
+    categories = {"title", "document_preparation", "notary", "credit_report", "appraisal", "inspection", "escrow"}
+    if evidence.real_estate_category not in categories or evidence.real_estate_transaction is None:
+        return FeeDecision(None, "Qualifying real estate category and transaction evidence is missing.", evidence)
+    if not evidence.real_estate_transaction:
+        return FeeDecision(credit_amount, "The transaction does not qualify for the real estate exclusion.", evidence)
+    if evidence.real_estate_category == "inspection" and evidence.before_closing is None:
+        return FeeDecision(None, "Service timing evidence is missing.", evidence)
+    if evidence.real_estate_category == "inspection" and not evidence.before_closing:
+        return FeeDecision(credit_amount, "The service was not performed before closing.", evidence)
     if evidence.bona_fide is None or evidence.reasonable is None:
         return FeeDecision(None, "Bona fide and reasonable fee evidence is missing.", evidence)
     if not evidence.bona_fide or not evidence.reasonable:
-        return FeeDecision(evidence.amount, "The real estate exclusion is not established.", evidence)
+        return FeeDecision(credit_amount, "The real estate exclusion is not established.", evidence)
     if evidence.creditor_retained is None:
         return FeeDecision(None, "Creditor retention evidence is missing.", evidence)
     if evidence.creditor_retained and evidence.retained_exclusion_supported is None:
         return FeeDecision(None, "Evidence for the retained portion is missing.", evidence)
-    included = zero if evidence.retained_exclusion_supported else evidence.creditor_retained
+    included = zero if evidence.retained_exclusion_supported else min(evidence.creditor_retained, credit_amount)
     return FeeDecision(
         included,
         "The qualifying real estate charge is excluded; the retained portion is assessed separately.",
@@ -89,12 +108,17 @@ def loan_calculations(
     borrower_loan_costs: Decimal,
     specific_credits: Decimal,
     prepaid_interest: Decimal,
+    additional_finance_charges: dict[str, Decimal] | None = None,
 ) -> LoanCalculations:
     """Calculate exact values.
 
     Prepaid finance includes prepaid interest. Loan costs exclude financed costs already in principal.
     """
-    values = locals().copy()
+    charges = additional_finance_charges or {}
+    if any(not key or value < 0 for key, value in charges.items()):
+        raise ValueError("Invalid additional finance charge.")
+    values = {key: value for key, value in locals().copy().items() if isinstance(value, Decimal)}
+    values.update({f"additional_finance_charges.{key}": value for key, value in charges.items()})
     if principal <= 0 or any(
         value < 0 for name, value in values.items() if name not in {"prepaid_interest", "prepaid_finance"}
     ):
@@ -103,7 +127,7 @@ def loan_calculations(
         raise ValueError("Specific credits exceed eligible borrower payments.")
     return LoanCalculations(
         principal + financed_non_finance - prepaid_finance,
-        scheduled_interest + prepaid_finance,
+        scheduled_interest + prepaid_finance + sum(charges.values(), Decimal(0)),
         scheduled_principal + scheduled_interest + mortgage_insurance + borrower_loan_costs - specific_credits,
         (scheduled_interest + prepaid_interest) * 100 / principal,
         values,
