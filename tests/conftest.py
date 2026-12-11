@@ -52,3 +52,53 @@ def seeded_rt(rt):
 def clock():
     """A fixed clock at 2027-03-01T09:00 in the institution zone."""
     return FixedClock(datetime(2027, 3, 1, 9, 0, tzinfo=ZoneInfo(INSTITUTION_ZONE)))
+
+
+@pytest.fixture
+def establish_escrow():
+    """Create fictional account evidence through the production operation."""
+    from datetime import timedelta
+
+    from los.operations.escrow import establish
+    from los.operations.registry import Call
+    from los.workflow.events import events_of
+
+    def record(rt, application_id, request_id, by, *, loan_condition=True, payment_basis=None, other_monthly=None):
+        document = f"escrow-source-{application_id}"
+        rt.conn.execute(
+            "INSERT OR IGNORE INTO document (id, created_at, created_by) VALUES (?, ?, ?)",
+            (document, rt.clock.now().isoformat(), by),
+        )
+        first = rt.clock.today() + timedelta(days=30)
+        establish(
+            Call(
+                rt,
+                {"user_id": by},
+                path={"application_id": application_id, "credit_request_id": request_id},
+                body={
+                    "established_at": rt.clock.now(),
+                    "analysis_at": rt.clock.now() - timedelta(seconds=1),
+                    "analysis_document_id": document,
+                    "account_document_id": document,
+                    "first_payment_date": first,
+                    "charges": [
+                        {
+                            "kind": "tax",
+                            "amount": "1200",
+                            "disbursement_date": first.isoformat(),
+                            "source": "fictional bill",
+                            "deadlines_reviewed": True,
+                            "document_id": document,
+                        }
+                    ],
+                    "loan_condition": loan_condition,
+                    "mortgage_payment": "1000",
+                    "payment_basis": payment_basis,
+                    "other_monthly": other_monthly,
+                    "payment_document_id": document if payment_basis else None,
+                },
+            )
+        )
+        return events_of(rt, application_id, "escrow_account_established")[-1]
+
+    return record

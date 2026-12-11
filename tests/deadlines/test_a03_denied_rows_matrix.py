@@ -98,7 +98,7 @@ def test_reversed_denial_reopens_each_applicable_future_duty(case, rule):
 
 @pytest.mark.spec("DL-17", "DL-26", "DL-27", "DL-28", "DL-29", "DL-33", "DL-34")
 @pytest.mark.parametrize("rule", RULES)
-def test_reversed_denial_requires_fresh_proof_when_old_act_has_no_scope(case, rule):
+def test_reversed_denial_requires_fresh_proof_when_old_act_has_no_scope(case, rule, establish_escrow):
     if rule == "DL-29":
         from los.services.disclosures import send_flood_escrow_notice
 
@@ -126,6 +126,11 @@ def test_reversed_denial_requires_fresh_proof_when_old_act_has_no_scope(case, ru
             case.clock.set(case.clock.now() + timedelta(hours=1))
             send_flood_escrow_notice(case, APP, by="u", method="us_mail", credit_request_id=REQUEST)
             return events_of(case, APP, "notice_sent:N-06")[-1]
+    elif rule == "DL-17":
+
+        def deliver():
+            case.clock.set(case.clock.now() + timedelta(hours=1))
+            return establish_escrow(case, APP, REQUEST, "u")
     else:
 
         def deliver():

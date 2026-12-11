@@ -1,12 +1,13 @@
 """The condition deadlines and the waiver of the waiting period (DL-03, DL-17, DL-24 to DL-30, DL-33, DL-34, DL-R3)."""
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 
 import los.deadlines.conditions  # noqa: F401  (registers the functions)
+import los.services.pricing  # noqa: F401  (registers the APOR reference loader)
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.conditions import condition_state, record_waiting_period_waiver
 from los.deadlines.engine import deadlines_of
@@ -86,7 +87,7 @@ def test_dl03_no_row_when_not_covered(app_rt):
 
 
 @pytest.mark.spec("DL-17")
-def test_dl17_escrow_required(app_rt):
+def test_dl17_escrow_required(app_rt, establish_escrow):
     app_rt.conn.execute(
         "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
     )
@@ -94,7 +95,7 @@ def test_dl17_escrow_required(app_rt):
     changed(app_rt)
     assert len(rows(app_rt, "DL-17")) == 1
     assert condition_state(app_rt, APP, "DL-17") == "open"
-    record_event(app_rt, APP, "escrow_account_established", by="u1")
+    establish_escrow(app_rt, APP, CR, "u1")
     assert rows(app_rt, "DL-17")[0].status == "met"
     assert condition_state(app_rt, APP, "DL-17") == "met"
 
@@ -430,3 +431,236 @@ def test_waiver_refused_for_a_preprinted_form(waiver_rt):
     with pytest.raises(ControlError):
         waive(waiver_rt, statement_document_id="D2")
     assert {d.status for d in rows(waiver_rt, "DL-05")} == {"open"}
+
+
+@pytest.mark.spec("DL-17")
+def test_escrow_bare_establishment_event_is_not_account_evidence(app_rt):
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
+    )
+    determine(app_rt, "AR-05", "credit_request", CR, "hpml", escrow_required=True)
+    changed(app_rt)
+    record_event(app_rt, APP, "escrow_account_established", by="u1")
+    assert condition_state(app_rt, APP, "DL-17") == "open"
+    from los.workflow.gates import check
+
+    blockers = check(app_rt, "G-05", APP).blockers
+    assert sum(blocker.code == "DL-17_NOT_MET" for blocker in blockers) == 1
+
+
+@pytest.mark.spec("DL-17", "132")
+def test_escrow_establishment_uses_request_scoped_sourced_analysis(app_rt):
+    from los.operations.escrow import establish
+    from los.operations.registry import Call
+
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
+    )
+    app_rt.conn.execute("INSERT INTO document (id, created_at, created_by) VALUES ('escrow-doc', ?, 'u1')", (NOW,))
+    determine(app_rt, "AR-05", "credit_request", CR, "hpml", escrow_required=True)
+    changed(app_rt)
+    call = Call(
+        app_rt,
+        {"user_id": "u1"},
+        path={"application_id": APP, "credit_request_id": CR},
+        body={
+            "established_at": app_rt.clock.now(),
+            "analysis_at": app_rt.clock.now() - timedelta(seconds=1),
+            "analysis_document_id": "escrow-doc",
+            "account_document_id": "escrow-doc",
+            "first_payment_date": date(2027, 4, 1),
+            "charges": [
+                {
+                    "kind": "tax",
+                    "amount": "1200",
+                    "disbursement_date": "2028-02-01",
+                    "source": "tax bill",
+                    "deadlines_reviewed": True,
+                    "document_id": "escrow-doc",
+                }
+            ],
+            "loan_condition": True,
+            "mortgage_payment": "1000",
+        },
+    )
+    result = establish(call)
+    assert result["initial_deposit"] == "300"
+    assert condition_state(app_rt, APP, "DL-17") == "met"
+
+
+@pytest.mark.spec("DL-17", "G-05")
+def test_escrow_sibling_and_later_establishment_cannot_cover_request(app_rt, establish_escrow):
+    from datetime import timedelta
+
+    from los.deadlines.engine import _rules, stop_events
+
+    for request in (CR, "CR2"):
+        app_rt.conn.execute(
+            "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')",
+            (request, APP, NOW),
+        )
+        determine(app_rt, "AR-05", "credit_request", request, "hpml", escrow_required=True)
+    changed(app_rt)
+    first = app_rt.clock.now()
+    establish_escrow(app_rt, APP, CR, "u1")
+    assert condition_state(app_rt, APP, "DL-17") == "open"
+    app_rt.clock.set(first + timedelta(days=1))
+    establish_escrow(app_rt, APP, "CR2", "u1")
+    rule = next(rule for rule in _rules(app_rt) if rule.spec_id == "DL-17")
+    assert stop_events(app_rt, APP, rule, as_of=first) == []
+    from los.workflow.gates import check
+
+    blocked = check(app_rt, "G-05", APP, consummation_date=first.date(), consummation_at=first)
+    assert sum(blocker.code == "DL-17_NOT_MET" for blocker in blocked.blockers) == 1
+    assert condition_state(app_rt, APP, "DL-17") == "met"
+
+
+def test_escrow_rejects_conflict_with_recorded_first_payment(app_rt, establish_escrow):
+    from datetime import timedelta
+
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
+    )
+    app_rt.store.set(
+        "credit_request",
+        CR,
+        "first_payment_date",
+        app_rt.clock.today() + timedelta(days=60),
+        source="seed",
+        collected_by="u1",
+    )
+    from los.errors import FactError
+
+    with pytest.raises(FactError, match="first payment"):
+        establish_escrow(app_rt, APP, CR, "u1")
+
+
+def test_escrow_reconciles_recorded_principal_interest_and_escrow(app_rt, establish_escrow):
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from los.errors import FactError
+    from los.workflow.terms import record_terms
+
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
+    )
+    first = app_rt.clock.today() + timedelta(days=30)
+    record_terms(
+        app_rt,
+        CR,
+        "approved",
+        {
+            "amount": "100000",
+            "rate": "5",
+            "maturity_date": first.replace(year=2057),
+            "first_payment_date": first,
+            "accrual_basis": "30/360",
+            "payment_frequency": "monthly",
+            "payment_amount": "900",
+        },
+        by="u1",
+    )
+    with pytest.raises(FactError, match="payment"):
+        establish_escrow(app_rt, APP, CR, "u1")
+    account = establish_escrow(app_rt, APP, CR, "u1", payment_basis="principal_interest", other_monthly=Decimal("0"))
+    assert account.payload["payment_basis"] == "principal_interest"
+
+
+def test_escrow_rejects_disbursement_after_recorded_deadline(app_rt):
+    from los.errors import FactError
+    from los.operations.escrow import establish
+    from los.operations.registry import Call
+
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
+    )
+    app_rt.conn.execute("INSERT INTO document (id, created_at, created_by) VALUES ('escrow-doc', ?, 'u1')", (NOW,))
+    call = Call(
+        app_rt,
+        {"user_id": "u1"},
+        path={"application_id": APP, "credit_request_id": CR},
+        body={
+            "established_at": app_rt.clock.now(),
+            "analysis_at": app_rt.clock.now() - timedelta(seconds=1),
+            "analysis_document_id": "escrow-doc",
+            "account_document_id": "escrow-doc",
+            "first_payment_date": date(2027, 4, 1),
+            "charges": [
+                {
+                    "kind": "tax",
+                    "amount": "1200",
+                    "disbursement_date": "2027-12-01",
+                    "source": "tax bill",
+                    "document_id": "escrow-doc",
+                    "deadlines_reviewed": True,
+                    "penalty_deadline": "2027-11-30",
+                }
+            ],
+            "loan_condition": True,
+            "mortgage_payment": "1000",
+        },
+    )
+    with pytest.raises(FactError, match="deadline"):
+        establish(call)
+
+
+def test_escrow_analysis_must_precede_establishment(app_rt):
+    from datetime import timedelta
+
+    from los.errors import FactError
+    from los.operations.escrow import establish
+    from los.operations.registry import Call
+
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')", (CR, APP, NOW)
+    )
+    app_rt.conn.execute("INSERT INTO document (id, created_at, created_by) VALUES ('escrow-doc', ?, 'u1')", (NOW,))
+    now = app_rt.clock.now()
+    call = Call(
+        app_rt,
+        {"user_id": "u1"},
+        path={"application_id": APP, "credit_request_id": CR},
+        body={
+            "established_at": now - timedelta(days=2),
+            "analysis_at": now - timedelta(days=1),
+            "analysis_document_id": "escrow-doc",
+            "account_document_id": "escrow-doc",
+            "first_payment_date": date(2027, 4, 1),
+            "charges": [
+                {
+                    "kind": "tax",
+                    "amount": "1200",
+                    "disbursement_date": "2027-12-01",
+                    "source": "tax bill",
+                    "document_id": "escrow-doc",
+                    "deadlines_reviewed": True,
+                }
+            ],
+            "loan_condition": True,
+            "mortgage_payment": "1000",
+        },
+    )
+    with pytest.raises(FactError, match="analysis"):
+        establish(call)
+
+
+@pytest.mark.spec("DL-17", "G-05", "AR-05")
+def test_escrow_real_small_creditor_exemption_applies(seeded_rt):
+    from los.rules.determinations import current
+    from los.rules.engine import run_rules
+    from los.services.pricing import price
+
+    app, request = "s01-app-1", "s01-cr-1"
+    run_rules(seeded_rt, app)
+    assert current(seeded_rt.conn, "AR-03", request).outcome == "covered", current(seeded_rt.conn, "AR-03", request)
+    price(seeded_rt, request, {"note_rate": "10.000", "rate_type": "fixed", "rate_set_date": date(2027, 3, 1)}, by="u1")
+    run_rules(seeded_rt, app)
+    determination = current(seeded_rt.conn, "AR-05", request)
+    assert determination.outcome == "hpml", (determination.missing_facts, determination.rationale)
+    assert determination.details["escrow_exemption"] == "small_creditor"
+    assert determination.details["escrow_required"] is False
+    assert condition_state(seeded_rt, app, "DL-17") == "not_applicable"
+    from los.workflow.gates import check
+
+    assert "DL-17_NOT_MET" not in {blocker.code for blocker in check(seeded_rt, "G-05", app).blockers}

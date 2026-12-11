@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo
 from los.clock import INSTITUTION_ZONE
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
 from los.deadlines.conditions import condition_state
-from los.deadlines.engine import _rules, applies, deadlines_of, event_day
+from los.deadlines.engine import _rules, applies, deadlines_of, event_day, stop_events
 from los.errors import ControlError, WorkflowError
 from los.rules import determinations
 from los.runtime import Runtime
@@ -655,6 +655,18 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
+    if condition_state(rt, application_id, "DL-17") != "not_applicable" and not any(
+        blocker.code == "DL-17_NOT_MET" for blocker in blockers
+    ):
+        escrow_rule = next((rule for rule in _rules(rt) if rule.spec_id == "DL-17"), None)
+        if escrow_rule is not None and not stop_events(rt, application_id, escrow_rule, as_of=mla_when):
+            blockers.append(
+                Blocker(
+                    "DL-17_NOT_MET",
+                    "Each applicable request needs an established escrow account before consummation.",
+                    "DL-17",
+                )
+            )
     for credit_request_id in ids:
         blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))

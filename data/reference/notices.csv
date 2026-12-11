@@ -19,3 +19,4 @@ N-16,Regulation X good faith estimate,N-16.txt.j2,12 CFR 1024.7,respa_x_document
 N-17,Regulation X settlement statement,N-17.txt.j2,12 CFR 1024.8; 12 CFR 1024.10,respa_x_documentary_provision,,origination_snapshot
 N-18,Affiliated business disclosure,N-18.txt.j2,12 CFR 1024.15,respa_referral_delivery_attested,,origination_snapshot
 N-20,Military lending disclosure summary,N-20.txt.j2,32 CFR 232.6,mla_disclosure_in_person_attested_draft,,reg_z_disclosure
+N-19,Initial escrow account statement,N-19.txt.j2,12 CFR 1024.17(g),notice_sent:N-19,,origination_snapshot

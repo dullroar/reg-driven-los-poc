@@ -10,7 +10,6 @@ id,reason
 118,"The multifamily affordable-unit count is not built; a real system needs the field and its edit."
 119,"The HMDA cost fields that come from the disclosures are not built, because the proof of concept prints a summary sheet only (see the issue on N-08); a real system needs the full disclosure data."
 120,"The HMDA exclusion tests are only partly built (AR-08 and the business-purpose flag); the full exclusion rules are not."
-132,"Estimated property taxes and insurance for escrow are not computed; a real system needs the escrow analysis."
 181,"FATCA withholdable-payment determination is not built; a real system needs the payee classification and the payment type."
 182,"FATCA withholding and reporting classification is not built; a real system needs the withholding agent rules and the reports."
 189,"Expected funding of commitments for CECL is not built; a real system needs a funding model."
@@ -29,8 +28,3 @@ id,reason
 177,"Tax ID is stored as plain text. The facts operation masks all but the last four characters in its displays. Encryption and a complete display security review are deferred by the owner on 2026-12-09. [P]"
 162,"The catalog records the private flood policy acceptance basis but the product does not determine acceptance before closing."
 168,"The catalog records an address discrepancy notice and resolution but the product does not detect or resolve discrepancies."
-231,built by step t07-escrow-estimate of plan demo-correctness
-232,built by step t07-escrow-estimate of plan demo-correctness
-DL-40,built by step t07-escrow-estimate of plan demo-correctness
-N-19,built by step t07-escrow-estimate of plan demo-correctness
-AT-52,built by step t07-escrow-estimate of plan demo-correctness

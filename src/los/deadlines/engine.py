@@ -438,6 +438,7 @@ def sync(rt: Runtime, application_id: str) -> None:
     a new duty started. Such a rule has one row for each subject. The latest event updates that row.
     """
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
+    from los.deadlines.escrow_statement import sync_escrow_statements
     from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
     from los.deadlines.flood_duties import building_scopes, register_duties
     from los.deadlines.mla_disclosure_occurrence_private import sync_mla
@@ -454,6 +455,9 @@ def sync(rt: Runtime, application_id: str) -> None:
         scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
         _retire_replaced_triggers(rt, application_id)
         for rule in rules:
+            if rule.spec_id == "DL-40":
+                sync_escrow_statements(rt, application_id, now)
+                continue
             if rule.spec_id == "DL-41":
                 continue
             if rule.spec_id == "DL-35":
@@ -664,7 +668,7 @@ def event_order(event: Event) -> tuple[datetime, int]:
     return event.occurred_at, event.event_id
 
 
-def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Event]:
+def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule, *, as_of: datetime | None = None) -> list[Event]:
     """Return the events that can satisfy the rule, in occurrence order.
 
     A `not_before` row ends at consummation. DL-14a ends at consummation when each copy went out by that day.
@@ -729,7 +733,12 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule) -> list[Ev
                     rt, application_id, rule.spec_id, event, reversal_event=epoch, subject_id=application_id
                 ).allowed
             ]
-    return sorted(stops, key=event_order)
+    stops = sorted(stops, key=event_order)
+    if rule.spec_id == "DL-17":
+        from los.deadlines.escrow_evidence import complete_accounts
+
+        return complete_accounts(rt, application_id, stops, as_of=as_of)
+    return stops
 
 
 def _consummation(rt: Runtime, application_id: str) -> Event | None:
