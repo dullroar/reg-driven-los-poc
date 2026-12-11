@@ -632,8 +632,36 @@ def test_loan_estimate_assembler_reads_documented_request_scoped_inputs(app_rt):
     from los.operations.registry import Call
 
     key(app_rt, "document", "DOC-LE")
+    app_rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+        ("fictional-officer", "Fictional Officer", '["loan_officer"]'),
+    )
+    key(app_rt, "mortgage_originator_involvement", "INV-1", credit_request_id=CR)
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "originator_user_id", "fictional-officer")
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "nmlsr_identifier", "123456")
+    put(
+        app_rt,
+        "mortgage_originator_involvement",
+        "INV-1",
+        "reporting_basis",
+        {
+            "acted_as_mlo": True,
+            "identifier_source": "fictional source",
+            "primary_responsibility": True,
+            "source": "fictional source",
+            "effective_from": "2027-01-01",
+            "assessed_on": "2027-02-01",
+        },
+    )
     body = {
         "evidence_document_id": "DOC-LE",
+        "contact": {
+            "involvement_id": "INV-1",
+            "officer_email": "officer@example.invalid",
+            "officer_phone": "555-0100",
+            "creditor_identifier_status": "not_assigned",
+            "broker_present": False,
+        },
         "transaction": {
             "purchases_property": True,
             "has_seller": True,
@@ -646,6 +674,24 @@ def test_loan_estimate_assembler_reads_documented_request_scoped_inputs(app_rt):
         "rate_locked": False,
         "cost_offer_expires_at": at(2027, 3, 15),
         "escrow_required": False,
+        "purchase": {
+            "assumed_loans": "0",
+            "third_party_payments": "2000",
+            "deposit": "100",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "specific_lender_credits": "0",
+            "general_lender_credits": "0",
+            "property_tax_monthly": "100.25",
+            "insurance_monthly": "50.00",
+            "assessments_monthly": "0",
+            "tax_basis": "Post-closing assessed value",
+            "insurance_basis": "Replacement cost",
+            "all_required_settlement_costs_identified": True,
+            "appraisal_applies": True,
+            "signature_line": False,
+            "homeowners_insurance_statement": False,
+        },
         "contract": {
             "principal_may_increase": False,
             "rate_may_increase": False,
@@ -668,7 +714,9 @@ def test_loan_estimate_assembler_reads_documented_request_scoped_inputs(app_rt):
     assert result["lock_evidence"]["rate_locked"] is False
     assert result["escrow_required"] is False
     assert result["contract"]["prepayment_penalty"] is False
-    assert len(result["evidence_event_ids"]) == 4
+    assert result["contact"]["officer_name"] == "Fictional Officer"
+    assert result["purchase"]["deposit"] == Decimal("100")
+    assert len(result["evidence_event_ids"]) == 6
 
 
 @pytest.mark.spec("N-08")
@@ -713,3 +761,272 @@ def test_loan_estimate_contract_facts_require_explicit_no_penalty_and_balloon(ap
     assert result["adjustable_rate_table"] is False
     with pytest.raises(FactError, match="Loan Terms.*prepayment_penalty"):
         contract_information({key: value for key, value in facts.items() if key != "prepayment_penalty"})
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_contact_uses_request_originator_and_explicit_creditor_id_status(app_rt):
+    from los.notices.loan_estimate import contact_information
+
+    app_rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+        ("fictional-officer", "Fictional Officer", '["loan_officer"]'),
+    )
+    key(app_rt, "mortgage_originator_involvement", "INV-1", credit_request_id=CR)
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "originator_user_id", "fictional-officer")
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "nmlsr_identifier", "123456")
+    put(
+        app_rt,
+        "mortgage_originator_involvement",
+        "INV-1",
+        "reporting_basis",
+        {
+            "acted_as_mlo": True,
+            "identifier_source": "fictional source",
+            "primary_responsibility": True,
+            "source": "fictional source",
+            "effective_from": "2027-01-01",
+            "assessed_on": "2027-02-01",
+        },
+    )
+    evidence = {
+        "involvement_id": "INV-1",
+        "officer_email": "officer@example.invalid",
+        "officer_phone": "555-0100",
+        "creditor_identifier_status": "not_assigned",
+        "broker_present": False,
+    }
+    result = contact_information(app_rt, CR, evidence)
+    assert result["officer_name"] == "Fictional Officer"
+    assert result["officer_identifier"] == "123456"
+    assert "creditor_identifier" not in result
+    with pytest.raises(FactError, match="Contact Information.*involvement"):
+        contact_information(app_rt, CR, {**evidence, "involvement_id": "unknown"})
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_contact_evidence_records_a_valid_request_involvement(app_rt):
+    from los.operations.loan_estimate import EVIDENCE, record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    app_rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+        ("fictional-officer", "Fictional Officer", '["loan_officer"]'),
+    )
+    key(app_rt, "document", "DOC-CONTACT")
+    key(app_rt, "mortgage_originator_involvement", "INV-1", credit_request_id=CR)
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "originator_user_id", "fictional-officer")
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "nmlsr_identifier", "123456")
+    put(
+        app_rt,
+        "mortgage_originator_involvement",
+        "INV-1",
+        "reporting_basis",
+        {
+            "acted_as_mlo": True,
+            "identifier_source": "fictional source",
+            "primary_responsibility": True,
+            "source": "fictional source",
+            "effective_from": "2027-01-01",
+            "assessed_on": "2027-02-01",
+        },
+    )
+    contact = {
+        "involvement_id": "INV-1",
+        "officer_email": "officer@example.invalid",
+        "officer_phone": "555-0100",
+        "creditor_identifier_status": "not_assigned",
+        "broker_present": False,
+    }
+    call = Call(
+        app_rt,
+        {"user_id": USER},
+        {"application_id": APP, "credit_request_id": CR},
+        body={"evidence_document_id": "DOC-CONTACT", "contact": contact},
+    )
+    event_id = record_loan_estimate_evidence(call)["event_id"]
+    assert (
+        next(event for event in events_of(app_rt, APP, EVIDENCE) if event.event_id == event_id).payload["contact"]
+        == contact
+    )
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_assembler_joins_fixed_purchase_sources(app_rt):
+    from los.notices.loan_estimate import assemble_components
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+    from los.services import pricing
+
+    for party in ("P1", "P2"):
+        address = f"ADDR-{party}"
+        key(app_rt, "address", address, party_id=party)
+        for name, value in {
+            "address_type": "mailing",
+            "line1": "Example Road",
+            "city": "Sampletown",
+            "state": "ST",
+            "postal_code": "00000",
+        }.items():
+            put(app_rt, "address", address, name, value)
+    put(app_rt, "collateral", "COL1", "address", {"line": "Property Road", "postal_code": "00000"})
+    put(app_rt, "credit_request", CR, "requested_amount", Decimal("1200"))
+    put(app_rt, "credit_request", CR, "term_months", 24)
+    put(app_rt, "pricing_terms", "PT1", "note_rate", Decimal("0"))
+    calculation = {
+        "source": "fictional schedule",
+        "regular_monthly_timing": True,
+        "prepaid_interest": "0",
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": [{"principal": "50", "interest": "0", "mortgage_insurance": "0"} for _ in range(24)],
+    }
+    pricing.price(app_rt, CR, {"calculation_evidence": calculation}, by=USER)
+    from los.calc.apr import apr
+
+    computed_apr = apr(Decimal("1200"), [Decimal("50")] * 24)
+    put(app_rt, "pricing_terms", "PT1", "apr", computed_apr)
+    app_rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-07' AND subject_id = ?",
+        (app_rt.clock.now().isoformat(), CR),
+    )
+    app_rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at) "
+        "VALUES ('AR-07', '1', 'credit_request', ?, 'applies', ?, ?)",
+        (CR, json.dumps({"appraisal_copies_required": True}), app_rt.clock.now().isoformat()),
+    )
+    app_rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+        ("fictional-officer", "Fictional Officer", '["loan_officer"]'),
+    )
+    key(app_rt, "mortgage_originator_involvement", "INV-1", credit_request_id=CR)
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "originator_user_id", "fictional-officer")
+    put(app_rt, "mortgage_originator_involvement", "INV-1", "nmlsr_identifier", "123456")
+    put(
+        app_rt,
+        "mortgage_originator_involvement",
+        "INV-1",
+        "reporting_basis",
+        {
+            "acted_as_mlo": True,
+            "identifier_source": "fictional source",
+            "primary_responsibility": True,
+            "source": "fictional source",
+            "effective_from": "2027-01-01",
+            "assessed_on": "2027-02-01",
+        },
+    )
+    key(app_rt, "document", "DOC-LE")
+    body = {
+        "evidence_document_id": "DOC-LE",
+        "rate_locked": False,
+        "escrow_required": False,
+        "cost_offer_expires_at": at(2027, 3, 15),
+        "purchase": {
+            "assumed_loans": "0",
+            "third_party_payments": "2000",
+            "deposit": "100",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "specific_lender_credits": "0",
+            "general_lender_credits": "0",
+            "property_tax_monthly": "100.25",
+            "insurance_monthly": "50.00",
+            "assessments_monthly": "0",
+            "tax_basis": "Post-closing assessed value",
+            "insurance_basis": "Replacement cost",
+            "all_required_settlement_costs_identified": True,
+            "appraisal_applies": True,
+            "signature_line": False,
+            "homeowners_insurance_statement": False,
+        },
+        "transaction": {
+            "purchases_property": True,
+            "has_seller": True,
+            "refinances_same_property": False,
+            "new_construction": False,
+            "sale_price": "2000",
+            "loan_type": "Conventional",
+            "product_features": [],
+        },
+        "contract": {
+            "principal_may_increase": False,
+            "rate_may_increase": False,
+            "payment_may_increase": False,
+            "prepayment_penalty": False,
+            "balloon_payment": False,
+            "payment_changes_other_than_rate": False,
+            "seasonal": False,
+            "assumable": False,
+            "late_days": 15,
+            "late_charge": "5",
+            "late_charge_unit": "percent",
+            "servicing": "retain",
+        },
+        "contact": {
+            "involvement_id": "INV-1",
+            "officer_email": "officer@example.invalid",
+            "officer_phone": "555-0100",
+            "creditor_identifier_status": "not_assigned",
+            "broker_present": False,
+        },
+    }
+    record_loan_estimate_evidence(
+        Call(app_rt, {"user_id": USER}, {"application_id": APP, "credit_request_id": CR}, body=body)
+    )
+    result = assemble_components(app_rt, APP, CR)
+    assert result["general"]["applicants"][0]["name"] == "Sample Party P1"
+    assert result["terms"]["principal_and_interest"] == Decimal("50")
+    assert result["supplemental"]["transaction"]["purpose"] == "Purchase"
+    from los.notices.loan_estimate import fixed_purchase_document
+
+    document = fixed_purchase_document(app_rt, APP, CR)
+    assert document["cash_to_close"]["cash_to_close"] == Decimal("700")
+    assert document["comparisons"]["principal_paid"] == Decimal("1200")
+    assert document["projected_payment"]["total_monthly"] == Decimal("50")
+    from los.notices import content
+    from los.notices.render import render
+
+    preview = render("N-08-LE", content.n08_le_data(app_rt, APP, CR))
+    assert preview.text.startswith(
+        "This document has the content of the Loan Estimate, not the page layout of the official form."
+    )
+    assert "Cash to Close: 700" in preview.text
+    identifier = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 3, 1))[0]
+    row = app_rt.conn.execute(
+        "SELECT content, data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    snapshot = json.loads(row["data_snapshot"])
+    assert "Date Issued: 2027-03-01" in row["content"]
+    assert snapshot["request_id"] == CR
+    assert snapshot["cash_to_close"]["cash_to_close"] == "700.00"
+    assert len(events_of(app_rt, APP, "EV-05")) == 1
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_purchase_facts_require_exact_amounts_and_sources():
+    from los.notices.loan_estimate import purchase_facts
+
+    facts = {
+        "assumed_loans": "0",
+        "third_party_payments": "2000",
+        "deposit": "100",
+        "seller_credits": "0",
+        "other_adjustments": "0",
+        "specific_lender_credits": "0",
+        "general_lender_credits": "0",
+        "property_tax_monthly": "100.25",
+        "insurance_monthly": "50.00",
+        "assessments_monthly": "0",
+        "tax_basis": "Post-closing assessed value",
+        "insurance_basis": "Replacement cost",
+        "all_required_settlement_costs_identified": True,
+        "appraisal_applies": True,
+        "signature_line": False,
+        "homeowners_insurance_statement": False,
+    }
+    result = purchase_facts(facts)
+    assert result["property_tax_monthly"] == Decimal("100.25")
+    with pytest.raises(FactError, match="Cash to Close.*deposit"):
+        purchase_facts({key: value for key, value in facts.items() if key != "deposit"})
+    with pytest.raises(FactError, match="Cash to Close.*deposit"):
+        purchase_facts({**facts, "deposit": 100.0})

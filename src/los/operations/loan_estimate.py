@@ -22,6 +22,8 @@ register_event_type(EVIDENCE, "Supplemental Loan Estimate evidence recorded")
         "rate_lock_expires_at": "Timestamp?",
         "transaction": "Object?",
         "contract": "Object?",
+        "contact": "Object?",
+        "purchase": "Object?",
         "escrow_analysis": "Object?",
         "escrow_required": "Bool?",
     },
@@ -61,6 +63,16 @@ def record_loan_estimate_evidence(call: Call) -> dict:
         from los.notices.loan_estimate import contract_information
 
         contract_information(contract)
+    contact = body.get("contact")
+    if contact is not None:
+        from los.notices.loan_estimate import contact_information
+
+        contact_information(rt, request, contact)
+    purchase = body.get("purchase")
+    if purchase is not None:
+        from los.notices.loan_estimate import purchase_facts
+
+        purchase_facts(purchase)
     escrow = body.get("escrow_analysis")
     escrow_required = body.get("escrow_required")
     if escrow_required is True and escrow is None:
@@ -80,7 +92,15 @@ def record_loan_estimate_evidence(call: Call) -> dict:
                 raise FactError("Each escrow charge needs a source document.")
             if source not in documents:
                 documents.append(source)
-    if locked is None and expiry is None and transaction is None and contract is None and escrow_required is None:
+    if (
+        locked is None
+        and expiry is None
+        and transaction is None
+        and contract is None
+        and contact is None
+        and purchase is None
+        and escrow_required is None
+    ):
         raise FactError("Enter supplemental Loan Estimate evidence.")
     event = record_event(
         rt,
@@ -91,6 +111,8 @@ def record_loan_estimate_evidence(call: Call) -> dict:
             "credit_request_id": request,
             **({"transaction": transaction} if transaction is not None else {}),
             **({"contract": contract} if contract is not None else {}),
+            **({"contact": contact} if contact is not None else {}),
+            **({"purchase": purchase} if purchase is not None else {}),
             **({"escrow_analysis": escrow} if escrow is not None else {}),
             **({"escrow_required": escrow_required} if escrow_required is not None else {}),
             **({"rate_locked": locked} if locked is not None else {}),

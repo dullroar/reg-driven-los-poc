@@ -2780,11 +2780,13 @@
           "content": {
             "application/json": {
               "example": {
+                "contact": {},
                 "contract": {},
                 "cost_offer_expires_at": "2027-03-01T09:30:00-06:00",
                 "escrow_analysis": {},
                 "escrow_required": true,
                 "evidence_document_id": "example-id",
+                "purchase": {},
                 "rate_lock_expires_at": "2027-03-01T09:30:00-06:00",
                 "rate_locked": true,
                 "transaction": {}
@@ -2792,6 +2794,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "contact": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
                   "contract": {
                     "description": "A JSON object. The description of the operation says its parts.",
                     "type": "object"
@@ -2812,6 +2818,10 @@
                   "evidence_document_id": {
                     "description": "The ID of a thing, as text.",
                     "type": "string"
+                  },
+                  "purchase": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
                   },
                   "rate_lock_expires_at": {
                     "description": "An ISO time with an offset.",

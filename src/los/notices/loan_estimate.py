@@ -347,14 +347,25 @@ def supplemental_inputs(rt, application_id: str, request_id: str, *, as_of=None)
 
     transaction = latest("transaction", "Purpose: documented transaction evidence is required.")
     contract = latest("contract", "Loan Terms: documented contract evidence is required.")
+    contact = latest("contact", "Contact Information: documented contact evidence is required.")
     lock = latest("rate_locked", "Rate Lock: documented lock status is required.")
     account = latest("escrow_required", "Projected Payments: documented escrow account status is required.")
+    purchase = latest("purchase", "Cash to Close: documented purchase facts are required.")
     result = {
         "transaction": transaction_information(rt, request_id, transaction.payload["transaction"]),
         "contract": contract_information(contract.payload["contract"]),
+        "purchase": purchase_facts(purchase.payload["purchase"]),
+        "contact": contact_information(rt, request_id, contact.payload["contact"], as_of=when.date()),
         "lock_evidence": lock.payload,
         "escrow_required": account.payload["escrow_required"],
-        "evidence_event_ids": [transaction.event_id, contract.event_id, lock.event_id, account.event_id],
+        "evidence_event_ids": [
+            transaction.event_id,
+            contract.event_id,
+            contact.event_id,
+            lock.event_id,
+            account.event_id,
+            purchase.event_id,
+        ],
     }
     if result["escrow_required"] is True:
         if "escrow_analysis" not in account.payload:
@@ -420,3 +431,282 @@ def contract_information(facts: dict) -> dict:
         rate_may_increase=facts["rate_may_increase"],
     )
     return {**facts, "late_charge": charge, "adjustable_payment_table": ap, "adjustable_rate_table": air}
+
+
+@implements("N-08")
+def contact_information(rt, request_id: str, evidence: dict, *, as_of=None) -> dict:
+    """Read a request-scoped originator and explicitly evidenced creditor identifier status."""
+    from datetime import date
+
+    from los.originator_evidence import strict_date, valid_identifier
+
+    fields = {
+        "involvement_id",
+        "officer_email",
+        "officer_phone",
+        "creditor_identifier_status",
+        "creditor_identifier",
+        "broker_present",
+    }
+    if not isinstance(evidence, dict) or set(evidence) - fields:
+        raise FactError("Contact Information: unrecognized contact evidence.")
+    if evidence.get("broker_present") is not False:
+        raise FactError("Contact Information: establish no broker, or review broker details.")
+    status = evidence.get("creditor_identifier_status")
+    if status not in {"assigned", "not_assigned", "not_applicable"}:
+        raise FactError("Contact Information: establish the creditor identifier status.")
+    identifier = evidence.get("creditor_identifier")
+    if status == "assigned" and (not isinstance(identifier, str) or not identifier.strip()):
+        raise FactError("Contact Information: establish the creditor identifier.")
+    if status != "assigned" and identifier is not None:
+        raise FactError("Contact Information: creditor identifier conflicts with its status.")
+    involvement = evidence.get("involvement_id")
+    if not isinstance(involvement, str) or involvement not in _children(
+        rt, "mortgage_originator_involvement", "credit_request_id", request_id
+    ):
+        raise FactError("Contact Information: establish the originator involvement for this request.")
+    basis = _optional(rt, "mortgage_originator_involvement", involvement, "reporting_basis")
+    officer = _optional(rt, "mortgage_originator_involvement", involvement, "originator_user_id")
+    officer_id = _optional(rt, "mortgage_originator_involvement", involvement, "nmlsr_identifier")
+    when = as_of or rt.clock.today()
+    if not isinstance(when, date) or not isinstance(basis, dict):
+        raise FactError("Contact Information: originator involvement needs dated evidence.")
+    start, assessed = strict_date(basis.get("effective_from")), strict_date(basis.get("assessed_on"))
+    end = strict_date(basis["effective_to"]) if basis.get("effective_to") else None
+    if (
+        basis.get("acted_as_mlo") is not True
+        or basis.get("primary_responsibility") is not True
+        or not basis.get("source")
+        or not basis.get("identifier_source")
+        or start is None
+        or assessed is None
+        or start > when
+        or assessed > when
+        or (basis.get("effective_to") and end is None)
+        or (end is not None and end < when)
+        or not valid_identifier(officer_id)
+    ):
+        raise FactError("Contact Information: originator involvement and identifier need current evidence.")
+    user = rt.conn.execute("SELECT display_name FROM app_user WHERE user_id = ?", (officer,)).fetchone()
+    if user is None or not user["display_name"].strip():
+        raise FactError("Contact Information: the originator name is missing.")
+    for key in ("officer_email", "officer_phone"):
+        if not isinstance(evidence.get(key), str) or not evidence[key].strip():
+            raise FactError(f"Contact Information: establish {key}.")
+    result = {
+        "officer_name": user["display_name"],
+        "officer_identifier": officer_id,
+        "officer_email": evidence["officer_email"],
+        "officer_phone": evidence["officer_phone"],
+        "creditor_identifier_status": status,
+    }
+    if identifier is not None:
+        result["creditor_identifier"] = identifier
+    return result
+
+
+@implements("N-08")
+def assemble_components(rt, application_id: str, request_id: str, *, as_of=None) -> dict:
+    """Join supported source facts. This partial result is not a disclosure."""
+    general = general_information(rt, application_id, request_id)
+    terms = terms_and_projection(rt, request_id)
+    supplemental = supplemental_inputs(rt, application_id, request_id, as_of=as_of)
+    lock = rate_lock_information(supplemental["lock_evidence"])
+    if supplemental["transaction"]["product"] == "Fixed Rate" and supplemental["contract"]["rate_may_increase"]:
+        raise FactError("Loan Terms: the fixed product conflicts with the rate increase evidence.")
+    return {
+        "general": general,
+        "terms": terms,
+        "costs": cost_rows(rt, request_id),
+        "supplemental": supplemental,
+        "rate_lock": lock,
+        "complete": False,
+        "missing": ["complete projected payment columns", "cash to close", "comparison", "other disclosures"],
+    }
+
+
+@implements("N-08")
+def purchase_facts(facts: dict) -> dict:
+    """Validate raw facts for the narrow standard-purchase calculation."""
+    from decimal import Decimal, InvalidOperation
+
+    amounts = (
+        "assumed_loans",
+        "third_party_payments",
+        "deposit",
+        "seller_credits",
+        "other_adjustments",
+        "specific_lender_credits",
+        "general_lender_credits",
+        "property_tax_monthly",
+        "insurance_monthly",
+        "assessments_monthly",
+    )
+    flags = (
+        "all_required_settlement_costs_identified",
+        "appraisal_applies",
+        "signature_line",
+        "homeowners_insurance_statement",
+    )
+    allowed = {*amounts, *flags, "tax_basis", "insurance_basis"}
+    if not isinstance(facts, dict) or set(facts) - allowed:
+        raise FactError("Cash to Close: unrecognized purchase evidence.")
+    result = {}
+    for key in amounts:
+        try:
+            raw = facts[key]
+            if isinstance(raw, (float, bool)):
+                raise ValueError("exact amount required")
+            value = Decimal(str(raw))
+            if not value.is_finite() or (key != "other_adjustments" and value < 0):
+                raise ValueError("invalid amount")
+        except (KeyError, ValueError, InvalidOperation) as exc:
+            section = "Taxes, Insurance & Assessments" if key.endswith("_monthly") else "Cash to Close"
+            raise FactError(f"{section}: establish {key} as an exact amount.") from exc
+        result[key] = value
+    for key in flags:
+        if type(facts.get(key)) is not bool:
+            raise FactError(f"Other Considerations: establish {key}.")
+        result[key] = facts[key]
+    if facts["all_required_settlement_costs_identified"] is not True:
+        raise FactError("Closing Costs: complete the settlement cost inventory.")
+    for key in ("tax_basis", "insurance_basis"):
+        if not isinstance(facts.get(key), str) or not facts[key].strip():
+            raise FactError(f"Taxes, Insurance & Assessments: establish {key}.")
+        result[key] = facts[key]
+    return result
+
+
+@implements("N-08")
+def fixed_purchase_document(rt, application_id: str, request_id: str, *, as_of=None) -> dict:
+    """Assemble the supported no-fee, no-escrow fixed purchase content.
+
+    Other terms and costs stop for review. This is not the official form layout.
+    """
+    from decimal import Decimal
+
+    from los.calc.apr import apr
+    from los.calc.loan_estimate import (
+        cost_subtotal,
+        five_year_comparison,
+        percent,
+        projected_total,
+        purchase_cash_to_close,
+    )
+    from los.notices.content import _pricing_terms
+    from los.rules.determinations import current
+
+    data = assemble_components(rt, application_id, request_id, as_of=as_of)
+    supp, terms = data["supplemental"], data["terms"]
+    transaction, purchase, contract = supp["transaction"], supp["purchase"], supp["contract"]
+    if transaction["purpose"] != "Purchase" or transaction["product"] != "Fixed Rate":
+        raise FactError("Product: this disclosure builder supports a plain fixed purchase only.")
+    if supp["escrow_required"] is not False:
+        raise FactError("Initial Escrow Payment: itemized escrow disclosure needs review.")
+    if any(section["lines"] for section in data["costs"].values()):
+        raise FactError("Closing Costs: itemized fee disclosure needs review.")
+    if purchase["specific_lender_credits"] != 0 or purchase["general_lender_credits"] != 0:
+        raise FactError("Lender Credits: nonzero credit disclosure needs review.")
+    payments = terms["scheduled_payments"]
+    if any(item["mortgage_insurance"] != 0 for item in payments):
+        raise FactError("Projected Payments: mortgage insurance periods need review.")
+    if any(item["principal_and_interest"] != payments[0]["principal_and_interest"] for item in payments):
+        raise FactError("Projected Payments: payment changes need review.")
+    terms_id = _pricing_terms(rt, request_id)
+    calculation = _fact(rt, "pricing_terms", terms_id, "loan_calculation_result")
+    source = _fact(rt, "pricing_terms", terms_id, "calculation_evidence")
+    if Decimal(str(source["prepaid_interest"])) != 0:
+        raise FactError("Prepaid Interest: the amount and days need review.")
+    disclosed_apr = _fact(rt, "pricing_terms", terms_id, "apr")
+    actual_apr = apr(terms["loan_amount"], [item["principal_and_interest"] for item in payments])
+    if disclosed_apr != actual_apr:
+        raise FactError("APR: the calculation evidence does not match the current APR.")
+    determination = current(rt.conn, "AR-07", request_id)
+    copies = determination.details.get("appraisal_copies_required") if determination else None
+    if copies is not True or purchase["appraisal_applies"] is not True:
+        raise FactError("Appraisal: applicable appraisal-copy rights need review.")
+    schedule = source["schedule"][:60]
+    five = five_year_comparison(
+        payments=[
+            (
+                Decimal(str(row["principal"])) + Decimal(str(row["interest"])),
+                Decimal(str(row["principal"])),
+                Decimal(str(row["mortgage_insurance"])),
+            )
+            for row in schedule
+        ],
+        loan_costs=Decimal(0),
+    )
+    cash = purchase_cash_to_close(
+        closing_costs=Decimal(0),
+        loan_amount=terms["loan_amount"],
+        sale_price=transaction["sale_price"],
+        assumed_loans=purchase["assumed_loans"],
+        third_party_payments=purchase["third_party_payments"],
+        deposit=purchase["deposit"],
+        seller_credits=purchase["seller_credits"],
+        other_adjustments=purchase["other_adjustments"],
+    )
+    rounded_cash = {
+        key: (-cost_subtotal([-value]) if value < 0 else cost_subtotal([value]))
+        for key, value in cash.items()
+        if key != "cash_to_close"
+    }
+    rounded_cash["cash_to_close"] = sum(rounded_cash.values(), Decimal(0))
+    monthly_taxes = purchase["property_tax_monthly"] + purchase["insurance_monthly"] + purchase["assessments_monthly"]
+    return {
+        "general": {**data["general"], **transaction, "rate_lock": data["rate_lock"]},
+        "loan_terms": {
+            "loan_amount": terms["loan_amount"],
+            "loan_amount_display": format(terms["loan_amount"], ".0f")
+            if terms["loan_amount"] == terms["loan_amount"].to_integral_value()
+            else format(terms["loan_amount"], "f"),
+            "interest_rate": percent(terms["interest_rate"]),
+            "principal_and_interest": terms["principal_and_interest"],
+            **contract,
+        },
+        "projected_payment": {
+            "years": f"1-{(len(payments) + 11) // 12}",
+            "principal_and_interest": terms["principal_and_interest"],
+            "mortgage_insurance": Decimal(0),
+            "escrow": Decimal(0),
+            "total_monthly": projected_total(terms["principal_and_interest"], Decimal(0), Decimal(0)),
+            "taxes_insurance_assessments": cost_subtotal([monthly_taxes]),
+            "taxes_insurance_assessments_exact": monthly_taxes,
+            "tax_basis": purchase["tax_basis"],
+            "insurance_basis": purchase["insurance_basis"],
+            "property_tax_monthly": purchase["property_tax_monthly"],
+            "insurance_monthly": purchase["insurance_monthly"],
+            "assessments_monthly": purchase["assessments_monthly"],
+            "included_in_escrow": False,
+        },
+        "costs": data["costs"],
+        "cash_to_close": cash,
+        "cash_to_close_display": rounded_cash,
+        "comparisons": {
+            "in_five_years": five["total_disclosed"],
+            "principal_paid": five["principal_disclosed"],
+            "five_year_exact": five,
+            "apr": percent(disclosed_apr),
+            "total_interest_percentage": percent(Decimal(str(calculation["total_interest_percentage"]))),
+        },
+        "contact": supp["contact"],
+        "appraisal_statements": [
+            "The lender may order an appraisal to find the property's value and may charge you for it.",
+            "The lender will promptly provide a copy of any appraisal even if the loan does not close.",
+            "You may pay for an additional appraisal for your own use.",
+        ],
+        "signature_line": purchase["signature_line"],
+        "homeowners_insurance_statement": purchase["homeowners_insurance_statement"],
+        "website": "www.consumerfinance.gov/mortgage-estimate",
+        "request_id": request_id,
+        "credit_request_id": request_id,
+        "tolerance_charges": [],
+        "evidence_event_ids": supp["evidence_event_ids"],
+        "not_applicable": {
+            "adjustable_payment_table": "No non-rate payment change or seasonal payment.",
+            "adjustable_rate_table": "The interest rate cannot increase.",
+            "refinance_foreclosure_statement": "This is a purchase.",
+            "construction_reservation": "No construction reservation is disclosed.",
+        },
+    }

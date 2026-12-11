@@ -1,26 +1,105 @@
-{# version: 3 #}
-{{ summary_line }}
+{# version: 4 #}
+This document has the content of the Loan Estimate, not the page layout of the official form.
 
-LOAN ESTIMATE (SUMMARY SHEET)
+LOAN ESTIMATE
+Save this Loan Estimate to compare with your Closing Disclosure.
+Creditor: {{ general.creditor_name }}
+Creditor address: {{ general.creditor_address }}
+{% if date_issued is defined %}Date Issued: {{ date_issued }}
+{% else %}Date Issued: To be entered when mailed or delivered.
+{% endif %}{% for applicant in general.applicants %}Applicant: {{ applicant.name }}
+Mailing address: {{ applicant.mailing_address.line1 }}{% if applicant.mailing_address.line2 is defined %}, {{ applicant.mailing_address.line2 }}{% endif %}, {{ applicant.mailing_address.city }}, {{ applicant.mailing_address.state }} {{ applicant.mailing_address.postal_code }}
+{% endfor %}{% for property in general.properties %}Property: {{ property.line | default(property.location | default('')) }}, {{ property.postal_code }}
+{% endfor %}Sale Price: {{ general.sale_price }}
+Loan Term: {{ general.loan_term }}
+Purpose: {{ general.purpose }}
+Product: {{ general.product }}
+Loan Type: {{ general.loan_type }}
+Loan ID #: {{ general.loan_id }}
+Rate Lock: {% if general.rate_lock.rate_locked %}Yes, until {{ general.rate_lock.rate_lock_expires_at }}{% else %}No{% endif %}
+{% if general.rate_lock.cost_offer_expires_at is defined %}Estimated closing costs expire: {{ general.rate_lock.cost_offer_expires_at }}
+{% endif %}
+LOAN TERMS
+Loan Amount: {{ loan_terms.loan_amount_display }}
+Interest Rate: {{ loan_terms.interest_rate }}%
+Monthly Principal & Interest: {{ loan_terms.principal_and_interest }}
+Can Loan Amount increase after closing? No
+Can Interest Rate increase after closing? No
+Can Principal & Interest increase after closing? No
+Prepayment Penalty: No
+Balloon Payment: No
 
-Creditor: {{ creditor_name }}
-Creditor address: {{ creditor_address }}
+PROJECTED PAYMENTS
+Years: {{ projected_payment.years }}
+Principal & Interest: {{ projected_payment.principal_and_interest }}
+Mortgage Insurance: {{ projected_payment.mortgage_insurance }}
+Estimated Escrow: {{ projected_payment.escrow }}
+Estimated Total Monthly Payment: {{ projected_payment.total_monthly }}
+Estimated Taxes, Insurance & Assessments: {{ projected_payment.taxes_insurance_assessments }} per month
+Property tax: {{ projected_payment.property_tax_monthly }} per month; not in escrow. Basis: {{ projected_payment.tax_basis }}
+Insurance: {{ projected_payment.insurance_monthly }} per month; not in escrow. Basis: {{ projected_payment.insurance_basis }}
+Assessments: {{ projected_payment.assessments_monthly }} per month; not in escrow.
 
-TERMS
-Loan amount: {{ loan_amount }}
-Term: {{ term_months }} months
-Interest rate: {{ note_rate }} percent
-APR: {{ apr }}
-Payments: {{ payment_frequency }}
-Rate lock ends: {{ rate_lock_expiry }}
+COSTS AT CLOSING
+Estimated Closing Costs: 0
+Estimated Cash to Close: {{ cash_to_close_display.cash_to_close }}
+See {{ website }} for more information.
 
-FEES AND TOLERANCE BUCKETS
-{% for fee in fees %}
-- {{ fee.fee_type }}: {{ fee.amount }} (tolerance bucket: {{ fee.bucket }})
-{% endfor %}
-Total fees: {{ fees_total }}
+LOAN COSTS
+Origination Charges:
+Points:
+Services You Cannot Shop For:
+Services You Can Shop For:
+Total Loan Costs: 0
 
-DATES
-{% if date_issued is defined %}Date issued: {{ date_issued }}
-{% endif %}First payment: {{ first_payment_date }}
-Maturity: {{ maturity_date }}
+OTHER COSTS
+Recording Fees and Other Taxes:
+Transfer Taxes:
+Homeowner's Insurance Premium:
+Mortgage Insurance Premium:
+Prepaid Interest:
+Property Taxes:
+Initial Escrow Payment at Closing:
+Other:
+Total Other Costs: 0
+Lender Credits:
+Total Closing Costs: 0
+
+CALCULATING CASH TO CLOSE
+Total Closing Costs: {{ cash_to_close_display.closing_costs }}
+Closing Costs Financed: {{ cash_to_close_display.closing_costs_financed }}
+Down Payment/Funds from Borrower: {{ cash_to_close_display.down_payment }}
+Deposit: {{ cash_to_close_display.deposit }}
+Funds for Borrower: {{ cash_to_close_display.funds_for_borrower }}
+Seller Credits: {{ cash_to_close_display.seller_credits }}
+Adjustments and Other Credits: {{ cash_to_close_display.other_adjustments }}
+Cash to Close: {{ cash_to_close_display.cash_to_close }}
+
+CONTACT INFORMATION
+Lender: {{ general.creditor_name }}
+Lender identifier: {% if contact.creditor_identifier is defined %}{{ contact.creditor_identifier }}{% endif %}
+Loan Officer: {{ contact.officer_name }}
+Loan Officer identifier: {{ contact.officer_identifier }}
+Email: {{ contact.officer_email }}
+Phone: {{ contact.officer_phone }}
+
+COMPARISONS
+In 5 Years: {{ comparisons.in_five_years }}
+Principal Paid: {{ comparisons.principal_paid }}
+Annual Percentage Rate: {{ comparisons.apr }}%
+Total Interest Percentage: {{ comparisons.total_interest_percentage }}%
+
+OTHER CONSIDERATIONS
+{% for statement in appraisal_statements %}{{ statement }}
+{% endfor %}Assumption: {% if loan_terms.assumable %}The lender may allow a later buyer to assume this loan.{% else %}The lender will not allow a later buyer to assume this loan.{% endif %}
+Late Payment: A charge of {{ loan_terms.late_charge }} {{ loan_terms.late_charge_unit }} applies after {{ loan_terms.late_days }} days late.
+Refinancing this loan will depend on your future financial situation, the property value, and market conditions. You may not be able to refinance this loan.
+Servicing: {% if loan_terms.servicing == 'retain' %}The creditor intends to service the loan.{% else %}The creditor intends to transfer servicing of the loan.{% endif %}
+{% if homeowners_insurance_statement %}Homeowner's insurance is required for the property.
+{% endif %}
+{% if signature_line %}CONFIRM RECEIPT
+By signing, you are only confirming that you have received this form. You do not have to accept this loan because you have signed or received this form.
+Signature: ____________________
+{% else %}LOAN ACCEPTANCE
+You do not have to accept this loan because you have received this form or signed a loan application.
+{% endif %}
