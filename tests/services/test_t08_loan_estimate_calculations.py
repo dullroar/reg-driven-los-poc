@@ -107,3 +107,45 @@ def test_loan_estimate_ap_and_air_have_distinct_conditions():
     )
     with pytest.raises(ValueError, match="rate"):
         adjustable_tables(payment_changes_other_than_rate=False, seasonal=False, rate_may_increase=None)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_projected_payment_reads_exact_t06_schedule(rt):
+    import los.services.disclosures  # noqa: F401
+    from los.notices.loan_estimate import terms_and_projection
+    from los.services import intake, pricing
+    from los.workflow.events import register_event_type
+    from tests.services.test_pricing import USER
+
+    register_event_type("EV-01", "Application started")
+    register_event_type("EV-02", "TRID element received")
+    register_event_type("state_changed", "Application state changed")
+    register_event_type("determinations_changed", "Determinations changed")
+    app = intake.create_application(rt, by=USER, channel="in_person")
+    intake.add_party(rt, app, {"party_kind": "individual"}, "borrower", "primary", True, by=USER)
+    request = intake.add_credit_request(
+        rt,
+        app,
+        {"requested_amount": "1200", "term_months": 24, "payment_frequency": "monthly"},
+        [{"use_of_proceeds": "operating_inputs", "purpose_class": "personal_family_household", "amount": "1200"}],
+        by=USER,
+    )
+    evidence = {
+        "source": "fictional schedule",
+        "regular_monthly_timing": True,
+        "prepaid_interest": "0",
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": [{"principal": "50", "interest": "0", "mortgage_insurance": "0"} for _ in range(24)],
+    }
+    terms = pricing.price(
+        rt, request, {"note_rate": "0", "rate_type": "fixed", "calculation_evidence": evidence}, by=USER
+    )
+    result = terms_and_projection(rt, request)
+    assert result["principal_and_interest"] == D("50")
+    assert len(result["scheduled_payments"]) == 24
+    from los.errors import FactError
+
+    rt.store.set("pricing_terms", terms, "note_rate", D("1"), source="seed", collected_by=USER, change_reason="test")
+    with pytest.raises(FactError, match="calculation evidence needs review"):
+        terms_and_projection(rt, request)

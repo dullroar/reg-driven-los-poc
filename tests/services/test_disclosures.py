@@ -402,3 +402,87 @@ def test_loan_estimate_prints_the_institution_address_parameter(app_rt):
     data = content.n08_le_data(app_rt, APP)
     assert data["creditor_address"] == app_rt.params.get("institution_address", app_rt.clock.today())[0]
     assert data["creditor_address"] in render("N-08-LE", data).text
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_general_refuses_missing_applicant_mailing_address(app_rt):
+    from los.notices.loan_estimate import general_information
+
+    with pytest.raises(FactError, match="Applicants.*mailing address"):
+        general_information(app_rt, APP, CR)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_general_reads_applicants_and_all_property_addresses(app_rt):
+    from los.notices.loan_estimate import general_information
+
+    for party in ("P1", "P2"):
+        address = f"ADDR-{party}"
+        key(app_rt, "address", address, party_id=party)
+        for name, value in {
+            "address_type": "mailing",
+            "line1": "Example Road",
+            "city": "Sampletown",
+            "state": "ST",
+            "postal_code": "00000",
+        }.items():
+            put(app_rt, "address", address, name, value)
+    put(
+        app_rt,
+        "collateral",
+        "COL1",
+        "address",
+        {
+            "line": "Property Road",
+            "city": "Sampletown",
+            "state": "ST",
+            "postal_code": "00000",
+        },
+    )
+    result = general_information(app_rt, APP, CR)
+    assert [person["name"] for person in result["applicants"]] == ["Sample Party P1", "Sample Party P2"]
+    assert result["properties"][0]["postal_code"] == "00000"
+    assert result["creditor_address"] == app_rt.params.get("institution_address", app_rt.clock.today())[0]
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_projected_payment_requires_t06_schedule(app_rt):
+    from los.notices.loan_estimate import terms_and_projection
+
+    with pytest.raises(FactError, match="Projected Payments.*calculation evidence"):
+        terms_and_projection(app_rt, CR)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_cost_rows_refuse_fee_without_t03_section(app_rt):
+    from los.notices.loan_estimate import cost_rows
+
+    key(app_rt, "fee", "F1", credit_request_id=CR)
+    put(app_rt, "fee", "F1", "fee_type", "origination")
+    put(app_rt, "fee", "F1", "amount", Decimal("100.49"))
+    with pytest.raises(FactError, match="Closing Costs.*disclosure section"):
+        cost_rows(app_rt, CR)
+
+
+@pytest.mark.spec("N-08")
+def test_loan_estimate_cost_rows_keep_exact_fee_identity_and_rounded_display(app_rt):
+    from los.notices.loan_estimate import cost_rows
+
+    for fee, amount in (("F1", "100.49"), ("F2", "100.49")):
+        key(app_rt, "fee", fee, credit_request_id=CR)
+        put(app_rt, "fee", fee, "fee_type", "origination")
+        put(app_rt, "fee", fee, "amount", Decimal(amount))
+        put(app_rt, "fee", fee, "paid_by", "applicant")
+        put(app_rt, "fee", fee, "disclosure_section", "f1")
+        put(
+            app_rt,
+            "fee",
+            fee,
+            "tolerance_evidence",
+            {"kind": "origination", "bona_fide": True, "best_information": True, "estimate_basis": "fictional quote"},
+        )
+        app_rt.store.set("fee", fee, "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    rows = cost_rows(app_rt, CR)
+    assert [line["fee_id"] for line in rows["f1"]["lines"]] == ["F1", "F2"]
+    assert rows["f1"]["exact_total"] == Decimal("200.98")
+    assert rows["f1"]["display_total"] == Decimal("200")

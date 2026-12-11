@@ -1,0 +1,159 @@
+"""Evidence-based pieces of structured Loan Estimate content.
+
+This assembler is not yet wired to preview or send. Further required sections
+must be established before it can replace the existing summary.
+"""
+
+from los.errors import FactError
+from los.notices.content import _children, _collaterals, _optional
+from los.notices.render import _fact, _param
+from los.notices.send import recipients_of
+from los.spec import implements
+
+
+@implements("N-08")
+def general_information(rt, application_id: str, request_id: str) -> dict:
+    """Read creditor, recipient mailing addresses and all securing properties."""
+    if request_id not in _children(rt, "credit_request", "application_id", application_id):
+        raise FactError("Loan ID: the credit request does not belong to this application.")
+    people = []
+    for party in recipients_of(rt, application_id):
+        addresses = [
+            address
+            for address in _children(rt, "address", "party_id", party)
+            if _optional(rt, "address", address, "address_type") == "mailing"
+        ]
+        if len(addresses) != 1:
+            raise FactError(f"Applicants: one mailing address is required for {party}.")
+        address = addresses[0]
+        values = {name: _optional(rt, "address", address, name) for name in ("line1", "city", "state", "postal_code")}
+        if any(not isinstance(value, str) or not value.strip() for value in values.values()):
+            raise FactError(f"Applicants: the mailing address of {party} needs line, city, state and postal code.")
+        line2 = _optional(rt, "address", address, "line2")
+        if line2:
+            values["line2"] = line2
+        people.append({"party_id": party, "name": _fact(rt, "party", party, "legal_name"), "mailing_address": values})
+    collateral = _collaterals(rt, request_id)
+    if not collateral:
+        raise FactError("Property: identify each property that secures the loan.")
+    properties = []
+    for identifier in collateral:
+        address = _optional(rt, "collateral", identifier, "address")
+        if not isinstance(address, dict) or not str(address.get("postal_code") or "").strip():
+            raise FactError(f"Property: the address or location of {identifier} needs a postal code.")
+        if not str(address.get("line") or address.get("location") or "").strip():
+            raise FactError(f"Property: the address or location of {identifier} is required.")
+        properties.append({"collateral_id": identifier, **address})
+    return {
+        "creditor_name": _param(rt, "institution_name"),
+        "creditor_address": _param(rt, "institution_address"),
+        "applicants": people,
+        "properties": properties,
+        "loan_id": request_id,
+    }
+
+
+@implements("N-08")
+def terms_and_projection(rt, request_id: str) -> dict:
+    """Read current T06 exact monthly evidence; escrow and conditional terms remain separate."""
+    from decimal import Decimal, InvalidOperation
+
+    from los.notices.content import _pricing_terms
+
+    terms = _pricing_terms(rt, request_id)
+    calculation = rt.store.get("pricing_terms", terms, "loan_calculation_result")
+    evidence = rt.store.get("pricing_terms", terms, "calculation_evidence")
+    if calculation is None or evidence is None:
+        raise FactError("Projected Payments: T06 loan calculation evidence is required.")
+    try:
+        result = calculation.value
+        inputs = result["input_fact_ids"]
+        if not isinstance(inputs, list) or not inputs or evidence.fact_id not in inputs:
+            raise ValueError("input fact versions are missing")
+        for identifier in inputs:
+            row = rt.conn.execute("SELECT superseded_at FROM fact WHERE fact_id = ?", (identifier,)).fetchone()
+            if row is None or row["superseded_at"] is not None:
+                raise ValueError("a calculation input changed")
+        fee_ids = set(_children(rt, "fee", "credit_request_id", request_id))
+        current_inputs = {fact.fact_id for fact in rt.store.current("credit_request", request_id).values()}
+        for fee_id in fee_ids:
+            current_inputs.update(fact.fact_id for fact in rt.store.current("fee", fee_id).values())
+        if not current_inputs.issubset(set(inputs)):
+            raise ValueError("a request or fee fact changed")
+        allocations = evidence.value["fee_allocations"]
+        if {item["fee_id"] for item in allocations} != fee_ids or len(allocations) != len(fee_ids):
+            raise ValueError("the fee inventory changed")
+        periods = result["projected_periods"]
+        term_months = _fact(rt, "credit_request", request_id, "term_months")
+        if len(periods) != term_months or not periods:
+            raise ValueError("the monthly payment schedule is incomplete")
+        payments = []
+        for month, row in enumerate(periods, 1):
+            principal_interest = Decimal(row["principal_and_interest"])
+            insurance = Decimal(row["mortgage_insurance"])
+            if row["month"] != month or any(not x.is_finite() or x < 0 for x in (principal_interest, insurance)):
+                raise ValueError("a monthly payment is invalid")
+            payments.append(
+                {"month": month, "principal_and_interest": principal_interest, "mortgage_insurance": insurance}
+            )
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise FactError(f"Projected Payments: the T06 calculation evidence needs review: {exc}.") from exc
+    return {
+        "loan_amount": _fact(rt, "credit_request", request_id, "requested_amount"),
+        "interest_rate": _fact(rt, "pricing_terms", terms, "note_rate"),
+        "principal_and_interest": payments[0]["principal_and_interest"],
+        "scheduled_payments": payments,
+        "calculation_input_fact_ids": inputs,
+    }
+
+
+@implements("N-08")
+def cost_rows(rt, request_id: str) -> dict:
+    """Read classified borrower-paid fees, keeping exact values and displayed subtotals.
+
+    This does not establish that the inventory is complete. The caller must
+    validate the T06 allocation evidence and supply other applicable cost facts.
+    """
+    from decimal import Decimal
+
+    from los.calc.loan_estimate import cost_subtotal
+    from los.notices.content import _label
+    from los.workflow.fees import classify_fee, validate_fee_evidence
+
+    sections = {key: [] for key in ("f1", "f2", "f3", "g1", "g2", "g3", "g4")}
+    for fee in _children(rt, "fee", "credit_request_id", request_id):
+        section = _optional(rt, "fee", fee, "disclosure_section")
+        if section not in sections:
+            raise FactError(f"Closing Costs: fee {fee} needs a T03 disclosure section.")
+        evidence = _optional(rt, "fee", fee, "tolerance_evidence")
+        bucket = _optional(rt, "fee", fee, "tolerance_bucket")
+        if not isinstance(evidence, dict):
+            raise FactError(f"Closing Costs: fee {fee} needs T03 classification evidence.")
+        try:
+            validate_fee_evidence(
+                {
+                    key: value
+                    for key, value in evidence.items()
+                    if key not in {"list_delivered", "selected_off_list", "provider_list_event_id"}
+                }
+            )
+            if classify_fee(evidence) != (section, bucket):
+                raise ValueError("the classification changed")
+        except (FactError, ValueError) as exc:
+            raise FactError(f"Closing Costs: fee {fee} needs current T03 classification evidence.") from exc
+        payer = _optional(rt, "fee", fee, "paid_by")
+        if payer != "applicant":
+            raise FactError(f"Closing Costs: fee {fee} needs supported borrower-paid allocation.")
+        amount = _fact(rt, "fee", fee, "amount")
+        if not isinstance(amount, Decimal) or not amount.is_finite() or amount < 0:
+            raise FactError(f"Closing Costs: fee {fee} needs a nonnegative exact amount.")
+        name = _label(rt, "fee.fee_type", _fact(rt, "fee", fee, "fee_type"))
+        sections[section].append({"fee_id": fee, "name": name, "amount": amount, "tolerance_bucket": bucket})
+    return {
+        section: {
+            "lines": lines,
+            "exact_total": sum((line["amount"] for line in lines), Decimal(0)),
+            "display_total": cost_subtotal([line["amount"] for line in lines]),
+        }
+        for section, lines in sections.items()
+    }
