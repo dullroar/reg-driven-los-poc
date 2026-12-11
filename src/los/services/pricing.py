@@ -104,7 +104,7 @@ def check_dated_fee_inventory(rt: Runtime, credit_request_id: str) -> None:
         expected = _schedule_decimal(evidence.value["prepaid_finance_charges"])
     except (KeyError, TypeError, ValueError, InvalidOperation):
         raise FactError("The dated APR prepaid charge evidence is invalid.") from None
-    if _fee_total(rt, credit_request_id, "finance_charge") != expected:
+    if _fee_total(rt, credit_request_id, "finance_charge", prepaid_only=True) != expected:
         raise FactError("Finance charge changes need an atomic dated APR repricing workflow.")
 
 
@@ -142,13 +142,13 @@ def derive_fee_flags(rt: Runtime, fee_id: str, *, by: str = "system") -> list[Fa
     """
     facts = rt.store.current("fee", fee_id)
     category = facts.get("paid_to_category")
-    if category is None or category.value not in FEE_FLAGS:
-        return []
-    finance, origination = FEE_FLAGS[category.value]
     payer = facts.get("paid_by")
-    if payer is not None and payer.value != BORROWER_PAYER:
-        finance = origination = False
-    values = {"finance_charge": finance, "origination_charge_for_eir": origination}
+    values = {}
+    if category is not None and category.value in FEE_FLAGS:
+        finance, origination = FEE_FLAGS[category.value]
+        if payer is not None and payer.value != BORROWER_PAYER:
+            finance = origination = False
+        values = {"finance_charge": finance, "origination_charge_for_eir": origination}
     if "finance_charge_evidence" not in facts:
         values["finance_charge_result"] = {
             "status": "legacy_unverified",
@@ -167,6 +167,7 @@ def derive_fee_flags(rt: Runtime, fee_id: str, *, by: str = "system") -> list[Fa
                 "bona_fide",
                 "reasonable",
                 "retained_exclusion_supported",
+                "prepaid",
             }
             for name in bool_fields:
                 if name in raw and type(raw[name]) is not bool:
@@ -175,6 +176,7 @@ def derive_fee_flags(rt: Runtime, fee_id: str, *, by: str = "system") -> list[Fa
             if set(raw) - allowed:
                 raise ValueError("Unknown finance charge evidence.")
             data = dict(raw)
+            prepaid = data.pop("prepaid", None)
             for name in ("cash_comparable_amount", "creditor_retained"):
                 if name in data:
                     data[name] = _schedule_decimal(data[name])
@@ -185,11 +187,14 @@ def derive_fee_flags(rt: Runtime, fee_id: str, *, by: str = "system") -> list[Fa
             raise FactError(f"Invalid finance charge evidence: {error}") from None
         values["finance_charge_result"] = {
             "status": "supported" if decision.included_amount is not None else "incomplete",
+            "prepaid": prepaid,
             "included_amount": str(decision.included_amount) if decision.included_amount is not None else None,
             "reason": decision.reason,
         }
         if decision.included_amount is None:
-            values.pop("finance_charge")
+            if "finance_charge" in facts:
+                raise FactError("Complete finance charge evidence is required to replace an existing flag.")
+            values.pop("finance_charge", None)
         else:
             values["finance_charge"] = decision.included_amount > 0
     return _store_derived(rt, "fee", fee_id, values, by=by)
@@ -236,7 +241,7 @@ def price(
             _dated_schedule_apr(
                 pending["apr_schedule"].value,
                 principal,
-                _fee_total(rt, credit_request_id, "finance_charge"),
+                _fee_total(rt, credit_request_id, "finance_charge", prepaid_only=True),
                 pending,
                 request,
             )
@@ -369,7 +374,7 @@ def derive_pricing(rt: Runtime, credit_request_id: str, *, by: str = "system") -
     return stored
 
 
-def _fee_total(rt: Runtime, credit_request_id: str, flag: str) -> Decimal:
+def _fee_total(rt: Runtime, credit_request_id: str, flag: str, *, prepaid_only: bool = False) -> Decimal:
     total = Decimal(0)
     for fee_id in _rows(rt, "fee", credit_request_id):
         facts = rt.store.current("fee", fee_id)
@@ -381,7 +386,10 @@ def _fee_total(rt: Runtime, credit_request_id: str, flag: str) -> Decimal:
             amount = facts["finance_charge_result"].value["included_amount"]
             if amount is None:
                 raise FactError("Finance charge evidence is incomplete.")
-            total += Decimal(amount)
+            if prepaid_only and Decimal(amount) and facts["finance_charge_result"].value.get("prepaid") is None:
+                raise FactError("Finance charge timing evidence is incomplete.")
+            if not prepaid_only or facts["finance_charge_result"].value.get("prepaid"):
+                total += Decimal(amount)
         elif flag in facts and facts[flag].value is True and "amount" in facts:
             total += Decimal(facts["amount"].value)
     return total
@@ -396,7 +404,7 @@ def _derive_apr(
     per_year: int,
     by: str,
 ) -> list[Fact]:
-    prepaid = _fee_total(rt, credit_request_id, "finance_charge")
+    prepaid = _fee_total(rt, credit_request_id, "finance_charge", prepaid_only=True)
     try:
         terms = rt.store.current("pricing_terms", terms_id)
         if "apr_schedule" in terms:

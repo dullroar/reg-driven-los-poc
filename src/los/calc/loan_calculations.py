@@ -132,3 +132,27 @@ def loan_calculations(
         (scheduled_interest + prepaid_interest) * 100 / principal,
         values,
     )
+
+
+@dataclass(frozen=True)
+class ProjectedPayment:
+    principal_and_interest: Decimal
+    mortgage_insurance: Decimal
+    exact_total: Decimal
+    display_total: Decimal
+
+
+@implements("050")
+def projected_payment(principal_and_interest: Decimal, mortgage_insurance: Decimal) -> ProjectedPayment:
+    """Keep exact amounts and add the separately rounded display lines."""
+    from decimal import ROUND_HALF_UP
+
+    if principal_and_interest < 0 or mortgage_insurance < 0:
+        raise ValueError("Projected payments must not be negative.")
+    unit = Decimal("1")
+    return ProjectedPayment(
+        principal_and_interest,
+        mortgage_insurance,
+        principal_and_interest + mortgage_insurance,
+        principal_and_interest.quantize(unit, ROUND_HALF_UP) + mortgage_insurance.quantize(unit, ROUND_HALF_UP),
+    )

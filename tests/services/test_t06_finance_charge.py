@@ -63,3 +63,29 @@ def test_finance_charge_legacy_and_missing_evidence_are_explicit(rt):
     assert rt.store.get("fee", pending, "finance_charge_result").value["included_amount"] is None
     with pytest.raises(FactError, match="incomplete"):
         pricing._fee_total(rt, request, "finance_charge")
+
+
+@pytest.mark.spec("050")
+def test_finance_charge_without_payee_category_and_timing(rt):
+    _, request = loan(rt, "personal_family_household")
+    fee = pricing.add_fee(
+        rt,
+        request,
+        {
+            "fee_type": "origination",
+            "amount": "200",
+            "paid_by": "applicant",
+            "finance_charge_evidence": {
+                "cash_comparable_amount": "0",
+                "required_for_credit": True,
+                "real_estate_service": False,
+                "prepaid": False,
+            },
+        },
+        by=USER,
+    )
+    facts = rt.store.current("fee", fee)
+    assert facts["finance_charge"].value is True
+    assert "origination_charge_for_eir" not in facts
+    assert pricing._fee_total(rt, request, "finance_charge") == Decimal("200")
+    assert pricing._fee_total(rt, request, "finance_charge", prepaid_only=True) == Decimal("0")

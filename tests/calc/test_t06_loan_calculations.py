@@ -82,3 +82,14 @@ def test_finance_charge_comparable_cash_and_unpaid_fee_components():
     )
     assert result.finance_charge == D("290")
     assert result.amount_financed == D("2460")
+
+
+@pytest.mark.spec("050")
+def test_projected_payment_prints_rounded_lines_without_losing_exact_evidence():
+    from los.calc.loan_calculations import projected_payment
+
+    projection = projected_payment(D("2000.49"), D("163.80"))
+    assert projection.principal_and_interest == D("2000.49")
+    assert projection.mortgage_insurance == D("163.80")
+    assert projection.exact_total == D("2164.29")
+    assert projection.display_total == D("2164")
