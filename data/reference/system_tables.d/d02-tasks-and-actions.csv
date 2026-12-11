@@ -1,0 +1,9 @@
+table,column,description
+role_task_request,,"The role assignment and requester of a task for an open application stop."
+role_task_request,task_id,"The task that carries the assigned work."
+role_task_request,application_id,"The application of the assigned task."
+role_task_request,requester,"The user who asked for the work."
+role_task_request,target_role,"The role that can do the assigned work."
+role_task_request,gate_id,"The gate or task that caused the assignment."
+role_task_request,blocker_code,"The identified stop or source task for the assignment."
+role_task_request,repair_operation,"The operation that can address the assigned work."

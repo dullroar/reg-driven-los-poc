@@ -18,6 +18,7 @@ from los.web.deps import (
     rate,
     redirect,
     render,
+    require_operation,
     stop_error_context,
     yes_no,
 )
@@ -414,6 +415,12 @@ def _tasks_page(request: Request, application_id: str, status: str, *, error=Non
     data = _data(operate(request, "tasks.list", path={"application_id": application_id}, query={"status": status}))
     overview, known = _application(request, application_id)
     requests = {item["credit_request_id"] for item in overview["credit_requests"]}
+    current = operate(request, "determinations.list", path={"application_id": application_id})
+    current_items = current.data.get("items", []) if current.ok else []
+    deadlines = operate(request, "deadlines.list", path={"application_id": application_id})
+    legal = deadlines.data.get("legal", []) if deadlines.ok else []
+    event_result = operate(request, "events.list", path={"application_id": application_id})
+    event_items = event_result.data.get("items", []) if event_result.ok else []
     items = []
     for item in data["items"]:
         rule, _, subject = (item.get("ref") or "").partition(":")
@@ -421,7 +428,34 @@ def _tasks_page(request: Request, application_id: str, status: str, *, error=Non
         title = plain(item["title"], known)
         if purpose:
             title = title.replace("for request ", "for credit request ")
-        items.append({**item, "title": title, "purpose_request": subject if purpose else ""})
+        determination = next(
+            (
+                d["determination_id"]
+                for d in current_items
+                if item["kind"] == "resolve_determination"
+                and d["rule_id"] == rule
+                and d["subject_id"] == subject
+                and d["outcome"] == "indeterminate"
+            ),
+            None,
+        )
+        role_action = ""
+        if item["kind"] == "role_request" and item.get("repair_operation") == "organizations.assign":
+            role_action = f"/applications/{application_id}"
+        elif item["kind"] == "role_request" and item.get("repair_operation") == "purpose_analysis.record":
+            request_id = item.get("blocker_code", "").split(":", 2)[-1]
+            if request_id in requests:
+                role_action = f"/applications/{application_id}/credit-requests/{request_id}/purpose-analysis"
+        items.append(
+            {
+                **item,
+                "title": title,
+                "purpose_request": subject if purpose else "",
+                "review_determination": determination,
+                "role_action": role_action,
+                "duty_advice": _task_duty_advice(item, overview, legal, event_items),
+            }
+        )
     return render(
         request,
         "compliance/tasks.html",
@@ -431,6 +465,42 @@ def _tasks_page(request: Request, application_id: str, status: str, *, error=Non
         items=items,
         status=status,
     )
+
+
+def _task_duty_advice(item: dict, overview: dict, legal: list[dict], events: list[dict]) -> str:
+    """Only link an open task to a live, same-application recorded occurrence."""
+    if item.get("status") != "open":
+        return ""
+    ref = str(item.get("ref") or "")
+    kind = item.get("kind")
+    if kind == "committee_review" and overview.get("status") == "under_review":
+        relevant = [e for e in events if e.get("event_type") in ("EV-13", "committee_meeting_scheduled")]
+        latest = max(relevant, key=lambda e: e.get("event_id", 0), default={})
+        if latest.get("event_type") == "EV-13" and str(latest.get("event_id")) == ref:
+            return "committee"
+    if kind == "deadline_escalation" and any(
+        str(d.get("deadline_id")) == ref
+        and d.get("deadline_rule_id") == item.get("spec_id")
+        and d.get("status") == "open"
+        and d.get("class") == "M"
+        for d in legal
+    ):
+        return "deadline"
+    if kind == "respa_disclosure":
+        rule, sep, event_id = ref.partition(":")
+        if (
+            sep
+            and rule == item.get("spec_id")
+            and any(
+                d.get("deadline_rule_id") == rule
+                and str(d.get("trigger_event_id")) == event_id
+                and d.get("status") in ("open", "missed")
+                and d.get("class") == "M"
+                for d in legal
+            )
+        ):
+            return "deadline"
+    return ""
 
 
 @router.get("/applications/{application_id}/tasks")
@@ -457,6 +527,7 @@ def _purpose_page(request: Request, application_id: str, credit_request_id: str,
 
 @router.get("/applications/{application_id}/credit-requests/{credit_request_id}/purpose-analysis")
 async def purpose_analysis_page(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    require_operation(request, "purpose_analysis.record")
     return _purpose_page(request, application_id, credit_request_id)
 
 
@@ -482,9 +553,24 @@ async def purpose_analysis_record(request: Request, application_id: str, credit_
 
 @router.post("/applications/{application_id}/tasks/{task_id}/close")
 async def task_close(request: Request, application_id: str, task_id: str, _user: UserDep):
+    listing = operate(request, "tasks.list", path={"application_id": application_id}, query={"status": "all"})
+    if not listing.ok or not any(str(item["task_id"]) == task_id for item in listing.data["items"]):
+        raise HTTPException(status_code=404, detail="There is no such task on this application.")
     outcome = operate(request, "tasks.close", path={"task_id": task_id}, body={})
     if outcome.ok:
         return redirect(f"/applications/{application_id}/tasks", flash="The task was closed.")
+    return _tasks_page(request, application_id, "open", error=error_context(outcome), status_code=outcome.status)
+
+
+@router.post("/applications/{application_id}/tasks/{task_id}/request-purpose-review")
+async def task_request_purpose_review(request: Request, application_id: str, task_id: str, _user: UserDep):
+    outcome = operate(
+        request, "tasks.request_purpose_review", path={"application_id": application_id, "task_id": task_id}, body={}
+    )
+    if outcome.ok:
+        return redirect(
+            f"/applications/{application_id}/tasks", flash="The request was added to the Loan Officer work list."
+        )
     return _tasks_page(request, application_id, "open", error=error_context(outcome), status_code=outcome.status)
 
 

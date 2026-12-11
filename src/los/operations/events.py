@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from los.errors import RestrictedError
 from los.operations.registry import BadRequest, Call, NotFound, operation
 from los.workflow import tasks
 from los.workflow.events import events_of
@@ -69,13 +70,26 @@ def list_events(call: Call) -> dict:
 def list_tasks(call: Call) -> dict:
     """Query: `status` is `open` (default), `done` or `all`. Result: `{"items": [{"task_id", "application_id",
     "kind", "title", "spec_id", "ref", "due_at", "status", "created_at", "closed_at", "closed_by"}]}`, oldest
-    first. 400 `bad_request` for another status. 404 for an unknown application."""
+    first. A role request also names its target role, requester and permitted action. 400 `bad_request` for another
+    status. 404 for an unknown application."""
     application_id = _application(call)
     status = call.query.get("status", "open")
     if status not in TASK_STATUSES:
         raise BadRequest(f"status must be one of: {', '.join(TASK_STATUSES)}", {"status": "not a task status"})
     items = tasks.tasks_of(call.rt, application_id, None if status == "all" else status)
-    return {"items": [_task(item) for item in items]}
+    result = []
+    for item in items:
+        row = _task(item)
+        if item.kind == "role_request":
+            assigned = call.rt.conn.execute(
+                "SELECT target_role, requester, repair_operation, blocker_code "
+                "FROM role_task_request WHERE task_id=? AND application_id=?",
+                (item.task_id, application_id),
+            ).fetchone()
+            if assigned is not None:
+                row.update(dict(assigned))
+        result.append(row)
+    return {"items": result}
 
 
 @operation(
@@ -105,5 +119,10 @@ def close_task(call: Call) -> dict:
     ).fetchone()
     if row is None:
         raise NotFound(f"there is no task {raw}")
+    role_task = call.rt.conn.execute(
+        "SELECT target_role FROM role_task_request WHERE task_id=?", (int(raw),)
+    ).fetchone()
+    if role_task is not None and role_task["target_role"] not in call.user["roles"]:
+        raise RestrictedError("Only the assigned role can close this request.")
     tasks.close_task(call.rt, int(raw), by=call.user["user_id"])
     return {"ok": True, "task_id": int(raw), "status": "done"}

@@ -5,6 +5,8 @@
 A job aid tells a person in one job role how to do the work on the screens. The reader is not technical.
 The data is fictional. Nothing here is legal advice.
 
+[Ask another role](d02-role-requests.md) describes the office task on the decision page.
+
 | Item | Path |
 | --- | --- |
 | Job aid | `docs/job-aids/Job Aid-<Role>.md` |

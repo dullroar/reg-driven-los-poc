@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from los.operations.local_time import local_instant
-from los.web.deps import UserDep, error_context, operate, redirect, render
+from los.web.deps import UserDep, error_context, operate, redirect, render, require_operation
 from los.web.forms import (
     SOURCE_CHOICES,
     VERIFICATION_CHOICES,
@@ -297,6 +297,7 @@ def _edit_page(request, entity, entity_id, description, facts, posted, *, outcom
 
 @router.get("/e/{entity}/{entity_id}/edit")
 async def edit(request: Request, entity: str, entity_id: str, _user: UserDep):
+    require_operation(request, "facts.record")
     description, facts = _load(request, entity, entity_id)
     return _edit_page(request, entity, entity_id, description, facts, {"source": "applicant_stated"})
 

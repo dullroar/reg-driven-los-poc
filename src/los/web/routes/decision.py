@@ -310,7 +310,7 @@ def _decision_page(
         notice_blockers=notice_blockers,
         posted=posted or {},
         completion=completion.data if completion.ok else {"notices": [], "lists": [], "deadlines": []},
-        show_control=bool(error and error.get("code") == "control"),
+        show_control=bool(error and error.get("code") == "control" and "IC-2" in error.get("spec_ids", [])),
         control_request=request.query_params.get("control_request", ""),
     )
 
@@ -347,6 +347,21 @@ PANELS = {"40_decision.html": decision_panel}
 @router.get("/applications/{application_id}/decision")
 async def decision_page(request: Request, application_id: str, _user: RoleDep):
     return _decision_page(request, application_id)
+
+
+@router.post("/applications/{application_id}/decision/request-office")
+async def request_office(request: Request, application_id: str, _user: RoleDep):
+    outcome = operate(
+        request,
+        "tasks.request_role",
+        path={"application_id": application_id},
+        body={"gate_id": "G-03", "blocker_code": "G03_ORGANIZATION_MISSING"},
+    )
+    if outcome.ok:
+        return redirect(
+            f"/applications/{application_id}/decision", flash="The request was added to the Loan Officer work list."
+        )
+    return _decision_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
 
 
 @router.post("/applications/{application_id}/decision")

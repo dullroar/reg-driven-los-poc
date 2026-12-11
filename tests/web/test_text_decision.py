@@ -5,8 +5,9 @@ import re
 
 import pytest
 
-from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, determine, prepare, set_fact, set_status
-from tests.organization_support import INSTITUTION, OFFICE
+from tests.api.conftest import Api
+from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, prepare, runtime, set_fact, set_status
+from tests.organization_support import INSTITUTION, OFFICE, assign_office_api
 from tests.web.conftest import sign_in
 from tests.web.screen_text import screen_problems, visible_text
 
@@ -201,6 +202,8 @@ def test_a_sent_notice_and_a_credit_review_have_clear_text(client, db_path, user
 def test_an_act_shows_only_to_a_role_that_may_do_it(client, db_path, user_with, status, role, acts):
     standards(db_path, client)
     set_status(db_path, status)
+    if status == "underwriting" and role in ("underwriter", "loan_officer"):
+        assign_office_api(Api(client, db_path), APP)
     sign_in(client, user_with(role))
     page = check_page(client)
     assert acts_of(page) == acts
@@ -242,8 +245,30 @@ def test_a_refused_decision_has_clear_text(client, db_path):
 
 def test_the_compensating_control_takes_users_from_lists_and_needs_no_typed_id(client, db_path):
     set_status(db_path, "underwriting")
-    set_fact(db_path, "credit_request", REQUEST, "requested_amount", "2000000.00", "applicant_stated")
-    determine(db_path, "AR-15", "within_limit")
+    set_fact(db_path, "credit_request", REQUEST, "requested_amount", "10000.00", "applicant_stated")
+    prepare(db_path)
+    rt = runtime(db_path)
+    try:
+        rt.conn.execute(
+            "INSERT INTO financial_statement (id, party_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+            ("d02-control-fs", PARTY, "2027-03-01T09:00:00-07:00", "u-uw1"),
+        )
+        rt.conn.execute(
+            "INSERT INTO income_line (id, financial_statement_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+            ("d02-control-income", "d02-control-fs", "2027-03-01T09:00:00-07:00", "u-uw1"),
+        )
+        rt.store.set(
+            "income_line",
+            "d02-control-income",
+            "amount",
+            "90000.00",
+            source="applicant_stated",
+            collected_by="u-uw1",
+            change_reason="D02 fictional test",
+        )
+        rt.conn.commit()
+    finally:
+        rt.conn.close()
     sign_in(client, "u-uw1")
     refused = client.post(PAGE, data=DENY).text
     assert re.search(r'<select id="first_users" name="first_users" multiple', refused)
