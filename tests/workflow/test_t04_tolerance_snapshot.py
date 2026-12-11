@@ -485,7 +485,7 @@ def test_tolerance_current_le_has_no_construction_reservation(app_rt):
 
     original = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 10))[0]
     key(app_rt, "document", "construction-proof")
-    with pytest.raises(FactError, match="not supported"):
+    with pytest.raises(FactError, match="construction"):
         record_tolerance_revision(
             app_rt,
             APP,
@@ -494,10 +494,219 @@ def test_tolerance_current_le_has_no_construction_reservation(app_rt):
                 "communication_id": original,
                 "evidence_document_id": "construction-proof",
                 "reason": "construction_delay",
-                "circumstance_kind": "construction",
+                "circumstance_kind": "construction_delay",
+                "reason_details": {
+                    "original_communication_id": original,
+                    "permit_status": "not_issued",
+                    "permit_issued_on": None,
+                    "permit_evidence_document_id": "construction-proof",
+                },
                 "change_description": "Delay",
                 "information_received_at": at(2027, 2, 10),
                 "affected_charges": {"fee": "100"},
             },
             by=USER,
         )
+
+
+def test_tolerance_full_prior_refund_preserves_corrected_disclosure_review(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence
+    from tests.services.test_disclosures import at
+
+    key(app_rt, "fee", "refunded-fee", credit_request_id=CR)
+    put(app_rt, "fee", "refunded-fee", "fee_type", "credit_report")
+    put(app_rt, "fee", "refunded-fee", "amount", Decimal("100"))
+    app_rt.store.set("fee", "refunded-fee", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 10))
+    key(app_rt, "document", "final-refunded")
+    key(app_rt, "document", "earlier-refund")
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "final-refunded",
+            "charges": [{"fee_id": "refunded-fee", "amount": "250", "obtained": True}],
+            "estimated_specific_credits": "0",
+            "estimated_general_credits": "0",
+            "actual_specific_credits": "0",
+            "actual_general_credits": "0",
+            "prior_refund": "150",
+            "prior_refund_document_id": "earlier-refund",
+            "prior_refund_occurred_at": at(2027, 2, 25),
+            "prior_refund_reflected_in_final": False,
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR) is None
+
+
+def _tolerance_sent_disclosure(rt, identifier, sent, snapshot, content, kind="N-08-LE"):
+    import hashlib
+
+    rt.conn.execute(
+        "INSERT INTO communication (communication_id, application_id, template_id, template_version, "
+        "recipient_party_id, is_copy, method, sent_at, content, content_sha256, data_snapshot, created_at, created_by) "
+        "VALUES (?, ?, ?, 'test', 'P1', 0, 'in_person', ?, ?, ?, ?, ?, ?)",
+        (
+            identifier,
+            APP,
+            kind,
+            sent.isoformat(),
+            content,
+            hashlib.sha256(content.encode()).hexdigest(),
+            json.dumps(snapshot),
+            rt.clock.now().isoformat(),
+            USER,
+        ),
+    )
+    from los.workflow.events import record_event
+
+    record_event(
+        rt,
+        APP,
+        "EV-05" if kind == "N-08-LE" else "notice_sent:N-08-CD",
+        by=USER,
+        occurred_at=sent,
+        payload={"communication_ids": [identifier]},
+    )
+
+
+def test_tolerance_construction_uses_original_printed_reservation(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence, record_tolerance_revision
+    from tests.services.test_disclosures import at
+
+    key(app_rt, "fee", "construction-fee", credit_request_id=CR)
+    put(app_rt, "fee", "construction-fee", "fee_type", "origination")
+    put(app_rt, "fee", "construction-fee", "amount", Decimal("100"))
+    put(app_rt, "credit_request", CR, "initial_construction_of_dwelling", True)
+    app_rt.store.set("fee", "construction-fee", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    reservation = "We may issue revised disclosures at any time prior to 60 days before consummation."
+    baseline = {
+        "credit_request_id": CR,
+        "tolerance_charges": [{"fee_id": "construction-fee", "bucket": "zero", "amount": "100"}],
+        "construction_reservation": reservation,
+        "construction_expected_settlement_on": "2027-04-01",
+    }
+    revised = {
+        "credit_request_id": CR,
+        "tolerance_charges": [{"fee_id": "construction-fee", "bucket": "zero", "amount": "200"}],
+    }
+    _tolerance_sent_disclosure(app_rt, "construction-original", at(2026, 11, 2), baseline, reservation + " 2027-04-01")
+    _tolerance_sent_disclosure(
+        app_rt, "construction-revised", at(2026, 12, 1), revised, "Revised construction cost 200"
+    )
+    for document in ("construction-change", "construction-permit", "construction-final"):
+        key(app_rt, "document", document)
+    record_tolerance_revision(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "communication_id": "construction-revised",
+            "evidence_document_id": "construction-change",
+            "reason": "construction_delay",
+            "circumstance_kind": "construction_delay",
+            "change_description": "Documented construction delay",
+            "information_received_at": at(2026, 11, 30),
+            "affected_charges": {"construction-fee": "100"},
+            "reason_details": {
+                "original_communication_id": "construction-original",
+                "permit_status": "not_issued",
+                "permit_issued_on": None,
+                "permit_evidence_document_id": "construction-permit",
+            },
+        },
+        by=USER,
+    )
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "construction-final",
+            "charges": [{"fee_id": "construction-fee", "amount": "200", "obtained": True}],
+            "estimated_specific_credits": "0",
+            "estimated_general_credits": "0",
+            "actual_specific_credits": "0",
+            "actual_general_credits": "0",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR).refund == Decimal("0")
+
+
+def test_tolerance_rate_lock_credit_revision_uses_both_disclosures(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence, record_tolerance_revision
+    from tests.services.test_disclosures import at
+
+    original = {
+        "credit_request_id": CR,
+        "tolerance_charges": [],
+        "rate_lock_expiry": "no rate lock",
+        "specific_lender_credits": "500",
+        "general_lender_credits": "250",
+    }
+    revised = {
+        "credit_request_id": CR,
+        "tolerance_charges": [],
+        "specific_lender_credits": "400",
+        "general_lender_credits": "100",
+    }
+    _tolerance_sent_disclosure(
+        app_rt,
+        "credit-original",
+        at(2027, 2, 10),
+        original,
+        "Specific lender credits: 500\nGeneral lender credits: 250",
+    )
+    _tolerance_sent_disclosure(
+        app_rt, "credit-revised", at(2027, 2, 19), revised, "Specific lender credits: 400\nGeneral lender credits: 100"
+    )
+    for document in ("credit-change", "credit-lock", "credit-final"):
+        key(app_rt, "document", document)
+    record_tolerance_revision(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "communication_id": "credit-revised",
+            "evidence_document_id": "credit-change",
+            "reason": "rate_lock",
+            "circumstance_kind": "credits_changed",
+            "change_description": "Credits changed at rate lock",
+            "information_received_at": at(2027, 2, 18),
+            "affected_charges": {},
+            "reason_details": {
+                "original_communication_id": "credit-original",
+                "lock_occurred_at": at(2027, 2, 18).isoformat(),
+                "lock_evidence_document_id": "credit-lock",
+                "rate_dependent_charge_ids": [],
+                "rate_dependent_credits": True,
+            },
+        },
+        by=USER,
+    )
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "credit-final",
+            "charges": [],
+            "estimated_specific_credits": "500",
+            "estimated_general_credits": "250",
+            "actual_specific_credits": "400",
+            "actual_general_credits": "100",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR).refund == Decimal("0")

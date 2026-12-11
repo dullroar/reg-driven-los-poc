@@ -295,3 +295,57 @@ def test_tolerance_unrounded_excess_is_distinct_from_remaining_refund():
     )
     assert result.total_excess == D("0.945")
     assert result.refund == D("0.745")
+
+
+def test_tolerance_reports_each_zero_charge_excess():
+    result = calculate_tolerance(
+        [
+            Charge("one", "zero", D("100"), D("130")),
+            Charge("two", "zero", D("100"), D("75")),
+            Charge("three", "zero", D("100"), D("125")),
+        ],
+        estimated_credits=D("0"),
+        actual_credits=D("0"),
+    )
+    assert result.zero_charge_excesses == {"one": D("30"), "two": D("0"), "three": D("25")}
+    assert result.zero_excess == D("55")
+
+
+def test_tolerance_net_recording_fee_after_refund():
+    result = calculate_tolerance(
+        [Charge("recording", "ten_percent_aggregate", D("70"), D("70"), obtained=True)],
+        estimated_credits=D("0"),
+        actual_credits=D("0"),
+    )
+    assert result.refund == D("0")
+
+
+def test_tolerance_affiliate_appraisal_200_to_400_timely_and_late():
+    from datetime import date
+
+    from los.calc.tolerance_revision import Revision, revised_baseline
+    from los.calendars import Calendars
+
+    original = {"affiliate-appraisal": ("zero", D("200"))}
+    timely = Revision(
+        "changed_settlement",
+        date(2027, 3, 8),
+        date(2027, 3, 11),
+        date(2027, 3, 11),
+        "CD",
+        {"affiliate-appraisal": D("200")},
+        {"affiliate-appraisal": D("400")},
+        "evidence",
+    )
+    from dataclasses import replace
+
+    late = replace(timely, provided_on=date(2027, 3, 12), received_on=date(2027, 3, 12))
+    args = {"consummation": date(2027, 3, 19), "first_cd": date(2027, 3, 11), "calendars": Calendars()}
+    for revision, excess in ((timely, D("0")), (late, D("200"))):
+        base = revised_baseline(original, [revision], **args)
+        result = calculate_tolerance(
+            [Charge("affiliate-appraisal", "zero", base["affiliate-appraisal"], D("400"))],
+            estimated_credits=D("0"),
+            actual_credits=D("0"),
+        )
+        assert result.refund == excess

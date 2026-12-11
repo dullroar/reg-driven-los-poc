@@ -103,13 +103,14 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
     with transaction(rt.conn):
         tolerance_results = {}
         for request in request_ids(rt, application_id):
-            result = tolerance_preview(rt, application_id, request, at=when)
+            result = tolerance_preview(rt, application_id, request, at=when, require_final=True)
             tolerance_results[request] = (
                 {
                     "zero_excess": str(result.zero_excess),
                     "group_excess": str(result.group_excess),
                     "credit_excess": str(result.credit_excess),
                     "refund": str(result.refund),
+                    "zero_charge_excesses": {key: str(value) for key, value in result.zero_charge_excesses.items()},
                 }
                 if result is not None
                 else None

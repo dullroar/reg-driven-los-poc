@@ -7,7 +7,13 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from los.calc.tolerance import Charge, ToleranceResult, calculate_tolerance
-from los.calc.tolerance_revision import Revision, revised_baseline
+from los.calc.tolerance_revision import (
+    ConstructionEvidence,
+    CreditDisclosure,
+    Revision,
+    credit_revision_baseline,
+    revised_baseline,
+)
 from los.calendars import presumed_receipt
 from los.clock import INSTITUTION_ZONE
 from los.errors import FactError
@@ -15,7 +21,7 @@ from los.services.trid_completion import TOLERANCE_EVIDENCE, TOLERANCE_REVISION
 from los.workflow.events import events_of
 
 
-def preview(rt, app, request, *, at=None):
+def preview(rt, app, request, *, at=None, require_final=False):
     """Return a result only where the simple initial-LE history is complete.
 
     Revised-disclosure histories are held for review until their causal and timing
@@ -32,9 +38,12 @@ def preview(rt, app, request, *, at=None):
             return None
         try:
             return ToleranceResult(
-                *(Decimal(result[key]) for key in ("zero_excess", "group_excess", "credit_excess", "refund"))
+                *(Decimal(result[key]) for key in ("zero_excess", "group_excess", "credit_excess", "refund")),
+                zero_charge_excesses={
+                    key: Decimal(value) for key, value in result.get("zero_charge_excesses", {}).items()
+                },
             )
-        except (KeyError, ValueError, TypeError, InvalidOperation):
+        except (KeyError, ValueError, TypeError, AttributeError, InvalidOperation):
             return None
     rows = rt.conn.execute(
         "SELECT * FROM communication WHERE application_id = ? AND template_id = 'N-08-LE' AND is_copy = 0",
@@ -76,9 +85,15 @@ def preview(rt, app, request, *, at=None):
         for e in events_of(rt, app, TOLERANCE_EVIDENCE)
         if e.payload.get("credit_request_id") == request and e.occurred_at <= when
     ]
-    if len(records) != 1:
+    final_records = [event for event in records if event.payload.get("settlement_final") is True]
+    if len(final_records) > 1:
         return None
-    data = records[0].payload
+    if final_records:
+        data = final_records[0].payload
+    elif not require_final and len(records) == 1 and records[0].payload.get("settlement_final") is False:
+        data = records[0].payload
+    else:
+        return None
     revision_events = [
         e
         for e in events_of(rt, app, TOLERANCE_REVISION)
@@ -103,8 +118,6 @@ def preview(rt, app, request, *, at=None):
         return None
     revised_ids = [e.payload.get("communication_id") for e in revision_events]
     if any(row["communication_id"] not in revised_ids for _, _, row in disclosures[1:]):
-        return None
-    if data.get("settlement_final") is not True:
         return None
     try:
         estimated_specific = Decimal(data["estimated_specific_credits"])
@@ -170,9 +183,11 @@ def preview(rt, app, request, *, at=None):
                 day = instant.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
                 first_cd = min(first_cd, day) if first_cd else day
         revisions = []
+        credit_baseline = estimated_specific + estimated_general
+        credit_revision_seen = False
         for event in revision_events:
             if (
-                event.payload.get("reason") in {"expiration", "rate_lock"}
+                event.payload.get("reason") in {"expiration", "rate_lock", "construction_delay"}
                 and event.payload.get("reason_details", {}).get("original_communication_id")
                 != initial_row["communication_id"]
             ):
@@ -207,6 +222,70 @@ def preview(rt, app, request, *, at=None):
             revised_charges = snapshot.get("tolerance_charges")
             if not isinstance(revised_charges, list):
                 return None
+            info_day = (
+                datetime.fromisoformat(event.payload["information_received_at"])
+                .astimezone(ZoneInfo(INSTITUTION_ZONE))
+                .date()
+            )
+            construction = None
+            if event.payload.get("reason") == "construction_delay":
+                details = event.payload["reason_details"]
+                reservation = initial["construction_reservation"]
+                expected = datetime.fromisoformat(initial["construction_expected_settlement_on"]).date()
+                if (
+                    reservation != "We may issue revised disclosures at any time prior to 60 days before consummation."
+                    or reservation not in initial_row["content"]
+                    or expected.isoformat() not in initial_row["content"]
+                ):
+                    return None
+                construction_fact = rt.store.get("credit_request", request, "initial_construction_of_dwelling")
+                permit = (
+                    datetime.fromisoformat(details["permit_issued_on"]).date() if details["permit_issued_on"] else None
+                )
+                construction = ConstructionEvidence(
+                    sent.astimezone(ZoneInfo(INSTITUTION_ZONE)).date(),
+                    expected,
+                    bool(construction_fact and construction_fact.value is True),
+                    True,
+                    permit,
+                )
+            if event.payload.get("reason_details", {}).get("rate_dependent_credits") is True:
+                if credit_revision_seen:
+                    return None
+                credit_revision_seen = True
+                old = CreditDisclosure(
+                    initial_row["communication_id"],
+                    Decimal(initial["specific_lender_credits"]),
+                    Decimal(initial["general_lender_credits"]),
+                )
+                new = CreditDisclosure(
+                    row["communication_id"],
+                    Decimal(snapshot["specific_lender_credits"]),
+                    Decimal(snapshot["general_lender_credits"]),
+                )
+                for source, values in ((initial_row, (old.specific, old.general)), (row, (new.specific, new.general))):
+                    if any(
+                        f"{label}: {value}" not in source["content"]
+                        for label, value in zip(
+                            ("Specific lender credits", "General lender credits"), values, strict=True
+                        )
+                    ):
+                        return None
+                credit_baseline = credit_revision_baseline(
+                    old,
+                    new,
+                    cause_document=event.evidence_document_ids[0],
+                    reason="rate_lock",
+                    information_on=info_day,
+                    provided_on=delivered,
+                    received_on=received,
+                    disclosure_kind=kind,
+                    consummation=when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date(),
+                    first_cd=first_cd,
+                    calendars=rt.calendars,
+                )
+                if credit_baseline is None:
+                    return None
             revisions.append(
                 Revision(
                     event.payload["reason"],
@@ -219,6 +298,7 @@ def preview(rt, app, request, *, at=None):
                     {key: Decimal(value) for key, value in event.payload["affected_charges"].items()},
                     {item["fee_id"]: Decimal(item["amount"]) for item in revised_charges},
                     event.evidence_document_ids[0],
+                    construction=construction,
                 )
             )
         amounts = revised_baseline(
@@ -240,10 +320,14 @@ def preview(rt, app, request, *, at=None):
         ]
         result = calculate_tolerance(
             charges,
-            estimated_credits=Decimal(data["estimated_specific_credits"]) + Decimal(data["estimated_general_credits"]),
+            estimated_credits=credit_baseline,
             actual_credits=Decimal(data["actual_specific_credits"]) + Decimal(data["actual_general_credits"]),
             prior_refund=Decimal(data["prior_refund"]),
         )
+        # A previous refund alone does not prove the corrected disclosure was sent.
+        # Keep the legacy review occurrence instead of suppressing that duty.
+        if result is not None and result.total_excess > 0 and result.refund == 0:
+            return None
         # The cure API accepts cents; unresolved fractional-cent cures need review.
         if result is not None and result.refund != result.refund.quantize(Decimal("0.01")):
             return None

@@ -433,13 +433,15 @@ def n08_le_data(rt: Runtime, application_id: str, credit_request_id: str | None 
 
 
 @implements("N-08")
-def n08_cd_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
+def n08_cd_data(
+    rt: Runtime, application_id: str, credit_request_id: str | None = None, *, as_of: datetime | None = None
+) -> dict[str, Any]:
     """Build the data of the Closing Disclosure summary sheet: terms, fees with tolerance buckets and dates."""
     data = _summary(rt, application_id, credit_request_id)
     request_id = data.pop("request_id")
     from los.services.tolerance import preview
 
-    tolerance = preview(rt, application_id, request_id)
+    tolerance = preview(rt, application_id, request_id, at=as_of)
     data["tolerance_refund"] = str(tolerance.refund) if tolerance is not None else "review needed"
     data["tolerance_basis"] = (
         "locked at consummation"

@@ -469,7 +469,8 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
         "changed_eligibility": {"creditworthiness", "security_value"},
         "consumer_requested": {"consumer_terms_request", "consumer_settlement_request"},
         "expiration": {"intent_after_offer_period"},
-        "rate_lock": {"points_changed"},
+        "rate_lock": {"points_changed", "credits_changed"},
+        "construction_delay": {"construction_delay"},
     }
     if body["reason"] not in kinds:
         raise FactError("This revision reason is not supported for automatic evaluation.")
@@ -481,6 +482,57 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
         raise FactError("Describe the documented cause and its kind.")
     reason_details = body.get("reason_details") or {}
     extra_evidence = []
+    if not isinstance(reason_details, dict):
+        raise FactError("Revision details must be an object.")
+    if (reason_details.get("rate_dependent_credits") is True) != (
+        body["reason"] == "rate_lock" and body["circumstance_kind"] == "credits_changed"
+    ):
+        raise FactError("Identify rate-dependent credit revisions explicitly.")
+    if body["reason"] == "construction_delay":
+        if not isinstance(reason_details, dict) or set(reason_details) != {
+            "original_communication_id",
+            "permit_status",
+            "permit_issued_on",
+            "permit_evidence_document_id",
+        }:
+            raise FactError("Construction needs the original disclosed reservation and documented permit status.")
+        original = rt.conn.execute(
+            "SELECT * FROM communication WHERE communication_id = ? AND application_id = ? "
+            "AND template_id = 'N-08-LE' AND is_copy = 0",
+            (reason_details["original_communication_id"], app),
+        ).fetchone()
+        _documents(rt, [reason_details["permit_evidence_document_id"]])
+        try:
+            original_data = json.loads(original["data_snapshot"]) if original else {}
+            original_at = datetime.fromisoformat(original["sent_at"]) if original else None
+            expected = date.fromisoformat(original_data["construction_expected_settlement_on"])
+            reservation = original_data["construction_reservation"]
+            permit_on = (
+                date.fromisoformat(reason_details["permit_issued_on"]) if reason_details["permit_issued_on"] else None
+            )
+        except (KeyError, TypeError, ValueError):
+            raise FactError("The original construction disclosure is incomplete.") from None
+        fact = rt.store.get("credit_request", request, "initial_construction_of_dwelling")
+        if (
+            original is None
+            or original_at is None
+            or original_data.get("credit_request_id") != request
+            or fact is None
+            or fact.value is not True
+            or reservation != "We may issue revised disclosures at any time prior to 60 days before consummation."
+            or reservation not in original["content"]
+            or expected.isoformat() not in original["content"]
+            or hashlib.sha256(original["content"].encode()).hexdigest() != original["content_sha256"]
+            or not any(
+                original["communication_id"] in e.payload.get("communication_ids", []) and e.occurred_at == original_at
+                for e in events_of(rt, app, "EV-05")
+            )
+            or reason_details["permit_status"] not in {"not_issued", "issued"}
+            or (reason_details["permit_status"] == "not_issued" and permit_on is not None)
+            or (reason_details["permit_status"] == "issued" and permit_on is None)
+        ):
+            raise FactError("The original notice or construction/permit evidence does not qualify.")
+        extra_evidence.append(reason_details["permit_evidence_document_id"])
     if body["reason"] == "expiration":
         from los.calendars import BD_G, add_days
 
@@ -541,7 +593,7 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
             "lock_occurred_at",
             "lock_evidence_document_id",
             "rate_dependent_charge_ids",
-        }:
+        } | ({"rate_dependent_credits"} if reason_details.get("rate_dependent_credits") is True else set()):
             raise FactError(
                 "A rate-lock revision needs the original unlocked LE, documented lock, and rate-dependent charges."
             )
@@ -576,7 +628,7 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
         ids = reason_details["rate_dependent_charge_ids"]
         if (
             not isinstance(ids, list)
-            or not ids
+            or (not ids and reason_details.get("rate_dependent_credits") is not True)
             or len(ids) != len(set(ids))
             or set(ids) != set(body["affected_charges"])
         ):
@@ -626,8 +678,34 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
         raise FactError("The disclosure send event is not established.")
     effects = body["affected_charges"]
     disclosed = snapshot.get("tolerance_charges")
-    if not isinstance(effects, dict) or not effects or not isinstance(disclosed, list):
+    if (
+        not isinstance(effects, dict)
+        or (not effects and reason_details.get("rate_dependent_credits") is not True)
+        or not isinstance(disclosed, list)
+    ):
         raise FactError("Provide affected charge amounts and a structured disclosure snapshot.")
+    if reason_details.get("rate_dependent_credits") is True:
+        try:
+            old_specific = Decimal(json.loads(original["data_snapshot"])["specific_lender_credits"])
+            old_general = Decimal(json.loads(original["data_snapshot"])["general_lender_credits"])
+            new_specific = Decimal(snapshot["specific_lender_credits"])
+            new_general = Decimal(snapshot["general_lender_credits"])
+            if (
+                any(
+                    not value.is_finite() or value < 0
+                    for value in (old_specific, old_general, new_specific, new_general)
+                )
+                or new_specific + new_general >= old_specific + old_general
+            ):
+                raise ValueError("not a credit reduction")
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            raise FactError("Both actual disclosures need specific and general credit amounts.") from None
+        for source, values in ((original, (old_specific, old_general)), (row, (new_specific, new_general))):
+            if any(
+                f"{label}: {value}" not in source["content"]
+                for label, value in zip(("Specific lender credits", "General lender credits"), values, strict=True)
+            ):
+                raise FactError("The actual disclosure must show both credit amounts.")
     identifiers = {item.get("fee_id") for item in disclosed if isinstance(item, dict)}
     normalized = {}
     for fee, amount in effects.items():

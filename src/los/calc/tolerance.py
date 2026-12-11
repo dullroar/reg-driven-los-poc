@@ -4,8 +4,10 @@ The caller must establish the applicable baseline and the final, request-scoped
 charges. This module does not decide whether a revision is legally effective.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
+
+from los.spec import implements
 
 ZERO = Decimal("0")
 
@@ -25,6 +27,7 @@ class ToleranceResult:
     group_excess: Decimal
     credit_excess: Decimal
     refund: Decimal
+    zero_charge_excesses: dict[str, Decimal] = field(default_factory=dict)
 
     @property
     def total_excess(self) -> Decimal:
@@ -32,6 +35,7 @@ class ToleranceResult:
         return self.zero_excess + self.group_excess + self.credit_excess
 
 
+@implements("077")
 def calculate_tolerance(
     charges: list[Charge],
     *,
@@ -45,6 +49,7 @@ def calculate_tolerance(
         raise ValueError("Credit and refund amounts must be nonnegative finite Decimals")
     zero = group_baseline = group_final = ZERO
     seen = set()
+    zero_charge_excesses = {}
     for charge in charges:
         if not charge.id or charge.id in seen:
             raise ValueError("Charge identities must be unique")
@@ -54,7 +59,9 @@ def calculate_tolerance(
         if any(not isinstance(n, Decimal) or not n.is_finite() or n < 0 for n in (charge.baseline, charge.final)):
             raise ValueError("Charge amounts must be nonnegative finite Decimals")
         if charge.bucket == "zero":
-            zero += max(ZERO, charge.final - charge.baseline)
+            excess = max(ZERO, charge.final - charge.baseline)
+            zero_charge_excesses[charge.id] = excess
+            zero += excess
         elif charge.bucket == "ten_percent_aggregate":
             if charge.obtained is None:
                 return None
@@ -65,4 +72,4 @@ def calculate_tolerance(
                 group_final += charge.final
     group = max(ZERO, group_final - Decimal("1.10") * group_baseline)
     credit = max(ZERO, estimated_credits - actual_credits)
-    return ToleranceResult(zero, group, credit, max(ZERO, zero + group + credit - prior_refund))
+    return ToleranceResult(zero, group, credit, max(ZERO, zero + group + credit - prior_refund), zero_charge_excesses)

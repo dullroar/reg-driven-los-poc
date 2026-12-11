@@ -134,7 +134,7 @@ def send_closing_disclosure(
     sent_at: datetime | None = None,
 ) -> list[str]:
     """Send the Closing Disclosure summary (N-08-CD)."""
-    data = content.n08_cd_data(rt, application_id, credit_request_id)
+    data = content.n08_cd_data(rt, application_id, credit_request_id, as_of=sent_at)
     return _send(rt, application_id, "N-08-CD", data, by=by, method=method, sent_at=sent_at)
 
 

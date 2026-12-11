@@ -13,7 +13,9 @@ from tests.workflow.test_closing import APP, DAY, REQUEST, crt  # noqa: F401
 def test_tolerance_consummation_locks_request_result(crt, monkeypatch):
     monkeypatch.setattr(
         "los.services.tolerance.preview",
-        lambda rt, app, request, at=None: ToleranceResult(Decimal("150"), Decimal("0"), Decimal("0"), Decimal("150")),
+        lambda rt, app, request, at=None, require_final=False: ToleranceResult(
+            Decimal("150"), Decimal("0"), Decimal("0"), Decimal("150")
+        ),
     )
     accept_commitment(crt, APP, by="u-closer")
     consummate(crt, APP, by="u-closer", consummation_date=DAY)
@@ -24,7 +26,9 @@ def test_tolerance_consummation_locks_request_result(crt, monkeypatch):
 def test_tolerance_consummation_opens_request_occurrence(crt, monkeypatch):
     monkeypatch.setattr(
         "los.services.tolerance.preview",
-        lambda rt, app, request, at=None: ToleranceResult(Decimal("150"), Decimal("0"), Decimal("0"), Decimal("150")),
+        lambda rt, app, request, at=None, require_final=False: ToleranceResult(
+            Decimal("150"), Decimal("0"), Decimal("0"), Decimal("150")
+        ),
     )
     accept_commitment(crt, APP, by="u-closer")
     consummate(crt, APP, by="u-closer", consummation_date=DAY)
@@ -58,7 +62,30 @@ def test_tolerance_real_consummation_creates_150_cure_due_60_days(crt):
     _fact(crt, "fee", "FEE150", "amount", Decimal("100"))
     _fact(crt, "fee", "FEE150", "tolerance_bucket", "zero", source="system_derived")
     disclosures.send_loan_estimate(crt, APP, by="u-closer", method="us_mail", sent_at=at(2027, 2, 10))
+    crt.clock.set(at(2027, 2, 19))
+    _row(crt, "document", "PRELIMINARY")
+    record_tolerance_evidence(
+        crt,
+        APP,
+        {
+            "credit_request_id": REQUEST,
+            "evidence_document_id": "PRELIMINARY",
+            "charges": [{"fee_id": "FEE150", "amount": "200", "obtained": True}],
+            "estimated_specific_credits": "0",
+            "estimated_general_credits": "0",
+            "actual_specific_credits": "0",
+            "actual_general_credits": "0",
+            "prior_refund": "0",
+            "settlement_final": False,
+        },
+        by="u-closer",
+    )
+    from los.services.tolerance import preview
+
+    assert preview(crt, APP, REQUEST).refund == Decimal("100")
+    assert not events_of(crt, APP, "EV-16")
     disclosures.send_closing_disclosure(crt, APP, by="u-closer", method="us_mail", sent_at=at(2027, 2, 19))
+    crt.clock.set(crt.clock._checked(crt.clock.now().replace(month=3, day=1, hour=9)))
     disclosures.record_closing_disclosure_receipt(crt, APP, at(2027, 2, 23), by="u-closer")
     _row(crt, "document", "FINAL")
     record_tolerance_evidence(
@@ -94,8 +121,23 @@ def test_tolerance_after_closing_reads_locked_result(crt, monkeypatch):
     from los.services.tolerance import preview
 
     result = ToleranceResult(Decimal("150"), Decimal("0"), Decimal("0"), Decimal("150"))
-    monkeypatch.setattr("los.services.tolerance.preview", lambda rt, app, request, at=None: result)
+    monkeypatch.setattr("los.services.tolerance.preview", lambda rt, app, request, at=None, require_final=False: result)
     accept_commitment(crt, APP, by="u-closer")
     consummate(crt, APP, by="u-closer", consummation_date=DAY)
     monkeypatch.undo()
     assert preview(crt, APP, REQUEST).refund == Decimal("150")
+
+
+def test_tolerance_lock_keeps_per_charge_excess(crt, monkeypatch):
+    result = ToleranceResult(
+        Decimal("150"),
+        Decimal("0"),
+        Decimal("0"),
+        Decimal("150"),
+        zero_charge_excesses={"fee-a": Decimal("100"), "fee-b": Decimal("50")},
+    )
+    monkeypatch.setattr("los.services.tolerance.preview", lambda rt, app, request, at=None, require_final=False: result)
+    accept_commitment(crt, APP, by="u-closer")
+    consummate(crt, APP, by="u-closer", consummation_date=DAY)
+    (event,) = events_of(crt, APP, "EV-16")
+    assert event.payload["tolerance_results"][REQUEST]["zero_charge_excesses"] == {"fee-a": "100", "fee-b": "50"}
