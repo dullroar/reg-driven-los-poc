@@ -125,10 +125,38 @@ def tolerance_cure(
     by: str,
 ) -> Event:
     with transaction(rt.conn):
-        _request(rt, app, request)
         _documents(rt, [excess_document, refund_document])
         close = _event(rt, app, close_id, "EV-16")
-        row = _deadline(rt, app, "DL-07a", close)
+        results = close.payload.get("tolerance_results")
+        computed = results.get(request) if isinstance(results, dict) else None
+        if computed is None:
+            _request(rt, app, request)  # preserve the legacy single-request review path
+            row = _deadline(rt, app, "DL-07a", close)
+        else:
+            from los.workflow.closing import TOLERANCE_OCCURRENCE
+
+            if (
+                rt.conn.execute(
+                    "SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?", (request, app)
+                ).fetchone()
+                is None
+            ):
+                raise FactError("The request does not belong to this application.")
+            try:
+                expected = Decimal(computed["refund"])
+            except (KeyError, InvalidOperation, TypeError, ValueError):
+                raise FactError("The locked tolerance result is invalid.") from None
+            if expected <= 0 or refund_amount != expected:
+                raise FactError("The refund does not match the computed cure for this request.")
+            occurrences = [
+                event
+                for event in events_of(rt, app, TOLERANCE_OCCURRENCE)
+                if event.payload.get("consummation_event_id") == close.event_id
+                and event.payload.get("credit_request_id") == request
+            ]
+            if len(occurrences) != 1:
+                raise WorkflowError("There is no unique tolerance occurrence for this request.")
+            row = _deadline(rt, app, "DL-07a", occurrences[0])
         send, snapshot = _notice(rt, app, request, communication_id)
         sent = send.occurred_at
         if (
@@ -339,3 +367,165 @@ def record_corrected_disclosure(
             evidence=[document],
         )
         return identifier
+
+
+TOLERANCE_EVIDENCE = "tolerance_settlement_evidence_recorded"
+register_event_type(TOLERANCE_EVIDENCE, "Settlement evidence recorded for tolerance review")
+
+
+def record_tolerance_evidence(rt: Runtime, app: str, body: dict, *, by: str) -> Event:
+    """Store documented settlement evidence, without inferring a calculation or completeness."""
+    from los.types import encode
+
+    request = body["credit_request_id"]
+    if (
+        rt.conn.execute("SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?", (request, app)).fetchone()
+        is None
+    ):
+        raise FactError("The request does not belong to this application.")
+    _documents(rt, [body["evidence_document_id"]])
+    charges = body["charges"]
+    if not isinstance(charges, list):
+        raise FactError("Charges must be a list.")
+    seen = set()
+    normalized = []
+    for charge in charges:
+        if not isinstance(charge, dict) or set(charge) != {"fee_id", "amount", "obtained"}:
+            raise FactError("Each charge needs its fee ID, final amount, and obtained status.")
+        fee_id = charge["fee_id"]
+        if (
+            not isinstance(fee_id, str)
+            or fee_id in seen
+            or rt.conn.execute("SELECT 1 FROM fee WHERE id = ? AND credit_request_id = ?", (fee_id, request)).fetchone()
+            is None
+        ):
+            raise FactError("Each fee must uniquely belong to the request.")
+        if charge["obtained"] is not True and charge["obtained"] is not False:
+            raise FactError("State whether the service was obtained.")
+        amount = Decimal(encode(charge["amount"], "Decimal"))
+        if amount < 0 or (not charge["obtained"] and amount != 0):
+            raise FactError("Invalid final amount for this charge.")
+        seen.add(fee_id)
+        normalized.append({"fee_id": fee_id, "amount": str(amount), "obtained": charge["obtained"]})
+    amounts = {}
+    for field in (
+        "estimated_specific_credits",
+        "estimated_general_credits",
+        "actual_specific_credits",
+        "actual_general_credits",
+        "prior_refund",
+    ):
+        value = Decimal(encode(body[field], "Decimal"))
+        if value < 0:
+            raise FactError("Credit and refund amounts cannot be negative.")
+        amounts[field] = str(value)
+    evidence = [body["evidence_document_id"]]
+    if Decimal(amounts["prior_refund"]) > 0:
+        if body.get("prior_refund_reflected_in_final") is not False:
+            raise FactError("The prior refund needs evidence that it is not already reflected in final charges.")
+        refund_document = body.get("prior_refund_document_id")
+        if refund_document == body["evidence_document_id"]:
+            raise FactError("A prior refund needs independent evidence.")
+        _documents(rt, [refund_document])
+        evidence.append(refund_document)
+    return record_event(
+        rt,
+        app,
+        TOLERANCE_EVIDENCE,
+        by=by,
+        payload={
+            "credit_request_id": request,
+            "charges": normalized,
+            **amounts,
+            "settlement_final": body["settlement_final"],
+        },
+        evidence=evidence,
+    )
+
+
+TOLERANCE_REVISION = "tolerance_revision_evidence_recorded"
+register_event_type(TOLERANCE_REVISION, "Evidence of a charge-specific tolerance revision")
+
+
+def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> Event:
+    """Bind a documented change and its affected amounts to the actual disclosure."""
+    from los.types import encode
+
+    request = body["credit_request_id"]
+    if (
+        rt.conn.execute("SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?", (request, app)).fetchone()
+        is None
+    ):
+        raise FactError("The request does not belong to this application.")
+    _documents(rt, [body["evidence_document_id"]])
+    kinds = {
+        "changed_settlement": {"unexpected_event", "relied_information_changed", "new_information"},
+        "changed_eligibility": {"creditworthiness", "security_value"},
+        "consumer_requested": {"consumer_terms_request", "consumer_settlement_request"},
+    }
+    if body["reason"] not in kinds:
+        raise FactError("This revision reason is not supported for automatic evaluation.")
+    if (
+        body.get("circumstance_kind") not in kinds[body["reason"]]
+        or not isinstance(body.get("change_description"), str)
+        or not body["change_description"].strip()
+    ):
+        raise FactError("Describe the documented cause and its kind.")
+    info = body["information_received_at"]
+    if info.tzinfo is None or info > rt.clock.now():
+        raise FactError("The information time must be a known past instant.")
+    row = rt.conn.execute(
+        "SELECT * FROM communication WHERE communication_id = ? AND application_id = ? AND is_copy = 0",
+        (body["communication_id"], app),
+    ).fetchone()
+    if (
+        row is None
+        or row["template_id"] not in {"N-08-LE", "N-08-CD"}
+        or row["method"] not in {"in_person", "us_mail", "courier", "electronic"}
+    ):
+        raise FactError("The revision must identify an actual delivered disclosure.")
+    try:
+        snapshot = json.loads(row["data_snapshot"])
+        sent = datetime.fromisoformat(row["sent_at"])
+    except (TypeError, ValueError):
+        raise FactError("The disclosure evidence is invalid.") from None
+    if (
+        snapshot.get("credit_request_id") != request
+        or sent < info
+        or sent > rt.clock.now()
+        or hashlib.sha256(row["content"].encode()).hexdigest() != row["content_sha256"]
+    ):
+        raise FactError("The disclosure does not establish this request's revision.")
+    event_type = "EV-05" if row["template_id"] == "N-08-LE" else "notice_sent:N-08-CD"
+    if not any(
+        body["communication_id"] in event.payload.get("communication_ids", []) and event.occurred_at == sent
+        for event in events_of(rt, app, event_type)
+    ):
+        raise FactError("The disclosure send event is not established.")
+    effects = body["affected_charges"]
+    disclosed = snapshot.get("tolerance_charges")
+    if not isinstance(effects, dict) or not effects or not isinstance(disclosed, list):
+        raise FactError("Provide affected charge amounts and a structured disclosure snapshot.")
+    identifiers = {item.get("fee_id") for item in disclosed if isinstance(item, dict)}
+    normalized = {}
+    for fee, amount in effects.items():
+        value = Decimal(encode(amount, "Decimal"))
+        if fee not in identifiers or value <= 0:
+            raise FactError("Each affected charge needs a positive documented increase in this disclosure.")
+        normalized[fee] = str(value)
+    return record_event(
+        rt,
+        app,
+        TOLERANCE_REVISION,
+        by=by,
+        payload={
+            "credit_request_id": request,
+            "communication_id": body["communication_id"],
+            "reason": body["reason"],
+            "circumstance_kind": body["circumstance_kind"],
+            "change_description": body["change_description"].strip(),
+            "information_received_at": info.isoformat(),
+            "affected_charges": normalized,
+        },
+        evidence=[body["evidence_document_id"]],
+    )

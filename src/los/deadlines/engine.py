@@ -12,6 +12,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -468,6 +469,44 @@ def sync(rt: Runtime, application_id: str) -> None:
             if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
                 continue
             triggers = events_of(rt, application_id, rule.trigger)
+            if rule.spec_id == "DL-07a":
+                from los.workflow.closing import TOLERANCE_OCCURRENCE
+
+                # Complete computations have request-scoped children. Unknown or
+                # legacy computations retain the historical review occurrence.
+                triggers = [
+                    event
+                    for event in triggers
+                    if not (
+                        isinstance(event.payload.get("tolerance_results"), dict)
+                        and event.payload["tolerance_results"]
+                        and all(result is not None for result in event.payload["tolerance_results"].values())
+                    )
+                ]
+                closes = {event.event_id: event for event in events_of(rt, application_id, "EV-16")}
+                for child in events_of(rt, application_id, TOLERANCE_OCCURRENCE):
+                    close = closes.get(child.payload.get("consummation_event_id"))
+                    request = child.payload.get("credit_request_id")
+                    results = close.payload.get("tolerance_results") if close else None
+                    result = results.get(request) if isinstance(results, dict) else None
+                    if (
+                        close is not None
+                        and close.event_id < child.event_id
+                        and close.occurred_at == child.occurred_at
+                        and isinstance(request, str)
+                        and child.payload.get("subject_id") == request
+                        and rt.conn.execute(
+                            "SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?",
+                            (request, application_id),
+                        ).fetchone()
+                        and isinstance(result, dict)
+                        and result.get("refund") == child.payload.get("refund")
+                    ):
+                        try:
+                            if Decimal(str(result["refund"])) > 0:
+                                triggers.append(child)
+                        except (InvalidOperation, ValueError, TypeError):
+                            pass
             if rule.spec_id == "DL-19":
                 # Original sends also record a named receipt. Only copies add a distinct clock here.
                 triggers.extend(
@@ -845,6 +884,9 @@ def _sync_one(
 ) -> None:
     """Bring one row up to date. `first` is the oldest trigger event of a state rule (see `sync`)."""
     holds = applies(rt, application_id, rule)
+    if rule.spec_id == "DL-07a" and trigger.event_type == "tolerance_cure_occurrence":
+        outcome = effective_outcome(rt.conn, "AR-04", trigger.payload["credit_request_id"])
+        holds = outcome in (None, "indeterminate", "covered")
     if rule.spec_id in ALL_COPIES_RULES and "source_transition_event_id" in trigger.payload:
         rule_id = "AR-07" if rule.spec_id == "DL-14b" else "AR-05"
         detail = "appraisal_copies_required" if rule.spec_id == "DL-14b" else "appraisal_required"

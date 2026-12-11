@@ -1,0 +1,23 @@
+---
+id: t04-tolerance-review-boundaries
+spec_ids: ["077", "078"]
+kind: gap
+status: open
+---
+## What the specification says
+
+Tolerance comparisons use unrounded charge amounts, permitted revised baselines, and the final charge at consummation or settlement, whichever is later. A refund and corrected disclosure cure an excess within 60 calendar days after consummation.
+
+## The problem
+
+The prototype's current fee model stores cents and cannot represent the unrounded estimate disclosed for a charge. An amount printed on the summary is evidence of that amount, not proof that settlement is final. A structured settlement evidence record must cover the full charge set, credits and any independently documented previous refund. A recorded finality assertion cannot establish facts not yet available about a later settlement. Later settlement changes need a separately designed update to the locked consummation result and duty; do not treat a preliminary zero as proof that no later excess exists.
+
+## What this step did
+
+The prototype evaluates documented changed-settlement, changed-eligibility and consumer-requested revisions. Rate-lock, expiration and construction-delay revisions remain unsupported and need review. A revised Loan Estimate or Closing Disclosure requires charge-specific cause, authorized reason, actual delivery and receipt dates, relevant business calendars, and the threshold for the ten-percent group. An arbitrary latest disclosure or a staff assertion that a revision is valid is not sufficient. The 5 percent plus 6 percent cumulative case uses the information date at which the threshold is crossed. Histories without corresponding request-scoped causal evidence and authenticated disclosures are held for review.
+
+The 10 percent calculation can produce a fractional-cent excess. The rule text does not specify a payable-cent rounding policy. A fractional-cent remaining cure is held for review rather than rounded or passed to the cents-only refund API.
+
+## Proposed change
+
+Implement evidenced revised baselines and later settlement adjustments; decide and document any payable-cent policy before calculating a fractional-cent cure. Preserve the original locked consummation evidence and the provenance of each adjustment.

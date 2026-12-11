@@ -142,3 +142,81 @@ def record_corrected_disclosure(call: Call) -> dict:
         by=call.user["user_id"],
     )
     return {"ok": True, "communication_id": identifier}
+
+
+@operation(
+    "trid.record_tolerance_evidence",
+    "POST",
+    "/applications/{application_id}/trid/tolerance-evidence",
+    summary="Record settlement evidence for tolerance review",
+    roles=("loan_officer", "compliance"),
+    body={
+        "credit_request_id": "Id",
+        "evidence_document_id": "Id",
+        "charges": "List",
+        "estimated_specific_credits": "Decimal",
+        "estimated_general_credits": "Decimal",
+        "actual_specific_credits": "Decimal",
+        "actual_general_credits": "Decimal",
+        "prior_refund": "Decimal",
+        "prior_refund_document_id": "Id?",
+        "prior_refund_reflected_in_final": "Bool?",
+        "settlement_final": "Bool",
+    },
+)
+def record_tolerance_evidence(call: Call) -> dict:
+    """Record evidence for one request. It is not itself a tolerance determination."""
+    event = trid_completion.record_tolerance_evidence(
+        call.rt, call.path["application_id"], call.body, by=call.user["user_id"]
+    )
+    return {"ok": True, "event_id": event.event_id}
+
+
+@operation(
+    "trid.tolerance_preview",
+    "GET",
+    "/applications/{application_id}/trid/tolerance/{credit_request_id}",
+    summary="Review a request's estimated tolerance refund",
+    roles=("loan_officer", "compliance", "examiner"),
+)
+def tolerance_preview(call: Call) -> dict:
+    """Return a documented calculation or identify that the evidence needs review."""
+    from los.errors import FactError
+    from los.services.tolerance import preview
+
+    app = call.path["application_id"]
+    request = call.path["credit_request_id"]
+    if (
+        call.rt.conn.execute(
+            "SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?", (request, app)
+        ).fetchone()
+        is None
+    ):
+        raise FactError("The request does not belong to this application.")
+    result = preview(call.rt, app, request)
+    return {"credit_request_id": request, "status": "computed" if result else "review", "result": result}
+
+
+@operation(
+    "trid.record_tolerance_revision",
+    "POST",
+    "/applications/{application_id}/trid/tolerance-revision",
+    summary="Record the evidence for an affected charge revision",
+    roles=("loan_officer", "compliance"),
+    body={
+        "credit_request_id": "Id",
+        "communication_id": "Id",
+        "evidence_document_id": "Id",
+        "reason": "Text",
+        "information_received_at": "Timestamp",
+        "circumstance_kind": "Text",
+        "change_description": "Text",
+        "affected_charges": "Object",
+    },
+)
+def record_tolerance_revision(call: Call) -> dict:
+    """Bind causal evidence to a delivered request-specific disclosure."""
+    event = trid_completion.record_tolerance_revision(
+        call.rt, call.path["application_id"], call.body, by=call.user["user_id"]
+    )
+    return {"ok": True, "event_id": event.event_id}

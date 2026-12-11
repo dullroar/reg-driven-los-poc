@@ -437,6 +437,10 @@ def n08_cd_data(rt: Runtime, application_id: str, credit_request_id: str | None 
     """Build the data of the Closing Disclosure summary sheet: terms, fees with tolerance buckets and dates."""
     data = _summary(rt, application_id, credit_request_id)
     request_id = data.pop("request_id")
+    from los.services.tolerance import preview
+
+    tolerance = preview(rt, application_id, request_id)
+    data["tolerance_refund"] = str(tolerance.refund) if tolerance is not None else "review needed"
     consummated = _NOT_RECORDED
     for loan_id in _children(rt, "loan", "credit_request_id", request_id):
         found = _optional(rt, "loan", loan_id, "consummated_at")
