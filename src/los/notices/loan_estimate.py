@@ -641,7 +641,8 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
 
     Other terms and costs stop for review. This is not the official form layout.
     """
-    from decimal import Decimal
+    from datetime import date
+    from decimal import Decimal, InvalidOperation, localcontext
 
     from los.calc.apr import apr
     from los.calc.loan_estimate import (
@@ -649,6 +650,7 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         cost_subtotal,
         five_year_comparison,
         percent,
+        prepaid_interest_line,
         projected_total,
         purchase_cash_to_close,
     )
@@ -773,17 +775,93 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
     payments = terms["scheduled_payments"]
     if any(item["mortgage_insurance"] != 0 for item in payments):
         raise FactError("Projected Payments: mortgage insurance periods need review.")
-    if not is_arm and any(item["principal_and_interest"] != payments[0]["principal_and_interest"] for item in payments):
-        raise FactError("Projected Payments: payment changes need review.")
     terms_id = _pricing_terms(rt, request_id)
     calculation = _fact(rt, "pricing_terms", terms_id, "loan_calculation_result")
     source = _fact(rt, "pricing_terms", terms_id, "calculation_evidence")
-    if Decimal(str(source["prepaid_interest"])) != 0:
-        raise FactError("Prepaid Interest: the amount and days need review.")
+    if not is_arm:
+        ordinary = payments[0]["principal_and_interest"]
+        if any(item["principal_and_interest"] != ordinary for item in payments[:-1]):
+            raise FactError("Projected Payments: payment changes need review.")
+        if payments[-1]["principal_and_interest"] != ordinary:
+            # For the bounded equal-month path, omit a final adjustment only
+            # when the level payment and cent ledger prove its cause.
+            from decimal import ROUND_HALF_UP
+
+            with localcontext() as ctx:
+                ctx.prec = 50
+                cents = Decimal("0.01")
+                balance = terms["loan_amount"]
+                rate = terms["interest_rate"] / 1200
+                expected = balance * rate / (1 - (1 + rate) ** -len(payments)) if rate else balance / len(payments)
+                if ordinary != ordinary.quantize(cents) or abs(expected - ordinary) >= cents:
+                    raise FactError("Projected Payments: the different final payment needs review.")
+                for row in source["schedule"]:
+                    interest = (balance * rate).quantize(cents, ROUND_HALF_UP)
+                    if Decimal(str(row["interest"])) != interest:
+                        raise FactError("Projected Payments: final payment rounding does not reconcile.")
+                    balance -= Decimal(str(row["principal"]))
+    prepaid = Decimal(str(source["prepaid_interest"]))
+    prepaid_line = None
+    dated = _optional(rt, "pricing_terms", terms_id, "apr_schedule")
+    if prepaid:
+        info = source.get("prepaid_interest_details")
+        if (
+            is_arm
+            or prepaid < 0
+            or dated is None
+            or _optional(rt, "pricing_terms", terms_id, "accrual_basis") != "actual_365"
+            or not isinstance(info, dict)
+            or set(info) != {"source", "settlement_on", "scheduled_accrual_on"}
+            or not isinstance(info["source"], str)
+            or not info["source"].strip()
+        ):
+            raise FactError("Prepaid Interest: documented ACT/365 settlement and accrual dates are required.")
+        try:
+            settlement = date.fromisoformat(info["settlement_on"])
+            first = _optional(rt, "credit_request", request_id, "first_payment_date")
+            expected_settlement = _optional(rt, "credit_request", request_id, "expected_closing_date")
+            if (
+                settlement != expected_settlement
+                or dated["finance_start"] != info["settlement_on"]
+                or len(dated["advances"]) != 1
+                or dated["advances"][0]["date"] != info["settlement_on"]
+                or not isinstance(first, date)
+                or date.fromisoformat(dated["payments"][0]["date"]) != first
+            ):
+                raise ValueError("The documented dates do not match the expected closing and dated APR.")
+            prepaid_line = prepaid_interest_line(
+                principal=terms["loan_amount"],
+                rate=terms["interest_rate"],
+                settlement=settlement,
+                scheduled_accrual=date.fromisoformat(info["scheduled_accrual_on"]),
+                first_payment=first,
+                prepaid=prepaid,
+            )
+        except (KeyError, IndexError, TypeError, ValueError, InvalidOperation) as exc:
+            raise FactError(f"Prepaid Interest: {exc}") from exc
+        other_costs += prepaid_line["amount"]
+        other_costs_display += prepaid_line["display_amount"]
+        closing_costs += prepaid_line["amount"]
+        closing_costs_display += prepaid_line["display_amount"]
     disclosed_apr = _fact(rt, "pricing_terms", terms_id, "apr")
-    actual_apr = apr(
-        Decimal(str(calculation["amount_financed"])), [item["principal_and_interest"] for item in payments]
-    )
+    if dated is None:
+        actual_apr = apr(
+            Decimal(str(calculation["amount_financed"])), [item["principal_and_interest"] for item in payments]
+        )
+    else:
+        from los.services.pricing import _dated_schedule_apr, _fee_total, _reconcile_dated_calculation
+
+        try:
+            _reconcile_dated_calculation(dated, source)
+            actual_apr = _dated_schedule_apr(
+                dated,
+                terms["loan_amount"],
+                _fee_total(rt, request_id, "finance_charge", prepaid_only=True) + prepaid,
+                rt.store.current("pricing_terms", terms_id),
+                rt.store.current("credit_request", request_id),
+            )
+        except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+            raise FactError(f"APR: the dated schedule needs review: {exc}") from exc
     if disclosed_apr != actual_apr:
         raise FactError("APR: the calculation evidence does not match the current APR.")
     determination = current(rt.conn, "AR-07", request_id)
@@ -913,6 +991,7 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             if terms["loan_amount"] == terms["loan_amount"].to_integral_value()
             else format(terms["loan_amount"], "f"),
             "interest_rate": percent(terms["interest_rate"]),
+            "interest_rate_exact": terms["interest_rate"],
             "principal_and_interest": terms["principal_and_interest"],
             **contract,
         },
@@ -940,6 +1019,7 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
         "loan_costs_display": loan_costs_display,
         "other_costs_display": other_costs_display,
         **({"initial_escrow": escrow} if escrow is not None else {}),
+        **({"prepaid_interest": prepaid_line} if prepaid_line is not None else {}),
         **({"points": point_line} if point_line is not None else {}),
         "closing_costs_display": closing_costs_display,
         "cash_to_close": cash,
@@ -951,7 +1031,9 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             "principal_paid": five["principal_disclosed"],
             "five_year_exact": five,
             "apr": percent(disclosed_apr),
+            "apr_calculation_value": disclosed_apr,
             "total_interest_percentage": percent(Decimal(str(calculation["total_interest_percentage"]))),
+            "total_interest_percentage_exact": Decimal(str(calculation["total_interest_percentage"])),
         },
         "contact": supp["contact"],
         "appraisal_statements": [
@@ -980,6 +1062,7 @@ def loan_estimate_document(rt, application_id: str, request_id: str, *, as_of=No
             for line in data["costs"][section]["lines"]
         ],
         "evidence_event_ids": supp["evidence_event_ids"],
+        "calculation_input_fact_ids": terms["calculation_input_fact_ids"],
         "not_applicable": {
             "adjustable_payment_table": "No non-rate payment change or seasonal payment.",
             **(

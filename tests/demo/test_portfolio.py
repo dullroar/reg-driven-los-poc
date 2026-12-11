@@ -151,6 +151,31 @@ def test_the_booked_home_loan_has_its_disclosures_and_its_register_row(portfolio
         assert part in text
 
 
+@pytest.mark.spec("N-08")
+def test_loan_estimate_portfolio_stores_dated_prepaid_interest_and_escrow(portfolio):
+    db, _, saved = portfolio
+    cases = [
+        ("07-closing", "2027-02-22", 27, "962.01", None),
+        ("08-booked-home", "2027-02-22", 30, "974.59", None),
+        ("13-flood-no-insurance", "2027-02-22", 17, "522.58", "572.00"),
+        ("16-hpml", "2027-02-23", 3, "125.47", "560.00"),
+    ]
+    for name, issued, days, prepaid, escrow in cases:
+        values = saved[name]
+        communication = call(db, "notices.communication", path={"communication_id": values["estimate"]})
+        snapshot = communication["data_snapshot"]
+        assert snapshot["credit_request_id"] == values["request"]
+        assert snapshot["date_issued"] == issued
+        assert snapshot["prepaid_interest"]["days"] == days
+        assert snapshot["prepaid_interest"]["amount"] == prepaid
+        assert snapshot["calculation_input_fact_ids"]
+        if escrow is None:
+            assert "initial_escrow" not in snapshot
+        else:
+            assert snapshot["initial_escrow"]["exact_total"] == escrow
+        assert "Aggregate Adjustment" not in communication["content"]
+
+
 def test_the_booked_home_demonstrates_a_fictional_originator_profile_and_figure_position(portfolio):
     db, _, saved = portfolio
     profiles = call(db, "originators.profiles", path={"user_id": "u-officer"})["items"]

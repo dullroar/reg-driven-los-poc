@@ -1,6 +1,7 @@
 """Display calculations for Loan Estimate amounts under section 1026.37(o)(4)."""
 
-from decimal import ROUND_HALF_UP, Decimal
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from los.spec import implements
 
@@ -31,6 +32,46 @@ def percent(value: Decimal) -> str:
     if not value.is_finite():
         raise ValueError("A finite percentage is required")
     return format(value.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP), "f").rstrip("0").rstrip(".")
+
+
+@implements("N-08")
+def prepaid_interest_line(
+    *,
+    principal: Decimal,
+    rate: Decimal,
+    settlement: date,
+    scheduled_accrual: date,
+    first_payment: date,
+    prepaid: Decimal,
+) -> dict:
+    """Check a positive ACT/365 stub before a first-of-month regular schedule."""
+    if not all(value.is_finite() for value in (principal, rate, prepaid)) or min(principal, rate, prepaid) <= 0:
+        raise ValueError("A positive exact principal, rate and prepaid amount are required.")
+    if (
+        scheduled_accrual.day != 1
+        or first_payment.day != 1
+        or (first_payment.year * 12 + first_payment.month) - (scheduled_accrual.year * 12 + scheduled_accrual.month)
+        != 1
+    ):
+        raise ValueError("Scheduled interest must begin one regular month before the first payment.")
+    days = (scheduled_accrual - settlement).days
+    if days <= 0:
+        raise ValueError("Settlement must precede scheduled interest accrual.")
+    cents = Decimal("0.01")
+    with localcontext() as ctx:
+        ctx.prec = 50
+        daily = principal * rate / 36500
+        if (daily * days).quantize(cents, ROUND_HALF_UP) != prepaid:
+            raise ValueError("The prepaid amount does not match the documented days and ACT/365 terms.")
+        return {
+            "days": days,
+            "daily_display": daily.quantize(cents, ROUND_HALF_UP),
+            "amount": prepaid,
+            "display_amount": _whole(prepaid),
+            "rate": percent(rate),
+            "settlement_on": settlement,
+            "scheduled_accrual_on": scheduled_accrual,
+        }
 
 
 @implements("N-08")
