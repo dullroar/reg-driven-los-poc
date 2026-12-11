@@ -195,7 +195,8 @@ The entry here is for practice.
 
 5. In **Document an exclusion**, select **Rural home loan, 139,000.00 USD** in **Credit request**. The **Record evidence of a stored row** section has a separate selector for documenting the actual row.
 6. Enter the reason in **Reason**.
-7. Click **Document the exclusion**.
+7. Select **Confirm the exclusion**.
+8. Click **Document the exclusion**.
 
 Result: the screen shows "The exclusion is documented." The row is not on the register.
 
@@ -203,7 +204,8 @@ Result: the screen shows "The exclusion is documented." The row is not on the re
 
 Next, try to lock the quarter.
 
-8. Click **Lock the register**.
+9. Select **Confirm the lock**.
+10. Click **Lock the register**.
 
 Result: the screen shows "A gate stops this act." It names the application to correct.
 
@@ -211,16 +213,17 @@ Result: the screen shows "A gate stops this act." It names the application to co
 
 Now read the quarters and the register data file.
 
-9. Click **Choose another quarter, or download the register data file**.
-10. Click **Download the register data file** if you need a copy. A register with gaps cannot be filed.
+11. Click **Choose another quarter, or download the register data file**.
+12. Click **Download the register data file** if you need a copy. A register with gaps cannot be filed.
 
 ![The quarters and the register data file](images/compliance-specialist/17-hmda-download.png)
 
 Now lock a quarter that has no open problem.
 
-11. Enter `2026Q4` in **Another quarter, for example 2026Q4**.
-12. Click **Show the register**.
-13. Click **Lock the register**.
+13. Enter `2026Q4` in **Another quarter, for example 2026Q4**.
+14. Click **Show the register**.
+15. Select **Confirm the lock**.
+16. Click **Lock the register**.
 
 Result: the screen shows "The register is locked." You cannot change a locked quarter.
 
