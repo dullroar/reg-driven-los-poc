@@ -296,6 +296,10 @@ def _panels() -> dict[str, Any]:
 # ------------------------------------------------------------------------------------------------ list, new, overview
 
 
+def _application_number_key(item: dict) -> str:
+    return item.get("application_number") or ""
+
+
 @router.get("/applications")
 async def list_page(request: Request, _user: UserDep, status: str = "", mine: str = "", q: str = ""):
     query = {"status": status, "assigned_to": "me" if mine else "", "q": q.strip()}
@@ -306,7 +310,7 @@ async def list_page(request: Request, _user: UserDep, status: str = "", mine: st
     return render(
         request,
         "applications/list.html",
-        items=outcome.data["items"],
+        items=sorted(outcome.data["items"], key=_application_number_key),
         statuses=statuses.data["items"] if statuses.ok else [],
         status=status,
         mine=bool(mine),

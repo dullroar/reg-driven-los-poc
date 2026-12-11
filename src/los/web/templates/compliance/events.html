@@ -3,15 +3,22 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
 {% block content %}
 {% from "compliance/_macros.html" import requirement with context %}
+{% macro event_row(e) %}
+  <tr><td>{{ e.occurred_at | datetime }}</td><td>{{ e.recorded_at | datetime }}</td>
+    <td>{{ e.text }}{% if e.text and e.spec_id %}: {% endif %}{% if e.spec_id %}{{ requirement(e.spec_id) }}{% endif %}</td>
+    <td>{{ "The system" if e.by_system else e.recorded_by | user_name }}</td></tr>
+{% endmacro %}
 <h1>Events of {{ ("application:" ~ application_id) | name }}</h1>
 <p><a href="/applications/{{ application_id }}">Back to the application</a></p>
 <table>
   <thead><tr><th>Happened at</th><th>Recorded at</th><th>Event</th><th>User</th></tr></thead>
   <tbody>
-  {% for e in items %}
-  <tr><td>{{ e.occurred_at | datetime }}</td><td>{{ e.recorded_at | datetime }}</td>
-    <td>{{ e.text }}{% if e.text and e.spec_id %}: {% endif %}{% if e.spec_id %}{{ requirement(e.spec_id) }}{% endif %}</td>
-    <td>{{ "The system" if e.by_system else e.recorded_by | user_name }}</td></tr>
+  {% for group in items %}
+  {% if group | length > 1 %}
+  <tr><td colspan="4"><details><summary>Determinations changed ({{ group | length }})</summary>
+    <table><tbody>{% for e in group %}{{ event_row(e) }}{% endfor %}</tbody></table>
+  </details></td></tr>
+  {% else %}{{ event_row(group[0]) }}{% endif %}
   {% else %}<tr><td colspan="4">No event yet.</td></tr>{% endfor %}
   </tbody>
 </table>

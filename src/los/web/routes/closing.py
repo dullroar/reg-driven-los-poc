@@ -55,6 +55,15 @@ CLASS_FIELDS = [
     ("cecl_segment", "CECL segment"),
     ("risk_weight", "Risk weight"),
 ]
+CLASS_CHOICES = {
+    "call_report_category": [("RC-C 1.c.(2)(a)", "RC-C 1.c.(2)(a)"), ("RC-C 3", "RC-C 3"), ("RC-C 4", "RC-C 4")],
+    "cecl_segment": [
+        ("residential_real_estate", "Residential real estate"),
+        ("agricultural_production", "Agricultural production"),
+        ("farm_real_estate", "Farm real estate"),
+        ("farm_operating", "Farm operating"),
+    ],
+}
 CLOSING_STATES = ("approved", "closing_prep", "consummated", "funded", "booked")
 # The statuses in which an act of these screens can be done.
 TERMS_STATES = ("approved", "closing_prep")
@@ -488,6 +497,7 @@ def _booking_page(
         term_fields=TERM_FIELDS,
         term_labels=TERM_LABELS,
         class_fields=CLASS_FIELDS,
+        class_choices=CLASS_CHOICES,
         choices=_term_choices(request),
     )
 

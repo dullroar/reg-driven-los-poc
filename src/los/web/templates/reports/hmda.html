@@ -50,12 +50,13 @@
   </select>
   <label for="reason">Reason</label>
   <textarea id="reason" name="reason" rows="3"></textarea>
+  <label><input type="checkbox" required> Confirm the exclusion</label>
   <button type="submit">Document the exclusion</button>
 </form>
 {% else %}
 <p>The quarter has no credit request to exclude.</p>
 {% endif %}
 <h2>Lock the register</h2>
-<form method="post" action="/reports/hmda/{{ quarter }}/lock"><button type="submit">Lock the register</button></form>
+<form method="post" action="/reports/hmda/{{ quarter }}/lock"><label><input type="checkbox" required> Confirm the lock</label> <button type="submit">Lock the register</button></form>
 {% endif %}
 {% endblock %}

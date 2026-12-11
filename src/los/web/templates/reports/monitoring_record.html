@@ -20,7 +20,7 @@
   {% for f in monitoring_fields %}
   <label for="v_{{ f.attribute }}">{{ f.label }}</label>
   <select id="v_{{ f.attribute }}" name="v_{{ f.attribute }}">
-    <option value="">Not recorded</option>
+    <option value="">Choose</option>
     {% for c in f.codes %}<option value="{{ c.code }}"{% if posted['v_' ~ f.attribute] == c.code %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
   </select>
   {% endfor %}

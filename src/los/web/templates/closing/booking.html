@@ -49,7 +49,9 @@
       <input type="text" id="{{ loan.loan_id }}_gl" name="gl_loan">
       {% for name, label in class_fields %}
       <label for="{{ loan.loan_id }}_{{ name }}">{{ label }}</label>
-      <input type="text" id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}">
+      {% if name in class_choices %}
+      <select id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}"><option value="">Choose</option>{% for value, text in class_choices[name] %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select>
+      {% else %}<input type="text" id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}">{% endif %}
       {% endfor %}
     </fieldset>
     <button type="submit">Book the loan</button>

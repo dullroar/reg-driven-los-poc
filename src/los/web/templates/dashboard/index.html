@@ -5,11 +5,9 @@
 {% from "authority.html" import official_citation %}
 <h1>Compliance dashboard</h1>
 <p>A green mark covers the checks this demonstration has performed.</p>
+<p>Applications in this list: {{ items | length }}</p>
 <ul class="legend" aria-label="Compliance marks">
-  {% for mark in legend %}
-  {%- set count = namespace(n=0) %}{% for item in items %}{% if mark in item.marks.values() %}{% set count.n = count.n + 1 %}{% endif %}{% endfor %}
-  <li data-mark="{{ mark }}">{{ compliance_mark(mark) }} Applications in this list: {{ count.n }}</li>
-  {% endfor %}
+  {% for mark in legend %}<li data-mark="{{ mark }}">{{ compliance_mark(mark) }}</li>{% endfor %}
 </ul>
 <nav class="switch" aria-label="Applications to show">
   <a href="{{ page }}?show=problems{% if selected_regime %}&amp;regime={{ selected_regime | urlencode }}{% endif %}"{% if not every %} aria-current="page"{% endif %}>Applications with a problem</a>
