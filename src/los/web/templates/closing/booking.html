@@ -46,12 +46,14 @@
     <fieldset>
       <legend>Classification</legend>
       <label for="{{ loan.loan_id }}_gl">General ledger account of the loan</label>
-      <input type="text" id="{{ loan.loan_id }}_gl" name="gl_loan">
+      <input type="text" id="{{ loan.loan_id }}_gl" name="gl_loan" value="{{ class_posted.get('gl_loan', '') }}">
       {% for name, label in class_fields %}
       <label for="{{ loan.loan_id }}_{{ name }}">{{ label }}</label>
       {% if name in class_choices %}
-      <select id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}"><option value="">Choose</option>{% for value, text in class_choices[name] %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select>
-      {% else %}<input type="text" id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}">{% endif %}
+      <select id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}"><option value="">Choose</option>
+      {% for value, text in class_choices[name] %}<option value="{{ value }}"{% if value == class_posted.get(name) %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      {% if class_posted.get(name) and class_posted[name] not in class_choices[name] | map(attribute=0) | list %}<option value="{{ class_posted[name] }}" selected>{{ class_posted[name] | replace("_", " ") }}</option>{% endif %}</select>
+      {% else %}<input type="text" id="{{ loan.loan_id }}_{{ name }}" name="{{ name }}" value="{{ class_posted.get(name, '') }}">{% endif %}
       {% endfor %}
     </fieldset>
     <button type="submit">Book the loan</button>

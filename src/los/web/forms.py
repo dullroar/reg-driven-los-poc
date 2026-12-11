@@ -63,6 +63,18 @@ class Field:
     group: str = "later"  # first, later or system
 
 
+def coverage_choices(entity: str, fields: list[Field]) -> None:
+    """Use the policy types defined by the catalog, retaining other stored values."""
+    if entity != "insurance_policy":
+        return
+    for item in fields:
+        if item.attribute == "coverage_type":
+            item.kind = "select"
+            item.options = [("flood", "Flood"), ("hazard", "Hazard")]
+            if item.value and item.value not in {code for code, _ in item.options}:
+                item.options.append((item.value, item.value.replace("_", " ")))
+
+
 def split_fields(fields: list[Field]) -> tuple[list[Field], list[Field]]:
     """The fields that a form shows at once, and the fields of the part "More fields". A `system` field is in
     neither. A form with no `first` field shows each field at once: the catalog does not group that entity."""

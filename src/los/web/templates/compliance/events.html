@@ -4,7 +4,7 @@
 {% block content %}
 {% from "compliance/_macros.html" import requirement with context %}
 {% macro event_row(e) %}
-  <tr><td>{{ e.occurred_at | datetime }}</td><td>{{ e.recorded_at | datetime }}</td>
+  <tr><td>{{ e.occurred_at | datetime_cell }}</td><td>{{ e.recorded_at | datetime_cell }}</td>
     <td>{{ e.text }}{% if e.text and e.spec_id %}: {% endif %}{% if e.spec_id %}{{ requirement(e.spec_id) }}{% endif %}</td>
     <td>{{ "The system" if e.by_system else e.recorded_by | user_name }}</td></tr>
 {% endmacro %}

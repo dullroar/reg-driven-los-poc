@@ -12,7 +12,7 @@
   <tbody>
   {% for t in items %}
   <tr><td>{{ t.title }}</td><td>{% if t.spec_id %}{{ requirement(t.spec_id) }}{% else %}Not recorded{% endif %}</td>
-    <td>{{ t.due_at | datetime }}</td><td>{{ t.status | words }}</td>
+    <td>{{ t.due_at | datetime_cell }}</td><td>{{ t.status | words }}</td>
     <td>{% if t.status == "open" and t.kind == "review_purpose_analysis" %}
       {% if t.purpose_request and can("purpose_analysis.record") %}<a href="/applications/{{ application_id }}/credit-requests/{{ t.purpose_request }}/purpose-analysis">Review the purpose analysis</a>{% else %}A Loan Officer or Credit Analyst must review the purpose analysis.{% endif %}
       {% if t.purpose_request and can("tasks.request_purpose_review") %}<form method="post" action="/applications/{{ application_id }}/tasks/{{ t.task_id }}/request-purpose-review" class="inline"><button type="submit">Ask a Loan Officer to review</button></form>{% endif %}

@@ -11,7 +11,7 @@
   <tbody>
   {% for f in item.facts %}
   <tr><td>{{ f.record }}</td><td><a href="{{ f.history }}">{{ f.label }}</a></td><td>{{ f.value }}</td><td>{{ f.source }}</td>
-    <td>{{ f.collected_by }}</td><td>{{ f.collected_at | datetime }}</td><td>{{ f.verification }}</td><td>{{ f.document }}</td></tr>
+    <td>{{ f.collected_by }}</td><td>{{ f.collected_at | datetime_cell }}</td><td>{{ f.verification }}</td><td>{{ f.document }}</td></tr>
   {% else %}<tr><td colspan="8">No fact.</td></tr>{% endfor %}
   </tbody>
 </table>
@@ -21,7 +21,7 @@
   <thead><tr><th>Parameter</th><th>Version</th><th>Value</th><th>In force from</th><th>Approved by</th></tr></thead>
   <tbody>
   {% for p in item.parameters %}
-  <tr><td>{{ p.label }}</td><td>{{ p.version }}</td><td>{{ p.value }}</td><td>{{ p.effective_from | date }}</td><td>{{ p.approved_by }}</td></tr>
+  <tr><td>{{ p.label }}</td><td>{{ p.version }}</td><td>{{ p.value }}</td><td>{{ p.effective_from | date_cell }}</td><td>{{ p.approved_by }}</td></tr>
   {% else %}<tr><td colspan="5">No parameter.</td></tr>{% endfor %}
   </tbody>
 </table>

@@ -340,6 +340,18 @@ def date_time(_context, value: Any) -> str:
 
 
 @pass_context
+def date_cell(context, value: Any) -> str:
+    """Render an empty date cell without changing the date filter contract."""
+    return "No date set" if value is None or value == "" else date(context, value)
+
+
+@pass_context
+def datetime_cell(context, value: Any) -> str:
+    """Render an empty time cell without guessing the time zone."""
+    return "No date set" if value is None or value == "" else date_time(context, value)
+
+
+@pass_context
 def yes_no(_context, value: Any) -> str:
     text = str(value).lower()
     if text in ("true", "y", "yes"):
@@ -398,6 +410,8 @@ TEMPLATES.env.filters.update(
     rate=rate,
     date=date,
     datetime=date_time,
+    date_cell=date_cell,
+    datetime_cell=datetime_cell,
     yes_no=yes_no,
     or_not_recorded=or_not_recorded,
     class_label=class_label,

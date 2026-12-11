@@ -448,6 +448,7 @@ def _booking_page(
     *,
     failed=None,
     posted: dict[str, dict[str, str]] | None = None,
+    class_posted: dict[str, str] | None = None,
 ):
     closing = _closing_data(request, application_id)
     context = _context(request, application_id, closing)
@@ -498,6 +499,7 @@ def _booking_page(
         term_labels=TERM_LABELS,
         class_fields=CLASS_FIELDS,
         class_choices=CLASS_CHOICES,
+        class_posted=class_posted or {},
         choices=_term_choices(request),
     )
 
@@ -520,7 +522,7 @@ async def book(request: Request, application_id: str, loan_id: str, _user: UserD
         return redirect(f"/applications/{application_id}/booking", flash="The loan was booked.")
     if outcome.status == 404:
         raise _fail(outcome)
-    return _booking_page(request, application_id, failed=outcome, posted={loan_id: terms})
+    return _booking_page(request, application_id, failed=outcome, posted={loan_id: terms}, class_posted=posted)
 
 
 # ------------------------------------------------------------------------------------------------ the snapshot

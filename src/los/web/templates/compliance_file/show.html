@@ -19,7 +19,7 @@
   <tr>
     <td>{{ n.title }} (<a href="/trace/{{ n.notice_id }}">{{ n.notice_id }}</a>)</td>
     <td>{{ n.recipient | or_not_recorded }}{% if n.is_copy %} (copy){% endif %}</td>
-    <td>{{ n.sent_at | datetime }}</td>
+    <td>{{ n.sent_at | datetime_cell }}</td>
     <td>{{ methods.get(n.method, n.method) }}</td>
     <td><a href="/communications/{{ n.communication_id }}">Open the copy</a></td>
   </tr>
@@ -62,7 +62,7 @@
   </table>
   <table>
     <tr><th>Main event</th><th>Time</th></tr>
-    {% for e in head.main_events %}<tr><td>{{ e.label }}</td><td>{{ e.occurred_at | datetime }}</td></tr>{% endfor %}
+    {% for e in head.main_events %}<tr><td>{{ e.label }}</td><td>{{ e.occurred_at | datetime_cell }}</td></tr>{% endfor %}
   </table>
 </section>
 
@@ -92,7 +92,7 @@
       <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
       <td>{{ d.rationale | or_not_recorded }}</td>
       <td>{{ official_citation(d.citations | join("; ")) if d.citations else "Not recorded" }}</td>
-      <td>{{ d.evaluated_at | datetime }}</td>
+      <td>{{ d.evaluated_at | datetime_cell }}</td>
       <td><a href="/lineage/{{ d.determination_id }}">Lineage</a></td>
     </tr>
     {% endfor %}
@@ -111,7 +111,7 @@
       <td>{{ o.reason }}</td>
       <td>{{ o.requested_by.display_name if o.requested_by else "Not recorded" }}</td>
       <td>{% if o.refused_by %}Refused by {{ o.refused_by.display_name }}. {{ o.refusal_reason }}{% elif o.approved_by %}{{ o.approved_by.display_name }}{% else %}Waits for approval{% endif %}</td>
-      <td>{{ (o.refused_at or o.approved_at) | datetime }}</td>
+      <td>{{ (o.refused_at or o.approved_at) | datetime_cell }}</td>
     </tr>
     {% endfor %}
   </table>
@@ -127,7 +127,7 @@
         {% if d.mla_scope %}<br>For {{ d.mla_scope.recipient }} · {{ ("credit_request:" ~ d.mla_scope.credit_request_id) | name }}{% endif %}
       </td>
       <td>{{ official_citation(d.citation) }}</td>
-      <td>{{ d.due_at | date }}</td>
+      <td>{{ d.due_at | date_cell }}</td>
       <td>{{ statuses.get(d.status, d.status) }}</td>
       <td>{% if d.met_by %}{{ d.met_by.label }}, {{ d.met_by.occurred_at | datetime }}{% else %}No event{% endif %}</td>
     </tr>
@@ -190,7 +190,7 @@
     <tr><th>Duties</th><th>Why</th><th>Approved by</th><th>Date</th></tr>
     {% for c in found.decision.compensating_controls %}
     <tr><td>{{ pairs.get(c.duty_pair, c.duty_pair) }}</td><td>{{ c.reason }}</td>
-      <td>{{ c.approved_by.display_name if c.approved_by else "Not recorded" }}</td><td>{{ c.approved_at | datetime }}</td></tr>
+      <td>{{ c.approved_by.display_name if c.approved_by else "Not recorded" }}</td><td>{{ c.approved_at | datetime_cell }}</td></tr>
     {% endfor %}
   </table>
   {% else %}<p>No compensating control is on record.</p>{% endif %}

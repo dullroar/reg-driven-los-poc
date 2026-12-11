@@ -26,7 +26,7 @@ from los.web.deps import (
     require_operation,
     stop_error_context,
 )
-from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields, opens, split_fields
+from los.web.forms import SOURCE_CHOICES, Field, coverage_choices, fields_for, message_fields, opens, split_fields
 from los.web.missing import facts_in_words
 
 router = APIRouter()
@@ -210,6 +210,7 @@ def _group(
         text = (posted or {}).get(prefix + item.attribute, "")
         if text:
             item.value = text
+    coverage_choices(entity, fields)
     return {"entity": entity, "prefix": prefix, "title": title, "fields": fields}
 
 
@@ -839,13 +840,40 @@ async def child_add(request: Request, application_id: str, parent: str, parent_i
 
 # ------------------------------------------------------------------------------------------------ pricing
 
+# Requirement N-04 needs the adjustment facts for every rate that is not fixed.
+RATE_ADJUSTMENT_FIELDS = frozenset(
+    {
+        "index_name",
+        "margin",
+        "externally_published_index",
+        "first_adjust_date",
+        "adjust_frequency",
+        "periodic_cap",
+        "lifetime_cap",
+        "floor",
+        "adjustment_factors",
+    }
+)
+RATE_TYPES = {"fixed", "adjustable", "variable_administered", "step"}
 
-def _pricing_page(request: Request, application_id: str, request_id: str, posted=None, outcome=None):
+
+def _pricing_page(request: Request, application_id: str, request_id: str, posted=None, outcome=None, rate_type=""):
     groups = [_group(request, "pricing_terms", "v_", "Pricing terms", posted=posted)]
+    fields = groups[0]["fields"]
+    choices = next(item.options for item in fields if item.attribute == "rate_type")
     overview = _overview(request, application_id)
     credit = next((item for item in overview["credit_requests"] if item["credit_request_id"] == request_id), None)
     if credit is None:
         raise HTTPException(status_code=404, detail="There is no such credit request on this application.")
+    selected = (posted or {}).get("v_rate_type") or rate_type or (credit.get("pricing") or {}).get("rate_type", "")
+    if selected not in RATE_TYPES:
+        selected = ""
+    groups[0]["fields"] = [
+        item
+        for item in fields
+        if item.attribute != "rate_type"
+        and (selected and (selected != "fixed" or item.attribute not in RATE_ADJUSTMENT_FIELDS))
+    ]
     rate = operate(
         request, "mla_draft.mapr_assessment", path={"application_id": application_id, "credit_request_id": request_id}
     )
@@ -879,23 +907,27 @@ def _pricing_page(request: Request, application_id: str, request_id: str, posted
         submit="Store the pricing",
         with_source=False,
         extra={
+            "pricing_selection": {"selected": selected, "choices": choices},
             "note": f"{apr_text} {mapr_text} APR, APOR, rate spread and EIR are derived by rules. "
-            "They show after you store the pricing."
+            "They show after you store the pricing.",
         },
     )
 
 
 @router.get("/applications/{application_id}/credit-requests/{request_id}/pricing")
-async def pricing_page(request: Request, application_id: str, request_id: str, _user: UserDep):
+async def pricing_page(request: Request, application_id: str, request_id: str, _user: UserDep, rate_type: str = ""):
     require_operation(request, "applications.price")
     _overview(request, application_id)
-    return _pricing_page(request, application_id, request_id)
+    return _pricing_page(request, application_id, request_id, rate_type=rate_type)
 
 
 @router.post("/applications/{application_id}/credit-requests/{request_id}/pricing")
 async def pricing(request: Request, application_id: str, request_id: str, _user: UserDep):
     posted = _posted(await request.form())
-    body: dict[str, Any] = {"terms": _values(posted, "v_")}
+    terms = _values(posted, "v_")
+    if terms.get("rate_type") == "fixed":
+        terms = {key: value for key, value in terms.items() if key not in RATE_ADJUSTMENT_FIELDS}
+    body: dict[str, Any] = {"terms": terms}
     outcome = operate(request, "applications.price", path={"credit_request_id": request_id}, body=body)
     if outcome.ok:
         data = outcome.data

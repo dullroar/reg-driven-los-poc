@@ -4,6 +4,15 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/applications.css">{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>{% if note %}<p class="help">{{ note }}</p>{% endif %}
+{% if pricing_selection %}
+<form method="get" action="{{ action }}">
+  <label for="rate_type">Rate type</label>
+  <select id="rate_type" name="rate_type" required><option value="">Choose</option>
+    {% for code, text in pricing_selection.choices %}<option value="{{ code }}"{% if code == pricing_selection.selected %} selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+  <button type="submit">Show fields</button>
+</form>
+{% endif %}
 {% if search %}
 <form method="get" action="/applications/{{ application_id }}/parties/new" class="search-form">
   <label for="q">Find a known party by name</label>
@@ -11,7 +20,9 @@
   <button type="submit">Search</button>
 </form>
 {% endif %}
+{% if not pricing_selection or pricing_selection.selected %}
 <form method="post" action="{{ action }}" class="entity-form">
+  {% if pricing_selection %}<input type="hidden" name="v_rate_type" value="{{ pricing_selection.selected }}">{% endif %}
   {% if search %}
     <input type="hidden" name="q" value="{{ q }}">
     {% if found %}
@@ -55,4 +66,5 @@
   <button type="submit">{{ submit }}</button>
   <a href="{{ back }}">Cancel</a>
 </form>
+{% endif %}
 {% endblock %}

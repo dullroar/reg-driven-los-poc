@@ -11,7 +11,7 @@
   {% for r in items %}
   <tr><td>{% if r.spec_id %}{{ r.spec_id | spec_ref }}{% else %}{{ r.what }}{% endif %}</td><td>{{ r.kind }}</td>
     <td>{% if r.application_id %}<a href="/applications/{{ r.application_id }}">{{ r.application }}</a>{% else %}{{ r.application }}{% endif %}</td>
-    <td>{{ r.disposal_date | date }}</td><td>{{ r.classes | or_not_recorded }}</td></tr>
+    <td>{{ r.disposal_date | date_cell }}</td><td>{{ r.classes | or_not_recorded }}</td></tr>
   {% else %}<tr><td colspan="5">No record can be disposed of.</td></tr>{% endfor %}
   </tbody>
 </table>

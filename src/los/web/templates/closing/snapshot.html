@@ -95,7 +95,7 @@
     <tr><td>{{ ((("spec:" ~ d.rule_id) | name).split(" [") | first) | plain }} (<a href="/trace/{{ d.rule_id }}">{{ d.rule_id }}</a>)</td>
       <td>{{ known.get(d.subject_id) or "A record of this application" }}</td>
       <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
-      <td>{{ d.evaluated_at | datetime }}</td></tr>
+      <td>{{ d.evaluated_at | datetime_cell }}</td></tr>
     {% else %}<tr><td colspan="4">No determination.</td></tr>{% endfor %}
     </tbody>
   </table>

@@ -9,7 +9,7 @@
   {% for r in list %}
   <tr>
     <td>{{ r.title | plain }} <a href="/trace/{{ r.deadline_rule_id.split(' ')[0] }}"><span class="badge">{{ r.deadline_rule_id }}</span></a>{% if r.flood_scope %}<br>{{ ("credit_request:" ~ r.flood_scope.credit_request_id) | name }} — {{ r.flood_scope.label }}{% endif %}</td>
-    <td>{{ r.due_at | date }}</td>
+    <td>{{ r.due_at | date_cell }}</td>
     <td>{{ r.status | words }}</td>
     <td>{% if not r.trigger_event %}No event{% elif r.trigger_event.startswith("EV-") %}{{ ("spec:" ~ r.trigger_event) | name | plain }} (<a href="/trace/{{ r.trigger_event }}">{{ r.trigger_event }}</a>){% else %}{{ r.trigger_event.split(":")[0] | words }}{% endif %}</td>
     <td>{{ calendars.get(r.calendar, "Not recorded") }}</td>
