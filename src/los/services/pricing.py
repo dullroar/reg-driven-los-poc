@@ -11,11 +11,13 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import Decimal
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from types import SimpleNamespace
 from typing import Any
 
 from los.calc.apor import lookup_apor, rate_spread
-from los.calc.apr import amount_financed, apr
+from los.calc.apr import amount_financed, apr, dated_apr
 from los.calc.cashflow import payment_schedule
 from los.calc.eir import effective_interest_rate
 from los.db.connection import transaction
@@ -81,6 +83,30 @@ def _applications(rt: Runtime, credit_request_id: str) -> list[str]:
     return found
 
 
+def has_dated_apr_schedule(rt: Runtime, credit_request_id: str) -> bool:
+    """Whether the current pricing terms use dated APR evidence."""
+    terms_id = _terms_id(rt, credit_request_id)
+    return terms_id is not None and rt.store.get("pricing_terms", terms_id, "apr_schedule") is not None
+
+
+def check_dated_fee_inventory(rt: Runtime, credit_request_id: str) -> None:
+    """Reject unresolved or changed charge totals while dated evidence is on file."""
+    terms_id = _terms_id(rt, credit_request_id)
+    evidence = rt.store.get("pricing_terms", terms_id, "apr_schedule") if terms_id else None
+    if evidence is None:
+        return
+    for fee_id in _rows(rt, "fee", credit_request_id):
+        facts = rt.store.current("fee", fee_id)
+        if "finance_charge" not in facts or "amount" not in facts:
+            raise FactError("Dated APR requires a classified fee inventory.")
+    try:
+        expected = _schedule_decimal(evidence.value["prepaid_finance_charges"])
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        raise FactError("The dated APR prepaid charge evidence is invalid.") from None
+    if _fee_total(rt, credit_request_id, "finance_charge") != expected:
+        raise FactError("Finance charge changes need an atomic dated APR repricing workflow.")
+
+
 def add_fee(rt: Runtime, credit_request_id: str, facts: Mapping[str, Any], *, by: str, source: str = OBSERVED) -> str:
     """Make a fee row and derive its two Bool flags. Return the fee ID."""
     applications = _applications(rt, credit_request_id)
@@ -88,6 +114,7 @@ def add_fee(rt: Runtime, credit_request_id: str, facts: Mapping[str, Any], *, by
         fee_id = create_row(rt, "fee", by=by, parents={"credit_request_id": credit_request_id})
         record_facts(rt, "fee", fee_id, facts, by=by, source=source)
         derive_fee_flags(rt, fee_id, by=by)
+        check_dated_fee_inventory(rt, credit_request_id)
         for application_id in applications:
             run_rules(rt, application_id, by=by)
     return fee_id
@@ -149,6 +176,28 @@ def price(
     """
     applications = _applications(rt, credit_request_id)
     terms = _with_report_use(rt, applications, credit_request_id, terms)
+    current_id = _terms_id(rt, credit_request_id)
+    current = rt.store.current("pricing_terms", current_id) if current_id else {}
+    pending = {**current, **{key: SimpleNamespace(value=value) for key, value in terms.items()}}
+    if "apr_schedule" in pending:
+        for fee_id in _rows(rt, "fee", credit_request_id):
+            fee = rt.store.current("fee", fee_id)
+            if "finance_charge" not in fee or "amount" not in fee:
+                raise FactError("Dated APR requires a classified fee inventory.")
+        request = _request_facts(rt, credit_request_id)
+        principal = _principal(request)
+        if principal is None or "note_rate" not in pending or "term_months" not in request:
+            raise FactError("pricing_terms.apr_schedule: current amount, rate and term are required")
+        try:
+            _dated_schedule_apr(
+                pending["apr_schedule"].value,
+                principal,
+                _fee_total(rt, credit_request_id, "finance_charge"),
+                pending,
+                request,
+            )
+        except ValueError as error:
+            raise FactError(f"pricing_terms.apr_schedule: {error}") from None
     with transaction(rt.conn):
         terms_id = _terms_id(rt, credit_request_id) or create_row(
             rt, "pricing_terms", by=by, parents={"credit_request_id": credit_request_id}
@@ -296,10 +345,65 @@ def _derive_apr(
 ) -> list[Fact]:
     prepaid = _fee_total(rt, credit_request_id, "finance_charge")
     try:
-        value = apr(amount_financed(principal, prepaid), payments, per_year)
+        terms = rt.store.current("pricing_terms", terms_id)
+        if "apr_schedule" in terms:
+            value = _dated_schedule_apr(
+                terms["apr_schedule"].value, principal, prepaid, terms, _request_facts(rt, credit_request_id)
+            )
+        else:
+            value = apr(amount_financed(principal, prepaid), payments, per_year)
     except ValueError as error:
         raise FactError(f"pricing_terms.apr: {error}") from None
     return _store_derived(rt, "pricing_terms", terms_id, {"apr": value}, by=by)
+
+
+def _schedule_decimal(value):
+    if isinstance(value, bool) or not isinstance(value, (str, int, Decimal)):
+        raise ValueError("schedule amounts and rates must use decimal text")
+    result = Decimal(value)
+    if not result.is_finite():
+        raise ValueError("schedule amount or rate is not finite")
+    return result
+
+
+def _dated_schedule_apr(evidence, principal, prepaid, terms, request):
+    """Validate the schedule against the current pricing facts before calculation."""
+    try:
+        if (
+            not isinstance(evidence, dict)
+            or not isinstance(evidence.get("source"), str)
+            or not evidence["source"].strip()
+        ):
+            raise ValueError("schedule source is required")
+        if _schedule_decimal(evidence["note_rate"]) != Decimal(terms["note_rate"].value):
+            raise ValueError("schedule note rate does not match current terms")
+        if evidence["term_months"] != request["term_months"].value:
+            raise ValueError("schedule term does not match current terms")
+        frequency = request["payment_frequency"].value if "payment_frequency" in request else "monthly"
+        if evidence["payment_frequency"] != frequency:
+            raise ValueError("schedule frequency does not match current terms")
+        if evidence.get("all_finance_charges_prepaid") is not True:
+            raise ValueError("the prepaid charge inventory needs explicit evidence")
+        if _schedule_decimal(evidence["prepaid_finance_charges"]) != prepaid:
+            raise ValueError("schedule prepaid charges do not match current fees")
+        start = date.fromisoformat(evidence["finance_start"])
+        gross, net, advances = Decimal(0), Decimal(0), []
+        for row in evidence["advances"]:
+            g, n = _schedule_decimal(row["gross"]), _schedule_decimal(row["net"])
+            if not g.is_finite() or not n.is_finite() or not 0 < n <= g:
+                raise ValueError("invalid gross or net advance")
+            gross, net = gross + g, net + n
+            advances.append((date.fromisoformat(row["date"]), n))
+        if gross != principal or gross - net != prepaid:
+            raise ValueError("schedule gross and net advances do not match principal and prepaid charges")
+        payment_flows = [
+            (date.fromisoformat(row["date"]), _schedule_decimal(row["amount"])) for row in evidence["payments"]
+        ]
+        if any(not amount.is_finite() for _, amount in payment_flows):
+            raise ValueError("invalid payment")
+        return dated_apr(start, advances, payment_flows).quantize(Decimal("0.001"), ROUND_HALF_UP)
+    except (KeyError, TypeError, ValueError, InvalidOperation) as error:
+        raise ValueError(f"invalid dated APR schedule: {error}") from None
 
 
 def _derive_apor(

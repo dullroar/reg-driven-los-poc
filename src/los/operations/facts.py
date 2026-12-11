@@ -130,6 +130,14 @@ def record_facts(call: Call) -> dict:
     }:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
+    if entity == "pricing_terms" and "apr_schedule" in body["values"]:
+        raise FactError("Use the pricing operation to record the APR schedule.")
+    if (
+        entity == "pricing_terms"
+        and "note_rate" in body["values"]
+        and call.rt.store.get("pricing_terms", entity_id, "apr_schedule") is not None
+    ):
+        raise FactError("Use the pricing operation to change the rate with dated APR evidence.")
     if entity in {"originating_institution", "originating_office"}:
         raise FactError("Organization reference data cannot be changed through generic facts.")
     if entity == "application" and {"originating_institution_id", "originating_office_id"}.intersection(body["values"]):
@@ -159,6 +167,7 @@ def record_facts(call: Call) -> dict:
         if entity == "fee" and {"amount", "paid_to_category", "paid_by"}.intersection(decoded):
             pricing.derive_fee_flags(call.rt, entity_id, by=call.user["user_id"])
             parent = call.rt.conn.execute("SELECT credit_request_id FROM fee WHERE id = ?", (entity_id,)).fetchone()
+            pricing.check_dated_fee_inventory(call.rt, parent[0])
             pricing.derive_pricing(call.rt, parent[0], by=call.user["user_id"])
     return {"ok": True, "facts": {fact.attribute: _shape(fact) for fact in facts}}
 
