@@ -50,6 +50,10 @@ evidence: gate passed 2026-12-11 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11: The driver ran the full gate above on `e8942d2` and merged it at `7ca5cb2`. The gate passed 53 focused APR tests, 4,692 tests and 23 subtests in the full suite, all 56 HTTP system cases (2,607 API calls), and the static checks. A separate host run passed 46 pricing, API and role checks. Demo preparation also passed.
+- The first gate exhausted the RAM-backed pytest scratch volume. The retry kept the same commit and check, after clearing inactive scratch from completed runs. The launcher now removes its own scratch on exit and keeps the driver logs.
+- All 21 Appendix J examples pass at the stated two-place precision. Keep the calculation exact before comparison or display. The student-loan example has a second mathematical root, so the test identifies the published root with an explicit bracket. Pricing requires enough dated evidence to establish a common unit and a unique supported root. It sends ambiguous, interleaved or unsupported schedules to review. Keep these limits in [the APR issue](../../../docs/spec/issues/c01-calc-apr-scope.md).
+
 ## Resume notes
 
 (none)

@@ -49,4 +49,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- Use the finance charge and payment rows in the [primary source check](../records/t-source-audit.md). Keep the contractual low/high projected-payment path separate from the rate assumptions used for the finance charge and total interest percentage. Read T05 before using dated advances or payments, and do not change its prepaid-charge evidence or FCA EIR and MLA MAPR behavior by accident.
