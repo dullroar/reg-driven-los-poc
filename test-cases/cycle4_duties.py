@@ -33,6 +33,41 @@ def check_ended_conditions(c, app, context):
         )
 
 
+@case("DC-R13", "A second user can refuse an override without changing the determination")
+def refusal_history(c):
+    set_clock(c, "2027-03-01")
+    app = build_consumer_home(c, d.SORENSEN)["app"]
+    original = determinations(c, app)["AR-03"]
+    determination_id = original["determination_id"]
+    request = c.ok(
+        c.api.post(
+            f"/determinations/{determination_id}/override",
+            {"outcome": "indeterminate", "reason": "Review the evidence."},
+            OFFICER,
+        ),
+        "request an override",
+    )["override_id"]
+    refused_self = c.api.post(f"/overrides/{request}/refuse", {"reason": "Review."}, OFFICER)
+    c.expect(refused_self.status == 403, "the requester cannot refuse the request", refused_self.body)
+    refusal = c.ok(
+        c.api.post(f"/overrides/{request}/refuse", {"reason": "Evidence is insufficient."}, "u-appr1"),
+        "a second authorized user refuses the request",
+    )
+    c.expect(refusal["status"] == "refused", "the request is refused", refusal)
+    approval = c.api.post(f"/overrides/{request}/approve", {}, "u-appr1")
+    c.expect(approval.status == 403, "a refused request cannot be approved", approval.body)
+    detail = c.ok(c.api.get(f"/determinations/{determination_id}", "u-exam"), "read the determination history")
+    row = next(item for item in detail["overrides"] if item["override_id"] == request)
+    c.expect(
+        row["refusal_reason"] == "Evidence is insufficient."
+        and row["refused_by"] == "u-appr1"
+        and bool(row["refused_at"])
+        and detail["effective_outcome"] == original["outcome"],
+        "the reason, reviewer and time remain visible and the original outcome stays effective",
+        detail,
+    )
+
+
 @case("DC-D03", "Joint application requires timely evidence before an offer")
 def joint_intent(c):
     set_clock(c, "2027-03-01")
@@ -583,7 +618,34 @@ def ybs_consumer_producer(c):
         reason="This report was not used for the decision.",
     )
     to_underwriting(c, app)
+    c.ok(
+        c.api.post(
+            f"/applications/{app}/underwriting/narrative",
+            {"credit_narrative": "The documented cash flow supports this review."},
+            "u-uw1",
+        ),
+        "record the analyst's narrative",
+    )
+    history = c.ok(
+        c.api.get(f"/entities/application/{app}/facts/credit_narrative/history", "u-uw1"),
+        "read the narrative history",
+    )["items"]
+    c.expect(
+        history[-1]["source"] == "staff_observed" and history[-1]["collected_by"] == "u-uw1",
+        "the narrative records the analyst as its staff source",
+        history,
+    )
     decision = deny(c, app)
+    copied = c.ok(
+        c.api.get(f"/entities/credit_decision/{decision['decision_id']}/facts/credit_narrative/history", "u-uw1"),
+        "read the decision narrative history",
+    )["items"]
+    c.expect(
+        copied[-1]["value"] == "The documented cash flow supports this review."
+        and copied[-1]["collected_by"] == "u-uw1",
+        "the decision retains the draft and its analyst",
+        copied,
+    )
     c.ok(
         c.api.post(f"/decisions/{decision['decision_id']}/confirm-reasons", {}, "u-uw2"),
         "an independent reviewer confirms the denial reasons",
