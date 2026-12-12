@@ -138,7 +138,14 @@ def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> str:
 @_predicate("DL-25")
 def _differential_rates(rt: Runtime, application_id: str) -> str:
     found = rt.params.get(DIFFERENTIAL_RATES_PARAMETER, rt.clock.today())
-    return APPLIES if found is not None and str(found[0]).lower() == "true" else NOT_APPLICABLE
+    if found is None:
+        return NOT_DETERMINED
+    value = str(found[0]).lower()
+    if value == "true":
+        return APPLIES
+    if value == "false":
+        return NOT_APPLICABLE
+    return NOT_DETERMINED
 
 
 @_predicate("DL-26")
@@ -400,7 +407,11 @@ def condition_status(rt: Runtime, application_id: str, rule_id: str) -> Conditio
     if WAIVED in statuses and not statuses & {"open", "missed"}:
         return ConditionStatus(WAIVED, f"{rule_id} is waived: the deadline record shows a waiver.")
     if not any(_determined(rt, application_id, r) for r in rules if _holds(rt, application_id, r)):
-        why = f"the determination {source} is missing or indeterminate"
+        why = (
+            "the differential-rate parameter is missing or indeterminate"
+            if rule_id == "DL-25"
+            else f"the determination {source} is missing or indeterminate"
+        )
         return ConditionStatus(NOT_DETERMINED, f"{rule_id} is not determined: {why}.")
     if source:
         why = f"the determination {source} says that the duty applies"

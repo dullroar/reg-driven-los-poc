@@ -1,6 +1,6 @@
 ---
 id: 04-brr
-status: pending
+status: done
 depends_on: [03-atr]
 touches:
   - src/los/rules/fca_rights_scope.py
@@ -19,9 +19,9 @@ touches:
   - plans/compliance-audit-transfer/records/brr.md
 lane: none
 gate: python3 scripts/dev.py test tests/services/test_review.py tests/reports/test_fca_rights_scope.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/brr.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T23:16:27Z"
+evidence: "python3 scripts/dev.py test tests/services/test_review.py tests/reports/test_fca_rights_scope.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/brr.md passed on 2026-12-12 outside the sandbox. 27 gate tests, 193 related tests, and 134 issue files passed. The regressions cover committee decision order and written rate-review evidence. See records/brr.md."
 ---
 
 # BRR

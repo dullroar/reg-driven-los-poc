@@ -664,3 +664,57 @@ def test_escrow_real_small_creditor_exemption_applies(seeded_rt):
     from los.workflow.gates import check
 
     assert "DL-17_NOT_MET" not in {blocker.code for blocker in check(seeded_rt, "G-05", app).blockers}
+
+
+@pytest.mark.spec("DL-25", "DT-1")
+def test_dl25_missing_rate_policy_holds_the_closing_condition(app_rt):
+    from los.deadlines.conditions import condition_status
+
+    app_rt.conn.execute("DELETE FROM parameter WHERE parameter = 'offers_differential_rates'")
+    changed(app_rt)
+    assert condition_status(app_rt, APP, "DL-25").state == "not_determined"
+    assert condition_state(app_rt, APP, "DL-25") == "open"
+
+
+@pytest.mark.spec("DL-25", "N-05")
+def test_dl25_ignores_a_recorded_oral_send_until_a_written_send(app_rt):
+    changed(app_rt)
+    record_event(app_rt, APP, "notice_sent:N-05", by="u1", payload={"method": "oral"})
+    assert condition_state(app_rt, APP, "DL-25") == "open"
+    assert rows(app_rt, "DL-25")[0].status == "open"
+    record_event(app_rt, APP, "notice_sent:N-05", by="u1", payload={"method": "us_mail"})
+    assert condition_state(app_rt, APP, "DL-25") == "met"
+    assert rows(app_rt, "DL-25")[0].status == "met"
+
+
+@pytest.mark.spec("DL-25", "N-05")
+def test_dl25_reopens_saved_oral_completion_before_closing(app_rt):
+    from los.deadlines.engine import sync
+
+    changed(app_rt)
+    oral = record_event(app_rt, APP, "notice_sent:N-05", by="u1", payload={"method": "oral"})
+    app_rt.conn.execute(
+        "UPDATE deadline SET status = 'met', satisfied_by_event_id = ? "
+        "WHERE application_id = ? AND deadline_rule_id = 'DL-25'",
+        (oral.event_id, APP),
+    )
+    sync(app_rt, APP)
+    assert rows(app_rt, "DL-25")[0].status == "open"
+    record_event(app_rt, APP, "notice_sent:N-05", by="u1", payload={"method": "us_mail"})
+    assert rows(app_rt, "DL-25")[0].status == "met"
+
+
+@pytest.mark.spec("DL-25", "N-05")
+def test_dl25_retains_saved_terminal_oral_completion_after_closing(app_rt):
+    from los.deadlines.engine import sync
+
+    changed(app_rt)
+    oral = record_event(app_rt, APP, "notice_sent:N-05", by="u1", payload={"method": "oral"})
+    app_rt.conn.execute(
+        "UPDATE deadline SET status = 'met', satisfied_by_event_id = ? "
+        "WHERE application_id = ? AND deadline_rule_id = 'DL-25'",
+        (oral.event_id, APP),
+    )
+    record_event(app_rt, APP, "EV-16", by="u1")
+    sync(app_rt, APP)
+    assert rows(app_rt, "DL-25")[0].status == "met"
