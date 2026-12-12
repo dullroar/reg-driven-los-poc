@@ -215,7 +215,7 @@ def send_closing_disclosure(
     credit_request_id: str | None = None,
     sent_at: datetime | None = None,
 ) -> list[str]:
-    """Send the Closing Disclosure summary (N-08-CD)."""
+    """Send the supported Closing Disclosure or the existing demonstration summary."""
     when = sent_at or rt.clock.now()
     data = content.n08_cd_data(rt, application_id, credit_request_id, as_of=when)
     details = {"credit_request_id": data["credit_request_id"]}
