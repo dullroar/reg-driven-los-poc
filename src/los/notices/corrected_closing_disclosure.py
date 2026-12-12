@@ -119,9 +119,23 @@ def verified_dated_wait_snapshot(request_id, settlement, projection, executed, s
         )
         if Decimal(disclosed_apr) != exact_apr.quantize(Decimal(".001"), rounding=ROUND_HALF_UP):
             raise ValueError("The APR must match the dated T06 calculation.")
+        from los.calc.loan_estimate import percent
+
         finance = Decimal(calculation["finance_charge"])
-        if not finance.is_finite():
-            raise ValueError("The finance charge needs review.")
+        amount_financed = Decimal(calculation["amount_financed"])
+        total_payments = Decimal(calculation["total_of_payments"])
+        tip = Decimal(calculation["total_interest_percentage"])
+        if any(not value.is_finite() for value in (finance, amount_financed, total_payments, tip)):
+            raise ValueError("The loan calculations need finite values.")
+        if any(value != value.quantize(Decimal("0.01")) for value in (finance, amount_financed, total_payments)):
+            raise ValueError("The loan calculation amounts need exact cents.")
+        loan_calculations = {
+            "amount_financed": format(amount_financed, ".2f"),
+            "finance_charge": format(finance, ".2f"),
+            "total_of_payments": format(total_payments, ".2f"),
+            "apr": percent(Decimal(disclosed_apr)),
+            "total_interest_percentage": percent(tip),
+        }
     except (KeyError, TypeError, InvalidOperation) as exc:
         raise ValueError("The actual CD needs complete dated calculation evidence.") from exc
     return {
@@ -135,6 +149,7 @@ def verified_dated_wait_snapshot(request_id, settlement, projection, executed, s
         "finance_charge": str(finance),
         "apr": str(disclosed_apr),
         "irregular": len({amount for _, amount in payments[1:-1]}) > 1,
+        "loan_calculations": loan_calculations,
     }
 
 

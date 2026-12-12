@@ -96,12 +96,24 @@ def test_corrected_closing_disclosure_snapshot_reconciles_executed_and_t06():
         "advances": [{"date": "2027-03-01", "gross": "1000", "net": "1000"}],
         "payments": [{"date": day.isoformat(), "amount": str(amount)} for day, amount in payments],
     }
-    calc = {"finance_charge": "200", "amount_financed": "1000"}
+    calc = {
+        "finance_charge": "200",
+        "amount_financed": "1000",
+        "total_of_payments": "1200",
+        "total_interest_percentage": "20",
+    }
     result = verified_dated_wait_snapshot(
         "r", settlement, projection, executed, schedule, calc, apr.quantize(D(".001"), rounding=ROUND_HALF_UP)
     )
     assert result["credit_request_id"] == "r"
     assert result["finance_charge"] == "200"
+    assert result["loan_calculations"] == {
+        "amount_financed": "1000.00",
+        "finance_charge": "200.00",
+        "total_of_payments": "1200.00",
+        "apr": str(apr.quantize(D(".001"), rounding=ROUND_HALF_UP)),
+        "total_interest_percentage": "20",
+    }
     with pytest.raises(ValueError, match="executed"):
         verified_dated_wait_snapshot(
             "r",
