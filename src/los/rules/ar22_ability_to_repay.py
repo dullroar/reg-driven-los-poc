@@ -23,13 +23,14 @@ def number(value):
     return value
 
 
-def points_and_fees(year, note, total, fees, tiers=None):
+def points_and_fees(year, note, total, fees, tiers=None, percentages=None):
     a, b, c, d, fixed_b, fixed_d = (tiers or TIERS)[year]
     note, total, fees = number(note), number(total), number(fees)
+    p_a, p_c, p_e = percentages or (Decimal('.03'), Decimal('.05'), Decimal('.08'))
     tier, limit = next((name, limit) for condition, name, limit in (
-        (note >= a, 'A', total * Decimal('.03')), (note >= b, 'B', fixed_b),
-        (note >= c, 'C', total * Decimal('.05')), (note >= d, 'D', fixed_d),
-        (True, 'E', total * Decimal('.08')),
+        (note >= a, 'A', total * p_a), (note >= b, 'B', fixed_b),
+        (note >= c, 'C', total * p_c), (note >= d, 'D', fixed_d),
+        (True, 'E', total * p_e),
     ) if condition)
     return {'tier': tier, 'limit': limit, 'passes': fees <= limit}
 
@@ -94,12 +95,26 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
             unknown = True
     if not dwelling:
         return result('unresolved' if unknown else 'not_applicable', 'Dwelling security is unresolved.' if unknown else 'No linked collateral is a dwelling.')
+    scope_evidence = ctx.fact('credit_request', request_id, 'atr_scope_evidence', default=None)
+    permanent_phase = False
+    if scope_evidence is not None:
+        from los.rules.atr_evidence_scope import current_scope
+        if not isinstance(scope_evidence, dict) or not current_scope(ctx, request_id, scope_evidence):
+            return result('unresolved', 'The documented scope assessment is stale or invalid.')
+        exclusion = scope_evidence.get('exclusion')
+        if exclusion in ('timeshare', 'housing_finance_agency', 'nonprofit_or_community_program',
+                         'emergency_stabilization_program'):
+            return result('not_applicable', 'The documented transaction is exempt from ATR.')
+        if exclusion == 'construction_permanent_phase':
+            permanent_phase = True
+        elif exclusion not in (None, 'none'):
+            return result('unresolved', 'The documented scope assessment is unsupported.')
     for flag in ('home_equity_line', 'reverse_mortgage'):
         if ctx.fact('credit_request', request_id, flag, default=False) is True:
             return result('not_applicable', 'The transaction is exempt from ATR.')
     bridge = ctx.fact('credit_request', request_id, 'bridge_loan', default=False)
     construction = ctx.fact('credit_request', request_id, 'initial_construction_of_dwelling', default=False)
-    if bridge is True or construction is True:
+    if bridge is True or (construction is True and not permanent_phase):
         term = ctx.fact('credit_request', request_id, 'term_months', default=None)
         if type(term) is not int:
             return result('unresolved', 'The initial temporary or construction term is missing.')
@@ -130,7 +145,9 @@ def _qm(ctx, qm, dti):
         names = ('a_min', 'b_min', 'c_min', 'd_min', 'b_limit', 'd_limit')
         tier_values = tuple(number(annual.param('qm_points_fees_tier_' + name)) for name in names)
         ctx.params_read.update(annual.params_read)
-        if not points_and_fees(closing.year, qm['note_amount'], qm['total_loan_amount'], qm['points_and_fees'], {closing.year: tier_values})['passes']:
+        percentages = tuple(number(annual.param(f'qm_points_fees_tier_{name}_pct')) / 100 for name in ('a', 'c', 'e'))
+        ctx.params_read.update(annual.params_read)
+        if not points_and_fees(closing.year, qm['note_amount'], qm['total_loan_amount'], qm['points_and_fees'], {closing.year: tier_values}, percentages)['passes']:
             return 'non_qm', None, None
         limits = {}
         for year in eligible_years(app, closing):
@@ -179,9 +196,7 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
     factors = evidence.get('factors', {})
     required = ('employment', 'simultaneous_loan', 'mortgage_obligations', 'credit_history')
     missing = [name for name in required if factors.get(name) not in ('verified', 'not_applicable')]
-    if calculated['status'] != 'complete' or any(
-        item.get('verification') != 'verified' for item in dti.get('income', [])
-    ):
+    if calculated['status'] != 'complete':
         missing.append('verified income, debts and covered payment')
     details.update(factors=factors, missing=missing, general_atr_complete=not missing, dti=calculated)
     status, presumption, qm_dti = _qm(ctx, evidence.get('qm', {}), dti)
