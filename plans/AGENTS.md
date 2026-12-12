@@ -19,8 +19,6 @@ Read the list. Open only the plans whose "Read me when" line matches your task.
 
 <!-- BEGIN GENERATED INDEX -->
 
-* [demo-correctness/plan.md](./demo-correctness/plan.md)
-  Read me when: you need to correct the decisions, clocks and screen claims found in the role-pilot review, or to build the owner additions of 2026-12-09 (RESPA, Military Lending Act, TRID content, ability to repay, credit structure, screen ideas).
 * [for-each-plan/plan.md](./for-each-plan/plan.md)
   Read me when: you want to see the format of a plan. (Template only. Copy this folder to start a plan.)
 

@@ -29,7 +29,7 @@ State in G-08 that a final action with an AR-08 result that is absent or `indete
 
 ## Resolution
 
-Applied in revision 4 under owner decision D-4. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.
+Applied in revision 4 under owner decision D-4. The specification records the policy and the distinct source predicates. Implementation and tests follow in the named product step. See `plans/archive/demo-correctness/records/a01-source-audit.md` for qualifications and counsel questions.
 
 ## Product correction
 

@@ -1,6 +1,6 @@
 # System test cycle 4: checkpoint A
 
-2026-12-10. This run tests the first corrective phase of the [demo-correctness plan](../../plans/demo-correctness/plan.md). The [generated run](./cycle-4-run.md) records checks and actual results. The [case catalog](../README.md) records what each case expects. The previous [cycle 3 summary](./cycle-3-summary.md) covers the older role pilot.
+2026-12-10. This run tests the first corrective phase of the [demo-correctness plan](../../plans/archive/demo-correctness/plan.md). The [generated run](./cycle-4-run.md) records checks and actual results. The [case catalog](../README.md) records what each case expects. The previous [cycle 3 summary](./cycle-3-summary.md) covers the older role pilot.
 
 | Result | Count |
 | --- | --- |
