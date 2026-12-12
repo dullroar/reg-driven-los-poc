@@ -9,6 +9,7 @@ touches:
   - src/los/deadlines/engine.py
   - src/los/deadlines/ended_duties.py
   - src/los/notices/**
+  - src/los/reports/regimes.py
   - tests/deadlines/**
   - tests/notices/**
   - tests/api/test_joint_intent_offer.py
@@ -36,3 +37,6 @@ Record the gate command, result and date in `evidence`.
 
 Include the deadline engine where it matches an action or notice to the
 ECOA clock that it satisfies.
+
+Include the regime report so it can distinguish the applicant cure window
+from the lender notice duty. The existing window still controls closure.
