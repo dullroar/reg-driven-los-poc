@@ -65,3 +65,8 @@ uses the compliance-file text formatter on displayed reasons. The stored
 reason and operation output do not change. The four dashboard cases and the
 focused compliance-file screen tests passed together: 11 tests. The unchanged
 common gate passed again after the presentation change.
+
+The full suite passed on the repaired common checkpoint `0118e9a`
+(2026-12-12). `LOS_TEST_PROCESSES=6 python3 scripts/dev.py check` passed
+26 catalog tests, 4,965 other tests, and 23 subtests. The isolated checkout
+had identical tracked files.
