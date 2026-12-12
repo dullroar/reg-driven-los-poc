@@ -179,7 +179,9 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
     factors = evidence.get('factors', {})
     required = ('employment', 'simultaneous_loan', 'mortgage_obligations', 'credit_history')
     missing = [name for name in required if factors.get(name) not in ('verified', 'not_applicable')]
-    if calculated['status'] != 'complete':
+    if calculated['status'] != 'complete' or any(
+        item.get('verification') != 'verified' for item in dti.get('income', [])
+    ):
         missing.append('verified income, debts and covered payment')
     details.update(factors=factors, missing=missing, general_atr_complete=not missing, dti=calculated)
     status, presumption, qm_dti = _qm(ctx, evidence.get('qm', {}), dti)
