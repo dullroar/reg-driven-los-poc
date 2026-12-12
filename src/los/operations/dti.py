@@ -41,7 +41,9 @@ def record(call: Call) -> dict:
 
     Evidence has loan, income and debts, plus income_complete and debt_complete confirmations. Loan terms have
     type, source, verification and payment inputs. Income and debt items have description, amount, months, source
-    and verification. Rates are decimal fractions. A debt stated on the application may use application_disclosed.
+    and verification. Verified income and debt require a supporting_document_id linked to the application. A debt
+    stated on the application may use application_disclosed with its supporting_document_id, a linked
+    credit_report_document_id, and absent_from_credit_report true. Rates are decimal fractions.
     404 for an unknown request; 422 for a malformed evidence object.
     """
     request = call.path["credit_request_id"]

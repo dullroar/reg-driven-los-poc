@@ -4,6 +4,7 @@ from los.calc.dti import calculate
 from los.db.connection import transaction
 from los.errors import FactError
 from los.runtime import Runtime
+from los.workflow.events import events_of
 
 ATTRIBUTE = "dti_evidence"
 
@@ -25,6 +26,34 @@ def _versions(rt, request_id):
     return [dict(row) for row in rows]
 
 
+def _check_documents(rt, application_id, evidence):
+    linked = {
+        event.payload.get("document_id")
+        for event in events_of(rt, application_id, "application_document_recorded")
+        if isinstance(event.payload.get("document_id"), str) and event.payload["document_id"]
+    }
+    for group in ("income", "debts"):
+        for item in evidence[group]:
+            verification = item.get("verification")
+            if not isinstance(verification, str) or verification not in {"verified", "application_disclosed"}:
+                continue
+            if group == "income" and verification != "verified":
+                continue
+            if item.get("supporting_document_id") not in linked:
+                raise FactError(f"A {group} source needs a document linked to this application.")
+            if (
+                group == "debts"
+                and verification == "application_disclosed"
+                and (
+                    item.get("credit_report_document_id") not in linked
+                    or item.get("absent_from_credit_report") is not True
+                )
+            ):
+                raise FactError(
+                    "Application-disclosed debt needs the reviewed credit report and its documented absence."
+                )
+
+
 def record(rt: Runtime, application_id: str, credit_request_id: str, evidence: dict, *, by: str):
     """Record an evidence version, including the request and pricing fact versions on file."""
     _scope(rt, application_id, credit_request_id)
@@ -36,6 +65,7 @@ def record(rt: Runtime, application_id: str, credit_request_id: str, evidence: d
         raise FactError("Provide loan, income and debts evidence.")
     if any(not isinstance(item, dict) for k in ("income", "debts") for item in evidence[k]):
         raise FactError("Each income and debt item must be an object.")
+    _check_documents(rt, application_id, evidence)
     try:
         calculate(evidence)
     except (TypeError, ValueError, ArithmeticError) as exc:
