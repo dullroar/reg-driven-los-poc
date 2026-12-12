@@ -49,6 +49,11 @@ evidence: gate passed 2026-12-12 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11 local time: The driver ran the full gate above on `f462a5a` and merged it at `ca37ffa`. The first attempt passed 140 selected tests, trace 119, 4,881 full-suite tests, 23 subtests, all 56 HTTP cases (2,638 API calls), and the static checks. The front matter records the driver date in UTC.
+- The booked-home row uses its verified original Closing Disclosure. The denied row reports `NA` and retains source evidence of its proposed no-penalty terms. A distinct April correction supplies a $75 lender credit on the annual file. The locked Q1 row and source lineage remain byte-identical.
+- The 2026 and 2027 checks run V672–V678, Q615 and Q616. The 2027 quality edits allow equality between applicable nonzero origination or points amounts and total costs. The 2026 quality edits use a strict greater-than comparison. [2026 FIG](https://ffiec.cfpb.gov/documentation/fig/2026/overview) · [2027 FIG](https://ffiec.cfpb.gov/documentation/fig/2027/overview)
+- For T11, keep the as-reported FIG value separate from the underwriting calculation and capture the decision's input versions. Annual CD selection changes only the applicable cost and term columns. The [scope issue](../../../docs/spec/issues/t10-hmda-cost-evidence-limits.md) records the cases that still need evidence.
+
 ## Resume notes
 
 - Use the HMDA row of the [primary source check](../records/t-source-audit.md). Do not copy screen display values without applying the register data point's rules, including when a Closing Disclosure is absent.
