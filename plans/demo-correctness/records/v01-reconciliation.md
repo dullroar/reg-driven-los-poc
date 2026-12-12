@@ -22,7 +22,7 @@
 | 14 | Under the demo's default same-day prompt target, delivery on completion day meets the duty and later delivery misses it. The response retains the due date and institutional target (DC-F02). |
 | 15 | DL-25 leaves the work list on denial. Denial alone can leave a pricing duty or unresolved AR-18 task open. A qualifying FCRA notice ends it, reversal opens a new occurrence or task, and prior history survives (DC-D07, DC-D09, C9-SCORE-15, C9-SCORE-TASK). |
 | 16 | The Examiner and Compliance Specialist receive the same reason evidence. The public resolver returns the expected official Regulation B paragraph and FCRA statute links (DC-F08). The trace and dashboard web tests check representative rendered links. |
-| 17 | A qualifying N-13 accompanied by the section 609(g) disclosure can meet the score duty before approval communication. Ordinary N-12 is refused before approval communication and meets its own duty on a separate send (C9-SCORE-17). Controlled delivery tests also cover consummation timing. |
+| 17 | The modeled N-13 section 609(g) route meets the score duty before approval communication. Ordinary N-12 is refused before approval communication and meets its own duty on a separate send (C9-SCORE-17). Controlled delivery tests cover the consummation boundary. The HTTP case does not independently observe a separate delivery of section 609(g) material. |
 | 18 | Denial and withdrawal remove future DL-24 and DL-25 closing actions. Prior completed evidence remains visible (DC-D07, DC-D09). |
 | 19 | A covered consumer producer without an EIR obligation retains the applicable FCA borrower rights. The missed decision notice and the review clock based on actual receipt are independent evidence (DC-F04). |
 
