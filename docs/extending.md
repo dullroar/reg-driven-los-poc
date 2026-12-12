@@ -41,7 +41,7 @@ Keep the controls that already exist: the role check on each operation, the sepa
 
 ### 5. The Loan Estimate and Closing Disclosure forms
 
-**The gap.** The product produces modeled Loan Estimate and Closing Disclosure content, with tolerance and cash-to-close calculations. It does not produce the official form layouts. Conditional content and some evidence paths remain bounded by the open issues. Requirement 119 supplies HMDA cost fields from supported Closing Disclosure evidence.
+**The gap.** The product shows modeled Loan Estimate and Closing Disclosure content in a demo layout. It calculates tolerances and cash to close. The deferred issues describe limits on conditional content and evidence. Requirement 119 supplies HMDA cost fields from supported Closing Disclosure evidence.
 
 **The seam.** `src/los/services/disclosures.py` handles disclosure evidence. The notice templates are `src/los/notices/templates/N-08-LE.txt.j2` and `src/los/notices/templates/N-08-CD.txt.j2`. Review the content, calculations and conditional evidence with counsel before adding official layouts. The timing logic (DL-01 to DL-07b) is in `src/los/deadlines/`. Keep the events that the send records, because the deadline engine reads them.
 
@@ -61,7 +61,7 @@ Keep the controls that already exist: the role check on each operation, the sepa
 
 **The gap.** The CECL loss calculation (requirements 189, 191 to 194), the Call Report and capital items (216, 218, 221, 223 to 225), and a few others are not built. `docs/spec/deferred.csv` lists each one with the reason.
 
-**The seam.** Each deferred ID is a row in `docs/spec/deferred.csv`. To build one, remove its row, add the attributes, the rule or the report, and the tests that name the ID. `python3 scripts/trace.py coverage --strict` shows what is missing.
+**The seam.** Each deferred ID has a row in `docs/spec/deferred.csv`. Add the attributes, rule or report, and tests that name the ID. Remove its deferral when the product meets the requirement. Run `python3 scripts/trace.py reqs --strict` to check the requirement dispositions and `python3 scripts/trace.py coverage --strict` to check rule and acceptance markers.
 
 ### Also
 

@@ -6,7 +6,7 @@ This is a proof of concept of a loan origination system (LOS) for a Farm Credit 
 
 A reader can follow one sentence of a regulation to a requirement, to a data attribute, to a rule, to a test and to a screen. The [walkthrough](./docs/walkthrough/README.md) shows how. [What this proves](./docs/what-this-proves.md) says what the project shows and what it does not show.
 
-All data is fictional. The product has no authentication or tax ID encryption. Keep it on your own computer. The modeled disclosures do not use the official form layouts. The HMDA register file is a draft, not a validated filing.
+All data is fictional. The product has no authentication or tax ID encryption. Keep it on your own computer. The disclosures present modeled content in a demo layout. The HMDA register file stays in draft until filing validation passes.
 
 ## Try it with Docker
 

@@ -23,7 +23,6 @@ The demonstration has applications in several stages, from an inquiry to a booke
 | A-2027-0016 | A home loan that is out of compliance: the Loan Estimate was late. |
 | A-2027-0017 | A loan in closing preparation, with open conditions before closing. |
 | A-2027-0018 | A denied application. |
-| A-2027-0024 | A farm company whose loan is over the lending limit. |
 | A-2027-0026 | A home loan with no Loan Estimate yet. |
 
 ## Stop 1: the work of one person (2 minutes)
@@ -91,7 +90,7 @@ Job aid: [Other roles](./job-aids/Job%20Aid-Other%20Roles.md).
 
 Click **Disclosures and tolerance for this credit request** and find **Closing-cost tolerance**. Click **Open sent Closing Disclosure**. Find **Summaries of Transactions** and **Cash to Close**. The return link leads to the same credit request.
 
-The modeled content is not the official form layout. The tolerance result covers supported evidence; some credit revision evidence remains in review. This stop was verified by an automated keyboard walk at width 1280, not by staff.
+The disclosures present modeled content in a demo layout. The tolerance result uses the evidence on file. Some credit revisions still need review. An automated keyboard walk verified this stop at a viewport width of 1280 pixels. Staff usability testing is separate.
 
 ## Stop 7: a denial (2 minutes)
 
@@ -121,7 +120,7 @@ uv run los api call gates.check --db var/demo.sqlite3 --user u-officer --path ap
 
 ## Close (1 minute)
 
-**Say** that the institution answers are working assumptions. No lawyer reviewed the specification or the code, and staff have not tested this plan. The role selector has no authentication; use fictional data only. Show [what-this-proves.md](./what-this-proves.md): what the product proves and what it does not.
+**Say** that the institution answers are working assumptions. Counsel review and staff testing remain open. The role selector has no authentication. Use fictional data only. Show the evidence and limits in [What this proves](./what-this-proves.md).
 
 ## If you want to run more
 

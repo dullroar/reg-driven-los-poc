@@ -12,7 +12,7 @@ RESPA and the Military Lending Act are modeled for origination. A documented mor
 
 ## 2. The proof
 
-Run each command from the root of the repository. The test and HTTP figures are from checkpoint T on 2026-12-12; the commands reproduce the measurements when run with the same inputs. The [cycle 8 summary](../test-cases/results/cycle-8-summary.md) records the evidence and its limits.
+Run each command from the root of the repository. The test and HTTP figures are from checkpoint T on 2026-12-12. The commands reproduce them with the same inputs. The [cycle 8 summary](../test-cases/results/cycle-8-summary.md) records the evidence and its limits.
 
 | What | Number | Command |
 | --- | --- | --- |

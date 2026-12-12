@@ -281,7 +281,7 @@ Source: `tests/acceptance/test_at_01.py`
 
 ## What the proof of concept does not do
 
-The product produces modeled Loan Estimate content, not the official form layout. The send path checks supported content and records the event; the deadline engine uses that event to track timing. Missing evidence and conditional content can still limit the result. The office calendar is a fixed data file with holidays for 2026 to 2028 only, so a date outside those years counts no holiday. A daily job marks an open row `missed` after its due date; the status does not change at the moment the date passes.
+The product shows modeled Loan Estimate content in a demo layout. The send path checks supported content and records the event. The deadline engine uses that event to track timing. Missing evidence and conditional content can still limit the result. The office calendar has holidays for 2026 to 2028. A daily job marks an open row `missed` after its due date.
 
 ## Exercise
 
