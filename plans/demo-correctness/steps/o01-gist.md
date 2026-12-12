@@ -1,15 +1,15 @@
 ---
 id: o01-gist
-status: pending
+status: done
 depends_on: [z01-spec-revision]
 touches:
   - docs/spec/gist-sync.json
 lane: none
 gate: python3 scripts/spec_sync.py check
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-12T12:50:25Z"
+evidence: gate passed 2026-12-12 (operator step, driver-verified)
 ---
 
 # Publish the approved specification revision
