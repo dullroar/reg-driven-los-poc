@@ -1,6 +1,6 @@
 # Owner and counsel decisions for revision 4
 
-Date: 2026-12-12. These are unresolved questions and implementation boundaries in the loan origination proof of concept. The sources and policy need review before real use. The options below are candidates, not legal conclusions. The second option keeps the present boundary; it does not authorize bypass of a duty. The issue IDs identify the evidence record. Some items need implementation work as well as a decision. Each issue and initial behavior preserves its original context. The disposition after the options records later work and controls where the history differs.
+This record lists 42 deferred items as of December 12, 2026. For each item, the proof of concept keeps the current evidence rules until the owner or counsel approves a change. Case-specific limits appear in the disposition. Review the source and the institution policy before using these decisions on real loans.
 
 ## a01-duty-transitions
 
@@ -8,11 +8,7 @@ Date: 2026-12-12. These are unresolved questions and implementation boundaries i
 
 **Initial working behavior.** Keep an uncertain duty due. Preserve met and missed history and reassess actual triggers and evidence after reversal.
 
-**Option 1: resolve and extend.** Owner and counsel should decide uncertain transitions and notice validity for each duty and case.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
+**Decision for the owner or counsel.** Owner and counsel should decide uncertain transitions and notice validity for each duty and case.
 
 ## a01-fca-and-flood-scope
 
@@ -20,11 +16,7 @@ Deferred. Keep the working reading and limits above. The owner and counsel must 
 
 **Initial working behavior.** Do not grant an uncertain business exemption. Preserve each required policy basis and keep an uncertain escrow duty open. The source audit identifies the checked editions.
 
-**Option 1: resolve and extend.** Counsel should resolve classification, documentation and multi-property cases and verify effective text for each case date.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
+**Decision for the owner or counsel.** Counsel should resolve classification, documentation and multi-property cases and verify effective text for each case date.
 
 ## a02-completion-and-recurrence
 
@@ -32,11 +24,7 @@ Deferred. Keep the working reading and limits above. The owner and counsel must 
 
 **Initial working behavior.** Keep a duty open without matching evidence. A prior act cannot meet a new duty. Receipt and contract are distinct from a list send or selection.
 
-**Option 1: resolve and extend.** Confirm the evidence and occurrence rules for each duty. Steps a12 and a14 implement the specified controls.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
+**Decision for the owner or counsel.** Confirm the evidence and occurrence rules for each duty. Steps a12 and a14 implement the specified controls.
 
 ## a02-ybs-classification
 
@@ -44,11 +32,7 @@ Deferred. Keep the working reading and limits above. The owner and counsel must 
 
 **Initial working behavior.** The verified non-farm rural-home demo case is not applicable. Unknown or possible eligible farmer cases remain indeterminate until resolved.
 
-**Option 1: resolve and extend.** The owner and counsel should confirm classifications and the instructions for each filing year.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
+**Decision for the owner or counsel.** The owner and counsel should confirm classifications and the instructions for each filing year.
 
 ## a03-prior-flood-proof
 
@@ -63,13 +47,11 @@ review when the prior record cannot prove the current duty. A fresh act uses
 the normal evidence path. The code does not treat a recent date, address or
 plain event as proof of the missing facts.
 
-**Option 1: resolve and extend.** Define typed, scoped evidence for the original SFHDF and its basis, the
+**Decision for the owner or counsel.** Define typed, scoped evidence for the original SFHDF and its basis, the
 applicable map update check, the transaction and the lender, and for the
 borrower notice and receipt. Define how staff verify reuse for each kind of
 transaction. Review against 42 USC 4104b(e), the interagency SFHDF Q&A 4,
 and 12 CFR 614.4955.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
 
 Deferred. The checked SFHDF note supports the stated reuse conditions, but the current record cannot prove them for each transaction. Keep the new occurrence open when scoped proof is missing. Counsel must confirm the separate notice and receipt evidence before a reuse workflow is specified.
 
@@ -79,9 +61,7 @@ Deferred. The checked SFHDF note supports the stated reuse conditions, but the c
 
 **Initial working behavior.** The checkpoint tests recorded submission evidence over ordinary and weekend deadlines without modeling a live filing or assigning a year-end event to an arbitrary application.
 
-**Option 1: resolve and extend.** Choose the institution-year source of the annual filing obligation and the role or scheduled job that records it once. Make the occurrence independent of the application chosen to view it. Preserve the ability to reconcile existing external evidence against the matching date and year.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Choose the institution-year source of the annual filing obligation and the role or scheduled job that records it once. Make the occurrence independent of the application chosen to view it. Preserve the ability to reconcile existing external evidence against the matching date and year.
 
 Deferred. The controlled deadline and evidence tests exercise a known `reporting_year_ended` trigger. The live HTTP case verifies weekday and both weekend boundaries, recorded proof by year and idempotence without inventing a trigger or making a regulatory submission.
 
@@ -91,9 +71,7 @@ Deferred. The controlled deadline and evidence tests exercise a known `reporting
 
 **Initial working behavior.** The checkpoint separates the live HTTP availability check from the legal-timing fixtures. It does not extend valuation completion to accept an unaudited revision.
 
-**Option 1: resolve and extend.** Define how the assigned evaluator records a truly revised appraisal, its document, the recorded and effective times, the prior version and the revision basis. Keep the previously completed version and any decision or copy that relied on it. A clerical assertion cannot clear a changed estimate, calculation or method. Agree on where a material revision requires new evaluation or underwriting evidence before implementing the API.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Define how the assigned evaluator records a truly revised appraisal, its document, the recorded and effective times, the prior version and the revision basis. Keep the previously completed version and any decision or copy that relied on it. A clerical assertion cannot clear a changed estimate, calculation or method. Agree on where a material revision requires new evaluation or underwriting evidence before implementing the API.
 
 Deferred. Cycle 4 uses live HTTP to check the ordinary waiver boundary and the independent HPML copy obligation. The controlled valuation-copy tests supply actual distinct event versions and verify the clerical evidence requirements separately. This does not prove that the current API can author and deliver a later revised appraisal from start to finish. No permission or evidence check is relaxed.
 
@@ -103,9 +81,7 @@ Deferred. Cycle 4 uses live HTTP to check the ordinary waiver boundary and the i
 
 **Initial working behavior.** B01 defined the corrected lending-limit reading and independent acceptance examples. It did not change the executable rule or its existing assertion. No generic government guarantee is presumed to meet the federal exclusion.
 
-**Option 1: resolve and extend.** B02 implements documented applicable terms and writes explicit liability, independent-basis and refusal tests. Any change to an existing protected expectation needs separately authorized disposition. Keep capital treatment and unverified program eligibility outside the demo.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** B02 implements documented applicable terms and writes explicit liability, independent-basis and refusal tests. Any change to an existing protected expectation needs separately authorized disposition. Keep capital treatment and unverified program eligibility outside the demo.
 
 Deferred pending the B02 implementation and exact test review. Preserve the existing gate and do not call the former executable assumption evidence of the revised specification.
 
@@ -117,9 +93,7 @@ B02 later added scoped guarantee liability and evidence checks. Independent veri
 
 **Initial working behavior.** B01 specified the applicable findings, decision evidence, historical result and rerun. It did not assert a standard unsupported weight or invent a permanent-financing criterion.
 
-**Option 1: resolve and extend.** Use an independently supported applicable rule and criterion in each demonstrated case. Leave any uncovered classification weight unresolved. Verify additional capital classes separately.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Use an independently supported applicable rule and criterion in each demonstrated case. Leave any uncovered classification weight unresolved. Verify additional capital classes separately.
 
 The reclassification record demonstrates an authorized, request-scoped act with a substantial-completion
 attestation and an observed property cash-flow period assessed against a named version of the permanent-financing
@@ -136,9 +110,7 @@ classification separate from the unresolved weight. [12 CFR 628.32](https://www.
 
 **Initial working behavior.** B01 defined a separate facility field with six explicitly uncalibrated local labels. Missing proof remains under review, without any estimate, official grade, filing value or automatic conversion. It also kept separate actual exposure-class evidence.
 
-**Option 1: resolve and extend.** Obtain the applicable Combined System Risk Rating Guidance and institutional calibration. Confirm labels, loss breakpoints, guarantee treatment and classification of different portions with the institution before implementing or interpreting any of them.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Obtain the applicable Combined System Risk Rating Guidance and institutional calibration. Confirm labels, loss breakpoints, guarantee treatment and classification of different portions with the institution before implementing or interpreting any of them.
 
 Deferred. State the absence of calibration in the demo. The policy 14-grade nominal map does not close the gap.
 
@@ -148,9 +120,7 @@ Deferred. State the absence of calibration in the demo. The policy 14-grade nomi
 
 **Initial working behavior.** B01 separated the local offer and reporting choices from binding concentration duties and did not make a universal federal code assignment from a Call Report schedule.
 
-**Option 1: resolve and extend.** Verify institution-specific concentration measures and filing dictionaries before translating any local classification into regulatory data.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Verify institution-specific concentration measures and filing dictionaries before translating any local classification into regulatory data.
 
 Deferred. Do not expose a local code as an official classification or claim comprehensive schedule coverage.
 
@@ -160,9 +130,7 @@ Deferred. Do not expose a local code as an official classification or claim comp
 
 **Initial working behavior.** The guarantee operation records staff-attested sources and separately checks the request, parties, liability and exact exposure fact version. It preserves previous facts after change and end. An authenticated underwriter may attest a same-terms or federal-exclusion assessment tied to supporting evidence. These acts do not verify an agency guarantee or guarantee enforceability as an outside fact. A documented guarantee does not automatically establish the lending-limit exclusion, actual government program eligibility or capital treatment.
 
-**Option 1: resolve and extend.** For real use, reconcile underlying exposure and overlap against an authoritative ledger. Establish permitted document reviewers, obtain and verify actual agreements and terms-compliance evidence, and capture the substantive interdependence findings that apply to each related borrower. Independently verify program and capital rules.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** For real use, reconcile underlying exposure and overlap against an authoritative ledger. Establish permitted document reviewers, obtain and verify actual agreements and terms-compliance evidence, and capture the substantive interdependence findings that apply to each related borrower. Independently verify program and capital rules.
 
 Deferred outside the bounded demonstration. Use synthetic, reviewed evidence only. Do not use the absence of external proof, a status code or the mere existence of a document record as an established legal finding.
 
@@ -172,9 +140,7 @@ Deferred outside the bounded demonstration. Use synthetic, reviewed evidence onl
 
 **Initial working behavior.** B03 separated applicant assignment, a staff profile, and involvement on an exact request at the action date. The demo can show documented numeric identifiers and the supported `NA` route. A completed lock keeps its stored value and the IDs of its relied-on facts. No update claims outside verification or permission to submit.
 
-**Option 1: resolve and extend.** Define the reviewer, authority reference and correction act for superseding incorrect involvement without erasing originals. Keep separate handling for an open register and a locked register. Confirm the applicable policy, any purchased-loan rules and exemption eligibility before using them.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Define the reviewer, authority reference and correction act for superseding incorrect involvement without erasing originals. Keep separate handling for an open register and a locked register. Confirm the applicable policy, any purchased-loan rules and exemption eligibility before using them.
 
 Deferred. Do not substitute a current staff assignment, guess an identifier or use an unproved exemption to clear a gap.
 
@@ -184,9 +150,7 @@ Deferred. Do not substitute a current staff assignment, guess an identifier or u
 
 **Initial working behavior.** C01 retained the distinctions and marked unresolved interpretations. It did not implement a legal-content source or represent a fictional demonstration delivery as an actual disclosure.
 
-**Option 1: resolve and extend.** Verify official material, permitted channels and operational calendars for each distinct duty before asserting completion. Confirm the assistance criteria, GFE/HUD population, affiliated-referral alternatives and any applicable state escrow limit with counsel. Model institution and transaction scope without borrowing another regime's exception.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Verify official material, permitted channels and operational calendars for each distinct duty before asserting completion. Confirm the assistance criteria, GFE/HUD population, affiliated-referral alternatives and any applicable state escrow limit with counsel. Model institution and transaction scope without borrowing another regime's exception.
 
 Deferred. Keep unsupported coverage, delivery and timing in review; do not declare a simulated act legally complete.
 
@@ -208,13 +172,11 @@ delivery. The documented complete negative paths are limited. Unknown lender
 limbs, exceptional property arrangements, unresolved geography, uncertain
 annual periods and a missing or uncertain legal route stay in review.
 
-**Option 1: resolve and extend.** Confirm the appropriate annual date and scope of the annual creditor volume
+**Decision for the owner or counsel.** Confirm the appropriate annual date and scope of the annual creditor volume
 evidence for additional lender patterns before applying them. A loan contract
 with unclear structure, assignment or situs needs independent review. Duties,
 content, delivery and escrow are separate work. Keep the consummation control and
 do not clear it by a generic unsupported RESPA claim.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
 
 Deferred. Keep unresolved predicates in review. Independent duty evidence
 and document verification are not part of the coverage determination.
@@ -254,7 +216,7 @@ without the optional, typed proposal is not classified as a RESPA
 preparation charge. Servicer and manufactured-home-only scope need
 independent evidence before the product can decide.
 
-**Option 1: resolve and extend.** Verify electronic provision requirements, the live counseling-list
+**Decision for the owner or counsel.** Verify electronic provision requirements, the live counseling-list
 sources, the approved material and the applicable Regulation X timing and
 document-retention anchors before using this proof of concept with real
 documents. For a charge, identify the specified statement, charged
@@ -269,8 +231,6 @@ Primary sources are [the counseling-list rule](https://www.consumerfinance.gov/r
 [affiliated disclosure and recordkeeping](https://www.consumerfinance.gov/rules-policy/regulations/1024/15/),
 and [the specified preparation-charge prohibition](https://www.consumerfinance.gov/rules-policy/regulations/1024/12/).
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
 Deferred for unsupported proof and timing alternatives. No outside
 notice is sent. Do not use a fictional summary or a generic timestamp as
 the legal delivery or the basis for disposal.
@@ -284,11 +244,7 @@ assigned to `t07-escrow-estimate`.
 
 **Initial working behavior.** The draft requires evidence and review; no exemption is inferred from the ACA label or unsupported calculation.
 
-**Option 1: resolve and extend.** Obtain counsel guidance and validate any additional cash-flow solver before enabling these paths.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
+**Decision for the owner or counsel.** Obtain counsel guidance and validate any additional cash-flow solver before enabling these paths.
 
 ## c05-mla-proof-boundaries
 
@@ -296,15 +252,11 @@ Deferred. Keep the working reading and limits above. The owner and counsel must 
 
 **Initial working behavior.** Fictional bureau and manual source acts carry request/person and source provenance without claiming a statutory safe harbor. A documented staff review of a narrow active-duty order is labeled as staff-attested, not independently authenticated. Simulation stays indeterminate. This draft does not establish legal disclosure compliance.
 
-**Option 1: resolve and extend.** Complete source authentication and exact transaction/account timestamps; revisit applicant roster, evidence freshness and annual threshold scope. Implement the full disclosure, MAPR and prohibited-term evidence in the later scoped step and seek counsel review of institution-specific exceptions.
+**Decision for the owner or counsel.** Complete source authentication and exact transaction/account timestamps; revisit applicant roster, evidence freshness and annual threshold scope. Implement the full disclosure, MAPR and prohibited-term evidence in the later scoped step and seek counsel review of institution-specific exceptions.
 
 The preliminary unsecured personal-credit path supports a documented monthly written agreement with more than four installments and current matching terms. A finance-charge-only path remains review until current, scoped pricing or contract evidence proves the charge. Unsupported payment schedules also remain review.
 
 The mixed tractor and cash path verifies the current allocation and lien from recorded facts. The documentary source is staff-attested, not independently authenticated. An ordinary cash advance secured by one already-owned motor vehicle is supported when exact ownership, title, lien and current written terms are documented. Other secured structures remain review. C06 must assess any prohibited security separately.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
 
 ## c06-mla-evidence-and-calculation-limits
 
@@ -316,11 +268,7 @@ Recorded Regulation Z evidence identifies a staff-attested source document and h
 
 **Initial working behavior.** The demo records scoped staff reviews and previews the modeled disclosure. Unsupported cases stay in review.
 
-**Option 1: resolve and extend.** Add independently verifiable source and delivery evidence, supported pricing schedules and open-end cycle data before relying on those paths. Validate disclosure content and institution-specific exceptions with counsel. Do not infer a statutory safe harbor from staff or simulated evidence.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
+**Decision for the owner or counsel.** Add independently verifiable source and delivery evidence, supported pricing schedules and open-end cycle data before relying on those paths. Validate disclosure content and institution-specific exceptions with counsel. Do not infer a statutory safe harbor from staff or simulated evidence.
 
 ## c10-notices-rest-n07-model-clause-compare
 
@@ -328,9 +276,7 @@ Deferred. Keep the working reading and limits above. The owner and counsel must 
 
 **Initial working behavior.** The template `N-07.txt.j2` is the best reading. The data function stops with a `ControlError` when AR-16 does not set `escrow_required`.
 
-**Option 1: resolve and extend.** None to the specification. The check is a task for a person.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** None to the specification. The check is a task for a person.
 
 Deferred for a compliance officer or counsel to compare the finished notice with the model clause. The automated comparison on 2026-12-10 used [12 CFR 614.4935(a) and (b) and Subpart S Appendix A](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-614/subpart-S). The demo template now says when and for how long the premiums and fees are collected, and who is paid from the escrow account. This applies both when escrow is required and when the lender may require it later. The text does not promise a separate account dedicated to flood insurance. Template version 3 applies to new notices and does not change previously sent texts or the N-06 delivery pairing. The source comparison and automated tests do not complete the deferred human review.
 
@@ -346,9 +292,7 @@ Deferred for a compliance officer or counsel to compare the finished notice with
 - A row is valid only when each required field is present and the monitoring information of each applicant is not empty.
 - A locked quarter does not take a new build.
 
-**Option 1: resolve and extend.** Add the FIG mapping to section E, with its source. The operator decides.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Add the FIG mapping to section E, with its source. The operator decides.
 
 Deferred. The mapping needs the current FIG and a compliance review. This project does not do it. The note after the table of OI-09 to OI-11 in Part III now says that the register keeps internal codes. The compliance officer must supply and confirm the mapping before a real filing.
 
@@ -363,9 +307,7 @@ Later work added dated FIG layouts, mappings and bounded local edits. The draft 
 
 **Initial working behavior.** The specification states the readings. This step may not change data or code.
 
-**Option 1: resolve and extend.** Add the attributes or parameters for the option rights, the index source and the notice time. Make the `notices.csv` send event equal to the event of its deadline, or list both.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Add the attributes or parameters for the option rights, the index source and the notice time. Make the `notices.csv` send event equal to the event of its deadline, or list both.
 
 Deferred. The operator or a later step owns the data. A person must also read the wording of N-04 and N-06 against 12 CFR 617.7120, 617.7130 and 614.4955. Raised by the issues `c10-notices-rest-n04-n06-readings` and `c17-services-review-deadline-events`.
 
@@ -375,7 +317,7 @@ Deferred. The operator or a later step owns the data. A person must also read th
 
 **Initial working behavior.** It wrote the targets in the specification and made no code change.
 
-**Option 1: resolve and extend.** Follow-ups for code, one line each:
+**Decision for the owner or counsel.** Follow-ups for code, one line each:
 
 - AR-14: give `not_applicable` when AR-01 is `consumer`. Remove the AR-14 lines from the `expected.csv` files of the consumer scenarios (e01-seed-consumer-ar14-consumer-loan).
 - IC-1: let the seed loader load EV-10. Give `s07-dec-1` a decider and a delegation (e07-controls-seed-decision-has-no-delegation).
@@ -387,8 +329,6 @@ Deferred. The operator or a later step owns the data. A person must also read th
 - DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31, DL-32: add completion events and acts (f03-review-deadlines-completion-evidence).
 - IC-4: store the version IDs with each locked HMDA register row (f05-review-data-controls-report-lineage).
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
 Deferred. These items are for the operator to plan as code steps. No code changes in revision 2.
 
 ## s01-spec-corrections
@@ -397,9 +337,7 @@ Deferred. These items are for the operator to plan as code steps. No code change
 
 **Initial working behavior.** Revision 4 states the checked requirements. Missing decisive facts remain indeterminate or require attention. A policy target is not a legal finding. Do not infer score use from report use. Count each building once. Do not infer a closing from a favorable review. The code is not changed in this step.
 
-**Option 1: resolve and extend.** Keep these corrections. Later steps must build and verify them, resolve allocation evidence and coverage questions with the owner or counsel, and close this issue only when the implementation and evidence agree.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Keep these corrections. Later steps must build and verify them, resolve allocation evidence and coverage questions with the owner or counsel, and close this issue only when the implementation and evidence agree.
 
 Deferred in part. Revision 4 applies the source corrections. The later steps implement bounded paths, but the related flood allocation, score provenance and request authority issues retain separate review limits. Their completion is not inferred from this issue alone.
 
@@ -409,7 +347,7 @@ Deferred in part. Revision 4 applies the source corrections. The later steps imp
 
 **Initial working behavior.** It wrote the targets in the specification. It changed no code.
 
-**Option 1: resolve and extend.** Follow-ups for code, one item each:
+**Decision for the owner or counsel.** Follow-ups for code, one item each:
 
 1. DL-26 and the other duties from a state: open a new duty when a change makes the duty new (for example a new structure as collateral). Tie the act that meets it to that duty. When AR-18 changes between the notice and the score disclosure, do not let an earlier send meet the new row (b02-deadline-rows-once).
 2. DL-30: make one row for each credit request. The rows now have the application as the subject (7.2, revision 2).
@@ -436,8 +374,6 @@ Items 10 to 17 come from the owner decisions of 2026-12-08. Each one is a target
 
 No code follow-up is needed for two decisions: the choice of the relied-on valuation already falls under IC-2 (k01-walk-findings-valuation-order-duty), and a record with no retention class already has no disposal date (k01-walk-findings-fca-retention).
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
 Deferred. These items are for the operator to plan as code steps. No code changes in revision 3. Items 10 to 17 were added on 2026-12-08, after the owner decided the ten deferred issues. Items 18 and 19 were added later the same day.
 
 Item 13 is implemented by `s13-override`. The reviewer must be a different user with the Approver or Compliance Specialist role. Approval and refusal are mutually exclusive. A refused request remains in the review history and reports, with the reason, reviewer and time. It no longer counts as pending review and does not resolve the rule itself.
@@ -450,9 +386,7 @@ Item 13 is implemented by `s13-override`. The reviewer must be a different user 
 
 An older communication can meet the duty only when the request, recipient, notice and applicable basis are clear from the record. Other older evidence remains available for review and cannot clear the closing condition.
 
-**Option 1: resolve and extend.** Record this demonstration boundary and confirm the set of material terms. Add request-specific consumer membership before using one application for credit requests with different borrowers.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Record this demonstration boundary and confirm the set of material terms. Add request-specific consumer membership before using one application for credit requests with different borrowers.
 
 Deferred. The demonstration uses the material changes and evidence limits described above. The owner and counsel must confirm the material-term set and request-specific membership before extending this model.
 
@@ -462,9 +396,7 @@ Deferred. The demonstration uses the material changes and evidence limits descri
 
 **Initial working behavior.** It requires explicit score-use evidence. A scored decision records the scores actually selected by the scorecard. The pricing notice uses a recorded basis for the intended consumer and request. An unclear past record stays visible for review. A contradictory later score from another agency sends the unavailable-score route to review because its request cannot always be proved. The demonstration does not treat simulated comparisons as real distributions.
 
-**Option 1: resolve and extend.** Describe the evidentiary boundaries and the separate delivery rules. Specify how compliance can record missing evidence for a decision already on file without changing the decision, and how future report records can link to a request. Confirm a real score-comparison source before using these disclosures outside the demonstration.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Describe the evidentiary boundaries and the separate delivery rules. Specify how compliance can record missing evidence for a decision already on file without changing the decision, and how future report records can link to a request. Confirm a real score-comparison source before using these disclosures outside the demonstration.
 
 Deferred. Require explicit score-use evidence and retain unclear historical records for review. The owner must decide how to add historical evidence without changing the decision and how to link reports to requests; counsel must review a real comparison source.
 
@@ -479,11 +411,9 @@ authority and a positive producer eligibility result for a covered ACA request.
 It uses the two named authorities for the Subpart D exclusions. Missing evidence
 requires review. It does not apply those exclusions to other subparts.
 
-**Option 1: resolve and extend.** Define the evidence for each request's lending authority and the treatment of
+**Decision for the owner or counsel.** Define the evidence for each request's lending authority and the treatment of
 mixed borrowers, qualified lender types and the limited exceptions in sections
 617.7010 and 617.7015. Obtain a review of the coverage mapping.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
 
 Deferred. The request-level authority is the bounded working model above. Counsel must review mixed borrowers, qualified lender types and the stated exceptions before the coverage mapping is extended.
 
@@ -507,9 +437,7 @@ At that stage these points stayed open:
 - The system does not check the acceptance of a private policy (`private_policy_basis`, requirement 162).
 - G-06 compares with the amount of AR-16, which uses the loan amount and not the outstanding principal balance.
 
-**Option 1: resolve and extend.** State in section 7.3 that G-05 and G-06 need flood building coverage of at least `required_coverage`. State the day on which the policy must be in force. State how to treat more than one policy, a replaced policy and more than one loan on one collateral.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** State in section 7.3 that G-05 and G-06 need flood building coverage of at least `required_coverage`. State the day on which the policy must be in force. State how to treat more than one policy, a replaced policy and more than one loan on one collateral.
 
 Deferred. The owner decides. The code now blocks G-05 and G-06 when the flood building coverage in force is less than the required coverage, as the working assumption above says. The record of DL-28 does not compare the amounts.
 
@@ -523,9 +451,7 @@ The code distinguishes a recorded outstanding principal balance from an originat
 
 **Initial working behavior.** Mark these readings **[U]**. Keep the current summaries labeled as demonstrations. Preserve exact evidence and require review when a required calculation or source is unsupported. Do not claim official form compliance.
 
-**Option 1: resolve and extend.** Have counsel verify the unchecked readings and the applicable form requirements before using the content for actual disclosures. Confirm the full HMDA reporting conditions separately.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Have counsel verify the unchecked readings and the applicable form requirements before using the content for actual disclosures. Confirm the full HMDA reporting conditions separately.
 
 Deferred to owner and counsel review. The existing summaries remain demonstrations. Later code steps must not turn an unsupported reading into evidence of compliance.
 
@@ -535,9 +461,7 @@ Deferred to owner and counsel review. The existing summaries remain demonstratio
 
 **Initial working behavior.** Mark these boundaries **[U]**. Require review for unresolved year selection, a missing asset threshold, and unmodeled exemption criteria. Do not infer a QM appraisal exemption from ATR exemption. Apply the general ATR factors when covered.
 
-**Option 1: resolve and extend.** Have counsel verify the annual selection event, current asset threshold, filing format and the portfolio factor reading. Verify other QM criteria before automating their appraisal exemption.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
+**Decision for the owner or counsel.** Have counsel verify the annual selection event, current asset threshold, filing format and the portfolio factor reading. Verify other QM criteria before automating their appraisal exemption.
 
 Deferred to owner and counsel review. Later implementation must preserve review for unsupported criteria and must not invent a threshold or filing value.
 
@@ -549,15 +473,13 @@ Deferred to owner and counsel review. Later implementation must preserve review 
 
 The 10 percent calculation can produce a fractional-cent excess. The rule text does not specify a payable-cent rounding policy. A fractional-cent remaining cure is held for review rather than rounded or passed to the cents-only refund API.
 
-**Option 1: resolve and extend.** Capture the original construction reservation and lender-credit fields on future disclosures, and implement later settlement adjustments; decide and document any payable-cent policy before calculating a fractional-cent cure. Preserve the original locked consummation evidence and the provenance of each adjustment.
+**Decision for the owner or counsel.** Capture the original construction reservation and lender-credit fields on future disclosures, and implement later settlement adjustments; decide and document any payable-cent policy before calculating a fractional-cent cure. Preserve the original locked consummation evidence and the provenance of each adjustment.
 
 The construction calculation accepts authenticated `original_on`, `expected_settlement_on`, `initial_construction`, `original_reservation`, and `permit_issued_on` evidence. The revision service binds those facts to the actual original communication and a separate construction/permit record; the current summary does not print them, and the prototype does not create or infer a reservation retrospectively. The credit revision service accepts original and revised request-scoped communication IDs and their disclosed `specific` and `general` credit amounts, plus documented lock and cause evidence. T08/T09 would need to capture the two credit fields on each actual disclosure before the product can apply a credit baseline reset. Current nonzero estimated credits without matching original disclosure fields remain under review.
 
 A fully documented prior refund that reduces the remaining amount to zero is held for review until corrected-disclosure evidence is established. It does not suppress the duty or create a new monetary amount.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t06-calculation-scope
 
@@ -565,11 +487,9 @@ Deferred. Keep the working limits and evidence review described above. The owner
 
 **Initial working behavior.** The initial calculation record accepts a complete fixed-rate monthly schedule and complete borrower-paid fee allocations. It records the input fact versions. It accepts fees included in the note face and fixed-rate mortgage insurance with explicit evidence. It accepts a specific credit against a cash-paid non-finance fee. It refuses credits against finance charges or financed fees and adjustable projections with mortgage insurance. It refuses nonprepaid finance fees. Signed prepaid interest requires a matching one-advance dated APR schedule. Combined dated evidence with mortgage insurance or multiple advances needs review. The adjustable-rate path requires a sourced index and contract caps. Its conditional bounds support one periodic cap and a lifetime ceiling and floor. Other cap and payment structures need review.
 
-**Option 1: resolve and extend.** Define the evidence and allocation rules for each unsupported case. Verify the calculated results and projected ranges against the governing disclosures.
+**Decision for the owner or counsel.** Define the evidence and allocation rules for each unsupported case. Verify the calculated results and projected ranges against the governing disclosures.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t06-finance-charge-evidence-limits
 
@@ -577,11 +497,9 @@ Deferred. Keep the working limits and evidence review described above. The owner
 
 **Initial working behavior.** The partial implementation marks legacy decisions unverified. A new evidence-based decision reports missing proof. It keeps a supported included amount and the timing of that amount separate from the FCA effective-interest-rate flag. It does not establish that a legacy result is a valid finance charge.
 
-**Option 1: resolve and extend.** Define the required evidence, payer allocations and supported special exclusions for each fee type. Require review when the facts do not support a decision.
+**Decision for the owner or counsel.** Define the required evidence, payer allocations and supported special exclusions for each fee type. Require review when the facts do not support a decision.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t07-escrow-payment-evidence
 
@@ -589,11 +507,9 @@ Deferred. Keep the working limits and evidence review described above. The owner
 
 **Initial working behavior.** The analysis asks for review when division would need rounding. It does not invent cents. When terms exist, staff identify whether the recorded term payment is the full mortgage payment or principal and interest. They provide a source document. The analysis reconciles the stated amount and asks for review on a conflict. For a loan-condition account, a first payment date that conflicts with current request facts or terms is refused. A later optional account uses its own first escrow payment date. Staff confirm that the statement document contains the previewed details and record separate delivery evidence.
 
-**Option 1: resolve and extend.** Define the cents allocation method and the relationship between the term-set payment and the monthly mortgage payment. Define how to resolve an evidence conflict without erasing the earlier account record.
+**Decision for the owner or counsel.** Define the cents allocation method and the relationship between the term-set payment and the monthly mortgage payment. Define how to resolve an evidence conflict without erasing the earlier account record.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t08-credit-revision-row
 
@@ -606,13 +522,11 @@ in its immutable snapshot. The existing tolerance revision check is unchanged.
 A credit revision that lacks its required exact text evidence stays in review.
 A revised notice alone does not reset the baseline.
 
-**Option 1: resolve and extend.** Define whether a verified aggregate row, an immutable component snapshot and
+**Decision for the owner or counsel.** Define whether a verified aggregate row, an immutable component snapshot and
 supporting allocation documents can establish the exact component amounts for
 a credit revision. Update the evaluator and its tests only after that decision.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t08-historical-offer-boundary
 
@@ -627,12 +541,10 @@ review flag and does not claim to revise that record. An unscoped intent
 can apply only when the application has one request. With several requests,
 the intent must identify the request before it removes the offer expiry.
 
-**Option 1: resolve and extend.** Confirm the evidence and review process for a historical notice that lacks
+**Decision for the owner or counsel.** Confirm the evidence and review process for a historical notice that lacks
 original offer terms, and for an intent event on a multi-request application.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t09-closing-disclosure-evidence-limits
 
@@ -643,11 +555,9 @@ Deferred. Keep the working limits and evidence review described above. The owner
 
 **Initial working behavior.** The two home purchases use executed fixed-rate terms, dated loan calculations, documented settlement charges and the latest delivered Loan Estimate for the request. The stored text presents the applicable content for these transactions. The receipt of a verified correction starts DL-06 only when the calculation requires a new wait. The standard purchase and alternative cash-to-close comparisons retain exact amounts and the displayed estimate.
 
-**Option 1: resolve and extend.** Add the executed note and settlement inputs for the remaining products and fee allocations before enabling structured content for those transactions. Use the form required by § 1026.38(t) for delivery outside the demonstration.
+**Decision for the owner or counsel.** Add the executed note and settlement inputs for the remaining products and fee allocations before enabling structured content for those transactions. Use the form required by § 1026.38(t) for delivery outside the demonstration.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t09-closing-disclosure-settlement-evidence
 
@@ -663,14 +573,12 @@ Disclosure or a corrected disclosure decision is represented as established.
 The existing summary remains a summary until the settlement evidence and the
 complete disclosure are connected.
 
-**Option 1: resolve and extend.** Define the source, validation and versioning of settlement balances, payer
+**Decision for the owner or counsel.** Define the source, validation and versioning of settlement balances, payer
 allocations, finance charges and the related payment schedule. Define how a
 corrected disclosure links its evidence to the same credit request and to the
 previous disclosure.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t10-hmda-cost-evidence-limits
 
@@ -680,11 +588,9 @@ The supported structured purchase disclosure records the ATR scope, borrower-pai
 
 **Initial working behavior.** The register uses a verified original communication for the request and reporting cutoff. It retains the communication and send-event evidence in quarter lineage. The annual export returns the source and cutoff selected for each disclosed cost row. A locked quarter stays unchanged. The annual export selects the disclosure issued by the annual cutoff.
 
-**Option 1: resolve and extend.** Add the missing applicability and term evidence for other transactions. Add structured disclosure content for the other loan types before reporting their cost values.
+**Decision for the owner or counsel.** Add the missing applicability and term evidence for other transactions. Add structured disclosure content for the other loan types before reporting their cost values.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t11-dti-evidence-limits
 
@@ -692,11 +598,9 @@ Deferred. Keep the working limits and evidence review described above. The owner
 
 **Initial working behavior.** The request calculation retains its supporting documents and source versions. It shows any excluded income and unresolved debt. The credit decision records the calculation version it used. Subsequent changes leave that decision evidence and a locked register row intact. The result gives a ratio and residual income for the underwriter's consideration.
 
-**Option 1: resolve and extend.** Use the separately reviewed ability-to-repay determination before using the worksheet to establish a closing control. Add a structured schedule for the unsupported loan cases and verify each affected input when the proposal changes.
+**Decision for the owner or counsel.** Use the separately reviewed ability-to-repay determination before using the worksheet to establish a closing control. Add a structured schedule for the unsupported loan cases and verify each affected input when the proposal changes.
 
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
-
-Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
+A recorded or simulated result alone does not establish the missing evidence.
 
 ## t12-atr-qm-evidence-limits
 
@@ -708,10 +612,8 @@ The portfolio test applies the published 2026 and 2027 points-and-fees tiers to 
 
 Add AR-22 to the Regulation Z regime list when the specification next changes. The Regulation Z mark uses the supported ATR conclusion for covered credit. A borrower can qualify for a supported non-QM offer while portfolio status needs review.
 
-**Option 1: resolve and extend.** The documentary records show what an authorized staff member reviewed. The proof of concept holds document references and source versions. The lender remains responsible for authenticating documents, reproducing their contents, and checking that the points-and-fees classification, assets and count cover the right amounts and affiliates. Step rates and contract schedules without a supported capped monthly rate path require review for portfolio qualification.
+**Decision for the owner or counsel.** The documentary records show what an authorized staff member reviewed. The proof of concept holds document references and source versions. The lender remains responsible for authenticating documents, reproducing their contents, and checking that the points-and-fees classification, assets and count cover the right amounts and affiliates. Step rates and contract schedules without a supported capped monthly rate path require review for portfolio qualification.
 
 Other qualified mortgage categories and automatic monitoring of post-consummation transfers are outside this implementation. An ATR exclusion alone does not establish the HPML qualified mortgage appraisal exemption.
-
-**Option 2: retain the current boundary.** Keep the current boundary in the disposition below. Unsupported cases still need review.
 
 Use the current-data gate checks for the implemented scope. Review unsupported cases and the open year-selection and asset-threshold questions before relying on a portfolio finding. [Ability-to-repay requirements and interpretations](https://www.consumerfinance.gov/rules-policy/regulations/1026/43/) · [Retention requirements](https://www.consumerfinance.gov/rules-policy/regulations/1026/25/)

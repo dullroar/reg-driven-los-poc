@@ -22,6 +22,10 @@ Not every requirement applies to every loan. Determining which requirements appl
 
 ## What changed in this version
 
+**Revision 4 (2026-12-09, with later source and implementation reviews).** It adds requirements 226–232 and 240–247, rules AR-20 to AR-22, deadlines DL-35 to DL-41, notices N-14 to N-20, event EV-20 and acceptance cases AT-23 to AT-94. It corrects the consumer, FCA, flood and HMDA readings, and specifies credit structure, RESPA, MLA, TRID and ability to repay. The proof of concept supports bounded cases. Deferred issues and `docs/spec/deferred.csv` retain the unresolved questions and implementation gaps. See `CHANGELOG.md` for the sources and dispositions.
+
+### Earlier changes
+
 **Added:** Part II (the specification) and Part III (questions for counsel and compliance).
 
 **Corrected in Part I:** the rows below were changed after reading the regulation text. Rule and deadline identifiers (AR, DL) refer to Part II.
@@ -78,8 +82,6 @@ Not every requirement applies to every loan. Determining which requirements appl
 - Section 9: a record with no retention class has no disposal date until the institution sets a class and a period.
 - Part III: working answers for OI-09 (HMDA register), OI-10 and OI-11.
 - Section 1.2: new parameter `valuation_copy_prompt_days`.
-
-**Revision 4 (2026-12-09, with later source and implementation reviews).** It adds requirements 226–232 and 240–247, rules AR-20 to AR-22, deadlines DL-35 to DL-41, notices N-14 to N-20, event EV-20 and acceptance cases AT-23 to AT-94. It corrects the consumer, FCA, flood and HMDA readings, and specifies credit structure, RESPA, MLA, TRID and ability to repay. The proof of concept supports bounded cases. Deferred issues and `docs/spec/deferred.csv` retain the unresolved questions and implementation gaps. See `CHANGELOG.md` for the sources and dispositions.
 
 ## Proven by a reference implementation
 

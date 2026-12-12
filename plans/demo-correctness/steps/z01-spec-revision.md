@@ -54,6 +54,9 @@ The code steps wrote issue files where the specification was wrong, silent or un
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- On December 12, 2026, the [revision review checks](../records/z01-review.md) found no open issue. The [owner and counsel record](../records/owner-to-decide.md) lists 42 deferred items. Three prior deferrals had direct implementation evidence and were applied. The strict traces passed for 218 coverage IDs and 240 numbered requirements, with 27 requirements deferred.
+- The [code and evidence follow-ups](../records/code-defects.md) record the unsupported paths that need a later change. The publication step needs the exact reviewed revision and the deferred issue record.
+
 ## Resume notes
 
-(none)
+- Run the full gate and scope check on the candidate commit.
