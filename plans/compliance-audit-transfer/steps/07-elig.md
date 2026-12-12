@@ -6,9 +6,11 @@ touches:
   - src/los/rules/ar10_eligibility_class.py
   - src/los/rules/ar11_scope_of_financing.py
   - src/los/workflow/gates/g01_g04.py
+  - src/los/workflow/gates/g05_g07.py
   - tests/rules/test_ar10.py
   - tests/rules/test_ar11.py
   - tests/workflow/test_gates_g01_g04.py
+  - tests/workflow/test_gates_g05_g07.py
   - docs/spec/issues/**
   - data/reference/**
   - docs/data-dictionary.md
@@ -37,3 +39,6 @@ Include the decision gate and its regression so the offer reads that result.
 
 The processing-purpose check adds a catalog fact. Include the generated
 data dictionary entry for that evidence.
+
+An allocation can change after the offer. Include the closing gate and its
+regression so a newly identified financing limit also holds consummation.
