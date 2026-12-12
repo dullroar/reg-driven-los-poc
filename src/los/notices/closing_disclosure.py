@@ -70,3 +70,41 @@ def settlement_evidence(rt, application_id, request_id, *, as_of=None):
     if not records:
         raise FactError("Documented settlement evidence for this credit request is required.")
     return max(records, key=lambda event: (event.occurred_at, event.event_id))
+
+
+def purchase_settlement_comparison(rt, application_id, request_id, *, as_of):
+    """Join a documented purchase to the exact delivered request-scoped estimate.
+
+    Cost changes need separate section attribution and remain in review here.
+    """
+    from los.calc.closing_cost_allocations import closing_cost_allocations
+    from los.errors import FactError
+    from los.notices.closing_baseline import select_closing_disclosure_baseline
+    from los.workflow.events import events_of
+
+    evidence = settlement_evidence(rt, application_id, request_id, as_of=as_of)
+    rows = rt.conn.execute(
+        "SELECT * FROM communication WHERE application_id = ? AND template_id = 'N-08-LE' AND is_copy = 0",
+        (application_id,),
+    ).fetchall()
+    sent, estimate = select_closing_disclosure_baseline(rows, events_of(rt, application_id, "EV-05"), request_id, as_of)
+    data = evidence.payload
+    try:
+        allocation = closing_cost_allocations(data["charges"], general_lender_credits=data["general_lender_credits"])
+        if allocation["borrower_closing_costs"] != Decimal(estimate["cash_to_close"]["closing_costs"]):
+            raise FactError("Changes in closing cost sections need review before comparison.")
+        result = assemble_closing_disclosure(
+            estimate,
+            data["settlement"],
+            allocation,
+            seller_credit_references=("Seller Credits",),
+        )
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+        raise FactError("The settlement comparison needs complete exact evidence.") from exc
+    return {
+        **result,
+        "loan_estimate_communication_id": sent["communication_id"],
+        "settlement_evidence_event_id": evidence.event_id,
+        "specific_lender_credits": Decimal(data["specific_lender_credits"]),
+        "general_lender_credits": allocation["general_lender_credits"],
+    }

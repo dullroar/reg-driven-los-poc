@@ -92,3 +92,69 @@ def test_closing_disclosure_evidence_selection_is_request_scoped_and_as_of(monke
     rows = [event(1, "one", before, before), event(2, "two", instant, instant), event(3, "one", before, after)]
     monkeypatch.setattr("los.workflow.events.events_of", lambda *args: rows)
     assert settlement_evidence(rt, "app", "one", as_of=instant).event_id == 1
+
+
+def test_closing_disclosure_purchase_data_joins_exact_baseline_to_documented_settlement(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from los.notices.closing_disclosure import purchase_settlement_comparison
+
+    instant = datetime(2027, 3, 10, tzinfo=UTC)
+    estimate = {
+        "alternative_cash_table": False,
+        "cash_to_close": {
+            "closing_costs": "0",
+            "closing_costs_financed": "0",
+            "down_payment": "20000",
+            "deposit": "-5000",
+            "funds_for_borrower": "0",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "cash_to_close": "15000",
+        },
+        "cash_to_close_display": {
+            "closing_costs": "0",
+            "closing_costs_financed": "0",
+            "down_payment": "20000",
+            "deposit": "-5000",
+            "funds_for_borrower": "0",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "cash_to_close": "15000",
+        },
+    }
+    settlement = {
+        "table": "purchase",
+        "loan_amount": "80000",
+        "sale_price": "100000",
+        "assumed_loans": "0",
+        "third_party_payments": "100000",
+        "deposit": "5000",
+        "seller_credits": "0",
+        "other_adjustments": "0",
+        "closing_date": "2027-03-20",
+        "disbursement_date": "2027-03-20",
+        "settlement_agent": "Example",
+        "settlement_file_number": "F1",
+    }
+    evidence = SimpleNamespace(
+        event_id=12,
+        payload={
+            "settlement": settlement,
+            "charges": [],
+            "general_lender_credits": "0",
+            "specific_lender_credits": "0",
+        },
+    )
+    monkeypatch.setattr("los.notices.closing_disclosure.settlement_evidence", lambda *args, **kwargs: evidence)
+    monkeypatch.setattr(
+        "los.notices.closing_baseline.select_closing_disclosure_baseline",
+        lambda *args: ({"communication_id": "LE1"}, estimate),
+    )
+    monkeypatch.setattr("los.workflow.events.events_of", lambda *args: [])
+    rt = SimpleNamespace(conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchall=lambda: [])))
+    result = purchase_settlement_comparison(rt, "app", "request", as_of=instant)
+    assert result["loan_estimate_communication_id"] == "LE1"
+    assert result["settlement_evidence_event_id"] == 12
+    assert result["cash_to_close_comparison"][-1]["final"] == D("15000")
