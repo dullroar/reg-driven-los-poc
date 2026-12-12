@@ -35,7 +35,9 @@ The checked copy and the approved revision agree. Record the command and result 
 
 Run the gate. Record the command, date and result in `evidence`. If work stops, record the next action below.
 
+- On December 12, 2026, the owner approved publication of revision 4. `python3 scripts/spec_sync.py push` published gist version `bcac8abe2d5c`. `python3 scripts/spec_sync.py status` confirmed that the public file equals the reviewed file. `python3 scripts/spec_sync.py check` passed against the generated sync record.
+
 ## Resume notes
 
 - Revision 4 passed the full gate in `z01-spec-revision` and merged at `06ab4f6`. The specification SHA-256 is `299ac65d5e2451a595d3897407afeffd3d38d6be20fc9b766d8d192f7a2638eb`.
-- The [owner and counsel record](../records/owner-to-decide.md) lists 42 deferred items. Publication waits for owner approval of this exact revision. `z02-reader-documents` can proceed.
+- The [owner and counsel record](../records/owner-to-decide.md) lists 42 deferred items.
