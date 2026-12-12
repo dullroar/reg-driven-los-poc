@@ -1,5 +1,6 @@
 """Record documented request-scoped actual settlement evidence."""
 
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -141,7 +142,14 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
             if settlement.get("table") == "purchase"
             else {"payoffs"}
         )
-        if settlement.get("table") not in ("purchase", "alternative") or set(settlement) != common | extra:
+        required = common | extra
+        actual_term_fields = {"product", "prepayment_penalty"}
+        supplied_terms = set(settlement) & actual_term_fields
+        if (
+            settlement.get("table") not in ("purchase", "alternative")
+            or not required <= set(settlement) <= required | actual_term_fields
+            or (supplied_terms and supplied_terms != actual_term_fields)
+        ):
             raise ValueError("Settlement needs one complete supported table.")
         for key in ("closing_date", "disbursement_date"):
             date.fromisoformat(settlement[key])
@@ -162,6 +170,21 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
         executed = current_terms(rt, request, "executed")
         if executed is not None and Decimal(settlement["loan_amount"]) != executed["amount"]:
             raise ValueError("The settlement loan amount must match the executed terms.")
+        if supplied_terms:
+            from los.notices.content import _pricing_terms
+
+            product = settlement["product"]
+            if not isinstance(product, str) or type(settlement["prepayment_penalty"]) is not bool:
+                raise ValueError("Document the actual product and whether the loan has a prepayment penalty.")
+            if product == "Fixed Rate":
+                required_rate_type = "fixed"
+            elif re.fullmatch(r"[0-9]+/[1-9][0-9]* Adjustable Rate", product):
+                required_rate_type = "adjustable"
+            else:
+                raise ValueError("The actual loan product needs review.")
+            rate_type = rt.store.get("pricing_terms", _pricing_terms(rt, request), "rate_type")
+            if rate_type is None or rate_type.value != required_rate_type:
+                raise ValueError("The actual product must match the priced rate type.")
         prepaid = verified_settlement_prepaid(rt, request, settlement)
         if bool(prepaid_items) != (prepaid is not None):
             raise ValueError("Itemize Prepaid Interest only when the dated pricing evidence establishes the amount.")

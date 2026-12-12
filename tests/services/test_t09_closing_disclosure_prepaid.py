@@ -64,6 +64,8 @@ def test_closing_disclosure_settlement_verifies_the_prepaid_interest_against_exe
             "settlement_agent": "Fictional Settlement Agent",
             "settlement_file_number": "CD-COSTS",
             "loan_amount": "400000.00",
+            "product": "Fixed Rate",
+            "prepayment_penalty": False,
             "sale_price": "450000.00",
             "third_party_payments": "450000.00",
             "assumed_loans": "0",
@@ -74,6 +76,10 @@ def test_closing_disclosure_settlement_verifies_the_prepaid_interest_against_exe
     }
     path = {"application_id": APP, "credit_request_id": CR}
     assert record_closing_disclosure_evidence(Call(rt, {"user_id": "u1"}, path, body=body))["event_id"]
+    body["settlement"]["product"] = "5/1 Adjustable Rate"
+    with pytest.raises(FactError, match="product must match the priced rate type"):
+        record_closing_disclosure_evidence(Call(rt, {"user_id": "u1"}, path, body=body))
+    body["settlement"]["product"] = "Fixed Rate"
     body["charges"][-1] = charge("prepaid-interest", "Prepaid Interest", "g2", "9.99", kind="prepaid_interest")
     with pytest.raises(FactError, match="match the priced amount"):
         record_closing_disclosure_evidence(Call(rt, {"user_id": "u1"}, path, body=body))
