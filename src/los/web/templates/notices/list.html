@@ -17,11 +17,17 @@
     <td>{{ requirement(n.deadline_rule_id.split(" ")[0]) }}</td>
     <td>{{ n.due_at | date_cell }}</td><td>{{ n.status | words }}</td><td>{{ n.sent_count }}</td>
     <td>
-      <a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview{% if n.recipient_party_id is defined %}?credit_request_id={{ n.credit_request_id | urlencode }}&amp;recipient_party_id={{ n.recipient_party_id | urlencode }}{% endif %}">Preview</a>
+      {% if n.notice_id == "N-08-LE" %}
+      <form method="get" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview" class="inline-form">
+        <label>Credit request <select name="credit_request_id" required>{% for cr in credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name }}</option>{% endfor %}</select></label>
+        <button type="submit">Preview</button>
+      </form>
+      {% else %}<a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview{% if n.recipient_party_id is defined %}?credit_request_id={{ n.credit_request_id | urlencode }}&amp;recipient_party_id={{ n.recipient_party_id | urlencode }}{% endif %}">Preview</a>{% endif %}
       {% if n.documentary_only %}<p>This example cannot be sent. Record evidence of the actual provision separately.</p>
       {% elif n.ready_to_send is defined and not n.ready_to_send %}<p>Review the information before sending.</p>{% endif %}
       {% if can("notices.send") and (n.ready_to_send is not defined or n.ready_to_send) %}
       <form method="post" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/send" class="inline-form">
+        {% if n.notice_id == "N-08-LE" %}<label>Credit request <select name="credit_request_id" required>{% for cr in credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name }}</option>{% endfor %}</select></label><label>Reason for revision, if applicable <input name="revision_reason"></label>{% endif %}
         {% if n.notice_id == "N-11" %}<p>All identified territory institutions receive this notice.</p>{% endif %}
         {% if n.recipient_party_id is defined %}
         <input type="hidden" name="credit_request_id" value="{{ n.credit_request_id }}">

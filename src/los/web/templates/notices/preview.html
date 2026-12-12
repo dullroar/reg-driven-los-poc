@@ -5,10 +5,12 @@
 {% from "compliance/_macros.html" import notice with context %}
 <h1>Preview: {{ notice(notice_id, title) }}</h1>
 <p class="note">Simulated notice. Demonstration use only.</p>
+{% if notice_id in ("N-08-LE", "N-08-CD") %}<p>This document has the disclosure content. It does not have the official layout.</p>{% endif %}
 <p><a href="/applications/{{ application_id }}/notices">Back to the notices</a>. This preview stores nothing.</p>
 {% if preview %}
 <p>Template version: {{ preview.template_version }}</p>
 {# The text of a notice stays as the regulation and the template give it (screen standard, first part). #}
 <div data-raw><pre class="notice-text">{{ preview.text }}</pre></div>
+{% if snapshot %}<h2>Disclosure content</h2><dl>{% for label, value in snapshot %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
 {% endif %}
 {% endblock %}

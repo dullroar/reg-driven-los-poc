@@ -137,6 +137,9 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
         notice_id=notice_id,
         title=_title(request, notice_id),
         preview=outcome.data if outcome.ok else None,
+        snapshot=_snapshot(outcome.data.get("data_snapshot", {}), _known(request, application_id))
+        if outcome.ok and notice_id in DISCLOSURES
+        else [],
     )
 
 
@@ -144,8 +147,10 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
 async def send(request: Request, application_id: str, notice_id: str, _user: UserDep):
     posted = _posted(await request.form())
     body = {"recipient_party_id": posted.get("recipient_party_id", ""), "method": posted.get("method", "")}
-    if notice_id in {"N-04", "N-12", "N-13"} and posted.get("credit_request_id"):
+    if notice_id in {"N-04", "N-08-LE", "N-12", "N-13"} and posted.get("credit_request_id"):
         body["credit_request_id"] = posted["credit_request_id"]
+    if notice_id == "N-08-LE" and posted.get("revision_reason"):
+        body["revision_reason"] = posted["revision_reason"]
     if posted.get("valuation_id"):
         body["valuation_id"] = posted["valuation_id"]
     outcome = operate(

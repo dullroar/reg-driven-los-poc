@@ -5,6 +5,7 @@
 {% from "compliance/_macros.html" import notice with context %}
 <h1>Sent notice: {{ notice(c.notice_id, title) }}</h1>
 <p class="note">Simulated notice. Demonstration use only.</p>
+{% if c.notice_id in ("N-08-LE", "N-08-CD") %}<p>This document has the disclosure content. It does not have the official layout.</p>{% endif %}
 <p><a href="/applications/{{ c.application_id }}/notices">Back to the notices</a></p>
 <dl class="facts">
   <dt>Application</dt><dd>{{ ("application:" ~ c.application_id) | name }}</dd>

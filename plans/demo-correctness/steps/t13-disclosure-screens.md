@@ -52,4 +52,5 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- On December 12, 2026, the focused notice suite passed nine tests. The saved screen changes retain the selected Loan Estimate request through preview and send and show the content in the preview.
+- The closing-role operation, request-scoped Closing Disclosure and cash-to-close comparison, tolerance result and refund duty, and job-aid walks still need work. The driver run stopped before independent verification because the step was incomplete. Run the gate above after the remaining work and the keyboard check at width 1280.
