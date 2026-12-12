@@ -5,8 +5,10 @@ depends_on: [06-ecoa]
 touches:
   - src/los/rules/ar10_eligibility_class.py
   - src/los/rules/ar11_scope_of_financing.py
+  - src/los/workflow/gates/g01_g04.py
   - tests/rules/test_ar10.py
   - tests/rules/test_ar11.py
+  - tests/workflow/test_gates_g01_g04.py
   - docs/spec/issues/**
   - data/reference/**
   - plans/compliance-audit-transfer/records/elig.md
@@ -28,3 +30,6 @@ Capture the smallest prior LOS case that shows the gap. Fix it at the existing r
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+AR-11 identifies recorded allocations outside the permitted financing scope.
+Include the decision gate and its regression so the offer reads that result.
