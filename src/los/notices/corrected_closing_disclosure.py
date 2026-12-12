@@ -23,7 +23,13 @@ def corrected_wait_decision(previous, actual):
             raise ValueError("The prepayment penalty needs documented evidence.")
         if old_product != new_product or (not old_penalty and new_penalty):
             return {"new_wait_required": True, "actual_apr": None, "corresponding_apr": None}
-        if any(previous[key] != actual[key] for key in ("loan_amount", "settlement_on", "payments")):
+        old_payments = [(date.fromisoformat(day), Decimal(amount)) for day, amount in previous["payments"]]
+        actual_payments = [(date.fromisoformat(day), Decimal(amount)) for day, amount in actual["payments"]]
+        if (
+            Decimal(previous["loan_amount"]) != Decimal(actual["loan_amount"])
+            or previous["settlement_on"] != actual["settlement_on"]
+            or old_payments != actual_payments
+        ):
             raise ValueError("A changed payment schedule needs review.")
         old_charge, new_charge = Decimal(previous["finance_charge"]), Decimal(actual["finance_charge"])
         old_prepaid, new_prepaid = (
@@ -32,7 +38,7 @@ def corrected_wait_decision(previous, actual):
         )
         if new_charge - old_charge != new_prepaid - old_prepaid:
             raise ValueError("The finance charge change needs supported allocation evidence.")
-        payments = [(date.fromisoformat(day), Decimal(amount)) for day, amount in actual["payments"]]
+        payments = actual_payments
         actual_apr, corresponding = dated_aprs_for_prepaid_charges(
             settlement_on=date.fromisoformat(actual["settlement_on"]),
             principal=Decimal(actual["loan_amount"]),
