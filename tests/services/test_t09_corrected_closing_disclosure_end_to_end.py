@@ -20,8 +20,8 @@ from los.services import disclosures, pricing
 from los.workflow.events import events_of
 
 
-@pytest.mark.parametrize(("fee", "new_wait"), [("20000.00", True), ("100.00", False)])
-def test_corrected_closing_disclosure_fee_only_end_to_end(tmp_path, fee, new_wait):
+@pytest.mark.parametrize(("fee", "new_wait", "points"), [("20000.00", True, False), ("100.00", False, True)])
+def test_corrected_closing_disclosure_fee_only_end_to_end(tmp_path, fee, new_wait, points):
     db = tmp_path / "los.sqlite3"
     assert main(["load", "--db", str(db)]) == 0
     ids = run_portfolio(db)["07-closing"]
@@ -95,7 +95,7 @@ def test_corrected_closing_disclosure_fee_only_end_to_end(tmp_path, fee, new_wai
             "charges": charges,
             "general_lender_credits": Decimal("0"),
             "specific_lender_credits": Decimal("0"),
-            "settlement": prior["settlement"],
+            "settlement": {**prior["settlement"], "discount_points_fee_id": "CD-TEST-FEE" if points else None},
         }
         record_closing_disclosure_evidence(
             Call(rt, {"user_id": "u-officer"}, {"application_id": app, "credit_request_id": request}, body=body)
@@ -108,6 +108,7 @@ def test_corrected_closing_disclosure_fee_only_end_to_end(tmp_path, fee, new_wai
         )
         assert original["credit_request_id"] == corrected["credit_request_id"] == request
         assert corrected["correction"]["new_wait_required"] is new_wait
+        assert Decimal(corrected["closing_disclosure"]["costs"]["discount_points"]) == (Decimal(fee) if points else 0)
         disclosures.record_closing_disclosure_receipt(rt, app, instant, by="u-closer")
         waits = events_of(rt, app, "corrected_cd_received")
         assert len(waits) == int(new_wait)

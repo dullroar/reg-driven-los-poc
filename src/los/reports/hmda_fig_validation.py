@@ -41,11 +41,17 @@ _IMPLEMENTED = {
     "V671",
     "V672",
     "V673",
+    "V674",
+    "V675",
+    "V676",
+    "V677",
+    "V678",
     "V695",
     "V710",
     "V711",
     "V712",
 }
+_COST_QUALITY_EDITS = {"Q615", "Q616"}
 _STATES = set(
     (
         "AL AK AS AZ AR CA CO CT DE DC FL FM GA GU HI ID IL IN IA KS KY LA ME MD MA MH MI MN MS MO MP MT NE NV NH NJ "
@@ -71,6 +77,77 @@ def _uli_valid(value: str) -> bool:
         for digit in str(ord(c) - 55) if c.isalpha() else c:
             remainder = (remainder * 10 + int(digit)) % 97
     return remainder == 1
+
+
+def _nonnegative(value: str) -> bool:
+    return bool(re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)) and Decimal(value) >= 0
+
+
+def _positive(value: str) -> bool:
+    return _nonnegative(value) and Decimal(value) > 0
+
+
+def _cost_field_edits(v, check, line, year):
+    """Validate disclosure-derived fields and compare applicable positive amounts."""
+    not_applicable = {"NA", "Exempt"}
+    disallowed_costs = v(11) in {"2", "3", "4", "5", "7", "8"} or any(v(pos) == "1" for pos in (108, 109, 110))
+    for edit, position, amount_ok, description in (
+        ("V674", 75, _nonnegative(v(75)), "Borrower-paid origination charges"),
+        ("V675", 76, not v(76) or _positive(v(76)), "Discount points"),
+        ("V676", 77, not v(77) or _positive(v(77)), "Lender credits"),
+    ):
+        check(
+            v(position) in not_applicable or (amount_ok and not disallowed_costs),
+            edit,
+            line,
+            [11, position, 108, 109, 110],
+            f"{description} conflict with their numeric format, the action or loan type.",
+        )
+    check(
+        v(78) in not_applicable or (_nonnegative(v(78)) and v(11) not in {"3", "4", "5", "7"}),
+        "V677",
+        line,
+        [11, 78],
+        "Interest rate must match the field format and apply to the reported action.",
+    )
+    penalty, term = v(79), v(83)
+    penalty_ok = (
+        bool(re.fullmatch(r"[0-9]+", penalty))
+        and _positive(penalty)
+        and (not re.fullmatch(r"[0-9]+", term) or Decimal(penalty) <= Decimal(term))
+        and v(11) != "6"
+        and v(108) != "1"
+        and v(110) != "1"
+    )
+    check(
+        penalty in not_applicable or penalty_ok,
+        "V678",
+        line,
+        [11, 79, 83, 108, 110],
+        "An applicable penalty term must be positive whole months within the loan term.",
+    )
+    for edit, position in (("Q615", 75), ("Q616", 76)):
+        if not _positive(v(position)):
+            continue
+        amount = Decimal(v(position))
+        for total_position in (73, 74):
+            if _positive(v(total_position)):
+                total = Decimal(v(total_position))
+                check(
+                    total > amount or (year >= 2027 and total == amount),
+                    edit,
+                    line,
+                    [total_position, position],
+                    "Review this charge against the applicable overall cost amount.",
+                )
+    if _positive(v(76)) and _positive(v(10)):
+        check(
+            Decimal(v(76)) <= Decimal(v(10)) * Decimal("0.15"),
+            "Q616",
+            line,
+            [10, 76],
+            "Review the points amount. It is greater than 15% of the loan amount.",
+        )
 
 
 def validate_fig(
@@ -108,7 +185,7 @@ def validate_fig(
         }
 
     ts, *lar = rows
-    ran = _IMPLEMENTED & set(published)
+    ran = (_IMPLEMENTED & set(published)) | _COST_QUALITY_EDITS
     if guide.year == 2027 and registered_lei and re.fullmatch(r"[A-Za-z0-9]{20}", registered_lei):
         ran.add("S303")
     pending = set(published) - ran
@@ -246,11 +323,8 @@ def validate_fig(
             "Other denial reason and code 9 must occur together.",
         )
 
-        def nonnegative(value: str) -> bool:
-            return bool(re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)) and Decimal(value) >= 0
-
         costs, fees = v(73), v(74)
-        costs_number, fees_number = nonnegative(costs), nonnegative(fees)
+        costs_number, fees_number = _nonnegative(costs), _nonnegative(fees)
         not_applicable = {"NA", "Exempt"}
         check(
             (costs_number or costs in not_applicable)
@@ -277,6 +351,7 @@ def validate_fig(
         )
         if costs == "Exempt" or fees == "Exempt":
             check(costs == fees == "Exempt", "V712", line, [73, 74], "The cost exemption must cover both fields.")
+        _cost_field_edits(v, check, line, guide.year)
         nmls = v(95)
         valid_nmls = nmls in {"NA", "Exempt"} or (bool(re.fullmatch(r"[0-9]{4,7}", nmls)) and 0 < int(nmls) <= 3000000)
         if guide.year == 2027 and nmls not in {"NA", "Exempt"}:
