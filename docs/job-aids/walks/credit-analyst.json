@@ -44,6 +44,7 @@
       { "open": { "application": "A-2027-0013" } },
       { "click": "Open the decision screen" },
       { "expect": "Underwriting standards" },
+      { "expect": "Ability to repay" },
       { "expect": "1.39" },
       { "shot": "standards", "caption": "The underwriting standards of an application" },
       { "open": { "application": "A-2027-0016" } },

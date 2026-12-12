@@ -7,6 +7,7 @@
 <p class="note">Simulated notice. Demonstration use only.</p>
 {% if c.notice_id in ("N-08-LE", "N-08-CD") %}<p>This document has the disclosure content. It does not have the official layout.</p>{% endif %}
 <p><a href="/applications/{{ c.application_id }}/notices">Back to the notices</a></p>
+{% if c.notice_id in ("N-08-LE", "N-08-CD") and c.data_snapshot.credit_request_id and can("trid.tolerance_preview") %}<p><a href="/applications/{{ c.application_id }}/disclosures/{{ c.data_snapshot.credit_request_id }}">Disclosures and tolerance for this credit request</a></p>{% endif %}
 <dl class="facts">
   <dt>Application</dt><dd>{{ ("application:" ~ c.application_id) | name }}</dd>
   <dt>Template version</dt><dd>{{ c.template_version }}</dd>

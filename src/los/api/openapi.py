@@ -120,7 +120,7 @@ QUERY: dict[str, list[tuple[str, bool, str]]] = {
     "monitoring.get": [("party_id", True, "The ID of the party.")],
     "names.resolve": [("refs", False, "References `<kind>:<id>` with a comma between them.")],
     "notices.preview": [
-        ("credit_request_id", False, "The request for N-12 or N-13. Needed when the application has several requests."),
+        ("credit_request_id", False, "Select the credit request for a request-scoped notice or disclosure."),
         ("recipient_party_id", False, "Select a recipient for N-01, N-12 or N-13."),
         ("joint_recipient_party_id", False, "The second recipient of a shared-address, score-free N-12 notice."),
     ],

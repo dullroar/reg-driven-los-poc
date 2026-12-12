@@ -73,6 +73,9 @@ The recommendation is not a decision. A person with delegated authority decides.
 
 ## Analyse a credit request that is not scored
 
+On the decision screen, read **Ability to repay** for each credit request.
+Review the documented conclusion, its basis, the factors and qualified mortgage status.
+
 Do this task when the scorecard shows "Not scored" or "Send to a Credit Analyst".
 
 First, read an example of the underwriting standards.

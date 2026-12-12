@@ -137,9 +137,53 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
         notice_id=notice_id,
         title=_title(request, notice_id),
         preview=outcome.data if outcome.ok else None,
+        credit_request_id=query.get("credit_request_id"),
         snapshot=_snapshot(outcome.data.get("data_snapshot", {}), _known(request, application_id))
         if outcome.ok and notice_id in DISCLOSURES
         else [],
+    )
+
+
+def _disclosure_page(request: Request, application_id: str, credit_request_id: str, *, error=None, status_code=200):
+    path = {"application_id": application_id, "credit_request_id": credit_request_id}
+    outcome = operate(request, "trid.tolerance_preview", path=path)
+    if not outcome.ok:
+        raise _fail(outcome)
+    return render(
+        request,
+        "notices/disclosure.html",
+        application_id=application_id,
+        credit_request_id=credit_request_id,
+        tolerance=outcome.data,
+        methods=METHODS,
+        error=error,
+        status_code=status_code,
+    )
+
+
+@router.get("/applications/{application_id}/disclosures/{credit_request_id}")
+async def disclosure_page(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    return _disclosure_page(request, application_id, credit_request_id)
+
+
+@router.post("/applications/{application_id}/disclosures/{credit_request_id}/send")
+async def send_closing_disclosure(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    outcome = operate(
+        request,
+        "trid.send_closing_disclosure",
+        path={"application_id": application_id, "credit_request_id": credit_request_id},
+        body={"method": _posted(await request.form()).get("method", "")},
+    )
+    if outcome.ok:
+        return redirect(
+            f"/communications/{outcome.data['communication_ids'][0]}", flash="The Closing Disclosure was sent."
+        )
+    return _disclosure_page(
+        request,
+        application_id,
+        credit_request_id,
+        error=stop_error_context(request, outcome),
+        status_code=outcome.status,
     )
 
 

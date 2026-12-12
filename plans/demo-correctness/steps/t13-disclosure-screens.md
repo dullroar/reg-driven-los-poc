@@ -54,3 +54,13 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 - On December 12, 2026, the focused notice suite passed nine tests. The saved screen changes retain the selected Loan Estimate request through preview and send and show the content in the preview.
 - The closing-role operation, request-scoped Closing Disclosure and cash-to-close comparison, tolerance result and refund duty, and job-aid walks still need work. The driver run stopped before independent verification because the step was incomplete. Run the gate above after the remaining work and the keyboard check at width 1280.
+- The request-specific disclosure page now calls the preview and tolerance operations. A separate Closer operation sends a Closing Disclosure. It refuses a summary without settlement and comparison evidence. General notice send roles did not change.
+- The Loan Estimate, tolerance and Closing Disclosure links retained the same request in a 1280-pixel keyboard check. The Loan Estimate preview in the tour was an error page, not complete content. A complete-content keyboard check is still needed.
+- Failing command: `PYTHONPATH=. python3 scripts/dev.py run -- python /tmp/t13_walk_check.py` (exit 1, Customer Service Representative send: one mailing address is required).
+- Working revision: `0ee9cd9`.
+- Observed phase: implementation.
+- Saved work: the commit that contains these notes and the disclosure screen changes.
+- Missing permission or path: none.
+- Next verification: add complete, sourced fictional Loan Estimate evidence to the deadline-near tour scenario, then run the Customer Service Representative and Loan Officer walks.
+- The Credit Analyst walk also stops at the existing AR-22 gate for the scored home request. It needs documented ability-to-repay evidence. The closing-role walk passed. The browser harness kept tracked images unchanged.
+- The full driver gate is not run in this worker. The orchestrator runs the unchanged gate after the work is complete.

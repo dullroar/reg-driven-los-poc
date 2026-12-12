@@ -318,11 +318,40 @@ def _preview_data(call: Call, application_id: str, notice_id: str, kind: NoticeK
             joint_recipient_party_id=call.query.get("joint_recipient_party_id"),
         )
         data = content.score_notice_data(call.rt, application_id, notice_id, request_id, recipients)
-    elif notice_id in {"N-04", "N-06", "N-07", "N-08-LE"}:
+    elif notice_id in {"N-04", "N-06", "N-07", "N-08-LE", "N-08-CD"}:
         data = kind.data(call.rt, application_id, call.query.get("credit_request_id"))
     else:
         data = kind.data(call.rt, application_id)
     return data
+
+
+@operation(
+    "trid.send_closing_disclosure",
+    "POST",
+    "/applications/{application_id}/credit-requests/{credit_request_id}/closing-disclosure/send",
+    summary="Send a Closing Disclosure for one credit request",
+    roles=("closer",),
+    body={"method": "Code"},
+)
+def send_closing_disclosure(call: Call) -> dict:
+    """Send to the designated recipients. Refuse a request from another application or an inapplicable notice."""
+    app = _application(call)
+    request_id = call.path["credit_request_id"]
+    if (
+        call.rt.conn.execute(
+            "SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?", (request_id, app)
+        ).fetchone()
+        is None
+    ):
+        raise FactError("The credit request does not belong to this application.")
+    check_applies(call.rt, app, "N-08-CD")
+    content_data = content.n08_cd_data(call.rt, app, request_id)
+    if "closing_disclosure" not in content_data or "cash_to_close_comparison" not in content_data:
+        raise FactError("The Closing Disclosure needs complete settlement and comparison evidence before send.")
+    ids = disclosures.send_closing_disclosure(
+        call.rt, app, by=call.user["user_id"], method=call.body["method"], credit_request_id=request_id
+    )
+    return {"ok": True, "notice_id": "N-08-CD", "communication_ids": ids}
 
 
 @operation(

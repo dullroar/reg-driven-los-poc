@@ -222,6 +222,11 @@ Do this task when a notice is due. Here, the Loan Estimate (DL-01) is due on 202
 5. Click **Preview** in the row "Loan Estimate (summary sheet) (N-08-LE)".
 6. Read the text. The preview stores nothing and sends nothing.
 
+Select the credit request before you preview or send the Loan Estimate.
+The preview shows the disclosure content, not the official layout.
+Click **Disclosures and tolerance for this credit request** to review the same credit request.
+Read the tolerance status. Return to **Notices and refund evidence** to send the Loan Estimate.
+
 ![The preview of the Loan Estimate](images/customer-service-rep/16-loan-estimate-preview.png)
 
 7. Click **Back to the notices**.

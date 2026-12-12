@@ -174,6 +174,12 @@ Result: the page shows the reason, the citation "12 CFR 1026.35(a)(1)" and each 
 
 ## Give the Loan Estimate, record the intent to proceed, then charge a fee
 
+Select the credit request before you preview or send the Loan Estimate.
+The preview shows the disclosure content, not the official layout.
+From the preview, open **Disclosures and tolerance for this credit request**.
+Review the tolerance status and the refund still due for that credit request.
+Return to **Notices and refund evidence** to send the Loan Estimate.
+
 Do this task for a consumer home loan, before you charge a fee.
 Use the application A-2027-0026 of Oscar Orchard. Its Loan Estimate is not sent yet.
 First, see what the product stops when the order is wrong.
