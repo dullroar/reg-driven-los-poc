@@ -1,6 +1,6 @@
 ---
 id: 03-atr
-status: pending
+status: done
 depends_on: [02-common]
 touches:
   - src/los/rules/ar22_ability_to_repay.py
@@ -16,9 +16,9 @@ touches:
   - plans/compliance-audit-transfer/records/atr.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_t12_atr.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/atr.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T23:06:42Z"
+evidence: "python3 scripts/dev.py test tests/api/test_t12_atr.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/atr.md passed on 2026-12-12 outside the sandbox. Eight API tests, 75 related tests, and 133 issue files passed. Saved and legacy evidence regressions cover securing dwelling value and a conflicting monthly balloon maximum. See records/atr.md."
 ---
 
 # ATR

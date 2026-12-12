@@ -8,7 +8,7 @@ from los.calc.dti import maximum_qm_rate
 from los.db.connection import transaction
 from los.errors import FactError
 from los.rules import atr_evidence_scope
-from los.rules.ar22_ability_to_repay import assess_coverage
+from los.rules.ar22_ability_to_repay import assess_coverage, balloon_payment_consistent
 from los.rules.base import INDETERMINATE, Result, RuleContext, evaluate
 from los.rules.engine import run_rules
 from los.rules.sources import DatabaseSource
@@ -81,6 +81,9 @@ def _check_factors(ctx, request, review, calculation, docs):
     for item in calculation["income_components"]:
         if item["exclusion_reason"]:
             continue
+        dwelling_value = item.get("securing_dwelling_value", False)
+        if type(dwelling_value) is not bool or dwelling_value:
+            raise FactError("Do not rely on the value of the dwelling that secures the loan as an asset.")
         kind, party = item.get("kind"), item.get("party_id")
         if not isinstance(kind, str) or kind not in _INCOME_KINDS or party not in borrowers:
             raise FactError("Identify the source type and borrower for each relied-on income or asset.")
@@ -135,6 +138,8 @@ def _check_loan_basis(ctx, request, terms, basis):
         valid = False
     if not valid:
         raise FactError("Recalculate the monthly covered payment for the amount, note rate and term under review.")
+    if not balloon_payment_consistent(basis, terms):
+        raise FactError("Record a balloon payment maximum at least equal to the first regular monthly payment.")
 
 
 def _qm_evidence(ctx, application, request, review, normalized, calculation, docs):
