@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from los.calc.dti import calculate
-from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
+from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, evaluate, rule
 from los.spec import implements
 
 CITES = ("12 CFR 1026.43", "12 CFR 1026.35(b)(2)(iii)")
@@ -77,7 +77,9 @@ def portfolio_transfer(consummation, transfer, *, small_creditor=False, regulato
 
 def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
     """Assess current purpose, security and statutory exclusions before ATR evidence."""
-    purpose = ctx.outcome("AR-01", request_id).outcome
+    purpose = ctx.raw_outcome("AR-01", request_id).outcome
+    if purpose == INDETERMINATE:
+        purpose = evaluate("AR-01", ctx, request_id).outcome
 
     def result(scope, reason):
         return Result(

@@ -151,3 +151,33 @@ def test_atr_points_and_fees_all_tier_boundaries():
             assert points_and_fees(year, principal, "10000", "0")["tier"] == tier
         assert points_and_fees(year, b, "10000", expected[0])["passes"]
         assert points_and_fees(year, d, "10000", expected[1])["passes"]
+
+
+def test_atr_documented_scope_exemption_and_permanent_phase(monkeypatch):
+    from los.rules import atr_evidence_scope
+    from los.rules.ar22_ability_to_repay import assess_coverage
+    from los.rules.base import RuleContext
+
+    def assessment(exclusion, valid, **request):
+        monkeypatch.setattr(atr_evidence_scope, "current_scope", lambda *_: valid)
+        return assess_coverage(
+            RuleContext.for_test(
+                facts={
+                    ("collateral", "C"): {"collateral_type": "dwelling_1_4"},
+                    ("credit_request", "R"): {"atr_scope_evidence": {"exclusion": exclusion}, **request},
+                },
+                children={("credit_request", "R", "collateral_link"): ["L"]},
+                parents={("collateral_link", "L", "collateral"): "C"},
+                outcomes={("AR-01", "R"): "consumer"},
+            ),
+            "R",
+        ).details["scope"]
+
+    assert assessment("timeshare", True) == "not_applicable"
+    assert assessment("timeshare", False) == "unresolved"
+    assert (
+        assessment("construction_permanent_phase", True, initial_construction_of_dwelling=True, term_months=12)
+        == "covered"
+    )
+    assert assessment("none", True, initial_construction_of_dwelling=True, term_months=12) == "not_applicable"
+    assert assessment("unknown", True) == "unresolved"
