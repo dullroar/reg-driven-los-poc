@@ -21,33 +21,11 @@ n=$(open_pr_number "$branch")
 [ -n "$n" ] || die "no open PR for $branch. Run prit-03-open-pr.sh first."
 
 sha=$(git rev-parse HEAD)
-remote_sha=$(gh api "repos/{owner}/{repo}/pulls/$n" --jq .head.sha)
-[ "$sha" = "$remote_sha" ] || die "PR #$n head ($remote_sha) differs from the local HEAD ($sha). Push or pull first."
-
-# Checks may not be registered for a few seconds after a push. Before we accept "none", look again.
-ci=$(ci_state "$sha")
-for _ in 1 2 3 4; do
-  [ "$ci" = "none" ] || break
-  sleep "${PRIT_CHECK_WAIT:-5}"
-  ci=$(ci_state "$sha")
-done
-echo "checks: $ci"
-case "$ci" in
-  pass) ;;
-  none) echo "NOTE: PR #$n has no checks. Continuing." ;;
-  pending) die "checks of PR #$n are still pending. Run this script again when they finish." ;;
-  *) die "checks of PR #$n failed. Fix them. This script does not bypass checks." ;;
-esac
-
-# GitHub computes mergeability in the background. It can take a few seconds.
-ms=null
-for _ in 1 2 3 4 5; do
-  ms=$(gh api "repos/{owner}/{repo}/pulls/$n" --jq '.mergeable_state // "null"')
-  [ "$ms" != "unknown" ] && [ "$ms" != "null" ] && break
-  sleep 2
-done
-echo "mergeable_state: $ms"
-[ "$ms" != "dirty" ] || die "PR #$n has merge conflicts. Resolve them first."
+proof=$(require_pr_ci "$n" "$sha") || die "PR #$n does not have current passing CI evidence."
+echo "checks: current test and context passed"
+# Recheck the candidate, run attempts and other checks immediately before the merge.
+proof_now=$(require_pr_ci "$n" "$sha" "$proof") || die "PR #$n CI evidence changed or is unavailable."
+[ "$proof" = "$proof_now" ] || die "PR #$n candidate or CI evidence changed during verification."
 
 # The host can return an error (502, 405 "already in progress", an empty reply) and still finish the
 # merge a little later. So an error here is not final: look at the PR before you decide. The call
