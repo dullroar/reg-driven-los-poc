@@ -55,6 +55,8 @@ CONDITION_RULES = (
     "DL-33",
     "DL-34",
 )
+
+
 APPLICANT_ROLES = ("applicant", "co_applicant", "borrower", "co_borrower")
 NOT_AN_ENTITY = "sole_proprietorship"
 DISBURSEMENT_STATES = ("consummated", "funded")
@@ -523,6 +525,39 @@ def _terms_blockers(rt: Runtime, credit_request_ids: list[str], stage_a: str, st
     return blockers
 
 
+@implements("DL-06")
+def _pending_corrected_receipts(rt: Runtime, application_id: str, closing_date: date) -> set[str]:
+    """Find scoped corrections that require a new wait and lack qualifying receipt evidence."""
+    from los.deadlines.trid import CORRECTED_CD_RECEIVED
+
+    received = {
+        (event.payload.get("credit_request_id"), event.payload.get("communication_id"))
+        for event in events_of(rt, application_id, CORRECTED_CD_RECEIVED)
+        if event_day(event) <= closing_date
+        and isinstance(event.payload.get("credit_request_id"), str)
+        and isinstance(event.payload.get("communication_id"), str)
+    }
+    pending = set()
+    for event in events_of(rt, application_id, "notice_sent:N-08-CD"):
+        payload = event.payload
+        correction = payload.get("correction")
+        request = payload.get("credit_request_id")
+        identifiers = payload.get("communication_ids")
+        if (
+            isinstance(correction, dict)
+            and correction.get("new_wait_required") is True
+            and isinstance(request, str)
+            and request
+            and isinstance(identifiers, list)
+            and identifiers
+            and isinstance(identifiers[0], str)
+            and event_day(event) <= closing_date
+            and (request, identifiers[0]) not in received
+        ):
+            pending.add(request)
+    return pending
+
+
 @gate("G-05")
 @implements("G-05", "201")
 def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
@@ -616,6 +651,16 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         if applies(rt, application_id, rule) and rule.spec_id not in recorded_waits:
             blockers.append(
                 Blocker(f"{rule.spec_id}_NOT_MET", f"The event for {rule.spec_id} is not on file.", rule.spec_id)
+            )
+    correction_rule = next((rule for rule in _rules(rt) if rule.spec_id == "DL-06"), None)
+    if correction_rule is not None and applies(rt, application_id, correction_rule):
+        for request in sorted(_pending_corrected_receipts(rt, application_id, consummation_date)):
+            blockers.append(
+                Blocker(
+                    "DL-06_NOT_MET",
+                    f"The corrected Closing Disclosure for '{request}' needs receipt evidence.",
+                    "DL-06",
+                )
             )
     earliest = max(
         (

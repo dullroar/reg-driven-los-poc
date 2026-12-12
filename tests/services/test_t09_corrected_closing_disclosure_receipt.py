@@ -69,3 +69,27 @@ def test_corrected_closing_disclosure_receipt_rejects_a_wait_flag_without_send_e
         record_receipt(app_rt, "CD-CORRECTED", at(2027, 2, 26), "actual", by=USER, note="Fictional receipt")
     assert events_of(app_rt, APP, CORRECTED_CD_RECEIVED) == []
     assert events_of(app_rt, APP, "EV-14") == []
+
+
+@pytest.mark.spec("N-08", "DL-06", "G-05")
+def test_corrected_closing_disclosure_holds_consumation_until_receipt_and_wait(app_rt):  # noqa: F811
+    from los.workflow.gates import check
+
+    app_rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-04', '1', 'credit_request', ?, 'covered', '{}', ?)",
+        (CR, app_rt.clock.now().isoformat()),
+    )
+    store_sent_disclosure(app_rt, "CD-ORIGINAL", at(2027, 2, 22))
+    record_receipt(app_rt, "CD-ORIGINAL", at(2027, 2, 22), "actual", by=USER, note="Fictional original receipt")
+    correction = {"previous_communication_id": "CD-ORIGINAL", "new_wait_required": True}
+    store_sent_disclosure(app_rt, "CD-CORRECTED", at(2027, 2, 24), correction)
+
+    def blockers(day):
+        return {blocker.code for blocker in check(app_rt, "G-05", APP, consummation_date=day).blockers}
+
+    assert "DL-06_NOT_MET" in blockers(date(2027, 2, 26))
+    record_receipt(app_rt, "CD-CORRECTED", at(2027, 2, 26), "actual", by=USER, note="Fictional corrected receipt")
+    assert "DL-06_NOT_MET" not in blockers(date(2027, 2, 26))
+    assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" in blockers(date(2027, 3, 1))
+    assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" not in blockers(date(2027, 3, 2))
