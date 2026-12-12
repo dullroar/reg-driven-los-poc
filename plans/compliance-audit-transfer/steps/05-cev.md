@@ -11,6 +11,7 @@ touches:
   - tests/api/test_valuations.py
   - docs/spec/issues/**
   - data/reference/**
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/cev.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar13.py tests/services/test_valuation.py tests/api/test_valuations.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/cev.md
@@ -30,3 +31,6 @@ Capture the smallest prior LOS case that shows the gap. Fix it at the existing r
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+The collateral-link assessment adds a catalog fact. Include the generated
+data dictionary that documents the fact.
