@@ -107,3 +107,10 @@ claim, determination and operational gate, with legacy-kind and report limits
 in the issue. The source personal-content and cross-institution fee-appraiser
 questions are not modeled. The source older-threshold question was resolved in
 the follow-up plan as above, but historical LOS use remains to verify.
+
+## Joined checkpoint
+
+The full suite at `081c4cf` passed on 2026-12-12.
+`LOS_TEST_PROCESSES=6 python3 scripts/dev.py check` passed 26 catalog
+tests, 4,982 other tests, and 23 subtests. The synthetic HTTP system test
+passed all 68 cases with 3,326 API calls.
