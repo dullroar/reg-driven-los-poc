@@ -281,7 +281,7 @@ Source: `tests/acceptance/test_at_01.py`
 
 ## What the proof of concept does not do
 
-The proof of concept does not produce a real Loan Estimate. Notice N-08 is a summary sheet only, and §8 says so. The engine records that EV-05 occurred; it does not check what the sent document contained. The office calendar is a fixed data file with holidays for 2026 to 2028 only, so a date outside those years counts no holiday. A daily job marks an open row `missed` after its due date; the status does not change at the moment the date passes.
+The product produces modeled Loan Estimate content, not the official form layout. The send path checks supported content and records the event; the deadline engine uses that event to track timing. Missing evidence and conditional content can still limit the result. The office calendar is a fixed data file with holidays for 2026 to 2028 only, so a date outside those years counts no holiday. A daily job marks an open row `missed` after its due date; the status does not change at the moment the date passes.
 
 ## Exercise
 

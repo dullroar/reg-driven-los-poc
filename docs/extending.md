@@ -41,13 +41,13 @@ Keep the controls that already exist: the role check on each operation, the sepa
 
 ### 5. The Loan Estimate and Closing Disclosure forms
 
-**The gap.** The product prints a summary sheet for each form (notices N-08-LE and N-08-CD). It does not produce the official forms. The HMDA cost fields that come from them are not built (requirement 119).
+**The gap.** The product produces modeled Loan Estimate and Closing Disclosure content, with tolerance and cash-to-close calculations. It does not produce the official form layouts. Conditional content and some evidence paths remain bounded by the open issues. Requirement 119 supplies HMDA cost fields from supported Closing Disclosure evidence.
 
-**The seam.** `src/los/services/disclosures.py` sends the summary. The templates are `src/los/notices/templates/N-08-LE.txt.j2` and `src/los/notices/templates/N-08-CD.txt.j2`. The timing logic (DL-01 to DL-07b) is in `src/los/deadlines/` and does not depend on the layout of the form. Replace the templates and the data that feeds them. Keep the events that the send records, because the deadline engine reads them.
+**The seam.** `src/los/services/disclosures.py` handles disclosure evidence. The notice templates are `src/los/notices/templates/N-08-LE.txt.j2` and `src/los/notices/templates/N-08-CD.txt.j2`. Review the content, calculations and conditional evidence with counsel before adding official layouts. The timing logic (DL-01 to DL-07b) is in `src/los/deadlines/`. Keep the events that the send records, because the deadline engine reads them.
 
 ### 6. The HMDA code mapping
 
-**The gap.** The register row is built from the facts, but the mapping from the product codes to the codes of the HMDA file format is only partial. Several fields are deferred (requirements 106, 107, 110, 111, 113 to 120).
+**The gap.** The register row is built from the facts, but the mapping from the product codes to the codes of the HMDA file format is only partial. Requirements 106, 107, 110, 111, 113 and 116 to 118 remain deferred. Requirement 120 defers the full exclusion tests. The supported cost fields in requirement 119 are built, subject to their evidence limits.
 
 **The seam.** `build_row` in `src/los/reports/hmda.py`. The code sets in `data/reference/code_sets.csv` have the columns `external_scheme` and `external_code`. That is where a mapping to an external code belongs. Add the missing attributes with the recipe in Part 2, then fill the mapping.
 
@@ -144,6 +144,10 @@ Each recipe says which files to change and how to check. After a change to a Mar
 9. Record the decision in `docs/institution/decisions.md`. Run `python3 scripts/dev.py check`.
 
 A role that only reads has `read_only` set to `Y`. Then the product refuses each `POST` operation for it.
+
+### Add a regulatory regime
+
+RESPA and the Military Lending Act show the pattern for bounded origination coverage. Start with a reviewed specification and explicit exclusions. Add the facts and evidence, applicability rules, duties, deadlines and gates that the regime needs. Add operations and tests for each supported path and missing-evidence case. Record unresolved readings for the owner and counsel. Then add the regime to the dashboard as follows.
 
 ### Add a regime of the dashboard
 
