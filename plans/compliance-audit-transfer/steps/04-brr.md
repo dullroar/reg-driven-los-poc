@@ -6,10 +6,12 @@ touches:
   - src/los/rules/fca_rights_scope.py
   - src/los/deadlines/fca_*
   - src/los/deadlines/notice_clocks.py
+  - src/los/deadlines/conditions.py
   - src/los/services/review.py
   - src/los/notices/**
   - tests/*/test_*fca*
   - tests/services/test_review.py
+  - tests/deadlines/test_conditions.py
   - tests/notices/**
   - docs/spec/issues/**
   - data/reference/**
@@ -32,3 +34,7 @@ Capture the smallest prior LOS case that shows the gap. Fix it at the existing r
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+The dated differential-rate setting can be missing. Include the DL-25
+condition and its focused tests to verify that the closing control retains
+that unresolved evidence.
