@@ -14,6 +14,7 @@ touches:
   - tests/deadlines/**
   - tests/notices/**
   - tests/api/test_joint_intent_offer.py
+  - tests/services/test_decision.py
   - docs/spec/issues/**
   - data/reference/**
   - plans/compliance-audit-transfer/records/ecoa.md
@@ -44,3 +45,7 @@ from the lender notice duty. The existing window still controls closure.
 
 Include the daily incomplete-file closure because older stored cure deadlines
 can refer to a deficient notice. Validate the notice before closure.
+
+Two service tests expected the combined notice to leave DL-10 open. The
+full check found them after the linked-notice fix. Include these tests to
+verify the exact notice that meets the deadline and the separate acceptance.
