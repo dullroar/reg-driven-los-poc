@@ -5,6 +5,7 @@ depends_on: [01-inventory]
 touches:
   - src/los/reports/regimes.py
   - src/los/reports/compliance_file.py
+  - src/los/web/routes/dashboard.py
   - src/los/deadlines/engine.py
   - src/los/deadlines/conditions.py
   - src/los/rules/base.py
@@ -28,3 +29,7 @@ Use the shared rows of the [transfer register](../reference/findings.md). Test u
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+The checkpoint full suite found that the dashboard renders machine fact
+references in the new reasons. The scope includes the dashboard route to
+format these references for readers. The existing gate is unchanged.
