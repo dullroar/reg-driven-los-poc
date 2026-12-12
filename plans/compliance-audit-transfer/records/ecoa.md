@@ -34,3 +34,9 @@ On 2026-12-12 the oral N-02, deficient N-02, unrelated decision notice, combined
 The exact step gate passed outside the sandbox on 2026-12-12: 469 tests passed, and 136 issue files had no problems. The related daily, notices API, decision API, AR-06 and regime-report tests passed: 117 tests. Lint, context and parameter checks passed. The sandbox stalls at the AnyIO worker boundary for API tests.
 
 The full-suite checkpoint found two old decision-service assertions that expected DL-10 to remain open after a combined N-01. The corrected tests verify that the notice and counteroffer events share the decision and communication IDs, and that the notice event satisfies the clock. They retain the acceptance and approved-terms checks. The complete decision-service test file passed: 40 tests.
+
+The repaired ECOA checkpoint `6fc67e7` passed on 2026-12-12.
+`LOS_TEST_PROCESSES=6 python3 scripts/dev.py check` passed 26 catalog
+tests, 4,995 other tests, and 23 subtests. Its product and test files
+matched the plan branch at `02c4d00`. The synthetic HTTP run passed all
+68 cases with 3,326 API calls.
