@@ -176,10 +176,11 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
         )
         required = common | extra
         actual_term_fields = {"product", "prepayment_penalty"}
+        supporting_fields = {"purchase_profile", "refund_paid", "penalty_terms", "discount_points_fee_id"}
         supplied_terms = set(settlement) & actual_term_fields
         if (
             settlement.get("table") not in ("purchase", "alternative")
-            or not required <= set(settlement) <= required | actual_term_fields | {"purchase_profile", "refund_paid"}
+            or not required <= set(settlement) <= required | actual_term_fields | supporting_fields
             or (supplied_terms and supplied_terms != actual_term_fields)
         ):
             raise ValueError("Settlement needs one complete supported table.")
@@ -218,13 +219,24 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
             if rate_type is None or rate_type.value != required_rate_type:
                 raise ValueError("The actual product must match the priced rate type.")
         if "purchase_profile" in settlement:
-            from los.notices.closing_purchase import fixed_purchase_profile
+            from los.notices.closing_purchase import (
+                fixed_purchase_profile,
+                purchase_discount_points,
+                purchase_penalty_terms,
+            )
             from los.notices.closing_purchase_escrow import ESCROW_DEPOSIT_ID, purchase_escrow
 
             if escrow_items and ESCROW_DEPOSIT_ID in fee_ids:
                 raise ValueError("The initial escrow deposit needs its reserved settlement identity.")
             profile = fixed_purchase_profile(settlement)
             purchase_escrow(rt, app, request, profile, allocation, as_of=rt.clock.now())
+            term = rt.store.get("credit_request", request, "term_months")
+            if term is None:
+                raise ValueError("Loan Term: record the term of the executed note.")
+            purchase_penalty_terms(settlement, term.value)
+            purchase_discount_points(rt, settlement, allocation["lines"])
+        elif set(settlement) & {"penalty_terms", "discount_points_fee_id"}:
+            raise ValueError("The points and penalty detail requires the actual purchase profile.")
         elif escrow_items:
             raise ValueError("The initial escrow deposit needs the actual purchase and escrow evidence.")
         prepaid = verified_settlement_prepaid(rt, request, settlement)

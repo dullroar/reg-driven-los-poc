@@ -68,15 +68,12 @@ def fixed_purchase_profile(settlement):
     if (
         settlement["table"] != "purchase"
         or settlement["product"] != "Fixed Rate"
-        or settlement["prepayment_penalty"] is not False
         or any(facts[key] is not False for key in _UNSUPPORTED_FEATURES)
         or facts["loan_type"] != "Conventional"
         or Decimal(settlement["assumed_loans"]) != 0
         or Decimal(settlement["third_party_payments"]) != Decimal(settlement["sale_price"])
     ):
-        raise ValueError(
-            "The purchase profile requires a conventional fixed-rate purchase without assumed debt or a penalty."
-        )
+        raise ValueError("The purchase profile requires a conventional fixed-rate purchase without assumed debt.")
     seller = facts["seller"]
     if not isinstance(seller, dict) or set(seller) != {"name", "address"} or not _text_fields(seller, seller):
         raise ValueError("Document the seller name and mailing address.")
@@ -155,6 +152,64 @@ def _transactions(settlement, profile, allocation, final):
     return borrower, seller
 
 
+def purchase_penalty_terms(settlement, loan_term):
+    """Separate the actual term in months from the year shown on the disclosure."""
+    penalty = settlement.get("prepayment_penalty")
+    terms = settlement.get("penalty_terms")
+    if penalty is False and terms is None:
+        return {"prepayment_penalty_months": None, "prepayment_penalty": False}
+    if (
+        penalty is not True
+        or not isinstance(terms, dict)
+        or set(terms) != {"months", "maximum"}
+        or type(terms["months"]) is not int
+        or not 0 < terms["months"] <= loan_term
+    ):
+        raise ValueError("Prepayment Penalty: document the exact term and maximum amount.")
+    maximum = _dollars(terms["maximum"])
+    if not maximum:
+        raise ValueError("Prepayment Penalty: document a positive maximum amount.")
+    return {
+        "prepayment_penalty": True,
+        "prepayment_penalty_months": terms["months"],
+        "prepayment_penalty_maximum": maximum,
+        "prepayment_penalty_year_display": (terms["months"] + 11) // 12,
+        "prepayment_penalty_maximum_display": cost_subtotal([maximum]),
+    }
+
+
+def purchase_discount_points(rt, settlement, lines):
+    """Read explicit points classification and reconcile it with the priced fee."""
+    origination = [line for line in lines if line["section"] == "f1" and line["amount"]]
+    if origination and "discount_points_fee_id" not in settlement:
+        raise ValueError("Origination Charges: identify which charge is discount points.")
+    identifier = settlement.get("discount_points_fee_id")
+    if identifier is None:
+        return {"discount_points": Decimal("0.00")}
+    if not isinstance(identifier, str) or not identifier:
+        raise ValueError("Origination Charges: identify the single discount points charge.")
+    line = next((item for item in origination if item["fee_id"] == identifier), None)
+    if line is None:
+        raise ValueError("Origination Charges: discount points must be an itemized origination charge.")
+    decision = rt.store.get("fee", identifier, "finance_charge_result")
+    payee = rt.store.get("fee", identifier, "paid_to_category")
+    if (
+        payee is None
+        or payee.value != "creditor"
+        or line["paid"]["borrower_at"] + line["paid"]["borrower_before"] != line["amount"]
+        or decision is None
+        or decision.value.get("status") != "supported"
+        or decision.value.get("prepaid") is not True
+        or Decimal(decision.value["included_amount"]) != line["amount"]
+    ):
+        raise ValueError("Origination Charges: reconcile the points to the documented creditor fee and payer.")
+    principal = Decimal(settlement["loan_amount"])
+    if principal <= 0:
+        raise ValueError("Origination Charges: discount points require a positive loan amount.")
+    percentage = percent(line["amount"] * 100 / principal)
+    return {"discount_points": line["amount"], "discount_points_fee_id": identifier, "points_percentage": percentage}
+
+
 @implements("N-08")
 def fixed_purchase_content(rt, app, request, settlement, allocation, comparison, *, as_of):
     """Read the actual obligation and build the remaining applicable purchase sections."""
@@ -177,14 +232,16 @@ def fixed_purchase_content(rt, app, request, settlement, allocation, comparison,
         or any(item["mortgage_insurance"] for item in payments)
     ):
         raise FactError("Projected Payments: the fixed payment, mortgage insurance or escrow terms need review.")
+    term_months = _fact(rt, "credit_request", request, "term_months")
     loan = {
         "amount": loan["loan_amount"],
         "interest_rate": percent(loan["interest_rate"]),
         "principal_and_interest": ordinary,
-        "term_months": _fact(rt, "credit_request", request, "term_months"),
+        "term_months": term_months,
         "loan_type": profile["loan_type"],
         "product": settlement["product"],
         "purpose": "Purchase",
+        **purchase_penalty_terms(settlement, term_months),
     }
     property_costs = {
         "Property Taxes": profile["property_tax_monthly"],
@@ -216,6 +273,7 @@ def fixed_purchase_content(rt, app, request, settlement, allocation, comparison,
         },
         "costs": {
             **costs,
+            **purchase_discount_points(rt, settlement, allocation["lines"]),
             "general_lender_credits": -allocation["general_lender_credits"],
             "closing_costs": allocation["borrower_closing_costs"],
             "cash_to_close": borrower["cash"],

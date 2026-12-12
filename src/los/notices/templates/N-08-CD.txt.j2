@@ -1,4 +1,4 @@
-{# version: 4 #}
+{# version: 5 #}
 {% if closing_disclosure is defined %}
 {% include '_closing-purchase.txt.j2' %}
 {% else %}
@@ -65,7 +65,12 @@ Initial Escrow Payment | {{ closing_disclosure.escrow.initial }}
 {% elif lines %}
 {{ label }}
 {% for cost in lines %}
-{{ cost.label }} | {{ cost.paid.borrower_at }} | {{ cost.paid.borrower_before }} | {{ cost.paid.seller_at }} | {{ cost.paid.seller_before }} | {{ cost.paid.others }}{% if cost.others_name is defined %} ({{ cost.others_name }}){% endif +%}
+{% if closing_disclosure is defined and cost.fee_id == closing_disclosure.costs.discount_points_fee_id | default('') %}
+{% set cost_label = closing_disclosure.costs.points_percentage ~ '% of Loan Amount (Points)' %}
+{% else %}
+{% set cost_label = cost.label %}
+{% endif %}
+{{ cost_label }} | {{ cost.paid.borrower_at }} | {{ cost.paid.borrower_before }} | {{ cost.paid.seller_at }} | {{ cost.paid.seller_before }} | {{ cost.paid.others }}{% if cost.others_name is defined %} ({{ cost.others_name }}){% endif +%}
 {% endfor %}
 {% elif section == 'g2' and closing_disclosure is defined %}
 {{ label }}
