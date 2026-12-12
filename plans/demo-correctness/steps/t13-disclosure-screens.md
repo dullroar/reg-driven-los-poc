@@ -56,8 +56,9 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 - `python3 scripts/dev.py test tests/demo/test_portfolio.py tests/demo/test_compliance_marks.py tests/web/test_t13_disclosure_screens.py tests/api/test_t13_disclosure_screens.py` passed 57 tests. The tests cover the two reviews and the two independent sends.
 - `PYTHONPATH=. python3 scripts/dev.py run -- python tests/browser/disclosure_walk_check.py` passed the Customer Service Representative, Loan Officer, closing-role and Credit Analyst walks. It did not change the tracked images.
 - `PYTHONPATH=. python3 scripts/dev.py run -- python tests/browser/disclosure_keyboard_check.py` passed at width 1280. An Examiner used the keyboard from the complete sent Loan Estimate through tolerance to the complete sent Closing Disclosure of the same booked credit request.
-- Lint, API parity, API document generation check, data dictionary check, job-aid walk reference check and term check passed. The orchestrator will run the unchanged full driver gate.
+- Lint, API parity, API document generation check, data dictionary check, job-aid walk reference check and term check passed.
+- On December 12, 2026, the driver ran the gate above on `0e3e078`. The five selected web tests, all 4,933 tests and 23 subtests, and all 56 HTTP cases passed. The HTTP test made 2,662 calls. The catalog, parameters, rule reads, issues, API parity, generated documents, scope and secret checks passed. The driver merged the step at `f187bac`.
 
 ## Resume notes
 
-- The driver must run the unchanged full gate and scope check on the candidate commit.
+(none)
