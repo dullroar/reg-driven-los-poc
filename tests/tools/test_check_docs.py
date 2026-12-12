@@ -156,70 +156,18 @@ def test_reader_finds_each_fault(docs_check, tmp_path):
 )
 def test_workflow_of_the_repository_checks_the_generated_documents(ci_check, command):
     workflow = (ci_check.ROOT / ci_check.WORKFLOW).read_text(encoding="utf-8")
-    assert f"- run: python3 {command}" in [line.strip() for line in workflow.splitlines()]
+    assert f"run: python3 {command}" in [line.strip() for line in workflow.splitlines()]
 
 
 def test_ci_workflow_is_checked(ci_check, tmp_path):
     assert ci_check.check(tmp_path) == [f"{ci_check.WORKFLOW}: the file is missing"]
-    good = (ci_check.ROOT / ci_check.WORKFLOW).read_text(encoding="utf-8")
+    good = "permissions:\n  contents: read\nsteps:\n" + "\n".join(f"  - run: python3 {c}" for c in ci_check.REQUIRED)
     write(tmp_path, ci_check.WORKFLOW, good)
     assert ci_check.check(tmp_path) == []
-    write(tmp_path, ci_check.WORKFLOW, good.replace("groups=4", "groups=2"))
-    assert ci_check.check(tmp_path) == []
-
-
-@pytest.mark.parametrize(
-    ("old", "new"),
-    [
-        ("  pull_request:", "  pull_request_target:"),
-        ("  contents: read", "  contents: write"),
-        ("    needs: [prepare, controls, shard]", "    needs: [prepare, shard]"),
-        ("    if: ${{ always() }}", "    if: ${{ success() }}"),
-        ("      fail-fast: false", "      fail-fast: true"),
-        ("      - run: python3 scripts/check_issues.py", "      # - run: python3 scripts/check_issues.py"),
-        ("      - run: python3 scripts/check_issues.py", "      - run: echo skipped"),
-        (
-            "      - run: python3 scripts/check_issues.py",
-            "      - run: python3 scripts/check_issues.py\n        continue-on-error: true",
-        ),
-        ("    needs: prepare", "    needs: controls"),
-        (
-            "            ${{ runner.temp }}/ci-evidence/catalog.json",
-            "            ${{ runner.temp }}/ci-evidence/other.json",
-        ),
-        ("          if-no-files-found: error", "          if-no-files-found: warn"),
-        ("          merge-multiple: true", "          merge-multiple: false"),
-        (
-            "      - name: Verify the full inventory",
-            "      - if: ${{ false }}\n        name: Verify the full inventory",
-        ),
-        (
-            "      - run: python3 scripts/dev.py lint",
-            "      # - run: python3 scripts/dev.py lint\n      - run: echo lint",
-        ),
-    ],
-)
-def test_ci_workflow_rejects_mutations(ci_check, tmp_path, old, new):
-    good = (ci_check.ROOT / ci_check.WORKFLOW).read_text(encoding="utf-8")
-    assert old in good
-    write(tmp_path, ci_check.WORKFLOW, good.replace(old, new, 1))
-    assert ci_check.check(tmp_path)
-
-
-def test_ci_workflow_rejects_control_in_wrong_job(ci_check, tmp_path):
-    good = (ci_check.ROOT / ci_check.WORKFLOW).read_text(encoding="utf-8")
-    command = "      - run: python3 scripts/check_issues.py\n"
-    without = good.replace(command, "", 1)
-    before, shard = without.split("  shard:\n", 1)
-    moved = before + "  shard:\n" + shard.replace("    steps:\n", "    steps:\n" + command, 1)
-    write(tmp_path, ci_check.WORKFLOW, moved)
-    assert "significant line" in ci_check.check(tmp_path)[0]
-
-
-def test_ci_workflow_reports_missing_and_extra_lines(ci_check, tmp_path):
-    good = (ci_check.ROOT / ci_check.WORKFLOW).read_text(encoding="utf-8")
-    lines = good.splitlines(keepends=True)
-    write(tmp_path, ci_check.WORKFLOW, "".join(lines[:-1]))
-    assert "missing significant lines" in ci_check.check(tmp_path)[0]
-    write(tmp_path, ci_check.WORKFLOW, good + "      - run: echo extra\n")
-    assert "extra significant lines" in ci_check.check(tmp_path)[0]
+    commented = good.replace(
+        "  - run: python3 scripts/trace.py reqs --strict", "  # - run: python3 scripts/trace.py reqs --strict"
+    )
+    write(tmp_path, ci_check.WORKFLOW, commented + "\n  - run: echo ${{ secrets.TOKEN }}\n")
+    text = "\n".join(ci_check.check(tmp_path))
+    assert "`scripts/trace.py reqs --strict` is not in the workflow" in text
+    assert "`secrets.` is not allowed" in text

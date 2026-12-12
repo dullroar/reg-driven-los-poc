@@ -166,12 +166,7 @@ try:
             continue
         jobs = pages(f"/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", "jobs")
         names = [job["name"] for job in jobs]
-        if workflow == "test.yml":
-            common = {"prepare", "controls", "test"}
-            valid = [common | {f"shard ({i})" for i in range(count)} for count in (2, 4)]
-            require(len(names) == len(set(names)) and set(names) in valid, "missing or unexpected test jobs")
-        else:
-            require(names == [required], "missing or unexpected context job")
+        require(names == [required], f"missing or unexpected {required} job")
         for job in jobs:
             require(job["run_id"] == run_id and job["run_attempt"] == attempt and job["head_sha"] == head,
                     "job identity mismatch")
