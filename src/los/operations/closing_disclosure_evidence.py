@@ -4,13 +4,74 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from los.calc.closing_cost_allocations import closing_cost_allocations
+from los.calc.loan_estimate import prepaid_interest_line
 from los.errors import FactError
 from los.operations.registry import Call, operation
 from los.spec import implements
 from los.workflow.events import record_event, register_event_type
+from los.workflow.terms import current_terms
 
 EVIDENCE = "closing_disclosure_settlement_evidence_recorded"
+PREPAID_INTEREST_ID = "prepaid-interest"
 register_event_type(EVIDENCE, "Closing Disclosure settlement evidence recorded")
+
+
+def verified_settlement_prepaid(rt, request: str, settlement: dict) -> dict | None:
+    """Reconcile a supported signed prepaid-interest amount with dated pricing and the executed note."""
+    from los.notices.content import _pricing_terms
+    from los.notices.loan_estimate import terms_and_projection
+
+    if rt.conn.execute("SELECT 1 FROM pricing_terms WHERE credit_request_id = ?", (request,)).fetchone() is None:
+        return None
+    terms_id = _pricing_terms(rt, request)
+    evidence = rt.store.get("pricing_terms", terms_id, "calculation_evidence")
+    if evidence is None:
+        return None
+    try:
+        source = evidence.value
+        prepaid = Decimal(source["prepaid_interest"])
+        if not prepaid.is_finite():
+            raise ValueError("Enter a finite amount.")
+        if not prepaid:
+            return None
+        projection = terms_and_projection(rt, request)
+        executed = current_terms(rt, request, "executed")
+        if executed is None:
+            raise ValueError("Record the executed terms.")
+        if (
+            Decimal(settlement["loan_amount"]) != executed["amount"]
+            or projection["loan_amount"] != executed["amount"]
+            or projection["interest_rate"] != executed["rate"]
+            or projection["principal_and_interest"] != executed["payment_amount"]
+            or executed["accrual_basis"] != "actual_365"
+            or executed["payment_frequency"] != "monthly"
+        ):
+            raise ValueError("The dated pricing and settlement must match the executed terms.")
+        details = source["prepaid_interest_details"]
+        dated = rt.store.get("pricing_terms", terms_id, "apr_schedule").value
+        closing = date.fromisoformat(settlement["closing_date"])
+        if (
+            closing != date.fromisoformat(settlement["disbursement_date"])
+            or closing != date.fromisoformat(details["settlement_on"])
+            or closing != date.fromisoformat(dated["finance_start"])
+            or len(dated["advances"]) != 1
+            or closing != date.fromisoformat(dated["advances"][0]["date"])
+            or executed["first_payment_date"] != date.fromisoformat(dated["payments"][0]["date"])
+            or executed["maturity_date"] != date.fromisoformat(dated["payments"][-1]["date"])
+            or not isinstance(details["source"], str)
+            or not details["source"].strip()
+        ):
+            raise ValueError("The settlement, disbursement and dated payment schedule need reconciliation.")
+        return prepaid_interest_line(
+            principal=executed["amount"],
+            rate=executed["rate"],
+            settlement=closing,
+            scheduled_accrual=date.fromisoformat(details["scheduled_accrual_on"]),
+            first_payment=executed["first_payment_date"],
+            prepaid=prepaid,
+        )
+    except (ValueError, TypeError, InvalidOperation, AttributeError, IndexError, KeyError) as exc:
+        raise ValueError(f"Prepaid Interest: {exc}") from exc
 
 
 @operation(
@@ -46,15 +107,23 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
         if not specific.is_finite() or specific < 0 or specific != specific.quantize(Decimal("0.01")):
             raise ValueError("Specific lender credits need a nonnegative exact amount.")
         fee_ids = {row["id"] for row in rt.conn.execute("SELECT id FROM fee WHERE credit_request_id = ?", (request,))}
-        if {line["fee_id"] for line in allocation["lines"]} != fee_ids:
+        prepaid_items = [line for line in allocation["lines"] if line.get("kind") == "prepaid_interest"]
+        ordinary_items = [line for line in allocation["lines"] if line.get("kind") != "prepaid_interest"]
+        if {line["fee_id"] for line in ordinary_items} != fee_ids:
             raise ValueError("The settlement charge inventory must match this request.")
+        if prepaid_items and (
+            len(prepaid_items) != 1
+            or prepaid_items[0]["fee_id"] != PREPAID_INTEREST_ID
+            or PREPAID_INTEREST_ID in fee_ids
+        ):
+            raise ValueError("Prepaid Interest needs its reserved settlement identity.")
         lender_paid = sum(
             (line["paid"]["others"] for line in allocation["lines"] if line.get("others_name") == "Lender"),
             Decimal(0),
         )
         if lender_paid != specific:
             raise ValueError("Specific lender credits must match the itemized lender-paid amounts.")
-        for line in allocation["lines"]:
+        for line in ordinary_items:
             section = rt.store.get("fee", line["fee_id"], "disclosure_section")
             if section is None or section.value != line["section"]:
                 raise ValueError("Each charge needs the documented fee disclosure section.")
@@ -90,6 +159,16 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
                 or (amount < 0 and key != "other_adjustments")
             ):
                 raise ValueError("Settlement money amounts need review.")
+        executed = current_terms(rt, request, "executed")
+        if executed is not None and Decimal(settlement["loan_amount"]) != executed["amount"]:
+            raise ValueError("The settlement loan amount must match the executed terms.")
+        prepaid = verified_settlement_prepaid(rt, request, settlement)
+        if bool(prepaid_items) != (prepaid is not None):
+            raise ValueError("Itemize Prepaid Interest only when the dated pricing evidence establishes the amount.")
+        if prepaid is not None:
+            item = prepaid_items[0]
+            if item["amount"] != prepaid["amount"] or item["paid"]["borrower_at"] != item["amount"]:
+                raise ValueError("Prepaid Interest must match the priced amount paid by the borrower at closing.")
     except (ValueError, TypeError, InvalidOperation, AttributeError, KeyError) as exc:
         raise FactError(str(exc)) from exc
     event = record_event(
