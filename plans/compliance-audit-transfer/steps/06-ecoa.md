@@ -10,6 +10,7 @@ touches:
   - src/los/deadlines/ended_duties.py
   - src/los/notices/**
   - src/los/reports/regimes.py
+  - src/los/services/daily.py
   - tests/deadlines/**
   - tests/notices/**
   - tests/api/test_joint_intent_offer.py
@@ -40,3 +41,6 @@ ECOA clock that it satisfies.
 
 Include the regime report so it can distinguish the applicant cure window
 from the lender notice duty. The existing window still controls closure.
+
+Include the daily incomplete-file closure because older stored cure deadlines
+can refer to a deficient notice. Validate the notice before closure.
