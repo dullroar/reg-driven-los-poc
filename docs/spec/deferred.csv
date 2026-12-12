@@ -8,7 +8,6 @@ id,reason
 116,"The HMDA initially-payable indicator is not built; a real system needs the field and its edit."
 117,"The reverse mortgage indicator is not built; a real system needs the product flag and the HMDA field."
 118,"The multifamily affordable-unit count is not built; a real system needs the field and its edit."
-119,"The HMDA cost fields that come from the disclosures are not built, because the proof of concept prints a summary sheet only (see the issue on N-08); a real system needs the full disclosure data."
 120,"The HMDA exclusion tests are only partly built (AR-08 and the business-purpose flag); the full exclusion rules are not."
 181,"FATCA withholdable-payment determination is not built; a real system needs the payee classification and the payment type."
 182,"FATCA withholding and reporting classification is not built; a real system needs the withholding agent rules and the reports."

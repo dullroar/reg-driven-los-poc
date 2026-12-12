@@ -564,6 +564,11 @@ def build_row(
             rt, credit_request_id, link_id, collateral_id, fact_value, evidence=evidence
         )
         row["fig_values"].update(property_values)
+    from los.reports.hmda_cost_fields import apply_cost_fields
+
+    if isinstance(action_date, date):
+        cutoff = quarter_bounds(f"{action_date.year}Q{(action_date.month - 1) // 3 + 1}")[1]
+        apply_cost_fields(rt, row, cutoff, evidence=evidence)
     # The monitoring store logs each read and refuses a caller without the role.
     row["monitoring"] = {}
     for party_id in applicants:
@@ -808,6 +813,14 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
                 # The values come from the stored row. This call writes the read to the access log.
                 monitoring.read(rt, row["application_id"], party_id, by=by, user_roles=roles)
             rows.append(row)
+    # Annual cost fields use the annual reporting cutoff. The locked quarter rows remain unchanged.
+    from los.reports.hmda_cost_fields import apply_cost_fields
+
+    cost_field_sources = []
+    for row in rows:
+        source = apply_cost_fields(rt, row, date(int(year), 12, 31))
+        if source:
+            cost_field_sources.append({"credit_request_id": row["credit_request_id"], **source})
     guide = load_guide(rt.reference_dir, year)
     content, gaps = _render(rt, guide, rows, withheld=not allowed)
     # The configured transmittal LEI is not independent filing registration evidence.
@@ -831,6 +844,7 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
         "guide": {"year": guide.year, "version": guide.version, "url": guide.url} if guide else None,
         "filing_review": review,
         "validation": validation,
+        "cost_field_sources": cost_field_sources,
         "file_name": f"hmda-lar-{year}{'-DRAFT' if is_draft else ''}.txt",
         "content": content,
         "line_count": len(rows) + 1 if guide else 0,
