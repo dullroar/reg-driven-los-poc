@@ -76,6 +76,16 @@ def test_the_flood_loan_cannot_close(portfolio):
     assert (item["effective_outcome"], item["override"]["approved"]) == ("designated_loan", False)
 
 
+def test_atr_demo_booked_home_has_a_conclusion_and_portfolio_qm(portfolio):
+    db, saved = portfolio
+    loan = saved["08-booked-home"]
+    assessment = call(db, "underwriting.preview_atr", user="u-uw1", path={"credit_request_id": loan["request"]})
+    assert assessment["conclusion"] == "can_repay"
+    assert assessment["details"]["qm_status"] == "qualified"
+    assert assessment["details"]["presumption"] == "safe_harbor"
+    assert assessment["details"]["dti"]["dti_percent"] == "29.80"
+
+
 def test_the_near_deadline_is_due_in_two_days(portfolio):
     rows = of_application(portfolio, "deadlines.list", "14-deadline-near")["legal"]
     (row,) = [item for item in rows if item["deadline_rule_id"] == "DL-01"]

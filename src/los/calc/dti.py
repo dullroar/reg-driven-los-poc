@@ -32,6 +32,19 @@ def _payment(principal, annual_rate, months):
     return principal * rate / (1 - (1 + rate) ** -int(months))
 
 
+def maximum_qm_rate(start_months, high_rates):
+    """Use the contractual rate path through the first 60 regular monthly due dates.
+
+    Month 1 is the first regular payment. Month 61 is its five-year anniversary.
+    High rates from the pricing worksheet are percentage points.
+    """
+    if not start_months or any(type(month) is not int or month < 1 for month in start_months):
+        raise ValueError("The contractual rate dates need positive monthly positions.")
+    if start_months[0] != 1 or start_months != sorted(set(start_months)):
+        raise ValueError("The rate path needs one entry per change in order, beginning at the first payment.")
+    return max(_number(rate) / 100 for month, rate in zip(start_months, high_rates, strict=True) if month <= 60)
+
+
 @implements("038")
 def calculate(data):
     """Calculate with recorded inputs; incomplete evidence cannot yield a ratio."""

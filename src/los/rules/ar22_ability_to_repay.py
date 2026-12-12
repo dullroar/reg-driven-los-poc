@@ -61,8 +61,8 @@ def asset_test(application, consummation, assets, limits=None):
     return True if True in checks else None if None in checks else False
 
 
-def qm_presumption(apr, apor):
-    return "rebuttable_presumption" if number(apr) - number(apor) >= Decimal("3.5") else "safe_harbor"
+def qm_presumption(apr, apor, threshold=Decimal("3.5")):
+    return "rebuttable_presumption" if number(apr) - number(apor) >= threshold else "safe_harbor"
 
 
 def portfolio_transfer(consummation, transfer, *, small_creditor=False, regulatory_action=False, merger=False):
@@ -190,7 +190,7 @@ def _qm(ctx, qm, dti):
         ]
         if any(type(x) is not bool for x in flags):
             raise ValueError("Product flags unresolved")
-        if any(flags[:3]) or not flags[3] or number(qm["term_months"]) > 360:
+        if any(flags[:3]) or not flags[3] or number(qm["term_months"]) > ctx.param("qm_portfolio_max_term_months"):
             return "non_qm", None, None
         if flags[4]:
             if type(qm.get("acquirer_small_creditor")) is not bool:
@@ -258,7 +258,8 @@ def _qm(ctx, qm, dti):
         qm_dti = calculate({**dti, "loan": loan})
         if qm_dti["status"] != "complete":
             raise ValueError("QM underwriting inputs unresolved")
-        return "qualified", qm_presumption(qm["apr"], qm["apor"]), qm_dti
+        threshold = number(ctx.param("qm_portfolio_hpct_spread"))
+        return "qualified", qm_presumption(qm["apr"], qm["apor"], threshold), qm_dti
     except (KeyError, TypeError, ValueError, InvalidOperation, MissingFact):
         return "unresolved", None, None
 

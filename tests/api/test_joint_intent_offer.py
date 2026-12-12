@@ -81,7 +81,11 @@ def test_joint_offer_without_joint_evidence_is_blocked(api, db_path):
 
 @pytest.mark.operation("decisions.record")
 def test_joint_single_applicant_offer_remains_available(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     ready_joint_offer(api, db_path)
+    record_atr_for_offer(api, TERMS)
+    restore_joint_prerequisites(api, db_path)
     response = api.post(
         f"/applications/{APP}/decision",
         {"decision": "approve", "risk_rating": 7, "approved_terms": {REQUEST: TERMS}},
@@ -108,6 +112,8 @@ def test_joint_denial_and_notice_do_not_require_joint_intent(api, db_path):
 def test_joint_late_exception_is_demo_only_and_reviewer_approved(api, db_path):
     import json
 
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     ready_joint_offer(api, db_path)
     second = add_joint_applicant(api, db_path)
     offer = {"decision": "approve", "risk_rating": 7, "approved_terms": {REQUEST: TERMS}}
@@ -123,6 +129,7 @@ def test_joint_late_exception_is_demo_only_and_reviewer_approved(api, db_path):
         OFFICER,
     )
     assert recorded.status_code == 200, recorded.text
+    record_atr_for_offer(api, TERMS, parties=("s01-party-1", second))
     restore_joint_prerequisites(api, db_path)
     blocked = api.post(f"/applications/{APP}/decision", offer, UW1)
     assert blocked.status_code == 409 and "G03_JOINT_INTENT_LATE" in blocked.text
@@ -163,6 +170,8 @@ def test_joint_late_exception_is_demo_only_and_reviewer_approved(api, db_path):
 def test_joint_late_capture_of_application_day_proof_allows_offer(api, db_path):
     import json
 
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     ready_joint_offer(api, db_path)
     second = add_joint_applicant(api, db_path)
     evidence = {
@@ -177,6 +186,7 @@ def test_joint_late_capture_of_application_day_proof_allows_offer(api, db_path):
         OFFICER,
     )
     assert recorded.status_code == 200, recorded.text
+    record_atr_for_offer(api, TERMS, parties=("s01-party-1", second))
     restore_joint_prerequisites(api, db_path)
     allowed = api.post(
         f"/applications/{APP}/decision",

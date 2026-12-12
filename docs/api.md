@@ -360,7 +360,10 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `trid.tolerance_preview` | GET | `/api/v1/applications/{application_id}/trid/tolerance/{credit_request_id}` | loan_officer, compliance, examiner |  | Review a request's estimated tolerance refund |
 | `underwriting.add_exception` | POST | `/api/v1/applications/{application_id}/underwriting/exceptions` | underwriter, approver | `standard`: Text, `compensating_factors`: Text | Record an exception to a standard that is not met |
 | `underwriting.get` | GET | `/api/v1/applications/{application_id}/underwriting` | underwriter, approver, examiner |  | The standard results and the exceptions on file |
+| `underwriting.preview_atr` | GET | `/api/v1/credit-requests/{credit_request_id}/atr` | underwriter, approver, examiner |  | Read ability-to-repay factors and portfolio QM status |
 | `underwriting.preview_dti` | GET | `/api/v1/credit-requests/{credit_request_id}/dti` | underwriter, approver, examiner |  | Read the current ATR debt-to-income calculation and its evidence |
+| `underwriting.record_atr` | POST | `/api/v1/credit-requests/{credit_request_id}/atr` | underwriter | `evidence`: Object | Record the underwriter’s ability-to-repay conclusion |
+| `underwriting.record_atr_scope` | POST | `/api/v1/credit-requests/{credit_request_id}/atr-scope` | underwriter | `exclusion`: Text, `document_id`: Id, `rationale`: Text | Record documentary ability-to-repay scope |
 | `underwriting.record_dti` | POST | `/api/v1/credit-requests/{credit_request_id}/dti` | underwriter, approver | `evidence`: Object | Record ATR debt-to-income evidence and calculate its result |
 | `underwriting.record_narrative` | POST | `/api/v1/applications/{application_id}/underwriting/narrative` | underwriter | `credit_narrative`: Text | Write or change the credit narrative before the decision |
 | `underwriting.record_standards` | POST | `/api/v1/applications/{application_id}/underwriting/standards` | underwriter, approver | `standards`: List | Record the result of each underwriting standard |

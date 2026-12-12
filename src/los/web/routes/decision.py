@@ -260,11 +260,15 @@ def _decision_page(
     known = _known_names(request, overview.data)
     underwriting = operate(request, "underwriting.get", path={"application_id": application_id})
     dti = []
+    atr = []
     for credit_request in overview.data["credit_requests"]:
         request_id = credit_request["credit_request_id"]
         preview = operate(request, "underwriting.preview_dti", path={"credit_request_id": request_id})
         if preview.ok and (status == "underwriting" or preview.data["status"] != "missing"):
             dti.append({"request_id": request_id, **preview.data})
+        assessment = operate(request, "underwriting.preview_atr", path={"credit_request_id": request_id})
+        if assessment.ok and assessment.data["details"].get("scope") != "not_applicable":
+            atr.append({"request_id": request_id, **assessment.data})
     decision_outcome = operate(request, "decisions.get", path={"application_id": application_id})
     decision = decision_outcome.data if decision_outcome.ok else None
     notice_blockers = []
@@ -294,6 +298,7 @@ def _decision_page(
         gate_blockers=_blockers(request, application_id, "G-03", known) if before_decision else [],
         underwriting=underwriting.data if underwriting.ok else None,
         dti=dti,
+        atr=atr,
         decision=decision,
         scorecards=scorecards,
         scored_decision=SCORED_DECISIONS.get(recommendation),

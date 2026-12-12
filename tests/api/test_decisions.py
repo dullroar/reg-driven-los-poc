@@ -49,6 +49,10 @@ def determine(db_path, rule_id, outcome, subject=APP, **details):
     conn = connect(db_path)
     try:
         conn.execute(
+            "UPDATE determination SET superseded_at = ? WHERE rule_id = ? AND subject_id = ? AND superseded_at IS NULL",
+            (NOW.isoformat(), rule_id, subject),
+        )
+        conn.execute(
             "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details,"
             " evaluated_at) VALUES (?, '1', 'x', ?, ?, ?, ?)",
             (rule_id, subject, outcome, json.dumps(details), NOW.isoformat()),
@@ -347,8 +351,9 @@ def test_a_decision_is_refused_by_role_gate_and_reason(api, db_path):
 @pytest.mark.operation("decisions.record", "underwriting.record_standards", "underwriting.add_exception")
 @pytest.mark.spec("CD-1")
 def test_an_offer_with_a_standard_that_is_not_met_needs_an_exception(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     set_status(db_path, "underwriting")
-    prepare(db_path, g03=True)
     assigned = api.post(
         f"/applications/{APP}/organization",
         {
@@ -358,6 +363,8 @@ def test_an_offer_with_a_standard_that_is_not_met_needs_an_exception(api, db_pat
         OFFICER,
     )
     assert assigned.status_code == 200, assigned.text
+    record_atr_for_offer(api, TERMS)
+    prepare(db_path, g03=True)
     api.post(f"/applications/{APP}/underwriting/standards", {"standards": [{"standard": "dscr", "met": False}]}, UW1)
     offer = {
         "decision": "counteroffer",
@@ -496,8 +503,9 @@ def test_at16_the_review_window_through_the_api(api, db_path, asked_on, timely, 
 
 @pytest.mark.operation("decisions.record", "decisions.accept_counteroffer")
 def test_a_counteroffer_can_be_accepted(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     set_status(db_path, "underwriting")
-    prepare(db_path, g03=True)
     assigned = api.post(
         f"/applications/{APP}/organization",
         {
@@ -507,6 +515,8 @@ def test_a_counteroffer_can_be_accepted(api, db_path):
         OFFICER,
     )
     assert assigned.status_code == 200, assigned.text
+    record_atr_for_offer(api, TERMS)
+    prepare(db_path, g03=True)
     offered = api.post(
         f"/applications/{APP}/decision",
         {
@@ -536,8 +546,9 @@ def test_a_counteroffer_answer_needs_an_open_counteroffer(api):
 
 @pytest.mark.operation("decisions.record", "decisions.reject_counteroffer")
 def test_a_counteroffer_can_be_refused(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     set_status(db_path, "underwriting")
-    prepare(db_path, g03=True)
     assigned = api.post(
         f"/applications/{APP}/organization",
         {
@@ -547,6 +558,8 @@ def test_a_counteroffer_can_be_refused(api, db_path):
         OFFICER,
     )
     assert assigned.status_code == 200, assigned.text
+    record_atr_for_offer(api, TERMS)
+    prepare(db_path, g03=True)
     api.post(
         f"/applications/{APP}/decision",
         {

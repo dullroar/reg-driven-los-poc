@@ -1,0 +1,45 @@
+<section class="decision-section" aria-label="Ability to repay">
+  <h2>Ability to repay</h2>
+  {% set factor_labels = {
+    "income_or_assets": "Verified income or assets",
+    "employment": "Employment when relying on wages",
+    "covered_payment": "Monthly payment on this loan",
+    "simultaneous_loan": "Simultaneous loans",
+    "mortgage_obligations": "Taxes, insurance, and other mortgage obligations",
+    "current_debt": "Current debts and support payments",
+    "dti_or_residual": "Debt-to-income or residual income",
+    "credit_history": "Credit history"
+  } %}
+  {% for item in atr %}
+  <h3>{{ ("credit_request:" ~ item.request_id) | name }}</h3>
+  {% if item.details.scope == "covered" %}
+  <dl class="facts">
+    <dt>Underwriter’s conclusion</dt>
+    <dd>
+      {% if item.conclusion == "can_repay" %}Ability to repay supported
+      {% elif item.conclusion == "cannot_repay" %}Ability to repay unsupported
+      {% else %}Current documented conclusion needed{% endif %}
+    </dd>
+    {% if item.conclusion_rationale %}
+    <dt>Basis</dt><dd>{{ item.conclusion_rationale }}</dd>
+    {% endif %}
+    <dt>Small-creditor portfolio qualified mortgage</dt>
+    <dd>
+      {% if item.details.qm_status == "qualified" %}
+        {% if item.details.presumption == "safe_harbor" %}Qualified mortgage with safe harbor
+        {% elif item.details.presumption == "rebuttable_presumption" %}Qualified mortgage with rebuttable presumption
+        {% else %}Qualified mortgage{% endif %}
+      {% elif item.details.qm_status == "non_qm" %}Does not meet the portfolio criteria
+      {% else %}Needs review{% endif %}
+    </dd>
+    {% for key, label in factor_labels.items() %}
+    {% set factor = item.details.factors.get(key) %}
+    <dt>{{ label }}</dt>
+    <dd>{{ {"verified": "Verified", "not_applicable": "Reviewed and not applicable"}.get(factor, "Evidence needed") }}</dd>
+    {% endfor %}
+  </dl>
+  {% else %}
+  <p>{{ item.rationale }}</p>
+  {% endif %}
+  {% endfor %}
+</section>

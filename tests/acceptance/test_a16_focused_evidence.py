@@ -66,7 +66,11 @@ def test_at40_hvcre_agricultural_land_is_not_hmda_primary_agricultural_use():
 def test_at24_hpml_exemption_and_reg_b_are_independent_on_same_request():
     from decimal import Decimal
 
-    ctx = hpml_context(credit_request={"qualified_mortgage": True}, purposes=("refinance_debt",))
+    from los.rules.base import Result
+
+    ctx = hpml_context(
+        ar22=Result("qualified_mortgage", details={"qm_status": "qualified"}), purposes=("refinance_debt",)
+    )
     ctx._source._facts[("purpose_allocation", "PA1")]["amount"] = Decimal("250000")
     ctx._source._facts[("purpose_allocation", "PA1")]["property_improved_or_acquired"] = "C1"
     ctx._source._facts[("collateral", "C1")]["occupancy"] = "principal_residence"

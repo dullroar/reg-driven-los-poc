@@ -86,6 +86,8 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
         where = f"{entity}.{attribute}"
         if entity == "credit_request" and attribute == "dti_evidence":
             raise FactError("Use underwriting.record_dti for DTI evidence.", field=where)
+        if entity == "credit_request" and attribute in {"atr_evidence", "atr_scope_evidence"}:
+            raise FactError("Use the ability-to-repay evidence operation.", field=where)
         if entity == "credit_request" and attribute in {
             "respa_lender_basis",
             "respa_property_basis",

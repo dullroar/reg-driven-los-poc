@@ -3,7 +3,57 @@ from decimal import Decimal
 
 import pytest
 
+from los.calc.dti import calculate, maximum_qm_rate
 from los.rules.ar22_ability_to_repay import asset_test, points_and_fees, portfolio_transfer, qm_presumption
+
+
+@pytest.mark.spec("AT-81", "AT-82", "AT-92")
+def test_atr_reference_payments_and_monthly_obligations():
+    data = {
+        "loan": {
+            "type": "amortizing",
+            "principal": "180000",
+            "term_months": 360,
+            "introductory_rate": "0.065",
+            "fully_indexed_rate": "0.065",
+            "source": "note",
+            "verification": "verified",
+        },
+        "income": [
+            {"description": "wages", "amount": "6000", "months": 1, "source": "payroll", "verification": "verified"}
+        ],
+        "debts": [
+            {"description": name, "amount": amount, "months": months, "source": "review", "verification": "verified"}
+            for name, amount, months in (
+                ("property tax", "2400", 12),
+                ("required insurance", "1200", 12),
+                ("car loan", "350", 1),
+                ("student loan", "150", 1),
+            )
+        ],
+        "income_complete": True,
+        "debt_complete": True,
+    }
+    result = calculate(data)
+    assert result["covered_payment"] == Decimal("1137.72")
+    assert result["monthly_debt"] == Decimal("1937.72")
+    assert result["dti_percent"] == Decimal("32.30")
+    assert result["residual_income"] == Decimal("4062.28")
+    data["loan"]["principal"] = "200000"
+    data["loan"]["introductory_rate"] = "0.07"
+    data["loan"]["fully_indexed_rate"] = "0.07"
+    assert calculate(data)["covered_payment"] == Decimal("1330.60")
+    data["loan"]["introductory_rate"] = "0.06"
+    data["loan"]["fully_indexed_rate"] = "0.075"
+    assert round(calculate(data)["covered_payment"]) == 1398
+    data["income"][0].update(description="crop income", amount="84000", months=12)
+    data["debts"][0].update(description="association assessment", amount="1200", months=12)
+    data["debts"][1].update(description="required flood premium", amount="3600", months=36)
+    seasonal = calculate(data)
+    assert seasonal["monthly_income"] == Decimal("7000.00")
+    assert [item["monthly_amount"] for item in seasonal["debt_components"][:2]] == [Decimal("100.00")] * 2
+    assert maximum_qm_rate([1, 36, 48, 60, 72], ["5", "7", "9", "9", "9"]) == Decimal("0.09")
+    assert maximum_qm_rate([1, 60, 72], ["6", "8", "10"]) == Decimal("0.08")
 
 
 @pytest.mark.spec("AR-22")
@@ -67,6 +117,8 @@ def test_atr_qm_product_count_and_underwriting_payment():
         qm_points_fees_tier_e_pct=Decimal("8"),
         qm_small_creditor_asset_threshold=Decimal("2785000000"),
         qm_small_creditor_transfer_count_max=2000,
+        qm_portfolio_max_term_months=360,
+        qm_portfolio_hpct_spread=Decimal("3.5"),
     )
     ctx = RuleContext.for_test(params=params)
     dti = {

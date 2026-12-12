@@ -102,10 +102,13 @@ def test_a_scored_decision_against_the_recommendation_is_refused(api, db_path):
 @pytest.mark.operation("decisions.record", "decisions.get")
 @pytest.mark.spec("IC-1", "199")
 def test_a_scored_approval_needs_the_delegated_authority(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     pull(api, db_path, "000-00-0750")
     set_status(db_path, "underwriting")
-    ready_for_offer(db_path)
     assign_office_api(api, APP)
+    record_atr_for_offer(api, TERMS)
+    ready_for_offer(db_path)
     conn = connect(db_path)
     try:
         conn.execute("UPDATE delegation SET max_exposure = '100000.00' WHERE delegation_id = 'DEL-UW'")

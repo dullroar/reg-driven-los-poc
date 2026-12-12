@@ -1,0 +1,4 @@
+method,operation,roles
+GET,underwriting.preview_atr,underwriter approver examiner
+POST,underwriting.record_atr,underwriter
+POST,underwriting.record_atr_scope,underwriter

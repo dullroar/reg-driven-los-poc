@@ -53,7 +53,7 @@ DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
 BRIDGE_LOAN_MAX_TERM_MONTHS = 12
 
 
-@rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02"), outcomes=OUTCOMES)
+@rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02", "AR-22"), outcomes=OUTCOMES)
 @implements("AR-05", "128", "129", "130", "131", "133", "134", "135")
 def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
     coverage = ctx.outcome("AR-03", credit_request_id)
@@ -248,7 +248,8 @@ def _escrow_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: s
 
 def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: str, rate_set_date: date) -> str:
     """Return the first appraisal exemption of 12 CFR 1026.35(c)(2) that applies, or an empty text."""
-    if ctx.fact("credit_request", credit_request_id, "qualified_mortgage", default=False):
+    atr = ctx.raw_outcome("AR-22", credit_request_id)
+    if atr.outcome == "qualified_mortgage" and atr.details.get("qm_status") == "qualified":
         return "qualified_mortgage"
     year = rate_set_date.year
     limit = ctx.param(f"hpml_appraisal_exemption.{year}.amount")  # check_rule_reads: ignore (annual table)

@@ -302,6 +302,8 @@ One request for a credit facility inside an application.
 | `amortization_months` | Amortization in months | Int | - | Legal requirement | 024 | The amortization period. |
 | `approved_amount` | Approved amount | Money | - | Legal requirement | 011 | The amount that the institution approved. Record the date and the approver. |
 | `as_completed_value` | As-completed value | Money | - | Legal requirement | 143 | The appraised value of the project as completed. |
+| `atr_evidence` | Ability-to-repay evidence | Record | - | Legal requirement | AR-22 | The scoped loan terms and documentary evidence for an authorized underwriter's conclusion. |
+| `atr_scope_evidence` | Ability-to-repay scope evidence | Record | - | Legal requirement | AR-22 | Documented evidence of a transaction exclusion or a construction phase. |
 | `balloon` | Balloon payment | Bool | - | Legal requirement | 047 | The credit has a balloon payment. |
 | `borrower_contributed_capital` | Borrower contributed capital | Money | - | Legal requirement | 145 | Cash, unencumbered readily marketable assets, paid development expenses or contributed real property. |
 | `bridge_loan` | Bridge loan | Bool | - | Legal requirement | 131 | Temporary financing to acquire a dwelling. With a term of 12 months or less it is exempt from HPML escrow and appraisal rules. |
