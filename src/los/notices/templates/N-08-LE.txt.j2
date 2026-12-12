@@ -1,4 +1,4 @@
-{# version: 7 #}
+{# version: 8 #}
 This document has the content of the Loan Estimate, not the page layout of the official form.
 
 LOAN ESTIMATE
@@ -10,13 +10,13 @@ Creditor address: {{ general.creditor_address }}
 {% endif %}{% for applicant in general.applicants %}Applicant: {{ applicant.name }}
 Mailing address: {{ applicant.mailing_address.line1 }}{% if applicant.mailing_address.line2 is defined %}, {{ applicant.mailing_address.line2 }}{% endif %}, {{ applicant.mailing_address.city }}, {{ applicant.mailing_address.state }} {{ applicant.mailing_address.postal_code }}
 {% endfor %}{% for property in general.properties %}Property: {{ property.line1 | default(property.line | default(property.location | default(''))) }}{% if property.line2 is defined %}, {{ property.line2 }}{% endif %}{% if property.city is defined %}, {{ property.city }}{% endif %}{% if property.state is defined %}, {{ property.state }}{% endif %}, {{ property.postal_code }}
-{% endfor %}{% if alternative_cash_table %}Prop. Value: {{ general.property_value }}{% else %}Sale Price: {{ general.sale_price }}{% endif %}
+{% endfor %}{% if alternative_cash_table %}Prop. Value: {{ general.property_value }}{% else %}Sale Price: {{ general.sale_price }}{% endif +%}
 Loan Term: {{ general.loan_term }}
 Purpose: {{ general.purpose }}
 Product: {{ general.product }}
 Loan Type: {{ general.loan_type }}
 Loan ID #: {{ general.loan_id }}
-Rate Lock: {% if general.rate_lock.rate_locked %}Yes, until {{ general.rate_lock.rate_lock_expires_at }}{% else %}No{% endif %}
+Rate Lock: {% if general.rate_lock.rate_locked %}Yes, until {{ general.rate_lock.rate_lock_expires_at }}{% else %}No{% endif +%}
 Before closing, your interest rate, points, and lender credits can change unless the rate is locked.
 {% if general.rate_lock.cost_offer_expires_at is defined %}Estimated closing costs expire: {{ general.rate_lock.cost_offer_expires_at }}
 {% endif %}
@@ -26,8 +26,8 @@ Interest Rate: {{ loan_terms.interest_rate }}%
 Monthly Principal & Interest: {{ loan_terms.principal_and_interest }}
 See Projected Payments for your estimated total monthly payment.
 Can Loan Amount increase after closing? No
-Can Interest Rate increase after closing? {% if adjustable_interest_rate is defined %}Yes. First change: year {{ ((adjustable_interest_rate.first_change_month - 1) // 12) + 1 }}; changes every {{ adjustable_interest_rate.subsequent_change_months }} months. Maximum {{ adjustable_interest_rate.maximum_rate }}%, first possible in year {{ ((adjustable_interest_rate.first_change_month - 1) // 12) + 1 }}. See Adjustable Interest Rate.{% else %}No{% endif %}
-Can Principal & Interest increase after closing? {% if adjustable_interest_rate is defined %}Yes. First change: year {{ ((loan_terms.increase_details.first_payment_change_month - 1) // 12) + 1 }}; changes every {{ adjustable_interest_rate.subsequent_change_months }} months. Maximum payment: {{ adjustable_interest_rate.maximum_payment_display }}, first possible in year {{ ((adjustable_interest_rate.maximum_payment_first_month - 1) // 12) + 1 }}.{% else %}No{% endif %}
+Can Interest Rate increase after closing? {% if adjustable_interest_rate is defined %}Yes. First change: year {{ ((adjustable_interest_rate.first_change_month - 1) // 12) + 1 }}; changes every {{ adjustable_interest_rate.subsequent_change_months }} months. Maximum {{ adjustable_interest_rate.maximum_rate }}%, first possible in year {{ ((adjustable_interest_rate.first_change_month - 1) // 12) + 1 }}. See Adjustable Interest Rate.{% else %}No{% endif +%}
+Can Principal & Interest increase after closing? {% if adjustable_interest_rate is defined %}Yes. First change: year {{ ((loan_terms.increase_details.first_payment_change_month - 1) // 12) + 1 }}; changes every {{ adjustable_interest_rate.subsequent_change_months }} months. Maximum payment: {{ adjustable_interest_rate.maximum_payment_display }}, first possible in year {{ ((adjustable_interest_rate.maximum_payment_first_month - 1) // 12) + 1 }}.{% else %}No{% endif +%}
 Prepayment Penalty: No
 Balloon Payment: No
 
@@ -51,13 +51,13 @@ See Initial Escrow Payment at Closing for escrowed property costs. You must pay 
 COSTS AT CLOSING
 Estimated Closing Costs: {{ closing_costs_display }}
 Includes Loan Costs of {{ loan_costs_display }}, Other Costs of {{ other_costs_display }}, and {% if lender_credits_display is defined %}Lender Credits of {{ lender_credits_display }}{% else %}any Lender Credits{% endif %}. See Loan Costs and Other Costs for details.
-Estimated Cash to Close: {% if alternative_cash_table %}{{ cash_to_close_display.cash_to_close | abs }} {% if cash_to_close_display.cash_to_close >= 0 %}to the borrower{% else %}from the borrower{% endif %}{% else %}{{ cash_to_close_display.cash_to_close }}{% endif %}
+Estimated Cash to Close: {% if alternative_cash_table %}{{ cash_to_close_display.cash_to_close | abs }} {% if cash_to_close_display.cash_to_close >= 0 %}to the borrower{% else %}from the borrower{% endif %}{% else %}{{ cash_to_close_display.cash_to_close }}{% endif +%}
 Includes Closing Costs. See Calculating Cash to Close for details.
 Visit {{ website }} for general information and tools.
 
 LOAN COSTS
 Origination Charges:
-Points:{% if points is defined %} {{ points.percentage }}% of Loan Amount (Points): {{ points.display_amount }}{% endif %}
+Points:{% if points is defined %} {{ points.percentage }}% of Loan Amount (Points): {{ points.display_amount }}{% endif +%}
 {% for fee in costs.f1.lines if not fee.is_points %}{{ fee.name }}: {{ fee.display_amount }}
 {% endfor %}Services You Cannot Shop For:
 {% for fee in costs.f2.lines %}{{ fee.name }}: {{ fee.display_amount }}
@@ -70,12 +70,12 @@ Recording Fees and Other Taxes:
 Transfer Taxes:
 Homeowner's Insurance Premium:
 Mortgage Insurance Premium:
-Prepaid Interest:{% if prepaid_interest is defined %} {{ prepaid_interest.daily_display }} per day for {{ prepaid_interest.days }} days at {{ prepaid_interest.rate }}% — {{ prepaid_interest.display_amount }}{% if prepaid_interest.is_credit %} (credit){% endif %}{% endif %}
+Prepaid Interest:{% if prepaid_interest is defined %} {{ prepaid_interest.daily_display }} per day for {{ prepaid_interest.days }} days at {{ prepaid_interest.rate }}% — {{ prepaid_interest.display_amount }}{% if prepaid_interest.is_credit %} (credit){% endif %}{% endif +%}
 Property Taxes:
 Initial Escrow Payment at Closing:
 {% for name in ["Homeowner's Insurance", "Mortgage Insurance", "Property Taxes"] %}
 {%- set row = initial_escrow.lines | selectattr('name', 'equalto', name) | first | default(none) if initial_escrow is defined else none -%}
-{{ name }}:{% if row is not none %} {{ row.monthly }} per month for {{ row.months }} mo. — {{ row.display_amount }}{% endif %}
+{{ name }}:{% if row is not none %} {{ row.monthly }} per month for {{ row.months }} mo. — {{ row.display_amount }}{% endif +%}
 {% endfor %}{% if initial_escrow is defined %}
 {% for row in initial_escrow.lines if row.category in ('flood_insurance', 'assessment') %}{{ row.name }}: {{ row.monthly }} per month for {{ row.months }} mo. — {{ row.display_amount }}
 {% endfor %}Initial Escrow Payment subtotal: {{ initial_escrow.display_total }}
@@ -83,14 +83,14 @@ Initial Escrow Payment at Closing:
 Other:
 Total Other Costs: {{ other_costs_display }}
 Loan Costs plus Other Costs: {{ loan_costs_display + other_costs_display }}
-Lender Credits:{% if lender_credits_display is defined %} {{ lender_credits_display }}{% endif %}
+Lender Credits:{% if lender_credits_display is defined %} {{ lender_credits_display }}{% endif +%}
 Total Closing Costs: {{ closing_costs_display }}
 
 CALCULATING CASH TO CLOSE
 {% if alternative_cash_table %}Loan Amount: {{ cash_to_close_display.loan_amount }}
 Total Closing Costs: {{ cash_to_close_display.closing_costs }}
 Total Payoffs and Payments: {{ cash_to_close_display.payoffs }}
-Cash to Close: {{ cash_to_close_display.cash_to_close | abs }} {% if cash_to_close_display.cash_to_close >= 0 %}to the borrower{% else %}from the borrower{% endif %}
+Cash to Close: {{ cash_to_close_display.cash_to_close | abs }} {% if cash_to_close_display.cash_to_close >= 0 %}to the borrower{% else %}from the borrower{% endif +%}
 {% if cash_to_close_display.closing_costs_financed is defined %}Closing Costs Financed: {{ cash_to_close_display.closing_costs_financed }}
 {% endif %}{% else %}Total Closing Costs: {{ cash_to_close_display.closing_costs }}
 Closing Costs Financed: {{ cash_to_close_display.closing_costs_financed }}
@@ -114,7 +114,7 @@ Subsequent Change Limit: {{ adjustable_interest_rate.subsequent_change_limit }}%
 ADDITIONAL INFORMATION ABOUT THIS LOAN
 CONTACT INFORMATION
 Lender: {{ general.creditor_name }}
-Lender identifier: {% if contact.creditor_identifier is defined %}{{ contact.creditor_identifier }}{% endif %}
+Lender identifier: {% if contact.creditor_identifier is defined %}{{ contact.creditor_identifier }}{% endif +%}
 Loan Officer: {{ contact.officer_name }}
 Loan Officer identifier: {{ contact.officer_identifier }}
 Email: {{ contact.officer_email }}
@@ -132,10 +132,10 @@ The TIP is your total interest over the loan term as a percentage of the loan am
 
 OTHER CONSIDERATIONS
 {% for statement in appraisal_statements | default([]) %}{{ statement }}
-{% endfor %}Assumption: {% if loan_terms.assumable %}The lender may allow a later buyer to assume this loan.{% else %}The lender will not allow a later buyer to assume this loan.{% endif %}
+{% endfor %}Assumption: {% if loan_terms.assumable %}The lender may allow a later buyer to assume this loan.{% else %}The lender will not allow a later buyer to assume this loan.{% endif +%}
 Late Payment: A charge of {{ loan_terms.late_charge }} {{ loan_terms.late_charge_unit }}{% if loan_terms.late_charge_unit == 'percent' %} of the late payment amount{% endif %} applies after {{ loan_terms.late_days }} days late.
 Refinance: Refinancing this loan will depend on your future financial situation, the property value, and market conditions. You may not be able to refinance this loan.
-Servicing: {% if loan_terms.servicing == 'retain' %}The creditor intends to service the loan.{% else %}The creditor intends to transfer servicing of the loan.{% endif %}
+Servicing: {% if loan_terms.servicing == 'retain' %}The creditor intends to service the loan.{% else %}The creditor intends to transfer servicing of the loan.{% endif +%}
 {% if foreclosure_statement is defined %}LIABILITY AFTER FORECLOSURE
 {{ foreclosure_statement }}
 {% endif %}{% if homeowners_insurance_statement %}Homeowner's Insurance: Insurance is required for the property. You may choose your insurance provider.

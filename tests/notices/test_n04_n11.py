@@ -395,21 +395,39 @@ def test_n08_summary_sheets_start_with_the_demonstration_line(loan_estimate_orig
     app_rt = loan_estimate_original_values
     build = content.n08_le_data if notice_id == "N-08-LE" else content.n08_cd_data
     text = text_of(notice_id, build(app_rt, APP))
-    assert text.splitlines()[0] == "Summary for the demonstration. This is not the regulatory form."
+    if notice_id == "N-08-LE":
+        assert (
+            text.splitlines()[0]
+            == "This document has the content of the Loan Estimate, not the page layout of the official form."
+        )
+    else:
+        assert text.splitlines()[0] == "Summary for the demonstration. This is not the regulatory form."
 
 
 @pytest.mark.spec("N-08")
 def test_n08_loan_estimate_prints_terms_fees_buckets_and_dates(loan_estimate_original_values):
     app_rt = loan_estimate_original_values
-    text = text_of("N-08-LE", content.n08_le_data(app_rt, APP))
-    assert "Loan amount: 400000.00" in text
-    assert "Interest rate: 7.250 percent" in text
-    assert "- Origination fee: 2000.00 (tolerance bucket: Zero tolerance)" in text
-    assert "- Appraisal fee: 750.00 (tolerance bucket: Ten percent aggregate)" in text
-    assert "Total fees: 2750.00" in text
-    assert "First payment: 2027-05-01" in text
-    assert "Maturity: 2047-04-01" in text
-    assert "Rate lock ends: no rate lock" in text
+    data = content.n08_le_data(app_rt, APP)
+    text = text_of("N-08-LE", data)
+    lines = text.splitlines()
+    assert "Loan Amount: 400000" in lines
+    assert "Interest Rate: 7.25%" in lines
+    assert "Loan Term: 20 years" in lines
+    origination = text.split("Origination Charges:\n", 1)[1].split("Services You Cannot Shop For:", 1)[0]
+    shopping = text.split("Services You Can Shop For:\n", 1)[1].split("Total Loan Costs:", 1)[0]
+    assert "Origination fee: 2000" in origination.splitlines()
+    assert "Appraisal fee: 750" in shopping.splitlines()
+    assert "Total Loan Costs: 2750" in lines
+    assert data["credit_request_id"] == CR
+    assert data["tolerance_charges"] == [
+        {"fee_id": "F1", "amount": Decimal("2000.00"), "bucket": "zero"},
+        {"fee_id": "F2", "amount": Decimal("750.00"), "bucket": "ten_percent_aggregate"},
+    ]
+    assert app_rt.store.get("credit_request", CR, "first_payment_date").value == date(2027, 5, 1)
+    assert app_rt.store.get("credit_request", CR, "maturity_date").value == date(2047, 4, 1)
+    assert "Date Issued: To be entered when mailed or delivered." in lines
+    assert "Rate Lock: No" in lines
+    assert "Estimated closing costs expire: 2027-03-15T17:00:00-05:00" in lines
 
 
 @pytest.mark.spec("N-08")
