@@ -6,6 +6,9 @@ Run me when: I change how the system test builds an application or clears a gate
 from __future__ import annotations
 
 import json
+from datetime import date, datetime, time, timedelta
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
+from zoneinfo import ZoneInfo
 
 from harness import ADMIN, APPR1, APPRAISER, APPRAISER_PARTY, CLOSER, FAUTH, FREL, OFFICER, Case
 
@@ -261,6 +264,196 @@ def build_consumer_home(
         "complete the appraisal",
     )
     return ids
+
+
+def _month(day: date, offset: int) -> date:
+    year, month = divmod(day.year * 12 + day.month - 1 + offset, 12)
+    return date(year, month + 1, 1)
+
+
+def purchase_disclosure_persona(p: dict, *, sale_price: str, first_payment: str | None = None) -> dict:
+    """Give this fictional purchase its own payment, rather than a copied example's payment."""
+    terms = p["terms"]
+    principal = Decimal(p["request"]["requested_amount"])
+    rate = Decimal(p["note_rate"]) / 1200
+    months = int(p["request"]["term_months"])
+    payment = principal * rate / (1 - (1 + rate) ** -months)
+    first = date.fromisoformat(first_payment or terms["first_payment_date"])
+    return {
+        **p,
+        "contract_sale_price": sale_price,
+        "terms": {
+            **terms,
+            "first_payment_date": first.isoformat(),
+            "maturity_date": _month(first, months - 1).isoformat(),
+            "payment_amount": str(payment.quantize(Decimal("0.01"), ROUND_CEILING)),
+        },
+    }
+
+
+def record_purchase_disclosure_evidence(c: Case, ids: dict, p: dict, *, flood_escrow: bool = False):
+    """Supply a complete fictional purchase estimate through the same operations as an officer."""
+    app, request = ids["app"], ids["request"]
+    for party, borrower in zip(ids["parties"], p["borrowers"], strict=True):
+        child(c, "party", party, "address", {**borrower["address"], "address_type": "mailing"})
+    terms = p["terms"]
+    principal, rate = Decimal(p["request"]["requested_amount"]), Decimal(p["note_rate"])
+    months, payment = int(p["request"]["term_months"]), Decimal(terms["payment_amount"])
+    first = date.fromisoformat(terms["first_payment_date"])
+    closing = date.fromisoformat(p.get("expected_closing_date", "2027-03-26"))
+    accrual = _month(first, -1)
+    cents = Decimal("0.01")
+    stub = (principal * rate * (accrual - closing).days / 36500).quantize(cents, ROUND_HALF_UP)
+    balance, schedule, payments = principal, [], []
+    for offset in range(months):
+        interest = (balance * rate / 1200).quantize(cents, ROUND_HALF_UP)
+        amount = payment - interest if offset < months - 1 else balance
+        balance -= amount
+        schedule.append({"principal": str(amount), "interest": str(interest), "mortgage_insurance": "0"})
+        payments.append({"date": _month(first, offset).isoformat(), "amount": str(amount + interest)})
+    calculation = {
+        "source": "Fictional purchase disclosure worksheet",
+        "regular_monthly_timing": True,
+        "prepaid_interest": str(stub),
+        "prepaid_interest_details": {
+            "source": "Fictional closing day and first scheduled accrual",
+            "settlement_on": closing.isoformat(),
+            "scheduled_accrual_on": accrual.isoformat(),
+        },
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": schedule,
+    }
+    apr = {
+        "source": "Fictional purchase disclosure worksheet with documented stub",
+        "note_rate": str(rate),
+        "term_months": months,
+        "payment_frequency": "monthly",
+        "all_finance_charges_prepaid": True,
+        "prepaid_finance_charges": str(stub),
+        "finance_start": closing.isoformat(),
+        "advances": [{"date": closing.isoformat(), "gross": str(principal), "net": str(principal - stub)}],
+        "payments": payments,
+    }
+    c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/pricing",
+            {"terms": {"calculation_evidence": json.dumps(calculation), "apr_schedule": json.dumps(apr)}},
+            OFFICER,
+        ),
+        "record the sourced purchase disclosure schedule",
+    )
+    day = today(c)
+    scope = f"/applications/{app}/credit-requests/{request}"
+    involvement = c.ok(
+        c.api.post(
+            f"{scope}/originator-involvements",
+            {
+                "originator_user_id": OFFICER,
+                "nmlsr_identifier": "2726218",
+                "reporting_basis": {
+                    "source": "Fictional origination engagement",
+                    "identifier_source": "Fictional assigned identifier",
+                    "effective_from": day,
+                    "assessed_on": day,
+                    "acted_as_mlo": True,
+                    "primary_responsibility": True,
+                    "primary_selection_source": "Fictional origination assignment",
+                },
+            },
+            OFFICER,
+        ),
+        "record the officer who originated the request",
+    )["involvement_id"]
+    document = c.ok(
+        c.api.post(
+            "/documents",
+            {"document_type": "other", "source": "Fictional purchase contract, tax, coverage and estimate records"},
+            OFFICER,
+        ),
+        "record the purchase disclosure evidence",
+    )["document_id"]
+    sale = p["contract_sale_price"]
+    offer_day = date.fromisoformat(day) + timedelta(days=21)
+    offer_expiry = datetime.combine(offer_day, time(17), tzinfo=ZoneInfo("America/Chicago")).isoformat()
+    body = {
+        "evidence_document_id": document,
+        "rate_locked": False,
+        "cost_offer_expires_at": offer_expiry,
+        "escrow_required": flood_escrow,
+        "transaction": {
+            "purchases_property": True,
+            "has_seller": True,
+            "refinances_same_property": False,
+            "new_construction": False,
+            "sale_price": sale,
+            "loan_type": "Conventional",
+            "product_features": [],
+        },
+        "contract": {
+            "principal_may_increase": False,
+            "rate_may_increase": False,
+            "payment_may_increase": False,
+            "prepayment_penalty": False,
+            "balloon_payment": False,
+            "payment_changes_other_than_rate": False,
+            "seasonal": False,
+            "assumable": False,
+            "late_days": 15,
+            "late_charge": "5",
+            "late_charge_unit": "percent",
+            "servicing": "retain",
+        },
+        "contact": {
+            "involvement_id": involvement,
+            "officer_email": "officer@example.com",
+            "officer_phone": "515-555-0100",
+            "creditor_identifier_status": "not_assigned",
+            "broker_present": False,
+        },
+        "purchase": {
+            "assumed_loans": "0",
+            "third_party_payments": sale,
+            "deposit": "0",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "specific_lender_credits": "0",
+            "general_lender_credits": "0",
+            "property_tax_monthly": "185",
+            "insurance_monthly": "136" if flood_escrow else "100",
+            "assessments_monthly": "0",
+            "tax_basis": "Fictional post-closing assessed value",
+            "insurance_basis": "Fictional insurer quotes for the initial year",
+            "all_required_settlement_costs_identified": True,
+            "appraisal_applies": True,
+            "signature_line": False,
+            "homeowners_insurance_statement": True,
+        },
+    }
+    if flood_escrow:
+        items = [
+            ("homeowners_insurance", "insurance", 100),
+            ("property_tax", "tax", 185),
+            ("flood_insurance", "insurance", 36),
+        ]
+        body["escrow_analysis"] = {
+            "first_payment_date": first.isoformat(),
+            "charges": [
+                {
+                    "kind": kind,
+                    "amount": str(monthly * 12),
+                    "disbursement_date": _month(first, 4).isoformat(),
+                    "source": document,
+                    "deadlines_reviewed": True,
+                }
+                for _, kind, monthly in items
+            ],
+            "line_items": [
+                {"category": category, "monthly_amount": str(monthly), "months_at_closing": 2}
+                for category, _, monthly in items
+            ],
+        }
+    c.ok(c.api.post(f"{scope}/loan-estimate-evidence", body, OFFICER), "record the fictional Loan Estimate terms")
 
 
 def record_respa_home_evidence(c: Case, ids: dict):

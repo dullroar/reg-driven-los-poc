@@ -282,7 +282,13 @@ def price(api) -> None:
 @pytest.mark.parametrize("notice", ["N-08-LE", "N-08-CD"])
 @pytest.mark.parametrize("outcome", ["covered", "indeterminate"])
 def test_trid_disclosure_goes_out_when_ar04_does_not_rule_it_out(api, notice, outcome):
-    price(api)
+    if notice == "N-08-LE":
+        from tests.acceptance.test_at_02 import _prepare_fictional_loan_estimate
+
+        with open_session(api.db) as rt:
+            _prepare_fictional_loan_estimate(rt)
+    else:
+        price(api)
     prepare(api)
     if outcome == "indeterminate":
         override(api, "AR-04", outcome)

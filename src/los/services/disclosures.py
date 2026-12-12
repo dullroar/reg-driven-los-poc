@@ -10,6 +10,8 @@ copies (N-R2). `recipients_of` gives the list, in that order.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import datetime
 
 import los.deadlines.conditions  # noqa: F401 - the imports register the deadline functions and the event types
@@ -110,10 +112,90 @@ def send_loan_estimate(
     method: str,
     credit_request_id: str | None = None,
     sent_at: datetime | None = None,
+    revision_reason: str | None = None,
 ) -> list[str]:
-    """Send the Loan Estimate summary (N-08-LE). The send records EV-05, which DL-01 and DL-02 use."""
-    data = content.n08_le_data(rt, application_id, credit_request_id)
-    return _send(rt, application_id, "N-08-LE", data, by=by, method=method, sent_at=sent_at)
+    """Send N-08-LE and retain revision lineage without changing EV-05."""
+    when = sent_at or rt.clock.now()
+    if when.tzinfo is None or when.utcoffset() is None:
+        raise FactError("The send time needs a time zone.")
+    data = content.n08_le_data(rt, application_id, credit_request_id, as_of=when)
+    prior = []
+    unscoped_history = False
+    for row in rt.conn.execute(
+        "SELECT communication_id, sent_at, data_snapshot, content, content_sha256 FROM communication "
+        "WHERE application_id = ? AND template_id = 'N-08-LE' AND is_copy = 0 ORDER BY sent_at, rowid",
+        (application_id,),
+    ):
+        try:
+            snapshot = json.loads(row["data_snapshot"])
+        except (TypeError, ValueError) as exc:
+            raise FactError("The earlier Loan Estimate needs review before a revision.") from exc
+        if snapshot.get("credit_request_id") == data["credit_request_id"]:
+            prior.append(row)
+        elif not snapshot.get("credit_request_id"):
+            unscoped_history = True
+    if unscoped_history:
+        data["historical_baseline_review"] = True
+        if revision_reason and not prior:
+            raise FactError("The unscoped historical Loan Estimate cannot establish a revision.")
+    if prior:
+        if not isinstance(revision_reason, str) or not revision_reason.strip():
+            raise FactError("A revised Loan Estimate needs a revision reason.")
+        if datetime.fromisoformat(prior[-1]["sent_at"]) > when:
+            raise FactError("A revision cannot precede the prior Loan Estimate.")
+        for sent in (prior[0], prior[-1]):
+            actual = [
+                event
+                for event in events_of(rt, application_id, "EV-05")
+                if sent["communication_id"] in event.payload.get("communication_ids", [])
+                and event.occurred_at == datetime.fromisoformat(sent["sent_at"])
+            ]
+            if len(actual) != 1 or hashlib.sha256(sent["content"].encode()).hexdigest() != sent["content_sha256"]:
+                raise FactError("The earlier Loan Estimate delivery evidence needs review.")
+        data["revision"] = {
+            "previous_communication_id": prior[-1]["communication_id"],
+            "reason": revision_reason.strip(),
+        }
+        try:
+            original = json.loads(prior[0]["data_snapshot"])
+            original_sent = datetime.fromisoformat(prior[0]["sent_at"])
+            original_offer = datetime.fromisoformat(original["general"]["rate_lock"]["cost_offer_expires_at"])
+            if original_sent.tzinfo is None or original_offer.tzinfo is None:
+                raise ValueError("time zone is missing")
+        except (KeyError, TypeError, ValueError) as exc:
+            raise FactError("The original Loan Estimate offer expiry needs review before revision.") from exc
+        request_count = rt.conn.execute(
+            "SELECT COUNT(*) FROM credit_request WHERE application_id = ?", (application_id,)
+        ).fetchone()[0]
+        intents = [
+            event
+            for event in events_of(rt, application_id, "EV-06")
+            if original_sent <= event.occurred_at <= when
+            and event.occurred_at <= original_offer
+            and event.recorded_at <= when
+            and event.payload.get("method")
+            and event.payload.get("who")
+            and (
+                event.payload.get("credit_request_id") == data["credit_request_id"]
+                or (event.payload.get("credit_request_id") is None and request_count == 1)
+            )
+        ]
+        if intents:
+            data["general"]["rate_lock"].pop("cost_offer_expires_at", None)
+    elif revision_reason:
+        raise FactError("A first Loan Estimate cannot have a revision reason.")
+    lock = data["general"]["rate_lock"]
+    for field, label in (("cost_offer_expires_at", "closing cost offer"), ("rate_lock_expires_at", "rate lock")):
+        if field in lock:
+            try:
+                expiry = datetime.fromisoformat(lock[field])
+                if expiry.tzinfo is None or expiry.utcoffset() is None:
+                    raise ValueError("time zone is missing")
+            except (TypeError, ValueError) as exc:
+                raise FactError(f"The {label} expiry needs a time zone.") from exc
+            if expiry < when:
+                raise FactError(f"The {label} has expired before the send time.")
+    return _send(rt, application_id, "N-08-LE", data, by=by, method=method, sent_at=when)
 
 
 def record_loan_estimate_receipt(

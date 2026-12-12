@@ -2752,6 +2752,202 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/loan-estimate-evidence": {
+      "post": {
+        "description": "Record documented supplemental Loan Estimate facts.\n\nRoles: Loan Officer, Compliance Specialist.\n\nRecord lock and offer facts; this record alone is not a complete disclosure.",
+        "operationId": "trid.record_loan_estimate_evidence",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact": {},
+                "contract": {},
+                "cost_offer_expires_at": "2027-03-01T09:30:00-06:00",
+                "escrow_analysis": {},
+                "escrow_required": true,
+                "evidence_document_id": "example-id",
+                "fee_details": [],
+                "purchase": {},
+                "rate_lock_expires_at": "2027-03-01T09:30:00-06:00",
+                "rate_locked": true,
+                "refinance": {},
+                "transaction": {}
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "contact": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "contract": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "cost_offer_expires_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "escrow_analysis": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "escrow_required": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "evidence_document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "fee_details": {
+                    "description": "A JSON list. The description of the operation says more.",
+                    "items": {},
+                    "type": "array"
+                  },
+                  "purchase": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "rate_lock_expires_at": {
+                    "description": "An ISO time with an offset.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "rate_locked": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "refinance": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "transaction": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "evidence_document_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record documented supplemental Loan Estimate facts",
+        "tags": [
+          "trid"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/mla": {
       "get": {
         "description": "Inspect military lending evidence.\n\nRoles: Loan Officer, Customer Service Representative, Credit Analyst, Approver, Closer, Compliance Specialist, Examiner.\n\nInspect current scope and source-labeled screening evidence for one request.",
@@ -9628,7 +9824,7 @@
     },
     "/api/v1/applications/{application_id}/notices/{notice_id}/send": {
       "post": {
-        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer\nat the same address. All other score notices go to one consumer. A retry with a valid send already on file\nreturns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).\nN-04 uses `credit_request_id` for the selected loan; grouped disclosures need written delivery.\nN-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written\ndelivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
+        "description": "Send one notice and store the text as sent.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist.\n\nResult: `{\"ok\": true, \"notice_id\", \"communication_ids\"}`: the original first, then the copies (N-R2).\nSelect an identified territory institution for N-11. All identified institutions receive it.\nFor N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer\nat the same address. All other score notices go to one consumer. A retry with a valid send already on file\nreturns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).\nN-04 and N-08-LE use `credit_request_id` for the selected loan. A revised N-08-LE needs `revision_reason`.\nGrouped disclosures need written delivery.\nN-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written\ndelivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03\nonly: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no\nconsent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does\nnot send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.\n409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.\nA missing or `indeterminate` determination does not stop the send.",
         "operationId": "notices.send",
         "parameters": [
           {
@@ -9674,6 +9870,10 @@
                   },
                   "recipient_party_id": {
                     "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "revision_reason": {
+                    "description": "Text.",
                     "type": "string"
                   },
                   "valuation_id": {
