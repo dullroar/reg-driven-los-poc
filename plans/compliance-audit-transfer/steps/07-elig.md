@@ -9,6 +9,7 @@ touches:
   - src/los/workflow/gates/g05_g07.py
   - tests/rules/test_ar10.py
   - tests/rules/test_ar11.py
+  - tests/api/test_elig_transfer.py
   - tests/workflow/test_gates_g01_g04.py
   - tests/workflow/test_gates_g05_g07.py
   - docs/spec/issues/**
@@ -42,3 +43,6 @@ data dictionary entry for that evidence.
 
 An allocation can change after the offer. Include the closing gate and its
 regression so a newly identified financing limit also holds consummation.
+
+The facts API can edit a processing allocation without a rule rerun. Include
+an API regression that records the evidence and checks the live gate.
