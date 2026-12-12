@@ -596,6 +596,65 @@ def _exercise_home_booking(api, user_with, *, eligible_farmer):
             officer,
         )
     )
+    # Verify the known income and property obligations before the separate underwriter conclusion.
+    atr_document = ok(
+        api.post(
+            "/documents",
+            {"document_type": "other", "source": "Synthetic payroll and property records", "application_id": app},
+            officer,
+        )
+    )["document_id"]
+    dti_evidence = {
+        "loan": {
+            "type": "amortizing",
+            "principal": "250000.00",
+            "term_months": 360,
+            "introductory_rate": "0.065",
+            "fully_indexed_rate": "0.065",
+            "source": "note terms",
+            "verification": "verified",
+        },
+        "income": [
+            {
+                "description": "wages",
+                "amount": "90000.00",
+                "months": 12,
+                "source": "payroll",
+                "verification": "verified",
+                "supporting_document_id": atr_document,
+                "party_id": party,
+                "kind": "wages",
+            }
+        ],
+        "debts": [
+            {
+                "description": "tax and required insurance",
+                "amount": "150",
+                "months": 1,
+                "source": "property cost records",
+                "verification": "verified",
+                "supporting_document_id": atr_document,
+                "kind": "mortgage_obligations",
+            }
+        ],
+        "income_complete": True,
+        "debt_complete": True,
+    }
+    dti = ok(api.post(f"/credit-requests/{request}/dti", {"evidence": dti_evidence}, underwriter))
+    review = {
+        "document_id": atr_document,
+        "calculation_id": dti["calculation_id"],
+        "terms": TERMS,
+        "conclusion": "can_repay",
+        "rationale": "Reviewed recurring income and documented obligations.",
+        "income_review": {"document_id": atr_document, "future_changes_considered": True},
+        "employment": [{"party_id": party, "method": "oral", "notes": "Verified current employment with payroll."}],
+        "simultaneous_loan": {"document_id": atr_document, "included": False},
+        "mortgage_obligations": {"document_id": atr_document, "included": True},
+        "current_debt": [{"party_id": party, "document_id": atr_document}],
+        "credit_history": [{"party_id": party, "document_id": atr_document}],
+    }
+    ok(api.post(f"/credit-requests/{request}/atr", {"evidence": review}, underwriter))
     gate = ok(api.get(f"/applications/{app}/gates/G-03", officer))
     assert gate["passed"] is True, gate["blockers"]
 
