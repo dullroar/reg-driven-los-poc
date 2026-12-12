@@ -1,0 +1,33 @@
+---
+id: 19-vmi
+status: pending
+depends_on: [18-trid]
+touches:
+  - src/los/rules/ar07_reg_b_appraisal_and_monitoring.py
+  - src/los/monitoring.py
+  - src/los/operations/monitoring.py
+  - src/los/reports/hmda_fig_monitoring.py
+  - tests/test_monitoring.py
+  - tests/api/test_monitoring.py
+  - tests/reports/test_hmda_fig_monitoring.py
+  - docs/spec/issues/**
+  - data/reference/**
+  - plans/compliance-audit-transfer/records/vmi.md
+lane: none
+gate: python3 scripts/dev.py test tests/test_monitoring.py tests/api/test_monitoring.py tests/reports/test_hmda_fig_monitoring.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/vmi.md
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# VMI
+
+Start with [VMI-F01–F05, F08, F11–F12, F15–F18](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit/reference/audits/vmi.md) and the [source follow-up plan](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit-vmi/spec.md). Use the [shared disposition method](../goal.md).
+
+Compare the monitoring interface and HMDA projection to written application, remote and video collection, applicant versus co-applicant, justified exceptions and unknown community-property conditions. Reuse the ECOA inquiry semantics where they concern the same duty. Test no collection, prohibited request, collection gap and policy exception separately.
+
+Capture the smallest prior LOS case that shows the gap. Fix it at the existing rule, deadline, operation or report, then add a regression at that entry point. Record each source finding's disposition, including covered cases and scoped exclusions, in `plans/compliance-audit-transfer/records/vmi.md`. Link order or scope decisions to the specific issue. If an additional catalog table or operation is required, use the existing LOS path and record any touch expansion before implementation.
+
+## Record
+
+Record the gate command, result and date in `evidence`.

@@ -19,7 +19,13 @@ Read the list. Open only the plans whose "Read me when" line matches your task.
 
 <!-- BEGIN GENERATED INDEX -->
 
+* [ci-critical-path/plan.md](./ci-critical-path/plan.md)
+  Read me when: you need to cut the Actions test wall time while keeping the full LOS merge and release checks.
+* [compliance-audit-transfer/plan.md](./compliance-audit-transfer/plan.md)
+  Read me when: you need to apply the current compliance_poc audit findings to the loan origination system.
 * [for-each-plan/plan.md](./for-each-plan/plan.md)
   Read me when: you want to see the format of a plan. (Template only. Copy this folder to start a plan.)
+* [test-gate-performance/plan.md](./test-gate-performance/plan.md)
+  Read me when: you need to shorten LOS test gates and keep the evidence for every requirement.
 
 <!-- END GENERATED INDEX -->
