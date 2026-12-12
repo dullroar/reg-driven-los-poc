@@ -73,6 +73,9 @@ The recommendation is not a decision. A person with delegated authority decides.
 
 ## Analyse a credit request that is not scored
 
+On the decision screen, read **Ability to repay** for each credit request.
+Review the documented conclusion, its basis, the factors and qualified mortgage status.
+
 Do this task when the scorecard shows "Not scored" or "Send to a Credit Analyst".
 
 First, read an example of the underwriting standards.
@@ -157,7 +160,8 @@ Last, see the rule of two duties.
 18. Click **Open the decision screen**.
 19. Select **Approve** in **Decision**.
 20. Enter `3` in **Risk rating**.
-21. Click **Record the decision**.
+21. Enter `1010.67` in **Payment amount**.
+22. Click **Record the decision**.
 
 Result: the screen says that you did both duties of "order valuation vs decide".
 The decision is not recorded.

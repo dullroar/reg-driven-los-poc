@@ -120,6 +120,67 @@ def test_score_notice_rows_keep_the_displayed_request_and_recipient(officer, mon
     ]
 
 
+def test_disclosure_preview_shows_content_and_keeps_credit_request(officer, monkeypatch):
+    original = notices.operate
+    calls = []
+
+    def operate(request, name, **kwargs):
+        if name == "notices.preview":
+            calls.append(kwargs["query"])
+            return Outcome(200, {"template_version": "1", "text": "Example", "data_snapshot": {"loan_amount": "100"}})
+        if name == "notices.send":
+            calls.append(kwargs["body"])
+            return Outcome(200, {"communication_ids": ["C1"]})
+        return original(request, name, **kwargs)
+
+    monkeypatch.setattr(notices, "operate", operate)
+    page = officer.get(f"{APP}/notices/N-08-LE/preview?credit_request_id=R1")
+    assert "Loan amount" in page.text and "100" in page.text
+    assert "content" in page.text and "official layout" in page.text
+    assert (
+        officer.post(
+            f"{APP}/notices/N-08-LE/send",
+            data={"credit_request_id": "R1", "recipient_party_id": PARTY, "method": "us_mail"},
+        ).status_code
+        == 303
+    )
+    assert calls == [
+        {"credit_request_id": "R1"},
+        {"credit_request_id": "R1", "recipient_party_id": PARTY, "method": "us_mail"},
+    ]
+
+
+def test_disclosure_list_offers_credit_request_for_preview_and_send(officer, monkeypatch):
+    original = notices.operate
+
+    def operate(request, name, **kwargs):
+        if name == "notices.applicable":
+            return Outcome(
+                200,
+                {
+                    "items": [
+                        {
+                            "notice_id": "N-08-LE",
+                            "title": "Loan Estimate",
+                            "citation": "",
+                            "deadline_rule_id": "DL-01",
+                            "due_at": None,
+                            "status": "open",
+                            "sent_count": 0,
+                        }
+                    ],
+                    "sent": [],
+                },
+            )
+        return original(request, name, **kwargs)
+
+    monkeypatch.setattr(notices, "operate", operate)
+    page = officer.get(f"{APP}/notices")
+    row = next(row for row in re.findall(r"<tr>.*?</tr>", page.text, re.S) if "N-08-LE" in row)
+    assert row.count('name="credit_request_id"') == 2
+    assert 'method="get"' in row
+
+
 @pytest.mark.parametrize(("notice_id", "can_record"), [("N-01", True), ("N-03", False)])
 def test_only_n01_copy_offers_receipt(officer, monkeypatch, notice_id, can_record):
     original = notices.operate

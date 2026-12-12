@@ -105,6 +105,14 @@ First, read the check before closing.
 4. Click **Closing**.
 5. Read the part "Gate before consummation". Each line gives what is missing, the rule and the citation.
 
+For each credit request, click **Review disclosures and tolerance**.
+Read the tolerance calculation and the refund still due. A provisional calculation needs review at settlement.
+Click **Preview the Closing Disclosure** to read its content and cash-to-close comparison.
+The preview has the disclosure content, not the official layout.
+Return to the disclosure page and select a delivery method. Click **Send the Closing Disclosure** when ready.
+Ask a Loan Officer to record refund and corrected disclosure evidence on the notices page when applicable.
+Return to the closing page to continue this task.
+
 ![The closing page with the check before closing](images/other-roles/06-closing-check.png)
 
 Next, record the executed terms. These are the terms of the documents that the parties signed.

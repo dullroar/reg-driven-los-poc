@@ -174,6 +174,12 @@ Result: the page shows the reason, the citation "12 CFR 1026.35(a)(1)" and each 
 
 ## Give the Loan Estimate, record the intent to proceed, then charge a fee
 
+Select the credit request before you preview or send the Loan Estimate.
+The preview shows the disclosure content, not the official layout.
+From the preview, open **Disclosures and tolerance for this credit request**.
+Review the tolerance status and the refund still due for that credit request.
+Return to **Notices and refund evidence** to send the Loan Estimate.
+
 Do this task for a consumer home loan, before you charge a fee.
 Use the application A-2027-0026 of Oscar Orchard. Its Loan Estimate is not sent yet.
 First, see what the product stops when the order is wrong.
@@ -182,7 +188,15 @@ First, see what the product stops when the order is wrong.
 2. Click **Fees**.
 3. Select **Appraisal fee** in **Fee type**.
 4. Enter `500` in **Amount (USD)**.
-5. Click **Charge the fee**.
+5. Select **Service** in **What is this charge for?**
+6. Enter `Appraisal` in **Service, if applicable**.
+7. Select **Unaffiliated third party** in **Payee relationship for a service**.
+8. Select **Yes** in **Is the service required?**
+9. Select **No** in **May the consumer shop?**
+10. Select **Yes** in **Is the charge bona fide?**
+11. Select **Yes** in **Does the estimate use the best information available?**
+12. Enter `Fictional appraisal quote` in **Basis of the estimate**.
+13. Click **Charge the fee**.
 
 Result: the product charges no fee. The page shows "A gate stops this act." with two reasons.
 The consumer did not receive the Loan Estimate, and did not give an intent to proceed.
@@ -233,7 +247,8 @@ After the receipt and the intent, the rules permit a fee. Charge it.
 5. Click **Fees**.
 6. Select **Appraisal fee** in **Fee type**.
 7. Enter `500` in **Amount (USD)**.
-8. Click **Charge the fee**.
+8. Enter the same service and estimate details as in steps 5 to 12 above.
+9. Click **Charge the fee**.
 
 Result: the product charges the fee.
 

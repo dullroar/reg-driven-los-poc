@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Disclosures{% endblock %}
+{% block content %}
+<h1>Disclosures for {{ ("credit_request:" ~ credit_request_id) | name }}</h1>
+<p><a href="/applications/{{ application_id }}">Back to the application</a></p>
+<p>Each document has the disclosure content. It does not have the official layout.</p>
+<p><a href="/applications/{{ application_id }}/notices/N-08-LE/preview?credit_request_id={{ credit_request_id | urlencode }}">Preview the Loan Estimate</a></p>
+{% if sent_disclosures %}
+<h2>Sent disclosures for this credit request</h2>
+<ul>{% for item in sent_disclosures %}<li><a href="/communications/{{ item.communication_id }}">Open sent {{ item.title }}</a> — {{ item.recipient_name | or_not_recorded }} — {{ item.sent_at | datetime }}</li>{% endfor %}</ul>
+{% endif %}
+<section aria-label="Tolerance result">
+  <h2>Closing-cost tolerance</h2>
+  {% if tolerance.status == "computed" %}
+  {% if tolerance.basis == "consummation" %}<p>This calculation uses the recorded consummation.</p>{% else %}<p>This calculation is provisional. Review it at consummation and settlement.</p>{% endif %}
+  <dl class="facts">
+    <dt>Zero tolerance excess</dt><dd>{{ tolerance.result.zero_excess | money }}</dd>
+    <dt>Ten percent tolerance excess</dt><dd>{{ tolerance.result.group_excess | money }}</dd>
+    <dt>Lender credit excess</dt><dd>{{ tolerance.result.credit_excess | money }}</dd>
+    <dt>Refund still due</dt><dd>{{ tolerance.result.refund | money }}</dd>
+  </dl>
+  <p>Ask a Loan Officer to record evidence of any refund and corrected disclosure on the notices page.</p>
+  {% else %}<p>Review the disclosure and settlement evidence. The refund is not determined.</p>{% endif %}
+</section>
+<section aria-label="Closing Disclosure">
+  <h2>Closing Disclosure and cash-to-close comparison</h2>
+  <p><a href="/applications/{{ application_id }}/notices/N-08-CD/preview?credit_request_id={{ credit_request_id | urlencode }}">Preview the Closing Disclosure</a></p>
+  {% if can("trid.send_closing_disclosure") %}
+  <form method="post" action="/applications/{{ application_id }}/disclosures/{{ credit_request_id }}/send" class="stack">
+    <label>Method <select name="method">{% for code, label in methods if code != "oral" %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
+    <button type="submit">Send the Closing Disclosure</button>
+  </form>
+  {% endif %}
+</section>
+<p><a href="/applications/{{ application_id }}/notices">Notices and refund evidence</a></p>
+{% endblock %}

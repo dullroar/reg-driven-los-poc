@@ -2273,6 +2273,143 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/closing-disclosure/send": {
+      "post": {
+        "description": "Send a Closing Disclosure for one credit request.\n\nRoles: Closer.\n\nSend to the designated recipients. Refuse a request from another application or an inapplicable notice.",
+        "operationId": "trid.send_closing_disclosure",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "method": "example_code"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "method": {
+                    "description": "A code of a code set, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Send a Closing Disclosure for one credit request",
+        "tags": [
+          "trid"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "closer"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/escrow-accounts": {
       "post": {
         "description": "Record an established escrow account and its analysis.\n\nRoles: Loan Officer, Closer, Compliance Specialist.",
@@ -9886,7 +10023,7 @@
             }
           },
           {
-            "description": "The request for N-12 or N-13. Needed when the application has several requests.",
+            "description": "Select the credit request for a request-scoped notice or disclosure.",
             "in": "query",
             "name": "credit_request_id",
             "required": false,
@@ -14337,7 +14474,7 @@
     },
     "/api/v1/applications/{application_id}/trid/tolerance/{credit_request_id}": {
       "get": {
-        "description": "Review a request's estimated tolerance refund.\n\nRoles: Loan Officer, Compliance Specialist, Examiner.\n\nReturn a documented calculation or identify that the evidence needs review.",
+        "description": "Review a request's estimated tolerance refund.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist, Closer, Examiner.\n\nReturn a documented calculation or identify that the evidence needs review.",
         "operationId": "trid.tolerance_preview",
         "parameters": [
           {
@@ -14416,7 +14553,9 @@
         "x-los-public": false,
         "x-los-roles": [
           "loan_officer",
+          "customer_service_rep",
           "compliance",
+          "closer",
           "examiner"
         ]
       }

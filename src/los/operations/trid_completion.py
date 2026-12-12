@@ -178,7 +178,7 @@ def record_tolerance_evidence(call: Call) -> dict:
     "GET",
     "/applications/{application_id}/trid/tolerance/{credit_request_id}",
     summary="Review a request's estimated tolerance refund",
-    roles=("loan_officer", "compliance", "examiner"),
+    roles=("loan_officer", "customer_service_rep", "compliance", "closer", "examiner"),
 )
 def tolerance_preview(call: Call) -> dict:
     """Return a documented calculation or identify that the evidence needs review."""

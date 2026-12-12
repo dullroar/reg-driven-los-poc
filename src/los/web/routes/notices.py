@@ -137,6 +137,63 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
         notice_id=notice_id,
         title=_title(request, notice_id),
         preview=outcome.data if outcome.ok else None,
+        credit_request_id=query.get("credit_request_id"),
+        snapshot=_snapshot(outcome.data.get("data_snapshot", {}), _known(request, application_id))
+        if outcome.ok and notice_id in DISCLOSURES
+        else [],
+    )
+
+
+def _disclosure_page(request: Request, application_id: str, credit_request_id: str, *, error=None, status_code=200):
+    path = {"application_id": application_id, "credit_request_id": credit_request_id}
+    outcome = operate(request, "trid.tolerance_preview", path=path)
+    if not outcome.ok:
+        raise _fail(outcome)
+    listing = operate(request, "notices.applicable", path={"application_id": application_id})
+    sent = []
+    if listing.ok:
+        for item in listing.data["sent"]:
+            if item["notice_id"] not in DISCLOSURES:
+                continue
+            copy = operate(request, "notices.communication", path={"communication_id": item["communication_id"]})
+            if copy.ok and copy.data["data_snapshot"].get("credit_request_id") == credit_request_id:
+                sent.append({**item, "title": DISCLOSURES[item["notice_id"]]})
+    return render(
+        request,
+        "notices/disclosure.html",
+        application_id=application_id,
+        credit_request_id=credit_request_id,
+        tolerance=outcome.data,
+        sent_disclosures=sent,
+        methods=METHODS,
+        error=error,
+        status_code=status_code,
+    )
+
+
+@router.get("/applications/{application_id}/disclosures/{credit_request_id}")
+async def disclosure_page(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    return _disclosure_page(request, application_id, credit_request_id)
+
+
+@router.post("/applications/{application_id}/disclosures/{credit_request_id}/send")
+async def send_closing_disclosure(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    outcome = operate(
+        request,
+        "trid.send_closing_disclosure",
+        path={"application_id": application_id, "credit_request_id": credit_request_id},
+        body={"method": _posted(await request.form()).get("method", "")},
+    )
+    if outcome.ok:
+        return redirect(
+            f"/communications/{outcome.data['communication_ids'][0]}", flash="The Closing Disclosure was sent."
+        )
+    return _disclosure_page(
+        request,
+        application_id,
+        credit_request_id,
+        error=stop_error_context(request, outcome),
+        status_code=outcome.status,
     )
 
 
@@ -144,8 +201,10 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
 async def send(request: Request, application_id: str, notice_id: str, _user: UserDep):
     posted = _posted(await request.form())
     body = {"recipient_party_id": posted.get("recipient_party_id", ""), "method": posted.get("method", "")}
-    if notice_id in {"N-04", "N-12", "N-13"} and posted.get("credit_request_id"):
+    if notice_id in {"N-04", "N-08-LE", "N-12", "N-13"} and posted.get("credit_request_id"):
         body["credit_request_id"] = posted["credit_request_id"]
+    if notice_id == "N-08-LE" and posted.get("revision_reason"):
+        body["revision_reason"] = posted["revision_reason"]
     if posted.get("valuation_id"):
         body["valuation_id"] = posted["valuation_id"]
     outcome = operate(

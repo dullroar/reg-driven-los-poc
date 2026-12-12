@@ -130,6 +130,43 @@ def test_the_scored_application_waits_for_a_decision(portfolio):
         assert call_operation(session, "u-comp", "decisions.get", path=path).status == 404
 
 
+@pytest.mark.spec("AR-22")
+@pytest.mark.parametrize("case", ["04-scored-approve", "11-late-loan-estimate"])
+def test_ability_review_has_current_versioned_dti(portfolio, case):
+    db, _, saved = portfolio
+    values = saved[case]
+    path = {"credit_request_id": values["request"]}
+    dti = call(db, "underwriting.preview_dti", "u-uw1", path=path)
+    atr = call(db, "underwriting.preview_atr", "u-uw1", path=path)
+    assert dti["calculation_id"] == values["dti_version"] and not dti["stale"]
+    assert atr["evidence_id"] and atr["conclusion"] == "can_repay"
+
+
+@pytest.mark.spec("N-08")
+@pytest.mark.parametrize("user", ["u-csr", "u-officer2"])
+def test_disclosure_deadline_near_has_complete_estimate_and_each_role_can_send(portfolio, tmp_path, user):
+    import shutil
+
+    db, _, saved = portfolio
+    copy = tmp_path / "portfolio.sqlite3"
+    shutil.copy2(db, copy)
+    values = saved["14-deadline-near"]
+    path = {"application_id": values["app"], "notice_id": "N-08-LE"}
+    listing = call(copy, "notices.applicable", user, path={"application_id": values["app"]})
+    assert all(item["notice_id"] != "N-08-LE" for item in listing["sent"])
+    preview = call(copy, "notices.preview", user, path=path, query={"credit_request_id": values["request"]})
+    assert preview["data_snapshot"]["credit_request_id"] == values["request"]
+    assert "Loan Estimate" in preview["text"] and "Projected Payments" in preview["text"]
+    sent = call(
+        copy,
+        "notices.send",
+        user,
+        path=path,
+        body={"credit_request_id": values["request"], "recipient_party_id": values["party"], "method": "in_person"},
+    )
+    assert sent["communication_ids"]
+
+
 def test_the_commitment_waits_after_the_notice_of_action(portfolio):
     db, apps, _ = portfolio
     assert of_application(db, "decisions.get", apps["06-approved-commitment"])["notice"]["sent"] is True

@@ -30,6 +30,7 @@
       { "open": { "application": "A-2027-0022" } },
       { "click": "Open the decision screen" },
       { "expect": "The lowest score, 760, is 720 or more." },
+      { "expect": "Ability to repay" },
       { "shot": "scorecard", "caption": "The decision screen with the scorecard" },
       { "fill": "Risk rating of the scored decision", "value": "3" },
       { "fill": "Payment amount", "value": "871.05", "number": 1 },
@@ -91,6 +92,7 @@
       { "click": "Open the decision screen" },
       { "select": "Decision", "value": "Approve" },
       { "fill": "Risk rating", "value": "3" },
+      { "fill": "Payment amount", "value": "1010.67" },
       { "click": "Record the decision" },
       { "expect": "did both duties of the pair" },
       { "shot": "two-duties", "caption": "The rule of two duties stops the decision" }
