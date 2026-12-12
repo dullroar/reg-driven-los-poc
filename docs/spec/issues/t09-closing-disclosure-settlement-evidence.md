@@ -2,7 +2,7 @@
 id: t09-closing-disclosure-settlement-evidence
 spec_ids: [N-08, 070]
 kind: gap
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -33,3 +33,7 @@ Define the source, validation and versioning of settlement balances, payer
 allocations, finance charges and the related payment schedule. Define how a
 corrected disclosure links its evidence to the same credit request and to the
 previous disclosure.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

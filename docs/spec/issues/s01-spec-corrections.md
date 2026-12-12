@@ -2,7 +2,7 @@
 id: s01-spec-corrections
 spec_ids: [AR-08, AR-16, AR-17, AR-18, DL-14, DL-14a, DL-30, DL-32]
 kind: contradiction
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -19,3 +19,7 @@ Revision 4 states the checked requirements. Missing decisive facts remain indete
 ## Proposed change to the specification
 
 Keep these corrections. Later steps must build and verify them, resolve allocation evidence and coverage questions with the owner or counsel, and close this issue only when the implementation and evidence agree.
+
+## Resolution
+
+Deferred in part. Revision 4 applies the source corrections. The later steps implement bounded paths, but the related flood allocation, score provenance and request authority issues retain separate review limits. Their completion is not inferred from this issue alone.

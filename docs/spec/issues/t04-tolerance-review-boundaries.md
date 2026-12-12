@@ -2,7 +2,7 @@
 id: t04-tolerance-review-boundaries
 spec_ids: ["077", "078"]
 kind: gap
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -25,3 +25,7 @@ Capture the original construction reservation and lender-credit fields on future
 The construction calculation accepts authenticated `original_on`, `expected_settlement_on`, `initial_construction`, `original_reservation`, and `permit_issued_on` evidence. The revision service binds those facts to the actual original communication and a separate construction/permit record; the current summary does not print them, and the prototype does not create or infer a reservation retrospectively. The credit revision service accepts original and revised request-scoped communication IDs and their disclosed `specific` and `general` credit amounts, plus documented lock and cause evidence. T08/T09 would need to capture the two credit fields on each actual disclosure before the product can apply a credit baseline reset. Current nonzero estimated credits without matching original disclosure fields remain under review.
 
 A fully documented prior refund that reduces the remaining amount to zero is held for review until corrected-disclosure evidence is established. It does not suppress the duty or create a new monetary amount.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

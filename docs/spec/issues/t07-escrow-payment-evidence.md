@@ -2,7 +2,7 @@
 id: t07-escrow-payment-evidence
 spec_ids: [132, 231, 232, DL-17, DL-40, N-19]
 kind: unclear
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -20,3 +20,7 @@ The analysis asks for review when division would need rounding. It does not inve
 ## Proposed change to the specification
 
 Define the cents allocation method and the relationship between the term-set payment and the monthly mortgage payment. Define how to resolve an evidence conflict without erasing the earlier account record.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

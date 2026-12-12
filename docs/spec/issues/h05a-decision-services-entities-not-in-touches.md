@@ -2,7 +2,7 @@
 id: h05a-decision-services-entities-not-in-touches
 spec_ids: ["3.11", "CD-1", "CD-2"]
 kind: improvement
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,4 +22,4 @@ Add the entity rows (parent `application_id`, sections 3.11 and 10, not restrict
 
 ## Resolution
 
-Deferred. This is a change to data, not to the specification. The orchestrator and a data step must add the file. This step may not change data.
+Closed. The three entity rows are in `data/reference/entities.d/h05a-decision-services.csv` with application parents. The catalog check and focused catalog test pass.

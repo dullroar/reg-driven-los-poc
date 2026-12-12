@@ -15,7 +15,7 @@ Not every requirement applies to every loan. Determining which requirements appl
 ## Contents
 
 - [What changed in this version](#what-changed-in-this-version)
-- [Part I: Requirements inventory](#part-i-requirements-inventory) (sections A–H, requirements 001–225)
+- [Part I: Requirements inventory](#part-i-requirements-inventory) (requirements 001–232 and 240–247)
 - [Part II: Specification](#part-ii-specification) (sections 0–12)
 - [Part III: Questions for counsel and compliance](#part-iii-questions-for-counsel-and-compliance)
 - [Scope limitations](#scope-limitations)
@@ -79,13 +79,15 @@ Not every requirement applies to every loan. Determining which requirements appl
 - Part III: working answers for OI-09 (HMDA register), OI-10 and OI-11.
 - Section 1.2: new parameter `valuation_copy_prompt_days`.
 
+**Revision 4 (2026-12-09, with later source and implementation reviews).** It adds requirements 226–232 and 240–247, rules AR-20 to AR-22, deadlines DL-35 to DL-41, notices N-14 to N-20, event EV-20 and acceptance cases AT-23 to AT-94. It corrects the consumer, FCA, flood and HMDA readings, and specifies credit structure, RESPA, MLA, TRID and ability to repay. The proof of concept supports bounded cases. Deferred issues and `docs/spec/deferred.csv` retain the unresolved questions and implementation gaps. See `CHANGELOG.md` for the sources and dispositions.
+
 ## Proven by a reference implementation
 
-This repository is a proof of concept. It builds Part II as software: the data model, the rules, the deadlines, the gates, the notices and the control tests. It builds the Part I requirements that Part II names. It defers the rest. The deferred IDs and the reason for each are in `docs/spec/deferred.csv`. The answers to the institution questions in Part III are working assumptions of the proof of concept. They are marked "adopted for the proof of concept; counsel to confirm". No lawyer has reviewed them or the specification.
+This repository is a proof of concept. It implements bounded parts of Part II as software. A trace marker or catalog row does not prove every branch, calculation or delivery. Issue files record narrower implementation and evidence limits. It defers the Part I requirements listed below. The deferred IDs and the reason for each are in `docs/spec/deferred.csv`. The answers to the institution questions in Part III are working assumptions of the proof of concept. They are marked "adopted for the proof of concept; counsel to confirm". No lawyer has reviewed them or the specification.
 
 ## Part I: Requirements inventory
 
-Requirements 001–225, grouped by how widely each is reused. Part II refers to these by number.
+Requirements 001–232 and 240–247, grouped by how widely each is reused. IDs 233–239 are not assigned. Part II refers to these by number.
 
 ### A. Foundational requirements — highest priority
 
@@ -1435,7 +1437,7 @@ For each collateral, join its links and required policies: `true` if any require
 
 When adverse action is based in whole or part on a consumer report, the notice must identify the consumer reporting agency, state that the agency did not make the decision, give the right to a free report within 60 days and to dispute, and, if a credit score was used in taking the adverse action, disclose that score with its key factors, range, date and source (15 U.S.C. 1681m(a)). A report-based denial alone does not establish score use.
 
-Reading of report use (revision 4). AR-17 reads both reports named by the latest decision and reports with `used_in_decision` true, as the owner decided on 2026-12-08 **[P: owner decision 2026-12-08; counsel to confirm]**. Scope each report to the decision and recipient. AR-18 reads the report named by current pricing terms when it is a borrower report; otherwise it reads pricing-use flags. Keep decision use separate from pricing use. A report flag alone does not prove that a particular score was used. Missing score-use evidence is `indeterminate`; do not disclose an unproven score as used. The existing implementation needs correction **[U]**.
+Reading of report use (revision 4). AR-17 reads both reports named by the latest decision and reports with `used_in_decision` true, as the owner decided on 2026-12-08 **[P: owner decision 2026-12-08; counsel to confirm]**. Scope each report to the decision and recipient. AR-18 reads the report named by current pricing terms when it is a borrower report; otherwise it reads pricing-use flags. Keep decision use separate from pricing use. A report flag alone does not prove that a particular score was used. Missing score-use evidence is `indeterminate`; do not disclose an unproven score as used. The bounded implementation requires explicit score-use evidence; ambiguous older records remain in review (s07-score-evidence-limits).
 
 #### AR-18 Risk-based pricing (076, 174, 175) **[V in part]**
 
@@ -1686,7 +1688,7 @@ Readings that the engine uses (added in revision 1). Where the text left a choic
 - **Rule applies when no determination exists.** A deadline row that depends on a rule (for example `AR-04=covered`) applies while the rule has no determination, and while the outcome is `indeterminate` (DT-1). The row becomes `not_applicable` when a determination later says otherwise. One exception: DL-15 has no row until AR-05 has a determination of any outcome, because EV-03 comes before AR-05 can run. An `indeterminate` AR-05 outcome still gives the row.
 - **DL-04 has two rows.** `DL-04` is the revised Loan Estimate due in 3 BD-G (a function). `DL-04 receipt` is a `not_before` row that appears once the event `revised_le_received` is on file. With no `received_at` in its payload, receipt is presumed under CAL-2: 3 BD-P after the event day. DL-06 is also a `not_before` row computed by a function. DL-R2 reads all `not_before` rows.
 - **DL-14 and DL-16.** No consummation date is known when the copy is due. The institution policy target for the DL-14 copy is the completion date plus `valuation_copy_prompt_days` (see "Promptly" below); assess the legal promptness duty separately. Completion-day delivery for DL-16 is an internal control target, not the statutory deadline. Apply § 1026.35(c)(6) separately. The consummation wait is a separate `not_before` row (`DL-14 waiting`, `DL-16 waiting`): 3 Regulation B business days (the later of BD-G and BD-P) after the copy is delivered.
-- **Waiver of DL-14 (DL-14a).** Check that an affirmative waiver was obtained at least three business days before consummation or account opening. A later waiver applies only to a revised copy when the earlier copy was provided at least three business days before that event and the revision is only clerical: it changes neither the estimate nor its calculation or method. The revision must be received by consummation or opening. A waiver does not remove the copy duty. For an appraisal subject to § 1026.35(c), the independent HPML copy timing cannot be waived; an exemption from that paragraph does not remove Regulation B duties. Use the earlier of proven receipt and the mailing presumption for delivery. The existing implementation does not yet check these conditions **[U]**.
+- **Waiver of DL-14 (DL-14a).** Check that an affirmative waiver was obtained at least three business days before consummation or account opening. A later waiver applies only to a revised copy when the earlier copy was provided at least three business days before that event and the revision is only clerical: it changes neither the estimate nor its calculation or method. The revision must be received by consummation or opening. A waiver does not remove the copy duty. For an appraisal subject to § 1026.35(c), the independent HPML copy timing cannot be waived; an exemption from that paragraph does not remove Regulation B duties. Use the earlier of proven receipt and the mailing presumption for delivery. The demo checks these conditions for supported evidence. Authoring a later revised appraisal remains deferred (a16-valuation-revision-authoring).
 
 - **Clock of DL-19 (changed in revision 2).** The clock counts from `received_at`. A send alone does not start it: a mailed notice can arrive days later. An act that proves delivery to the applicant is recorded as a receipt event with its date and `receipt_basis`. There is no fallback to the send day. **[U: the proof of concept uses this reading]**
 - **Stop of DL-08 (revision 2).** The decision (EV-10) does not stop DL-08. A decision can exist with no notice. The send of EV-11 stops DL-08. The later receipt is a separate event.
@@ -1832,7 +1834,7 @@ Each citation that the product shows links to an official public source of the t
 
 | Regime | Rules and deadlines | Regulator |
 |---|---|---|
-| `reg_z_trid` | AR-03, AR-04; DL-01 to DL-07b | To verify |
+| `reg_z_trid` | AR-03, AR-04, AR-22; DL-01 to DL-07b | To verify |
 | `hpml` | AR-05; DL-15 to DL-17 | To verify |
 | `ecoa` | AR-06, AR-07; DL-08 to DL-14b | Farm Credit Administration |
 | `hmda` | AR-08; DL-31, DL-32 | To verify |
@@ -1885,7 +1887,7 @@ Notices for risk-based pricing (added in revision 3). The table above does not l
 
 - **Risk-based pricing notice** (AR-18, `notice_required`). Content: § 1022.73(a)(1), which includes the credit score data when a score set the terms. Form: § 1022.73(b); it can be oral, written or electronic. Timing: DL-30. **[V]**
 - **Credit score disclosure** (AR-18, `score_disclosure_exception`). Content: § 1022.74(d)(1)(ii), which includes the information of section 609(g) of the FCRA and the distribution of scores. Form: § 1022.74(d)(2); it is in writing, in a form that the consumer can keep. Timing: § 1022.74(d)(3); DL-30 counts the disclosure at that time, also before the approval is communicated (7.2). **[V for § 1022.74; U for the text of section 609(g)]**
-- Track each required disclosure by request, consumer and act. Keep scores private. Under § 1022.75(c), give score disclosures separately to each consumer; a score-free risk-based pricing notice may be joint only for consumers at the same address. DL-30 needs evidence for each required recipient. The proof of concept does not yet build this **[U]**.
+- Track each required disclosure by request, consumer and act. Keep scores private. Under § 1022.75(c), give score disclosures separately to each consumer; a score-free risk-based pricing notice may be joint only for consumers at the same address. DL-30 needs evidence for each required recipient. The demo tracks supported request and consumer evidence. Application-level borrower membership and ambiguous older records remain limits (s06-score-duty-basis, s07-score-evidence-limits).
 - A missing score alone does not establish the § 1022.74(f) exception. The creditor must regularly obtain scores and provide the applicable score disclosures, receive no score from its regular agency, obtain no score from another agency for the credit, and provide the prescribed notice. Apply the grant and timing conditions. Missing facts remain `indeterminate`.
 - A distribution of scores that is not real is only for a demonstration, and the notice must say that the bureau is fictional.
 
@@ -1895,7 +1897,7 @@ Readings that the notice functions use (added in revision 1). **[U]** Counsel or
 - **Notice N-04.** The rights of each loan option are two fixed sentences (an explanation on request; the right to decline and choose another option) and the prepayment terms. For an external index the text says that the borrower can ask the institution for the index information and that written notice comes before the new rate takes effect. It gives no number of days. When `rate_type` is not `fixed`, the facts of an adjustable rate are needed; a missing fact stops the notice. Compare the wording with §§ 617.7120 and 617.7130.
 - **Notice N-06.** The text says that federal disaster relief "may be available" when the community takes part in the NFIP and "may not be available" when it does not. A missing or `Unknown` NFIP status stops the notice. Compare the wording with § 614.4955.
 - **Notice N-07.** The template follows the model clause of Subpart S Appendix A in substance only. It explains that escrow may be required for flood insurance premiums and fees, that required escrow payments are collected with loan payments and held in an escrow account, and that the duty to keep the insurance in force stays. Provide N-07 with N-06 when escrow is required under § 614.4935(a)(1) or (c)(2), or may become required under (a)(3) during the loan term. A known current (a)(2) exception that can cease does not by itself stop the notice. Use conditional language: federal law may require escrow and, if the lender notifies the borrower that escrow is required, the borrower must pay the premiums and fees with loan payments. For genuinely unknown scope, keep DL-29 open and G-05 blocked pending the facts. **[P: owner decision 2026-12-09; counsel to confirm]** **A person must compare the template with the model clause.**
-- **Notice N-08.** The proof of concept prints a summary sheet only, not the regulatory form. Its first line says: "Summary for the demonstration. This is not the regulatory form." It shows the loan amount, term, rate, APR (or "not yet recorded"), payment frequency, the fees with their tolerance buckets and total, and the dates. The requirements below are planned content; existing summaries do not establish delivery of compliant forms. The project does not reproduce the official form layouts. **[P: owner decision 2026-12-09; counsel to confirm]**
+- **Notice N-08.** The proof of concept supports structured content for bounded transactions and also retains older summary sheets. A summary is not a complete disclosure. Unsupported products and missing settlement evidence remain in review. Generated content alone does not establish delivery of compliant forms. The project does not reproduce the official form layouts. **[P: owner decision 2026-12-09; counsel to confirm]**
 - **Notice N-09.** The notice reads the event `committee_decision_made` (3.11). Its text is "Denial upheld" or "Denial reversed". For an upheld denial it prints the ranked reasons.
 
 | ID | RESPA document | Required content | Source |
@@ -1914,7 +1916,7 @@ For §1024.17, aggregate analysis precedes establishment; the cushion is no grea
 | N-20 | Military Lending Act disclosures | Retainable MAPR statement, applicable Regulation Z disclosures and payment-obligation description; separately prove oral method and actual timing for each consumer | 32 CFR 232.6 |
 
 
-#### N-08 planned content and calculation evidence (050, 057, 068–070, 077–078, 119, 132)
+#### N-08 content and calculation evidence (050, 057, 068–070, 077–078, 119, 132)
 
 The product shall build the content below as structured data and print each applicable item. These inventories describe content, not the official layout or evidence of compliance. Line limits below come from the source note; the official form layout and its section letters were not verified **[U]**. Keep inapplicable items blank; omit the adjustable tables when they do not apply. The source notes and the source check identify the limits of the review. Most commentary on sections 37 and 38(j) and (k) was not checked; those readings are **[U]** and require review under `t01-trid-unverified`. **[P: owner decision 2026-12-09; counsel to confirm]**
 
@@ -2209,7 +2211,7 @@ Dates assume offices open Monday to Friday and no federal holiday in the window.
 | AT-72 | Principal $2,500 and $40 prepaid finance charge paid at closing; separate $2,540 note includes that $40 | Compute amount financed | $2,460 for the first and $2,500 for the second; do not treat closing odd-days interest as a first payment. |
 
 | AT-73 | Purchase: price $300,000, loan $240,000, borrower closing costs $9,950 including $450 paid before closing, lender credit $250, deposit $10,000, seller credit $2,000 and borrower tax adjustment $300 | Calculate standard cash to close | Total costs $9,700, costs paid before closing -$450, down payment $60,000 and cash to close $57,550 from borrower. |
-| AT-74 | Refinance: loan $200,000, costs $6,000 including $400 paid before closing, payoffs $180,000 | Calculate alternative cash to close | The note derives cash to close $14,400 to the consumer and financed costs $5,600. The sign interpretation is **[U]** pending `t01-trid-unverified`. |
+| AT-74 | Refinance: loan $200,000, costs $6,000 including $400 paid before closing, payoffs $180,000 | Calculate alternative cash to close | Cash to close is $14,400 to the consumer and financed costs are $5,600. The alternative table uses positive amounts for money to the consumer. Other unchecked disclosure readings remain in `t01-trid-unverified`. |
 | AT-75 | Regular loan with disclosed APR 7.00%; actual APR 7.125%, then 7.15%; separate mortgage case with a $75 omitted finance charge | Assess accuracy and DL-06 | The first is within the 1/8-point boundary; the second is outside it subject to applicable mortgage rules. The $75 omission can leave the APR accurate under the mortgage finance-charge rule even outside 1/8 point. |
 
 | AT-76 | Estimated lender credits $750; actual credits $500. Separate case: $750 credit for an appraisal falls to $700 when its fee falls by $50 | Test credit shortfall | Increased charge and excess $250 in the first case; excess $50 in the second. Credit amounts and derived excess follow comment 19(e)(3)(i)-5. |
@@ -2271,7 +2273,7 @@ Reading the regulations settles most of the design. It does not settle these. Ea
 
 Until a question is answered, the specification uses the stated working assumption, chosen to be the more restrictive reading. The **Blocks** column says what cannot be built or signed off without the answer.
 
-Regulation X remains in force in the source note. Origination and the Military Lending Act are in the planned scope **[P: owner decision 2026-12-09; counsel to confirm]**. Servicing remains outside this origination step: §1024.30(b) provides a qualified-lender exemption from §§1024.38–.41 subject to the stated exception; do not extend it to all RESPA provisions. Reverse-mortgage-only servicing disclosures and Regulation Z booklet duties are not new X deadlines in this step.
+Regulation X remains in force in the source note. Origination and the Military Lending Act are in scope for bounded demonstration paths **[P: owner decision 2026-12-09; counsel to confirm]**. Servicing remains outside this origination step: §1024.30(b) provides a qualified-lender exemption from §§1024.38–.41 subject to the stated exception; do not extend it to all RESPA provisions. Reverse-mortgage-only servicing disclosures and Regulation Z booklet duties are not new X deadlines in this step.
 
 ### Questions of legal interpretation
 
@@ -2335,7 +2337,7 @@ Working answers adopted for the proof of concept (revision 1). Counsel and the c
 | OI-10 | Regimes this document set aside: OFAC screening, full SAFE Act registration and ongoing compliance, RESPA servicing (except the specified origination-related provisions), SCRA and state law | Counsel confirms which apply. Recording an assigned NMLSR identifier for a supported use (114) is not registration or external registry verification. |
 | OI-11 | CECL (requirements 183–197) and Call Report (216–225) data dictionaries | Listed as attributes only. Needs the funding bank's and FCA's reporting specifications |
 
-Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Also: the HMDA numeric codes are not mapped to the Filing Instructions Guide (the register keeps internal codes), and the current APR implementation covers regular periods only (one advance at the start, no odd first or last period). The planned requirements above do not imply that implementation is complete. Both need work before a real filing or a construction loan.
+Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Later work adds bounded FIG mappings and irregular-period APR calculations. It does not cover every filing edit or cash-flow pattern. Unsupported cases remain in review. A draft register is not ready to file solely because it has mapped values.
 
 Working answer added in revision 3 (`plans/archive/role-pilot/reference/decisions.md`, D-8; adopted for the proof of concept; counsel to confirm). The questions stay open.
 
@@ -2350,7 +2352,7 @@ Working answer added on 2026-12-08 (owner decision, `docs/spec/issues/e05-hmda-l
 
 I have deliberately not included state-specific lending laws, institution-specific policies, historical MRAs, funding-bank reporting specifications, or every other potentially applicable federal regime. I also have not exhaustively decomposed the FCA accounts-and-exposures data dictionary or the HMDA Filing Instructions Guide.
 
-**Out of scope for a first release (added in revision 2).** A first release can leave out the groups below. `docs/spec/deferred.csv` lists each ID with a reason. A reader can tell a gap from a choice: these are choices.
+**Historical first-release scope (revision 2).** The table records the earlier scope choice. Later work builds bounded parts of several listed requirements, including 027, 028, 038, 041, 114, 119, 132 and 150. It does not establish all branches. The current list of deferred Part I IDs and reasons is `docs/spec/deferred.csv`. Issue files record narrower gaps within requirements that have some implementation.
 
 | Group | Part I IDs | What a real system needs |
 |---|---|---|
@@ -2366,7 +2368,7 @@ The ordering is architectural judgment, not a regulator-prescribed priority. The
 
 ---
 
-**The result: 225 requirements spanning 15 major business capabilities, derived almost entirely from externally imposed obligations, and now carried through to 13 data entities with typed attributes, 19 applicability rules, 38 computable deadlines, 8 gates, 11 notice templates, a retention schedule and 22 acceptance tests. Each traces to a numbered requirement and to the paragraph that imposes it.**
+**The result: 240 numbered requirements (001–232 and 240–247), 22 applicability rules, 45 named deadline IDs, 8 gates and 94 acceptance cases. The catalog has 38 entities. Notices N-01 to N-20 include two score notice descriptions outside the main notice table. The specification includes a retention schedule. Trace markers do not establish that every branch is implemented or legally verified.**
 
 It still isn't exhaustive. The consumer-compliance, borrower-rights, eligibility, lending-limit, flood and HVCRE branches are specified from the regulation text. FCRA is partly checked. CECL, Call Report and FATCA remain at inventory level, and Part III lists what a lawyer has to decide. But it is a logical data model, a rules catalogue, a workflow design and a regression test suite a team could start building against.
 

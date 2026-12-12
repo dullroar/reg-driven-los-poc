@@ -19,3 +19,7 @@ The draft requires evidence and review; no exemption is inferred from the ACA la
 ## Proposed change
 
 Obtain counsel guidance and validate any additional cash-flow solver before enabling these paths.
+
+## Resolution
+
+Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.

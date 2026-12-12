@@ -2,7 +2,7 @@
 id: t11-dti-evidence-limits
 spec_ids: [038]
 kind: gap
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -20,3 +20,7 @@ The request calculation retains its supporting documents and source versions. It
 ## Proposed change
 
 Use the separately reviewed ability-to-repay determination before using the worksheet to establish a closing control. Add a structured schedule for the unsupported loan cases and verify each affected input when the proposal changes.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

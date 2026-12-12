@@ -2,7 +2,7 @@
 id: t06-calculation-scope
 spec_ids: [050]
 kind: gap
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -20,3 +20,7 @@ The initial calculation record accepts a complete fixed-rate monthly schedule an
 ## Proposed change to the specification
 
 Define the evidence and allocation rules for each unsupported case. Verify the calculated results and projected ranges against the governing disclosures.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

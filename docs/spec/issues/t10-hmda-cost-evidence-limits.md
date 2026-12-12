@@ -2,7 +2,7 @@
 id: t10-hmda-cost-evidence-limits
 spec_ids: [119]
 kind: gap
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -22,3 +22,7 @@ The register uses a verified original communication for the request and reportin
 ## Proposed change
 
 Add the missing applicability and term evidence for other transactions. Add structured disclosure content for the other loan types before reporting their cost values.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

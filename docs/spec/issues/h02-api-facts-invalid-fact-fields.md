@@ -2,7 +2,7 @@
 id: h02-api-facts-invalid-fact-fields
 spec_ids: ["F-1", "3", "0.4"]
 kind: improvement
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,4 +22,4 @@ A later step that owns `registry.py` should let `FactError` carry a `fields` val
 
 ## Resolution
 
-Deferred. This is a defect of the code and not of the specification. The specification does not describe API errors, so it does not change. A later step that owns `registry.py` must make the change.
+Closed. `outcome_for_error` maps a `FactError` field to `error.fields`. The API facts and registry tests cover the error path.

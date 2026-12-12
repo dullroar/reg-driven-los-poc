@@ -2,7 +2,7 @@
 id: s08-part617-authority
 spec_ids: [094, DL-18]
 kind: unclear
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -28,3 +28,7 @@ requires review. It does not apply those exclusions to other subparts.
 Define the evidence for each request's lending authority and the treatment of
 mixed borrowers, qualified lender types and the limited exceptions in sections
 617.7010 and 617.7015. Obtain a review of the coverage mapping.
+
+## Resolution
+
+Deferred. The request-level authority is the bounded working model above. Counsel must review mixed borrowers, qualified lender types and the stated exceptions before the coverage mapping is extended.

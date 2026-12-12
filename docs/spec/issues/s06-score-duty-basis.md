@@ -2,7 +2,7 @@
 id: s06-score-duty-basis
 spec_ids: [AR-18, DL-30]
 kind: unclear
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -21,3 +21,7 @@ An older communication can meet the duty only when the request, recipient, notic
 ## Proposed change to the specification
 
 Record this demonstration boundary and confirm the set of material terms. Add request-specific consumer membership before using one application for credit requests with different borrowers.
+
+## Resolution
+
+Deferred. The demonstration uses the material changes and evidence limits described above. The owner and counsel must confirm the material-term set and request-specific membership before extending this model.

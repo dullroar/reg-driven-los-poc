@@ -2,7 +2,7 @@
 id: t08-credit-revision-row
 spec_ids: [N-08, 077]
 kind: unclear
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -29,3 +29,7 @@ A revised notice alone does not reset the baseline.
 Define whether a verified aggregate row, an immutable component snapshot and
 supporting allocation documents can establish the exact component amounts for
 a credit revision. Update the evaluator and its tests only after that decision.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.
