@@ -40,6 +40,12 @@ def needs_corrected_wait(
     corresponding = apr_from_disclosed_finance_charge
     if not isinstance(corresponding, Decimal) or not corresponding.is_finite():
         raise ValueError("the APR corresponding to the disclosed finance charge is required")
+    if (
+        (disclosed_finance_charge < actual_finance_charge and corresponding > actual_apr)
+        or (disclosed_finance_charge > actual_finance_charge and corresponding < actual_apr)
+        or (disclosed_finance_charge == actual_finance_charge and corresponding != actual_apr)
+    ):
+        raise ValueError("the APR corresponding to the disclosed finance charge is inconsistent")
     if disclosed_apr == corresponding:
         return False
     if disclosed_finance_charge < actual_finance_charge:

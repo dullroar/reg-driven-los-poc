@@ -73,3 +73,10 @@ def test_corrected_fee_only_uses_actual_schedule_to_calculate_both_rates():
         actual_finance_charge=D("350"),
         apr_from_disclosed_finance_charge=corresponding,
     )
+
+
+def test_corrected_rejects_inconsistent_corresponding_rate_evidence():
+    with pytest.raises(ValueError, match="corresponding"):
+        decision(actual_finance_charge=D("10075"), apr_from_disclosed_finance_charge=D("7.3"))
+    with pytest.raises(ValueError, match="corresponding"):
+        decision(actual_finance_charge=D("10000"), apr_from_disclosed_finance_charge=D("7"))
