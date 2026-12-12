@@ -56,7 +56,8 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 - On December 12, 2026, the [revision review checks](../records/z01-review.md) found no open issue. The [owner and counsel record](../records/owner-to-decide.md) lists 42 deferred items. Three prior deferrals had direct implementation evidence and were applied. The strict traces passed for 218 coverage IDs and 240 numbered requirements, with 27 requirements deferred.
 - The [code and evidence follow-ups](../records/code-defects.md) record the unsupported paths that need a later change. The publication step needs the exact reviewed revision and the deferred issue record.
+- On December 12, 2026, the driver ran the gate above on `c7b0e3e`. All 4,947 tests and 23 subtests passed. The catalog, parameters, issue, data dictionary, context, trace, scope and secret checks passed. The driver merged the revision at `06ab4f6`.
 
 ## Resume notes
 
-- Run the full gate and scope check on the candidate commit.
+(none)

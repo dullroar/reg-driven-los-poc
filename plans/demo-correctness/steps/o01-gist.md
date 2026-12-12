@@ -37,4 +37,5 @@ Run the gate. Record the command, date and result in `evidence`. If work stops, 
 
 ## Resume notes
 
-(none)
+- Revision 4 passed the full gate in `z01-spec-revision` and merged at `06ab4f6`. The specification SHA-256 is `299ac65d5e2451a595d3897407afeffd3d38d6be20fc9b766d8d192f7a2638eb`.
+- The [owner and counsel record](../records/owner-to-decide.md) lists 42 deferred items. Publication waits for owner approval of this exact revision. `z02-reader-documents` can proceed.
