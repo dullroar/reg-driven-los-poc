@@ -47,7 +47,7 @@ The product distinguishes deliberate guide blanks and allowed codes from fields 
 
 | Cause | Examples |
 | --- | --- |
-| The list `docs/spec/deferred.csv` defers the field. | Loan type, HOEPA status, cost fields |
+| The list `docs/spec/deferred.csv` defers the field. | Loan type, HOEPA status, purchaser type |
 | The stored row does not establish the guide value. | An unsupported local code, missing address detail or ambiguous denial evidence |
 | The configured institution or file evidence is missing. | Transmittal details or independent evidence of eligibility for an exemption |
 | The role of the user does not read monitoring information. | Restricted applicant fields in the file of an Examiner |
@@ -130,12 +130,12 @@ The list `docs/spec/deferred.csv` holds these HMDA fields, which the product doe
 | 110 | HOEPA status |
 | 111 | Purchaser type |
 | 113 | Automated underwriting system and its answer |
-| 114 | NMLSR identifier of the mortgage loan originator |
 | 116 | Initially-payable indicator |
 | 117 | Reverse mortgage indicator |
 | 118 | Count of affordable multifamily units |
-| 119 | Cost fields that come from the disclosures |
 | 120 | Full exclusion tests. The product builds them in part. |
+
+Requirement 119 maps supported cost and term data from Closing Disclosure evidence. The booked-home row and a denied row have automated coverage. Missing or unsupported evidence can still leave a gap. See the [cost evidence limits](./spec/issues/t10-hmda-cost-evidence-limits.md).
 
 The register also keeps internal codes. The exporter maps a value only when the stored row establishes a supported guide value. A compliance officer must approve the mappings and resolve required gaps before real reporting.
 

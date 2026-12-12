@@ -23,7 +23,6 @@ The demonstration has applications in several stages, from an inquiry to a booke
 | A-2027-0016 | A home loan that is out of compliance: the Loan Estimate was late. |
 | A-2027-0017 | A loan in closing preparation, with open conditions before closing. |
 | A-2027-0018 | A denied application. |
-| A-2027-0024 | A farm company whose loan is over the lending limit. |
 | A-2027-0026 | A home loan with no Loan Estimate yet. |
 
 ## Stop 1: the work of one person (2 minutes)
@@ -34,7 +33,7 @@ The demonstration has applications in several stages, from an inquiry to a booke
 
 Job aid: [Loan Officer](./job-aids/Job%20Aid-Loan%20Officer.md).
 
-## Stop 2: the compliance dashboard (3 minutes)
+## Stop 2: the compliance dashboard (2 minutes)
 
 **Start as** Colette Compton (Compliance Specialist). **Click** **Compliance dashboard**.
 
@@ -48,7 +47,7 @@ Job aid: [Loan Officer](./job-aids/Job%20Aid-Loan%20Officer.md).
 
 Job aid: [Compliance Specialist](./job-aids/Job%20Aid-Compliance%20Specialist.md).
 
-## Stop 3: from an outcome to the regulation (4 minutes)
+## Stop 3: from an outcome to the regulation (3 minutes)
 
 **Start as** Ezra Elmwood (Examiner). **Open** A-2027-0014.
 
@@ -67,7 +66,7 @@ Job aid: [Examiner](./job-aids/Job%20Aid-Examiner.md).
 
 ## Stop 4: a gate stops a wrong act (3 minutes)
 
-**Start as** Olivia Oakridge. **Open** A-2027-0026, then **Fees**. Charge an appraisal fee of 500.
+**Start as** Olivia Oakridge. **Open** A-2027-0026, then **Fees**. Select **Appraisal fee** and enter `500`. Set **What is this charge for?** to **Service** and enter `Appraisal`. Select **Unaffiliated third party**, **Yes** for required, **No** for shopping, and **Yes** for bona fide and best information. Enter `Fictional appraisal quote` as the basis. Click **Charge the fee**.
 
 **Point at** the message "A gate stops this act." The consumer did not receive the Loan Estimate, and did not give an intent to proceed. The page names the rule G-01.
 
@@ -85,11 +84,13 @@ The executed terms are also missing.
 
 Job aid: [Other roles](./job-aids/Job%20Aid-Other%20Roles.md).
 
-## Stop 6: over the lending limit (1 minute)
+## Stop 6: disclosure and tolerance correction (3 minutes)
 
-**Start as** Olivia Oakridge. **Open** A-2027-0024.
+**Start as** Ezra Elmwood (Examiner). **Open** A-2027-0014, then **Notices**. Open the sent Loan Estimate. Find **Projected Payments**.
 
-**Point at** the determinations. AR-15 says that the loan is over the limit. AR-03 says that Regulation Z does not apply, because the purpose is agricultural.
+Click **Disclosures and tolerance for this credit request** and find **Closing-cost tolerance**. Click **Open sent Closing Disclosure**. Find **Summaries of Transactions** and **Cash to Close**. The return link leads to the same credit request.
+
+The disclosures present modeled content in a demo layout. The tolerance result uses the evidence on file. Some credit revisions still need review. An automated keyboard walk verified this stop at a viewport width of 1280 pixels. Staff usability testing is separate.
 
 ## Stop 7: a denial (2 minutes)
 
@@ -119,7 +120,7 @@ uv run los api call gates.check --db var/demo.sqlite3 --user u-officer --path ap
 
 ## Close (1 minute)
 
-**Say** that the institution answers are working assumptions. **Say** that no lawyer reviewed the specification or the code. Show [what-this-proves.md](./what-this-proves.md): what the product proves and what it does not.
+**Say** that the institution answers are working assumptions. Counsel review and staff testing remain open. The role selector has no authentication. Use fictional data only. Show the evidence and limits in [What this proves](./what-this-proves.md).
 
 ## If you want to run more
 

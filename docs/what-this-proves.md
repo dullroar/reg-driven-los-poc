@@ -12,7 +12,7 @@ RESPA and the Military Lending Act are modeled for origination. A documented mor
 
 ## 2. The proof
 
-Run each command from the root of the repository. The figures are from checkpoint T on 2026-12-12. The [cycle 8 summary](../test-cases/results/cycle-8-summary.md) records the evidence and its limits.
+Run each command from the root of the repository. The test and HTTP figures are from checkpoint T on 2026-12-12. The commands reproduce them with the same inputs. The [cycle 8 summary](../test-cases/results/cycle-8-summary.md) records the evidence and its limits.
 
 | What | Number | Command |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Each role has a [job aid](./job-aids/README.md) that a browser tool can run on a
 ## 3. What it does not prove
 
 - **No lawyer reviewed it.** No lawyer and no compliance officer reviewed the specification, the code or the working answers of the institution.
-- **Questions are open.** The owner decided the four older system-test questions. Other issues remain in the [issue folder](./spec/issues/), including later valuation-revision authoring and creation of the annual HMDA reporting-year event.
+- **Questions are open.** The owner decided the four older system-test questions. Other issues remain in the [issue folder](./spec/issues/), including tolerance credit-revision evidence, later valuation-revision authoring and creation of the annual HMDA reporting-year event.
 - **Parts are not built.** `docs/spec/deferred.csv` lists 27 requirements with reasons, among them HMDA fields, CECL and Call Report items. The booked-principal report is not current exposure. The demo ratings are not a calibrated loss scale.
 - **Regimes still set aside.** The product does not screen OFAC, verify SAFE Act registration or licensing, apply the Servicemembers Civil Relief Act, or determine state-law obligations. The lender identification fields do not verify NMLS registration.
 - **The origination models have boundaries.** RESPA servicing is outside the proof. The MLA evidence records do not authenticate documents or prove an actual Department or nationwide-bureau check. The supported closed-end payment and fee evidence differs from a complete open-end servicing calculation.

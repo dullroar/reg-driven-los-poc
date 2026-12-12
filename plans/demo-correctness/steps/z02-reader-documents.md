@@ -1,6 +1,6 @@
 ---
 id: z02-reader-documents
-status: pending
+status: done
 depends_on: [z01-spec-revision]
 touches:
   - README.md
@@ -20,9 +20,9 @@ lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_context.py && python3 scripts/dev.py check
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T10:57:08Z"
+evidence: gate passed 2026-12-12 (driver-verified)
 ---
 
 # Make the reader documents say what the product does now
