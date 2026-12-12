@@ -53,7 +53,7 @@ def test_closing_disclosure_preview_joins_only_its_documented_request(app_rt, mo
         "description": None,
     }
     monkeypatch.setattr(
-        "los.notices.closing_disclosure.purchase_settlement_comparison",
+        "los.notices.closing_disclosure.settlement_comparison",
         lambda rt, app, request, as_of, tolerance: {
             "cash_to_close_comparison": [row],
             "settlement": {"loan_amount": "400000"},
@@ -81,7 +81,7 @@ def test_closing_disclosure_preview_attaches_verified_wait_evidence(app_rt, monk
     baseline = content.n08_cd_data(app_rt, APP)
     record_event(app_rt, APP, EVIDENCE, by="u1", payload={"credit_request_id": "CR1"})
     monkeypatch.setattr(
-        "los.notices.closing_disclosure.purchase_settlement_comparison",
+        "los.notices.closing_disclosure.settlement_comparison",
         lambda *args, **kwargs: {
             "settlement": {"loan_amount": "400000", "product": "Fixed Rate", "prepayment_penalty": False},
             "settlement_charges": [
@@ -119,4 +119,41 @@ def test_closing_disclosure_correction_refuses_without_actual_wait_evidence(app_
 
     send_closing_disclosure(app_rt, APP, by="u1", method="in_person")
     with pytest.raises(FactError, match="corrected.*evidence"):
-        send_closing_disclosure(app_rt, APP, by="u1", method="in_person")
+        send_closing_disclosure(app_rt, APP, by="u1", method="in_person", credit_request_id="CR1")
+
+
+def test_closing_disclosure_postconsummation_correction_does_not_start_wait(app_rt):
+    import json
+
+    from los.services.disclosures import record_closing_disclosure_receipt, send_closing_disclosure
+    from los.workflow.events import events_of, record_event
+
+    send_closing_disclosure(app_rt, APP, by="u1", method="in_person")
+    record_closing_disclosure_receipt(app_rt, APP, app_rt.clock.now(), by="u1")
+    record_event(app_rt, APP, "EV-16", by="u1", payload={"credit_request_id": "CR1"})
+    corrected = send_closing_disclosure(app_rt, APP, by="u1", method="in_person")[0]
+    snapshot = json.loads(
+        app_rt.conn.execute(
+            "SELECT data_snapshot FROM communication WHERE communication_id = ?", (corrected,)
+        ).fetchone()[0]
+    )
+    assert snapshot["post_consummation"] is True
+    record_closing_disclosure_receipt(app_rt, APP, app_rt.clock.now(), by="u1")
+    assert not events_of(app_rt, APP, "corrected_cd_received")
+
+
+def test_closing_disclosure_sibling_consummation_does_not_remove_wait_evidence(app_rt):
+    import pytest
+
+    from los.errors import FactError
+    from los.services.disclosures import send_closing_disclosure
+    from los.workflow.events import record_event
+
+    send_closing_disclosure(app_rt, APP, by="u1", method="in_person")
+    app_rt.conn.execute(
+        "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+        ("sibling", APP, app_rt.clock.now().isoformat(), "u1"),
+    )
+    record_event(app_rt, APP, "EV-16", by="u1", payload={"credit_request_id": "sibling"})
+    with pytest.raises(FactError, match="corrected.*evidence"):
+        send_closing_disclosure(app_rt, APP, by="u1", method="in_person", credit_request_id="CR1")

@@ -303,6 +303,33 @@ def send_notice(
     return ids
 
 
+def request_consummated_before(rt: Runtime, application_id: str, request_id: str, when: datetime) -> bool:
+    """Establish consummation for this request without borrowing a sibling's event."""
+    for event in events_of(rt, application_id, "EV-16"):
+        if event.occurred_at > when or event.recorded_at > when:
+            continue
+        results = event.payload.get("tolerance_results")
+        if isinstance(results, dict):
+            if request_id in results:
+                return True
+            continue
+        scope = event.payload.get("credit_request_id") or event.payload.get("subject_id")
+        if scope == request_id:
+            return True
+        requests = {
+            row["id"]
+            for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,))
+        }
+        if scope in requests:
+            continue
+        if scope is not None and scope != application_id:
+            raise FactError("The consummation event has invalid credit request scope.")
+        if requests != {request_id}:
+            raise FactError("The consummation event needs credit request scope.")
+        return True
+    return False
+
+
 def _corrected_cd_receipt(rt: Runtime, communication_id: str, comm, received_at: datetime) -> dict | None:
     """Verify the recorded correction decision against the send and earlier disclosure."""
     sends = events_of(rt, comm["application_id"], "notice_sent:N-08-CD")
@@ -364,7 +391,9 @@ def _corrected_cd_receipt(rt: Runtime, communication_id: str, comm, received_at:
             raise ValueError("receipt is before the correction was sent")
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise FactError("The corrected Closing Disclosure needs matching send evidence.") from exc
-    if correction["new_wait_required"]:
+    if correction["new_wait_required"] and not request_consummated_before(
+        rt, comm["application_id"], request, received_at
+    ):
         return {"credit_request_id": request, "previous_communication_id": previous_id}
     return None
 

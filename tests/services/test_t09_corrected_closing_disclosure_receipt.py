@@ -93,3 +93,14 @@ def test_corrected_closing_disclosure_holds_consumation_until_receipt_and_wait(a
     assert "DL-06_NOT_MET" not in blockers(date(2027, 2, 26))
     assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" in blockers(date(2027, 3, 1))
     assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" not in blockers(date(2027, 3, 2))
+
+
+@pytest.mark.spec("N-08", "DL-06")
+def test_corrected_closing_disclosure_receipt_after_consummation_does_not_start_wait(app_rt):  # noqa: F811
+    store_sent_disclosure(app_rt, "CD-ORIGINAL", at(2027, 2, 22))
+    correction = {"previous_communication_id": "CD-ORIGINAL", "new_wait_required": True}
+    store_sent_disclosure(app_rt, "CD-CORRECTED", at(2027, 2, 24), correction)
+    record_event(app_rt, APP, "EV-16", by=USER, occurred_at=at(2027, 2, 25), payload={"credit_request_id": CR})
+    record_receipt(app_rt, "CD-CORRECTED", at(2027, 3, 2), "actual", by=USER, note="Fictional receipt")
+    assert not events_of(app_rt, APP, CORRECTED_CD_RECEIVED)
+    assert len(events_of(app_rt, APP, "EV-14")) == 1

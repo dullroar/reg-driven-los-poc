@@ -218,8 +218,14 @@ def send_closing_disclosure(
     """Send the supported Closing Disclosure or the existing demonstration summary."""
     when = sent_at or rt.clock.now()
     data = content.n08_cd_data(rt, application_id, credit_request_id, as_of=when)
+    from los.notices.send import request_consummated_before
+
     details = {"credit_request_id": data["credit_request_id"]}
-    if "cd_wait_evidence" not in data:
+    post_consummation = request_consummated_before(rt, application_id, data["credit_request_id"], when)
+    if post_consummation:
+        data["post_consummation"] = True
+        details["post_consummation"] = True
+    if not post_consummation and "cd_wait_evidence" not in data:
         history = rt.conn.execute(
             "SELECT data_snapshot, sent_at FROM communication "
             "WHERE application_id = ? AND template_id = 'N-08-CD' AND is_copy = 0",
@@ -234,7 +240,7 @@ def send_closing_disclosure(
                 raise FactError("The corrected Closing Disclosure history needs review.") from exc
             if scope in (None, data["credit_request_id"]):
                 raise FactError("The corrected Closing Disclosure needs documented actual wait evidence.")
-    if "cd_wait_evidence" in data:
+    if not post_consummation and "cd_wait_evidence" in data:
         from los.notices.corrected_closing_disclosure import corrected_wait_decision, previous_closing_disclosure
 
         rows = rt.conn.execute(
