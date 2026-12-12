@@ -37,8 +37,6 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: I wrote or changed a job aid, a help text or another new document for people, or a word in
 * [check_terms.py](./check_terms.py)
   Run me when: I wrote or changed a screen, a job aid, a help text or the glossary, or a term in
-* [ci_test_shards.py](./ci_test_shards.py)
-  Run me when: CI must run and verify the complete pytest inventory across runners.
 * [controls-requirements.txt](./controls-requirements.txt)
   Run me when: I change the pinned version of the controls library.
 * [ctx_common.py](./ctx_common.py)

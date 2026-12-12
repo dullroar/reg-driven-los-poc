@@ -23,7 +23,7 @@ def fixture():
     }
     data = {"/pulls/5": pr}
     for workflow, run_id, names in (
-        ("test.yml", 10, ["prepare", "controls", "shard (0)", "shard (1)", "test"]),
+        ("test.yml", 10, ["test"]),
         ("context.yml", 20, ["context"]),
     ):
         run = {
@@ -135,7 +135,9 @@ def test_all_green_and_stable_snapshot(tmp_path):
         "wrong_head",
         "stale_candidate",
         "missing_context",
-        "failed_shard",
+        "failed_test",
+        "missing_test",
+        "unexpected_job",
         "pending_retry",
         "partial_retry",
         "wrong_suite",
@@ -150,9 +152,7 @@ def test_all_green_and_stable_snapshot(tmp_path):
         "wrong_job_head",
         "wrong_check_head",
         "late_checkout_log",
-        "cancelled_shard",
-        "failed_control",
-        "failed_aggregate",
+        "cancelled_test",
     ],
 )
 def test_rejects_bad_evidence(tmp_path, fault):
@@ -167,8 +167,12 @@ def test_rejects_bad_evidence(tmp_path, fault):
         data["/pulls/5"]["merge_commit_sha"] = "d" * 40
     elif fault == "missing_context":
         data[context_key][0]["workflow_runs"] = []
-    elif fault == "failed_shard":
-        jobs[2]["conclusion"] = "failure"
+    elif fault == "failed_test":
+        jobs[0]["conclusion"] = "failure"
+    elif fault == "missing_test":
+        jobs.clear()
+    elif fault == "unexpected_job":
+        jobs.append({**jobs[0], "name": "other"})
     elif fault == "pending_retry":
         run.update(run_attempt=2, status="in_progress", conclusion=None)
     elif fault == "partial_retry":
@@ -200,12 +204,8 @@ def test_rejects_bad_evidence(tmp_path, fault):
         data["/check-runs/1000"]["head_sha"] = "d" * 40
     elif fault == "late_checkout_log":
         jobs[0]["steps"][0]["completed_at"] = "2026-01-01T00:00:00Z"
-    elif fault == "cancelled_shard":
-        jobs[2]["conclusion"] = "cancelled"
-    elif fault == "failed_control":
-        jobs[1]["conclusion"] = "failure"
-    elif fault == "failed_aggregate":
-        jobs[-1]["conclusion"] = "failure"
+    elif fault == "cancelled_test":
+        jobs[0]["conclusion"] = "cancelled"
     result = run_gate(tmp_path, data)
     assert result.returncode != 0
 
