@@ -51,7 +51,7 @@
 <p><a href="{{ year.guide.url }}">{{ year.guide.year }} Filing Instructions Guide (version {{ year.guide.version }})</a>. {% if year.is_draft %}The data file is not ready for submission.{% else %}The listed local checks passed. They do not validate a platform submission.{% endif %}</p>
 <details>
   <summary>Show local filing checks ({{ year.validation.ran | length }} checked, {{ year.validation.not_run | length }} not run)</summary>
-  <p>The local review does not run quality or macro quality edits or contact the filing platform.</p>
+  <p>The listed checks run locally. They include the two published quality edits for origination charges and discount points.</p>
   {% if year.validation.ran %}<p>Checks run. {{ year.validation.ran | join(", ") }}.</p>{% endif %}
   {% if year.validation.findings %}
   <div class="table-wrap">

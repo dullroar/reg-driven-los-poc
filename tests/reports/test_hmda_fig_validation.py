@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from los.reports.hmda_fig_layout import load_guide
 from los.reports.hmda_fig_validation import validate_fig
 
@@ -42,6 +44,11 @@ def fixture(year=2027):
         72: "Reason",
         73: "NA",
         74: "NA",
+        75: "NA",
+        76: "NA",
+        77: "NA",
+        78: "NA",
+        79: "NA",
         95: "NA",
     }.items():
         lar[pos - 1] = value
@@ -150,3 +157,37 @@ def test_cost_pair_edits_and_exemption_evidence_for_both_editions():
         lar[72], lar[73] = "Exempt", "Exempt"
         result = validate(ts, lar, year)
         assert {f["fields"][0] for f in result["findings"] if f["edit"] == "evidence"} == {73, 74}
+
+
+@pytest.mark.parametrize("year", [2026, 2027])
+def test_hmda_fig_cost_field_validity_edits_distinguish_empty_zero_and_not_applicable(year):
+    ts, lar = fixture(year)
+    assert {"V674", "V675", "V676", "V677", "V678"} <= set(validate(ts, lar, year)["ran"])
+    lar[10] = "1"
+    lar[72:79] = ["0", "NA", "0", "", "", "0", "24"]
+    lar[82] = "24"
+    assert not validate(ts, lar, year)["findings"]
+    lar[74:79] = ["", "0", "-0.01", "", "25"]
+    findings = {f["edit"] for f in validate(ts, lar, year)["findings"]}
+    assert {"V674", "V675", "V676", "V677", "V678"} <= findings
+    lar[10] = "3"
+    lar[74:79] = ["0", "", "", "6.5", "NA"]
+    findings = {f["edit"] for f in validate(ts, lar, year)["findings"]}
+    assert {"V674", "V675", "V676", "V677"} <= findings
+    assert "V678" not in findings
+
+
+@pytest.mark.parametrize(("year", "equal_is_finding"), [(2026, True), (2027, False)])
+def test_hmda_fig_cost_quality_editions_and_points_limit(year, equal_is_finding):
+    ts, lar = fixture(year)
+    lar[9], lar[10] = "1000", "1"
+    lar[72:77] = ["150.00", "NA", "150", "150", ""]
+    result = validate(ts, lar, year)
+    assert {"Q615", "Q616"} <= set(result["ran"])
+    assert ({f["edit"] for f in result["findings"]} & {"Q615", "Q616"}) == (
+        {"Q615", "Q616"} if equal_is_finding else set()
+    )
+    lar[72:77] = ["170.00", "NA", "150", "150.01", ""]
+    result = validate(ts, lar, year)
+    assert any(f["edit"] == "Q616" and f["fields"] == [10, 76] for f in result["findings"])
+    assert not any(f["edit"] == "Q615" for f in result["findings"])
