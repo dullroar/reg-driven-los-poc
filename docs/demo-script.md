@@ -58,7 +58,7 @@ Job aid: [Compliance Specialist](./job-aids/Job%20Aid-Compliance%20Specialist.md
 5. Click **AR-05** in the first heading.
 6. Point at the rule text, the code and the tests.
 
-This is the main idea of the project. A sentence of a regulation, a requirement, a fact, a rule, a test and a screen are linked. No threshold is in the code: it is a parameter.
+This is the main idea of the project. A sentence of a regulation, a requirement, a fact, a rule, a test and a screen are linked. The AR-05 spread threshold shown here comes from a dated parameter.
 
 **Point at** the sentence "This application has a final status." The Examiner reads and changes no data.
 

@@ -51,6 +51,9 @@ evidence: gate passed 2026-12-12 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- On December 12, 2026, the driver ran the gate above on `0e4f60e` and merged the step at `0056243`. The reader, walkthrough, context, lint and format checks passed. The full suite passed 4,947 tests and 23 subtests.
+- An automated browser ran all nine stops of the 20-minute tour on a new fictional database. The Closer and Examiner routes showed the recorded disclosures and conditions for the selected loan. The loan officer's appraisal fee reached G-01 and the gate stopped the charge. The API reference loaded. See the [reader document checks](../records/z02-reader-verification.md).
+
 ## Resume notes
 
 (none)
