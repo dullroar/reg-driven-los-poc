@@ -12,6 +12,9 @@ touches:
   - tests/deadlines/test_trid.py
   - docs/spec/issues/**
   - data/reference/**
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/esign.md
 lane: none
 gate: python3 scripts/dev.py test tests/notices/test_send.py tests/api/test_notices_fees.py tests/deadlines/test_trid.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/esign.md
@@ -31,3 +34,6 @@ Capture the smallest prior LOS case that shows the gap. Fix it at the existing r
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+Include the generated API and data dictionary files for the operation
+and tables that record electronic delivery evidence.
