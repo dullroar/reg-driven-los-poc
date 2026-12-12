@@ -413,7 +413,7 @@ def to_underwriting(c: Case, app):
     )
 
 
-def deny(c: Case, app, reasons=("repayment_capacity", "collateral_value")):
+def deny(c: Case, app, reasons=("repayment_capacity", "collateral_value"), *, narrative=None):
     c.ok(
         c.api.post(
             f"/applications/{app}/underwriting/standards",
@@ -427,6 +427,8 @@ def deny(c: Case, app, reasons=("repayment_capacity", "collateral_value")):
         "record the standards (coverage not met)",
     )
     body = {"decision": "deny", "risk_rating": 5, "reasons": list(reasons)}
+    if narrative is not None:
+        body["credit_narrative"] = narrative
     first = c.api.post(f"/applications/{app}/decision", body, APPR1)
     c.need(
         first.status == 200,
@@ -1836,9 +1838,9 @@ def rc04(c: Case):
 
 
 @case("RC-05", "Scored denial: specific reasons, and the notice of action holds the score facts")
-def rc05(c: Case):
-    set_clock(c, "2027-03-01")
-    ids = build_consumer_home(c, d.VOSS, before_pricing=pricing_with_report)
+def rc05(c: Case, *, when="2027-03-01", persona=d.VOSS):
+    set_clock(c, when)
+    ids = build_consumer_home(c, persona, before_pricing=pricing_with_report)
     app = ids["app"]
     c.expect(ids["score"] == "540", "the tax ID gives the score 540 (P-14)", ids["score"])
     factors = [f["text"] for f in last_report(c, ids["primary"])["scores"][0]["key_factors"]]
@@ -1854,6 +1856,11 @@ def rc05(c: Case):
     reasons = [r["code"] for r in got["reasons"]]
     c.expect(got.get("decision_basis") == "scored", "the basis is scored", got)
     c.expect(bool(reasons) and reasons == found["denial_reasons"], "the reasons are those of the score", got)
+    c.expect(
+        reasons == ["delinquency", "collection_or_public_record", "high_revolving_use", "recent_delinquency"],
+        "the 540 score's four specific factors were adopted in rank order",
+        reasons,
+    )
     c.expect(
         not any("score" in r or "internal" in r or r == "other" for r in reasons),
         "no reason is 'failed to score' or 'internal standards' (specification 3.11)",
@@ -1871,6 +1878,14 @@ def rc05(c: Case):
         c.expect(part.lower() in flat, f"the notice of action holds '{part}'", text)
     for part, what in (("not make", "the agency did not decide"), ("60 days", "a free report"), ("dispute", "dispute")):
         c.expect(part in flat, f"the notice states: {what} (AR-17)", text)
+    for words in (
+        "One or more accounts have payments that are past due",
+        "The report shows a collection account or a public record",
+        "The balances on revolving accounts are high in relation to the limits",
+        "A payment was late in the last twelve months",
+    ):
+        c.expect(words.lower() in flat, f"the sent notice uses the adopted wording for '{words}'", text)
+    return ids
 
 
 @case("RC-06", "Compliance marks: missed Loan Estimate, attention until a fact arrives, and 'does not apply'")

@@ -1,6 +1,7 @@
 """Cycle 4 black-box clock, examiner evidence and register cases (scratch)."""
 
 from datetime import datetime
+from urllib.parse import urlencode
 
 from cases import case
 from flows import build_consumer_home, outcomes, record, set_clock
@@ -88,6 +89,16 @@ def institution_clock_and_evidence(c: Case):
             f"both roles see the same {rule} reason and citation",
             {"compliance": left, "examiner": right},
         )
+    for citation, url in (
+        ("12 CFR 1002.9(c)(1)", "https://www.consumerfinance.gov/rules-policy/regulations/1002/9/#c-1"),
+        (
+            "15 U.S.C. 1681m(a)",
+            "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681m.htm",
+        ),
+    ):
+        query = urlencode({"citation": citation})
+        linked = c.ok(c.api.get(f"/citations/resolve?{query}", EXAM), "resolve the official citation")
+        c.expect(linked["parts"] == [{"text": citation, "url": url}], "citation links to the official source", linked)
     c.note(
         "Keyboard activation and local-time text require the separate real browser walk; "
         "these API checks alone do not prove them."

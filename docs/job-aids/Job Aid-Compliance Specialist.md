@@ -140,7 +140,7 @@ Result: the screen shows "Another user must approve your override."
 
 ![You cannot approve your own override](images/compliance-specialist/10-own-override.png)
 
-The product has no act to refuse an override. If you do not agree, do not approve it.
+To refuse a pending override requested by another user, enter a **Reason for refusal** and click **Refuse the override**. The record shows who refused it, when and why. The original determination stays in effect.
 
 ## Record the monitoring information and read its access log
 
@@ -214,7 +214,7 @@ Result: the screen shows "A gate stops this act." It names the application to co
 Now read the quarters and the register data file.
 
 11. Click **Choose another quarter, or download the register data file**.
-12. Click **Download the register data file** if you need a copy. A register with gaps cannot be filed.
+12. Click **Download the register data file** if you need a copy. When filing fields or edits need review, the download is marked **DRAFT**. The demo can record an acknowledgment from an external submission. It cannot submit a register or start the annual filing duty automatically.
 
 ![The quarters and the register data file](images/compliance-specialist/17-hmda-download.png)
 

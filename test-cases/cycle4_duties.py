@@ -4,6 +4,7 @@ import json
 
 from cases import case, deny, record_ybs_scope, to_underwriting
 from flows import (
+    add_party,
     assign_originating_office,
     build_consumer_home,
     child,
@@ -25,7 +26,7 @@ def legal(c, app, rule):
 def check_ended_conditions(c, app, context):
     data = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read condition summaries")
     rows = {row["deadline_rule_id"]: row for row in data["conditions"]}
-    for rule in ("DL-17", "DL-26", "DL-27", "DL-28", "DL-29", "DL-33", "DL-34"):
+    for rule in ("DL-17", "DL-24", "DL-25", "DL-26", "DL-27", "DL-28", "DL-29", "DL-33", "DL-34"):
         c.expect(
             rule in rows and rows[rule]["state"] == "not_applicable",
             f"{rule} future preclosing condition is not applicable after {context}",
@@ -645,6 +646,41 @@ def ybs_consumer_producer(c):
         and copied[-1]["collected_by"] == "u-uw1",
         "the decision retains the draft and its analyst",
         copied,
+    )
+    replacement_person = d.SORENSEN["borrowers"][0]["party"].copy()
+    replacement_person.update(legal_name="Fictional Narrative Review", tax_id="960-19-0001")
+    replacement_app = c.ok(c.api.post("/applications", {"channel": "in_person"}, OFFICER), "create second intake")[
+        "application_id"
+    ]
+    add_party(c, replacement_app, replacement_person, "applicant")
+    c.ok(
+        c.api.post(
+            f"/applications/{replacement_app}/credit-requests",
+            {"facts": d.SORENSEN["request"], "purposes": d.SORENSEN["purposes"]},
+            OFFICER,
+        ),
+        "record the second credit request",
+    )
+    to_underwriting(c, replacement_app)
+    c.ok(
+        c.api.post(
+            f"/applications/{replacement_app}/underwriting/narrative",
+            {"credit_narrative": "Original analyst narrative."},
+            "u-uw1",
+        ),
+        "record the second draft",
+    )
+    replacement = deny(c, replacement_app, narrative="Replacement written by the approver.")
+    updated = c.ok(
+        c.api.get(f"/entities/credit_decision/{replacement['decision_id']}/facts/credit_narrative/history", "u-uw1"),
+        "read the replacement narrative history",
+    )["items"]
+    c.expect(
+        updated[-1]["value"] == "Replacement written by the approver."
+        and updated[-1]["source"] == "staff_observed"
+        and updated[-1]["collected_by"] == "u-appr1",
+        "the replacement records the decider as its staff source",
+        updated,
     )
     c.ok(
         c.api.post(f"/decisions/{decision['decision_id']}/confirm-reasons", {}, "u-uw2"),

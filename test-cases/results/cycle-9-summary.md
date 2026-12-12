@@ -1,9 +1,9 @@
-# System test cycle 9: partial retest
+# System test cycle 9
 
-On 2026-12-12, the [cycle 9 run](./cycle-9-run.md) passed 62 of 62 cases with 2,972 HTTP calls. The runner used a new fictional database and the HTTP API. No external filing or delivery occurred.
+On 2026-12-12, the [generated run](./cycle-9-run.md) passed 68 of 68 cases with 3,326 HTTP calls. The runner used a new fictional database and the published revision 4 behavior. It left 97 applications, including six booked and twelve denied.
 
-DC-D09 adds independent assertions that the narrative records the analyst as its staff source and that the decision retains the draft author. DC-R13 checks refusal by a second authorized user, the history and the unchanged determination. The earlier expected results remain in place.
+- The score cases check independent occurrences for N-12 and N-13, qualified joint score-free delivery, the no-score branch, the AR-17 report union and exact consumer evidence, and what an adverse notice and reversal do to duties and tasks.
+- The expanded cases check intake facts, the appraisal prompt-copy target, denial and withdrawal conditions, narrative attribution, the adopted key factor and its independent FIG code, the filing-year layout, and official links.
+- The [reconciliation](../../plans/demo-correctness/records/v01-reconciliation.md) maps the results to all 19 revision 3 follow-ups, the eight role-pilot findings and the 17 owner decisions.
 
-This is not the completed retest. The [reconciliation](../../plans/demo-correctness/records/v01-reconciliation.md) lists each revision 3 follow-up and the missing HTTP assertions. It also identifies the appraisal revision and annual reporting-year trigger that the public API cannot construct. The changed regulatory results still need a complete result-by-result inventory. Passing cases do not establish those missing results.
-
-All evidence is automated. Human usability is not verified by this plan. No legal review or production filing is claimed.
+The case for the later appraisal revision receives a controlled refusal, and the annual case records external evidence without producing the institution-year trigger. FIG data stays draft in the scenario with unresolved edits. The score timing cases exercise the modeled delivery records. No external filing or delivery occurred. Human usability remains unverified.

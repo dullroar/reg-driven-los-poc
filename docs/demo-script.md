@@ -82,6 +82,8 @@ Job aid: [Examiner](./job-aids/Job%20Aid-Examiner.md).
 
 The executed terms are also missing.
 
+The demo can record delivery of the original appraisal copy. Entering a later clerical revision needs a separate valuation revision workflow.
+
 Job aid: [Other roles](./job-aids/Job%20Aid-Other%20Roles.md).
 
 ## Stop 6: disclosure and tolerance correction (3 minutes)

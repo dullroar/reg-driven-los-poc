@@ -3,7 +3,7 @@
 import copy
 from decimal import Decimal
 
-from cases import case, record_ybs_scope
+from cases import case, rc05, record_ybs_scope
 from flows import (
     assign_originating_office,
     build_business,
@@ -433,11 +433,29 @@ def _originator_q4_lock(c, involvement):
             c.api.post(f"/applications/{app}/monitoring", {"party_id": party, "values": {"sex": "female"}}, OFFICER),
             "record fictional monitoring response",
         )
+    denial_profile = copy.deepcopy(d.VOSS)
+    denial_profile["borrowers"][0]["party"].update(legal_name="Fictional FIG Reasons", tax_id="960-19-0540")
+    denied = rc05(c, when="2027-10-04T09:00:00-05:00", persona=denial_profile)
+    c.ok(
+        c.api.post(
+            f"/applications/{denied['app']}/monitoring",
+            {"party_id": denied["primary"], "values": {"sex": "female"}},
+            OFFICER,
+        ),
+        "record the denied applicant's fictional monitoring response",
+    )
     c.ok(c.api.post("/reports/hmda/2027Q4/build", {}, COMP), "build the fresh Q4 register")
     preview = c.ok(c.api.get("/reports/hmda/2027Q4", COMP), "read the Q4 register")
     c.need(not preview["problems"], "Q4 register has no readiness problems", preview["problems"])
     row = next(item for item in preview["rows"] if item["credit_request_id"] == request)
     c.expect(row["fig_values"]["95"] == ["123456", ""], "Q4 row selects the actual documented originator", row)
+    slots = row["applicant_slots"]
+    c.expect(
+        slots["applicant_id"] == ids["primary"] and slots["co_applicant_state"] == "none",
+        "the register retains the applicant role",
+        slots,
+    )
+    denied_row = next(item for item in preview["rows"] if item["credit_request_id"] == denied["request"])
     c.ok(c.api.post("/reports/hmda/2027Q4/lock", {}, COMP), "lock the Q4 register")
     locked = c.ok(c.api.get("/reports/hmda/2027Q4", COMP), "read locked Q4")
     saved = next(item for item in locked["rows"] if item["credit_request_id"] == request)
@@ -446,9 +464,27 @@ def _originator_q4_lock(c, involvement):
     )
     file = c.ok(c.api.get("/reports/hmda-file/2027?draft=true", COMP), "read the draft annual file")
     cells = [line.split("|") for line in file["content"].splitlines()]
+    c.expect(
+        len(cells[0]) == 15
+        and cells[0][:4] == ["1", "Demonstration Farm Credit, ACA", "2027", "4"]
+        and cells[0][4] == "",
+        "the annual transmittal uses the fictional reporting profile and leaves unrecorded contact data blank",
+        cells[0],
+    )
+    denied_line = next(line for line in cells if len(line) == 110 and line[2] == denied_row["uli"])
+    c.expect(
+        denied_line[67:72] == ["3", "", "", "", ""],
+        "the four adopted score factors map to one credit-history code without duplicate codes or other text",
+        denied_line[67:72],
+    )
     matches = [line for line in cells if len(line) == 110 and line[2] == saved["uli"]]
     c.need(len(matches) == 1 and matches[0][94] == "123456", "serialized FIG position 95 names the originator", matches)
     c.expect(file["draft"] is True, "annual file retains its draft status", file)
+    c.expect(
+        matches[0][79] == "NA" and matches[0][108] == "2",
+        "the withdrawn closed-end record has no reportable DTI and serializes as closed-end",
+        matches[0],
+    )
     revised_profile = {
         "nmlsr_identifier": "234567",
         "assignment_evidence": {
