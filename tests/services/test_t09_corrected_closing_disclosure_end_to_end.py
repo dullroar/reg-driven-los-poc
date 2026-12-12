@@ -117,3 +117,119 @@ def test_corrected_closing_disclosure_fee_only_end_to_end(tmp_path, fee, new_wai
             )
     finally:
         close_runtime(rt)
+
+
+def test_corrected_closing_disclosure_actual_escrow_account_keeps_wait_and_cash_exact(tmp_path):
+    from datetime import timedelta
+
+    from los.operations.escrow import establish
+    from los.workflow.terms import current_terms
+
+    db = tmp_path / "los-escrow.sqlite3"
+    assert main(["load", "--db", str(db)]) == 0
+    ids = run_portfolio(db)["07-closing"]
+    instant = datetime(2027, 3, 1, 10, tzinfo=ZoneInfo("America/Chicago"))
+    rt = open_runtime(db, clock=FixedClock(instant))
+    try:
+        app, request = ids["app"], ids["request"]
+        terms = current_terms(rt, request, "executed")
+        doc = ids["cd_evidence"]
+        charges = [
+            {
+                "kind": "tax",
+                "amount": "2220.00",
+                "disbursement_date": "2027-11-01",
+                "source": "Fictional tax bill",
+                "deadlines_reviewed": True,
+                "document_id": doc,
+            },
+            {
+                "kind": "insurance",
+                "amount": "1260.00",
+                "disbursement_date": "2027-12-01",
+                "source": "Fictional insurance bill",
+                "deadlines_reviewed": True,
+                "document_id": doc,
+            },
+        ]
+        account = establish(
+            Call(
+                rt,
+                {"user_id": "u-officer"},
+                {"application_id": app, "credit_request_id": request},
+                body={
+                    "established_at": instant,
+                    "analysis_at": instant - timedelta(hours=1),
+                    "analysis_document_id": doc,
+                    "account_document_id": doc,
+                    "first_payment_date": terms["first_payment_date"],
+                    "charges": charges,
+                    "loan_condition": True,
+                    "mortgage_payment": terms["payment_amount"] + Decimal("290"),
+                    "payment_basis": "principal_interest",
+                    "payment_document_id": doc,
+                },
+            )
+        )
+        assert Decimal(account["initial_deposit"]) == Decimal("1740")
+        prior = events_of(rt, app, "closing_disclosure_settlement_evidence_recorded")[-1].payload
+        settlement = copy.deepcopy(prior["settlement"])
+        profile = settlement["purchase_profile"]
+        profile.pop("escrow_reason")
+        profile.pop("escrow_waiver_fee")
+        profile["escrow_account"] = {
+            "event_id": account["event_id"],
+            "line_items": [
+                {"category": "property_tax", "monthly_amount": "185.00", "months_at_closing": 8},
+                {"category": "homeowners_insurance", "monthly_amount": "105.00", "months_at_closing": 5},
+            ],
+        }
+        items = copy.deepcopy(prior["charges"])
+        items.append(
+            {
+                "fee_id": "initial-escrow",
+                "section": "g3",
+                "label": "Initial Escrow Payment",
+                "amount": "1740.00",
+                "kind": "initial_escrow",
+                "paid": {
+                    "borrower_at": "1740.00",
+                    "borrower_before": "0",
+                    "seller_at": "0",
+                    "seller_before": "0",
+                    "others": "0",
+                },
+            }
+        )
+        body = {
+            "evidence_document_id": doc,
+            "charges": items,
+            "general_lender_credits": Decimal("0"),
+            "specific_lender_credits": Decimal("0"),
+            "settlement": settlement,
+        }
+        record_closing_disclosure_evidence(
+            Call(rt, {"user_id": "u-officer"}, {"application_id": app, "credit_request_id": request}, body=body)
+        )
+        sent = disclosures.send_closing_disclosure(
+            rt, app, by="u-closer", method="in_person", credit_request_id=request
+        )[0]
+        row = rt.conn.execute(
+            "SELECT data_snapshot, content FROM communication WHERE communication_id = ?", (sent,)
+        ).fetchone()
+        corrected = json.loads(row["data_snapshot"])
+        assert corrected["correction"]["new_wait_required"] is False
+        assert "Aggregate Adjustment | -265.00" in row["content"]
+        assert "Monthly Escrow Payment: 290.00" in row["content"]
+        assert corrected["closing_disclosure"]["projected_payments"]["total_payment"] == "1563"
+        escrow = corrected["closing_disclosure"]["escrow"]
+        assert Decimal(escrow["monthly"]) == Decimal("290")
+        assert Decimal(escrow["initial"]) == Decimal("1740")
+        assert Decimal(escrow["aggregate_adjustment"]) == Decimal("-265")
+        comparison = {item["key"]: item for item in corrected["cash_to_close_comparison"]}
+        assert Decimal(comparison["closing_costs"]["estimate_exact"]) == Decimal("962.01")
+        assert Decimal(comparison["closing_costs"]["final"]) == Decimal("2702.01")
+        disclosures.record_closing_disclosure_receipt(rt, app, instant, by="u-closer")
+        assert not events_of(rt, app, "corrected_cd_received")
+    finally:
+        close_runtime(rt)
