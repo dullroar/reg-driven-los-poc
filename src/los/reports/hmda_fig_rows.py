@@ -5,10 +5,12 @@ No ordering is inferred from database identifiers. Missing evidence stays missin
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from los.denial_reasons import REASONS, VERSION
 from los.reports.hmda_register_evidence import Evidence
+from los.spec import implements
 from los.workflow.events import events_of
 
 
@@ -76,6 +78,39 @@ def applicant_slots(
     }
 
 
+@implements("038", "080")
+def dti_cell(rt, application_id, credit_request_id, decision_id, action, slots, evidence=None):
+    """Use only a ratio relied on in the selected credit decision."""
+    all_non_natural = slots.get("applicant_kind") == "legal_entity" and (
+        slots.get("co_applicant_state") == "none" or slots.get("co_applicant_kind") == "legal_entity"
+    )
+    if evidence is not None:
+        evidence.include("fig:80", "applicant_slots", "action_taken")
+    if action in {"4", "5", "6"} or all_non_natural:
+        return "NA"
+    if decision_id is None:
+        return None
+    from los.workflow.decision import decision_dti_reliance
+
+    declaration = decision_dti_reliance(rt, application_id, decision_id).get(credit_request_id)
+    if not isinstance(declaration, dict):
+        return None
+    if declaration.get("used") is False:
+        return "NA"
+    identifier = declaration.get("calculation_id")
+    if declaration.get("used") is not True or type(identifier) is not int:
+        return None
+    try:
+        percent = Decimal(declaration["percent"])
+    except (InvalidOperation, KeyError, ValueError, TypeError):
+        return None
+    if not percent.is_finite() or percent < 0:
+        return None
+    if evidence is not None:
+        evidence.add("fig:80", "fact", identifier, name="debt_to_income_evidence")
+    return format(percent, "f")
+
+
 def fig_values(
     rt: Any,
     application_id: str,
@@ -108,7 +143,7 @@ def fig_values(
         score_targets += tuple(f"fig:{n}" for n in (63, 66, 67))
     denial_targets = tuple(f"fig:{n}" for n in range(68, 73)) if action in {"3", "7"} else ()
     decision_id = (
-        _scoped_decision(rt, application_id, credit_request_id, evidence, score_targets + denial_targets)
+        _scoped_decision(rt, application_id, credit_request_id, evidence, score_targets + denial_targets + ("fig:80",))
         if action not in {"4", "5", "6"}
         else None
     )
@@ -228,4 +263,7 @@ def fig_values(
                 put(number, reason="The decision's FIG denial reasons are not established.")
     else:
         put(68, reason="The recorded action does not establish whether to report denial reasons.")
+    ratio = dti_cell(rt, application_id, credit_request_id, decision_id, action, slots, evidence)
+    if ratio is not None:
+        put(80, ratio)
     return cells

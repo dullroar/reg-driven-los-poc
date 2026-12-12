@@ -2,6 +2,7 @@
 {% from "decision/macros.html" import gate_list with context %}
 {% from "decision/macros.html" import reason_selects with context %}
 {% from "decision/macros.html" import terms_fields with context %}
+{% from "decision/macros.html" import dti_reliance_fields with context %}
 {% block title %}Decision for {{ application_name }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
 {% block content %}
@@ -77,6 +78,10 @@
   {% endif %}
 </section>
 
+{% if dti %}
+{% include "decision/dti.html" %}
+{% endif %}
+
 <section class="decision-section" aria-label="Scorecard">
   <h2>Scorecard</h2>
   <p class="help">The credit score and the risk rating are different.</p>
@@ -116,6 +121,7 @@
     {% if scored_decision == "approve" %}
     {{ terms_fields("Approved terms. An empty field takes the value of the application.", posted, "scored_") }}
     {% endif %}
+    {{ dti_reliance_fields(dti, "scored_") }}
     <button type="submit">Decide as the scorecard recommends</button>
   </form>
   {% else %}<p class="help">Only these roles can record the decision: {{ allowed_roles["decisions.record"] }}.</p>{% endif %}
@@ -164,6 +170,7 @@
     <input type="date" id="counteroffer_expires_at" name="counteroffer_expires_at" value="{{ posted.get('counteroffer_expires_at', '') }}">
     <label><input type="checkbox" name="applicant_requested_lower_amount" value="yes"> The applicant asked for a lower amount</label>
     {{ terms_fields("Terms (counteroffer terms, or approved terms). An empty field takes the value of the application.", posted) }}
+    {{ dti_reliance_fields(dti) }}
     <button type="submit">Record the decision</button>
   </form>
   {% else %}<p class="help">Only these roles can record the decision: {{ allowed_roles["decisions.record"] }}.</p>{% endif %}
@@ -227,6 +234,10 @@
     <dt>Decided by</dt><dd>{% for u in decision.decided_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</dd>
     <dt>Authority</dt><dd>{{ authority }}</dd>
     <dt>Risk rating</dt><dd>{{ decision.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    {% for request_id, reliance in decision.dti_reliance.items() %}
+    <dt>Debt-to-income used for {{ ("credit_request:" ~ request_id) | name }}</dt>
+    <dd>{% if reliance.used %}{{ reliance.percent }}%{% else %}No{% endif %}</dd>
+    {% endfor %}
     {% if nominal_from_recorded(decision.risk_rating) %}<dt>Nominal class (current demo map)</dt><dd>{{ nominal_from_recorded(decision.risk_rating) }}</dd>{% endif %}
     {% if decision.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{% for u in decision.reasons_reviewed_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Nobody yet{% endfor %}</dd>{% endif %}
     {% if decision.counteroffer_expires_at %}<dt>Counteroffer expires on</dt><dd>{{ decision.counteroffer_expires_at | date }}</dd>{% endif %}

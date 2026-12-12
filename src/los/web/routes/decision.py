@@ -259,6 +259,12 @@ def _decision_page(
     status = overview.data["status"]
     known = _known_names(request, overview.data)
     underwriting = operate(request, "underwriting.get", path={"application_id": application_id})
+    dti = []
+    for credit_request in overview.data["credit_requests"]:
+        request_id = credit_request["credit_request_id"]
+        preview = operate(request, "underwriting.preview_dti", path={"credit_request_id": request_id})
+        if preview.ok and (status == "underwriting" or preview.data["status"] != "missing"):
+            dti.append({"request_id": request_id, **preview.data})
     decision_outcome = operate(request, "decisions.get", path={"application_id": application_id})
     decision = decision_outcome.data if decision_outcome.ok else None
     notice_blockers = []
@@ -287,6 +293,7 @@ def _decision_page(
         before_decision=before_decision,
         gate_blockers=_blockers(request, application_id, "G-03", known) if before_decision else [],
         underwriting=underwriting.data if underwriting.ok else None,
+        dti=dti,
         decision=decision,
         scorecards=scorecards,
         scored_decision=SCORED_DECISIONS.get(recommendation),
@@ -379,6 +386,8 @@ async def record_decision(request: Request, application_id: str, _user: RoleDep)
         body["counteroffer_expires_at"] = posted["counteroffer_expires_at"]
     if posted.get("decision") == "approve_reduced":
         body["applicant_requested_lower_amount"] = posted.get("applicant_requested_lower_amount") == "yes"
+    if reliance := _dti_reliance(posted):
+        body["dti_reliance"] = reliance
     outcome = operate(request, "decisions.record", path={"application_id": application_id}, body=body)
     return _done(request, application_id, outcome, "The decision was recorded.", posted)
 
@@ -388,6 +397,14 @@ def _int(text: str | None) -> Any:
         return int(text or "")
     except ValueError:
         return text or ""
+
+
+def _dti_reliance(posted: dict[str, str]) -> dict[str, Any]:
+    return {
+        key.removeprefix("dti__"): None if value == "not_used" else _int(value)
+        for key, value in posted.items()
+        if key.startswith("dti__") and value
+    }
 
 
 def _terms_of(request: Request, application_id: str, posted: dict[str, str]) -> dict[str, dict[str, str]]:
@@ -418,6 +435,8 @@ async def record_scored_decision(request: Request, application_id: str, _user: R
     terms = _terms_of(request, application_id, posted)
     if terms:
         body["approved_terms"] = terms
+    if reliance := _dti_reliance(posted):
+        body["dti_reliance"] = reliance
     outcome = operate(request, "decisions.record", path={"application_id": application_id}, body=body)
     return _done(request, application_id, outcome, "The scored decision was recorded.", posted)
 

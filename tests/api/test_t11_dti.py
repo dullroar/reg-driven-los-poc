@@ -38,6 +38,8 @@ def test_dti_source_versions_become_stale(api, db_path):
     path = f"/credit-requests/{REQUEST}/dti"
     data = linked_evidence(api)
     first = api.post(path, {"evidence": data}, UW1).json()
+    set_fact(db_path, "credit_request", REQUEST, "respa_lender_basis", {"source": "Charter review"}, "document")
+    assert api.get(path, UW1).json()["status"] == "complete"
     set_fact(db_path, "credit_request", REQUEST, "requested_amount", "987654.00", "applicant_stated")
     current = api.get(path, UW1).json()
     assert current["calculation_id"] == first["calculation_id"]

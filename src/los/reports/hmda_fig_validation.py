@@ -46,6 +46,8 @@ _IMPLEMENTED = {
     "V676",
     "V677",
     "V678",
+    "V679",
+    "V680",
     "V695",
     "V710",
     "V711",
@@ -352,6 +354,27 @@ def validate_fig(
         if costs == "Exempt" or fees == "Exempt":
             check(costs == fees == "Exempt", "V712", line, [73, 74], "The cost exemption must cover both fields.")
         _cost_field_edits(v, check, line, guide.year)
+        dti_na = v(80) in {"NA", "Exempt"}
+        dti_number = bool(re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", v(80)))
+        required_na = v(11) in {"4", "5", "6"} or bool(re.fullmatch(r"[0-9]+", v(92)))
+        check(
+            dti_na or (dti_number and not required_na),
+            "V679",
+            line,
+            [11, 80, 92],
+            "The ratio must be a number when applicable and otherwise use an applicable exemption or NA.",
+        )
+        non_natural = (v(19), v(33), v(51)) == ("4", "7", "4") and (v(25), v(41), v(52)) in {
+            ("5", "8", "5"),
+            ("4", "7", "4"),
+        }
+        check(
+            not non_natural or dti_na,
+            "V680",
+            line,
+            [19, 25, 33, 41, 51, 52, 80],
+            "The ratio is not applicable when all applicants are non-natural persons.",
+        )
         nmls = v(95)
         valid_nmls = nmls in {"NA", "Exempt"} or (bool(re.fullmatch(r"[0-9]{4,7}", nmls)) and 0 < int(nmls) <= 3000000)
         if guide.year == 2027 and nmls not in {"NA", "Exempt"}:

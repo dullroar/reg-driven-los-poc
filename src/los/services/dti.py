@@ -7,6 +7,33 @@ from los.runtime import Runtime
 from los.workflow.events import events_of
 
 ATTRIBUTE = "dti_evidence"
+_REQUEST_TERMS = (
+    "product_id",
+    "credit_form",
+    "reverse_mortgage",
+    "requested_amount",
+    "approved_amount",
+    "commitment_amount",
+    "note_amount",
+    "term_months",
+    "amortization_months",
+    "first_payment_date",
+    "maturity_date",
+    "payment_frequency",
+)
+_PRICING_TERMS = (
+    "note_rate",
+    "rate_type",
+    "index_name",
+    "margin",
+    "floor",
+    "periodic_cap",
+    "lifetime_cap",
+    "adjust_frequency",
+    "accrual_basis",
+    "calculation_evidence",
+    "apr_schedule",
+)
 
 
 def _scope(rt, application_id, credit_request_id):
@@ -16,12 +43,15 @@ def _scope(rt, application_id, credit_request_id):
 
 
 def _versions(rt, request_id):
+    request_terms = ", ".join("?" for _ in _REQUEST_TERMS)
+    pricing_terms = ", ".join("?" for _ in _PRICING_TERMS)
     rows = rt.conn.execute(
         "SELECT fact_id, entity, entity_id, attribute FROM fact WHERE superseded_at IS NULL AND "
-        "((entity = 'credit_request' AND entity_id = ? AND attribute != ?) OR "
-        "(entity = 'pricing_terms' AND entity_id IN (SELECT id FROM pricing_terms WHERE credit_request_id = ?))) "
+        f"((entity = 'credit_request' AND entity_id = ? AND attribute IN ({request_terms})) OR "
+        f"(entity = 'pricing_terms' AND attribute IN ({pricing_terms}) "
+        "AND entity_id IN (SELECT id FROM pricing_terms WHERE credit_request_id = ?))) "
         "ORDER BY entity, entity_id, attribute",
-        (request_id, ATTRIBUTE, request_id),
+        (request_id, *_REQUEST_TERMS, *_PRICING_TERMS, request_id),
     )
     return [dict(row) for row in rows]
 

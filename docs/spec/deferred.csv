@@ -1,5 +1,4 @@
 id,reason
-038,"The proof of concept does not compute a debt-to-income ratio; a real system needs a standard for monthly debt and income."
 106,"The HMDA preapproval indicator is not built; a real system needs the field on the application and the HMDA edit."
 107,"The HMDA loan type (conventional, FHA, VA) is not built; a real system needs the field and its edit."
 110,"HOEPA status is not determined; a real system needs the HOEPA coverage test and its reporting field."

@@ -314,6 +314,7 @@ One request for a credit facility inside an application.
 | `contribution_before_first_advance` | Capital contributed before the first advance | Tri | - | Legal requirement | 145 | The contribution was made before any advance that is not nominal. |
 | `credit_form` | Credit form | Code | `credit_request.credit_form` | Legal requirement | 031 | Closed-end or open-end credit. |
 | `credit_request_id` | Credit request ID | Id | - | Election | 002 | The ID of the credit request. |
+| `dti_evidence` | Debt to income evidence | Record | - | Legal requirement | 038 | The versioned input evidence and source versions for the ATR calculation. |
 | `dwelling_share_of_collateral_value` | Dwelling share of collateral value | Ratio | - | Legal requirement | 141 | For 1-4 family residential property: the dwelling as a share of the appraised collateral value. |
 | `existing_borrower_new_note` | Existing borrower new note | Bool | - | Legal requirement | 071 | A new note of an existing borrower triggers a new effective interest rate disclosure. |
 | `expected_closing_date` | Expected closing date | Date | - | Election | - | The planned loan transaction date. Rules that test a date use it; without it they use the evaluation date. |

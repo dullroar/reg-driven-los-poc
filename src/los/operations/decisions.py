@@ -67,6 +67,7 @@ def _decision_row(call: Call, decision_id: str) -> Any:
         "credit_score_ids_by_report": "Object?",
         "decision_basis": "Text?",
         "credit_narrative": "Text?",
+        "dti_reliance": "Object?",
     },
 )
 def record_decision(call: Call) -> dict:
@@ -80,6 +81,8 @@ def record_decision(call: Call) -> dict:
     `underwriting.scorecard`. It uses the reports of the scorecard, and a scored denial with no `reasons` takes
     the reasons of the score. `credit_narrative` replaces the draft for this decision and records the decider as
     its author. If the decision inherits the draft, it keeps the draft author's identity.
+    `dti_reliance` maps each credit request to its current calculation ID when the decision used the ratio.
+    An explicit null records that the decision did not use a ratio for that request.
     404 for an unknown application.
     403 `control` when the user has no authority for the amount (IC-1), a standard has no exception (CD-1) or a
     duty pair is broken (IC-2); nothing is recorded. 409 `gate_blocked` with the blockers of G-03. 409 `workflow`
@@ -90,7 +93,14 @@ def record_decision(call: Call) -> dict:
     body = call.body
     details: dict[str, Any] = {"risk_rating": body["risk_rating"], "adverse_reasons": body.get("reasons") or ()}
     optional = ("counteroffer_terms", "counteroffer_expires_at", "applicant_requested_lower_amount", "approved_terms")
-    for key in (*optional, "credit_report_ids", "credit_score_ids_by_report", "decision_basis", "credit_narrative"):
+    for key in (
+        *optional,
+        "credit_report_ids",
+        "credit_score_ids_by_report",
+        "decision_basis",
+        "credit_narrative",
+        "dti_reliance",
+    ):
         if key in body:
             details[key] = body[key]
     try:
@@ -129,7 +139,7 @@ def get_decision(call: Call) -> dict:
     "authority_basis", "risk_rating", "standards", "exceptions", "reasons" (a ranked list of `{"rank", "code"}`),
     "counteroffer_terms", "counteroffer_expires_at", "reasons_reviewed_by" (a list), "credit_reports_used" (a list
     of `{"credit_report_id", "credit_score_ids"}`), "decision_basis", "credit_narrative", "notice",
-    "monitoring_information"}`. A value that is not on
+    "dti_reliance", "monitoring_information"}`. A value that is not on
     file is null. `notice` is `{"sent", "communication_ids", "sent_at", "received_at", "receipt_basis"}` for the
     original of N-01. `monitoring_information` is the one line `held apart from the credit file`. 404 for an
     unknown application or an application with no decision."""
@@ -143,6 +153,8 @@ def get_decision(call: Call) -> dict:
     if row is None:
         raise NotFound(f"the application {application_id} has no credit decision")
     decision_id = row["id"]
+    from los.workflow.decision import decision_dti_reliance
+
     facts = rt.store.current("credit_decision", decision_id)
     value = {name: (facts[name].value if name in facts else None) for name in ATTRIBUTES}
     sent = rt.conn.execute(  # read model
@@ -174,6 +186,7 @@ def get_decision(call: Call) -> dict:
         "credit_reports_used": value["credit_reports_used"] or [],
         "decision_basis": value["decision_basis"],
         "credit_narrative": value["credit_narrative"],
+        "dti_reliance": decision_dti_reliance(rt, application_id, decision_id),
         "notice": notice,
         "monitoring_information": MONITORING_LINE,
     }
