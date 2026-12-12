@@ -57,3 +57,10 @@ def test_closing_disclosure_baseline_rejects_unscoped_or_unverified_history():
     a = disclosure("a", "one", "100.49")
     with pytest.raises(FactError, match="evidence"):
         select_closing_disclosure_baseline([a], [], "one", NOW)
+
+
+def test_closing_disclosure_baseline_refuses_ambiguous_same_time_deliveries():
+    first = disclosure("a", "one", "100")
+    second = disclosure("b", "one", "200")
+    with pytest.raises(FactError, match="order"):
+        select_closing_disclosure_baseline([first, second], [event(first), event(second)], "one", NOW)

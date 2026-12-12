@@ -43,5 +43,8 @@ def select_closing_disclosure_baseline(rows, events, request_id, as_of):
             raise FactError("Loan Estimate delivery evidence needs review before the Closing Disclosure.") from exc
     if not candidates:
         raise FactError("A delivered Loan Estimate for this credit request is required.")
-    _, _, row, snapshot = max(candidates, key=lambda item: (item[0], item[1]))
+    latest = max(item[0] for item in candidates)
+    if sum(item[0] == latest for item in candidates) != 1:
+        raise FactError("The order of delivered Loan Estimates needs review.")
+    _, _, row, snapshot = next(item for item in candidates if item[0] == latest)
     return row, snapshot
