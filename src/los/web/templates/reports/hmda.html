@@ -5,6 +5,7 @@
 <h1>HMDA register {{ quarter }}</h1>
 <p><a href="/reports/hmda">Choose another quarter, or download the register data file</a>{% if readable %} · Status: <strong>{{ "Locked" if locked else "Open" }}</strong>{% endif %}</p>
 {% if readable %}
+<p><a href="/reports/hmda/exclusions">Documented exclusions</a></p>
 <h2>Rows</h2>
 <div class="table-wrap">
 <table class="register">
@@ -26,6 +27,15 @@
   {% for p in problems %}<li>{{ p.name }}: {{ p.problems | join(" ") }}</li>{% else %}<li>No problem.</li>{% endfor %}
 </ul>
 {% endif %}
+{% if readable and can("hmda.record_row_evidence") and choices %}
+<h2>Record evidence of a stored row</h2>
+<p>Store the row first. This records evidence for its final action.</p>
+<form method="post" action="/reports/hmda/{{ quarter }}/recorded-rows" class="stack">
+  <label for="recorded_credit_request">Credit request</label>
+  <select id="recorded_credit_request" name="credit_request_id" required>{% for id, name in choices %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select>
+  <button type="submit">Record stored row evidence</button>
+</form>
+{% endif %}
 {% if readable and locked %}
 <p>The quarter is locked. No change is possible.</p>
 {% elif readable and not can("hmda.lock") %}
@@ -41,12 +51,13 @@
   </select>
   <label for="reason">Reason</label>
   <textarea id="reason" name="reason" rows="3"></textarea>
+  <label><input type="checkbox" required> Confirm the exclusion</label>
   <button type="submit">Document the exclusion</button>
 </form>
 {% else %}
 <p>The quarter has no credit request to exclude.</p>
 {% endif %}
 <h2>Lock the register</h2>
-<form method="post" action="/reports/hmda/{{ quarter }}/lock"><button type="submit">Lock the register</button></form>
+<form method="post" action="/reports/hmda/{{ quarter }}/lock"><label><input type="checkbox" required> Confirm the lock</label> <button type="submit">Lock the register</button></form>
 {% endif %}
 {% endblock %}

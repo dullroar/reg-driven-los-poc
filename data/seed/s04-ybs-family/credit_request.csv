@@ -1,2 +1,2 @@
-id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,expected_closing_date
-s04-cr-equipment,s04-app,120000.00,closed_end,equipment_term,60,annual,2027-06-14
+id,application_id,requested_amount,credit_form,product_id,term_months,payment_frequency,expected_closing_date,fca_lending_authority,ybs_reporting_basis,business_activity_class,classification_basis
+s04-cr-equipment,s04-app,120000.00,closed_end,equipment_term,60,annual,2027-06-14,producer,"{""filing_year"":2027,""lending_title"":""title_i"",""loan_type"":""production_intermediate_term"",""record_type"":""loan"",""filing_treatment"":""included"",""supporting_document"":""s04-ybs-family documented lending scope""}",farm_operation,"{""business_activity_class"":{""code"":""farm_operation"",""source"":""s04-ybs-family fictional documented farm operation"",""effective_date"":""2027-02-22""}}"

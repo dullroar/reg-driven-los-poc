@@ -1,7 +1,7 @@
 regime_id,label,short_label,regulator,citation,rules,deadlines,sort_order
-reg_z_trid,Truth in Lending and TRID (Regulation Z),Reg Z,to verify,"12 CFR 1026.3; 12 CFR 1026.19",AR-03 AR-04,DL-01 DL-02 DL-03 DL-04 DL-05 DL-06 DL-07a DL-07b,1
+reg_z_trid,Truth in Lending and TRID (Regulation Z),Reg Z,to verify,"12 CFR 1026.3; 12 CFR 1026.19; 12 CFR 1026.43",AR-03 AR-04 AR-22,DL-01 DL-02 DL-03 DL-04 DL-05 DL-06 DL-07a DL-07b,1
 hpml,Higher-priced mortgage loan,HPML,to verify,12 CFR 1026.35,AR-05,DL-15 DL-16 DL-17,2
-ecoa,Equal credit opportunity (Regulation B),Reg B,Farm Credit Administration,"12 CFR 1002.9; 12 CFR 1002.13; 12 CFR 1002.14",AR-06 AR-07,DL-08 DL-09 DL-09a DL-10 DL-11 DL-12 DL-13 DL-14 DL-14a DL-14b,3
+ecoa,Equal credit opportunity (Regulation B),Reg B,Farm Credit Administration,"12 CFR 1002.7; 12 CFR 1002.9; 12 CFR 1002.13; 12 CFR 1002.14",AR-06 AR-07 G-03,DL-08 DL-09 DL-09a DL-10 DL-11 DL-12 DL-13 DL-14 DL-14a DL-14b,3
 hmda,Home mortgage disclosure (Regulation C),HMDA,to verify,"12 CFR 1003.3; 12 CFR 1003.4; 12 CFR 1003.5",AR-08,DL-31 DL-32,4
 fcra,Fair credit reporting,FCRA,to verify,"15 U.S.C. 1681m; 12 CFR 1022.72 to 1022.74",AR-17 AR-18,DL-30,5
 flood,Flood insurance,Flood,Farm Credit Administration,12 CFR 614.4925 to 614.4955,AR-16,DL-26 DL-27 DL-28 DL-29,6
@@ -12,3 +12,5 @@ collateral_evaluation,Collateral evaluation,Collateral,Farm Credit Administratio
 lending_limit,Lending limit,Limit,Farm Credit Administration,12 CFR 614.4350 to 614.4359,AR-15,DL-34,11
 ybs,"Young, beginning and small farmers",YBS,Farm Credit Administration,12 CFR 614.4165,AR-14,,12
 hvcre,High volatility commercial real estate,HVCRE,Farm Credit Administration,12 CFR part 628,AR-19,,13
+respa,Real Estate Settlement Procedures Act,RESPA,to verify,12 CFR 1024.2; 12 CFR 1024.5,AR-20,DL-35 DL-36 DL-37 DL-38 DL-39,14
+mla,Military Lending Act,MLA,to verify,32 CFR 232.3; 32 CFR 232.6; 32 CFR 232.8,AR-21,DL-41,15

@@ -10,7 +10,9 @@ from typing import Any
 from los.db.connection import transaction
 from los.operations.registry import Call, NotFound, operation
 from los.rules import RULES, determinations
-from los.rules.engine import run_rules, subjects
+from los.rules.engine import refresh_flood_escrow, run_rules, subjects
+from los.rules.flood_escrow_projection import link_escrow
+from los.types import UNKNOWN
 from los.workflow.tasks import close_resolve_tasks
 
 
@@ -31,9 +33,24 @@ def _determination(call: Call) -> determinations.Determination:
     return determinations._from_row(row)
 
 
+def _override_id(raw: str) -> int:
+    digits = raw.lstrip("0") or "0"
+    if (
+        not raw.isascii()
+        or not raw.isdigit()
+        or len(digits) > 19
+        or (len(digits) == 19 and digits > "9223372036854775807")
+    ):
+        return -1
+    return int(digits)
+
+
 def _overrides(call: Call, determination_id: int) -> list[dict[str, Any]]:
     rows = call.rt.conn.execute(  # read model
-        "SELECT * FROM determination_override WHERE determination_id = ? ORDER BY override_id", (determination_id,)
+        "SELECT o.*, r.refused_by, r.refused_at, r.reason AS refusal_reason FROM determination_override o "
+        "LEFT JOIN determination_override_refusal r ON r.override_id = o.override_id "
+        "WHERE o.determination_id = ? ORDER BY o.override_id",
+        (determination_id,),
     ).fetchall()
     return [
         {
@@ -41,10 +58,15 @@ def _overrides(call: Call, determination_id: int) -> list[dict[str, Any]]:
             "outcome": row["outcome"],
             "reason": row["reason"],
             "requested_by": row["requested_by"],
+            "requested_at": row["requested_at"],
             "approved_by": row["approved_by"],
             "authority": row["authority"],
             "approved_at": row["approved_at"],
             "approved": row["approved_by"] is not None,
+            "status": "approved" if row["approved_by"] is not None else "refused" if row["refused_by"] else "pending",
+            "refused_by": row["refused_by"],
+            "refused_at": row["refused_at"],
+            "refusal_reason": row["refusal_reason"],
         }
         for row in rows
     ]
@@ -79,7 +101,8 @@ def list_determinations(call: Call) -> dict:
     """Result: `{"items": [{"determination_id", "rule_id", "rule_version", "subject_entity", "subject_id",
     "outcome", "effective_outcome", "rationale", "cites", "missing_facts", "evaluated_at", "override"}]}`.
     `override` is the newest override record (`override_id`, `outcome`, `reason`, `requested_by`, `approved_by`,
-    `authority`, `approved_at`, `approved`) or null. `effective_outcome` is the approved override, else the
+    `authority`, `approved_at`, `approved`, `status`, `requested_at`, `refused_by`, `refused_at`, `refusal_reason`)
+    or null. `effective_outcome` is the approved override, else the
     outcome. Sorted by rule and subject. 404 for an unknown application."""
     application_id = _application(call)
     items = []
@@ -199,19 +222,53 @@ def approve_override(call: Call) -> dict:
     """Result: `{"ok": true, "override_id", "determination_id", "approved": true}`. `authority` names the basis
     of the approval; the default is the roles of the approver. 403 `control` when the approver is the requester
     or the override is approved already. 404 for an unknown override. The approval closes the open task that asks
-    to resolve the rule for the subject, unless the effective outcome stays `indeterminate`."""
+    to resolve the rule for the subject, unless the effective outcome stays `indeterminate` or the actual
+    flood escrow assessment is still unknown."""
     raw = call.path["override_id"]
-    row = call.rt.conn.execute(  # read model
-        "SELECT determination_id FROM determination_override WHERE override_id = ?",
-        (int(raw) if raw.isdigit() else -1,),
-    ).fetchone()
-    if row is None:
-        raise NotFound(f"there is no override {raw}")
     authority = call.body.get("authority") or ", ".join(call.user["roles"])
-    with transaction(call.rt.conn):
-        determinations.approve_override(call.rt.conn, int(raw), call.user["user_id"], authority, call.rt.clock)
-        _close_task(call, row["determination_id"])
-    return {"ok": True, "override_id": int(raw), "determination_id": row["determination_id"], "approved": True}
+    override_id = _override_id(raw)
+    try:
+        with transaction(call.rt.conn):
+            determination_id = determinations.approve_override(
+                call.rt.conn, override_id, call.user["user_id"], authority, call.rt.clock
+            )
+            _close_task(call, determination_id)
+    except determinations.UnknownOverride as error:
+        raise NotFound(f"there is no override {raw}") from error
+    return {"ok": True, "override_id": override_id, "determination_id": determination_id, "approved": True}
+
+
+@operation(
+    "determinations.refuse_override",
+    "POST",
+    "/overrides/{override_id}/refuse",
+    summary="Refuse an override as a second user",
+    roles=("approver", "compliance"),
+    body={"reason": "Text"},
+)
+def refuse_override(call: Call) -> dict:
+    """Refuse a pending request with a nonempty `reason` in the body.
+
+    Result: `{"ok": true, "override_id", "determination_id", "approved": false, "status": "refused"}`.
+    The rule outcome stays unchanged. 400 for an invalid body, 403 when the role, requester separation,
+    reason or request state is invalid, and 404 when the override does not exist.
+    """
+    raw = call.path["override_id"]
+    override_id = _override_id(raw)
+    try:
+        with transaction(call.rt.conn):
+            determination_id = determinations.refuse_override(
+                call.rt.conn, override_id, call.user["user_id"], call.body["reason"], call.rt.clock
+            )
+    except determinations.UnknownOverride as error:
+        raise NotFound(f"there is no override {raw}") from error
+    return {
+        "ok": True,
+        "override_id": override_id,
+        "determination_id": determination_id,
+        "approved": False,
+        "status": "refused",
+    }
 
 
 def _close_task(call: Call, determination_id: int) -> None:
@@ -222,6 +279,16 @@ def _close_task(call: Call, determination_id: int) -> None:
     ).fetchone()
     if found is None:
         return
+    if found["rule_id"] == "AR-16":
+        scope = call.rt.conn.execute(
+            "SELECT credit_request_id, collateral_id FROM collateral_link WHERE id = ?", (found["subject_id"],)
+        ).fetchone()
+        if scope is not None:
+            refresh_flood_escrow(call.rt, found["subject_id"], call.user["user_id"])
+            item = determinations.current(call.rt.conn, "AR-16", found["subject_id"])
+            actual = link_escrow(item, scope["credit_request_id"], scope["collateral_id"])
+            if actual.required == UNKNOWN or actual.unknown_notice:
+                return  # Approved credit control is not evidence that a statutory duty has been decided.
     outcome = determinations.effective_outcome(call.rt.conn, found["rule_id"], found["subject_id"])
     if determinations.is_blocking(outcome):
         return

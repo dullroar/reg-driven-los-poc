@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Documented exclusions{% endblock %}
+{% block content %}
+<h1>Documented exclusions</h1>
+<p>These records do not identify a quarter or a locked snapshot.</p>
+<p><a href="/reports/hmda">Back to the HMDA register</a></p>
+<table><thead><tr><th>Credit request</th><th>Application</th><th>Reason</th><th>Documented by</th></tr></thead>
+<tbody>{% for item in items %}<tr><td>{{ item.name }}</td><td>{% for id, name in item.applications %}<a href="/applications/{{ id }}">{{ name }}</a>{% else %}Not recorded{% endfor %}</td><td>{{ item.reason }}</td><td>{{ item.documented_by | user_name }}</td></tr>
+{% else %}<tr><td colspan="4">No documented exclusion.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

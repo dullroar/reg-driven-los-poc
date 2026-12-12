@@ -2,7 +2,7 @@
 id: systest-o2-joint-intent-timing
 spec_ids: [G-03, G-05, "055"]
 kind: gap
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,4 +22,8 @@ Add the evidence of joint intent to the conditions of G-03 that apply to a decis
 
 ## Resolution
 
-Deferred. The owner must decide. System test case HP-01 shows the question.
+Applied in revision 4 under owner decision D-3 and implemented in `a08-joint-intent`. G-03 requires joint intent before an offer if two or more distinct applicants are on file. It does not hold a denial or its notice. G-05 makes its own check.
+
+The modeled record identifies the applicants who affirmed joint intent, the method, the original evidence date and the document or record reference. The product compares the evidence date to the institution's local application date. Staff can record genuine application-day evidence later. A signature on a note or a joint financial statement does not show joint intent. See [official comment 7(d)(1)-3](https://www.consumerfinance.gov/rules-policy/regulations/1002/7/#7-d-1-Interp-3).
+
+Only an approved two-person override of a current finding of later intent can clear the demo offer condition. It does not verify the legal fact, give a green Reg B mark, or clear closing. A change in the evidence, applicant roster or application date cannot inherit an earlier approval. An offer that relies on the exception records the exact override ID in EV-10.

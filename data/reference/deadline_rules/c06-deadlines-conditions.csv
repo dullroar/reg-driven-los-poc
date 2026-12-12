@@ -7,7 +7,7 @@ DL-26,Flood hazard determination before making increasing extending or renewing,
 DL-27,Notice of special flood hazards to borrower a reasonable time before completion,determinations_changed,notice_received:N-06,,function,,,M,§ 614.4955(c),073
 DL-28,Flood insurance in force before the loan is made,determinations_changed,flood_insurance_in_force,,function,,,M,§ 614.4930(a),074
 DL-29,Flood escrow notice with the DL-27 notice,determinations_changed,notice_sent:N-07,,function,,,M,§ 614.4935(b),164
-DL-30,Risk-based pricing notice before consummation,determinations_changed,risk_based_pricing_notice_sent,AR-18=notice_required,condition,,,M,§ 1022.73(c)(1),076
-DL-30 score,Credit score disclosure before consummation,determinations_changed,risk_based_pricing_notice_sent,AR-18=score_disclosure_exception,condition,,,M,§ 1022.73(c)(1),076
+DL-30,Risk-based pricing notice before consummation,score_duty_opened,risk_based_pricing_notice_sent,AR-18=notice_required,condition,,,M,§ 1022.73(c)(1),076
+DL-30 score,Credit score disclosure before consummation,score_duty_opened,risk_based_pricing_notice_sent,AR-18=score_disclosure_exception,condition,,,M,§ 1022.73(c)(1),076
 DL-33,Territory notice or concurrence before the extension of credit,determinations_changed,territory_requirement_met,,function,,,M,§ 614.4070,090
 DL-34,Lending limit check before commitment,EV-01,lending_limit_checked,,condition,,,M,§ 614.4353,045

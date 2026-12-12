@@ -12,7 +12,7 @@
   <tr><td><a href="/admin/parameters/{{ p.parameter }}">{{ p.label }}</a></td><td>{{ p.shown }}</td><td>{{ p.unit_words }}</td>
     <td>{{ p.mark_words }}</td><td>{{ p.source_words }}</td>
     <td>{% if p.decision %}<a href="/decisions#{{ p.decision }}">{{ p.decision }}</a>{% else %}No decision{% endif %}</td>
-    <td>{{ p.effective_from | date }}</td><td>{{ p.pending | length }}</td></tr>
+    <td>{{ p.effective_from | date_cell }}</td><td>{{ p.pending | length }}</td></tr>
   {% else %}<tr><td colspan="8">No parameter.</td></tr>{% endfor %}
   </tbody>
 </table>

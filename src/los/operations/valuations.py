@@ -9,6 +9,7 @@ from los.errors import ControlError
 from los.operations.applications import current_values, decode_values
 from los.operations.registry import Call, NotFound, operation
 from los.reports.worklists import _address_text as address_text
+from los.services import disclosures
 from los.services import valuation as valuation_service
 from los.spec import implements
 
@@ -190,3 +191,56 @@ def desk_item(call: Call) -> dict:
     found["collateral_facts"] = {key: collateral[key] for key in DESK_COLLATERAL if collateral.get(key) is not None}
     found["result"] = {key: valuation[key] for key in DESK_RESULT if key in valuation} if found["complete"] else {}
     return found
+
+
+@operation(
+    "valuations.record_waiver",
+    "POST",
+    "/applications/{application_id}/valuation-waivers",
+    summary="Record an applicant appraisal copy timing waiver",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={
+        "applicant_party_id": "Id",
+        "waived_at": "Timestamp",
+        "form": "Code",
+        "evidence": "Text",
+        "affirmative": "Bool",
+        "version_event_id": "Int?",
+    },
+)
+def record_waiver(call: Call) -> dict:
+    """Record an affirmative oral or written applicant waiver and its evidence. This does not decide validity."""
+    event = disclosures.record_appraisal_waiver(
+        call.rt, call.path["application_id"], by=call.user["user_id"], **call.body
+    )
+    return {"ok": True, "event_id": event.event_id}
+
+
+@operation(
+    "valuations.record_copy",
+    "POST",
+    "/applications/{application_id}/valuation-copies",
+    summary="Record delivery evidence for a valuation version",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={
+        "valuation_id": "Id",
+        "version_event_id": "Int",
+        "recipient_party_id": "Id",
+        "method": "Code",
+        "delivered_at": "Timestamp",
+        "received_at": "Timestamp?",
+        "receipt_evidence": "Text?",
+        "prior_version_event_id": "Int?",
+        "revision_description": "Text?",
+        "no_value_calculation_method_impact": "Bool?",
+    },
+)
+def record_copy(call: Call) -> dict:
+    """Record delivery of the completed EV-08 version. Receipt needs separate evidence. A revision may name its
+    prior EV-08 version, describe the changes and state whether value, calculation and method are unaffected.
+    For mail, `delivered_at` is the dispatch time, not proof of receipt.
+    This act does not decide whether a waiver or delivery is timely."""
+    event = disclosures.record_valuation_copy(
+        call.rt, call.path["application_id"], by=call.user["user_id"], **call.body
+    )
+    return {"ok": True, "event_id": event.event_id}

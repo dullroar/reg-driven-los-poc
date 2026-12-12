@@ -25,12 +25,14 @@ from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
 from los.types import money, new_id
-from los.workflow.events import record_event
+from los.workflow.events import record_event, register_event_type
 from los.workflow.gates import GateResult, check
 from los.workflow.gates.g05_g07 import fact_value, links_of, loan_request, request_ids  # registers G-05 to G-07
 from los.workflow.states import status_of, transition
 from los.workflow.terms import STAGES, current_terms, record_terms
 
+TOLERANCE_OCCURRENCE = "tolerance_cure_occurrence"
+register_event_type(TOLERANCE_OCCURRENCE, "Request-scoped tolerance cure occurrence at consummation")
 CONSUMMATION_EVENT = "EV-16"
 DISBURSEMENT_EVENT = "EV-17"
 BOOKING_EVENT = "EV-18"
@@ -93,19 +95,57 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
         )
     if consummation_date > rt.clock.today():
         raise WorkflowError("Consummation cannot be recorded for a future date.")
-    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date))
     when = _at(rt, consummation_date)
+    from los.services.atr import act_evidence
+    from los.services.tolerance import preview as tolerance_preview
+
     loan_ids: list[str] = []
     with transaction(rt.conn):
-        record_event(
+        _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
+        requests = request_ids(rt, application_id)
+        atr_evidence = act_evidence(rt, requests, at=when)
+        tolerance_results = {}
+        for request in requests:
+            result = tolerance_preview(rt, application_id, request, at=when, require_final=True)
+            tolerance_results[request] = (
+                {
+                    "zero_excess": str(result.zero_excess),
+                    "group_excess": str(result.group_excess),
+                    "credit_excess": str(result.credit_excess),
+                    "refund": str(result.refund),
+                    "zero_charge_excesses": {key: str(value) for key, value in result.zero_charge_excesses.items()},
+                }
+                if result is not None
+                else None
+            )
+        close = record_event(
             rt,
             application_id,
             CONSUMMATION_EVENT,
             by=by,
             occurred_at=when,
-            payload={"consummation_date": consummation_date.isoformat()},
+            payload={
+                "consummation_date": consummation_date.isoformat(),
+                "tolerance_results": tolerance_results,
+                **({"atr_evidence": atr_evidence} if atr_evidence else {}),
+            },
         )
-        for credit_request_id in request_ids(rt, application_id):
+        for request, result in tolerance_results.items():
+            if result is not None and Decimal(result["refund"]) > 0:
+                record_event(
+                    rt,
+                    application_id,
+                    TOLERANCE_OCCURRENCE,
+                    by=by,
+                    occurred_at=when,
+                    payload={
+                        "credit_request_id": request,
+                        "subject_id": request,
+                        "consummation_event_id": close.event_id,
+                        "refund": result["refund"],
+                    },
+                )
+        for credit_request_id in requests:
             loan_id = new_id()
             rt.conn.execute(
                 "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES (?, ?, ?, ?)",
@@ -245,13 +285,16 @@ def _set_classification(rt: Runtime, loan_id: str, credit_request_id: str, class
         weight = None if found is None else found[0]
     if weight not in (None, ""):
         put("risk_weight", Decimal(str(weight)))
-    # AR-14: the YBS flags come from the current determination, never from the caller. A loan with the effective
-    # outcome `not_applicable` gets no flags.
-    outcome = determinations.effective_outcome(rt.conn, "AR-14", credit_request_id)
+    # Copy only fully supported boolean flags from the actual current classification.
     current = determinations.current(rt.conn, "AR-14", credit_request_id)
-    if current is not None and outcome in ("ybs", "not_ybs"):
+    if (
+        current is not None
+        and current.outcome in ("ybs", "not_ybs")
+        and current.details.get("scope_status") == "included"
+        and all(type(current.details.get(flag)) is bool for flag in ("young", "beginning", "small"))
+    ):
         for flag in ("young", "beginning", "small"):
-            put(f"ybs_{flag}", current.details.get(flag) in (True, "true", "True"))
+            put(f"ybs_{flag}", current.details[flag])
 
 
 def _snapshot_determinations(rt: Runtime, subjects: list[str]) -> list[dict[str, Any]]:
@@ -326,13 +369,28 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
         for pricing in rt.conn.execute(
             "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY id", (request_id,)
         ).fetchall():
-            content["pricing"].append(
-                {
-                    "id": pricing["id"],
-                    "credit_request_id": request_id,
-                    "facts": snapshot_facts("pricing_terms", pricing["id"]),
-                }
-            )
+            from los.services.pricing import assess_current_eir
+
+            assessment = assess_current_eir(rt, request_id)
+            facts = snapshot_facts("pricing_terms", pricing["id"])
+            item = {"id": pricing["id"], "credit_request_id": request_id, "facts": facts}
+            if assessment.group.status != "not_grouped":
+                selected = pricing["id"] == assessment.terms_id
+                facts["eir"] = assessment.eir if selected else None
+                item["eir_status"] = assessment.status if selected else "not_available"
+                item["eir_fingerprint"] = assessment.fingerprint if selected else None
+                item["eir_group_id"] = assessment.group.group_id
+                item["eir_shared_costs"] = [
+                    {
+                        "cost_id": share.cost_id,
+                        "kind": share.kind,
+                        "amount": share.amount,
+                        "policy_version_id": share.policy_version_id,
+                        "source_reference": share.source_reference,
+                    }
+                    for share in (*assessment.shared_stock, *assessment.shared_origination)
+                ]
+            content["pricing"].append(item)
         content["terms"][request_id] = {stage: current_terms(rt, request_id, stage) for stage in STAGES}
         for link in links_of(rt, request_id):
             subjects.extend([link["id"], link["collateral_id"]])

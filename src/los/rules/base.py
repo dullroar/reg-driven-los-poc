@@ -39,7 +39,7 @@ class Result:
     details: Mapping[str, Any] = field(default_factory=dict)  # derived values, for example {"rate_spread": "1.500"}
     rationale: str = ""  # one or two sentences, for the file and the screen
     cites: tuple[str, ...] = ()  # the governing paragraphs, for example ("12 CFR 1026.3(a)(1)",)
-    missing_facts: tuple[str, ...] = ()  # "entity:id:attribute", only when the outcome is indeterminate
+    missing_facts: tuple[str, ...] = ()  # "entity:id:attribute" needed to resolve the outcome or a pending detail
 
 
 class MissingFact(Exception):
@@ -113,6 +113,34 @@ class RuleContext:
         value, version = found
         self.params_read[name] = version
         return value
+
+    def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
+        """Find a verified HVCRE act, if supported by the source."""
+        lookup = getattr(self._source, "reclassification_event", None)
+        return lookup(request_id, record_id) if lookup else None
+
+    def mla_draft_events(self, app: str, request: str) -> list[dict]:
+        """Read explicitly simulated events where the source supports this draft."""
+        lookup = getattr(self._source, "mla_draft_events", None)
+        return lookup(app, request, self.as_of) if lookup else []
+
+    def respa_executed_amount(self, request_id: str) -> dict | None:
+        """Read the exact immutable executed amount where the source supports it."""
+        lookup = getattr(self._source, "respa_executed_amount", None)
+        return lookup(request_id, self.as_of) if lookup else None
+
+    def documented_request_fact(self, request_id: str, attribute: str, value: dict) -> bool:
+        """Check saved document, scope, date and actor against this exact fact version."""
+        version = self.facts_read.get(f"credit_request:{request_id}:{attribute}")
+        lookup = getattr(self._source, "documented_request_fact", None)
+        return bool(version is not None and lookup and lookup(request_id, attribute, version, value))
+
+    def raw_outcome(self, rule_id: str, subject_id: str) -> Result:
+        """Read the current factual rule outcome without an override."""
+        lookup = getattr(self._source, "raw_outcome", self._source.outcome)
+        found = lookup(rule_id, subject_id) or Result(INDETERMINATE)
+        self.outcomes_read[f"{rule_id}:{subject_id}"] = found.outcome
+        return found
 
     def outcome(self, rule_id: str, subject_id: str) -> Result:
         """Return the result of an earlier rule. An absent result counts as `indeterminate`."""

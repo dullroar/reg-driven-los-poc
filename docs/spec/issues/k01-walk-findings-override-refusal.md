@@ -23,3 +23,7 @@ Say whether a second user can refuse an override, and what the record of a refus
 ## Resolution
 
 Owner decision of 2026-12-08, applied to the specification (revision 3). It is marked **[P: owner decision 2026-12-08; counsel to confirm]** in the specification. Option (b) chosen: a second user can refuse an override request. The record keeps the user, the time and the reason, and the request stays in the history. A refused request has no effect. Applied in section 3.9 ("Refusal of an override") and section 7.4 (new row). Code follow-up: `s01-spec-revision-3-code-followups`, item 13.
+
+## Code follow-up
+
+Step `s13-override` adds refusal to the existing determination review page and to the shared operation. A second user with the Approver or Compliance Specialist role records a reason. An examiner can read the request and refusal, including who acted and when. The first completed approval or refusal ends review of that request. Refusal leaves the underlying determination and any unresolved rule task unchanged. It does not displace an earlier approved override.

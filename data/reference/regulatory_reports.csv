@@ -12,5 +12,7 @@ collateral_evaluation,No filed report. The examiner reads the loan files.,Farm C
 lending_limit,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR 614.4350 to 614.4359,yes,/compliance/dashboard?show=all&regime=lending_limit
 ybs,"Report on young, beginning and small farmers: counts and amounts of loans",to verify,"For each reporting period. The date is to verify.",12 CFR 614.4165,yes,/reports/ybs
 hvcre,No filed report. The examiner reads the loan files.,Farm Credit Administration,No report is due.,12 CFR part 628,yes,/compliance/dashboard?show=all&regime=hvcre
+respa,No filed report. The examiner reads the loan files.,to verify,No periodic filing is modeled for these origination duties.,12 CFR part 1024,in part,/compliance/dashboard?show=all&regime=respa
+mla,No filed report. The examiner reads the loan files.,to verify,No periodic filing is modeled for these origination duties.,32 CFR part 232,in part,/compliance/dashboard?show=all&regime=mla
 ,Report to the board: overrides and exceptions,The board of the institution,At the frequency that the policy of the institution sets.,12 CFR 614.4150(e),yes,/reports/board
 ,"Retention list: records that are past their disposal date",No receiver. The institution uses the list.,No report is due.,"12 CFR 1002.12(b); 12 CFR 1003.5(a)(1)(i); 12 CFR 1026.25",yes,/reports/retention

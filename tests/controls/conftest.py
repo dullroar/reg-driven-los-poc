@@ -18,6 +18,7 @@ from los.workflow.closing import authorize_disbursement, consummate, record_exec
 from los.workflow.decision import record_decision
 from los.workflow.events import record_event
 from los.workflow.gates import check
+from tests.organization_support import assign_office
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
 
@@ -72,6 +73,7 @@ def prepare_for_decision(rt, application_id: str) -> None:
         collected_by="u-uw1",
         change_reason="ready for the decision",
     )
+    assign_office(rt, application_id)
     result = check(rt, "G-03", application_id)
     assert result.passed, [blocker.code for blocker in result.blockers]
 
@@ -96,14 +98,6 @@ def meet_the_closing_conditions(rt, application_id: str, request_id: str) -> Non
         rt.store.set(
             "stock_purchase", row["id"], "at_risk_disclosure_id", "DISC-1", source="document", collected_by="u-closer"
         )
-    rt.store.set(
-        "application",
-        application_id,
-        "joint_intent_evidence",
-        "Signed statement of joint intent",
-        source="document",
-        collected_by="u-closer",
-    )
     for row in rt.conn.execute("SELECT id FROM collateral_link WHERE credit_request_id = ?", (request_id,)):
         rt.store.set(
             "collateral_link", row["id"], "lien_position_confirmed", True, source="document", collected_by="u-closer"
@@ -121,6 +115,12 @@ def meet_the_closing_conditions(rt, application_id: str, request_id: str) -> Non
 
 def fund_loan(rt, application_id: str, request_id: str, terms: dict) -> str:
     """Decide, execute, consummate and fund one application. Return the loan ID. The loan is not booked."""
+    if request_id == OPERATING_REQUEST:
+        # This funded variant documents the material owner's work on the farm. The seed alone does not.
+        rt.store.set(
+            "party", "s02-p-owner", "produces_agricultural_products", "Y", source="document", collected_by="u-officer"
+        )
+        run_rules(rt, application_id, by="u-officer")
     record_decision(rt, application_id, "approve", by="u-appr1", risk_rating=5, approved_terms={request_id: terms})
     record_executed_terms(rt, request_id, terms, by="u-closer")
     meet_the_closing_conditions(rt, application_id, request_id)

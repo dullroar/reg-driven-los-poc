@@ -3,6 +3,7 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/compliance.css">{% endblock %}
 {% block content %}
 {% from "compliance/_macros.html" import notice, requirement with context %}
+{% from "authority.html" import official_citation %}
 <h1>Notices of {{ ("application:" ~ application_id) | name }}</h1>
 <p><a href="/applications/{{ application_id }}">Back to the application</a></p>
 {% if not can("notices.send") %}<p>Your role cannot send a notice.</p>{% endif %}
@@ -12,19 +13,30 @@
   {% for n in items %}
   <tr>
     {# "and" between two sections: a reader and the text check then read the second number as a citation. #}
-    <td>{{ notice(n.notice_id, n.title) }}</td><td>{{ n.citation | or_not_recorded | replace(", 10", " and 10") }}</td>
+    <td>{{ notice(n.notice_id, n.title) }}{% if n.recipient_party_id is defined %}<br>For {{ n.recipient_name or "Party with no name" }}{% if n.notice_id == "N-04" %}, {{ ("credit_request:" ~ n.credit_request_id) | name }}{% endif %}{% endif %}</td><td>{{ official_citation(n.citation | or_not_recorded | replace(", 10", " and 10")) }}</td>
     <td>{{ requirement(n.deadline_rule_id.split(" ")[0]) }}</td>
-    <td>{{ n.due_at | date }}</td><td>{{ n.status | words }}</td><td>{{ n.sent_count }}</td>
+    <td>{{ n.due_at | date_cell }}</td><td>{{ n.status | words }}</td><td>{{ n.sent_count }}</td>
     <td>
-      <a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview">Preview</a>
-      {% if can("notices.send") %}
+      {% if n.notice_id == "N-08-LE" %}
+      <form method="get" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview" class="inline-form">
+        <label>Credit request <select name="credit_request_id" required>{% for cr in credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name }}</option>{% endfor %}</select></label>
+        <button type="submit">Preview</button>
+      </form>
+      {% else %}<a href="/applications/{{ application_id }}/notices/{{ n.notice_id }}/preview{% if n.recipient_party_id is defined %}?credit_request_id={{ n.credit_request_id | urlencode }}&amp;recipient_party_id={{ n.recipient_party_id | urlencode }}{% endif %}">Preview</a>{% endif %}
+      {% if n.documentary_only %}<p>This example cannot be sent. Record evidence of the actual provision separately.</p>
+      {% elif n.ready_to_send is defined and not n.ready_to_send %}<p>Review the information before sending.</p>{% endif %}
+      {% if can("notices.send") and (n.ready_to_send is not defined or n.ready_to_send) %}
       <form method="post" action="/applications/{{ application_id }}/notices/{{ n.notice_id }}/send" class="inline-form">
+        {% if n.notice_id == "N-08-LE" %}<label>Credit request <select name="credit_request_id" required>{% for cr in credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name }}</option>{% endfor %}</select></label><label>Reason for revision, if applicable <input name="revision_reason"></label>{% endif %}
         {% if n.notice_id == "N-11" %}<p>All identified territory institutions receive this notice.</p>{% endif %}
-        <select name="recipient_party_id" aria-label="Recipient">
+        {% if n.recipient_party_id is defined %}
+        <input type="hidden" name="credit_request_id" value="{{ n.credit_request_id }}">
+        <input type="hidden" name="recipient_party_id" value="{{ n.recipient_party_id }}">
+        {% else %}<select name="recipient_party_id" aria-label="Recipient">
           {% for p in parties if p.role != "evaluator" and (p.role == "territory_notice_institution") == (n.notice_id == "N-11") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}
-        </select>
+        </select>{% endif %}
         <select name="method" aria-label="Method">
-          {% for code, text in methods if code != "oral" or n.notice_id not in ("N-01", "N-09") %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
+          {% for code, text in methods if code != "oral" or n.notice_id not in ("N-01", "N-04", "N-06", "N-07", "N-09", "N-13") %}<option value="{{ code }}">{{ text }}</option>{% endfor %}
         </select>
         <button type="submit">Send</button>
       </form>
@@ -40,9 +52,42 @@
   <tbody>
   {% for s in sent %}
   <tr><td>{{ notice(s.notice_id, s.title) }}{% if s.is_copy %} (copy){% endif %}</td><td>{{ s.recipient_name | or_not_recorded }}</td>
-    <td>{{ method_names.get(s.method, "Not recorded") }}</td><td>{{ s.sent_at | datetime }}</td><td>{{ s.received_at | datetime }}</td>
+    <td>{{ method_names.get(s.method, "Not recorded") }}</td><td>{{ s.sent_at | datetime_cell }}</td><td>{{ s.received_at | datetime_cell }}</td>
     <td><a href="/communications/{{ s.communication_id }}">Open</a></td></tr>
   {% else %}<tr><td colspan="6">No notice is sent.</td></tr>{% endfor %}
   </tbody>
 </table>
+
+{% if can("trid.record_corrected_disclosure") %}
+<h2>Record a correction already delivered</h2>
+<p>Record the existing document and delivery; this does not send a notice.</p>
+<form method="post" action="/applications/{{ application_id }}/trid-record/corrected-disclosure" class="stack">
+  <label>Credit request <select name="credit_request_id" required>{% for cr in credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name }}</option>{% endfor %}</select></label>
+  <label>Recipient <select name="recipient_party_id">{% for p in parties if p.role in ("applicant", "co_applicant", "borrower", "co_borrower") %}<option value="{{ p.party_id }}">{{ p.legal_name or "Party with no name" }}</option>{% endfor %}</select></label>
+  <label>Delivery method <select name="method"><option value="in_person">In person</option><option value="us_mail">US mail</option><option value="courier">Courier</option></select></label>
+  <label>Delivery time with UTC offset <input name="delivered_at" placeholder="2027-05-19T10:00:00-05:00" required></label>
+  <label>Supporting document ID <input name="evidence_document_id" required></label>
+  <label>Disclosure version <input name="version_reference" required></label>
+  <label>Correction <select name="change_kind"><option value="refund_amount">Refund amount</option><option value="settlement_change">Settlement change</option></select></label>
+  <label>Amount or changed item <input name="change_value" required></label>
+  <label>Settlement information (for a settlement change) <select name="information_event_id"><option value="">Choose when applicable</option>{% for row in trid_info %}<option value="{{ row.trigger_event_id }}">Correction due {{ row.due_at | date }}</option>{% endfor %}</select></label><button>Record delivery</button>
+</form>
+<h2>Record completed correction</h2>
+{% for action, title, fields in [
+  ("tolerance-cure", "Refund and corrected disclosure", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("excess_evidence_document_id", "Excess charge supporting document ID"), ("refund_amount", "Refund amount"), ("refund_occurred_at", "Refund time with UTC offset"), ("refund_evidence_document_id", "Refund supporting document ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID")]),
+  ("post-consummation-info", "Settlement change information", [("credit_request_id", "Credit request ID"), ("consummation_event_id", "Consummation event ID"), ("settlement_event_on", "Settlement event date (YYYY-MM-DD)"), ("information_received_at", "Information receipt time with UTC offset"), ("amount_change_evidence_document_id", "Supporting document ID"), ("description", "Description"), ("amount_change", "Changed item")]),
+  ("post-consummation-correction", "Corrected disclosure after settlement", [("credit_request_id", "Credit request ID"), ("information_event_id", "Information event ID"), ("corrected_cd_communication_id", "Corrected disclosure communication ID"), ("correction_evidence_document_id", "Correction supporting document ID")])
+] %}
+<details><summary>{{ title }}</summary><form method="post" action="/applications/{{ application_id }}/trid-record/{{ action }}" class="stack">
+{% for key, label in fields %}
+<label>{% if key == "credit_request_id" %}Credit request <select name="{{ key }}" required>{% for cr in credit_requests %}<option value="{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name }}</option>{% endfor %}</select>
+{% elif key == "consummation_event_id" %}Closing <select name="{{ key }}" required>{% for row in trid_closings %}<option value="{{ row.trigger_event_id }}">Refund correction due {{ row.due_at | date }}</option>{% endfor %}</select>
+{% elif key == "information_event_id" %}Settlement information <select name="{{ key }}" required>{% for row in trid_info %}<option value="{{ row.trigger_event_id }}">Correction due {{ row.due_at | date }}</option>{% endfor %}</select>
+{% elif key == "corrected_cd_communication_id" %}Corrected Closing Disclosure <select name="{{ key }}" required>{% for item in sent if item.notice_id == "N-08-CD" %}<option value="{{ item.communication_id }}">{{ item.recipient_name | or_not_recorded }} — {{ item.sent_at | datetime }}</option>{% endfor %}</select>
+{% else %}{{ label }} <input name="{{ key }}" required>{% endif %}</label>
+{% endfor %}
+{% if action == "post-consummation-info" %}<label><input type="checkbox" name="consumer_amount_changed" value="yes" required> A consumer-paid amount changed</label><label><input type="checkbox" name="not_per_diem" value="yes" required> This change is more than per-diem interest</label>{% endif %}
+<button>Record evidence</button></form></details>
+{% endfor %}
+{% endif %}
 {% endblock %}

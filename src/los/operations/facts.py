@@ -13,7 +13,7 @@ from los.db.connection import transaction
 from los.errors import FactError
 from los.facts import Fact
 from los.operations.applications import decode_values
-from los.operations.registry import Call, NotFound, operation
+from los.operations.registry import REGISTRY, Call, NotFound, operation
 from los.services import facts as fact_service
 from los.services import pricing
 
@@ -47,6 +47,20 @@ def _target(call: Call, *, reading: bool = False) -> tuple[str, str]:
                 reason="Generic fact read.",
             )
         raise NotFound(f"there is no entity {entity}")  # restricted data has no facts here
+    if (
+        reading
+        and entity == "credit_enhancement"
+        and not set(REGISTRY["guarantees.list"].roles).intersection(call.user["roles"])
+    ):
+        raise NotFound(f"there is no entity {entity}")
+    scoped_read = {
+        "mortgage_originator_involvement": "originators.involvements",
+        "loan_officer_originator_profile": "originators.profiles",
+        "hvcre_reclassification": "hvcre.reclassifications",
+        "credit_risk_assessment": "risk_assessments.list",
+    }.get(entity)
+    if reading and scoped_read and not set(REGISTRY[scoped_read].roles).intersection(call.user["roles"]):
+        raise NotFound(f"there is no entity {entity}")
     row = call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone()  # read model
     if row is None:
         raise NotFound(f"there is no {entity} {entity_id}")
@@ -100,14 +114,39 @@ def record_facts(call: Call) -> dict:
     """Result: `{"ok": true, "facts": {attribute: <fact as in facts.get>}}` for the values that were sent.
 
     `values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID.
-    422 `invalid_fact` (nothing written) for a
-    value that does not decode, an unknown attribute, a derived attribute (class D) or a changed value with no
-    `change_reason`. 404 for an unknown or restricted entity.
+    Use `underwriting.record_narrative` for the application credit narrative. 422 `invalid_fact` (nothing written)
+    for a value that does not decode, an unknown attribute, a derived attribute (class D), a write to the
+    credit narrative, or a changed value with no `change_reason`. 404 for an unknown or restricted entity.
     """
     entity, entity_id = _target(call)
-    if entity in {"disbursement", "loan", "credit_decision"}:
+    if entity in {
+        "disbursement",
+        "loan",
+        "credit_decision",
+        "credit_enhancement",
+        "credit_risk_assessment",
+        "mortgage_originator_involvement",
+        "loan_officer_originator_profile",
+    }:
         raise FactError(f"Use the dedicated operation for {entity}.", spec_ids=("IC-2",))
     body = call.body
+    if entity == "pricing_terms" and {"apr_schedule", "calculation_evidence"}.intersection(body["values"]):
+        raise FactError("Use the pricing operation to record the APR schedule.")
+    if (
+        entity == "pricing_terms"
+        and {"note_rate", "rate_type"}.intersection(body["values"])
+        and any(
+            call.rt.store.get("pricing_terms", entity_id, name) is not None
+            for name in ("apr_schedule", "calculation_evidence")
+        )
+    ):
+        raise FactError("Use the pricing operation to change the rate with calculation evidence.")
+    if entity in {"originating_institution", "originating_office"}:
+        raise FactError("Organization reference data cannot be changed through generic facts.")
+    if entity == "application" and {"originating_institution_id", "originating_office_id"}.intersection(body["values"]):
+        raise FactError("Use the organization assignment operation.")
+    if entity == "application" and "credit_narrative" in body["values"]:
+        raise FactError("Use the credit narrative operation to write the narrative.", spec_ids=("042",))
     if entity == "valuation" and {"value", "valuation_kind", "completed_at", "evaluator_party_id"}.intersection(
         body["values"]
     ):
@@ -128,9 +167,12 @@ def record_facts(call: Call) -> dict:
             change_reason=body.get("change_reason"),
             **options,
         )
-        if entity == "fee" and {"amount", "paid_to_category", "paid_by"}.intersection(decoded):
+        if entity == "fee" and {"amount", "paid_to_category", "paid_by", "finance_charge_evidence"}.intersection(
+            decoded
+        ):
             pricing.derive_fee_flags(call.rt, entity_id, by=call.user["user_id"])
             parent = call.rt.conn.execute("SELECT credit_request_id FROM fee WHERE id = ?", (entity_id,)).fetchone()
+            pricing.check_dated_fee_inventory(call.rt, parent[0])
             pricing.derive_pricing(call.rt, parent[0], by=call.user["user_id"])
     return {"ok": True, "facts": {fact.attribute: _shape(fact) for fact in facts}}
 

@@ -104,6 +104,8 @@ QUERY: dict[str, list[tuple[str, bool, str]]] = {
         ("open", False, "`true` keeps the applications with no final status. `false` keeps all."),
         ("number", False, "A whole application number, with no case. Keep the application with this number."),
     ],
+    "citations.resolve": [("citation", False, "Citation text to resolve. Defaults to empty text.")],
+    "gates.stop_advice": [("code", False, "Gate blocker code. Unknown codes receive general review guidance.")],
     "closing.get": [("consummation_date", False, "The day of consummation (ISO date). The default is today.")],
     "hmda.lar_file": [("draft", False, "`true` makes a draft file when a quarter of the year is not locked.")],
     "gates.check": [
@@ -117,6 +119,11 @@ QUERY: dict[str, list[tuple[str, bool, str]]] = {
     ],
     "monitoring.get": [("party_id", True, "The ID of the party.")],
     "names.resolve": [("refs", False, "References `<kind>:<id>` with a comma between them.")],
+    "notices.preview": [
+        ("credit_request_id", False, "Select the credit request for a request-scoped notice or disclosure."),
+        ("recipient_party_id", False, "Select a recipient for N-01, N-12 or N-13."),
+        ("joint_recipient_party_id", False, "The second recipient of a shared-address, score-free N-12 notice."),
+    ],
     "parties.search": [("q", False, "A part of the legal name. An empty value gives each party.")],
     "regimes.dashboard": [
         ("only", False, "`problems` keeps the applications with a problem."),
@@ -227,6 +234,16 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "monitoring.record": {"party_id": "example-party-id", "values": {}},
     "notices.record_receipt": {"received_on": "2027-03-05", "receipt_note": "The applicant signed the receipt."},
     "notices.send": {"recipient_party_id": "example-party-id", "method": "in_person"},
+    "score_notice_basis.record": {
+        "credit_request_id": "example-request-id",
+        "party_id": "example-party-id",
+        "evidence": {
+            "route": "d",
+            "report_id": "example-report-id",
+            "score_id": "example-score-id",
+            "provider": "Example Agency",
+        },
+    },
     "parameters.propose": {"new_value": "45", "effective_from": "2027-04-01", "source": "Board decision of 2027-03-01"},
     "parties.add_relationship": {
         "to_party_id": "example-party-id",

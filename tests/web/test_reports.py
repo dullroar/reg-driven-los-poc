@@ -123,6 +123,9 @@ def test_the_hmda_page_lists_the_quarters_and_gives_a_draft_file_with_its_gaps(c
     assert 'href="/reports/hmda/file/2027?draft=true">Download the register data file</a>' in page
     assert "A data file with gaps cannot be filed." in page and "Loan Type" in page
     assert 'href="/trace/107">Requirement 107</a>' in page
+    assert "Show local filing checks" in page and "S303" in page
+    assert "Independent registered institution LEI is required." in page
+    assert "This transmittal field is required." in page
     assert screen_problems(page) == []
     draft = client.get("/reports/hmda/file/2027?draft=true")
     assert draft.status_code == 200
@@ -141,9 +144,17 @@ def test_the_examiner_downloads_the_file_of_a_locked_year(client, db_path):
     sign_in(client, "u-exam")
     assert "No quarter has a register row." in client.get("/reports/hmda").text
     found = client.get("/reports/hmda/file/2027")
-    assert found.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027.txt"'
+    assert found.headers["content-disposition"] == 'attachment; filename="hmda-lar-2027-DRAFT.txt"'
     sign_in(client, OFFICER)
     assert client.get("/reports/hmda/file/2027").status_code == 403
+
+
+def test_hmda_unsupported_year_does_not_download_a_guessed_file(client):
+    sign_in(client, COMPLIANCE)
+    response = client.get("/reports/hmda/file/2030?draft=true")
+    assert response.status_code == 409
+    assert "No supported filing guide is available for this year." in response.text
+    assert "content-disposition" not in response.headers
 
 
 def test_the_lock_button_shows_the_blockers_of_g08(client):

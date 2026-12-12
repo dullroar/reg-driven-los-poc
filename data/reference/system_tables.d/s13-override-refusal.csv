@@ -1,0 +1,6 @@
+table,column,description
+determination_override_refusal,,An immutable refusal of an override request.
+determination_override_refusal,override_id,The refused override request.
+determination_override_refusal,refused_by,The second user who refused the request.
+determination_override_refusal,refused_at,The time of the refusal.
+determination_override_refusal,reason,The reason for the refusal.

@@ -88,6 +88,7 @@ LINDQVIST = {
     ],
     "collateral": {
         "collateral_type": "dwelling_1_4",
+        "hmda_primary_agricultural_use": "N",
         "state": "IA",
         "county_fips": STORY,
         "has_structure": "Y",
@@ -461,7 +462,7 @@ VANDER_PLOEG = ag_loan(
     },
     repayment="Net farm income of the operation",
 )
-# EC-05: a retired farmer buys 80 acres that she cash-rents to a neighbor. Repayment depends on the rent.
+# EC-05: a part-time farmer buys 80 acres she cash-rents; the loan depends on that rent.
 ECKHOFF = ag_loan(
     farmer(
         "Marilyn J. Eckhoff",

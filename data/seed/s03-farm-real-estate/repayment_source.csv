@@ -1,2 +1,2 @@
-id,credit_request_id,rank,description,depends_on_collateral_sale,depends_on_refinancing,depends_on_real_estate_rental,depends_on_future_income_of_property
-s03-rs-1,s03-cr-farm,1,Income of the farm operation,N,N,N,N
+id,credit_request_id,rank,description,depends_on_collateral_sale,depends_on_refinancing,depends_on_real_estate_rental,depends_on_future_income_of_property,depends_on_real_estate_sale
+s03-rs-1,s03-cr-farm,1,Income of the farm operation,N,N,N,N,N

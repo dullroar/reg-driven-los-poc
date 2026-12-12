@@ -7,8 +7,8 @@ Specification Part II section 11, AT-19:
 - Then: "Register row due 2027-04-30"
 
 Scenario `s09-hmda-home`. The seed holds the final action as facts (`action_taken` is `denied`,
-`action_taken_date` is 2027-02-10). It holds no event, as the other scenarios do. The final action of DL-31 is
-EV-10 (section 6.2), so the test records EV-10 at the time of the final action, as part of the Given. The test
+`action_taken_date` is 2027-02-10). It holds no event, as the other scenarios do. The test records a scoped
+final-action event at the time of the seeded denial, as part of the Given. The test
 runs the rules first, so that AR-08 has its `reportable` determination.
 
 The When is the close of the quarter: the clock moves to 2027-04-01 and the daily job runs. The deadline row
@@ -42,18 +42,32 @@ REGISTER_ROW_DUE = date(2027, 4, 30)
 
 
 def _given_final_action(rt) -> Event:
-    """Run the rules and record the final action (EV-10) on 2027-02-10. Return the event."""
+    """Run the rules and record the seeded denial and its scoped final action."""
     action_date = rt.store.get("application", APPLICATION, "action_taken_date")
     assert action_date is not None and action_date.value == date(2027, 2, 10)
     run_rules(rt, APPLICATION, by=UNDERWRITER)
     assert determinations.effective_outcome(rt.conn, "AR-08", CREDIT_REQUEST) == "reportable"
+    event = record_event(
+        rt,
+        APPLICATION,
+        "state_changed",
+        by=APPROVER,
+        occurred_at=FINAL_ACTION_AT,
+        payload={"from": "underwriting", "to": "denied"},
+    )
     return record_event(
         rt,
         APPLICATION,
-        "EV-10",
+        "hmda_final_action_recorded",
         by=APPROVER,
         occurred_at=FINAL_ACTION_AT,
-        payload={"decision": "deny", "state": "denied"},
+        payload={
+            "subject_id": CREDIT_REQUEST,
+            "credit_request_id": CREDIT_REQUEST,
+            "final_action": "denied",
+            "final_action_on": "2027-02-10",
+            "final_action_event_id": event.event_id,
+        },
     )
 
 

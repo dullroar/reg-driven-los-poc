@@ -12,5 +12,5 @@
 
 {% macro introduction(about) %}
 <p class="intro">The product is a demonstration. The data is fictional, and nothing here is legal advice.</p>
-{% if about.now %}<p>Demonstration date: {{ about.now[:10] }}</p>{% endif %}
+{% if about.now %}<p>Demonstration date: {{ about.now | datetime }}</p>{% endif %}
 {% endmacro %}

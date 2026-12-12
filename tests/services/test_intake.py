@@ -128,10 +128,18 @@ def test_full_path_to_underwriting_with_deadlines(rt):
     assert dl08.status == "met"
 
 
+def add_minimum(rt, app):
+    intake.add_party(
+        rt, app, {"party_kind": "individual", "legal_name": "Example Person"}, "applicant", "primary", True, by=USER
+    )
+    intake.add_credit_request(rt, app, {"requested_amount": "100.00"}, [PURPOSE | {"amount": "100.00"}], by=USER)
+
+
 def test_incomplete_and_back(rt):
     app = new_application(rt)
     intake.mark_incomplete(rt, app, ["tax return"], by=USER)
     assert status_of(rt, app) == "incomplete"
+    add_minimum(rt, app)
     intake.items_supplied(rt, app, by=USER, items=["tax return"])
     assert status_of(rt, app) == "received"
     intake.mark_complete(rt, app, by=USER)
@@ -146,6 +154,7 @@ def test_mark_incomplete_needs_items(rt):
 
 def test_mark_complete_twice_is_refused_and_changes_nothing(rt):
     app = new_application(rt)
+    add_minimum(rt, app)
     intake.mark_complete(rt, app, by=USER)
     with pytest.raises(WorkflowError):
         intake.mark_complete(rt, app, by=USER)
@@ -197,3 +206,24 @@ def test_withdraw(rt):
     assert rt.store.get("application", app, "action_taken_date").value == date(2027, 3, 1)
     with pytest.raises(WorkflowError):
         intake.withdraw(rt, app, by=USER)
+
+
+@pytest.mark.spec("059")
+@pytest.mark.parametrize("party,has_request", [(False, False), (True, False), (False, True)])
+def test_complete_refuses_missing_intake_without_writes(rt, party, has_request):
+    app = new_application(rt)
+    if party:
+        intake.add_party(
+            rt, app, {"party_kind": "individual", "legal_name": "Example Person"}, "applicant", "primary", True, by=USER
+        )
+    if has_request:
+        intake.add_credit_request(rt, app, {"requested_amount": "100.00"}, [PURPOSE | {"amount": "100.00"}], by=USER)
+    before = {
+        table: list(rt.conn.execute(f"SELECT * FROM {table} ORDER BY rowid")) for table in ("fact", "event", "deadline")
+    }
+    with pytest.raises(WorkflowError) as error:
+        intake.mark_complete(rt, app, by=USER)
+    assert ("a linked party" in str(error.value)) == (not party)
+    assert ("a credit request" in str(error.value)) == (not has_request)
+    assert status_of(rt, app) == "received"
+    assert before == {table: list(rt.conn.execute(f"SELECT * FROM {table} ORDER BY rowid")) for table in before}

@@ -21,7 +21,7 @@ def _reasons(rt: Runtime, reasons: Iterable[str]) -> list[dict[str, Any]]:
     return [{"rank": rank, "code": code} for rank, code in enumerate(ranked, start=1)]
 ```
 
-2. **The notice reads the codes again (N-R1).** The notice does not trust the stored record. `_ranked_reasons` checks each code against `DenialReason` a second time and sorts by rank. It reads only the keys `code` and `rank`. A free text key in the record is not read, so a person cannot add free text to the reasons. The label of the code from the catalog is the text that prints.
+2. **The notice reads the codes again (N-R1).** The notice does not trust the stored record. `_ranked_reasons` checks each code against `DenialReason` a second time and sorts by rank. It reads only the keys `code` and `rank`. A free text key in the record is not read, so a person cannot add free text to the reasons. The notice uses the reason's specific mapped wording if present, or its catalog label otherwise. A score factor is not itself a decision reason unless the creditor adopted it.
 
 Source: `src/los/notices/render.py`
 
@@ -40,17 +40,22 @@ def _ranked_reasons(rt: Runtime, raw: Any) -> list[dict[str, Any]]:
         if not isinstance(code, str) or not rt.catalog.has_code("DenialReason", code):
             raise FactError(f"'{code}' is not a code of the code set DenialReason.", spec_ids=("N-R1",))
         entries.append((int(rank), position, code))
+    from los.denial_reasons import REASONS
+
     labels = {value.code: value.label for value in rt.catalog.codes("DenialReason")}
+    labels.update({code: entry.notice_text for code, entry in REASONS.items() if entry.notice_text})
     return [{"rank": rank, "code": code, "label": labels[code]} for rank, _position, code in sorted(entries)]
 ```
 
-3. **One function builds all the data of the notice (N-01, N-R1).** `notice_of_action_data` takes the application ID and the decision ID, and nothing else. Each value comes from a fact, a parameter or a determination. The creditor name and address come from the parameters `institution_name` and `institution_address`. The specification marks `institution_address` **[P]**, an institution choice, and says: "If it is not set, no N-01 is produced." The function stops with `ControlError` in that case. The AR-17 content comes from the AR-17 determination. An absent or `indeterminate` AR-17 determination stops the notice (DT-1). The decision ID also selects the credit reports and the scores that the notice prints.
+3. **One function builds all the data of the notice (N-01, N-R1).** `notice_of_action_data` takes the application ID and decision ID, and can take the exact borrower recipient. It rejects a decision or recipient from another application. Each value comes from a fact, a parameter or a determination. The creditor name and address come from the parameters `institution_name` and `institution_address`. The specification marks `institution_address` **[P]**, an institution choice, and says: "If it is not set, no N-01 is produced." The function stops with `ControlError` in that case. The AR-17 content comes from the AR-17 determination. An absent or `indeterminate` AR-17 determination stops the notice (DT-1). The decision and recipient evidence together select the credit reports and scores that the notice may print.
 
 Source: `src/los/notices/render.py`
 
 ```python
 @implements("N-01", "N-R1")
-def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) -> dict[str, Any]:
+def notice_of_action_data(
+    rt: Runtime, application_id: str, decision_id: str, *, recipient_party_id: str | None = None
+) -> dict[str, Any]:
     """Build the data of N-01 from the decision record. It takes no free text (N-R1).
 
     Stops with `FactError` when the decision, or a value that the notice prints, is not on file. Stops with
@@ -59,6 +64,17 @@ def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) ->
     row = rt.conn.execute("SELECT application_id FROM credit_decision WHERE id = ?", (decision_id,)).fetchone()
     if row is None or row["application_id"] != application_id:
         raise FactError(f"The decision '{decision_id}' does not belong to the application '{application_id}'.")
+    decisions = rt.conn.execute("SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)).fetchall()
+    if len(decisions) > 1:
+        times = {item["id"]: rt.store.get("credit_decision", item["id"], "decided_at") for item in decisions}
+        if all(times.values()) and times[decision_id].value < max(item.value for item in times.values()):
+            raise ControlError("Send the notice of action of the latest decision.", spec_ids=("N-01",))
+    from los.notices.send import recipients_of  # Local import avoids the send/render dependency cycle.
+
+    recipients = recipients_of(rt, application_id)
+    recipient = recipient_party_id if recipient_party_id is not None else recipients[0]
+    if recipient not in recipients:
+        raise FactError("The notice recipient is not a borrower recipient of this application.")
     decision = _fact(rt, "credit_decision", decision_id, "decision")
     reasons: list[dict[str, Any]] = []
     if decision in ADVERSE_DECISIONS:
@@ -72,7 +88,11 @@ def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) ->
         "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
         "review_request_days": _param(rt, "review_request_days"),
         "reasons": reasons,
-        "consumer_report": _consumer_report_content(rt, application_id, decision_id),
+        "consumer_report": (
+            _consumer_report_content(rt, application_id, decision_id, recipient, recipients)
+            if decision in ADVERSE_DECISIONS
+            else None
+        ),
     }
 ```
 
@@ -107,17 +127,19 @@ Whom to contact: Send your written request to {{ creditor_name }} at the address
 You have the right to appear in person before the credit review committee.
 ```
 
-5. **The text that went out is stored and never changed (section 3.10, `COMMUNICATION`; N-R2).** `send_notice` in `src/los/notices/send.py` renders the notice once. It writes one `communication` row for each recipient. The first recipient gets the original and the others get copies (`is_copy`), as N-R2 says. Each row keeps the exact text, a SHA-256 hash of the text, the version of the template and the data snapshot. So the product can show the notice again as it went out, even when a fact or the template changes later. After the rows are stored, one event records the send.
+5. **The text that went out is stored and never changed (section 3.10, `COMMUNICATION`; N-R2).** `send_notice` in `src/los/notices/send.py` renders and stores the text for each recipient. For an adverse notice this preserves the correct scope of the report and score information. It writes one `communication` row for each recipient. The first recipient gets the original and the others get copies (`is_copy`), as N-R2 says. Each row keeps the exact text, a SHA-256 hash of the text, the version of the template and the data snapshot. So the product can show the notice again as it went out, even when a fact or the template changes later. After the rows are stored, one event records the send.
 
 Source: `src/los/notices/send.py`
 
 ```python
-    rendered = render(notice_id, data)
-    digest = hashlib.sha256(rendered.text.encode("utf-8")).hexdigest()
-    snapshot = json.dumps(rendered.data_snapshot, sort_keys=True)
+    rendered_by_recipient = {
+        party_id: render(notice_id, data if data_by_recipient is None else data_by_recipient[party_id])
+        for party_id in recipients
+    }
     ids = [new_id() for _ in recipients]
     with transaction(rt.conn):
         for index, (communication_id, party_id) in enumerate(zip(ids, recipients, strict=True)):
+            rendered = rendered_by_recipient[party_id]
             rt.conn.execute(
                 "INSERT INTO communication (communication_id, application_id, template_id, template_version,"
                 " recipient_party_id, is_copy, method, sent_at, e_consent_id, content, content_sha256,"
@@ -133,9 +155,13 @@ Source: `src/los/notices/send.py`
                     when.isoformat(),
                     consents[party_id],
                     rendered.text,
-                    digest,
-                    snapshot,
+                    hashlib.sha256(rendered.text.encode("utf-8")).hexdigest(),
+                    json.dumps(rendered.data_snapshot, sort_keys=True),
                     row["retention_class"],
+                    now.isoformat(),
+                    by,
+                ),
+            )
 ```
 
 6. **A test looks for each content item (section 8, N-01).** The architecture requires one test for each template that looks for every content item of section 8. The test file is `tests/notices/test_n01_n03.py`. Its fixture stores the reasons with `credit_history` at rank 2 and `repayment_capacity` at rank 1. Another test in the same file proves that "1. Repayment capacity" prints before "2. Credit history". A third test stores the text "failed to score" as a reason and expects `FactError`: section 3.11 names that wording as a reason that is not specific.

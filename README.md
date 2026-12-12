@@ -6,7 +6,7 @@ This is a proof of concept of a loan origination system (LOS) for a Farm Credit 
 
 A reader can follow one sentence of a regulation to a requirement, to a data attribute, to a rule, to a test and to a screen. The [walkthrough](./docs/walkthrough/README.md) shows how. [What this proves](./docs/what-this-proves.md) says what the project shows and what it does not show.
 
-All data is fictional. The product has no password. Keep it on your own computer.
+All data is fictional. The product has no authentication or tax ID encryption. Keep it on your own computer. The disclosures present modeled content in a demo layout. The HMDA register file stays in draft until filing validation passes.
 
 ## Try it with Docker
 
@@ -65,13 +65,15 @@ With `los serve` or `los demo`, the Swagger page at <http://127.0.0.1:8000/api/d
 ## Tests and checks
 
 ```bash
-python3 scripts/dev.py check       # lint and all tests (needs uv)
+python3 scripts/dev.py check       # lint and all tests in parallel (needs uv)
 python3 scripts/dev.py test tests/rules   # the tests of one folder
 python3 scripts/check_context.py   # the repository controls
 python3 scripts/trace.py coverage  # which specification IDs have code and tests
 python3 scripts/spec_sync.py check # the specification is equal to its last copy to or from the gist
 python3 test-cases/run.py          # the system test: whole loan files through the API (see test-cases/README.md)
 ```
+
+`check` selects the number of test processes automatically. Set `LOS_TEST_PROCESSES` to a number to choose the count, or to `1` to run in one process. `test` uses the arguments that you give it.
 
 ## Map of the repository
 

@@ -38,3 +38,7 @@ Say that a deadline with a state as the trigger has one row for each subject. Sa
 ## Resolution
 
 Applied in revision 3. Section 7.2, reading "One row for a duty from a state". It also says that a change that makes a duty new opens a new duty, with its own evidence. The code does not build that point: see `s01-spec-revision-3-code-followups`, items 1 and 2.
+
+## A14 implementation
+
+Flood determination, notice and insurance duties now track current request and physical-building occurrences. The event log records each opening and assessment; an unchanged evaluation retains the same occurrence. A later building, reactivation or genuine reversal can open a new occurrence while earlier met or missed rows retain their IDs and evidence. Current gate status aggregates the live scoped duties, and missing building classification remains open for review. Historical unscoped evidence is retained without assigning it to a new building.

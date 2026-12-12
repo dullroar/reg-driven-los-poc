@@ -1,0 +1,5 @@
+method,operation,roles
+POST,escrow.establish,loan_officer closer compliance
+POST,escrow.record_settlement,loan_officer closer compliance
+GET,escrow.preview_statement,loan_officer closer compliance examiner
+POST,escrow.record_statement,loan_officer closer compliance

@@ -2,7 +2,7 @@
 id: h05a-decision-services-catalog-test-counts-entities
 spec_ids: ["3.11", "CD-1"]
 kind: improvement
-status: deferred
+status: applied
 ---
 ## What the specification says
 
@@ -22,4 +22,4 @@ Change the number to 30, or make the test count only the rows of `entities.csv`,
 
 ## Resolution
 
-Deferred. This is a test change, not a specification change. An operator or a later step must make it.
+Closed. The catalog test now asserts 38 entities, including the three process records. The focused catalog test passes.

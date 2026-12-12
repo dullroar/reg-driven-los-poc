@@ -84,7 +84,7 @@ def closing(db_path, api):
         _determine(rt, "AR-16", "CL1", "no_structure")
         _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
         _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
-        _determine(rt, "AR-14", REQUEST, "ybs", young=True, beginning=False, small=True)
+        _determine(rt, "AR-14", REQUEST, "ybs", scope_status="included", young=True, beginning=False, small=True)
         record_event(rt, APP, "determinations_changed", by="setup")
         record_event(rt, APP, "notice_sent:N-05", by="setup")
         record_event(rt, APP, "EV-01", by="setup")
@@ -206,7 +206,10 @@ def test_consummate_while_a_waiting_period_runs_is_gate_blocked(closing, db_path
             "UPDATE determination SET superseded_at = 'x' WHERE rule_id = 'AR-07' AND subject_id = ?", (REQUEST,)
         )
         _determine(rt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
-        record_event(rt, APP, "appraisal_copy_delivered", by="setup")
+        record_event(rt, APP, "EV-08", by="setup", payload={"valuation_id": "V1"})
+        record_event(
+            rt, APP, "appraisal_copy_delivered", by="setup", payload={"valuation_id": "V1", "method": "in_person"}
+        )
         rt.conn.commit()
     finally:
         close_runtime(rt)

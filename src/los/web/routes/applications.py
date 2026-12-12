@@ -14,9 +14,19 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from los.operations.local_time import local_display
 from los.web import routes as route_package
-from los.web.deps import TEMPLATES, UserDep, error_context, operate, redirect, render
-from los.web.forms import SOURCE_CHOICES, Field, fields_for, message_fields, opens, split_fields
+from los.web.deps import (
+    TEMPLATES,
+    UserDep,
+    error_context,
+    operate,
+    redirect,
+    render,
+    require_operation,
+    stop_error_context,
+)
+from los.web.forms import SOURCE_CHOICES, Field, coverage_choices, fields_for, message_fields, opens, split_fields
 from los.web.missing import facts_in_words
 
 router = APIRouter()
@@ -123,7 +133,7 @@ def plain(text: Any, known: dict[str, str] | None = None) -> str:
     out = _ID.sub("(a record)", out)
     out = _DOTTED.sub(r"\1 \2", out)
     out = _CODE.sub(lambda m: m.group(0).replace("_", " "), out)
-    out = _TIME.sub(r"\1 \2", out)
+    out = _TIME.sub(lambda match: local_display(match.group(0)) or "Time zone or date not recorded", out)
     out = _AMOUNT.sub(lambda m: f"{Decimal(m.group(0)):,.2f}", out)
     for pattern, word in _TERMS:
         out = pattern.sub(word, out)
@@ -200,6 +210,7 @@ def _group(
         text = (posted or {}).get(prefix + item.attribute, "")
         if text:
             item.value = text
+    coverage_choices(entity, fields)
     return {"entity": entity, "prefix": prefix, "title": title, "fields": fields}
 
 
@@ -286,6 +297,10 @@ def _panels() -> dict[str, Any]:
 # ------------------------------------------------------------------------------------------------ list, new, overview
 
 
+def _application_number_key(item: dict) -> str:
+    return item.get("application_number") or ""
+
+
 @router.get("/applications")
 async def list_page(request: Request, _user: UserDep, status: str = "", mine: str = "", q: str = ""):
     query = {"status": status, "assigned_to": "me" if mine else "", "q": q.strip()}
@@ -296,7 +311,7 @@ async def list_page(request: Request, _user: UserDep, status: str = "", mine: st
     return render(
         request,
         "applications/list.html",
-        items=outcome.data["items"],
+        items=sorted(outcome.data["items"], key=_application_number_key),
         statuses=statuses.data["items"] if statuses.ok else [],
         status=status,
         mine=bool(mine),
@@ -306,6 +321,7 @@ async def list_page(request: Request, _user: UserDep, status: str = "", mine: st
 
 @router.get("/applications/new")
 async def new_page(request: Request, _user: UserDep):
+    require_operation(request, "applications.create")
     groups = [_group(request, "application", "v_", "The application", only=["channel"])]
     return _form_page(
         request, title="Take a new application", action="/applications/new", back="/applications", groups=groups,
@@ -332,6 +348,8 @@ def _document_types(request: Request) -> list[dict]:
 
 
 def _overview_page(request: Request, application_id: str, *, error=None, status_code: int = 200, extra=None):
+    from los.web.routes.facts import structured
+
     data = _overview(request, application_id)
     allowed = set(data["allowed_transitions"])
     buttons = [(act, label) for act, label, transition in TRANSITION_ACTS if transition in allowed]
@@ -340,17 +358,24 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         panels.append({"template": f"applications/panels/{name}", "panel": function(request, application_id)})
     codes = _description(request, "application")
     methods = next((a.get("codes", []) for a in codes["attributes"] if a["attribute"] == "channel"), [])
+    organizations = operate(request, "organizations.list")
+    items = operate(request, "applications.recorded_items", path={"application_id": application_id})
+    contacts = operate(request, "applications.party_contacts", path={"application_id": application_id})
     return render(
         request,
         "applications/show.html",
         status_code=status_code,
         error=error,
         app=data,
+        items=items.data if items.ok else {},
+        structured=structured,
+        contacts={p["party_id"]: p for p in contacts.data["parties"]} if contacts.ok else {},
         known=_known_names(request, data),
         buttons=buttons,
         can_intent=data["status"] in ("inquiry", "received"),
         can_supply=data["status"] == "incomplete" and "received" in allowed,
         methods=methods,
+        organizations=organizations.data["items"] if organizations.ok else [],
         document_types=_document_types(request),
         party_children=PARTY_CHILDREN,
         collateral_children=COLLATERAL_CHILDREN,
@@ -362,6 +387,23 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
 @router.get("/applications/{application_id}")
 async def show(request: Request, application_id: str, _user: UserDep):
     return _overview_page(request, application_id)
+
+
+@router.post("/applications/{application_id}/organization")
+async def assign_organization(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    institution, separator, office = form.get("office", "").partition("|")
+    if not separator:
+        return _overview_page(request, application_id, error={"message": "Select an office."}, status_code=400)
+    body = {"originating_institution_id": institution, "originating_office_id": office}
+    if form.get("change_reason"):
+        body["change_reason"] = form["change_reason"]
+    outcome = operate(request, "organizations.assign", path={"application_id": application_id}, body=body)
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}")
+    return _overview_page(
+        request, application_id, error=stop_error_context(request, outcome), status_code=outcome.status
+    )
 
 
 # ------------------------------------------------------------------------------------------------ transitions
@@ -396,7 +438,7 @@ async def act(request: Request, application_id: str, act: str, _user: UserDep):
 def _after(request: Request, application_id: str, outcome, flash: str):
     if outcome.ok:
         return redirect(f"/applications/{application_id}", flash=flash)
-    error = error_context(outcome)
+    error = stop_error_context(request, outcome)
     error["message"] = plain(error["message"])
     return _overview_page(request, application_id, error=error, status_code=outcome.status)
 
@@ -404,9 +446,97 @@ def _after(request: Request, application_id: str, outcome, flash: str):
 @router.post("/applications/{application_id}/conditions")
 async def record_condition(request: Request, application_id: str, _user: UserDep):
     form = _posted(await request.form())
-    body = {"condition": form.get("condition", ""), "note": form.get("note", "")}
+    body: dict[str, Any] = {"condition": form.get("condition", ""), "note": form.get("note", "")}
+    if body["condition"] == "settlement_provider_list_sent":
+        body["provider_list"] = {
+            "credit_request_id": form.get("credit_request_id", ""),
+            "providers": [
+                {
+                    "service": form.get("service", ""),
+                    "name": form.get("provider_name", ""),
+                    "contact": form.get("contact", ""),
+                }
+            ],
+            "consumer_may_choose_other": form.get("choice") == "yes",
+            "act": form.get("act", ""),
+            "delivered_on": form.get("delivered_on", ""),
+            "received_on": form.get("received_on") or None,
+            "receipt_evidence": form.get("receipt_evidence") or None,
+        }
+    if form.get("deadline_id"):
+        try:
+            body["deadline_id"] = int(form["deadline_id"])
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Select the flood insurance condition.") from None
     outcome = operate(request, "deadlines.record_condition", path={"application_id": application_id}, body=body)
     return _after(request, application_id, outcome, "The condition was recorded.")
+
+
+@router.post("/applications/{application_id}/flood-determination-completions")
+async def record_flood_determination_completion(request: Request, application_id: str, _user: UserDep):
+    form = _posted(await request.form())
+    try:
+        deadline, determination_id, document_id = form.get("flood_form", "").split("/", 2)
+        deadline_id = int(deadline)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Select the completed form for a flood determination.") from None
+    outcome = operate(
+        request,
+        "flood.record_determination_completion",
+        path={"application_id": application_id},
+        body={
+            "deadline_id": deadline_id,
+            "flood_determination_id": determination_id,
+            "evidence_document_id": document_id,
+        },
+    )
+    return _after(request, application_id, outcome, "The flood determination was recorded for this building.")
+
+
+@router.post("/applications/{application_id}/valuation-copy-evidence")
+async def record_valuation_copy_evidence(request: Request, application_id: str, _user: UserDep):
+    from los.operations.local_time import wall_instant
+
+    form = _posted(await request.form())
+    try:
+        valuation_id, version = form.get("version", "").split("/", 1)
+        delivered_on, delivered_time = form.get("delivered_at", "").split("T", 1)
+        delivered = wall_instant(delivered_on, delivered_time, form.get("delivered_fold", ""))
+        body = {
+            "valuation_id": valuation_id,
+            "version_event_id": int(version),
+            "recipient_party_id": form.get("recipient_party_id", ""),
+            "method": form.get("method", ""),
+            "delivered_at": delivered.isoformat(),
+        }
+        if form.get("received_at"):
+            received_on, received_time = form["received_at"].split("T", 1)
+            body["received_at"] = wall_instant(received_on, received_time, form.get("received_fold", "")).isoformat()
+        if form.get("receipt_evidence"):
+            body["receipt_evidence"] = form["receipt_evidence"]
+    except ValueError:
+        raise HTTPException(422, "Select the valuation and enter a valid local delivery or receipt time.") from None
+    outcome = operate(request, "valuations.record_copy", path={"application_id": application_id}, body=body)
+    return _after(request, application_id, outcome, "The copy delivery was recorded.")
+
+
+@router.post("/applications/{application_id}/valuation-completion")
+async def record_valuation_completion(request: Request, application_id: str, _user: UserDep):
+    form = await request.form()
+    try:
+        copies = [int(value) for value in form.getlist("copy_event_id")]
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Select the recorded deliveries.") from None
+    outcome = operate(
+        request,
+        "valuations.record_completion",
+        path={"application_id": application_id, "deadline_id": str(form.get("deadline_id", ""))},
+        body={
+            "copy_event_ids": copies,
+            "electronic_consent_evidence": str(form.get("electronic_consent_evidence", "")),
+        },
+    )
+    return _after(request, application_id, outcome, "The evidence for the valuation copies was recorded.")
 
 
 @router.post("/applications/{application_id}/notice-recipient")
@@ -425,7 +555,11 @@ async def record_notice_recipient(request: Request, application_id: str, _user: 
 @router.post("/applications/{application_id}/documents")
 async def record_document(request: Request, application_id: str, _user: UserDep):
     form = _posted(await request.form())
-    body = {"document_type": form.get("document_type", ""), "source": form.get("source", "")}
+    body = {
+        "document_type": form.get("document_type", ""),
+        "source": form.get("source", ""),
+        "application_id": application_id,
+    }
     outcome = operate(request, "documents.record", body=body)
     return _after(request, application_id, outcome, "The document was recorded.")
 
@@ -444,6 +578,7 @@ async def request_verification(request: Request, application_id: str, _user: Use
 
 @router.get("/applications/{application_id}/parties/new")
 async def party_new_page(request: Request, application_id: str, _user: UserDep, q: str = ""):
+    require_operation(request, "applications.add_party")
     _overview(request, application_id)
     return _party_page(request, application_id, q=q)
 
@@ -582,6 +717,7 @@ def _request_groups(request: Request, posted: dict[str, str] | None = None) -> l
 
 @router.get("/applications/{application_id}/credit-requests/new")
 async def request_new_page(request: Request, application_id: str, _user: UserDep):
+    require_operation(request, "applications.add_credit_request")
     _overview(request, application_id)
     return _form_page(
         request,
@@ -641,6 +777,7 @@ def _collateral_page(request: Request, application_id: str, request_id: str, pos
 
 @router.get("/applications/{application_id}/credit-requests/{request_id}/collateral/new")
 async def collateral_new_page(request: Request, application_id: str, request_id: str, _user: UserDep):
+    require_operation(request, "applications.add_collateral")
     _overview(request, application_id)
     return _collateral_page(request, application_id, request_id)
 
@@ -693,6 +830,7 @@ def _child_page(
 
 @router.get("/applications/{application_id}/add/{parent}/{parent_id}/{child}")
 async def child_page(request: Request, application_id: str, parent: str, parent_id: str, child: str, _user: UserDep):
+    require_operation(request, "applications.add_child")
     _overview(request, application_id)
     return _child_page(request, application_id, parent, parent_id, child)
 
@@ -718,9 +856,62 @@ async def child_add(request: Request, application_id: str, parent: str, parent_i
 
 # ------------------------------------------------------------------------------------------------ pricing
 
+# Requirement N-04 needs the adjustment facts for every rate that is not fixed.
+RATE_ADJUSTMENT_FIELDS = frozenset(
+    {
+        "index_name",
+        "margin",
+        "externally_published_index",
+        "first_adjust_date",
+        "adjust_frequency",
+        "periodic_cap",
+        "lifetime_cap",
+        "floor",
+        "adjustment_factors",
+    }
+)
+RATE_TYPES = {"fixed", "adjustable", "variable_administered", "step"}
 
-def _pricing_page(request: Request, application_id: str, request_id: str, posted=None, outcome=None):
+
+def _pricing_page(request: Request, application_id: str, request_id: str, posted=None, outcome=None, rate_type=""):
     groups = [_group(request, "pricing_terms", "v_", "Pricing terms", posted=posted)]
+    fields = groups[0]["fields"]
+    choices = next(item.options for item in fields if item.attribute == "rate_type")
+    overview = _overview(request, application_id)
+    credit = next((item for item in overview["credit_requests"] if item["credit_request_id"] == request_id), None)
+    if credit is None:
+        raise HTTPException(status_code=404, detail="There is no such credit request on this application.")
+    selected = (posted or {}).get("v_rate_type") or rate_type or (credit.get("pricing") or {}).get("rate_type", "")
+    if selected not in RATE_TYPES:
+        selected = ""
+    groups[0]["fields"] = [
+        item
+        for item in fields
+        if item.attribute != "rate_type"
+        and (selected and (selected != "fixed" or item.attribute not in RATE_ADJUSTMENT_FIELDS))
+    ]
+    rate = operate(
+        request, "mla_draft.mapr_assessment", path={"application_id": application_id, "credit_request_id": request_id}
+    )
+    if not rate.ok:
+        raise _fail(rate)
+    apr = (credit.get("pricing") or {}).get("apr")
+    apr_text = f"APR: {Decimal(str(apr)):.3f} %." if apr is not None else "APR: not available."
+    mapr = rate.data.get("mapr")
+    mapr_text = (
+        f"MAPR: {Decimal(str(mapr)):.3f} %."
+        if mapr is not None
+        else ("MAPR: not applicable." if rate.data.get("status") == "not_applicable" else "MAPR: needs review.")
+    )
+    if rate.data.get("consumer_review"):
+        mapr_text += " Review military lending status for each applicant."
+    if mapr is not None and rate.data.get("status") == "above":
+        mapr_text += " The limit is exceeded."
+    if mapr is not None:
+        if rate.data.get("basis") == "documented_offer":
+            mapr_text += " This is a hypothetical offer using recorded terms and staff-reviewed documents."
+        else:
+            mapr_text += " The rate uses recorded terms and staff-reviewed documents."
     return _form_page(
         request,
         title="Price the credit request",
@@ -731,20 +922,28 @@ def _pricing_page(request: Request, application_id: str, request_id: str, posted
         outcome=outcome,
         submit="Store the pricing",
         with_source=False,
-        extra={"note": "APR, APOR, rate spread and EIR are derived by rules. They show after you store the pricing."},
+        extra={
+            "pricing_selection": {"selected": selected, "choices": choices},
+            "note": f"{apr_text} {mapr_text} APR, APOR, rate spread and EIR are derived by rules. "
+            "They show after you store the pricing.",
+        },
     )
 
 
 @router.get("/applications/{application_id}/credit-requests/{request_id}/pricing")
-async def pricing_page(request: Request, application_id: str, request_id: str, _user: UserDep):
+async def pricing_page(request: Request, application_id: str, request_id: str, _user: UserDep, rate_type: str = ""):
+    require_operation(request, "applications.price")
     _overview(request, application_id)
-    return _pricing_page(request, application_id, request_id)
+    return _pricing_page(request, application_id, request_id, rate_type=rate_type)
 
 
 @router.post("/applications/{application_id}/credit-requests/{request_id}/pricing")
 async def pricing(request: Request, application_id: str, request_id: str, _user: UserDep):
     posted = _posted(await request.form())
-    body: dict[str, Any] = {"terms": _values(posted, "v_")}
+    terms = _values(posted, "v_")
+    if terms.get("rate_type") == "fixed":
+        terms = {key: value for key, value in terms.items() if key not in RATE_ADJUSTMENT_FIELDS}
+    body: dict[str, Any] = {"terms": terms}
     outcome = operate(request, "applications.price", path={"credit_request_id": request_id}, body=body)
     if outcome.ok:
         data = outcome.data

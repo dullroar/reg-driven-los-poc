@@ -15,10 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from los.deadlines.conditions import condition_state
-from los.deadlines.engine import deadlines_of, event_day, load_rules
+from los.deadlines.ended_duties import closing_duty_ended, lifecycle
+from los.deadlines.engine import SCORE_RULES, deadlines_of, event_day, load_rules
 from los.rules import determinations
 from los.rules.base import INDETERMINATE, RULES
 from los.rules.engine import _describe, subjects
+from los.rules.fca_rights_scope import decision_scope
 from los.runtime import Runtime
 from los.workflow.events import events_of
 from los.workflow.gates import Blocker, check, g05_g07  # noqa: F401 - the import registers G-05 to G-07
@@ -204,6 +206,7 @@ class _Application:
         self.outcomes = load_outcomes(rt.reference_dir)
         self.rules = {rule.spec_id: rule for rule in load_rules(rt.reference_dir)}
         self.deadlines = [item for item in deadlines_of(rt, application_id) if item.cls == LEGAL]
+        self.final_action = lifecycle(rt, application_id)
         self.findings = _milestone_findings(rt, application_id)
         lead = rt.params.get(LEAD_PARAMETER, rt.clock.today())
         self.lead_days = int(lead[0]) if lead else 0
@@ -218,15 +221,64 @@ class _Application:
     def _deadline_reasons(self, regime: Regime) -> list[Reason]:
         today = self.rt.clock.today()
         found = []
+        x_triggers = {}
+        if regime.regime_id == "respa":
+            from los.deadlines.respa_x_projection import OPENED
+
+            x_triggers = {event.event_id: event for event in events_of(self.rt, self.application_id, OPENED)}
         for item in self.deadlines:
             if item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
+                continue
+            if closing_duty_ended(self.rt, self.application_id, item.deadline_rule_id, state=self.final_action):
+                continue  # Keep the recorded occurrence, but do not mark an ended future duty as current.
+            if regime.regime_id == "fca_borrower_rights" and item.deadline_rule_id in {"DL-19", "DL-23"}:
+                # These are applicant action windows, not lender completion duties.
                 continue
             rule = self.rules.get(item.deadline_rule_id)
             title = rule.title if rule else item.deadline_rule_id
             due = item.due_at.isoformat() if item.due_at else ""
+            if (
+                regime.regime_id == "respa"
+                and item.status == "met"
+                and item.deadline_rule_id in {"DL-36", "DL-37", "DL-38"}
+            ):
+                from los.deadlines.respa_x_projection import evaluate
+
+                trigger = x_triggers.get(item.trigger_event_id)
+                if trigger is not None and trigger.payload.get("credit_request_id") != item.subject_id:
+                    trigger = None
+                if (
+                    trigger is not None
+                    and evaluate(self.rt, self.application_id, item.subject_id, trigger).status == "review"
+                ):
+                    entity = self.entity_of(item.subject_id)
+                    citation = rule.cite if rule and rule.cite else regime.citation
+                    found.append(
+                        self.reason(
+                            ATTENTION,
+                            item.deadline_rule_id,
+                            entity,
+                            item.subject_id,
+                            f"Current documentary scope needs review: {title}.",
+                            citation,
+                        )
+                    )
             if item.status == "missed":
                 mark = OUT_OF_COMPLIANCE
                 text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
+            elif (
+                regime.regime_id == "respa"
+                and item.status == "open"
+                and (item.due_at is None or item.deadline_rule_id in {"DL-36", "DL-37", "DL-38", "DL-39"})
+            ):
+                mark = ATTENTION
+                text = f"Documentary evidence needs review: {title}. {item.note}"
+            elif item.status == "open" and item.deadline_rule_id in SCORE_RULES.values():
+                mark = ATTENTION
+                text = f"The required notice is not on file: {title}. {item.note}"
+            elif item.status == "open" and item.deadline_rule_id == "DL-41":
+                mark = ATTENTION
+                text = "The covered borrower's military lending disclosure evidence is not on file."
             elif (
                 item.status == "open"
                 and item.due_at is not None
@@ -238,7 +290,7 @@ class _Application:
                 text = f"A legal deadline is near: {title}. It is due on {due}."
             else:
                 continue
-            entity = self.entity_of(item.subject_id)
+            entity = "party" if item.deadline_rule_id == "DL-41" else self.entity_of(item.subject_id)
             citation = rule.cite if rule and rule.cite else regime.citation
             found.append(self.reason(mark, item.deadline_rule_id, entity, item.subject_id, text, citation))
         return found
@@ -278,21 +330,115 @@ class _Application:
                     problems.append(self.reason(ATTENTION, *args))
                 continue
             for subject_id in found:
+                if rule_id == "AR-22":
+                    reg_z = determinations.current(conn, "AR-03", subject_id)
+                    if reg_z is not None and reg_z.outcome == "exempt_business_or_agricultural_purpose":
+                        continue
                 current = determinations.current(conn, rule_id, subject_id)
                 if current is None:
                     text = f"{rule_id} has no determination."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, regime.citation))
                     continue
                 citation = "; ".join(current.cites) or regime.citation
-                outcome = str(determinations.effective_outcome(conn, rule_id, subject_id))
+                outcome = (
+                    current.outcome
+                    if rule_id in {"AR-20", "AR-21", "AR-22"}
+                    else str(determinations.effective_outcome(conn, rule_id, subject_id))
+                )
                 value = self.outcomes.get((rule_id, outcome), APPLIES_UNKNOWN)
+                if rule_id == "AR-20" and outcome == "covered":
+                    if current.details.get("disclosure_route") not in ("partial_trid", "partial_3h", "other"):
+                        problems.append(
+                            self.reason(
+                                ATTENTION,
+                                rule_id,
+                                entity,
+                                subject_id,
+                                "The RESPA disclosure route needs review.",
+                                citation,
+                            )
+                        )
+                    problems.append(
+                        self.reason(
+                            ATTENTION,
+                            rule_id,
+                            entity,
+                            subject_id,
+                            "The applicable RESPA duties need separate evidence.",
+                            citation,
+                        )
+                    )
+                if regime.regime_id == "mla" and rule_id == "AR-21" and current.outcome == "covered":
+                    problems.append(
+                        self.reason(
+                            ATTENTION,
+                            rule_id,
+                            entity,
+                            subject_id,
+                            "The applicable Military Lending Act origination duties need separate evidence.",
+                            citation,
+                        )
+                    )
+                if rule_id == "AR-22" and current.details.get("scope") == "covered":
+                    reviewed = current.details.get("general_atr_complete") is True
+                    if reviewed and current.details.get("repayment_conclusion") == "can_repay":
+                        applies = True
+                        decided.append(
+                            self.reason(
+                                IN_COMPLIANCE,
+                                rule_id,
+                                entity,
+                                subject_id,
+                                "The Credit Analyst recorded a supported ability-to-repay conclusion.",
+                                citation,
+                            )
+                        )
+                    else:
+                        problems.append(
+                            self.reason(
+                                ATTENTION,
+                                rule_id,
+                                entity,
+                                subject_id,
+                                "Review the Credit Analyst’s ability-to-repay conclusion and its evidence.",
+                                citation,
+                            )
+                        )
+                    continue
+                if regime.regime_id == "collateral_evaluation" and rule_id == "AR-13":
+                    duty = current.details.get("income_capacity_documentation_required", "not_recorded")
+                    if duty is None or duty is True:
+                        text = (
+                            "The property income and debt-servicing capacity duty is not decided."
+                            if duty is None
+                            else "The property income and debt-servicing capacity documentation is required; "
+                            "its completion is not verified."
+                        )
+                        problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
+                if (
+                    regime.regime_id == "hpml"
+                    and rule_id == "AR-05"
+                    and current.outcome == "hpml"
+                    and current.details.get("second_appraisal_status") == "pending"
+                ):
+                    cause = current.details.get("second_appraisal_reason")
+                    text = f"The second appraisal is pending. {cause or 'Review the determination.'}"
+                    problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                 waiting = conn.execute(
-                    "SELECT 1 FROM determination_override WHERE determination_id = ? AND approved_by IS NULL",
+                    "SELECT 1 FROM determination_override o WHERE determination_id = ? AND approved_by IS NULL "
+                    "AND NOT EXISTS (SELECT 1 FROM determination_override_refusal r "
+                    "WHERE r.override_id = o.override_id)",
                     (current.determination_id,),
                 ).fetchone()
                 if waiting is not None:
                     text = f"An override of {rule_id} waits for approval."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
+                if rule_id == "G-03" and current.outcome in {INDETERMINATE, "late_joint_intent"}:
+                    text = current.rationale or "Joint intent at application is not established."
+                    if outcome == "late_demo_exception":
+                        text += " The approved demo exception does not prove joint intent at application."
+                    problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
+                    continue
                 if outcome == INDETERMINATE or value == APPLIES_UNKNOWN:
                     text = f"{rule_id} cannot decide. A fact is missing."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
@@ -309,11 +455,73 @@ class _Application:
     def status(self, regime: Regime) -> RegimeStatus:
         problems, decided, applies = self._rule_reasons(regime)
         problems = self._gate_reasons(regime) + self._deadline_reasons(regime) + problems
+        if regime.regime_id == "fca_borrower_rights":
+            # AR-09 decides only EIR. A negative result cannot remove the other rights.
+            applies = True
+            decided = [
+                self.reason(
+                    IN_COMPLIANCE,
+                    item.rule,
+                    item.subject_entity,
+                    item.subject_id,
+                    "The effective interest rate disclosure is not required for this credit request.",
+                    item.citation,
+                )
+                if item.rule == "AR-09" and item.mark == NOT_APPLICABLE
+                else item
+                for item in decided
+            ]
+            covered = False
+            for request_id in self.requests:
+                scope = decision_scope(self.rt, self.application_id, request_id)
+                covered |= scope.state == "covered"
+                mark = ATTENTION if scope.state == "unknown" else IN_COMPLIANCE
+                reason = self.reason(mark, "DL-18", "credit_request", request_id, scope.reason, scope.citation)
+                (problems if scope.state == "unknown" else decided).append(reason)
+            if covered:
+                problems.extend(self._missing_fca_receipts(regime))
         if problems:
             problems.sort(key=lambda reason: MARKS.index(reason.mark))
             return RegimeStatus(regime.regime_id, problems[0].mark, tuple(problems))
         mark = IN_COMPLIANCE if applies else NOT_APPLICABLE
         return RegimeStatus(regime.regime_id, mark, tuple(decided))
+
+    def _missing_fca_receipts(self, regime: Regime) -> list[Reason]:
+        """A sent adverse notice without actual receipt needs evidence, not a violation mark."""
+        from los.deadlines.fca_notice_evidence import (
+            latest_actual_receipt,
+            required_notice_recipients,
+            written_notice_sends,
+        )
+
+        found = []
+        for event in events_of(self.rt, self.application_id, "EV-10"):
+            decision_id = event.payload.get("decision_id")
+            if not decision_id:
+                continue
+            decision = self.rt.store.get("credit_decision", decision_id, "decision")
+            if not decision or decision.value not in ADVERSE_DECISIONS:
+                continue
+            sent = written_notice_sends(self.rt, self.application_id, decision_id)
+            if not sent:
+                continue
+            for party_id in required_notice_recipients(self.rt, self.application_id):
+                if (
+                    party_id in sent
+                    and latest_actual_receipt(self.rt, self.application_id, decision_id=decision_id, party_id=party_id)
+                    is None
+                ):
+                    found.append(
+                        self.reason(
+                            ATTENTION,
+                            "DL-19",
+                            "application",
+                            self.application_id,
+                            f"The actual receipt of the adverse decision notice by {party_id} is not on file.",
+                            regime.citation,
+                        )
+                    )
+        return found
 
 
 def regime_statuses(rt: Runtime, application_id: str, regimes: list[Regime] | None = None) -> list[RegimeStatus]:

@@ -14,7 +14,8 @@ from pathlib import Path
 from los import retention
 from los.errors import ControlError
 from los.operations.registry import BadRequest, Call, NotFound, operation
-from los.reports import board, interfaces, lineage, regimes, ybs
+from los.reports import board, classification, interfaces, lineage, regimes, ybs
+from los.services.classification import record_classifications
 
 
 def _day(call: Call, name: str) -> date:
@@ -44,6 +45,44 @@ def report_catalog(call: Call) -> dict:
     with path.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     return {"items": [{**row, "regime_label": labels.get(row["regime_id"], "")} for row in rows]}
+
+
+@operation(
+    "reports.classification",
+    "GET",
+    "/reports/classification",
+    summary="Report original booked principal by activity",
+    roles=("loan_officer", "underwriter", "approver", "closer", "compliance", "examiner"),
+)
+def classification_report(call: Call) -> dict:
+    """Result: `{"classes", "unclassified", "total", "missing_principal", "reconciled"}`.
+
+    The original booked amount and activity evidence come from each loan's immutable snapshot. Missing principal
+    is listed by loan ID and makes reconciliation false. This is not current exposure or a regulatory Call Report.
+    """
+    return classification.classification_report(call.rt)
+
+
+@operation(
+    "classification.record",
+    "POST",
+    "/credit-requests/{credit_request_id}/classifications",
+    summary="Record dated local classifications",
+    roles=("loan_officer", "underwriter"),
+    body={"classifications": "Object", "change_reason": "Text?"},
+)
+def record_classification(call: Call) -> dict:
+    """Record local codes with a source and effective date for each classification. Returns request ID and ok."""
+    request_id = call.path["credit_request_id"]
+    if call.rt.conn.execute("SELECT 1 FROM credit_request WHERE id = ?", (request_id,)).fetchone() is None:
+        raise NotFound(f"there is no credit request {request_id}")
+    return record_classifications(
+        call.rt,
+        request_id,
+        by=call.user["user_id"],
+        classifications=call.body["classifications"],
+        change_reason=call.body.get("change_reason"),
+    )
 
 
 @operation("reports.ybs", "GET", "/reports/ybs", summary="Report the young, beginning and small farmer loans")

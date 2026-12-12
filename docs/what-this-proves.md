@@ -8,29 +8,31 @@ A lender with many regulatory duties can build a working loan origination system
 
 "Working" means that fictional loans go from the first contact to a booked loan or a denial. It does not mean that the system is ready for real loans.
 
+RESPA and the Military Lending Act are modeled for origination. A documented mortgage and lender establish a Regulation X route without removing the independent counseling duty. The MLA tests distinguish the exact borrower and request, block supported rates above 36 percent, and record scoped disclosure evidence. A preview or fictional bureau indicator is not proof of delivery or a statutory safe harbor.
+
 ## 2. The proof
 
-Run each command from the root of the repository. The numbers are those of 2026-12-08.
+Run each command from the root of the repository. The commands reproduce the measurements with the same inputs. The [cycle 9 summary](../test-cases/results/cycle-9-summary.md) records the final system test on 2026-12-12 and its evidence limits.
 
 | What | Number | Command |
 | --- | --- | --- |
-| Requirements | 225: 194 built, 31 deferred | `python3 scripts/trace.py reqs` |
-| Items with a rule ID that are done | 129 of 129 | `python3 scripts/trace.py coverage` |
-| Applicability rules, deadlines, notices in the specification | 19, 38, 11 | `python3 scripts/trace.py ids` |
-| Notice templates | 14 | `grep -c '^N-' data/reference/notices.csv` |
-| Operations of the API | 123 | `python3 scripts/dev.py los api list` |
-| Automated tests | 3111 pass | `python3 scripts/dev.py check` |
-| System test cases that pass | 30 of 30, with 1120 API calls | `python3 test-cases/run.py` |
-| Applications that the system test makes | 32: of all 42, 3 are booked and 4 denied | A, below |
-| Applications of the demonstration | 28 | B, below |
-| Job aids that a browser walk can run again | 7 | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
+| Requirements | 240, with 213 built and 27 deferred | `python3 scripts/trace.py reqs --strict` |
+| Rule and acceptance identifiers tracked by strict coverage | 218 done | `python3 scripts/trace.py coverage --strict` |
+| Applicability rules, deadlines, notices in the specification | 22, 45, 18 | `python3 scripts/trace.py ids` |
+| Notice templates | 21 | `rg -c '^N-' data/reference/notices.csv` |
+| Operations of the API | 211 | `python3 scripts/dev.py los api list` |
+| Automated tests | 4,947 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
+| System test cases that pass | 68 of 68, with 3,326 API calls | `python3 test-cases/run.py` |
+| Applications after the system test | 97, including 6 booked and 12 denied | A, below |
+| Applications after loading the demonstration | 29 total, including 19 added by the demonstration | B, below |
+| Job aids that a browser walk can run again | 7, plus the sample walk | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 
 ```bash
-# A: after the system test, list its applications (10 of the 42 are demonstration scenarios)
-python3 scripts/dev.py los api call applications.list --user u-officer --db var/system-test.sqlite3
+# A: after the system test, list its applications
+python3 scripts/dev.py los api call applications.list --user u-comp --db var/system-test.sqlite3
 # B: make the demonstration, then list its applications
 python3 scripts/dev.py los demo --prepare-only
-python3 scripts/dev.py los api call applications.list --user u-officer --db var/demo.sqlite3
+python3 scripts/dev.py los api call applications.list --user u-comp --db var/demo.sqlite3
 ```
 
 "Done" means that an item has code and a test with its ID. An acceptance test needs only the test. A "built" requirement has code or data with its ID, and not each one has its own test. These marks are claims of the developers. [traceability.md](./traceability.md) shows each one.
@@ -41,21 +43,22 @@ Each role has a [job aid](./job-aids/README.md) that a browser tool can run on a
 
 | Role | What the tester does |
 | --- | --- |
-| Loan Officer | Takes and prices an application, gives the Loan Estimate and orders a valuation. |
+| Loan Officer | Takes and prices an application, gives the Loan Estimate, orders a valuation and can record a supported guarantee through the API. |
 | Customer Service Representative | Enters an application, gets a fictional credit report and sends notices. |
 | Credit Analyst | Reads the scorecard, writes the credit narrative and records a decision with reasons. |
 | Appraiser | Records a value and certifies independence, without the amount asked. |
 | Compliance Specialist | Reads the compliance dashboard, approves an override and builds the HMDA register. |
-| Examiner | Follows a determination to its facts and citation, and changes no data. |
-| Approver, Closer, funding roles, Administrator | Approve, close, fund and book a loan. Move the demonstration clock and change a parameter. |
+| Examiner | Follows a determination to its facts and citation, reads original booked principal by activity, and changes no credit data. |
+| Approver, Closer, funding roles, Administrator | Approve, close, fund and book a loan. An Approver can record an evidenced HVCRE reclassification through the API. An Administrator can move the demonstration clock and change a parameter. |
 
 ## 3. What it does not prove
 
 - **No lawyer reviewed it.** No lawyer and no compliance officer reviewed the specification, the code or the working answers of the institution.
-- **Questions are open.** The owner has not decided four questions of the system test (`systest-o1` to `systest-o4` in the [issue folder](./spec/issues/)). Other issues are also open or deferred. For example, a user cannot refuse an override. The product can mark an empty application as complete.
-- **Parts are not built.** `docs/spec/deferred.csv` lists 31 requirements with reasons, among them HMDA fields, CECL, Call Report items and guarantees.
-- **Regimes are set aside.** Item OI-10 names them: OFAC screening, the SAFE Act and NMLS, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
-- **Some output is partial.** The Loan Estimate and the Closing Disclosure are summary sheets, not the official forms. The HMDA register data file has gaps and cannot be filed.
+- **Questions are open.** The owner decided the four older system-test questions. Other issues remain in the [issue folder](./spec/issues/), including tolerance credit-revision evidence, later valuation-revision authoring and creation of the annual HMDA reporting-year event.
+- **Parts are not built.** `docs/spec/deferred.csv` lists 27 requirements with reasons, among them HMDA fields, CECL and Call Report items. The booked-principal report is not current exposure. The demo ratings are not a calibrated loss scale.
+- **Regimes still set aside.** The product does not screen OFAC, verify SAFE Act registration or licensing, apply the Servicemembers Civil Relief Act, or determine state-law obligations. The lender identification fields do not verify NMLS registration.
+- **The origination models have boundaries.** RESPA servicing is outside the proof. The MLA evidence records do not authenticate documents or prove an actual Department or nationwide-bureau check. The supported closed-end payment and fee evidence differs from a complete open-end servicing calculation.
+- **Some output is partial.** The Loan Estimate and the Closing Disclosure provide modeled disclosure content. They do not use the layout of the official forms. Some conditional content needs more evidence, as the open issues explain. The HMDA register data file can show gaps and pending edits. It is not a filing or platform validation.
 - **No real connection.** There is no link to a credit bureau, flood vendor, document store, signature service or general ledger. The credit bureau is a fictional simulator.
 - **No authentication.** A person chooses a user and gives no password. Tax IDs are not encrypted. Do not open the product to a network or enter real data.
 - **No load test, security test or test by real staff.** A tool and software agents followed the job aids.
@@ -82,11 +85,11 @@ The project refused each item that does not help a tester of one role, a complia
 | Not built | Why the proof does not need it |
 | --- | --- |
 | Real connections to other systems | Each one needs a contract and private data. A simulator or a record shows where it fits. |
-| Authentication, single sign-on, branches, teams | Each institution has its own. The role check on each operation is the part that matters. |
+| Authentication, single sign-on, full branch and team administration | Each institution has its own. The demo records the originating office separately from the staff assignment. |
 | A portal for applicants, electronic mail, text messages, a mobile layout | The proof is about the work of the staff. |
 | Loan servicing, the general ledger, the Call Report, CECL | They are outside origination. |
 | A pricing engine | The Loan Officer enters the rate. Pricing is a business choice. |
 | A workflow designer or a form designer | Data and small functions are easier to read and check. |
-| The regimes of OI-10 | The specification set them aside. Counsel must say which ones apply. |
+| OFAC, SAFE Act licensing and registration, the Servicemembers Civil Relief Act and state law | These regimes remain outside the proof. Counsel must say which ones apply. |
 
 Next, take the [20-minute tour](./demo-script.md) or [run the demonstration with Docker](./run-with-docker.md).

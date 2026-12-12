@@ -18,6 +18,8 @@ DETAIL_KEYS = {
     "appraisal_required",
     "appraisal_exemption",
     "second_appraisal_required",
+    "second_appraisal_status",
+    "second_appraisal_reason",
     "principal_dwelling_collateral_id",
 }
 
@@ -48,6 +50,7 @@ def context(
     extra_pricing=None,
     purposes=("refinance_debt",),
     ar03="covered",
+    ar22=None,
     principal_dwelling=True,
     params=None,
     drop=(),
@@ -86,6 +89,8 @@ def context(
     outcomes = {("AR-02", "C1"): dwelling_flags}
     if ar03 is not None:
         outcomes[("AR-03", "CR1")] = ar03
+    if ar22 is not None:
+        outcomes[("AR-22", "CR1")] = ar22
     return RuleContext.for_test(
         facts=facts,
         children={
@@ -278,7 +283,7 @@ def test_a_subordinate_lien_hpml_requires_no_escrow():
 @pytest.mark.parametrize(
     ("overrides", "exemption"),
     [
-        ({"credit_request": {"qualified_mortgage": True}}, "qualified_mortgage"),
+        ({"ar22": Result("qualified_mortgage", details={"qm_status": "qualified"})}, "qualified_mortgage"),
         ({"credit_request": {"requested_amount": Decimal("35500.00")}}, "small_loan"),
         (
             {"collateral": {"collateral_type": "manufactured_home", "attached_to_real_property": "N"}},
@@ -347,22 +352,108 @@ def test_no_second_appraisal_when_the_credit_is_not_a_purchase():
 
 
 def test_no_second_appraisal_when_no_appraisal_is_required():
-    ctx = context(purposes=("purchase_dwelling",), credit_request={"qualified_mortgage": True})
+    ctx = context(
+        purposes=("purchase_dwelling",), ar22=Result("qualified_mortgage", details={"qm_status": "qualified"})
+    )
     result = run(ctx)
     assert result.outcome == "hpml"
     assert result.details["appraisal_required"] is False
     assert result.details["second_appraisal_required"] is False
 
 
-def test_an_absent_seller_fact_on_a_purchase_is_indeterminate():
+@pytest.mark.spec("AT-90")
+def test_atr_exclusion_and_legacy_qm_flag_do_not_supply_qm_appraisal_exemption():
+    ctx = context(credit_request={"qualified_mortgage": True}, ar22=Result("not_applicable"))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is True
+
+
+def test_an_absent_seller_fact_keeps_hpml_second_appraisal_pending():
     ctx = context(
         purposes=("purchase_dwelling",),
         collateral=seller_facts(85, "200000.00", "220001.00"),
         drop=(("collateral", "C1", "seller_acquisition_date"),),
     )
     result = run(ctx)
-    assert result.outcome == "indeterminate"
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "pending"
     assert result.missing_facts == ("collateral:C1:seller_acquisition_date",)
+
+
+@pytest.mark.spec("AT-23")
+def test_hpml_status_is_known_while_second_appraisal_facts_are_missing():
+    ctx = context(purposes=("purchase_dwelling",))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["rate_spread"] == "1.500"
+    assert result.details["escrow_required"] is True
+    assert result.details["appraisal_required"] is True
+    assert result.details["second_appraisal_status"] == "pending"
+    assert result.details["second_appraisal_required"] is None
+    assert "collateral:C1:seller_acquisition_date" in result.missing_facts
+    assert "pricing_terms:PT1:rate_spread" in ctx.facts_read
+
+
+def test_hpml_status_survives_unknown_bridge_term_without_guessing_duties():
+    ctx = context(
+        purposes=("purchase_dwelling",),
+        credit_request={"bridge_loan": True},
+        drop=(("credit_request", "CR1", "term_months"),),
+    )
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is None
+    assert result.details["appraisal_required"] is None
+    assert result.details["second_appraisal_required"] is None
+    assert result.details["second_appraisal_status"] == "pending"
+    assert "credit_request:CR1:term_months" in result.missing_facts
+    assert "first appraisal requirement" in result.details["second_appraisal_reason"]
+
+
+def test_hpml_refinance_needs_no_second_appraisal_with_unknown_bridge_term():
+    ctx = context(credit_request={"bridge_loan": True}, drop=(("credit_request", "CR1", "term_months"),))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is None and result.details["appraisal_required"] is None
+    assert result.details["second_appraisal_status"] == "not_required"
+    assert result.details["second_appraisal_required"] is False
+
+
+def test_hpml_second_appraisal_status_resolves_with_facts():
+    ctx = context(purposes=("purchase_dwelling",), collateral=seller_facts(90, "200000.00", "220001.00"))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "required"
+    assert result.details["second_appraisal_required"] is True
+
+
+def test_hpml_old_seller_acquisition_needs_no_price_to_decide():
+    facts = seller_facts(181, "200000.00", "220001.00")
+    del facts["seller_acquisition_price"]
+    del facts["contract_price"]
+    result = run(context(purposes=("purchase_dwelling",), collateral=facts))
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "not_required"
+    assert result.details["second_appraisal_required"] is False
+    assert "outside the resale window" in result.details["second_appraisal_reason"]
+
+
+def test_hpml_without_a_purpose_does_not_assume_a_nonpurchase():
+    result = run(context(purposes=()))
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "pending"
+    assert result.details["second_appraisal_required"] is None
+    assert result.missing_facts == ("credit_request:CR1:child:purpose_allocation",)
+    assert "credit purpose" in result.details["second_appraisal_reason"]
+
+
+def test_hpml_invalid_seller_chronology_stays_pending():
+    result = run(context(purposes=("purchase_dwelling",), collateral=seller_facts(-1, "200000", "220001")))
+    assert result.outcome == "hpml"
+    assert result.details["second_appraisal_status"] == "pending"
+    assert result.details["second_appraisal_required"] is None
+    assert "after the consumer agreement" in result.details["second_appraisal_reason"]
 
 
 # Missing facts.

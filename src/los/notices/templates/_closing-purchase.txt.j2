@@ -1,0 +1,73 @@
+This document has the content of the Closing Disclosure, not the page layout of the official form.
+
+Closing Disclosure
+This form shows your final loan terms and closing costs. Compare it with your Loan Estimate.
+
+{% set cd = closing_disclosure %}
+{% set loan = cd.loan %}
+{% set costs = cd.costs %}
+{% set payments = cd.projected_payments %}
+{% set contract = cd.contract %}
+Closing Information
+Date Issued: {{ date_issued | default('To be entered when mailed or delivered.') }}
+Closing Date: {{ cd.settlement.closing_date }}
+Disbursement Date: {{ cd.settlement.disbursement_date }}
+Settlement Agent: {{ cd.settlement.settlement_agent }}
+File #: {{ cd.settlement.settlement_file_number }}
+{% for property in cd.parties.properties %}
+Property: {{ property.line1 | default(property.line | default(property.location | default(''))) }}, {{ property.city | default('') }}, {{ property.state }} {{ property.postal_code }}
+{% endfor %}
+Sale Price: {{ cd.settlement.sale_price }}
+
+Transaction Information
+{% for borrower in cd.parties.applicants %}
+{% set address = borrower.mailing_address %}
+Borrower: {{ borrower.name }}
+{{ address.line1 }}{% if address.line2 is defined %}, {{ address.line2 }}{% endif %}, {{ address.city }}, {{ address.state }} {{ address.postal_code }}
+{% endfor %}
+Seller: {{ cd.seller.name }}
+{{ cd.seller.address }}
+Lender: {{ cd.parties.creditor_name }}
+
+Loan Information
+Loan Term: {{ loan.term_months // 12 }} years{% if loan.term_months % 12 %}, {{ loan.term_months % 12 }} months{% endif +%}
+Purpose: {{ loan.purpose }}
+Product: {{ loan.product }}
+Loan Type: {{ loan.loan_type }}
+Loan ID #: {{ cd.parties.loan_id }}
+
+Loan Terms
+Can this amount increase after closing?
+Loan Amount: {{ loan.amount | int if loan.amount == loan.amount | int else loan.amount }} | No
+Interest Rate: {{ loan.interest_rate }}% | No
+Monthly Principal & Interest: {{ loan.principal_and_interest }}
+Can Monthly Principal & Interest increase after closing? No
+Prepayment Penalty: {{ 'Yes' if loan.prepayment_penalty else 'No' }}
+{% if loan.prepayment_penalty %}
+As high as {{ loan.prepayment_penalty_maximum_display }} if you pay off the loan during {{ 'the first year' if loan.prepayment_penalty_year_display == 1 else 'the first ' ~ loan.prepayment_penalty_year_display ~ ' years' }}.
+{% endif %}
+Balloon Payment: No
+
+Projected Payments
+Payment Period: All scheduled years
+Principal & Interest: {{ payments.principal_and_interest }}
+Mortgage Insurance: {{ payments.mortgage_insurance }}
+Estimated Escrow: {{ payments.escrow }}
+Estimated Total Monthly Payment: {{ payments.total_payment }}
+Estimated Taxes, Insurance & Assessments: {{ payments.monthly_property_costs }} per month
+{% for label, cost in payments.property_costs.items() %}
+{% if cost %}
+{% set covered = payments.escrowed.get(label, 0) %}
+{{ label }} | In escrow: {{ 'Yes' if covered == cost else 'Partly' if covered else 'No' }}
+{% endif %}
+{% endfor %}
+See Escrow Account for details.
+
+Costs at Closing
+Closing Costs: {{ costs.closing_costs }}
+Total Loan Costs: {{ costs.loan_costs }}
+Total Other Costs: {{ costs.other_costs }}
+Lender Credits: {{ costs.general_lender_credits }}
+Cash to Close: {{ costs.cash_to_close }}
+
+Closing Cost Details

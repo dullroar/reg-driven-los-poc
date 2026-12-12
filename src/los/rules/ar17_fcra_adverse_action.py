@@ -6,9 +6,9 @@
 | No party has a credit report, or no report was used in the decision     | not_required     |
 | A report of a party has no `used_in_decision` fact                      | indeterminate    |
 
-When the latest decision names its reports, the rule reads only those reports and the scores that the decision
-stored. The other rows apply when it names none: then the rule reads the `used_in_decision` flag of each report.
-Two decisions with the same latest time both count.
+The rule uses the union of reports named by the latest decision and reports with a true use flag. It discloses
+only scores in a complete score-use declaration. Legacy records without that evidence require review. Two
+decisions with the same latest time both count.
 
 When the institution bases adverse action in whole or in part on a consumer report, the notice must name
 the consumer reporting agency. It must also say that the agency did not make the decision, give the right
@@ -18,9 +18,8 @@ factors, range, date and source (15 U.S.C. 1681m(a)).
 The rule runs for every application. Gate G-04 uses the result only when the action is adverse. The notice
 step reads the reports and the scores that `details` names.
 
-Subject: an application. Reads: `credit_reports_used` of the latest `credit_decision` (and `decided_at` when
-there are several); each `application_party` row of the application and its party, the `credit_report` rows of
-each party with their `used_in_decision` fact, and the IDs of the `credit_score` rows of each used report.
+Subject: an application. Reads `credit_reports_used` of the latest decisions, application parties, report-use
+flags, and the parent report of each explicitly used score.
 """
 
 from los.rules.base import INDETERMINATE, Result, RuleContext, rule
@@ -42,31 +41,46 @@ def fcra_adverse_action(ctx: RuleContext, application_id: str) -> Result:
     for link_id in ctx.children("application", application_id, "application_party"):
         party_ids.add(ctx.parent("application_party", link_id, "party"))
 
-    decision_ids, named = _named_by_decision(ctx, application_id)
+    decision_ids, entries = _named_by_decision(ctx, application_id)
     used_report_ids: set[str] = set()
     used_party_ids: set[str] = set()
     score_ids: set[str] = set()
-    if named:
-        for report_id, ids in named.items():
-            used_report_ids.add(report_id)
-            used_party_ids.add(ctx.parent("credit_report", report_id, "party"))
-            score_ids.update(ids)
-    else:
-        for party_id in sorted(party_ids):
-            for report_id in ctx.children("party", party_id, "credit_report"):
-                # No default: an absent fact must stop the rule, because the notice could miss a report.
-                if ctx.fact("credit_report", report_id, "used_in_decision"):
-                    used_report_ids.add(report_id)
-                    used_party_ids.add(party_id)
-                    score_ids.update(ctx.children("credit_report", report_id, "credit_score"))
+    named = {report_id for report_id, items in entries.items() if any(i.get("report_use_named", True) for i in items)}
+    used_report_ids.update(named)
+    for party_id in sorted(party_ids):
+        for report_id in ctx.children("party", party_id, "credit_report"):
+            if report_id not in named and ctx.fact("credit_report", report_id, "used_in_decision"):
+                used_report_ids.add(report_id)
+    unknown = []
+    for report_id in sorted(used_report_ids):
+        used_party_ids.add(ctx.parent("credit_report", report_id, "party"))
+        items = entries.get(report_id, [])
+        if not items or any(item.get("score_use_complete") is not True for item in items):
+            unknown.append(report_id)
+            continue
+        for item in items:
+            for score_id in item.get("credit_score_ids", []):
+                if ctx.parent("credit_score", score_id, "credit_report") != report_id:
+                    unknown.append(report_id)
+                else:
+                    score_ids.add(score_id)
 
     details = {
         "credit_report_ids": sorted(used_report_ids),
         "party_ids": sorted(used_party_ids),
         "score_disclosure_ids": sorted(score_ids),
+        "score_use_unknown_report_ids": sorted(set(unknown)),
     }
-    if named:
+    if decision_ids:
         details["decision_ids"] = decision_ids  # The notice checks that it prints the reports of this decision.
+    if unknown:
+        return Result(
+            INDETERMINATE,
+            details=details,
+            rationale="Review the evidence of score use for each report.",
+            cites=CITES,
+            missing_facts=tuple(f"credit_report:{item}:score_use" for item in sorted(set(unknown))),
+        )
     if used_report_ids:
         return Result(
             CONTENT_REQUIRED,
@@ -86,11 +100,10 @@ def fcra_adverse_action(ctx: RuleContext, application_id: str) -> Result:
     )
 
 
-def _named_by_decision(ctx: RuleContext, application_id: str) -> tuple[list[str], dict[str, list[str]]]:
-    """Return the latest decisions and `{credit report ID: score IDs}` that they name.
+def _named_by_decision(ctx: RuleContext, application_id: str) -> tuple[list[str], dict[str, list[dict]]]:
+    """Return the latest decisions and their report-use and score-use entries.
 
-    Both are empty when there is no decision, or when one of the latest decisions names no report. When a
-    decision has no time, each decision counts as a latest one (the more restrictive reading).
+    When a decision has no time, each decision counts as a latest one.
     """
     latest = ctx.children("application", application_id, "credit_decision")
     if len(latest) > 1:
@@ -98,11 +111,9 @@ def _named_by_decision(ctx: RuleContext, application_id: str) -> tuple[list[str]
         if all(times.values()):
             newest = max(times.values())
             latest = [item for item in latest if times[item] == newest]
-    named: dict[str, list[str]] = {}
+    named: dict[str, list[dict]] = {}
     for decision_id in latest:
         used = ctx.fact("credit_decision", decision_id, "credit_reports_used", default=None)
-        if not used:
-            return [], {}
-        for item in used:
-            named.setdefault(item["credit_report_id"], []).extend(item["credit_score_ids"])
+        for item in used or []:
+            named.setdefault(item["credit_report_id"], []).append(item)
     return sorted(latest), named

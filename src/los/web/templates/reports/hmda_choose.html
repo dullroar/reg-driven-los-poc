@@ -26,13 +26,51 @@
   </tbody>
 </table>
 </div>
+{% if year.submission %}
+<p>External submission recorded: {{ year.submission.submitted_at | datetime }}, {{ year.submission.issuing_agency }}; acknowledgment {{ year.submission.acknowledgment }}; certifier {{ year.submission.certifier }}; supporting document {{ year.submission.supporting_document }}.</p>
+{% endif %}
+{% if can("hmda.record_external_submission") and not year.submission %}
+<details><summary>Record an external submission already made</summary>
+<p>This records evidence only. It does not send a filing.</p>
+<form method="post" action="/reports/hmda/{{ year.year }}/external-submission" class="stack">
+<label for="submitted_{{ year.year }}">Submission time, including offset</label><input id="submitted_{{ year.year }}" name="submitted_at" placeholder="2028-02-28T10:00:00-06:00" required>
+<label for="agency_{{ year.year }}">Receiving agency</label><input id="agency_{{ year.year }}" name="issuing_agency" required>
+<label for="ack_{{ year.year }}">Acknowledgment</label><input id="ack_{{ year.year }}" name="acknowledgment" required>
+<label for="certifier_{{ year.year }}">Authorized certifier</label><input id="certifier_{{ year.year }}" name="certifier" required>
+<label for="document_{{ year.year }}">Supporting document identifier</label><input id="document_{{ year.year }}" name="supporting_document" required>
+<button type="submit">Record external submission evidence</button>
+</form></details>
+{% endif %}
 <h3>Register data file for {{ year.year }}</h3>
 {% if year.made %}
-{% if year.draft %}
-<p><a href="/reports/hmda/file/{{ year.year }}?draft=true">Download the register data file</a> as a draft. One quarter or more is open. The name of the draft has the word DRAFT.</p>
-{% else %}
-<p><a href="/reports/hmda/file/{{ year.year }}">Download the register data file</a>.</p>
+{% if year.guide %}
+<p><a href="/reports/hmda/file/{{ year.year }}{% if year.draft %}?draft=true{% endif %}">Download the register data file</a>{% if year.is_draft %} as a draft{% endif %}. {% if year.draft %}One quarter or more is open.{% else %}All four quarters are locked.{% endif %}{% if year.is_draft %} The name of the draft has the word DRAFT.{% endif %}</p>
 {% endif %}
+{% if year.redacted %}<p>Monitoring information is withheld for your role.</p>{% endif %}
+{% if year.guide %}
+<p><a href="{{ year.guide.url }}">{{ year.guide.year }} Filing Instructions Guide (version {{ year.guide.version }})</a>. {% if year.is_draft %}The data file is not ready for submission.{% else %}The listed local checks passed. They do not validate a platform submission.{% endif %}</p>
+<details>
+  <summary>Show local filing checks ({{ year.validation.ran | length }} checked, {{ year.validation.not_run | length }} not run)</summary>
+  <p>The listed checks run locally. They include the two published quality edits for origination charges and discount points.</p>
+  {% if year.validation.ran %}<p>Checks run. {{ year.validation.ran | join(", ") }}.</p>{% endif %}
+  {% if year.validation.findings %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Check</th><th>Line</th><th>Field numbers</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for issue in year.validation.findings %}
+    <tr><td>{{ issue.edit }}</td><td>{{ issue.line or "Whole data file" }}</td><td>{{ issue.fields | join(", ") or "None" }}</td><td>{{ issue.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if year.validation.not_run_groups %}
+  <p>Checks not run.</p>
+  <ul>{% for reason, edits in year.validation.not_run_groups.items() %}<li>{{ reason }} {{ edits | join(", ") }}.</li>{% endfor %}</ul>
+  {% endif %}
+</details>
+{% else %}<p>No supported filing guide is available for this year. This data file is not ready for submission.</p>{% endif %}
 {% if year.gaps %}
 <p><strong>The data file has gaps. A data file with gaps cannot be filed.</strong> The field of a gap is empty.</p>
 <details>
@@ -46,7 +84,7 @@
       <td>{{ "Transmittal sheet" if gap.record == 1 else "Register" }}</td>
       <td>{{ gap.field_number }}</td>
       <td>{{ gap.name }}</td>
-      <td>{% if gap.deferred %}The product does not build this field. <a href="/trace/{{ gap.requirement }}">Requirement {{ gap.requirement }}</a>{% else %}{{ gap.reason }}{% endif %}</td>
+      <td>{{ gap.reason }}{% if gap.deferred %} <a href="/trace/{{ gap.requirement }}">Requirement {{ gap.requirement }}</a>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

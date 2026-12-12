@@ -1,2 +1,2 @@
-id,credit_request_id,collateral_id,lien_position
-s03-cl-1,s03-cr-farm,s03-col-farm,1
+id,credit_request_id,collateral_id,lien_position,appraisal_exemption_claimed
+s03-cl-1,s03-cr-farm,s03-col-farm,1,business_loan_not_real_estate_dependent

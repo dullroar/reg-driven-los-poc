@@ -36,6 +36,7 @@
   {% set differing = t.differences | map(attribute="field") | list if t.differences is not none else [] %}
   <article class="card">
     <h3>{{ ("credit_request:" ~ t.credit_request_id) | name }}</h3>
+    <p><a href="/applications/{{ aid }}/disclosures/{{ t.credit_request_id }}">Review disclosures and tolerance</a></p>
     {% if t.differences is none %}<p>The approved terms or the executed terms are not recorded yet.</p>
     {% elif differing %}<p class="error" role="alert">The executed terms differ from the approved terms in: {% for field in differing %}{{ term_labels[field] }}{{ ", " if not loop.last }}{% endfor %}.</p>
     {% else %}<p>The executed terms equal the approved terms.</p>{% endif %}

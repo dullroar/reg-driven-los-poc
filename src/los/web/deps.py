@@ -27,8 +27,9 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup
 
-from los.operations import Outcome, call_operation, open_session
-from los.operations.registry import _outside_appraiser_reads
+from los.operations import Outcome, all_operations, call_operation, open_session
+from los.operations.local_time import local_date, local_display
+from los.operations.registry import _outside_appraiser_reads, _reads_only
 from los.web.forms import CLASS_NAMES, input_kind, plain_message
 
 COOKIE = "los_user"
@@ -134,6 +135,19 @@ def require_role(*roles: str):
     return check
 
 
+def require_operation(request: Request, operation_name: str) -> None:
+    """Use the operation registry's role predicates before showing its write-only form."""
+    operation = next(item for item in all_operations() if item.name == operation_name)
+    user = request.state.user
+    roles = user["roles"]
+    if (
+        (operation.method == "POST" and not operation.read_only_allowed and _reads_only(request.state.session, roles))
+        or (operation.roles and not set(operation.roles) & set(roles))
+        or _outside_appraiser_reads(operation, roles)
+    ):
+        raise HTTPException(status_code=403, detail="Your role cannot perform this action.")
+
+
 def role_message(message: str, roles: list[dict]) -> str:
     """Put the text of a refusal by role in the words of the screen. `roles` is the result of `system.roles`."""
     labels = {item["role"]: item["label"] for item in roles}
@@ -193,12 +207,25 @@ def _words(code: str) -> str:
     return str(code).replace("_", " ").capitalize()
 
 
-def _codes(code_set: str) -> dict[str, str]:
-    def read(request: Request) -> dict[str, str]:
+def _code_items(code_set: str) -> list[dict]:
+    def read(request: Request) -> list[dict]:
         outcome = operate(request, "catalog.code_set", path={"code_set": code_set})
-        return {item["code"]: item["label"] for item in outcome.data["items"]} if outcome.ok else {}
+        return outcome.data["items"] if outcome.ok else []
 
-    return _once(("codes", code_set), read)
+    return _once(("code_items", code_set), read)
+
+
+def _codes(code_set: str) -> dict[str, str]:
+    return {item["code"]: item["label"] for item in _code_items(code_set)}
+
+
+def nominal_from_recorded(value: Any) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        return None
+    text = str(value)
+    return next(
+        (item.get("nominal_class") for item in _code_items("credit_decision.risk_rating") if item["code"] == text), None
+    )
 
 
 def _roles() -> dict[str, str]:
@@ -303,13 +330,25 @@ def rate(_context, value: Any) -> str:
 
 @pass_context
 def date(_context, value: Any) -> str:
-    return NOT_RECORDED if _absent(value) else str(value)[:10]
+    return NOT_RECORDED if _absent(value) else local_date(value) or "Time zone or date not recorded"
 
 
 @pass_context
 def date_time(_context, value: Any) -> str:
-    """The date, hour and minute, as the value gives them. A value with no time gives the date."""
-    return NOT_RECORDED if _absent(value) else str(value)[:16].replace("T", " ")
+    """Show an instant in the institution zone, or a date without conversion."""
+    return NOT_RECORDED if _absent(value) else local_display(value) or "Time zone or date not recorded"
+
+
+@pass_context
+def date_cell(context, value: Any) -> str:
+    """Render an empty date cell without changing the date filter contract."""
+    return "No date set" if value is None or value == "" else date(context, value)
+
+
+@pass_context
+def datetime_cell(context, value: Any) -> str:
+    """Render an empty time cell without guessing the time zone."""
+    return "No date set" if value is None or value == "" else date_time(context, value)
 
 
 @pass_context
@@ -350,6 +389,17 @@ def compliance_mark(mark: str) -> Markup:
     )
 
 
+def official_citation_parts(value: str | None) -> list[dict[str, str | None]]:
+    """Use the same approved authority text and links on every screen, once per reference and request."""
+    citation = str(value) if value else NOT_RECORDED
+
+    def read(request: Request) -> list[dict[str, str | None]]:
+        outcome = operate(request, "citations.resolve", query={"citation": citation})
+        return outcome.data["parts"] if outcome.ok else [{"text": citation, "url": None}]
+
+    return _once(("citation", citation), read)
+
+
 TEMPLATES.env.filters.update(
     label=label,
     role_label=role_label,
@@ -360,11 +410,18 @@ TEMPLATES.env.filters.update(
     rate=rate,
     date=date,
     datetime=date_time,
+    date_cell=date_cell,
+    datetime_cell=datetime_cell,
     yes_no=yes_no,
     or_not_recorded=or_not_recorded,
     class_label=class_label,
 )
-TEMPLATES.env.globals.update(can=_can, compliance_mark=compliance_mark)
+TEMPLATES.env.globals.update(
+    can=_can,
+    compliance_mark=compliance_mark,
+    official_citation_parts=official_citation_parts,
+    nominal_from_recorded=nominal_from_recorded,
+)
 
 
 # ------------------------------------------------------------------------------------------------------ errors
@@ -466,4 +523,23 @@ def error_context(outcome: Outcome) -> dict:
         "fields": error.get("fields") or {},
         "blockers": error.get("blockers") or [],
         "code": error.get("code", ""),
+        "spec_ids": error.get("spec_ids") or [],
     }
+
+
+def stop_error_context(request: Request, outcome: Outcome, *, hmda: bool = False) -> dict:
+    """Enrich a refusal using the authorized read operation, preserving its API envelope."""
+    error = error_context(outcome)
+    if error["message"] == "a gate blocks this act":
+        error["message"] = "A gate stops this act."
+    error["blockers"] = [dict(blocker) for blocker in error["blockers"]]
+    for blocker in error["blockers"]:
+        code = blocker.get("code", "")
+        if code == "G04_REASONS_NOT_REVIEWED":
+            blocker["text"] = blocker.get("text", "").replace("against the file", "against the application")
+        if hmda and blocker.get("spec_id") == "AR-08" and not code.startswith("G08_"):
+            code = "G08_REVIEW"
+        found = operate(request, "gates.stop_advice", query={"code": code})
+        if found.ok:
+            blocker["next_step"] = found.data.get("next_step")
+    return error

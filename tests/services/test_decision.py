@@ -1,5 +1,6 @@
 """Decision services: decide, the notice of action, its receipt, and the answer to a counteroffer or a commitment."""
 
+import hashlib
 import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -9,12 +10,14 @@ import pytest
 from los.deadlines.engine import deadlines_of
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import notice_of_action_data, render
+from los.notices.send import record_receipt
 from los.rules import determinations
 from los.rules.engine import run_rules
 from los.services import credit_bureau, review, underwriting
 from los.services import decision as service
 from los.workflow.events import events_of
 from los.workflow.states import status_of
+from tests.organization_support import assign_office
 
 pytestmark = pytest.mark.spec("061", "094")
 
@@ -67,6 +70,21 @@ def drt(rt):
         row(rt, "party", party)
         row(rt, "application_party", link, application_id=APP, party_id=party)
         fact(rt, "application_party", link, "liability", "primary")
+        fact(rt, "application_party", link, "role", "applicant" if party == "P1" else "co_applicant")
+    fact(rt, "application", APP, "received_at", rt.clock.now())
+    fact(
+        rt,
+        "application",
+        APP,
+        "joint_intent_evidence",
+        {
+            "method": "signed_joint_application_form",
+            "date": rt.clock.today().isoformat(),
+            "applicant_party_ids": ["P1", "P2"],
+            "reference": "DOC-JOINT",
+        },
+        source="document",
+    )
     row(rt, "credit_request", REQUEST, application_id=APP)
     row(rt, "pricing_terms", "PT1", credit_request_id=REQUEST)
     fact(rt, "credit_request", REQUEST, "requested_amount", Decimal("400000.00"))
@@ -84,6 +102,7 @@ def drt(rt):
     for party in ("P1", "P2"):
         fact(rt, "party", party, "identity_verification", {"method": "id", "result": "verified"})
         fact(rt, "party", party, "alert_status", "none")
+    assign_office(rt, APP)
     return rt
 
 
@@ -304,15 +323,85 @@ def deny_with(rt, report_ids):
 
 
 @pytest.mark.spec("173", "AR-17", "N-01")
+def test_adverse_notice_sends_each_person_only_their_scores_and_tracks_receipts(drt):
+    report(drt, "R1", "S1", "P1", 640)
+    report(drt, "R2", "S2", "P2", 701)
+    fact(drt, "credit_report", "R2", "used_in_decision", True, source="third_party")
+    decision_id = service.decide(
+        drt,
+        APP,
+        "deny",
+        by=APPROVER,
+        risk_rating=5,
+        adverse_reasons=["credit_history"],
+        credit_report_ids=["R1"],
+        credit_score_ids_by_report={"R1": ["S1"], "R2": ["S2"]},
+    )
+    review_reasons(drt, decision_id)
+    ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    rows = drt.conn.execute("SELECT * FROM communication WHERE template_id = 'N-01' ORDER BY rowid").fetchall()
+    assert [row["communication_id"] for row in rows] == ids
+    assert [row["recipient_party_id"] for row in rows] == ["P1", "P2"]
+    assert "Credit score: 640" in rows[0]["content"] and "Credit score: 701" not in rows[0]["content"]
+    assert "Credit score: 701" in rows[1]["content"] and "Credit score: 640" not in rows[1]["content"]
+    for row in rows:
+        assert row["content_sha256"] == hashlib.sha256(row["content"].encode()).hexdigest()
+        snapshot = json.loads(row["data_snapshot"])
+        assert str(701 if row["recipient_party_id"] == "P1" else 640) not in json.dumps(snapshot)
+    service.record_notice_receipt(drt, APP, date(2027, 4, 5), by=APPROVER)
+    record_receipt(drt, ids[1], datetime(2027, 4, 6, 12, tzinfo=UTC), "actual", by=APPROVER)
+    receipts = [event for event in events_of(drt, APP, "EV-11") if "received_at" in event.payload]
+    assert len(receipts) == 1
+    assert receipts[0].payload["communication_id"] == ids[0]
+    assert all(row[2] is not None for row in comms(drt))
+    retry_ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    retry = drt.conn.execute(
+        "SELECT recipient_party_id, content FROM communication WHERE communication_id IN (?, ?) ORDER BY rowid",
+        retry_ids,
+    ).fetchall()
+    assert [row["recipient_party_id"] for row in retry] == ["P1", "P2"]
+    assert "701" not in retry[0]["content"] and "640" not in retry[1]["content"]
+    assert len([event for event in events_of(drt, APP, "EV-11") if "received_at" in event.payload]) == 1
+
+
+def test_no_communication_is_stored_if_a_recipient_cannot_be_rendered(drt, monkeypatch):
+    decision_id = deny(drt)
+    review_reasons(drt, decision_id)
+    original = service.notice_of_action_data
+
+    def build(rt, application_id, decision, *, recipient_party_id):
+        if recipient_party_id == "P2":
+            raise ControlError("Review this recipient.")
+        return original(rt, application_id, decision, recipient_party_id=recipient_party_id)
+
+    monkeypatch.setattr(service, "notice_of_action_data", build)
+    with pytest.raises(ControlError, match="Review this recipient"):
+        service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    assert comms(drt) == []
+
+
+@pytest.mark.spec("173", "AR-17", "N-01")
 def test_a_decision_with_one_of_two_reports_gives_n01_with_one_score(drt):
     report(drt, "R1", "S1", "P1", 640)
     report(drt, "R2", "S2", "P2", 701)
-    decision_id = deny_with(drt, ["R2"])
+    fact(drt, "credit_report", "R1", "used_in_decision", False, source="third_party")
+    decision_id = service.decide(
+        drt,
+        APP,
+        "deny",
+        by=APPROVER,
+        risk_rating=5,
+        adverse_reasons=["credit_history"],
+        credit_report_ids=["R2"],
+        credit_score_ids_by_report={"R2": ["S2"]},
+    )
     used = drt.store.get("credit_decision", decision_id, "credit_reports_used").value
-    assert used == [{"credit_report_id": "R2", "credit_score_ids": ["S2"]}]
+    assert used == [
+        {"credit_report_id": "R2", "credit_score_ids": ["S2"], "report_use_named": True, "score_use_complete": True}
+    ]
     assert drt.store.get("credit_report", "R2", "used_in_decision").value is True
-    assert drt.store.get("credit_report", "R1", "used_in_decision").value == "Unknown"
-    data = notice_of_action_data(drt, APP, decision_id)
+    assert drt.store.get("credit_report", "R1", "used_in_decision").value is False
+    data = notice_of_action_data(drt, APP, decision_id, recipient_party_id="P2")
     assert [s["score"] for r in data["consumer_report"]["reports"] for s in r["scores"]] == [701]
     text = render("N-01", data).text
     assert "Credit score: 701" in text and "Credit score: 640" not in text
@@ -328,6 +417,49 @@ def test_a_decision_refuses_a_report_that_is_not_of_a_party_before_any_write(drt
         deny_with(drt, report_ids)
     assert drt.conn.execute("SELECT COUNT(*) FROM credit_decision").fetchone()[0] == 0
     assert drt.store.get("credit_report", "R1", "used_in_decision").value == "Unknown"
+
+
+@pytest.mark.spec("173", "AR-17")
+def test_score_declaration_does_not_mark_a_report_used(drt):
+    report(drt, "R1", "S1", "P1", 640)
+    report(drt, "R2", "S2", "P2", 701)
+    fact(drt, "credit_report", "R2", "used_in_decision", True, source="third_party")
+    decision_id = service.decide(
+        drt,
+        APP,
+        "deny",
+        by=APPROVER,
+        risk_rating=5,
+        adverse_reasons=["credit_history"],
+        credit_report_ids=["R1"],
+        credit_score_ids_by_report={"R1": ["S1"], "R2": []},
+    )
+    entries = stored(drt, decision_id, "credit_reports_used")
+    assert entries[1] == {
+        "credit_report_id": "R2",
+        "credit_score_ids": [],
+        "report_use_named": False,
+        "score_use_complete": True,
+    }
+    assert drt.store.get("credit_report", "R2", "used_in_decision").value is True
+    assert determinations.current(drt.conn, "AR-17", APP).details["credit_report_ids"] == ["R1", "R2"]
+
+
+def test_score_declaration_refuses_a_score_from_another_report(drt):
+    report(drt, "R1", "S1", "P1", 640)
+    report(drt, "R2", "S2", "P2", 701)
+    with pytest.raises(FactError):
+        service.decide(
+            drt,
+            APP,
+            "deny",
+            by=APPROVER,
+            risk_rating=5,
+            adverse_reasons=["credit_history"],
+            credit_report_ids=["R1"],
+            credit_score_ids_by_report={"R1": ["S2"]},
+        )
+    assert drt.conn.execute("SELECT COUNT(*) FROM credit_decision").fetchone()[0] == 0
 
 
 def scored_file(rt, *tax_ids, amount="200000.00"):
@@ -375,7 +507,7 @@ def test_a_scored_denial_takes_the_reasons_and_the_reports_of_the_scorecard(drt)
     assert [item["credit_report_id"] for item in stored(drt, decision_id, "credit_reports_used")] == reports
     for report_id in reports:
         assert drt.store.get("credit_report", report_id, "used_in_decision").value is True
-    data = notice_of_action_data(drt, APP, decision_id)
+    data = notice_of_action_data(drt, APP, decision_id, recipient_party_id="P2")
     assert "A payment was late in the last twelve months" in render("N-01", data).text
 
 

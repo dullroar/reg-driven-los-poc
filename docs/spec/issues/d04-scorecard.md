@@ -38,4 +38,8 @@ The institution decision P-15 gives the parameters. This step built these rules:
 
 Applied in revision 3, as a working answer of the institution (P-15). Section 3.11, the new attributes and "Scored path". Section 4, `DenialReason`. See `s01-spec-revision-3-code-followups`, items 6 and 7.
 
+The follow-up adds the demo reason mapping for all nine synthetic score factors. N-01 keeps the specific words of each actual adopted reason. The HMDA register reports only the actual ranked decision for the credit request and keeps the mapping version with the evidence. It does not treat a bureau factor as a decision reason merely because the bureau sent it. A legacy reason too broad to choose the correct FIG category or specific Other text remains for review.
+
+The pre-decision draft is human evidence. It keeps `staff_observed` and the authenticated writer in `collected_by`. A decision that inherits the draft keeps its writer. If the decider supplies new text, that text records the decider. Older draft facts and their historical source stay unchanged.
+
 The institution has not set a maximum age of a credit report for a score. The specification marks it open. Owner to decide, if the owner wants a limit.

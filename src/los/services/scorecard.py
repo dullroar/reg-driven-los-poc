@@ -51,6 +51,7 @@ class Borrower:
     score: int | None
     credit_report_id: str | None = None
     key_factors: tuple[str, ...] = ()
+    credit_score_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -110,8 +111,16 @@ def denial_reasons(key_factors: Iterable[str], reference_dir: str | Path) -> lis
     with (Path(reference_dir) / REASONS_FILE).open(encoding="utf-8", newline="") as handle:
         by_factor = {row["factor_code"]: row["denial_reason"] for row in csv.DictReader(handle)}
     codes = {factor.text: factor.code for factor in credit_bureau.load_factors(reference_dir)}
-    found = (by_factor.get(codes.get(text, "")) for text in key_factors)
-    return list(dict.fromkeys(code for code in found if code))
+    from los.denial_reasons import REASONS
+
+    found = []
+    for text in key_factors:
+        factor = codes.get(text, "")
+        code = by_factor.get(factor)
+        mapped = REASONS.get(code) if code else None
+        if mapped is not None and mapped.factor_code == factor:
+            found.append(code)
+    return list(dict.fromkeys(found))
 
 
 def _parameter(rt: Runtime, name: str) -> Any:
@@ -163,14 +172,14 @@ def _borrower(rt: Runtime, party_id: str) -> Borrower:
             if (facts.get("model_name"), facts.get("model_version")) == model and type(score) is int:
                 factors = facts.get("key_factors") or []
                 factors = factors if isinstance(factors, list) else [factors]
-                scores.append((score, tuple(str(item) for item in factors)))
+                scores.append((score, tuple(str(item) for item in factors), row["id"]))
         if not scores:
             continue
         pulled_at = _value(rt, "credit_report", report["id"], "pulled_at")
         key = (pulled_at is not None, "" if pulled_at is None else pulled_at.isoformat(), position)
         if best is None or key > best[0]:
-            score, factors = min(scores, key=lambda item: item[0])
-            best = (key, Borrower(party_id, individual, score, report["id"], factors))
+            score, factors, score_id = min(scores, key=lambda item: item[0])
+            best = (key, Borrower(party_id, individual, score, report["id"], factors, score_id))
     return best[1] if best is not None else Borrower(party_id, individual, None)
 
 

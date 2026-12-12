@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Review the purpose analysis{% endblock %}
+{% block content %}
+<h1>Review the purpose analysis</h1>
+<p><a href="/applications/{{ application_id }}/tasks">Back to tasks</a> · <a href="/e/credit_request/{{ credit_request_id }}/primary_purpose_analysis/history">Analysis history</a></p>
+<p>Consider the applicant's stated purpose and the facts of the transaction. A percentage alone does not decide the primary purpose.</p>
+{% if previous is mapping %}
+<h2>Previous analysis</h2>
+<p>Conclusion: {{ previous.conclusion | words }}. Reasons: {{ previous.reasons }}</p>
+<p>Recorded by: {{ previous.analyst_user_id | user_name }}</p>
+{% else %}<p>No previous analysis is recorded.</p>{% endif %}
+{% if can("purpose_analysis.record") %}
+{% if previous is mapping %}<form method="post" class="stack">
+  <input type="hidden" name="action" value="confirm">
+  <button type="submit">Confirm the previous analysis</button>
+</form>{% endif %}
+<h2>Record a new analysis</h2>
+<form method="post" class="stack">
+  <label for="conclusion">Primary purpose</label>
+  <select id="conclusion" name="conclusion" required>
+    <option value="">Select a purpose</option>
+    <option value="consumer">Consumer</option>
+    <option value="agricultural">Agricultural</option>
+    <option value="business_commercial">Business or commercial</option>
+  </select>
+  <label for="reasons">Reasons for the conclusion</label>
+  <textarea id="reasons" name="reasons" rows="4" required></textarea>
+  <button type="submit">Record the analysis</button>
+</form>
+{% else %}<p>Only a Loan Officer or Credit Analyst can record the analysis.</p>{% endif %}
+{% endblock %}

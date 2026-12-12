@@ -78,7 +78,7 @@
       { "shot": "credit-request-form", "caption": "The form for a credit request" },
       { "click": "Add the credit request" },
       { "expect": "The credit request was added." },
-      { "expect": "Application A-2027-0028 Marisol T. Penrose" },
+      { "expect": "Application A-2027-0029 Marisol T. Penrose" },
       { "expect": "Devin A. Penrose" },
       { "select": "Notice recipient of the application", "value": "Marisol T. Penrose" },
       { "click": "Record the notice recipient" },
@@ -101,8 +101,8 @@
   {
     "title": "Record a supporting document and ask for a verification",
     "actions": [
-      { "open": { "application": "A-2027-0028" } },
-      { "expect": "Application A-2027-0028 Marisol T. Penrose" },
+      { "open": { "application": "A-2027-0029" } },
+      { "expect": "Application A-2027-0029 Marisol T. Penrose" },
       { "select": "Type of the supporting document", "value": "Tax return" },
       { "fill": "Who gave the document", "value": "Marisol T. Penrose" },
       { "click": "Record the document" },
@@ -156,7 +156,9 @@
       { "click": "Preview", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
       { "expect": "This preview stores nothing." },
       { "shot": "loan-estimate-preview", "caption": "The preview of the Loan Estimate" },
-      { "click": "Back to the notices" },
+      { "click": "Disclosures and tolerance for this credit request" },
+      { "expect": "Closing-cost tolerance" },
+      { "click": "Notices and refund evidence" },
       { "select": "Recipient", "value": "Tobias N. Harkness", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
       { "select": "Method", "value": "In person", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
       { "click": "Send", "within": "Loan Estimate (summary sheet) (N-08-LE)" },
@@ -176,7 +178,7 @@
   {
     "title": "See what you cannot do: price a credit request",
     "actions": [
-      { "open": { "application": "A-2027-0028" } },
+      { "open": { "application": "A-2027-0029" } },
       { "expect": "Only a Loan Officer can set the pricing." },
       { "expect_not": "Mark complete and start underwriting" },
       { "shot": "no-pricing", "caption": "The application page does not let you set the pricing" }

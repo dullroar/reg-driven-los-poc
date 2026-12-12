@@ -77,6 +77,12 @@ def _follow_scorecard(rt: Runtime, application_id: str, decision: str, details: 
     read = [borrower.credit_report_id for borrower in found.borrowers]
     named = list(details.get("credit_report_ids") or ())
     details["credit_report_ids"] = [*named, *(report_id for report_id in read if report_id not in named)]
+    declared = dict(details.get("credit_score_ids_by_report") or {})
+    for borrower in found.borrowers:
+        report_id, score_id = borrower.credit_report_id, borrower.credit_score_id
+        if report_id is not None and score_id is not None:
+            declared[report_id] = list(dict.fromkeys([*declared.get(report_id, []), score_id]))
+    details["credit_score_ids_by_report"] = declared
 
 
 # -- the credit narrative -----------------------------------------------------------------------------
@@ -95,8 +101,8 @@ def narrative(rt: Runtime, application_id: str) -> str | None:
 def record_narrative(rt: Runtime, application_id: str, text: str, *, by: str) -> None:
     """Write or change the credit narrative before the decision. The history stays.
 
-    The catalog gives the attribute the class `D`, so that the generic fact operation can not write it. Thus the
-    source is `system_derived`. `collected_by` names the analyst.
+    The dedicated operation records the authenticated analyst as the author.
+    The generic fact operation does not write this field.
     """
     if not text.strip():
         raise FactError("The credit narrative has no text.", field="credit_narrative")
@@ -108,7 +114,7 @@ def record_narrative(rt: Runtime, application_id: str, text: str, *, by: str) ->
         application_id,
         "credit_narrative",
         text.strip(),
-        source="system_derived",
+        source="staff_observed",
         collected_by=by,
         change_reason="credit narrative changed",
     )
@@ -132,7 +138,15 @@ def decide(rt: Runtime, application_id: str, decision: str, *, by: str, **detail
     details["decision_basis"] = basis
     if basis == SCORED:
         _follow_scorecard(rt, application_id, decision, details)
-    details["credit_narrative"] = (details.get("credit_narrative") or "").strip() or narrative(rt, application_id)
+    explicit_narrative = (details.get("credit_narrative") or "").strip()
+    if explicit_narrative:
+        details["credit_narrative"] = explicit_narrative
+        details["narrative_author"] = by
+    else:
+        draft = rt.store.get("application", application_id, "credit_narrative")
+        details["credit_narrative"] = draft.value if draft else None
+        if draft:
+            details["narrative_author"] = draft.collected_by
     on_file = underwriting.get(rt, application_id)
     standards = [dict(s) for s in details.get("standards") or on_file["standards"]]
     details["standards"] = standards
@@ -276,16 +290,21 @@ def send_notice_of_action(
         if not gate.passed:
             text = "; ".join(blocker.text for blocker in gate.blockers)
             raise ControlError(f"The gate G-04 blocks the notice of action: {text}", spec_ids=("G-04", "022", "023"))
-    data = notice_of_action_data(rt, application_id, decision_id)
+    recipients = recipients_of(rt, application_id)
+    data_by_recipient = {
+        recipient: notice_of_action_data(rt, application_id, decision_id, recipient_party_id=recipient)
+        for recipient in recipients
+    }
     with transaction(rt.conn):
         ids = send_notice(
             rt,
             application_id,
             NOTICE_OF_ACTION,
-            recipient_party_ids=recipients_of(rt, application_id),
+            recipient_party_ids=recipients,
             method=method,
             by=by,
-            data=data,
+            data=data_by_recipient[recipients[0]],
+            data_by_recipient=data_by_recipient,
             sent_at=sent_at,
             event_details={"decision": decision.value, "decision_id": decision_id} if decision else None,
         )
@@ -369,7 +388,7 @@ def accept_counteroffer(rt: Runtime, application_id: str, *, by: str, accepted_a
             COUNTEROFFER_ACCEPTED,
             by=by,
             occurred_at=when,
-            payload={"decision_id": decision_id},
+            payload={"decision_id": decision_id, "approved_request_ids": sorted(terms_of)},
         )
         transition(
             rt, application_id, "approved", by=by, occurred_at=event.occurred_at, reason="Counteroffer accepted."

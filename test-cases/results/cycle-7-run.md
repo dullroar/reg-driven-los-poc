@@ -1,0 +1,3105 @@
+# System test results (generated)
+
+API calls: 2604. Cases: 56. Passed: 56.
+
+| Case | Title | Result | Checks | Failed |
+| --- | --- | --- | --- | --- |
+| HP-01 | Consumer rural home purchase, two applicants, from application to booked loan | pass | 130 | 0 |
+| HP-02 | Agricultural operating loan to a family LLC, with owner guarantors, to booked loan | pass | 70 | 0 |
+| HP-03 | Farm real estate purchase with the farmhouse: appraisal copy rule, no monitoring request (AT-07) | pass | 25 | 0 |
+| HP-04 | Denied operating loan: adverse action notice controls and a timely credit review (AT-16, AT-17) | pass | 38 | 0 |
+| HP-05 | HMDA register: compliance builds and locks 2027Q1 and finds the booked HP-01 loan (AT-19) | pass | 18 | 0 |
+| EC-01 | Rural home eligibility at the population line: 2,500 eligible, 2,501 not (AR-10) | pass | 40 | 0 |
+| EC-02 | HPML at the line: APOR 6.550, APR 8.050 is HPML, 8.049 is not (AT-08) | pass | 48 | 0 |
+| EC-03 | Young farmer on the 36th birthday: young the day before, not young on the day (AT-10) | pass | 23 | 0 |
+| EC-04 | Lending limit: 27.5M exposure plus 3.0M is blocked, plus 2.5M passes (AT-12) | pass | 28 | 0 |
+| EC-05 | Valuation type for a cash-rented farm at 250,000.00 / .01 / 1,000,000.01, and the business-loan exemption (AT-14) | pass | 55 | 0 |
+| EC-06 | Credit review request on day 31 is out of time: logged, no committee (AT-16) | pass | 32 | 0 |
+| EC-14 | Deadlines around Independence Day 2027 (Sun 07-04, observed Mon 07-05) on both calendars | pass | 34 | 0 |
+| EC-07 | Fees before the Loan Estimate: appraisal fee blocked by G-01, credit report fee allowed (AT-21) | pass | 33 | 0 |
+| EC-08 | Monitoring information: hidden from the underwriter, the attempt is logged (AT-22) | pass | 35 | 0 |
+| EC-09 | Bad input is refused with the documented error, and nothing is half-written | pass | 18 | 0 |
+| EC-10 | Acts out of order are refused by the workflow | pass | 22 | 0 |
+| EC-11 | Separation of duties: self-approval of overrides and parameters is refused | pass | 38 | 0 |
+| EC-12 | Territory: an applicant wholly outside the chartered territory (Johnson County) | pass | 25 | 0 |
+| EC-13 | Flood: home in zone AE, 400,000 loan, designated; G-05 blocked until the policy and N-06 (AT-15) | pass | 58 | 0 |
+| EC-15 | A purpose edit that makes consumer use primary makes Regulation Z apply (AT-20) | pass | 42 | 0 |
+| EC-16 | Incomplete application: notice of incompleteness and the daily job | pass | 23 | 0 |
+| EC-17 | Counteroffer not accepted by the expiry date is closed by the daily job | pass | 29 | 0 |
+| EC-19 | Names with diacritics, an apostrophe and a hyphen survive storage and search | pass | 37 | 0 |
+| RC-01 | Customer service representative enters an application; only the loan officer prices and completes it | pass | 34 | 0 |
+| RC-02 | Appraiser completes the appraisal of the order, and does not read the loan amount or the decision | pass | 45 | 0 |
+| RC-03 | Examiner reads, changes nothing, and does not see the monitoring values | pass | 44 | 0 |
+| RC-04 | Scored approval: bureau report, recommendation, decision, score disclosure and DL-30 at closing | pass | 105 | 0 |
+| RC-05 | Scored denial: specific reasons, and the notice of action holds the score facts | pass | 64 | 0 |
+| RC-06 | Compliance marks: missed Loan Estimate, attention until a fact arrives, and 'does not apply' | pass | 65 | 0 |
+| RC-07 | Work lists of two loan officers, and unique application numbers | pass | 38 | 0 |
+| DC-F07 | Annual HMDA external evidence uses the correct reporting year and weekend | pass | 30 | 0 |
+| DC-F08 | Institution clock and examiner see the same reason evidence | pass | 45 | 0 |
+| DC-D04 | HMDA lock holds an unresolved case and preserves the locked row | pass | 51 | 0 |
+| DC-D03 | Joint application requires timely evidence before an offer | pass | 94 | 0 |
+| DC-D07 | Denial and withdrawal end future duties without erasing completed evidence | pass | 92 | 0 |
+| DC-D10 | Shared costs and a second building preserve separate loan duties | pass | 85 | 0 |
+| DC-F04 | FCA rights remain applicable to a consumer producer without EIR | pass | 56 | 0 |
+| DC-F03 | Individual score notices remain scoped to consumer and credit request | pass | 75 | 0 |
+| DC-D09 | Consumer-producer YBS, report receipt and scoped reasons completion | pass | 57 | 0 |
+| DC-F01 | HMDA agricultural property use is independent of personal credit purpose | pass | 70 | 0 |
+| DC-F06 | Empty intake cannot be marked complete | pass | 10 | 0 |
+| DC-D02 | HPML status is independent of second-appraisal facts | pass | 48 | 0 |
+| DC-D05 | Valuation classification and repayment-source uncertainty | pass | 56 | 0 |
+| DC-D06 | Purpose allocation change requires a named current analysis | pass | 37 | 0 |
+| DC-F05 | Three flood buildings share one loan-level coverage total | pass | 106 | 0 |
+| DC-D08 | Flood escrow exceptions remain scoped to the eligible policy | pass | 68 | 0 |
+| DC-F02 | Valuation copy waivers and HPML timing remain independent | pass | 104 | 0 |
+| CB-02 | A guarantee adds only its documented amount and can end | pass | 62 | 0 |
+| CB-03 | Office assignment and actual originator evidence remain distinct | pass | 69 | 0 |
+| CB-04 | Activity classification needs evidence and does not change booked history | pass | 80 | 0 |
+| CB-05 | Eligible farm company commercial project through booking and reclassification | pass | 75 | 0 |
+| CB-06 | Documented risk assessment and delegated decision grade | pass | 43 | 0 |
+| CC-01 | Documented purchase mortgage is covered by Regulation X origination rules | pass | 49 | 0 |
+| CC-02 | Documented agricultural operating credit is exempt from Regulation X | pass | 15 | 0 |
+| CC-03 | Covered borrower is refused an above-limit Military Lending Act offer | pass | 32 | 0 |
+| CC-04 | Documented covered-member home borrower has a dwelling-secured MLA exclusion | pass | 37 | 0 |
+
+## HP-01: Consumer rural home purchase, two applicants, from application to booked loan
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Marcus J. Lindqvist (HTTP 200)
+- [x] add address to party 1d7597813f7c462f91b2de3ddf6cecda (HTTP 200)
+- [x] record facts on party 1d7597813f7c462f91b2de3ddf6cecda (HTTP 200)
+- [x] add financial_statement to party 1d7597813f7c462f91b2de3ddf6cecda (HTTP 200)
+- [x] record facts on financial_statement a62fecb446b64db29954a82e3c51cf45 (HTTP 200)
+- [x] add income_line to financial_statement a62fecb446b64db29954a82e3c51cf45 (HTTP 200)
+- [x] add co_applicant Danielle R. Lindqvist (HTTP 200)
+- [x] add address to party 7525fe77cd3c438e95bfd51dbaa07421 (HTTP 200)
+- [x] record facts on party 7525fe77cd3c438e95bfd51dbaa07421 (HTTP 200)
+- [x] add financial_statement to party 7525fe77cd3c438e95bfd51dbaa07421 (HTTP 200)
+- [x] record facts on financial_statement 5c66297b32aa41bbb138f2e35bca9425 (HTTP 200)
+- [x] add income_line to financial_statement 5c66297b32aa41bbb138f2e35bca9425 (HTTP 200)
+- [x] record facts on application 64bf8d5c2aff4a168af97d63c248f97e (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 8283367b10d74804abea0e02b9a9eeb8 (HTTP 200)
+- [x] record facts on collateral 8283367b10d74804abea0e02b9a9eeb8 (HTTP 200)
+- [x] record facts on collateral 8283367b10d74804abea0e02b9a9eeb8 (HTTP 200)
+- [x] record facts on purpose_allocation 4dd405d01e7741998a1b8fa25bcaf601 (HTTP 200)
+- [x] record facts on credit_request bf2735f00c9941fdb2a47da0dd39d71e (HTTP 200)
+- [x] add structure to collateral 8283367b10d74804abea0e02b9a9eeb8 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 8283367b10d74804abea0e02b9a9eeb8 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] record facts on credit_request bf2735f00c9941fdb2a47da0dd39d71e (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] the 285,000 consumer loan has its evaluation type without a repayment source
+- [x] read the evaluation details (HTTP 200)
+- [x] the separate property income documentation question remains undecided
+- [x] add repayment_source to credit_request bf2735f00c9941fdb2a47da0dd39d71e (HTTP 200)
+- [x] read the application date (HTTP 200)
+- [x] record facts on application 64bf8d5c2aff4a168af97d63c248f97e (HTTP 200)
+- [x] record the monitoring information the applicant gave (HTTP 200)
+- [x] record the monitoring information the applicant gave (HTTP 200)
+- [x] the APR with no finance charge is the note rate
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-01 says consumer purpose
+- [x] AR-03 says Regulation Z covers the loan
+- [x] AR-05 says not HPML (APR under APOR 6.550)
+- [x] AR-12 says Story County is in the territory
+- [x] read the deadlines (HTTP 200)
+- [x] DL-01 (Loan Estimate) is due Thu 2027-03-04
+- [x] rely on the appraisal (HTTP 200)
+- [x] send the appraisal copy N-03 (HTTP 200)
+- [x] send the Loan Estimate (HTTP 200)
+- [x] the Loan Estimate is stored as a communication
+- [x] record the receipt of the Loan Estimate (HTTP 200)
+- [x] give the written list of settlement service providers (HTTP 200)
+- [x] read the deadlines (HTTP 200)
+- [x] DL-03 (provider list) is met
+- [x] record the intent to proceed (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] check gate G-03 (HTTP 200)
+- [x] gate G-03 (decision) passes
+- [x] record the underwriting standards (HTTP 200)
+- [x] approve the credit (HTTP 200)
+- [x] the status is approved
+- [x] the applicants accept the commitment (HTTP 200)
+- [x] record the executed terms (HTTP 200)
+- [x] send the Closing Disclosure (HTTP 200)
+- [x] record the receipt of the Closing Disclosure (HTTP 200)
+- [x] record the fictional RESPA evidence document (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA property evidence (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA lender evidence (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA transaction evidence (HTTP 200)
+- [x] assess the documented RESPA evidence (HTTP 200)
+- [x] read the request determination (HTTP 200)
+- [x] AR-20 covers this home request
+- [x] record a synthetic counseling evidence document (HTTP 200)
+- [x] record a synthetic counseling evidence document (HTTP 200)
+- [x] record when the lender received enough information for the counseling list (HTTP 200)
+- [x] read the counseling duty (HTTP 200)
+- [x] the office calendar puts the counseling list due Thursday
+- [x] preview the fictional list (HTTP 200)
+- [x] all ten sample organizations are labeled fictional
+- [x] read the counseling duty (HTTP 200)
+- [x] a preview does not meet the duty
+- [x] record a synthetic counseling evidence document (HTTP 200)
+- [x] record a synthetic counseling evidence document (HTTP 200)
+- [x] record attested distinct proof of prior provision for this synthetic loan (HTTP 200)
+- [x] read the counseling duty (HTTP 200)
+- [x] the distinct provision evidence meets the original counseling duty
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] read deadlines (HTTP 200)
+- [x] set the clock to 2027-03-09T09:00:00-06:00 (HTTP 200)
+- [x] send N-05 (HTTP 200)
+- [x] read the current flood determination duties (HTTP 200)
+- [x] record the exact building's flood determination (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] consummate (HTTP 200)
+- [x] the status is consummated
+- [x] authorize the disbursement (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] record facts on collateral_link cddf3a1936a34bd682d628e2a4048609 (HTTP 200)
+- [x] add insurance_policy to collateral 8283367b10d74804abea0e02b9a9eeb8 (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] release the funds (HTTP 200)
+- [x] the status is funded
+- [x] book the loan (HTTP 200)
+- [x] the status is booked
+- [x] read the origination snapshot (HTTP 200)
+- [x] the snapshot holds the booked rate
+- [x] read events (HTTP 200)
+- [x] the event log holds EV-01
+- [x] the event log holds EV-03
+- [x] the event log holds EV-05
+- [x] the event log holds EV-06
+- [x] the event log holds EV-04
+- [x] the event log holds EV-10
+- [x] the event log holds EV-14
+- [x] the event log holds EV-16
+- [x] the event log holds EV-17
+- [x] the event log holds EV-18
+- Note: Determinations after the six TRID elements: {'AR-01': 'consumer', 'AR-02': 'dwelling', 'AR-03': 'covered', 'AR-04': 'covered', 'AR-05': 'not_hpml', 'AR-06': 'regime_a', 'AR-07': 'applies', 'AR-08': 'reportable', 'AR-09': 'not_required', 'AR-10': 'rural_home', 'AR-11': 'not_applicable', 'AR-12': 'in_territory', 'AR-13': 'appraisal_licensed_or_certified', 'AR-14': 'not_applicable', 'AR-15': 'within_limit', 'AR-16': 'not_in_sfha', 'AR-17': 'not_required', 'AR-18': 'not_applicable', 'AR-19': 'not_hvcre', 'AR-20': 'indeterminate', 'AR-21': 'not_covered', 'G-03': 'joint_intent_proved'}
+- Note: G-05 blockers cleared, in order: ['G05_BEFORE_EARLIEST_CONSUMMATION_DATE', 'DL-25_NOT_MET', 'DL-26_NOT_MET']
+
+## HP-02: Agricultural operating loan to a family LLC, with owner guarantors, to booked loan
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Hartwig Prairie Grain, LLC (HTTP 200)
+- [x] add address to party a8600b91299a45b6a2a8757c6f2b7926 (HTTP 200)
+- [x] record facts on party a8600b91299a45b6a2a8757c6f2b7926 (HTTP 200)
+- [x] add financial_statement to party a8600b91299a45b6a2a8757c6f2b7926 (HTTP 200)
+- [x] add income_line to financial_statement c04a2eaf93244120a4dad13a32fe0e01 (HTTP 200)
+- [x] add income_line to financial_statement c04a2eaf93244120a4dad13a32fe0e01 (HTTP 200)
+- [x] record facts on application 16fdc5f0d22e4ad793fccfb1e3211b13 (HTTP 200)
+- [x] add guarantor Karl D. Hartwig (HTTP 200)
+- [x] record facts on party 17a3ba750f924e9c819dd4f8af98dd61 (HTTP 200)
+- [x] the officer can record that the owner owns the entity (party_relationship)
+- [x] add guarantor Brenda K. Hartwig (HTTP 200)
+- [x] record facts on party f476a16f8edb4371a0126a834689b15d (HTTP 200)
+- [x] the officer can record that the owner owns the entity (party_relationship)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 8fedef93bf324ebbb4db7a2a8673afb0 (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 8fedef93bf324ebbb4db7a2a8673afb0 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] record the supported farm activity (HTTP 200)
+- [x] record facts on credit_request 8fedef93bf324ebbb4db7a2a8673afb0 (HTTP 200)
+- [x] record facts on party 17a3ba750f924e9c819dd4f8af98dd61 (HTTP 200)
+- [x] record facts on party f476a16f8edb4371a0126a834689b15d (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-01 says agricultural purpose
+- [x] AR-03 says Regulation Z does not apply
+- [x] AR-09 says the EIR disclosure is required
+- [x] AR-10 says eligible as a farmer
+- [x] AR-15 says within the lending limit
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read the AR-14 determination (HTTP 200)
+- [x] AR-14 reads both owners of the LLC
+- [x] read the deadlines (HTTP 200)
+- [x] no Loan Estimate deadline (DL-01) exists
+- [x] list tasks (HTTP 200)
+- [x] a Loan Estimate can not be sent for an exempt loan
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] check gate G-03 (HTTP 200)
+- [x] gate G-03 (decision) passes
+- [x] record the underwriting standards (HTTP 200)
+- [x] approve the credit (HTTP 200)
+- [x] the borrower accepts the commitment (HTTP 200)
+- [x] record the executed terms (HTTP 200)
+- [x] read the closing gate (HTTP 200)
+- [x] G-05 needs the EIR disclosure N-04 (DL-24)
+- [x] send the EIR disclosure N-04 (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] send N-05 (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record facts on application_party 3d85d97cbca24f8a858d783e2420b6ae (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] consummate (HTTP 200)
+- [x] the status is consummated
+- [x] authorize the disbursement (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] record facts on collateral_link d2da6d8c3a2a428ba6087dd7ed405498 (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] release the funds (HTTP 200)
+- [x] the status is funded
+- [x] book the loan (HTTP 200)
+- [x] the status is booked
+- Note: Determinations: {'AR-01': 'agricultural', 'AR-02': 'not_a_dwelling', 'AR-03': 'exempt_business_or_agricultural_purpose', 'AR-04': 'not_covered', 'AR-05': 'not_applicable', 'AR-06': 'regime_c', 'AR-07': 'does_not_apply', 'AR-08': 'excluded', 'AR-09': 'required', 'AR-10': 'farmer_rancher_aquatic', 'AR-11': 'full_time', 'AR-12': 'in_territory', 'AR-13': 'not_real_estate', 'AR-14': 'not_ybs', 'AR-15': 'within_limit', 'AR-16': 'no_structure', 'AR-17': 'not_required', 'AR-18': 'not_applicable', 'AR-19': 'not_hvcre', 'AR-20': 'exempt', 'AR-21': 'not_covered', 'G-03': 'not_joint'}
+- Note: Tasks: []
+- Note: G-05 blockers before the disclosures: ['DL-24_NOT_MET', 'DL-25_NOT_MET', 'G05_SIGNING_AUTHORITY_MISSING']
+- Note: G-05 blockers cleared after N-04: ['DL-25_NOT_MET', 'G05_SIGNING_AUTHORITY_MISSING']
+
+## HP-03: Farm real estate purchase with the farmhouse: appraisal copy rule, no monitoring request (AT-07)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Gerald W. Vander Ploeg (HTTP 200)
+- [x] add address to party 0700bdd804b1480e90267cc487067ede (HTTP 200)
+- [x] record facts on party 0700bdd804b1480e90267cc487067ede (HTTP 200)
+- [x] add financial_statement to party 0700bdd804b1480e90267cc487067ede (HTTP 200)
+- [x] add income_line to financial_statement eac22bdd38d048e0b59ee3eb7177569d (HTTP 200)
+- [x] record facts on application b4af888663d245c68cb85c8406f0a7af (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 857212ea5cb2450489b6a6d174001311 (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 857212ea5cb2450489b6a6d174001311 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record facts on credit_request 857212ea5cb2450489b6a6d174001311 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-02: the farmhouse is a dwelling
+- [x] AR-07: the appraisal-copy rule applies
+- [x] AR-03: Regulation Z does not apply
+- [x] read the deadlines (HTTP 200)
+- [x] N-03 notice (DL-13) is due on the third business day, Thu 2027-03-04
+- [x] ask whether to request monitoring information (HTTP 200)
+- [x] monitoring information is not requested (not a principal-dwelling purchase)
+- Note: Determinations: {'AR-01': 'agricultural', 'AR-02': 'dwelling', 'AR-03': 'exempt_business_or_agricultural_purpose', 'AR-04': 'not_covered', 'AR-05': 'not_applicable', 'AR-06': 'indeterminate', 'AR-07': 'applies', 'AR-08': 'excluded', 'AR-09': 'required', 'AR-10': 'farmer_rancher_aquatic', 'AR-11': 'full_time', 'AR-12': 'in_territory', 'AR-13': 'valuation', 'AR-14': 'indeterminate', 'AR-15': 'within_limit', 'AR-16': 'indeterminate', 'AR-17': 'not_required', 'AR-18': 'not_applicable', 'AR-19': 'not_hvcre', 'AR-20': 'exempt', 'AR-21': 'not_covered', 'G-03': 'not_joint'}
+
+## HP-04: Denied operating loan: adverse action notice controls and a timely credit review (AT-16, AT-17)
+
+- [x] set the clock to 2027-03-22T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Dale A. Reinholt (HTTP 200)
+- [x] add address to party 12a272e01e134331bb29407243daeafc (HTTP 200)
+- [x] record facts on party 12a272e01e134331bb29407243daeafc (HTTP 200)
+- [x] add financial_statement to party 12a272e01e134331bb29407243daeafc (HTTP 200)
+- [x] add income_line to financial_statement 9a087f1f957449b08519d95f39932751 (HTTP 200)
+- [x] record facts on application f8226e3d63e74f32b1a8bda54175151c (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 5cb55ef3758a40a0b190e78cb011c14d (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 5cb55ef3758a40a0b190e78cb011c14d (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] set the clock to 2027-04-01T09:00:00-06:00 (HTTP 200)
+- [x] record the standards (coverage not met) (HTTP 200)
+- [x] a denial for an unmet standard needs no exception (spec 7.3, G-03 for a denial)
+- [x] the status is denied
+- [x] read the decision (HTTP 200)
+- [x] the reasons are kept in rank order
+- [x] N-01 is refused before a second user confirms the reasons (G-04)
+- [x] the approver who denied can not confirm the reasons (HTTP 403 control)
+- [x] a second user confirms the reasons (HTTP 200)
+- [x] record receipt of the notice on 2027-04-05 (HTTP 200)
+- [x] set the clock to 2027-05-05T09:00:00-06:00 (HTTP 200)
+- [x] the written review request arrives 2027-05-05 (HTTP 200)
+- [x] a request on day 30 is timely
+- [x] the status is under_review
+- [x] a meeting with less than the notice period is refused (DL-20) (HTTP 403 control)
+- [x] schedule the committee for 2027-06-01 (HTTP 200)
+- [x] read deadlines (HTTP 200)
+- [x] the meeting notice is due by 2027-05-17 (AT-17)
+- [x] the committee decision is due by 2027-07-01 (AT-17)
+- Note: N-01 after confirmation: HTTP 200
+- Note: Review deadlines: {'DL-20': '2027-05-17', 'DL-21': '2027-07-01'}
+
+## HP-05: HMDA register: compliance builds and locks 2027Q1 and finds the booked HP-01 loan (AT-19)
+
+- [x] a loan officer can not read the register (HTTP 403 role)
+- [x] build the 2027Q1 register (HTTP 200)
+- [x] read the 2027Q1 register (HTTP 200)
+- [x] the register holds the Lindqvist loan of 285,000 (HP-01)
+- [x] the register leaves out the agricultural LLC loan (HP-02)
+- [x] the HP-01 row is valid: no lock blocker names it
+- [x] read the seeded application (HTTP 200)
+- [x] the seeded final action waits for its missing AR-08 determination
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-08 finds the seeded loan reportable
+- [x] record the simulated monitoring response (HTTP 200)
+- [x] rebuild with the seeded final action (HTTP 200)
+- [x] read the rebuilt quarter (HTTP 200)
+- [x] the booked loan and seeded denial are on the register
+- [x] the rebuilt rows have no register problems
+- [x] lock the completed quarter (HTTP 200)
+- [x] a locked quarter can not be built again
+- Note: Build answer: {'quarter': '2027Q1', 'row_count': 1}
+- Note: The seed's applicant monitoring response below is simulated for this system test.
+
+## EC-01: Rural home eligibility at the population line: 2,500 eligible, 2,501 not (AR-10)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Jessica M. Halvorson (HTTP 200)
+- [x] add address to party af4e425520944770b266ae70e28d129e (HTTP 200)
+- [x] record facts on party af4e425520944770b266ae70e28d129e (HTTP 200)
+- [x] add financial_statement to party af4e425520944770b266ae70e28d129e (HTTP 200)
+- [x] record facts on financial_statement b555082f5fc4455fab2e2794ca4c45e1 (HTTP 200)
+- [x] add income_line to financial_statement b555082f5fc4455fab2e2794ca4c45e1 (HTTP 200)
+- [x] record facts on application 25d485cf1da44d4eba913155a142aa22 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] record facts on collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] record facts on collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] record facts on purpose_allocation 0739a4d66290443b9062fd405a8ed874 (HTTP 200)
+- [x] record facts on credit_request b9095f98c697455e907830ca028ac554 (HTTP 200)
+- [x] add repayment_source to credit_request b9095f98c697455e907830ca028ac554 (HTTP 200)
+- [x] add structure to collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record facts on collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] population 2500 gives AR-10 rural_home
+- [x] record facts on collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] population 2501 gives AR-10 ineligible
+- [x] record facts on collateral 3d7836c64c8142ddbc395d459f1eb8ee (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] population 1639 gives AR-10 rural_home
+
+## EC-02: HPML at the line: APOR 6.550, APR 8.050 is HPML, 8.049 is not (AT-08)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Luis A. Castañeda (HTTP 200)
+- [x] add address to party 9b30c4a970fd4be29f20e25e94f6762f (HTTP 200)
+- [x] record facts on party 9b30c4a970fd4be29f20e25e94f6762f (HTTP 200)
+- [x] add financial_statement to party 9b30c4a970fd4be29f20e25e94f6762f (HTTP 200)
+- [x] record facts on financial_statement 01bdcd51ce704ee58e6410f2165daa3c (HTTP 200)
+- [x] add income_line to financial_statement 01bdcd51ce704ee58e6410f2165daa3c (HTTP 200)
+- [x] record facts on application 17dbe4117c7c47b3a5978ec9df94d2ec (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral d40edac20ae34b0389844beead2b1eeb (HTTP 200)
+- [x] record facts on collateral d40edac20ae34b0389844beead2b1eeb (HTTP 200)
+- [x] record facts on collateral d40edac20ae34b0389844beead2b1eeb (HTTP 200)
+- [x] record facts on purpose_allocation ccda263815174923b0d9222055798ceb (HTTP 200)
+- [x] record facts on credit_request d0c36c339fb944259ac8e0ce16f29f68 (HTTP 200)
+- [x] add repayment_source to credit_request d0c36c339fb944259ac8e0ce16f29f68 (HTTP 200)
+- [x] add structure to collateral d40edac20ae34b0389844beead2b1eeb (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral d40edac20ae34b0389844beead2b1eeb (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] the APOR for 2027-03-01, 30-year fixed, is 6.550
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read HPML details (HTTP 200)
+- [x] APR 8.050 gives HPML before seller facts
+- [x] the second appraisal is pending
+- [x] read HPML compliance (HTTP 200)
+- [x] HPML attention names the pending second appraisal
+- [x] record facts on collateral d40edac20ae34b0389844beead2b1eeb (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read resolved HPML details (HTTP 200)
+- [x] APR 8.050 gives HPML
+- [x] seller facts resolve the second appraisal
+- [x] reprice at 8.049 (HTTP 200)
+- [x] the APR is 8.049
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] APR 8.049 gives not HPML
+- [x] a rate sent as a JSON number with a fraction is refused (HTTP 400 bad_request)
+
+## EC-03: Young farmer on the 36th birthday: young the day before, not young on the day (AT-10)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Cody J. Brandt (HTTP 200)
+- [x] add address to party 6b189f852d144473bbe095ffa68aab52 (HTTP 200)
+- [x] record facts on party 6b189f852d144473bbe095ffa68aab52 (HTTP 200)
+- [x] add financial_statement to party 6b189f852d144473bbe095ffa68aab52 (HTTP 200)
+- [x] add income_line to financial_statement 4bdec82ec49b4dd790712b1083d1f57c (HTTP 200)
+- [x] record facts on application 97d812633516414c86978fad32e0f07f (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request b84086ca63c74a22a4c33277443399fb (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request b84086ca63c74a22a4c33277443399fb (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record facts on credit_request b84086ca63c74a22a4c33277443399fb (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] closing 2027-06-14 (age 35): YBS
+- [x] record facts on credit_request b84086ca63c74a22a4c33277443399fb (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] closing 2027-06-15 (age 36): not YBS
+- Note: AR-14 details on 2027-06-15: On 2027-06-15 the loan is young: no, beginning: no, small: no (gross cash farm income 412000.00 against the limit 350000.00). The loan is not a YBS loan.
+
+## EC-04: Lending limit: 27.5M exposure plus 3.0M is blocked, plus 2.5M passes (AT-12)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Twin Rivers Agri-Holdings, Inc. (HTTP 200)
+- [x] add address to party d958a79a30ea4b4097922fcc662f702a (HTTP 200)
+- [x] record facts on party d958a79a30ea4b4097922fcc662f702a (HTTP 200)
+- [x] add financial_statement to party d958a79a30ea4b4097922fcc662f702a (HTTP 200)
+- [x] add income_line to financial_statement 94b3d24cc84b4af090ba99924e6fad82 (HTTP 200)
+- [x] record facts on application 4f2a2540e1dc42b5883ed6dafc0a71e3 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 7731fb80feb34cfe837ee5ecd2149289 (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 7731fb80feb34cfe837ee5ecd2149289 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] record the supported farm activity (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] 3,000,000 more gives 30,500,000: over the 30,000,000 limit
+- [x] mark the application complete (HTTP 200)
+- [x] check gate G-03 (HTTP 200)
+- [x] G-03 blocks the decision on AR-15
+- [x] record facts on credit_request 7731fb80feb34cfe837ee5ecd2149289 (HTTP 200)
+- [x] record facts on purpose_allocation 45a589adaf1f4edabe96c19658ff37ae (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] 2,500,000 gives 30,000,000: at the limit, passes
+- [x] an underwriter (authority 1,000,000) can not approve 2,500,000 (HTTP 403 )
+
+## EC-05: Valuation type for a cash-rented farm at 250,000.00 / .01 / 1,000,000.01, and the business-loan exemption (AT-14)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Marilyn J. Eckhoff (HTTP 200)
+- [x] add address to party 046cad02768e4c6a8b1c60a260a90a5f (HTTP 200)
+- [x] record facts on party 046cad02768e4c6a8b1c60a260a90a5f (HTTP 200)
+- [x] add financial_statement to party 046cad02768e4c6a8b1c60a260a90a5f (HTTP 200)
+- [x] add income_line to financial_statement 1b7a6820128e45b5b74dfbf3dec48032 (HTTP 200)
+- [x] record facts on application 619bf75b92cf484f93beb49f40a32ea5 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 9130adc8b31c4cd89fa14ab2ea6de3fa (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 9130adc8b31c4cd89fa14ab2ea6de3fa (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record facts on credit_request 9130adc8b31c4cd89fa14ab2ea6de3fa (HTTP 200)
+- [x] record facts on collateral_link 5815e7a52b0e408aa8e6f1bfaaef5c21 (HTTP 200)
+- [x] record facts on repayment_source af9a8d873e6d4746a38dba0d017c0878 (HTTP 200)
+- [x] record facts on credit_request 9130adc8b31c4cd89fa14ab2ea6de3fa (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] transaction value 250000.00 gives valuation
+- [x] record facts on credit_request 9130adc8b31c4cd89fa14ab2ea6de3fa (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] transaction value 250000.01 gives appraisal_licensed_or_certified
+- [x] record facts on credit_request 9130adc8b31c4cd89fa14ab2ea6de3fa (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] transaction value 1000000.00 gives appraisal_licensed_or_certified
+- [x] record facts on credit_request 9130adc8b31c4cd89fa14ab2ea6de3fa (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] transaction value 1000000.01 gives appraisal_certified
+- [x] take the application (HTTP 200)
+- [x] add applicant Gerald W. Vander Ploeg (HTTP 200)
+- [x] add address to party fa23ac46c2ac4af6acac1abf5eadab59 (HTTP 200)
+- [x] record facts on party fa23ac46c2ac4af6acac1abf5eadab59 (HTTP 200)
+- [x] add financial_statement to party fa23ac46c2ac4af6acac1abf5eadab59 (HTTP 200)
+- [x] add income_line to financial_statement 1b3308a69b9c4f43b1c1ab21385b704d (HTTP 200)
+- [x] record facts on application b25191ef7076468389f99d1b7e8a940b (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request e230797e39004d859ee83a2c5c71b294 (HTTP 200)
+- [x] record facts on credit_request e230797e39004d859ee83a2c5c71b294 (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request e230797e39004d859ee83a2c5c71b294 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record facts on credit_request e230797e39004d859ee83a2c5c71b294 (HTTP 200)
+- [x] record facts on collateral_link 49bc890002dc47a588c110f5bbfa4570 (HTTP 200)
+- [x] record facts on repayment_source d69f2f485e2e478b90730a776b36b632 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] 600,000 farm purchase repaid from crop income (not rent): exempt, a valuation is enough
+
+## EC-06: Credit review request on day 31 is out of time: logged, no committee (AT-16)
+
+- [x] set the clock to 2027-03-22T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Shawna L. Petersen (HTTP 200)
+- [x] add address to party b7aff5e060c646d790470c43fca00e79 (HTTP 200)
+- [x] record facts on party b7aff5e060c646d790470c43fca00e79 (HTTP 200)
+- [x] add financial_statement to party b7aff5e060c646d790470c43fca00e79 (HTTP 200)
+- [x] add income_line to financial_statement a08469147da8488db9960b5f36fb45f1 (HTTP 200)
+- [x] record facts on application a68e041da50c4484b6ae978716e28826 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 3aa13abb1a32485487dd422068c35a3e (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 3aa13abb1a32485487dd422068c35a3e (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] set the clock to 2027-04-01T09:00:00-06:00 (HTTP 200)
+- [x] record the standards (coverage not met) (HTTP 200)
+- [x] a denial for an unmet standard needs no exception (spec 7.3, G-03 for a denial)
+- [x] a second user confirms the reasons (HTTP 200)
+- [x] send N-01 by mail (HTTP 200)
+- [x] record receipt 2027-04-05 (HTTP 200)
+- [x] set the clock to 2027-05-06T09:00:00-06:00 (HTTP 200)
+- [x] a request arrives 2027-05-06 (HTTP 200)
+- [x] the request is not timely
+- [x] the status stays denied
+- [x] list tasks (HTTP 200)
+- [x] no committee task exists
+- [x] events (HTTP 200)
+- Note: Events after the late request: ['review_request_out_of_time', 'EV-11', 'notice_received:N-01', 'EV-11', 'hmda_final_action_recorded', 'will_not_consummate']
+
+## EC-14: Deadlines around Independence Day 2027 (Sun 07-04, observed Mon 07-05) on both calendars
+
+- [x] set the clock to 2027-07-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Rachel S. Kim-Delgado (HTTP 200)
+- [x] add address to party 7c611f346e46479d9063789ad5b21027 (HTTP 200)
+- [x] record facts on party 7c611f346e46479d9063789ad5b21027 (HTTP 200)
+- [x] add financial_statement to party 7c611f346e46479d9063789ad5b21027 (HTTP 200)
+- [x] record facts on financial_statement d3001d5ffeca460b876a22180e4dc2e9 (HTTP 200)
+- [x] add income_line to financial_statement d3001d5ffeca460b876a22180e4dc2e9 (HTTP 200)
+- [x] record facts on application 266eefec926c4dbda462b93ce83913f9 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 2467636bb6aa4ea8a1743037891b7e39 (HTTP 200)
+- [x] record facts on collateral 2467636bb6aa4ea8a1743037891b7e39 (HTTP 200)
+- [x] record facts on collateral 2467636bb6aa4ea8a1743037891b7e39 (HTTP 200)
+- [x] record facts on purpose_allocation 5ede657d217f4e10820ca407da311ad4 (HTTP 200)
+- [x] record facts on credit_request dd8efa38a01d410ea1f7c5650b13162b (HTTP 200)
+- [x] add repayment_source to credit_request dd8efa38a01d410ea1f7c5650b13162b (HTTP 200)
+- [x] add structure to collateral 2467636bb6aa4ea8a1743037891b7e39 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 2467636bb6aa4ea8a1743037891b7e39 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] read the deadlines (HTTP 200)
+- [x] DL-01 counts BD-G and skips the observed holiday: due Wed 2027-07-07
+- [x] mail the Loan Estimate on 2027-07-01 (HTTP 200)
+- [x] read the deadlines (HTTP 200)
+- [x] DL-02 counts BD-P (Saturday and observed Monday count): earliest Fri 2027-07-09
+- [x] presumed receipt of the mailed LE is Mon 2027-07-05 (3 BD-P)
+- Note: Earliest consummation after mailing: {'date': '2027-07-09', 'rows': [{'deadline_id': 168, 'deadline_rule_id': 'DL-02', 'title': 'Earliest consummation after Loan Estimate', 'due_at': '2027-07-09', 'status': 'open', 'class': 'M', 'method': 'not_before', 'trigger_event_id': 439, 'trigger_event': 'EV-05', 'satisfied_by_event_id': None, 'subject_id': '266eefec926c4dbda462b93ce83913f9', 'calendar': 'BD-P', 'citation': '§ 1026.19(e)(1)(iii)(B)', 'note': ''}]}
+
+## EC-07: Fees before the Loan Estimate: appraisal fee blocked by G-01, credit report fee allowed (AT-21)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Jessica M. Halvorson (HTTP 200)
+- [x] add address to party 77dda993f54140f087bce584891ccd4a (HTTP 200)
+- [x] record facts on party 77dda993f54140f087bce584891ccd4a (HTTP 200)
+- [x] add financial_statement to party 77dda993f54140f087bce584891ccd4a (HTTP 200)
+- [x] record facts on financial_statement f670d628630741b5a032555075d58f6d (HTTP 200)
+- [x] add income_line to financial_statement f670d628630741b5a032555075d58f6d (HTTP 200)
+- [x] record facts on application 63e2520bc2074b5e8748d6be6371b8d1 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 44b07171826747c89123e0699fa11426 (HTTP 200)
+- [x] record facts on collateral 44b07171826747c89123e0699fa11426 (HTTP 200)
+- [x] record facts on collateral 44b07171826747c89123e0699fa11426 (HTTP 200)
+- [x] record facts on purpose_allocation 8fde00c80ed343598d8fdf64d5d39693 (HTTP 200)
+- [x] record facts on credit_request d3b3d65a15114f28a5fa9ee451d0a6b0 (HTTP 200)
+- [x] add repayment_source to credit_request d3b3d65a15114f28a5fa9ee451d0a6b0 (HTTP 200)
+- [x] add structure to collateral 44b07171826747c89123e0699fa11426 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 44b07171826747c89123e0699fa11426 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] the appraisal fee is blocked (HTTP 409 gate_blocked)
+- [x] the blockers name the Loan Estimate receipt or intent to proceed
+- [x] a credit report fee is allowed
+
+## EC-08: Monitoring information: hidden from the underwriter, the attempt is logged (AT-22)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Jessica M. Halvorson (HTTP 200)
+- [x] add address to party 22bb8f049be0400fa88e6423c200ed8b (HTTP 200)
+- [x] record facts on party 22bb8f049be0400fa88e6423c200ed8b (HTTP 200)
+- [x] add financial_statement to party 22bb8f049be0400fa88e6423c200ed8b (HTTP 200)
+- [x] record facts on financial_statement a416b97f10a348898b77188327303bdf (HTTP 200)
+- [x] add income_line to financial_statement a416b97f10a348898b77188327303bdf (HTTP 200)
+- [x] record facts on application 0d6e38bb1f42437cabdb083ca7f5bd8f (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral c446019e11c64ccd9d378a488a4dd394 (HTTP 200)
+- [x] record facts on collateral c446019e11c64ccd9d378a488a4dd394 (HTTP 200)
+- [x] record facts on collateral c446019e11c64ccd9d378a488a4dd394 (HTTP 200)
+- [x] record facts on purpose_allocation 0ca9fe46c8de48158fd713d4b5247294 (HTTP 200)
+- [x] record facts on credit_request 1b6cbf55e7644182bf3331d5f5057e8e (HTTP 200)
+- [x] add repayment_source to credit_request 1b6cbf55e7644182bf3331d5f5057e8e (HTTP 200)
+- [x] add structure to collateral c446019e11c64ccd9d378a488a4dd394 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral c446019e11c64ccd9d378a488a4dd394 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record monitoring information (HTTP 200)
+- [x] the underwriter is refused (HTTP 403 restricted)
+- [x] the refusal does not leak the values
+- [x] the application overview does not show the values to the underwriter
+- [x] compliance reads the access log (HTTP 200)
+- [x] the log holds the refused attempt of the underwriter
+- [x] the underwriter can not read the log (HTTP 403 )
+
+## EC-09: Bad input is refused with the documented error, and nothing is half-written
+
+- [x] no X-LOS-User header (HTTP 401 no_user)
+- [x] an unknown user (HTTP 401 no_user)
+- [x] an underwriter can not take an application (HTTP 403 role)
+- [x] an unknown channel code (HTTP 422 invalid_fact)
+- [x] an unknown body field (HTTP 400 bad_request)
+- [x] a body that is not JSON (HTTP 400 bad_request)
+- [x] an application that does not exist (HTTP 404 not_found)
+- [x] take a telephone application (HTTP 200)
+- [x] a money amount as a JSON fraction (HTTP 400 bad_request)
+- [x] a negative requested amount (HTTP 422 invalid_fact)
+- [x] a date of birth of 2027-02-30 (HTTP 422 invalid_fact)
+- [x] a date of birth in the future is refused
+- [x] read the application (HTTP 200)
+- [x] a refused party is not stored
+- [x] add a valid party (HTTP 200)
+- [x] record facts on party 8493da36517a4e02add5bceb035deeaa (HTTP 200)
+- [x] read the facts (HTTP 200)
+- [x] a Tri value of Unknown is kept as Unknown
+
+## EC-10: Acts out of order are refused by the workflow
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Devin K. Schroeder (HTTP 200)
+- [x] add address to party bdb9950da02f4ae6bf2d2808a0ac33ec (HTTP 200)
+- [x] record facts on party bdb9950da02f4ae6bf2d2808a0ac33ec (HTTP 200)
+- [x] add financial_statement to party bdb9950da02f4ae6bf2d2808a0ac33ec (HTTP 200)
+- [x] add income_line to financial_statement 6c82f9962e804447bb9dbce98bafeeee (HTTP 200)
+- [x] record facts on application a44735e0958b4145b2f9eef365dc4c8f (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request f6a149abee3d4e4d86eb795c166ab05c (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request f6a149abee3d4e4d86eb795c166ab05c (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] a decision before the application is complete (HTTP 409 )
+- [x] consummation before approval (HTTP 409 )
+- [x] acceptance of a commitment that does not exist (HTTP 409 workflow)
+- [x] a credit review of an application that is not denied (HTTP 409 workflow)
+- [x] the applicant withdraws (EC-18) (HTTP 200)
+- [x] the status is withdrawn
+- [x] a withdrawn application can not be completed (HTTP 409 workflow)
+- [x] a second withdrawal is refused (HTTP 409 workflow)
+
+## EC-11: Separation of duties: self-approval of overrides and parameters is refused
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Jessica M. Halvorson (HTTP 200)
+- [x] add address to party 51f922bc5fdf4e4f94c5d9e5a25722b5 (HTTP 200)
+- [x] record facts on party 51f922bc5fdf4e4f94c5d9e5a25722b5 (HTTP 200)
+- [x] add financial_statement to party 51f922bc5fdf4e4f94c5d9e5a25722b5 (HTTP 200)
+- [x] record facts on financial_statement 946e6bdd56fe468cb5441dbd6e685737 (HTTP 200)
+- [x] add income_line to financial_statement 946e6bdd56fe468cb5441dbd6e685737 (HTTP 200)
+- [x] record facts on application 6a968b2417d94109ad41b7970c750976 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 2813376186244b3394a53ca6f150c77b (HTTP 200)
+- [x] record facts on collateral 2813376186244b3394a53ca6f150c77b (HTTP 200)
+- [x] record facts on collateral 2813376186244b3394a53ca6f150c77b (HTTP 200)
+- [x] record facts on purpose_allocation c66374a130fa457ab0719770bf1cc137 (HTTP 200)
+- [x] record facts on credit_request c16d095cf3e2475792bfe6d5e6cfe8f5 (HTTP 200)
+- [x] add repayment_source to credit_request c16d095cf3e2475792bfe6d5e6cfe8f5 (HTTP 200)
+- [x] add structure to collateral 2813376186244b3394a53ca6f150c77b (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 2813376186244b3394a53ca6f150c77b (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] an approver asks for an override (HTTP 200)
+- [x] the same approver can not approve it (HTTP 403 control)
+- [x] a loan officer can not approve it (HTTP 403 )
+- [x] a second approver approves it (HTTP 200)
+- [x] the administrator proposes a change of institution_name (HTTP 200)
+- [x] the proposer can not approve the change (IC-7) (HTTP 403 control)
+- [x] list users (HTTP 200)
+- [x] the demonstration data has a second administrator to approve parameter changes
+
+## EC-12: Territory: an applicant wholly outside the chartered territory (Johnson County)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Elise M. Brennan (HTTP 200)
+- [x] add address to party 6de91ac2c5034c7b9698536f4daf5399 (HTTP 200)
+- [x] record facts on party 6de91ac2c5034c7b9698536f4daf5399 (HTTP 200)
+- [x] add financial_statement to party 6de91ac2c5034c7b9698536f4daf5399 (HTTP 200)
+- [x] add income_line to financial_statement a2a51609019042779a9561be03523825 (HTTP 200)
+- [x] record facts on application c492e4810d484931ab5642cf80aba16e (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 292379dee3e344408faace39c77fa619 (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 292379dee3e344408faace39c77fa619 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-12 says board_policy_required
+- [x] mark the application complete (HTTP 200)
+- [x] check gate G-03 (HTTP 200)
+- [x] G-03 blocks until the board-policy basis is on file
+- [x] record facts on application c492e4810d484931ab5642cf80aba16e (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] check gate G-03 again (HTTP 200)
+- [x] with the record on file AR-12 no longer blocks G-03
+
+## EC-13: Flood: home in zone AE, 400,000 loan, designated; G-05 blocked until the policy and N-06 (AT-15)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Brian T. Oyen (HTTP 200)
+- [x] add address to party 9f435e21fdbf46279443a0ea7167de15 (HTTP 200)
+- [x] record facts on party 9f435e21fdbf46279443a0ea7167de15 (HTTP 200)
+- [x] add financial_statement to party 9f435e21fdbf46279443a0ea7167de15 (HTTP 200)
+- [x] record facts on financial_statement fe6806ac1c6f4b4bba257dfd31233c38 (HTTP 200)
+- [x] add income_line to financial_statement fe6806ac1c6f4b4bba257dfd31233c38 (HTTP 200)
+- [x] record facts on application 1122af8da2fd47188aee9d0901baa474 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 54e1b594fd484cc6900f9efb63c720f4 (HTTP 200)
+- [x] record facts on collateral 54e1b594fd484cc6900f9efb63c720f4 (HTTP 200)
+- [x] record facts on collateral 54e1b594fd484cc6900f9efb63c720f4 (HTTP 200)
+- [x] record facts on purpose_allocation 92bb71348f3d4776a2156383c5bcc229 (HTTP 200)
+- [x] record facts on credit_request 2337274e7b2c4f5e8cb6bfb2e4a79a4c (HTTP 200)
+- [x] add repayment_source to credit_request 2337274e7b2c4f5e8cb6bfb2e4a79a4c (HTTP 200)
+- [x] add structure to collateral 54e1b594fd484cc6900f9efb63c720f4 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 54e1b594fd484cc6900f9efb63c720f4 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-16 says designated loan
+- [x] rely on the appraisal (HTTP 200)
+- [x] send the LE (HTTP 200)
+- [x] LE received (HTTP 200)
+- [x] intent to proceed (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] check gate G-03 (HTTP 200)
+- [x] standards (HTTP 200)
+- [x] approve (HTTP 200)
+- [x] accept (HTTP 200)
+- [x] executed terms (HTTP 200)
+- [x] closing gate (HTTP 200)
+- [x] G-05 names the missing flood insurance or N-06
+- [x] send the flood notice N-06 (HTTP 200)
+- [x] N-06 received (HTTP 200)
+- [x] the flood escrow notice N-07 goes out (AR-16 already says escrow is required)
+- [x] add insurance_policy to collateral 54e1b594fd484cc6900f9efb63c720f4 (HTTP 200)
+- [x] read the flood insurance duty (HTTP 200)
+- [x] closing gate (HTTP 200)
+- [x] a 150,000 policy does not meet the 250,000 required coverage (AT-15)
+- [x] record facts on insurance_policy ab64425e82b047eeb83788ab75f1a858 (HTTP 200)
+- [x] read the current insurance duty (HTTP 200)
+- [x] record that the 250,000 policy is in force (HTTP 200)
+- [x] closing gate (HTTP 200)
+- [x] the flood conditions DL-27 and DL-28 are met
+- [x] the flood escrow condition DL-29 can be met
+- Note: AR-16 rationale: The structure is in a special flood hazard area and the community takes part in the NFIP. Flood insurance of at least 250000.00 must be in force before the loan is made. Escrow of the premiums is required.
+- Note: G-05 blockers for the flood loan: ['G05_INDETERMINATE_DETERMINATION', 'G05_INDETERMINATE_DETERMINATION', 'DL-05_NOT_MET', 'DL-14_NOT_MET', 'G05_BEFORE_EARLIEST_CONSUMMATION_DATE', 'DL-13_NOT_MET', 'DL-25_NOT_MET', 'DL-26_NOT_MET', 'DL-27_NOT_MET', 'DL-28_NOT_MET', 'DL-29_NOT_MET', 'G05_FLOOD_COVERAGE_SHORT']
+- Note: With a 150,000 policy and the condition recorded (HTTP 409): G-05 blockers ['G05_INDETERMINATE_DETERMINATION', 'G05_INDETERMINATE_DETERMINATION', 'DL-05_NOT_MET', 'DL-14_NOT_MET', 'G05_BEFORE_EARLIEST_CONSUMMATION_DATE', 'DL-13_NOT_MET', 'DL-25_NOT_MET', 'DL-26_NOT_MET', 'DL-28_NOT_MET', 'G05_FLOOD_COVERAGE_SHORT']
+- Note: G-05 blockers after N-06, N-07 and the 250,000 policy: ['G05_INDETERMINATE_DETERMINATION', 'G05_INDETERMINATE_DETERMINATION', 'DL-05_NOT_MET', 'DL-14_NOT_MET', 'G05_BEFORE_EARLIEST_CONSUMMATION_DATE', 'DL-13_NOT_MET', 'DL-25_NOT_MET', 'DL-26_NOT_MET']
+
+## EC-15: A purpose edit that makes consumer use primary makes Regulation Z apply (AT-20)
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Nathan R. Ostrander (HTTP 200)
+- [x] add address to party 7b0f958ffae24cfea20d4f7f510eb21d (HTTP 200)
+- [x] record facts on party 7b0f958ffae24cfea20d4f7f510eb21d (HTTP 200)
+- [x] add financial_statement to party 7b0f958ffae24cfea20d4f7f510eb21d (HTTP 200)
+- [x] add income_line to financial_statement 4170e4a47c8e4affac6208f95e8b1912 (HTTP 200)
+- [x] record facts on application 62b7b86268dc4f49a408478b618623a4 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 80faa0d0d1fe4c46af4640675eab423e (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 80faa0d0d1fe4c46af4640675eab423e (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] mixed purposes with no analysis: AR-01 asks for the analysis (OI-07)
+- [x] record the named purpose analysis (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] with the analysis: agricultural, Reg Z exempt
+- [x] read the allocation history (HTTP 200)
+- [x] record facts on purpose_allocation aac46e8cf33d41fdaa2526347c9b9dac (HTTP 200)
+- [x] read unchanged allocation history (HTTP 200)
+- [x] recording the same allocation creates no new fact version
+- [x] read current tasks (HTTP 200)
+- [x] the same allocation creates no purpose review task
+- [x] record facts on purpose_allocation aac46e8cf33d41fdaa2526347c9b9dac (HTTP 200)
+- [x] record facts on purpose_allocation fca80a8bb959468db37364dca139417d (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] both purpose and Regulation Z wait for a new analysis
+- [x] read the purpose review task (HTTP 200)
+- [x] a named purpose review task is open
+- [x] record a new named purpose analysis (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] with a new analysis AR-01 is consumer
+- [x] AR-03 re-evaluates to covered
+- [x] tasks (HTTP 200)
+- [x] read the analysis history (HTTP 200)
+- [x] both named analyses remain in history
+- Note: After the edit to 25 percent farm: AR-01 indeterminate, AR-03 indeterminate
+- Note: Tasks after the change: ['Resolve AR-14 for the credit request of 120000.00. Missing: FCA lending authority of the credit request of 120000.00.', 'Resolve AR-21 for the credit request of 120000.00. Missing: MLA transaction evidence of the credit request of 120000.00.', 'Resolve AR-20 for the credit request of 120000.00. Missing: RESPA transaction evidence of the credit request of 120000.00.']
+
+## EC-16: Incomplete application: notice of incompleteness and the daily job
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Kristin E. Dahl (HTTP 200)
+- [x] add address to party bc46a24ff9984b99bea7ef02a0f5b844 (HTTP 200)
+- [x] record facts on party bc46a24ff9984b99bea7ef02a0f5b844 (HTTP 200)
+- [x] add financial_statement to party bc46a24ff9984b99bea7ef02a0f5b844 (HTTP 200)
+- [x] add income_line to financial_statement 49a50c4673a34cfba29559b2ba28b79b (HTTP 200)
+- [x] record facts on application abd003ae7d4b43639c0ace50da86edea (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 26f83046455e46bcbc5a33b76cf243fc (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 26f83046455e46bcbc5a33b76cf243fc (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] mark incomplete (HTTP 200)
+- [x] the status is incomplete
+- [x] an empty list of missing items is refused (HTTP 422 )
+- [x] the notice of incompleteness N-02 goes out
+- [x] N-02 lists the missing items
+- [x] set the clock to 2027-04-20T09:00:00-06:00 (HTTP 200)
+- [x] run the daily job 50 days later (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] the application is closed for incompleteness or still waits
+- Note: Daily job: {'today': '2027-04-20', 'missed': 46, 'missed_legal': 40, 'missed_legal_applications': ['0d6e38bb1f42437cabdb083ca7f5bd8f', '1122af8da2fd47188aee9d0901baa474', '16fdc5f0d22e4ad793fccfb1e3211b13', '17dbe4117c7c47b3a5978ec9df94d2ec', '25d485cf1da44d4eba913155a142aa22', '619bf75b92cf484f93beb49f40a32ea5', '62b7b86268dc4f49a408478b618623a4', '63e2520bc2074b5e8748d6be6371b8d1', '6a968b2417d94109ad41b7970c750976', '97d812633516414c86978fad32e0f07f', 'abd003ae7d4b43639c0ace50da86edea', 'b25191ef7076468389f99d1b7e8a940b', 'b4af888663d245c68cb85c8406f0a7af', 'c492e4810d484931ab5642cf80aba16e', 'd7c8e6c56d0c4924bf1ecff12d12f658'], 'missed_warnings': 6, 'closed_incomplete': ['abd003ae7d4b43639c0ace50da86edea'], 'counteroffers_expired': [], 'escalations': []}
+- Note: Status after the daily job: closed_incomplete
+
+## EC-17: Counteroffer not accepted by the expiry date is closed by the daily job
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Mark L. Jepsen (HTTP 200)
+- [x] add address to party d99bc9f513174795823bf898962925aa (HTTP 200)
+- [x] record facts on party d99bc9f513174795823bf898962925aa (HTTP 200)
+- [x] add financial_statement to party d99bc9f513174795823bf898962925aa (HTTP 200)
+- [x] add income_line to financial_statement d5b108e51759426a904d4ab884b04aa2 (HTTP 200)
+- [x] record facts on application 7507a00e38fa4ebfad637df8b8531fd4 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 7d9ccc5ee2c74c11b18eda50791e0ba6 (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 7d9ccc5ee2c74c11b18eda50791e0ba6 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] record the supported farm activity (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] standards (HTTP 200)
+- [x] record the exception for the reduced amount (HTTP 200)
+- [x] counteroffer 450,000 (HTTP 200)
+- [x] the status is counter_offered
+- [x] set the clock to 2027-04-01T09:00:00-06:00 (HTTP 200)
+- [x] run the daily job (HTTP 200)
+- [x] read (HTTP 200)
+- [x] an expired counteroffer leaves counter_offered
+- [x] the expired counteroffer can not be accepted (HTTP 409 )
+- Note: Status after expiry: denied
+
+## EC-19: Names with diacritics, an apostrophe and a hyphen survive storage and search
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Nguyễn Thị Hương (HTTP 200)
+- [x] add address to party 57a2dc13ff9049c7b1b41605cd617714 (HTTP 200)
+- [x] record facts on party 57a2dc13ff9049c7b1b41605cd617714 (HTTP 200)
+- [x] add financial_statement to party 57a2dc13ff9049c7b1b41605cd617714 (HTTP 200)
+- [x] record facts on financial_statement 694c587148014fadbd2a76eefefba46d (HTTP 200)
+- [x] add income_line to financial_statement 694c587148014fadbd2a76eefefba46d (HTTP 200)
+- [x] record facts on application b6e6c45567814de18dd08211787e428a (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 0d4eb4ab1cb04ec8b38da053ecabd521 (HTTP 200)
+- [x] record facts on collateral 0d4eb4ab1cb04ec8b38da053ecabd521 (HTTP 200)
+- [x] record facts on collateral 0d4eb4ab1cb04ec8b38da053ecabd521 (HTTP 200)
+- [x] record facts on purpose_allocation 718a7be2f4ad442a86670c19a4154e58 (HTTP 200)
+- [x] record facts on credit_request 5568f4d1e4d74bd6b08f7daeb5034ab0 (HTTP 200)
+- [x] add repayment_source to credit_request 5568f4d1e4d74bd6b08f7daeb5034ab0 (HTTP 200)
+- [x] add structure to collateral 0d4eb4ab1cb04ec8b38da053ecabd521 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 0d4eb4ab1cb04ec8b38da053ecabd521 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] add the co-applicant (HTTP 200)
+- [x] read (HTTP 200)
+- [x] both names come back unchanged
+- [x] search Nguyễn (HTTP 200)
+- [x] a search for Nguyễn finds the party
+- [x] search O'Brien (HTTP 200)
+- [x] a search for O'Brien finds the party
+- [x] search Müller (HTTP 200)
+- [x] a search for Müller finds the party
+- Note: co-applicant 1395943e97dc4b109635f35dce2e92d5
+
+## RC-01: Customer service representative enters an application; only the loan officer prices and completes it
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Kayla R. Thorsen (HTTP 200)
+- [x] add address to party fe2fedb107db4f07b4b4d9632fd0941d (HTTP 200)
+- [x] record facts on party fe2fedb107db4f07b4b4d9632fd0941d (HTTP 200)
+- [x] add financial_statement to party fe2fedb107db4f07b4b4d9632fd0941d (HTTP 200)
+- [x] record facts on financial_statement f68448fa06b34fd89fea01033b18f364 (HTTP 200)
+- [x] add income_line to financial_statement f68448fa06b34fd89fea01033b18f364 (HTTP 200)
+- [x] record facts on application c4c23c97534644a9963032df9193c4b3 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 5ce66ceaf59b4442a6cf00d2f8cce71f (HTTP 200)
+- [x] record facts on collateral 5ce66ceaf59b4442a6cf00d2f8cce71f (HTTP 200)
+- [x] record facts on collateral 5ce66ceaf59b4442a6cf00d2f8cce71f (HTTP 200)
+- [x] record facts on purpose_allocation 6b4e97930e2e44a584fcaf522b29e042 (HTTP 200)
+- [x] record facts on credit_request 4182b2bac6bf4c8995c72f438a67d72d (HTTP 200)
+- [x] add repayment_source to credit_request 4182b2bac6bf4c8995c72f438a67d72d (HTTP 200)
+- [x] add structure to collateral 5ce66ceaf59b4442a6cf00d2f8cce71f (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 5ce66ceaf59b4442a6cf00d2f8cce71f (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] the representative can not price the credit request (HTTP 403 role)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] the representative tried to price before the loan officer did
+- [x] the loan officer prices the credit request
+- [x] the representative can not mark the application complete (HTTP 403 role)
+- [x] the representative can not record a condition event (HTTP 403 role)
+- [x] the loan officer marks the application complete (HTTP 200)
+
+## RC-02: Appraiser completes the appraisal of the order, and does not read the loan amount or the decision
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Paul D. Meier (HTTP 200)
+- [x] add address to party a2c63dfd779c49aa853639334aad3fb0 (HTTP 200)
+- [x] record facts on party a2c63dfd779c49aa853639334aad3fb0 (HTTP 200)
+- [x] add financial_statement to party a2c63dfd779c49aa853639334aad3fb0 (HTTP 200)
+- [x] record facts on financial_statement 97a26e31f2014b03a40f1642005497f9 (HTTP 200)
+- [x] add income_line to financial_statement 97a26e31f2014b03a40f1642005497f9 (HTTP 200)
+- [x] record facts on application 98779252275b4ca4b2dec6930729826c (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 5b75e7b3caff406698de7ab5a89b5029 (HTTP 200)
+- [x] record facts on collateral 5b75e7b3caff406698de7ab5a89b5029 (HTTP 200)
+- [x] record facts on collateral 5b75e7b3caff406698de7ab5a89b5029 (HTTP 200)
+- [x] record facts on purpose_allocation 6bd0388bac6749b4a7eb6189a6135785 (HTTP 200)
+- [x] record facts on credit_request 078ed440b8664b86bcbe8e94e52e3842 (HTTP 200)
+- [x] add repayment_source to credit_request 078ed440b8664b86bcbe8e94e52e3842 (HTTP 200)
+- [x] add structure to collateral 5b75e7b3caff406698de7ab5a89b5029 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 5b75e7b3caff406698de7ab5a89b5029 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] order a second appraisal from the same evaluator (HTTP 200)
+- [x] the appraiser reads the order (HTTP 200)
+- [x] the order shows the property address
+- [x] the order does not show the loan amount
+- [x] the loan officer, with no link to the evaluator, can not complete the appraisal (HTTP 403 )
+- [x] the representative, with no link to the evaluator, can not complete the appraisal (HTTP 403 )
+- [x] the credit analyst, with no link to the evaluator, can not complete the appraisal (HTTP 403 )
+- [x] the appraiser completes it (HTTP 200)
+- [x] add a second evaluator (HTTP 200)
+- [x] the second evaluator is not the party of the appraiser
+- [x] order an appraisal from the second evaluator (HTTP 200)
+- [x] the appraiser can not complete the order of another evaluator (HTTP 403 )
+- [x] the appraiser can not read the application with its credit request (HTTP 403 )
+- [x] the appraiser can not read the decision (HTTP 403 )
+- [x] the appraiser can not read the scorecard (HTTP 403 )
+- [x] the appraiser can not add a credit request (HTTP 403 role)
+- [x] the appraiser can not record a decision (HTTP 403 role)
+
+## RC-03: Examiner reads, changes nothing, and does not see the monitoring values
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Paul D. Meier (HTTP 200)
+- [x] add address to party 98f9d19e2959442bae36701990862a34 (HTTP 200)
+- [x] record facts on party 98f9d19e2959442bae36701990862a34 (HTTP 200)
+- [x] add financial_statement to party 98f9d19e2959442bae36701990862a34 (HTTP 200)
+- [x] record facts on financial_statement 8c1456ce963c48aca3640cbe8d3e0831 (HTTP 200)
+- [x] add income_line to financial_statement 8c1456ce963c48aca3640cbe8d3e0831 (HTTP 200)
+- [x] record facts on application 3fcdaed54067420380838f4a90bb1b88 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 7544ffb8f80545b6b2818f3eeeeb6010 (HTTP 200)
+- [x] record facts on collateral 7544ffb8f80545b6b2818f3eeeeb6010 (HTTP 200)
+- [x] record facts on collateral 7544ffb8f80545b6b2818f3eeeeb6010 (HTTP 200)
+- [x] record facts on purpose_allocation 2df08369195b4a318e295aa91a90b9a1 (HTTP 200)
+- [x] record facts on credit_request 4798bc95048043a391e94515b126d8f1 (HTTP 200)
+- [x] add repayment_source to credit_request 4798bc95048043a391e94515b126d8f1 (HTTP 200)
+- [x] add structure to collateral 7544ffb8f80545b6b2818f3eeeeb6010 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 7544ffb8f80545b6b2818f3eeeeb6010 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record monitoring information (HTTP 200)
+- [x] read the list of operations (HTTP 200)
+- [x] the list holds the POST operations
+- [x] each of the 110 POST operations refuses the examiner (HTTP 403)
+- [x] no read of a staff role refuses the examiner
+- [x] no read fails with a server error
+- [x] the examiner reads /applications/{id} (HTTP 200)
+- [x] the examiner reads /applications/{id}/determinations (HTTP 200)
+- [x] the examiner reads /applications/{id}/deadlines (HTTP 200)
+- [x] the examiner reads /applications/{id}/events (HTTP 200)
+- [x] the examiner reads /applications/{id}/regimes (HTTP 200)
+- [x] the examiner reads /applications/{id}/underwriting (HTTP 200)
+- [x] the monitoring values are refused (HTTP 403 )
+- [x] the refusal does not leak the values
+- [x] the examiner reads the access log (HTTP 200)
+- [x] the access log holds the refused attempt of the examiner
+
+## RC-04: Scored approval: bureau report, recommendation, decision, score disclosure and DL-30 at closing
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Anna K. Sorensen (HTTP 200)
+- [x] add address to party 44930d159b5c4676a095507b08f401fb (HTTP 200)
+- [x] record facts on party 44930d159b5c4676a095507b08f401fb (HTTP 200)
+- [x] add financial_statement to party 44930d159b5c4676a095507b08f401fb (HTTP 200)
+- [x] record facts on financial_statement 40d58ff1a72d44388ac55b1cb558667e (HTTP 200)
+- [x] add income_line to financial_statement 40d58ff1a72d44388ac55b1cb558667e (HTTP 200)
+- [x] record facts on application d7324e5023fa4876beb820d2c4685fa4 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral cc35ae7e98f2418b9c4bb3019cde336c (HTTP 200)
+- [x] record facts on collateral cc35ae7e98f2418b9c4bb3019cde336c (HTTP 200)
+- [x] record facts on collateral cc35ae7e98f2418b9c4bb3019cde336c (HTTP 200)
+- [x] record facts on purpose_allocation 2125d7044713436896b69653596b83d5 (HTTP 200)
+- [x] record facts on credit_request 7b2575a4a8a54917b1630490119b3644 (HTTP 200)
+- [x] add repayment_source to credit_request 7b2575a4a8a54917b1630490119b3644 (HTTP 200)
+- [x] add structure to collateral cc35ae7e98f2418b9c4bb3019cde336c (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral cc35ae7e98f2418b9c4bb3019cde336c (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] get the credit report from the bureau (HTTP 200)
+- [x] read the credit reports (HTTP 200)
+- [x] right after the pull, the report has the source third_party
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] record facts on credit_request 7b2575a4a8a54917b1630490119b3644 (HTTP 200)
+- [x] the tax ID gives the score 765 (P-14)
+- [x] read the credit reports (HTTP 200)
+- [x] the report is of the fictional bureau
+- [x] after the pricing names it, the report still has the source
+- [x] the range is 300 to 850
+- [x] a score of 740 or more has two key factors
+- [x] record facts on collateral cc35ae7e98f2418b9c4bb3019cde336c (HTTP 200)
+- [x] read the scorecard (HTTP 200)
+- [x] the scorecard recommends approve
+- [x] rely on the appraisal (HTTP 200)
+- [x] send the appraisal copy N-03 (HTTP 200)
+- [x] send N-08-LE (HTTP 200)
+- [x] record the receipt of N-08-LE (HTTP 200)
+- [x] give the list of settlement service providers (HTTP 200)
+- [x] record the intent to proceed (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] record the underwriting standards (HTTP 200)
+- [x] a user with authority records the scored approval (HTTP 200)
+- [x] the status is approved
+- [x] read the decision (HTTP 200)
+- [x] the basis of the decision is scored
+- [x] the decision names the credit report as used
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-18: the credit score disclosure (1 to 4 unit residential real property)
+- [x] communicate the approval (HTTP 200)
+- [x] the applicant accepts (HTTP 200)
+- [x] executed terms (HTTP 200)
+- [x] record the fictional RESPA evidence document (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA property evidence (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA lender evidence (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA transaction evidence (HTTP 200)
+- [x] assess the documented RESPA evidence (HTTP 200)
+- [x] read the request determination (HTTP 200)
+- [x] AR-20 covers this home request
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] the closing gate blocks for DL-30 before the score disclosure
+- [x] record the consumer's score disclosure evidence (HTTP 200)
+- [x] send the credit score disclosure (HTTP 200)
+- [x] read the disclosure (HTTP 200)
+- [x] the credit score disclosure holds '765'
+- [x] the credit score disclosure holds '300'
+- [x] the credit score disclosure holds '850'
+- [x] the credit score disclosure holds 'Dewey, Scorem & Howe'
+- [x] the credit score disclosure holds '(fictional)'
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] the closing gate does not block for DL-30 after the disclosure
+- [x] send N-08-CD (HTTP 200)
+- [x] record the receipt of N-08-CD (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] read deadlines (HTTP 200)
+- [x] set the clock to 2027-03-09T09:00:00-06:00 (HTTP 200)
+- [x] send N-05 (HTTP 200)
+- [x] read the current flood determination duties (HTTP 200)
+- [x] record the exact building's flood determination (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] consummate (HTTP 200)
+- [x] the status is consummated
+- [x] authorize the disbursement (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] record facts on collateral_link 4e8b83ad89254bc09af96f8259b74921 (HTTP 200)
+- [x] add insurance_policy to collateral cc35ae7e98f2418b9c4bb3019cde336c (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] release the funds (HTTP 200)
+- [x] the status is funded
+- [x] book the loan (HTTP 200)
+- [x] the status is booked
+- Note: G-05 blockers cleared: ['G05_BEFORE_EARLIEST_CONSUMMATION_DATE', 'DL-25_NOT_MET', 'DL-26_NOT_MET']
+
+## RC-05: Scored denial: specific reasons, and the notice of action holds the score facts
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Travis J. Voss (HTTP 200)
+- [x] add address to party 7afebf27e08a41f380dfd4306ad2eb32 (HTTP 200)
+- [x] record facts on party 7afebf27e08a41f380dfd4306ad2eb32 (HTTP 200)
+- [x] add financial_statement to party 7afebf27e08a41f380dfd4306ad2eb32 (HTTP 200)
+- [x] record facts on financial_statement 587038b82b1244d5acd6aadc4fa0346d (HTTP 200)
+- [x] add income_line to financial_statement 587038b82b1244d5acd6aadc4fa0346d (HTTP 200)
+- [x] record facts on application dcf4584ad25148f280444ad9ce159c44 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 6269358eee554b2bac47721ce1f2bf42 (HTTP 200)
+- [x] record facts on collateral 6269358eee554b2bac47721ce1f2bf42 (HTTP 200)
+- [x] record facts on collateral 6269358eee554b2bac47721ce1f2bf42 (HTTP 200)
+- [x] record facts on purpose_allocation 4f3ffddb91024b71b264807a6cf3e009 (HTTP 200)
+- [x] record facts on credit_request 7e806ebd18af4a49a1171c551596ecbd (HTTP 200)
+- [x] add repayment_source to credit_request 7e806ebd18af4a49a1171c551596ecbd (HTTP 200)
+- [x] add structure to collateral 6269358eee554b2bac47721ce1f2bf42 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 6269358eee554b2bac47721ce1f2bf42 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] get the credit report from the bureau (HTTP 200)
+- [x] read the credit reports (HTTP 200)
+- [x] right after the pull, the report has the source third_party
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] the tax ID gives the score 540 (P-14)
+- [x] read the credit reports (HTTP 200)
+- [x] a score below 740 has four key factors
+- [x] read the scorecard (HTTP 200)
+- [x] the scorecard recommends decline
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] a user with authority records the scored denial (HTTP 200)
+- [x] read the decision (HTTP 200)
+- [x] the basis is scored
+- [x] the reasons are those of the score
+- [x] no reason is 'failed to score' or 'internal standards' (specification 3.11)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-17 gives content_required
+- [x] a second user confirms (HTTP 200)
+- [x] send N-01 (HTTP 200)
+- [x] read the notice state (HTTP 200)
+- [x] read N-01 as sent (HTTP 200)
+- [x] the notice of action holds '540'
+- [x] the notice of action holds '300'
+- [x] the notice of action holds '850'
+- [x] the notice of action holds 'Dewey, Scorem & Howe'
+- [x] the notice of action holds '(fictional)'
+- [x] the notice of action holds '1 Algorithm Way'
+- [x] the notice of action holds '515-555-0100'
+- [x] the notice of action holds 'One or more accounts have payments that are past due'
+- [x] the notice of action holds 'The report shows a collection account or a public record'
+- [x] the notice of action holds 'The balances on revolving accounts are high in relation to the limits'
+- [x] the notice of action holds 'A payment was late in the last twelve months'
+- [x] the notice states: the agency did not decide (AR-17)
+- [x] the notice states: a free report (AR-17)
+- [x] the notice states: dispute (AR-17)
+
+## RC-06: Compliance marks: missed Loan Estimate, attention until a fact arrives, and 'does not apply'
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Megan E. Haugen (HTTP 200)
+- [x] add address to party 7364123d3dc043c8965df96bc82ff2b9 (HTTP 200)
+- [x] record facts on party 7364123d3dc043c8965df96bc82ff2b9 (HTTP 200)
+- [x] add financial_statement to party 7364123d3dc043c8965df96bc82ff2b9 (HTTP 200)
+- [x] record facts on financial_statement 341b6e66524f4d2bafcd6bae1a9f7181 (HTTP 200)
+- [x] add income_line to financial_statement 341b6e66524f4d2bafcd6bae1a9f7181 (HTTP 200)
+- [x] record facts on application 047ccdaf20c1454892355dd82da8274c (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral ce2bb80dbe8e45cb85af6ff260707aff (HTTP 200)
+- [x] record facts on collateral ce2bb80dbe8e45cb85af6ff260707aff (HTTP 200)
+- [x] record facts on collateral ce2bb80dbe8e45cb85af6ff260707aff (HTTP 200)
+- [x] record facts on purpose_allocation 019a3a274f4443e39910b1967adb479b (HTTP 200)
+- [x] record facts on credit_request 79ece8f7bb9d49fd9ee26b7556963f17 (HTTP 200)
+- [x] add repayment_source to credit_request 79ece8f7bb9d49fd9ee26b7556963f17 (HTTP 200)
+- [x] add structure to collateral ce2bb80dbe8e45cb85af6ff260707aff (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral ce2bb80dbe8e45cb85af6ff260707aff (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] AR-10 is indeterminate with no population
+- [x] read the compliance marks (HTTP 200)
+- [x] an indeterminate rule gives 'attention'
+- [x] record facts on collateral ce2bb80dbe8e45cb85af6ff260707aff (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read the compliance marks (HTTP 200)
+- [x] after the fact arrives the mark is 'in compliance'
+- [x] take the application (HTTP 200)
+- [x] add applicant Gerald W. Vander Ploeg (HTTP 200)
+- [x] add address to party 18936796c6c74bd5bc0d4470000722c2 (HTTP 200)
+- [x] record facts on party 18936796c6c74bd5bc0d4470000722c2 (HTTP 200)
+- [x] add financial_statement to party 18936796c6c74bd5bc0d4470000722c2 (HTTP 200)
+- [x] add income_line to financial_statement c34db423cfe148e98296612ee5a02734 (HTTP 200)
+- [x] record facts on application e2009a10a2bc47d79b8c98f412cd8f5f (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request a410183be7f54b92b73e7153eeaadabb (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request a410183be7f54b92b73e7153eeaadabb (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read the compliance marks (HTTP 200)
+- [x] an agricultural loan: Truth in Lending does not apply
+- [x] set the clock to 2027-03-09T09:00:00-06:00 (HTTP 200)
+- [x] run the daily job (HTTP 200)
+- [x] read the deadlines (HTTP 200)
+- [x] DL-01 is missed
+- [x] read the compliance marks (HTTP 200)
+- [x] a missed Loan Estimate gives 'out of compliance'
+- [x] the mark names DL-01 with its citation
+- [x] read the dashboard (HTTP 200)
+- [x] the dashboard has a row for each of the two applications
+
+## RC-07: Work lists of two loan officers, and unique application numbers
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Joel P. Bakke (HTTP 200)
+- [x] add address to party b36a6585b7054363ae7dbddd9c8abac4 (HTTP 200)
+- [x] record facts on party b36a6585b7054363ae7dbddd9c8abac4 (HTTP 200)
+- [x] add financial_statement to party b36a6585b7054363ae7dbddd9c8abac4 (HTTP 200)
+- [x] record facts on financial_statement 878f8ee20f564a46b9a22da3e621dbc7 (HTTP 200)
+- [x] add income_line to financial_statement 878f8ee20f564a46b9a22da3e621dbc7 (HTTP 200)
+- [x] record facts on application a688e2cbe7504cedb08fd77f1739c0ec (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral f18abd99f944421388ca6133f9a276c6 (HTTP 200)
+- [x] record facts on collateral f18abd99f944421388ca6133f9a276c6 (HTTP 200)
+- [x] record facts on collateral f18abd99f944421388ca6133f9a276c6 (HTTP 200)
+- [x] record facts on purpose_allocation 6ee9dfd273ff410f9f66198e851e71a1 (HTTP 200)
+- [x] record facts on credit_request 1bdb10ca002d411e8e5be3b2abc2ea1b (HTTP 200)
+- [x] add repayment_source to credit_request 1bdb10ca002d411e8e5be3b2abc2ea1b (HTTP 200)
+- [x] add structure to collateral f18abd99f944421388ca6133f9a276c6 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral f18abd99f944421388ca6133f9a276c6 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] the second officer takes one (HTTP 200)
+- [x] read the work lists of u-officer (HTTP 200)
+- [x] read the work lists of u-officer2 (HTTP 200)
+- [x] only the first officer sees the first application
+- [x] only the second officer sees the second application
+- [x] no application is in the two lists
+- [x] list the applications (HTTP 200)
+- [x] each application number is unique
+- [x] each number has the form A-<year>-<four digits>
+- [x] a new number has the year of the clock
+
+## DC-F07: Annual HMDA external evidence uses the correct reporting year and weekend
+
+- [x] set the clock to 2025-03-04T10:00:00-06:00 (HTTP 200)
+- [x] record external evidence for 2024 (HTTP 200)
+- [x] the year and timing match the independently counted date
+- [x] examiner reads external evidence (HTTP 200)
+- [x] evidence belongs to the selected year
+- [x] repeat same evidence (HTTP 200)
+- [x] a retry is idempotent
+- [x] set the clock to 2026-03-02T10:00:00-06:00 (HTTP 200)
+- [x] record external evidence for 2025 (HTTP 200)
+- [x] the year and timing match the independently counted date
+- [x] examiner reads external evidence (HTTP 200)
+- [x] evidence belongs to the selected year
+- [x] repeat same evidence (HTTP 200)
+- [x] a retry is idempotent
+- [x] set the clock to 2031-03-03T10:00:00-06:00 (HTTP 200)
+- [x] record external evidence for 2030 (HTTP 200)
+- [x] the year and timing match the independently counted date
+- [x] examiner reads external evidence (HTTP 200)
+- [x] evidence belongs to the selected year
+- [x] repeat same evidence (HTTP 200)
+- [x] a retry is idempotent
+- [x] set the clock to 2028-03-02T10:00:00-06:00 (HTTP 200)
+- [x] record external evidence for 2027 (HTTP 200)
+- [x] the year and timing match the independently counted date
+- [x] examiner reads external evidence (HTTP 200)
+- [x] evidence belongs to the selected year
+- [x] repeat same evidence (HTTP 200)
+- [x] a retry is idempotent
+- [x] read neighboring year (HTTP 200)
+- [x] no evidence is attributed to a neighboring year
+- Note: The API records already-submitted external evidence; it does not send a filing. No public reporting-year trigger was found, so this does not prove DL-32 occurrence creation.
+
+## DC-F08: Institution clock and examiner see the same reason evidence
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Fictional Clock Case (HTTP 200)
+- [x] add address to party 40a7091aecc74e2985b5e4be1d33008e (HTTP 200)
+- [x] record facts on party 40a7091aecc74e2985b5e4be1d33008e (HTTP 200)
+- [x] add financial_statement to party 40a7091aecc74e2985b5e4be1d33008e (HTTP 200)
+- [x] record facts on financial_statement 1cba0b87721a4374be7071ae6f4394b8 (HTTP 200)
+- [x] add income_line to financial_statement 1cba0b87721a4374be7071ae6f4394b8 (HTTP 200)
+- [x] record facts on application f095e7ff5cc344d69276f22bbf8c8a51 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 8d577482dec447138fc2fa2b4146a767 (HTTP 200)
+- [x] record facts on collateral 8d577482dec447138fc2fa2b4146a767 (HTTP 200)
+- [x] record facts on collateral 8d577482dec447138fc2fa2b4146a767 (HTTP 200)
+- [x] record facts on purpose_allocation 635af2a4320142d89d6e2cdeb795c5c7 (HTTP 200)
+- [x] record facts on credit_request 22c77bc74cca453dbdf2f5784f8a51bf (HTTP 200)
+- [x] add repayment_source to credit_request 22c77bc74cca453dbdf2f5784f8a51bf (HTTP 200)
+- [x] add structure to collateral 8d577482dec447138fc2fa2b4146a767 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 8d577482dec447138fc2fa2b4146a767 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] set the clock to 2027-03-04T01:30:00Z (HTTP 200)
+- [x] read the fixed clock (HTTP 200)
+- [x] clock instant is retained with its offset
+- [x] set the clock to 2027-11-07T01:30:00-05:00 (HTTP 200)
+- [x] read the repeated-hour instant (HTTP 200)
+- [x] the -05:00 repeated-hour offset is retained
+- [x] set the clock to 2027-11-07T01:30:00-06:00 (HTTP 200)
+- [x] read the repeated-hour instant (HTTP 200)
+- [x] the -06:00 repeated-hour offset is retained
+- [x] set the clock to 2027-03-09T09:00:00-06:00 (HTTP 200)
+- [x] evaluate the missed deadline (HTTP 200)
+- [x] read regime evidence as u-comp (HTTP 200)
+- [x] read regime evidence as u-exam (HTTP 200)
+- [x] both roles see the same DL-01 reason and citation
+- [x] both roles see the same AR-10 reason and citation
+- Note: Keyboard activation and local-time text require the separate real browser walk; these API checks alone do not prove them.
+
+## DC-D04: HMDA lock holds an unresolved case and preserves the locked row
+
+- [x] set the clock to 2027-07-05T09:00:00-05:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Fictional Register Case (HTTP 200)
+- [x] add address to party 1b805ddb29e14fdf9516eefe6027108f (HTTP 200)
+- [x] record facts on party 1b805ddb29e14fdf9516eefe6027108f (HTTP 200)
+- [x] add financial_statement to party 1b805ddb29e14fdf9516eefe6027108f (HTTP 200)
+- [x] record facts on financial_statement fe86f1dd75f8472ba8cb8d9a0007dbb1 (HTTP 200)
+- [x] add income_line to financial_statement fe86f1dd75f8472ba8cb8d9a0007dbb1 (HTTP 200)
+- [x] record facts on application edfc1ea17df24a2d8b0fdd070ac7fc3d (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral cf02d7b99fc744bd986690658ee1363a (HTTP 200)
+- [x] record facts on collateral cf02d7b99fc744bd986690658ee1363a (HTTP 200)
+- [x] record facts on collateral cf02d7b99fc744bd986690658ee1363a (HTTP 200)
+- [x] record facts on purpose_allocation 839b89ab0336460a96a1ff850b092149 (HTTP 200)
+- [x] record facts on credit_request 6f38501a9db6472ea44757f328533e38 (HTTP 200)
+- [x] add repayment_source to credit_request 6f38501a9db6472ea44757f328533e38 (HTTP 200)
+- [x] add structure to collateral cf02d7b99fc744bd986690658ee1363a (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral cf02d7b99fc744bd986690658ee1363a (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record the actual final withdrawal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] agricultural property use is unresolved
+- [x] build the initial quarter (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] lock identifies the exact unresolved AR-08
+- [x] record facts on collateral cf02d7b99fc744bd986690658ee1363a (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] documented use establishes reporting
+- [x] record the fictional monitoring response (HTTP 200)
+- [x] rebuild the quarter (HTTP 200)
+- [x] read the open quarter (HTTP 200)
+- [x] the target row is valid
+- [x] lock the register (HTTP 200)
+- [x] read the locked row (HTTP 200)
+- [x] record facts on collateral cf02d7b99fc744bd986690658ee1363a (HTTP 200)
+- [x] read the frozen row again (HTTP 200)
+- [x] the locked row is unchanged
+- [x] the locked quarter cannot be rebuilt
+- [x] examiner reads locked rows (HTTP 200)
+- [x] examiner monitoring is withheld
+- Note: A separate controlled fixture is needed for contradictory workflow state and captured source-version identity; this HTTP case does not claim either.
+
+## DC-D03: Joint application requires timely evidence before an offer
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Marcus J. Lindqvist (HTTP 200)
+- [x] add address to party facf53f32e1943d4a8a2716f243fb562 (HTTP 200)
+- [x] record facts on party facf53f32e1943d4a8a2716f243fb562 (HTTP 200)
+- [x] add financial_statement to party facf53f32e1943d4a8a2716f243fb562 (HTTP 200)
+- [x] record facts on financial_statement a2615465e6f34937b7dcdc99009da2d9 (HTTP 200)
+- [x] add income_line to financial_statement a2615465e6f34937b7dcdc99009da2d9 (HTTP 200)
+- [x] add co_applicant Danielle R. Lindqvist (HTTP 200)
+- [x] add address to party 2d22ac77db8d47559a8443a02d8781b4 (HTTP 200)
+- [x] record facts on party 2d22ac77db8d47559a8443a02d8781b4 (HTTP 200)
+- [x] add financial_statement to party 2d22ac77db8d47559a8443a02d8781b4 (HTTP 200)
+- [x] record facts on financial_statement 9d4ccc18e9654a2e82f5150f0e879fc7 (HTTP 200)
+- [x] add income_line to financial_statement 9d4ccc18e9654a2e82f5150f0e879fc7 (HTTP 200)
+- [x] record facts on application a972e49a05f44e31b773e86b741db2bc (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral ea1cc26adfc443d1b975631b1e7b7374 (HTTP 200)
+- [x] record facts on collateral ea1cc26adfc443d1b975631b1e7b7374 (HTTP 200)
+- [x] record facts on collateral ea1cc26adfc443d1b975631b1e7b7374 (HTTP 200)
+- [x] record facts on purpose_allocation 0cc86a1caac54c97b775bdddfa6d7e7e (HTTP 200)
+- [x] record facts on credit_request 5da115c3318a465d86661f5d9c47fd96 (HTTP 200)
+- [x] add repayment_source to credit_request 5da115c3318a465d86661f5d9c47fd96 (HTTP 200)
+- [x] add structure to collateral ea1cc26adfc443d1b975631b1e7b7374 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral ea1cc26adfc443d1b975631b1e7b7374 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] check offer (HTTP 200)
+- [x] missing joint intent blocks the offer
+- [x] set the clock to 2027-03-02T09:00:00-06:00 (HTTP 200)
+- [x] record facts on application a972e49a05f44e31b773e86b741db2bc (HTTP 200)
+- [x] check later evidence (HTTP 200)
+- [x] a later statement does not prove intent at application
+- [x] record facts on application a972e49a05f44e31b773e86b741db2bc (HTTP 200)
+- [x] check original evidence (HTTP 200)
+- [x] original evidence for both removes the joint blocker
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Marcus J. Lindqvist (HTTP 200)
+- [x] add address to party b6d0ec00e1dc4e69848bd6cbbbe1f8c2 (HTTP 200)
+- [x] record facts on party b6d0ec00e1dc4e69848bd6cbbbe1f8c2 (HTTP 200)
+- [x] add financial_statement to party b6d0ec00e1dc4e69848bd6cbbbe1f8c2 (HTTP 200)
+- [x] record facts on financial_statement 43bf0c46a2104a65bb8e55b19d971688 (HTTP 200)
+- [x] add income_line to financial_statement 43bf0c46a2104a65bb8e55b19d971688 (HTTP 200)
+- [x] add co_applicant Danielle R. Lindqvist (HTTP 200)
+- [x] add address to party 98c1750fd7814f76bb45b847d6005e6d (HTTP 200)
+- [x] record facts on party 98c1750fd7814f76bb45b847d6005e6d (HTTP 200)
+- [x] add financial_statement to party 98c1750fd7814f76bb45b847d6005e6d (HTTP 200)
+- [x] record facts on financial_statement 2cfff5f84795484488621120073fc1ed (HTTP 200)
+- [x] add income_line to financial_statement 2cfff5f84795484488621120073fc1ed (HTTP 200)
+- [x] record facts on application d8a9f482156046a5957c1a8e28ef21f5 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 4cf0e843b94246328a7751f1cfeadab6 (HTTP 200)
+- [x] record facts on collateral 4cf0e843b94246328a7751f1cfeadab6 (HTTP 200)
+- [x] record facts on collateral 4cf0e843b94246328a7751f1cfeadab6 (HTTP 200)
+- [x] record facts on purpose_allocation ba5a6e8e246b480fb34ed1b12272fcde (HTTP 200)
+- [x] record facts on credit_request b8c4b60dfbe54e49b0fdccfb97369fcd (HTTP 200)
+- [x] add repayment_source to credit_request b8c4b60dfbe54e49b0fdccfb97369fcd (HTTP 200)
+- [x] add structure to collateral 4cf0e843b94246328a7751f1cfeadab6 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 4cf0e843b94246328a7751f1cfeadab6 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] set the clock to 2027-03-02T09:00:00-06:00 (HTTP 200)
+- [x] record facts on application d8a9f482156046a5957c1a8e28ef21f5 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] actual intent remains late
+- [x] request the bounded exception (HTTP 200)
+- [x] independent reviewer approves exception (HTTP 200)
+- [x] read actual and effective outcomes (HTTP 200)
+- [x] exception preserves the actual late outcome
+- [x] rely on appraisal (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] record the demonstration offer (HTTP 200)
+- [x] the bounded decision exception permits the offer
+- [x] check closing (HTTP 200)
+- [x] the exception does not supply required closing evidence
+
+## DC-D07: Denial and withdrawal end future duties without erasing completed evidence
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Anna K. Sorensen (HTTP 200)
+- [x] add address to party e4864e5cfdcc448a9ed26102bfd62f3c (HTTP 200)
+- [x] record facts on party e4864e5cfdcc448a9ed26102bfd62f3c (HTTP 200)
+- [x] add financial_statement to party e4864e5cfdcc448a9ed26102bfd62f3c (HTTP 200)
+- [x] record facts on financial_statement 6dcf7ed05d6d4ad0804cf83c1baa7ce4 (HTTP 200)
+- [x] add income_line to financial_statement 6dcf7ed05d6d4ad0804cf83c1baa7ce4 (HTTP 200)
+- [x] record facts on application c4a101a712fb43ce895df72828a05495 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 8c4a0d11d3f14928a0044427a493a500 (HTTP 200)
+- [x] record facts on collateral 8c4a0d11d3f14928a0044427a493a500 (HTTP 200)
+- [x] record facts on collateral 8c4a0d11d3f14928a0044427a493a500 (HTTP 200)
+- [x] record facts on purpose_allocation f48d862b96394c039255bda7becc4aaa (HTTP 200)
+- [x] record facts on credit_request d500c41829c94b9abb055781c5f70045 (HTTP 200)
+- [x] add repayment_source to credit_request d500c41829c94b9abb055781c5f70045 (HTTP 200)
+- [x] add structure to collateral 8c4a0d11d3f14928a0044427a493a500 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 8c4a0d11d3f14928a0044427a493a500 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] one unfulfilled building duty is open
+- [x] withdraw the request (HTTP 200)
+- [x] application is withdrawn
+- [x] read legal deadlines (HTTP 200)
+- [x] future duty ends without deleting its row
+- [x] read condition summaries (HTTP 200)
+- [x] DL-17 future preclosing condition is not applicable after withdrawal
+- [x] DL-26 future preclosing condition is not applicable after withdrawal
+- [x] DL-27 future preclosing condition is not applicable after withdrawal
+- [x] DL-28 future preclosing condition is not applicable after withdrawal
+- [x] DL-29 future preclosing condition is not applicable after withdrawal
+- [x] DL-33 future preclosing condition is not applicable after withdrawal
+- [x] DL-34 future preclosing condition is not applicable after withdrawal
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Brian T. Oyen (HTTP 200)
+- [x] add address to party a2fde97846504f81a1cecf362c521a34 (HTTP 200)
+- [x] record facts on party a2fde97846504f81a1cecf362c521a34 (HTTP 200)
+- [x] add financial_statement to party a2fde97846504f81a1cecf362c521a34 (HTTP 200)
+- [x] record facts on financial_statement f47c5e498b694208a485785614140de2 (HTTP 200)
+- [x] add income_line to financial_statement f47c5e498b694208a485785614140de2 (HTTP 200)
+- [x] record facts on application fae9b07d18dd40008f7fd95e7af42adc (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 1341743e029549f487e23ccd09f455b2 (HTTP 200)
+- [x] record facts on collateral 1341743e029549f487e23ccd09f455b2 (HTTP 200)
+- [x] record facts on collateral 1341743e029549f487e23ccd09f455b2 (HTTP 200)
+- [x] record facts on purpose_allocation 8efa4f5873924c63bca67fc35a699720 (HTTP 200)
+- [x] record facts on credit_request f718fb02448b4e1d96123e7aa7608968 (HTTP 200)
+- [x] add repayment_source to credit_request f718fb02448b4e1d96123e7aa7608968 (HTTP 200)
+- [x] add structure to collateral 1341743e029549f487e23ccd09f455b2 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 1341743e029549f487e23ccd09f455b2 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] flood determination duty begins open
+- [x] designated-building coverage duty begins open
+- [x] complete determination on its form (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] record the standards (coverage not met) (HTTP 200)
+- [x] a denial for an unmet standard needs no exception (spec 7.3, G-03 for a denial)
+- [x] decision is denied
+- [x] read legal deadlines (HTTP 200)
+- [x] prior completed determination is preserved
+- [x] read legal deadlines (HTTP 200)
+- [x] unfulfilled future coverage duty ends after denial
+- [x] read condition summaries (HTTP 200)
+- [x] DL-17 future preclosing condition is not applicable after denial
+- [x] DL-26 future preclosing condition is not applicable after denial
+- [x] DL-27 future preclosing condition is not applicable after denial
+- [x] DL-28 future preclosing condition is not applicable after denial
+- [x] DL-29 future preclosing condition is not applicable after denial
+- [x] DL-33 future preclosing condition is not applicable after denial
+- [x] DL-34 future preclosing condition is not applicable after denial
+
+## DC-D10: Shared costs and a second building preserve separate loan duties
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Anna K. Sorensen (HTTP 200)
+- [x] add address to party 2f69312cdb664eebad916424d5080be0 (HTTP 200)
+- [x] record facts on party 2f69312cdb664eebad916424d5080be0 (HTTP 200)
+- [x] add financial_statement to party 2f69312cdb664eebad916424d5080be0 (HTTP 200)
+- [x] record facts on financial_statement fc6a481b4d1c4144b6b338bc06512ce8 (HTTP 200)
+- [x] add income_line to financial_statement fc6a481b4d1c4144b6b338bc06512ce8 (HTTP 200)
+- [x] record facts on application 2dc9ddc370634eccaef38127f6237cf5 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 3368fe36779648d79a54d035b80e8160 (HTTP 200)
+- [x] record facts on collateral 3368fe36779648d79a54d035b80e8160 (HTTP 200)
+- [x] record facts on collateral 3368fe36779648d79a54d035b80e8160 (HTTP 200)
+- [x] record facts on purpose_allocation 27c1ad54580a4c9e9e556df8cbc53524 (HTTP 200)
+- [x] record facts on credit_request 81e5d83ae869431c94005510635a59c8 (HTTP 200)
+- [x] add repayment_source to credit_request 81e5d83ae869431c94005510635a59c8 (HTTP 200)
+- [x] add structure to collateral 3368fe36779648d79a54d035b80e8160 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 3368fe36779648d79a54d035b80e8160 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] one initial duty is open
+- [x] record first building form (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] the first occurrence is met by its evidence
+- [x] add structure to collateral 3368fe36779648d79a54d035b80e8160 (HTTP 200)
+- [x] reassess buildings (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] first evidence remains unchanged
+- [x] second building has its own open duty
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] repeat determination (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] ten runs leave occurrence identities unchanged
+- [x] first building's form cannot complete the second duty
+- [x] record second form document (HTTP 200)
+- [x] add flood_determination to collateral 3368fe36779648d79a54d035b80e8160 (HTTP 200)
+- [x] assess second form (HTTP 200)
+- [x] complete the second duty (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] second form meets only its duty
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take shared-cost application (HTTP 200)
+- [x] record the borrower (HTTP 200)
+- [x] add a separate credit request (HTTP 200)
+- [x] add a separate credit request (HTTP 200)
+- [x] add a separate credit request (HTTP 200)
+- [x] charge a request-specific fee (HTTP 200)
+- [x] record facts on fee 878124f12e924508aee9f16f608b5144 (HTTP 200)
+- [x] charge a request-specific fee (HTTP 200)
+- [x] record facts on fee 9153bdd3383c454994412561a1db731d (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] price before group (HTTP 200)
+- [x] send earlier separate-loan disclosure (HTTP 200)
+- [x] record planned group (HTTP 200)
+- [x] read planned group (HTTP 200)
+- [x] only the two documented loans share costs
+- [x] stock shares use 1:3 and reconcile
+- [x] origination shares use 1:3 and reconcile
+- [x] read the current disclosure duty (HTTP 200)
+- [x] the earlier disclosure cannot clear the newly grouped loans
+- [x] one-period cash flows give the independent EIR oracle
+- [x] price the credit request (HTTP 200)
+- [x] the independently calculated EIR is 7.731
+- [x] price the credit request (HTTP 200)
+- [x] the independently calculated EIR is 6.650
+- [x] price the credit request (HTTP 200)
+- [x] the independently calculated EIR is 6.607
+- Note: The group is a documented plan; this case does not claim the loans actually closed together.
+
+## DC-F04: FCA rights remain applicable to a consumer producer without EIR
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Anna K. Sorensen (HTTP 200)
+- [x] add address to party 29d9641015a244f79e46c2ec24217cfc (HTTP 200)
+- [x] record facts on party 29d9641015a244f79e46c2ec24217cfc (HTTP 200)
+- [x] add financial_statement to party 29d9641015a244f79e46c2ec24217cfc (HTTP 200)
+- [x] record facts on financial_statement 46b517e36019421bb06744a558fd0dad (HTTP 200)
+- [x] add income_line to financial_statement 46b517e36019421bb06744a558fd0dad (HTTP 200)
+- [x] record facts on application beb699144236455fa5393a045d881ee1 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 08e0f3c2bbe6435ea37c3fd661c9df5f (HTTP 200)
+- [x] record facts on collateral 08e0f3c2bbe6435ea37c3fd661c9df5f (HTTP 200)
+- [x] record facts on collateral 08e0f3c2bbe6435ea37c3fd661c9df5f (HTTP 200)
+- [x] record facts on purpose_allocation 0ec05988b5c048ce9cccb3e64c453aa4 (HTTP 200)
+- [x] record facts on credit_request 99ffbc34f84a4fdd8f4f9d1ce7d45d84 (HTTP 200)
+- [x] add repayment_source to credit_request 99ffbc34f84a4fdd8f4f9d1ce7d45d84 (HTTP 200)
+- [x] add structure to collateral 08e0f3c2bbe6435ea37c3fd661c9df5f (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 08e0f3c2bbe6435ea37c3fd661c9df5f (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record facts on party 29d9641015a244f79e46c2ec24217cfc (HTTP 200)
+- [x] record facts on credit_request 99ffbc34f84a4fdd8f4f9d1ce7d45d84 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] purpose remains consumer
+- [x] FCA EIR is not required
+- [x] applicant qualifies as a producer
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] set the clock to 2027-04-01T09:00:00-06:00 (HTTP 200)
+- [x] record the standards (coverage not met) (HTTP 200)
+- [x] a denial for an unmet standard needs no exception (spec 7.3, G-03 for a denial)
+- [x] read legal deadlines (HTTP 200)
+- [x] written decision notice is due
+- [x] application-date notice cap is March 31
+- [x] set the clock to 2027-05-02T09:00:00-06:00 (HTTP 200)
+- [x] run daily deadline checks (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] unsent written decision notice is missed
+- [x] read the compliance marks (HTTP 200)
+- [x] missed covered notice is not marked inapplicable
+- [x] confirm the denial reasons (HTTP 200)
+- [x] send the written decision notice (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] sending alone does not start the applicant review clock
+- [x] record actual receipt (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] actual May 2 receipt starts 30-day review window
+
+## DC-F03: Individual score notices remain scoped to consumer and credit request
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Marcus J. Lindqvist (HTTP 200)
+- [x] add address to party 4cc8d6007df0485ba666072c4c2db114 (HTTP 200)
+- [x] record facts on party 4cc8d6007df0485ba666072c4c2db114 (HTTP 200)
+- [x] add financial_statement to party 4cc8d6007df0485ba666072c4c2db114 (HTTP 200)
+- [x] record facts on financial_statement 33fb987ae3324d51a2ae1c15ca146e8c (HTTP 200)
+- [x] add income_line to financial_statement 33fb987ae3324d51a2ae1c15ca146e8c (HTTP 200)
+- [x] add co_applicant Danielle R. Lindqvist (HTTP 200)
+- [x] add address to party 223aa27e22234d028a234af4d89badbd (HTTP 200)
+- [x] record facts on party 223aa27e22234d028a234af4d89badbd (HTTP 200)
+- [x] add financial_statement to party 223aa27e22234d028a234af4d89badbd (HTTP 200)
+- [x] record facts on financial_statement 5d5b24b3e81447eda7f30c3d65caa091 (HTTP 200)
+- [x] add income_line to financial_statement 5d5b24b3e81447eda7f30c3d65caa091 (HTTP 200)
+- [x] record facts on application ab58b50b4e3045698f1a4283cef11de1 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 6b5a1179c1f24722b5e08426b49ce75f (HTTP 200)
+- [x] record facts on collateral 6b5a1179c1f24722b5e08426b49ce75f (HTTP 200)
+- [x] record facts on collateral 6b5a1179c1f24722b5e08426b49ce75f (HTTP 200)
+- [x] record facts on purpose_allocation 6ae7cbb244ab4191a38d8187cd672bdf (HTTP 200)
+- [x] record facts on credit_request 5541dbded1fd472c92f981ed0fff92ec (HTTP 200)
+- [x] add repayment_source to credit_request 5541dbded1fd472c92f981ed0fff92ec (HTTP 200)
+- [x] add structure to collateral 6b5a1179c1f24722b5e08426b49ce75f (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 6b5a1179c1f24722b5e08426b49ce75f (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] pull this consumer's report (HTTP 200)
+- [x] pull this consumer's report (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] record facts on collateral 6b5a1179c1f24722b5e08426b49ce75f (HTTP 200)
+- [x] consumers have different scores
+- [x] add a second consumer credit request (HTTP 200)
+- [x] add the second secured property (HTTP 200)
+- [x] price the second request (HTTP 200)
+- [x] order the second appraisal (HTTP 200)
+- [x] complete the second appraisal (HTTP 200)
+- [x] rely on second appraisal (HTTP 200)
+- [x] record facts on application ab58b50b4e3045698f1a4283cef11de1 (HTTP 200)
+- [x] rely on appraisal (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] record the approval (HTTP 200)
+- [x] communicate the approval (HTTP 200)
+- [x] record the consumer-specific score evidence (HTTP 200)
+- [x] known score has combined disclosure route
+- [x] record the consumer-specific score evidence (HTTP 200)
+- [x] known score has combined disclosure route
+- [x] record the second request's consumer-specific score evidence (HTTP 200)
+- [x] second request has supported individual route
+- [x] record the second request's consumer-specific score evidence (HTTP 200)
+- [x] second request has supported individual route
+- [x] a consumer cannot claim another consumer's report
+- [x] send the first consumer's notice (HTTP 200)
+- [x] read first disclosure (HTTP 200)
+- [x] first disclosure has only the first score
+- [x] read legal deadlines (HTTP 200)
+- [x] one duty is met and three other consumer/request duties remain open
+- [x] the second credit request remains entirely open
+- [x] send the second consumer's notice (HTTP 200)
+- [x] read second disclosure (HTTP 200)
+- [x] second disclosure has only the second score
+- [x] read legal deadlines (HTTP 200)
+- [x] both second-request duties remain open after first-request sends
+- [x] send the second request's individual notice (HTTP 200)
+- [x] send the second request's individual notice (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] four individual request/consumer duties are met by their own sends
+
+## DC-D09: Consumer-producer YBS, report receipt and scoped reasons completion
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Anna K. Sorensen (HTTP 200)
+- [x] add address to party a3bf26aa1f8146258c066a690ba3b80f (HTTP 200)
+- [x] record facts on party a3bf26aa1f8146258c066a690ba3b80f (HTTP 200)
+- [x] add financial_statement to party a3bf26aa1f8146258c066a690ba3b80f (HTTP 200)
+- [x] record facts on financial_statement fcad8f7845504a4aad7e402b4e377f14 (HTTP 200)
+- [x] add income_line to financial_statement fcad8f7845504a4aad7e402b4e377f14 (HTTP 200)
+- [x] record facts on application c4fe8f32bd214a50a9d1a7f25c544178 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral e05900a09d2c49b6b140cd4c6f394220 (HTTP 200)
+- [x] record facts on collateral e05900a09d2c49b6b140cd4c6f394220 (HTTP 200)
+- [x] record facts on collateral e05900a09d2c49b6b140cd4c6f394220 (HTTP 200)
+- [x] record facts on purpose_allocation 468f018963344b208e0bc10e552d5707 (HTTP 200)
+- [x] record facts on credit_request bf2f4a8b91234b728049c7362ad2e64e (HTTP 200)
+- [x] add repayment_source to credit_request bf2f4a8b91234b728049c7362ad2e64e (HTTP 200)
+- [x] add structure to collateral e05900a09d2c49b6b140cd4c6f394220 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral e05900a09d2c49b6b140cd4c6f394220 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record facts on party a3bf26aa1f8146258c066a690ba3b80f (HTTP 200)
+- [x] add financial_statement to party a3bf26aa1f8146258c066a690ba3b80f (HTTP 200)
+- [x] add income_line to financial_statement 1ed9317fdfee4de2b95c5a210f0470fc (HTTP 200)
+- [x] record facts on credit_request bf2f4a8b91234b728049c7362ad2e64e (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] consumer purpose remains consumer
+- [x] read YBS scope and flags (HTTP 200)
+- [x] documented young producer is included despite consumer purpose
+- [x] receive a fictional credit report (HTTP 200)
+- [x] read receipt events (HTTP 200)
+- [x] report receipt belongs to this application and consumer
+- [x] receipt event contains no score or tax ID
+- [x] record facts on credit_report 21821e38ad244508a71aaeec2d822b79 (HTTP 200)
+- [x] mark the application complete (HTTP 200)
+- [x] record the lending limit check (HTTP 200)
+- [x] record the standards (coverage not met) (HTTP 200)
+- [x] a denial for an unmet standard needs no exception (spec 7.3, G-03 for a denial)
+- [x] an independent reviewer confirms the denial reasons (HTTP 200)
+- [x] communicate the denial (HTTP 200)
+- [x] read decision notice event (HTTP 200)
+- [x] set the clock to 2027-03-02T09:00:00-06:00 (HTTP 200)
+- [x] record the applicant's reasons request (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] request opens the exact 30-day reasons deadline
+- [x] set the clock to 2027-03-03T09:00:00-06:00 (HTTP 200)
+- [x] record delivery of the reasons (HTTP 200)
+- [x] read legal deadlines (HTTP 200)
+- [x] actual reasons delivery completes its own deadline
+
+## DC-F01: HMDA agricultural property use is independent of personal credit purpose
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 1 0 (HTTP 200)
+- [x] add address to party f7f54f29280b426fa77da0381b1030ef (HTTP 200)
+- [x] record facts on party f7f54f29280b426fa77da0381b1030ef (HTTP 200)
+- [x] add financial_statement to party f7f54f29280b426fa77da0381b1030ef (HTTP 200)
+- [x] record facts on financial_statement 589a518da022480ab0ceaeb448084168 (HTTP 200)
+- [x] add income_line to financial_statement 589a518da022480ab0ceaeb448084168 (HTTP 200)
+- [x] record facts on application 8a4926192ac64e20a2571910e47d2ea5 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 23cb833a1b284b9989bd2369c0117f8d (HTTP 200)
+- [x] record facts on collateral 23cb833a1b284b9989bd2369c0117f8d (HTTP 200)
+- [x] record facts on collateral 23cb833a1b284b9989bd2369c0117f8d (HTTP 200)
+- [x] record facts on purpose_allocation 6f4c594c83694c67851c9c1e66ed6915 (HTTP 200)
+- [x] record facts on credit_request e7b71df2bc2a49e4992598f3b988cb55 (HTTP 200)
+- [x] add repayment_source to credit_request e7b71df2bc2a49e4992598f3b988cb55 (HTTP 200)
+- [x] add structure to collateral 23cb833a1b284b9989bd2369c0117f8d (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 23cb833a1b284b9989bd2369c0117f8d (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] HMDA use Y gives excluded
+- [x] property exclusion has correct basis
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] Reg B appraisal copy remains required
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 2 0 (HTTP 200)
+- [x] add address to party 3b58eae650cc4dac8931922483060c06 (HTTP 200)
+- [x] record facts on party 3b58eae650cc4dac8931922483060c06 (HTTP 200)
+- [x] add financial_statement to party 3b58eae650cc4dac8931922483060c06 (HTTP 200)
+- [x] record facts on financial_statement f03d4222612e45768a73ab020c66020f (HTTP 200)
+- [x] add income_line to financial_statement f03d4222612e45768a73ab020c66020f (HTTP 200)
+- [x] record facts on application 4753e8a84fe24f2eb4d8e675609483da (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral dc153aa98c664c8e83fa5f306c0010d6 (HTTP 200)
+- [x] record facts on collateral dc153aa98c664c8e83fa5f306c0010d6 (HTTP 200)
+- [x] record facts on collateral dc153aa98c664c8e83fa5f306c0010d6 (HTTP 200)
+- [x] record facts on purpose_allocation 76e451603f3f44b5a7f2212b7fab6086 (HTTP 200)
+- [x] record facts on credit_request 0bf7a0a054124dbe81f278ae7c9de505 (HTTP 200)
+- [x] add repayment_source to credit_request 0bf7a0a054124dbe81f278ae7c9de505 (HTTP 200)
+- [x] add structure to collateral dc153aa98c664c8e83fa5f306c0010d6 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral dc153aa98c664c8e83fa5f306c0010d6 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] HMDA use Unknown gives indeterminate
+- [x] missing HMDA land use is identified
+
+## DC-F06: Empty intake cannot be marked complete
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] create empty application (HTTP 200)
+- [x] neither party nor credit request is refused
+- [x] add applicant Cycle Four Applicant 3 0 (HTTP 200)
+- [x] party without credit request is refused
+- [x] add credit request (HTTP 200)
+- [x] read event history (HTTP 200)
+- [x] separate TRID six-element receipt remains incomplete
+- [x] mark application complete (HTTP 200)
+- [x] one party plus one request permits underwriting
+
+## DC-D02: HPML status is independent of second-appraisal facts
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 4 0 (HTTP 200)
+- [x] add address to party d8f218d6db5e496e89c0f41c647c029b (HTTP 200)
+- [x] record facts on party d8f218d6db5e496e89c0f41c647c029b (HTTP 200)
+- [x] add financial_statement to party d8f218d6db5e496e89c0f41c647c029b (HTTP 200)
+- [x] record facts on financial_statement 4f255351915344769205e915de9b639d (HTTP 200)
+- [x] add income_line to financial_statement 4f255351915344769205e915de9b639d (HTTP 200)
+- [x] record facts on application 40a6f4eec06140d6a739e9bf8337ad5a (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 8e52208c0aa8401cb81845571edd94c5 (HTTP 200)
+- [x] record facts on collateral 8e52208c0aa8401cb81845571edd94c5 (HTTP 200)
+- [x] record facts on collateral 8e52208c0aa8401cb81845571edd94c5 (HTTP 200)
+- [x] record facts on purpose_allocation 66b5344370954bc8a588a6812afdc698 (HTTP 200)
+- [x] record facts on credit_request 54ad241038bc489b807fdb5660d969ac (HTTP 200)
+- [x] add repayment_source to credit_request 54ad241038bc489b807fdb5660d969ac (HTTP 200)
+- [x] add structure to collateral 8e52208c0aa8401cb81845571edd94c5 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 8e52208c0aa8401cb81845571edd94c5 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] the APOR for 2027-03-01, 30-year fixed, is 6.550
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read HPML details (HTTP 200)
+- [x] APR 8.050 gives HPML before seller facts
+- [x] the second appraisal is pending
+- [x] read HPML compliance (HTTP 200)
+- [x] HPML attention names the pending second appraisal
+- [x] record facts on collateral 8e52208c0aa8401cb81845571edd94c5 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read resolved HPML details (HTTP 200)
+- [x] APR 8.050 gives HPML
+- [x] seller facts resolve the second appraisal
+- [x] reprice at 8.049 (HTTP 200)
+- [x] the APR is 8.049
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] APR 8.049 gives not HPML
+- [x] a rate sent as a JSON number with a fraction is refused (HTTP 400 bad_request)
+
+## DC-D05: Valuation classification and repayment-source uncertainty
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 5 0 (HTTP 200)
+- [x] add address to party 08ce77bf731a4076aa2ac889418fb164 (HTTP 200)
+- [x] record facts on party 08ce77bf731a4076aa2ac889418fb164 (HTTP 200)
+- [x] add financial_statement to party 08ce77bf731a4076aa2ac889418fb164 (HTTP 200)
+- [x] record facts on financial_statement f783df2a93284659bcf1a30488159e9e (HTTP 200)
+- [x] add income_line to financial_statement f783df2a93284659bcf1a30488159e9e (HTTP 200)
+- [x] record facts on application 05b539e9115045ecb71c1bfaaa326246 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 360f36bea4d34496b7c0d44ccde4cb6f (HTTP 200)
+- [x] record facts on collateral 360f36bea4d34496b7c0d44ccde4cb6f (HTTP 200)
+- [x] record facts on collateral 360f36bea4d34496b7c0d44ccde4cb6f (HTTP 200)
+- [x] record facts on purpose_allocation 1db1e7363b4c402a91bdccddfcdb23ba (HTTP 200)
+- [x] record facts on credit_request cff8774b450c42878e0d654d5f535728 (HTTP 200)
+- [x] add structure to collateral 360f36bea4d34496b7c0d44ccde4cb6f (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 360f36bea4d34496b7c0d44ccde4cb6f (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] consumer 285,000 appraisal does not wait for source
+- [x] independent income duty remains unknown
+- [x] take the application (HTTP 200)
+- [x] add applicant Cycle Four Applicant 6 0 (HTTP 200)
+- [x] add address to party b10e27309c7142a5bf7f86d463f85bb4 (HTTP 200)
+- [x] record facts on party b10e27309c7142a5bf7f86d463f85bb4 (HTTP 200)
+- [x] add financial_statement to party b10e27309c7142a5bf7f86d463f85bb4 (HTTP 200)
+- [x] add income_line to financial_statement f9c1af6e14034b4191ca48ee25e4e9cc (HTTP 200)
+- [x] record facts on application 5142757fc11d412382b33f164baa7b49 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request a314f91d63554bf19aaa78ad6d8e65ff (HTTP 200)
+- [x] record facts on credit_request a314f91d63554bf19aaa78ad6d8e65ff (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request a314f91d63554bf19aaa78ad6d8e65ff (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record facts on credit_request a314f91d63554bf19aaa78ad6d8e65ff (HTTP 200)
+- [x] record facts on collateral_link 173b61a935d546c785cc4c9d228d44b5 (HTTP 200)
+- [x] record facts on repayment_source 0280416e710d4671b336eeb6db95edfc (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] claimed business exemption waits for repayment source
+
+## DC-D06: Purpose allocation change requires a named current analysis
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant Cycle Four Applicant 7 0 (HTTP 200)
+- [x] add address to party 11c863140e884333a423fe9949afd876 (HTTP 200)
+- [x] record facts on party 11c863140e884333a423fe9949afd876 (HTTP 200)
+- [x] add financial_statement to party 11c863140e884333a423fe9949afd876 (HTTP 200)
+- [x] add income_line to financial_statement fc14bdc47dc64f59bfcb84500d88b2c7 (HTTP 200)
+- [x] record facts on application d036db36b30946a2acd6e55308da5e9c (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request d05347013ad64871994de15c8c6ab88d (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request d05347013ad64871994de15c8c6ab88d (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record facts on collateral 77d13f1b82024fef86eaca7a3552bb56 (HTTP 200)
+- [x] link evaluator (HTTP 200)
+- [x] order valuation (HTTP 200)
+- [x] complete valuation (HTTP 200)
+- [x] record original analysis (HTTP 200)
+- [x] read original events (HTTP 200)
+- [x] the actual six-element application event exists
+- [x] record facts on purpose_allocation 5e7b709527704cd187da9605b291c955 (HTTP 200)
+- [x] record facts on purpose_allocation b84ce0f860774953aea94565eb6829fa (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] both classifications await current analysis
+- [x] read tasks (HTTP 200)
+- [x] exact purpose task is open
+- [x] record replacement analysis (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] revised analysis restores classifications
+- [x] read remaining tasks (HTTP 200)
+- [x] purpose review closes
+- [x] read final events (HTTP 200)
+- [x] purpose edits do not reset EV-03
+
+## DC-F05: Three flood buildings share one loan-level coverage total
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 8 0 (HTTP 200)
+- [x] add address to party 40646acc5a3c4be682e549637f0d2cc7 (HTTP 200)
+- [x] record facts on party 40646acc5a3c4be682e549637f0d2cc7 (HTTP 200)
+- [x] add financial_statement to party 40646acc5a3c4be682e549637f0d2cc7 (HTTP 200)
+- [x] record facts on financial_statement ea6c3740a7b1448eb60eac7f9b2bf2b7 (HTTP 200)
+- [x] add income_line to financial_statement ea6c3740a7b1448eb60eac7f9b2bf2b7 (HTTP 200)
+- [x] record facts on application 0d3f1bd44f2a4ac09fe8f356a01b5145 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 35dde1d497bd4b0db1350317a3406eb0 (HTTP 200)
+- [x] record facts on collateral 35dde1d497bd4b0db1350317a3406eb0 (HTTP 200)
+- [x] record facts on collateral 35dde1d497bd4b0db1350317a3406eb0 (HTTP 200)
+- [x] record facts on purpose_allocation e085268f401644f7931c2b7aa98d0fb3 (HTTP 200)
+- [x] record facts on credit_request 75b2027f0f69418ba9f19282ccfdc474 (HTTP 200)
+- [x] add repayment_source to credit_request 75b2027f0f69418ba9f19282ccfdc474 (HTTP 200)
+- [x] add structure to collateral 35dde1d497bd4b0db1350317a3406eb0 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 35dde1d497bd4b0db1350317a3406eb0 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record facts on structure be7720f7a99744deb201b431ad1388dd (HTTP 200)
+- [x] add flood collateral (HTTP 200)
+- [x] add structure to collateral 6f698939a9d74e80bd7b11c140bb7edb (HTTP 200)
+- [x] record SFHDF (HTTP 200)
+- [x] add flood_determination to collateral 6f698939a9d74e80bd7b11c140bb7edb (HTTP 200)
+- [x] add flood collateral (HTTP 200)
+- [x] add structure to collateral 265fac11ec764562a913e1d8a3656856 (HTTP 200)
+- [x] record SFHDF (HTTP 200)
+- [x] add flood_determination to collateral 265fac11ec764562a913e1d8a3656856 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] three 100,000 structures need 150,000 total
+- [x] read gate without flood coverage (HTTP 200)
+- [x] uncovered structures produce a flood coverage blocker
+- [x] add insurance_policy to collateral 35dde1d497bd4b0db1350317a3406eb0 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read closing gate (HTTP 200)
+- [x] 150,000 is distributed across all three buildings
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 9 0 (HTTP 200)
+- [x] add address to party 2dde8b6cba4843cfb1f37610654ee9d6 (HTTP 200)
+- [x] record facts on party 2dde8b6cba4843cfb1f37610654ee9d6 (HTTP 200)
+- [x] add financial_statement to party 2dde8b6cba4843cfb1f37610654ee9d6 (HTTP 200)
+- [x] record facts on financial_statement 2e07ecc27bbd4a949f47df5a366aceea (HTTP 200)
+- [x] add income_line to financial_statement 2e07ecc27bbd4a949f47df5a366aceea (HTTP 200)
+- [x] record facts on application 01475cc25d014c49b2acb53f9a843501 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 7c54f0acb80d49b3ac1f5ac3a1c003c0 (HTTP 200)
+- [x] record facts on collateral 7c54f0acb80d49b3ac1f5ac3a1c003c0 (HTTP 200)
+- [x] record facts on collateral 7c54f0acb80d49b3ac1f5ac3a1c003c0 (HTTP 200)
+- [x] record facts on purpose_allocation 4b5b78901ff94f4e90d84b355341f054 (HTTP 200)
+- [x] record facts on credit_request ae43d5ef419e48609897e4855e2dda19 (HTTP 200)
+- [x] add repayment_source to credit_request ae43d5ef419e48609897e4855e2dda19 (HTTP 200)
+- [x] add structure to collateral 7c54f0acb80d49b3ac1f5ac3a1c003c0 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 7c54f0acb80d49b3ac1f5ac3a1c003c0 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record facts on structure 57264e31dee94a2a9499dc35adbc88a1 (HTTP 200)
+- [x] add flood collateral (HTTP 200)
+- [x] add structure to collateral 7cc66bd9a5064910bce0912332b7427e (HTTP 200)
+- [x] record SFHDF (HTTP 200)
+- [x] add flood_determination to collateral 7cc66bd9a5064910bce0912332b7427e (HTTP 200)
+- [x] add flood collateral (HTTP 200)
+- [x] add structure to collateral 3ccb2695770a4b258c052382e4450f75 (HTTP 200)
+- [x] record SFHDF (HTTP 200)
+- [x] add flood_determination to collateral 3ccb2695770a4b258c052382e4450f75 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] three 100,000 structures need 150,000 total
+- [x] read gate without flood coverage (HTTP 200)
+- [x] uncovered structures produce a flood coverage blocker
+- [x] add insurance_policy to collateral 7c54f0acb80d49b3ac1f5ac3a1c003c0 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] read closing gate (HTTP 200)
+- [x] 150,000 is distributed across all three buildings
+- [x] coverage total does not depend on link order
+- Note: Coverage assessment uses the explicit 50,000 per-building schedule; G-05 checks the current policy allocation.
+- Note: Coverage assessment uses the explicit 50,000 per-building schedule; G-05 checks the current policy allocation.
+
+## DC-D08: Flood escrow exceptions remain scoped to the eligible policy
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 10 0 (HTTP 200)
+- [x] add address to party f2ca8f23fb574d92b57a2e152bbc0b4b (HTTP 200)
+- [x] record facts on party f2ca8f23fb574d92b57a2e152bbc0b4b (HTTP 200)
+- [x] add financial_statement to party f2ca8f23fb574d92b57a2e152bbc0b4b (HTTP 200)
+- [x] record facts on financial_statement 835030743c684b8184918ee63eb55460 (HTTP 200)
+- [x] add income_line to financial_statement 835030743c684b8184918ee63eb55460 (HTTP 200)
+- [x] record facts on application 87f6856534b34e63b77862b4506a24b8 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral bbd96ce3b4fa4be2bc6b8ca926ce0403 (HTTP 200)
+- [x] record facts on collateral bbd96ce3b4fa4be2bc6b8ca926ce0403 (HTTP 200)
+- [x] record facts on collateral bbd96ce3b4fa4be2bc6b8ca926ce0403 (HTTP 200)
+- [x] record facts on purpose_allocation 8a5538ca2a59420ba286505670dfca30 (HTTP 200)
+- [x] record facts on credit_request 9cc899dd32fa468b9bdf73b54dab741e (HTTP 200)
+- [x] add repayment_source to credit_request 9cc899dd32fa468b9bdf73b54dab741e (HTTP 200)
+- [x] add structure to collateral bbd96ce3b4fa4be2bc6b8ca926ce0403 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral bbd96ce3b4fa4be2bc6b8ca926ce0403 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record facts on structure 4be248d8308642278843d7ae27a72e40 (HTTP 200)
+- [x] add flood collateral (HTTP 200)
+- [x] add structure to collateral 84f1a58915be4bb0a207c80537a71c32 (HTTP 200)
+- [x] record SFHDF (HTTP 200)
+- [x] add flood_determination to collateral 84f1a58915be4bb0a207c80537a71c32 (HTTP 200)
+- [x] add flood collateral (HTTP 200)
+- [x] add structure to collateral ee7fc8527c91464d8c44d75a322b767a (HTTP 200)
+- [x] record SFHDF (HTTP 200)
+- [x] add flood_determination to collateral ee7fc8527c91464d8c44d75a322b767a (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] add insurance_policy to collateral bbd96ce3b4fa4be2bc6b8ca926ce0403 (HTTP 200)
+- [x] add insurance_policy to collateral 84f1a58915be4bb0a207c80537a71c32 (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] association-provided policy has its documented exception
+- [x] separate borrower policy remains subject to escrow
+- [x] loan still has a required escrow
+- [x] record facts on insurance_policy fabfdeeba1734540b62495a5118dc8cf (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] list scoped determinations (HTTP 200)
+- [x] read scoped determination (HTTP 200)
+- [x] unknown group evidence remains unknown
+
+## DC-F02: Valuation copy waivers and HPML timing remain independent
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 11 0 (HTTP 200)
+- [x] add address to party d1a465302b8f4025a36e351b135282ec (HTTP 200)
+- [x] record facts on party d1a465302b8f4025a36e351b135282ec (HTTP 200)
+- [x] add financial_statement to party d1a465302b8f4025a36e351b135282ec (HTTP 200)
+- [x] record facts on financial_statement 0d2fa330a7a044739241141a48a17503 (HTTP 200)
+- [x] add income_line to financial_statement 0d2fa330a7a044739241141a48a17503 (HTTP 200)
+- [x] record facts on application 79e9ffdc692a41a1a7ddb599e4c16c13 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 6affebfb5b734739bfe6dff6fe78216d (HTTP 200)
+- [x] record facts on collateral 6affebfb5b734739bfe6dff6fe78216d (HTTP 200)
+- [x] record facts on collateral 6affebfb5b734739bfe6dff6fe78216d (HTTP 200)
+- [x] record facts on purpose_allocation 69f02452fa0b4d69ae85db7317b65e7a (HTTP 200)
+- [x] record facts on credit_request ea788538de304229a20a7ce6c6372bdc (HTTP 200)
+- [x] add repayment_source to credit_request ea788538de304229a20a7ce6c6372bdc (HTTP 200)
+- [x] add structure to collateral 6affebfb5b734739bfe6dff6fe78216d (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 6affebfb5b734739bfe6dff6fe78216d (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] read valuation versions (HTTP 200)
+- [x] set the clock to 2027-03-09T09:00:00-06:00 (HTTP 200)
+- [x] record untimely waiver (HTTP 200)
+- [x] record valuation copy (HTTP 200)
+- [x] check late-waiver closing (HTTP 200)
+- [x] March 9 copy waits through March 12 despite March 9 waiver
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 12 0 (HTTP 200)
+- [x] add address to party 961b37f5e5114e178ec36bde137530ac (HTTP 200)
+- [x] record facts on party 961b37f5e5114e178ec36bde137530ac (HTTP 200)
+- [x] add financial_statement to party 961b37f5e5114e178ec36bde137530ac (HTTP 200)
+- [x] record facts on financial_statement 1870a808acc54b56b76de72584ac7514 (HTTP 200)
+- [x] add income_line to financial_statement 1870a808acc54b56b76de72584ac7514 (HTTP 200)
+- [x] record facts on application 98d47510e8134a7cbf48d835e2e470a7 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 66bc7762a017414bb35a196720b3d013 (HTTP 200)
+- [x] record facts on collateral 66bc7762a017414bb35a196720b3d013 (HTTP 200)
+- [x] record facts on collateral 66bc7762a017414bb35a196720b3d013 (HTTP 200)
+- [x] record facts on purpose_allocation 4f2659948fcb416795df97f38b8b38e7 (HTTP 200)
+- [x] record facts on credit_request eb4378f19fc040e7b8c6d9098b2dfe9c (HTTP 200)
+- [x] add repayment_source to credit_request eb4378f19fc040e7b8c6d9098b2dfe9c (HTTP 200)
+- [x] add structure to collateral 66bc7762a017414bb35a196720b3d013 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 66bc7762a017414bb35a196720b3d013 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] read valuation versions (HTTP 200)
+- [x] record valuation copy (HTTP 200)
+- [x] set the clock to 2027-03-08T09:00:00-06:00 (HTTP 200)
+- [x] later appraisal completion exposes its missing change-reason contract
+- [x] read valuation versions (HTTP 200)
+- [x] refused revision creates no new EV-08
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Cycle Four Applicant 13 0 (HTTP 200)
+- [x] add address to party f9ee1ca3e65f469fb4b53653010e7828 (HTTP 200)
+- [x] record facts on party f9ee1ca3e65f469fb4b53653010e7828 (HTTP 200)
+- [x] add financial_statement to party f9ee1ca3e65f469fb4b53653010e7828 (HTTP 200)
+- [x] record facts on financial_statement 6833329af19f4f4e88ef72d523eab6ef (HTTP 200)
+- [x] add income_line to financial_statement 6833329af19f4f4e88ef72d523eab6ef (HTTP 200)
+- [x] record facts on application d12b56d141814350982154963696d470 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 9c8cc400a7ad4cfda3c34efd16e5905a (HTTP 200)
+- [x] record facts on collateral 9c8cc400a7ad4cfda3c34efd16e5905a (HTTP 200)
+- [x] record facts on collateral 9c8cc400a7ad4cfda3c34efd16e5905a (HTTP 200)
+- [x] record facts on purpose_allocation 2502bf2c9bf348829b3cdb2b699e4c27 (HTTP 200)
+- [x] record facts on credit_request f573b10be283494fb284d330608899d4 (HTTP 200)
+- [x] add repayment_source to credit_request f573b10be283494fb284d330608899d4 (HTTP 200)
+- [x] add structure to collateral 9c8cc400a7ad4cfda3c34efd16e5905a (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 9c8cc400a7ad4cfda3c34efd16e5905a (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] read valuation versions (HTTP 200)
+- [x] set the clock to 2027-03-02T09:00:00-06:00 (HTTP 200)
+- [x] record timely waiver (HTTP 200)
+- [x] set the clock to 2027-03-09T09:00:00-06:00 (HTTP 200)
+- [x] record valuation copy (HTTP 200)
+- [x] check scheduled closing (HTTP 200)
+- [x] valid Reg B waiver is recognized
+- [x] HPML copy wait remains independently required
+- Note: A positive genuine later clerical revision is covered by controlled workflow tests; the public authoring operation cannot currently construct that evidence.
+
+## CB-02: A guarantee adds only its documented amount and can end
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] run the determinations (HTTP 200)
+- [x] list determinations (HTTP 200)
+- [x] read lending limit (HTTP 200)
+- [x] initial exposure is 11,000,000
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] record supporting document (HTTP 200)
+- [x] read the current fact (HTTP 200)
+- [x] record the guarantee (HTTP 200)
+- [x] retry the same guarantee (HTTP 200)
+- [x] the same evidence is not duplicated
+- [x] run the determinations (HTTP 200)
+- [x] list determinations (HTTP 200)
+- [x] read lending limit (HTTP 200)
+- [x] 500,000 is attributed, not 2,000,000
+- [x] update provider exposure (HTTP 200)
+- [x] run the determinations (HTTP 200)
+- [x] list determinations (HTTP 200)
+- [x] read lending limit (HTTP 200)
+- [x] changed source leaves stale guarantee under review
+- [x] read the current fact (HTTP 200)
+- [x] change guarantee evidence (HTTP 200)
+- [x] run the determinations (HTTP 200)
+- [x] list determinations (HTTP 200)
+- [x] read lending limit (HTTP 200)
+- [x] revised total is 11,300,000
+- [x] end guarantee (HTTP 200)
+- [x] run the determinations (HTTP 200)
+- [x] list determinations (HTTP 200)
+- [x] read lending limit (HTTP 200)
+- [x] released guarantee no longer adds exposure
+- [x] read earlier determination (HTTP 200)
+- [x] earlier amount remains in history
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] record spouse relationship (HTTP 200)
+- [x] read the current fact (HTTP 200)
+- [x] creditor cannot require spouse as additional party (HTTP 422 )
+- [x] read guarantees after refusal (HTTP 200)
+- [x] refusal creates no guarantee
+- [x] record applicant-selected voluntary spouse (HTTP 200)
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] record spouse relationship (HTTP 200)
+- [x] read the current fact (HTTP 200)
+- [x] creditor cannot require spouse as additional party (HTTP 422 )
+- [x] read guarantees after refusal (HTTP 200)
+- [x] refusal creates no guarantee
+- [x] record applicant-selected voluntary spouse (HTTP 200)
+
+## CB-03: Office assignment and actual originator evidence remain distinct
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] check offer prerequisites (HTTP 200)
+- [x] missing office blocks an offer
+- [x] read assignment facts (HTTP 200)
+- [x] record office (HTTP 200)
+- [x] read recorded office (HTTP 200)
+- [x] office is explicit and officer assignment is unchanged
+- [x] read originators (HTTP 200)
+- [x] office and officer do not establish actual involvement
+- [x] record fictional profile (HTTP 200)
+- [x] read originators again (HTTP 200)
+- [x] profile alone does not establish transaction involvement
+- [x] record actual involvement (HTTP 200)
+- [x] examiner reads involvement (HTTP 200)
+- [x] the recorded originator and actor are available
+- [x] examiner cannot record involvement (HTTP 403 )
+- [x] set the clock to 2027-10-04T09:00:00-05:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant CB03 Filing Example (HTTP 200)
+- [x] add address to party c8e82150e2904f75ba1562f660524a57 (HTTP 200)
+- [x] record facts on party c8e82150e2904f75ba1562f660524a57 (HTTP 200)
+- [x] add financial_statement to party c8e82150e2904f75ba1562f660524a57 (HTTP 200)
+- [x] record facts on financial_statement d7277d10369c43088a09799a96facf71 (HTTP 200)
+- [x] add income_line to financial_statement d7277d10369c43088a09799a96facf71 (HTTP 200)
+- [x] record facts on application 377cedf2af3f481d8185e6cca0bcbe29 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral 38e3f298403a4209b310c18158b30ea2 (HTTP 200)
+- [x] record facts on collateral 38e3f298403a4209b310c18158b30ea2 (HTTP 200)
+- [x] record facts on collateral 38e3f298403a4209b310c18158b30ea2 (HTTP 200)
+- [x] record facts on purpose_allocation 00acc898a527450987f82c1dc2b90b83 (HTTP 200)
+- [x] record facts on credit_request 5b9f5a50ad59479daf09c4f77ae1fb6d (HTTP 200)
+- [x] add repayment_source to credit_request 5b9f5a50ad59479daf09c4f77ae1fb6d (HTTP 200)
+- [x] add structure to collateral 38e3f298403a4209b310c18158b30ea2 (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral 38e3f298403a4209b310c18158b30ea2 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record this Q4 transaction's originator (HTTP 200)
+- [x] record actual Q4 withdrawal (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] Q4 application is actually HMDA reportable
+- [x] record fictional monitoring response (HTTP 200)
+- [x] build the fresh Q4 register (HTTP 200)
+- [x] read the Q4 register (HTTP 200)
+- [x] Q4 register has no readiness problems
+- [x] Q4 row selects the actual documented originator
+- [x] lock the Q4 register (HTTP 200)
+- [x] read locked Q4 (HTTP 200)
+- [x] Q4 retains originator in locked row
+- [x] read the draft annual file (HTTP 200)
+- [x] serialized FIG position 95 names the originator
+- [x] annual file retains its draft status
+- [x] record a later profile (HTTP 200)
+- [x] record a later assigned officer (HTTP 200)
+- [x] read locked Q4 again (HTTP 200)
+- [x] later officer and profile changes do not rewrite the locked row
+- [x] read the annual file again (HTTP 200)
+- [x] the serialized locked record remains unchanged
+
+## CB-04: Activity classification needs evidence and does not change booked history
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] create application (HTTP 200)
+- [x] add applicant (HTTP 200)
+- [x] add credit request (HTTP 200)
+- [x] check activity requirement (HTTP 200)
+- [x] unclassified agricultural offer is blocked
+- [x] read booked activity totals (HTTP 200)
+- [x] record dated activity (HTTP 200)
+- [x] read the current fact (HTTP 200)
+- [x] read the current fact (HTTP 200)
+- [x] class and its code-bound source agree
+- [x] recheck activity (HTTP 200)
+- [x] supported activity clears its own blocker
+- [x] read booked totals again (HTTP 200)
+- [x] an unbooked request does not change booked amounts
+- [x] classification without source is refused (HTTP 422 )
+- [x] take the application (HTTP 200)
+- [x] add applicant CB04 Example Grain LLC (HTTP 200)
+- [x] add address to party e1ddd00d741d437f8770e62c85dabce3 (HTTP 200)
+- [x] record facts on party e1ddd00d741d437f8770e62c85dabce3 (HTTP 200)
+- [x] add financial_statement to party e1ddd00d741d437f8770e62c85dabce3 (HTTP 200)
+- [x] add income_line to financial_statement 4c2b0c882153493fa435d7cef18d7d21 (HTTP 200)
+- [x] add income_line to financial_statement 4c2b0c882153493fa435d7cef18d7d21 (HTTP 200)
+- [x] record facts on application f69bba45d70648c681313dff9d1a88ef (HTTP 200)
+- [x] add guarantor CB04 Example Owner 1 (HTTP 200)
+- [x] record facts on party 782e1ae72bc242749f8c3e42b166c4a2 (HTTP 200)
+- [x] the officer can record that the owner owns the entity (party_relationship)
+- [x] add guarantor CB04 Example Owner 2 (HTTP 200)
+- [x] record facts on party a1b6eecd1d074612ac08ae4755a82059 (HTTP 200)
+- [x] the officer can record that the owner owns the entity (party_relationship)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 7946e7ceb43b45e7912aa17d3b6bf9ae (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 7946e7ceb43b45e7912aa17d3b6bf9ae (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] classify the farm loan (HTTP 200)
+- [x] record facts on credit_request 7946e7ceb43b45e7912aa17d3b6bf9ae (HTTP 200)
+- [x] record facts on party 782e1ae72bc242749f8c3e42b166c4a2 (HTTP 200)
+- [x] record facts on party a1b6eecd1d074612ac08ae4755a82059 (HTTP 200)
+- [x] complete farm application (HTTP 200)
+- [x] record lending limit check (HTTP 200)
+- [x] record underwriting standards (HTTP 200)
+- [x] approve farm loan (HTTP 200)
+- [x] accept commitment (HTTP 200)
+- [x] record executed terms (HTTP 200)
+- [x] send EIR notice (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] send N-05 (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record facts on application_party 7734c67018cf4dbfac981e8fb3ae7edd (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] read totals before booking (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] consummate (HTTP 200)
+- [x] the status is consummated
+- [x] authorize the disbursement (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] record facts on collateral_link c9bfa7ba825f4131bfdc929880f7d518 (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] release the funds (HTTP 200)
+- [x] the status is funded
+- [x] book the loan (HTTP 200)
+- [x] the status is booked
+- [x] read totals after booking (HTTP 200)
+- [x] the actual booked farm adds exactly 425,000 to its class
+- [x] total rises by 425,000 and unclassified stays fixed
+- [x] other classes and reconciliation status stay unchanged
+- [x] read booked snapshot (HTTP 200)
+- [x] booked snapshot retains the original class
+- [x] record a later classification correction (HTTP 200)
+- [x] read the current fact (HTTP 200)
+- [x] the live classification really changed
+- [x] read booked totals after correction (HTTP 200)
+- [x] later classification does not rewrite booked report
+- [x] read retained booked snapshot (HTTP 200)
+- [x] later correction does not rewrite snapshot
+
+## CB-05: Eligible farm company commercial project through booking and reclassification
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] add applicant B07 Fictional Farm Storage LLC (HTTP 200)
+- [x] add address to party c08cf2dc11004dc6b5a282eacaf06a41 (HTTP 200)
+- [x] record facts on party c08cf2dc11004dc6b5a282eacaf06a41 (HTTP 200)
+- [x] add financial_statement to party c08cf2dc11004dc6b5a282eacaf06a41 (HTTP 200)
+- [x] add income_line to financial_statement 49b7d26c1a2a48d1a7ee120af99b32c4 (HTTP 200)
+- [x] add income_line to financial_statement 49b7d26c1a2a48d1a7ee120af99b32c4 (HTTP 200)
+- [x] record facts on application 570a0597c2a6464fae24690fdaee07f3 (HTTP 200)
+- [x] add guarantor B07 Storage Owner 1 (HTTP 200)
+- [x] record facts on party 9564ef194ea04db48bddbb35ecab5577 (HTTP 200)
+- [x] the officer can record that the owner owns the entity (party_relationship)
+- [x] add guarantor B07 Storage Owner 2 (HTTP 200)
+- [x] record facts on party 7919fb4d788e410ca77b9c533ce2012f (HTTP 200)
+- [x] the officer can record that the owner owns the entity (party_relationship)
+- [x] add the credit request (HTTP 200)
+- [x] add repayment_source to credit_request 7bc8967b9e254aff9fc0396947f407c2 (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on credit_request 7bc8967b9e254aff9fc0396947f407c2 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add independent evaluator (HTTP 200)
+- [x] order appraisal (HTTP 200)
+- [x] complete appraisal (HTTP 200)
+- [x] rely on appraisal (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] classify project (HTTP 200)
+- [x] record facts on credit_request 7bc8967b9e254aff9fc0396947f407c2 (HTTP 200)
+- [x] record facts on party 9564ef194ea04db48bddbb35ecab5577 (HTTP 200)
+- [x] record facts on party 7919fb4d788e410ca77b9c533ce2012f (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] list the determinations (HTTP 200)
+- [x] project has original HVCRE class
+- [x] complete project application (HTTP 200)
+- [x] record lending limit review (HTTP 200)
+- [x] record underwriting (HTTP 200)
+- [x] approve (HTTP 200)
+- [x] accept commitment (HTTP 200)
+- [x] record executed terms (HTTP 200)
+- [x] send EIR notice (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] send N-05 (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record facts on application_party 90b66ba792ca47f0aecde24c3cc964bf (HTTP 200)
+- [x] read the closing gate G-05 (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] consummate (HTTP 200)
+- [x] the status is consummated
+- [x] authorize the disbursement (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] record facts on collateral_link 1ebc9f829e7a4e3fac739139d4394e39 (HTTP 200)
+- [x] list disbursements (HTTP 200)
+- [x] release the funds (HTTP 200)
+- [x] the status is funded
+- [x] book the loan (HTTP 200)
+- [x] the status is booked
+- [x] read the original booked snapshot (HTTP 200)
+- [x] the original booked determination is HVCRE
+- [x] the original booked weight is 150 percent
+- [x] set the clock to 2027-06-01T09:00:00-05:00 (HTTP 200)
+- [x] record supporting document (HTTP 200)
+- [x] record supporting document (HTTP 200)
+- [x] record supporting document (HTTP 200)
+- [x] one unsupported finding does not reclassify (HTTP 422 )
+- [x] read event history after refusal (HTTP 200)
+- [x] refusal wrote no EV-20
+- [x] record the supported reclassification (HTTP 200)
+- [x] read the same immutable snapshot (HTTP 200)
+- [x] booking snapshot and original 150 percent remain unchanged
+- [x] read current classification (HTTP 200)
+- [x] the authorized record gives supported non-HVCRE and 100 percent
+- [x] read the authorized event and evidence (HTTP 200)
+- [x] EV-20 retains the approving actor, exact facility and all three evidence references
+
+## CB-06: Documented risk assessment and delegated decision grade
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] read decision grade catalog (HTTP 200)
+- [x] the catalog contains exactly grades 1 through 14
+- [x] the nominal reference distinguishes grades 11 and 12 before any borrower assessment
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Fictional Rating Applicant (HTTP 200)
+- [x] add address to party a4877f95fa10420d9531194ae0f1f575 (HTTP 200)
+- [x] record facts on party a4877f95fa10420d9531194ae0f1f575 (HTTP 200)
+- [x] add financial_statement to party a4877f95fa10420d9531194ae0f1f575 (HTTP 200)
+- [x] record facts on financial_statement 0f7f9d915d9e44e4a9c9c7a7b896cf38 (HTTP 200)
+- [x] add income_line to financial_statement 0f7f9d915d9e44e4a9c9c7a7b896cf38 (HTTP 200)
+- [x] record facts on application 2cf278265ade437492ca7128f9387f91 (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral ec68dc0fbaa1477aba4eadfb96fbd0ed (HTTP 200)
+- [x] record facts on collateral ec68dc0fbaa1477aba4eadfb96fbd0ed (HTTP 200)
+- [x] record facts on collateral ec68dc0fbaa1477aba4eadfb96fbd0ed (HTTP 200)
+- [x] record facts on purpose_allocation 6c74fc90beee4d5ba9b654e8bfb354fd (HTTP 200)
+- [x] record facts on credit_request aec03eae61644c80ab0573e585016228 (HTTP 200)
+- [x] add repayment_source to credit_request aec03eae61644c80ab0573e585016228 (HTTP 200)
+- [x] add structure to collateral ec68dc0fbaa1477aba4eadfb96fbd0ed (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral ec68dc0fbaa1477aba4eadfb96fbd0ed (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record a fictional analysis document (HTTP 200)
+- [x] record the scoped borrower assessment (HTTP 200)
+- [x] examiner reads the assessment (HTTP 200)
+- [x] the named borrower, analysis, date, grade and author remain attached
+- [x] the grade alone establishes no actual exposure class or loss tier
+- [x] the examiner cannot record an assessment
+- [x] grade 15 is not a value
+- [x] complete the application for an independent decision (HTTP 200)
+- [x] approver 1 cannot decide above the assigned grade 10 limit
+- [x] approver 2 decides within the assigned grade 13 limit (HTTP 200)
+- [x] read the stored decision (HTTP 200)
+- [x] grade 11 is recorded on that decision
+- Note: The users have different delegations; this does not test one grade-11 threshold against grades 11 and 12. The analysis is a staff attestation, not independent signature verification.
+
+## CC-01: Documented purchase mortgage is covered by Regulation X origination rules
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Jessica M. Halvorson (HTTP 200)
+- [x] add address to party ef1d5693bf8a4679bfdc1981b6c6a54e (HTTP 200)
+- [x] record facts on party ef1d5693bf8a4679bfdc1981b6c6a54e (HTTP 200)
+- [x] add financial_statement to party ef1d5693bf8a4679bfdc1981b6c6a54e (HTTP 200)
+- [x] record facts on financial_statement bec114f2162a41148418552fe58703d0 (HTTP 200)
+- [x] add income_line to financial_statement bec114f2162a41148418552fe58703d0 (HTTP 200)
+- [x] record facts on application 6b4de8378cc44fab888efc4a3bcb2a7b (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral f7a13f6962bf4359ac67bd9f5fc6381f (HTTP 200)
+- [x] record facts on collateral f7a13f6962bf4359ac67bd9f5fc6381f (HTTP 200)
+- [x] record facts on collateral f7a13f6962bf4359ac67bd9f5fc6381f (HTTP 200)
+- [x] record facts on purpose_allocation 5a29ce4df8ac473988973599384f5b6e (HTTP 200)
+- [x] record facts on credit_request a151ae3015d8495e8f0a1a6cc56507e7 (HTTP 200)
+- [x] add repayment_source to credit_request a151ae3015d8495e8f0a1a6cc56507e7 (HTTP 200)
+- [x] add structure to collateral f7a13f6962bf4359ac67bd9f5fc6381f (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral f7a13f6962bf4359ac67bd9f5fc6381f (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] record the fictional RESPA evidence document (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA property evidence (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA lender evidence (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] record the request-scoped fictional RESPA transaction evidence (HTTP 200)
+- [x] assess the documented RESPA evidence (HTTP 200)
+- [x] read the request determination (HTTP 200)
+- [x] AR-20 covers this home request
+- [x] run the rules (HTTP 200)
+- [x] read exact request determinations (HTTP 200)
+- [x] AR-20 is linked to the exact request
+- [x] read the AR-20 evidence (HTTP 200)
+- [x] The actual mortgage and lender record establish coverage
+- [x] Integrated route does not exempt the loan from all of Regulation X
+- [x] Fictional home loan application information receipt (HTTP 200)
+- [x] Fictional March open-office calendar (HTTP 200)
+- [x] record the exact independent counseling trigger (HTTP 200)
+- [x] read legal Regulation X deadline states (HTTP 200)
+- [x] Independent counseling duty remains open
+
+## CC-02: Documented agricultural operating credit is exempt from Regulation X
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take an agricultural application (HTTP 200)
+- [x] add applicant Fictional Cycle Six Farm Applicant (HTTP 200)
+- [x] document a wholly agricultural operating purpose (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] read exact request determinations (HTTP 200)
+- [x] AR-01 is linked to the exact request
+- [x] read the AR-01 evidence (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] read exact request determinations (HTTP 200)
+- [x] AR-20 is linked to the exact request
+- [x] read the AR-20 evidence (HTTP 200)
+- [x] The current purpose is agricultural
+- [x] Regulation X is exempt on this request
+- [x] The reason is the agricultural-purpose route, not a missing collateral record
+
+## CC-03: Covered borrower is refused an above-limit Military Lending Act offer
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take a fictional consumer application (HTTP 200)
+- [x] add applicant Fictional Cycle Six Service Member (HTTP 200)
+- [x] add address to party f2d642fb71d443e285e2c7bc994e61c1 (HTTP 200)
+- [x] record facts on party f2d642fb71d443e285e2c7bc994e61c1 (HTTP 200)
+- [x] record facts on application b9c2fce5c1a34797a9a7b6d72dea58b0 (HTTP 200)
+- [x] record the originating institution and office (HTTP 200)
+- [x] make separate tractor and cash allocations (HTTP 200)
+- [x] link the exact tractor (HTTP 200)
+- [x] read actual allocation IDs (HTTP 200)
+- [x] record facts on purpose_allocation a33c68b5aaac40bbae7810637bd41884 (HTTP 200)
+- [x] Fictional tractor and separate cash terms (HTTP 200)
+- [x] record exact mixed credit terms (HTTP 200)
+- [x] Fictional reviewed active-duty order (HTTP 200)
+- [x] record the scoped staff review (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] read exact request determinations (HTTP 200)
+- [x] AR-21 is linked to the exact request
+- [x] read the AR-21 evidence (HTTP 200)
+- [x] The cash advance defeats purchase-only exclusion for the reviewed member
+- [x] No statutory-source safe harbor is claimed
+- [x] Fictional exact payment and charges (HTTP 200)
+- [x] record terms and the complete fee inventory for 36.01 percent (HTTP 200)
+- [x] Fictional offered contract (HTTP 200)
+- [x] record exact proposed contract evidence (HTTP 200)
+- [x] complete the application (HTTP 200)
+- [x] run the rules (HTTP 200)
+- [x] read exact request determinations (HTTP 200)
+- [x] AR-21 is linked to the exact request
+- [x] read the AR-21 evidence (HTTP 200)
+- [x] The above-limit offer is refused
+- [x] The refusal specifically names the MAPR cap
+
+## CC-04: Documented covered-member home borrower has a dwelling-secured MLA exclusion
+
+- [x] set the clock to 2027-03-01T09:00:00-06:00 (HTTP 200)
+- [x] take the application (HTTP 200)
+- [x] a new application has the status received
+- [x] add applicant Jessica M. Halvorson (HTTP 200)
+- [x] add address to party 2dc06f6566d74f5b88a326b2cea3de91 (HTTP 200)
+- [x] record facts on party 2dc06f6566d74f5b88a326b2cea3de91 (HTTP 200)
+- [x] add financial_statement to party 2dc06f6566d74f5b88a326b2cea3de91 (HTTP 200)
+- [x] record facts on financial_statement 32ec518d844b4244b2f47eeef7adffe8 (HTTP 200)
+- [x] add income_line to financial_statement 32ec518d844b4244b2f47eeef7adffe8 (HTTP 200)
+- [x] record facts on application d05a14fdfe4143668d01bf351161549a (HTTP 200)
+- [x] add the credit request (HTTP 200)
+- [x] add the collateral (HTTP 200)
+- [x] read the application (HTTP 200)
+- [x] record facts on collateral e45beeb4d1a84216a325cffdf3cd742c (HTTP 200)
+- [x] record facts on collateral e45beeb4d1a84216a325cffdf3cd742c (HTTP 200)
+- [x] record facts on collateral e45beeb4d1a84216a325cffdf3cd742c (HTTP 200)
+- [x] record facts on purpose_allocation ae4a0d510484403dbc4c7a71ee21bdcf (HTTP 200)
+- [x] record facts on credit_request 875bbf1bb6254755bfdb5b70023361d9 (HTTP 200)
+- [x] add repayment_source to credit_request 875bbf1bb6254755bfdb5b70023361d9 (HTTP 200)
+- [x] add structure to collateral e45beeb4d1a84216a325cffdf3cd742c (HTTP 200)
+- [x] record the standard flood determination form (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] add flood_determination to collateral e45beeb4d1a84216a325cffdf3cd742c (HTTP 200)
+- [x] read the clock (HTTP 200)
+- [x] price the credit request (HTTP 200)
+- [x] add the evaluator (HTTP 200)
+- [x] order the appraisal (HTTP 200)
+- [x] complete the appraisal (HTTP 200)
+- [x] Fictional reviewed active-duty order (HTTP 200)
+- [x] record the scoped staff review (HTTP 200)
+- [x] The exact applicant active-duty evidence was retained
+- [x] run the rules (HTTP 200)
+- [x] read exact request determinations (HTTP 200)
+- [x] AR-21 is linked to the exact request
+- [x] read the AR-21 evidence (HTTP 200)
+- [x] A real dwelling lien excludes this request independently of the status
+- [x] The rule names this request’s actual lien

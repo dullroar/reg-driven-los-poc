@@ -1,6 +1,7 @@
 """A condition is open only when its rule says that it applies (finding F-06, DT-1, gate G-05)."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -80,6 +81,16 @@ def test_s07_after_the_rules_shows_the_hpml_escrow_as_not_applicable(s07_rt):
     assert found["DL-14a"]["state"] != "open"
 
 
+@pytest.mark.spec("DL-17")
+def test_s07_seed_denial_ends_duties_only_at_recorded_occurrence(s07_rt):
+    s07_rt.clock.set(datetime.fromisoformat("2027-04-01T09:59:59-05:00"))
+    assert conditions(s07_rt, "s07-app")["DL-17"]["state"] == "not_determined"
+    s07_rt.clock.set(datetime.fromisoformat("2027-04-01T10:00:00-05:00"))
+    result = conditions(s07_rt, "s07-app")["DL-17"]
+    assert result["state"] == "not_applicable"
+    assert "denied" in result["reason"]
+
+
 # -- the states -----------------------------------------------------------------------------------
 
 # (condition, AR rule, subject entity, subject, outcome that applies, its details, outcome that does not, its details)
@@ -100,6 +111,15 @@ CASES = [
 def test_state_follows_the_determination(app_rt, case):
     rule_id, source, entity, subject, yes, yes_details, no, no_details = case
     add_link(app_rt)
+    if rule_id == "DL-30":
+        app_rt.conn.execute("INSERT INTO party (id, created_at, created_by) VALUES ('P1', ?, 'u1')", (NOW,))
+        app_rt.conn.execute(
+            "INSERT INTO application_party (id, application_id, party_id, created_at, created_by)"
+            " VALUES ('AP1', ?, 'P1', ?, 'u1')",
+            (APP, NOW),
+        )
+        app_rt.store.set("party", "P1", "party_kind", "individual", source="seed", collected_by="u1")
+        app_rt.store.set("application_party", "AP1", "role", "applicant", source="seed", collected_by="u1")
 
     def check(state):
         status = condition_status(app_rt, APP, rule_id)
@@ -137,8 +157,8 @@ def test_a_condition_with_no_determination_rule_is_open(app_rt):
         assert rule_id in status.reason
 
 
-def test_met_condition(app_rt):
-    record_event(app_rt, APP, "escrow_account_established", by="u1")
+def test_met_condition(app_rt, establish_escrow):
+    establish_escrow(app_rt, APP, CR, "u1")
     status = condition_status(app_rt, APP, "DL-17")
     assert status.state == "met"
     assert "DL-17" in status.reason

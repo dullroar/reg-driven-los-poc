@@ -11,6 +11,9 @@ The unit, rule and acceptance tests in `tests/` test parts of the product. This 
 | `README.md` | This plan and the catalog of test cases. |
 | `run.py` | The runner. It makes a new database, starts the API, runs the cases and writes a result record. |
 | `cases.py` | The test cases. Each case has an ID from the catalog below. |
+| `cycle4_*.py` | The demo-correctness checkpoint cases and their shared-cost fixture. |
+| `cycle6_consumer.py` | The Regulation X and Military Lending Act checkpoint cases. |
+| `cycle8_trid_atr.py` | The TRID and ability-to-repay checkpoint cases. |
 | `flows.py` | Steps that many cases share: take an application, clear a gate, fund and book a loan. |
 | `data.py` | The synthetic personas: people, businesses, properties and loan terms. |
 | `harness.py` | The HTTP client, the demonstration users and the record of checks. Standard library only. |
@@ -89,7 +92,7 @@ Do not add real personal data. The repository check `security.personal-data` sca
 | `CASTANEDA` | Luis Castañeda | Acreage near Woodward, 176,000 at the HPML line | EC-02 |
 | `BRANDT` | Cody Brandt, born 1991-06-15, Ogden | Used combine, 86,500 | EC-03 |
 | `TWIN_RIVERS` | Twin Rivers Agri-Holdings, Inc., Fort Dodge; 27,500,000 exposure | Operating loan, 3,000,000 then 2,500,000 | EC-04 |
-| `ECKHOFF` | Marilyn Eckhoff, retired, cash-rents her land | 80 acres near Stanhope, value moved across the thresholds | EC-05 |
+| `ECKHOFF` | Marilyn Eckhoff, part-time farmer, cash-rents her land | 80 acres near Stanhope, value moved across the thresholds | EC-05 |
 | `PETERSEN` | Shawna Petersen, Bayard | Feeder cattle, 165,000, denied | EC-06 |
 | `AMUNDSON` | Wesley Amundson | A telephone application with bad input | EC-09 |
 | `SCHROEDER` | Devin Schroeder, Boone | Livestock, 74,000, withdrawn | EC-10 |
@@ -148,6 +151,63 @@ RC is a case of the job roles, the credit bureau, the scored decision or the com
 | RC-07 | The work lists and the application number | 001, P-13 | Each of two loan officers sees only their own applications. Each application number is unique and has the form `A-<year>-<four digits>`. |
 
 The personas of the role cases are in `data.py`: `THORSEN`, `MEIER`, `SORENSEN` (score 765), `VOSS` (score 540), `HAUGEN` and `BAKKE`. Each one buys a small house in Slater for 198,500. The last three digits of the tax ID choose the score of the fictional credit bureau.
+
+### Demo-correctness checkpoint cases
+
+These cases cover the eight findings and owner decisions D-2 to D-10 for the first checkpoint. A controlled acceptance test or a real browser walk supplies evidence for boundaries the HTTP client alone cannot demonstrate. The [cycle 4 summary](./results/cycle-4-summary.md) identifies those boundaries. No case makes an external filing.
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| DC-F01 | HMDA property use | Personal loan purpose does not remove the agricultural-property exclusion. Unknown HMDA property use is not a reportable finding. |
+| DC-F02 | Valuation copy timing | An ordinary late waiver does not shorten the wait. A valid Regulation B waiver does not remove the independent HPML duty. The API does not author the positive clerical-revision scenario. |
+| DC-F03 | Score notice scope | Evidence belongs to an identified consumer and credit request. Another consumer or request cannot use it. |
+| DC-F04 | FCA borrower rights | A covered consumer request can have borrower rights without an EIR duty. Documented receipt starts the review clock. |
+| DC-F05 | Flood coverage over three buildings | Three insurable buildings of 100,000 securing one 150,000 loan do not each require the full loan amount. The total and building-level proof hold across insertion orders. |
+| DC-F06 | Application completeness | A party and a credit request are both required to mark an application complete. This is separate from TRID's six facts. |
+| DC-F07 | Annual HMDA reporting calendar | An annual official weekend due date moves to Monday. External evidence is retained by year. It is not a submission or a public year-end trigger. |
+| DC-F08 | Time and evidence | UTC instants and repeated-hour offsets are distinct. Compliance and Examiner receive the same exact reasons. The browser separately proves formatted time and keyboard navigation. |
+| DC-D02 | HPML with pending appraisal facts | The threshold establishes HPML independently of missing facts about the second appraisal. |
+| DC-D03 | Joint applicant intent | A late statement does not prove joint application. The bounded demo exception does not falsify the evidence or remove the closing check. |
+| DC-D04 | HMDA quarter lock | An unresolved final-action determination blocks the quarter. Correct evidence permits the lock and later fact updates cannot change the stored row. |
+| DC-D05 | Appraisal type and repayment source | A consumer loan without a business exemption can determine the evaluation type while separate income-capacity evidence remains incomplete. |
+| DC-D06 | Stale purpose analysis | The allocation edit needs a named reassessment. A fresh analysis reruns coverage without changing the original TRID application event. |
+| DC-D07 | Closing duties after denial or withdrawal | Preserve existing evidence while ending future obligations when there is no resulting extension. The controlled cases prove the historical missed and reversal branches. |
+| DC-D08 | Flood escrow exceptions | An exempt association policy does not end escrow for a required borrower policy. Missing evidence of the exemption leaves review open. |
+| DC-D09 | Older follow-ups | YBS includes an eligible consumer producer. Real report receipt and scoped reasons-request and delivery acts leave their own evidence. Controlled acceptance tests also exercise seed authority and locked source versions. |
+| DC-D10 | Shared closing costs and recurring duties | Allocated charges reconcile and spare the separate closing. Another physical building opens exactly one distinct duty that cannot use the first building's proof. |
+| DC-R13 | Override refusal | The requester cannot refuse the request. A second authorized user can refuse it. The reason, reviewer and time remain in history, the original outcome remains effective, and later approval is refused. |
+
+### Credit structure checkpoint cases
+
+The [cycle 5 summary](./results/cycle-5-summary.md) records the run and its limits.
+The five cases use the ordinary API and the original 47 cases are unchanged.
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| CB-02 | Scoped guarantee | Only the documented covered amount is attributed. Stale evidence requires review, disallowed spouse requirements are refused, and ending the guarantee preserves its history. |
+| CB-03 | Office and actual originator | Staff assignment does not substitute for transaction involvement. The fictional Q4 lock has the correct NMLSR identifier at position 95 in the annual draft and preserves it after later changes. |
+| CB-04 | Local activity classification | A sourced class is needed for the offer. The $425,000 booked loan changes the activity bucket and total by the same amount. A later live correction does not change the booking record or report. |
+| CB-05 | HVCRE reclassification | The $2 million project is booked at 150%. An insufficient finding is refused. The authorized later EV-20 records the evidence and the supported new class and current weight without changing the booking record. |
+| CB-06 | Nominal grade and scoped assessment | The catalog has grades 1–14. Grade 11 persists only with the required authority, and the nominal class does not establish the actual class or a facility loss tier. |
+
+### Consumer origination checkpoint cases
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| CC-01 | Covered purchase mortgage | Documented Regulation X coverage and integrated disclosures coexist with the independently triggered open counseling duty. |
+| CC-02 | Agricultural operating credit | The same request's documented agricultural purpose establishes the Regulation X exemption. |
+| CC-03 | Covered borrower and MAPR above 36 percent | Exact tractor plus unrelated cash allocations and a fictional documented active-duty order establish the modeled coverage. The offer at 36.01 percent is refused for the MAPR cap. No statutory safe harbor is claimed. |
+| CC-04 | Covered member on a dwelling-secured loan | The exact positive dwelling lien excludes this request from the MLA even with retained active-duty evidence. |
+
+### TRID and ability-to-repay checkpoint cases
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| CT-01 | Tolerance refund | A $100 estimated fee becomes $250. Actual consummation locks a $150 cure. The recorded refund and corrected disclosure meet DL-07a. |
+| CT-02 | Odd final payment | The dated $5,000 advance and 24 monthly payments give an APR of 10.50 percent to two decimal places. |
+| CT-03 | Corrected Closing Disclosure | An added prepayment penalty requires a new wait. Receipt on March 2 makes DL-06 due March 5. |
+| CT-04 | Debt-to-income ratio | Verified income and recorded debt give a 35.00 percent ratio. The calculation remains available on the request. |
+| CT-05 | Ability to repay and portfolio QM | A balloon loan is non-QM. Verified evidence supports a separate analyst conclusion that the borrower can repay. |
 
 ## Entry and exit criteria
 

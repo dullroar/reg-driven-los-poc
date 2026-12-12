@@ -11,7 +11,7 @@
   <tbody>
     {% for item in items %}
     <tr>
-      <td>{{ item.recorded_at | datetime }}</td>
+      <td>{{ item.recorded_at | datetime_cell }}</td>
       <td>{{ item.user_name | or_not_recorded }} ({{ item.role_labels | join(", ") }})</td>
       <td>{{ kinds[item.kind] }}</td>
       <td><a href="{{ item.link }}">Open the page</a>{% if item.application_number %}<br>{{ item.application_number }}{% endif %}</td>

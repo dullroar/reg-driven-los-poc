@@ -22,6 +22,7 @@ from los.rules import determinations
 from los.rules.base import RULES
 from los.rules.engine import subjects
 from los.runtime import Runtime
+from los.spec import implements
 from los.workflow.events import events_of
 from los.workflow.states import status_of
 
@@ -182,8 +183,11 @@ def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) ->
                     }
                 )
             rows = rt.conn.execute(
-                "SELECT o.*, d.outcome AS original_outcome FROM determination_override o"
-                " JOIN determination d USING (determination_id) WHERE d.rule_id = ? AND d.subject_id = ?"
+                "SELECT o.*, d.outcome AS original_outcome, r.refused_by, r.refused_at, "
+                "r.reason AS refusal_reason FROM determination_override o"
+                " JOIN determination d USING (determination_id) "
+                "LEFT JOIN determination_override_refusal r ON r.override_id = o.override_id "
+                "WHERE d.rule_id = ? AND d.subject_id = ?"
                 " ORDER BY o.override_id",
                 (rule_id, subject_id),
             ).fetchall()
@@ -197,9 +201,14 @@ def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) ->
                     "outcome": row["outcome"],
                     "reason": row["reason"],
                     "requested_by": _user(rt, row["requested_by"]),
+                    "requested_at": row["requested_at"],
                     "approved_by": _user(rt, row["approved_by"]),
                     "authority": row["authority"],
                     "approved_at": row["approved_at"],
+                    "status": "approved" if row["approved_by"] else "refused" if row["refused_by"] else "pending",
+                    "refused_by": _user(rt, row["refused_by"]),
+                    "refused_at": row["refused_at"],
+                    "refusal_reason": row["refusal_reason"],
                 }
                 for row in rows
             )
@@ -216,6 +225,7 @@ def _event_label(definitions: dict[str, str], event_type: str) -> str:
     return f"{words} ({notice_id})" if notice_id else words
 
 
+@implements("247")
 def _deadlines(rt: Runtime, application_id: str, regime: regimes.Regime) -> list[dict]:
     """The legal deadlines of a regime, with the event that met each one."""
     rules = {rule.spec_id: rule for rule in load_rules(rt.reference_dir)}
@@ -227,23 +237,39 @@ def _deadlines(rt: Runtime, application_id: str, regime: regimes.Regime) -> list
             continue
         rule = rules.get(item.deadline_rule_id)
         met = events.get(item.satisfied_by_event_id)
-        found.append(
-            {
-                "deadline_rule_id": item.deadline_rule_id,
-                "title": rule.title if rule else item.deadline_rule_id,
-                "citation": rule.cite if rule and rule.cite else regime.citation,
-                "due_at": item.due_at,
-                "status": item.status,
-                "met_by": None
-                if met is None
-                else {
-                    "event_type": met.event_type,
-                    "label": _event_label(definitions, met.event_type),
-                    "occurred_at": met.occurred_at,
-                    "recorded_by": _user(rt, met.recorded_by),
-                },
-            }
-        )
+        row = {
+            "deadline_rule_id": item.deadline_rule_id,
+            "title": rule.title if rule else item.deadline_rule_id,
+            "citation": rule.cite if rule and rule.cite else regime.citation,
+            "due_at": item.due_at,
+            "status": item.status,
+            "met_by": None
+            if met is None
+            else {
+                "event_type": met.event_type,
+                "label": _event_label(definitions, met.event_type),
+                "occurred_at": met.occurred_at,
+                "recorded_by": _user(rt, met.recorded_by),
+            },
+        }
+        if item.deadline_rule_id == "DL-41":
+            opened = events.get(item.trigger_event_id)
+            if opened is not None and opened.event_type == "mla_disclosure_duty_opened_draft":
+                request = opened.payload.get("credit_request_id")
+                recipient = opened.payload.get("party_id")
+                if isinstance(request, str) and isinstance(recipient, str) and recipient == item.subject_id:
+                    exact_stop = (
+                        met is not None
+                        and met.payload.get("credit_request_id") == request
+                        and met.payload.get("party_id") == recipient
+                    )
+                    row["mla_scope"] = {
+                        "credit_request_id": request,
+                        "recipient_party_id": recipient,
+                        "recipient": _party_name(rt, recipient),
+                        "satisfaction_event_id": met.event_id if exact_stop else None,
+                    }
+        found.append(row)
     return found
 
 

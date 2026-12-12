@@ -57,6 +57,11 @@
       { "expect": "Gate before consummation" },
       { "expect": "The executed terms of Rural home loan, 176,000.00 USD are not recorded." },
       { "shot": "closing-check", "caption": "The closing page with the check before closing" },
+      { "click": "Review disclosures and tolerance" },
+      { "expect": "Closing-cost tolerance" },
+      { "expect": "Preview the Closing Disclosure" },
+      { "open": { "application": "A-2027-0017" } },
+      { "click": "Closing" },
       { "click": "Record the executed terms" },
       { "expect": "The executed terms were recorded." },
       { "expect": "The executed terms equal the approved terms." },
@@ -69,9 +74,9 @@
       { "start_as": "Oscar Orchard" },
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0015" },
-      { "select": "Condition that is met", "value": "The flood hazard determination on the standard form is complete" },
-      { "fill": "Evidence of the condition", "value": "The property is not in a special flood hazard area." },
-      { "click": "Record the condition" },
+      { "select": "Completed form for this building", "value": "Rural home loan, 204,000.00 USD — Building 1 — 88 Switchgrass Ln, Kelley, IA — Standard flood determination form" },
+      { "click": "Record the flood determination" },
+      { "expect": "The flood determination was recorded for this building." },
       { "start_as": "Corin Cedar" },
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0015" },
@@ -126,7 +131,7 @@
       { "click": "Applications", "number": 1 },
       { "click": "A-2027-0015" },
       { "click": "Add: Insurance policy" },
-      { "fill": "Coverage type", "value": "hazard" },
+      { "select": "Coverage type", "value": "Hazard" },
       { "fill": "Carrier", "value": "Tallgrass Mutual Insurance (fictional)" },
       { "fill": "Policy number", "value": "HO-5510924" },
       { "fill": "Building coverage", "value": "238000.00" },
@@ -154,8 +159,8 @@
       { "click": "A-2027-0015" },
       { "click": "Booking" },
       { "fill": "General ledger account of the loan", "value": "1100" },
-      { "fill": "Call Report category", "value": "RC-C 1.c.(2)(a)" },
-      { "fill": "CECL segment", "value": "residential_real_estate" },
+      { "select": "Call Report category", "value": "RC-C 1.c.(2)(a)" },
+      { "select": "CECL segment", "value": "Residential real estate" },
       { "fill": "Risk weight", "value": "50" },
       { "click": "Book the loan" },
       { "expect": "The loan was booked." },
@@ -213,6 +218,18 @@
       { "click": "Approve" },
       { "expect": "The change was approved." },
       { "shot": "parameter-approved", "caption": "An approved change" }
+    ]
+  },
+  {
+    "title": "Review HVCRE history on a booked snapshot",
+    "actions": [
+      { "start_as": "Corin Cedar" },
+      { "open": { "application": "A-2027-0015" } },
+      { "click": "Booking" },
+      { "click": "Origination snapshot" },
+      { "expect": "HVCRE history" },
+      { "expect": "No reclassification recorded" },
+      { "shot": "hvcre-history", "caption": "The separate HVCRE history on the snapshot page" }
     ]
   }
 ]

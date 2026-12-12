@@ -78,3 +78,14 @@ Rules:
 - A legal deadline must not be late on the demonstration date, but in files 11 and 12. A test checks this.
 - The daily job reads each application. A new late deadline in any file becomes `missed`.
 - A Loan Estimate must go out after the sixth element of the application, for example the value of the property.
+
+The Loan Estimates in files 07, 08, 13 and 16 use generated disclosure schedules.
+The monthly payment worksheet treats regular months as equal. The separate ACT/365
+stub uses the estimated settlement date and the start of the first scheduled accrual
+period. The dated APR input uses those same scheduled payment amounts. The generator
+does not rewrite the approved or executed terms or change delivery dates.
+
+After changing pricing, term or projected settlement in one of those files, refresh
+the checked-in schedule inputs with `python3 data/demo/generate_loan_estimate_schedules.py`.
+Use `--check` to verify the schedules without rewriting the files. An estimated
+escrow or insurance line in these cases is not an established account or a policy.

@@ -28,9 +28,11 @@
 {% endmacro %}
 
 {% block content %}
+{% from "authority.html" import official_citation %}
 {% set head = found.head %}
 <h1>Compliance file: {{ ("application:" ~ application_id) | name }}</h1>
 <p class="note">This page shows the records of one application. The data is fictional. Nothing here is legal advice.</p>
+<p>A green mark covers the checks this demonstration has performed.</p>
 
 <section>
   <h2>Application</h2>
@@ -60,17 +62,22 @@
   </table>
   <table>
     <tr><th>Main event</th><th>Time</th></tr>
-    {% for e in head.main_events %}<tr><td>{{ e.label }}</td><td>{{ e.occurred_at | datetime }}</td></tr>{% endfor %}
+    {% for e in head.main_events %}<tr><td>{{ e.label }}</td><td>{{ e.occurred_at | datetime_cell }}</td></tr>{% endfor %}
   </table>
 </section>
 
 {% for part in found.regimes %}
 <section class="regime" id="{{ part.regime_id | replace('_', '-') }}">
   <h2>{{ compliance_mark(part.mark) }} {{ part.label }}</h2>
-  <p>Citation: {{ part.citation }}. Regulator: {{ part.regulator }}.</p>
+  <p>Citation: {{ official_citation(part.citation) }}. Regulator: {{ part.regulator }}.</p>
   <ul>
     {% for r in part.reasons %}
-    <li>{{ r.text }} Subject: {{ r.subject_ref | name }}. Rule: <a href="/trace/{{ r.rule.split(' ')[0] }}">{{ r.rule }}</a>. Citation: {{ r.citation }}.</li>
+    <li>{{ r.text }} Subject: {{ r.subject_ref | name }}. Rule: <a href="/trace/{{ r.rule.split(' ')[0] }}">{{ r.rule }}</a>. Citation: {{ official_citation(r.citation) }}.
+      {% if r.missing_labels %}Missing: {{ r.missing_labels | join(", ") }}.{% endif %}
+      {% if r.evidence_determination_id %}<a href="/applications/{{ application_id }}/determinations/{{ r.evidence_determination_id }}">Review the determination and its evidence</a>.
+      {% elif r.rule.startswith("DL-") %}<a href="#deadlines-{{ part.regime_id | replace('_', '-') }}">Review the deadline and its evidence</a>.
+      {% else %}<a href="/applications/{{ application_id }}/determinations">Review the determinations</a>.{% endif %}
+      {% if r.has_related_task %}<a href="/applications/{{ application_id }}/tasks">Review the related open task</a>.{% endif %}</li>
     {% endfor %}
   </ul>
 
@@ -84,8 +91,8 @@
       <td>{{ d.subject_ref | name }}</td>
       <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
       <td>{{ d.rationale | or_not_recorded }}</td>
-      <td>{{ d.citations | join("; ") if d.citations else "Not recorded" }}</td>
-      <td>{{ d.evaluated_at | date }}</td>
+      <td>{{ official_citation(d.citations | join("; ")) if d.citations else "Not recorded" }}</td>
+      <td>{{ d.evaluated_at | datetime_cell }}</td>
       <td><a href="/lineage/{{ d.determination_id }}">Lineage</a></td>
     </tr>
     {% endfor %}
@@ -103,22 +110,24 @@
       <td>{{ o.outcome | words }}</td>
       <td>{{ o.reason }}</td>
       <td>{{ o.requested_by.display_name if o.requested_by else "Not recorded" }}</td>
-      <td>{{ o.approved_by.display_name if o.approved_by else "Waits for approval" }}</td>
-      <td>{{ o.approved_at | date }}</td>
+      <td>{% if o.refused_by %}Refused by {{ o.refused_by.display_name }}. {{ o.refusal_reason }}{% elif o.approved_by %}{{ o.approved_by.display_name }}{% else %}Waits for approval{% endif %}</td>
+      <td>{{ (o.refused_at or o.approved_at) | datetime_cell }}</td>
     </tr>
     {% endfor %}
   </table>
   {% else %}<p>No override is on record.</p>{% endif %}
 
-  <h3>Legal deadlines</h3>
+  <h3 id="deadlines-{{ part.regime_id | replace('_', '-') }}" tabindex="-1">Legal deadlines</h3>
   {% if part.deadlines %}
   <table>
     <tr><th>Legal deadline</th><th>Citation</th><th>Due</th><th>Status</th><th>Met by</th></tr>
     {% for d in part.deadlines %}
     <tr>
-      <td>{{ d.title }} (<a href="/trace/{{ d.deadline_rule_id.split(' ')[0] }}">{{ d.deadline_rule_id }}</a>)</td>
-      <td>{{ d.citation }}</td>
-      <td>{{ d.due_at | date }}</td>
+      <td>{{ d.title }} (<a href="/trace/{{ d.deadline_rule_id.split(' ')[0] }}">{{ d.deadline_rule_id }}</a>)
+        {% if d.mla_scope %}<br>For {{ d.mla_scope.recipient }} · {{ ("credit_request:" ~ d.mla_scope.credit_request_id) | name }}{% endif %}
+      </td>
+      <td>{{ official_citation(d.citation) }}</td>
+      <td>{{ d.due_at | date_cell }}</td>
       <td>{{ statuses.get(d.status, d.status) }}</td>
       <td>{% if d.met_by %}{{ d.met_by.label }}, {{ d.met_by.occurred_at | datetime }}{% else %}No event{% endif %}</td>
     </tr>
@@ -147,8 +156,9 @@
     <dt>Basis</dt><dd>{{ bases.get(d.basis, d.basis) }}</dd>
     <dt>Decided by</dt><dd>{{ people(d.decided_by) }}</dd>
     <dt>Delegated authority</dt>
-    <dd>{% if d.delegation %}{{ d.delegation.role | role_label }}, up to {{ d.delegation.max_exposure | money }}, weakest risk rating {{ d.delegation.weakest_risk_rating | or_not_recorded }}{% else %}Not recorded{% endif %}</dd>
+    <dd>{% if d.delegation %}{{ d.delegation.role | role_label }}, up to {{ d.delegation.max_exposure | money }}, weakest risk rating {{ d.delegation.weakest_risk_rating | or_not_recorded }}{% if nominal_from_recorded(d.delegation.weakest_risk_rating) %}; current demo nominal class at the authority ceiling: {{ nominal_from_recorded(d.delegation.weakest_risk_rating) }}{% endif %}{% else %}Not recorded{% endif %}</dd>
     <dt>Risk rating</dt><dd>{{ d.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    {% if nominal_from_recorded(d.risk_rating) %}<dt>Current demo nominal class</dt><dd>{{ nominal_from_recorded(d.risk_rating) }}; not the assessed exposure classification.</dd>{% endif %}
     <dt>Reasons</dt>
     <dd>{% for r in d.reasons %}{{ r.rank }}. {{ r.code | label("DenialReason") }}{{ "; " if not loop.last }}{% else %}No adverse reason applies.{% endfor %}</dd>
     {% if d.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{{ people(d.reasons_reviewed_by) }}</dd>{% endif %}
@@ -180,7 +190,7 @@
     <tr><th>Duties</th><th>Why</th><th>Approved by</th><th>Date</th></tr>
     {% for c in found.decision.compensating_controls %}
     <tr><td>{{ pairs.get(c.duty_pair, c.duty_pair) }}</td><td>{{ c.reason }}</td>
-      <td>{{ c.approved_by.display_name if c.approved_by else "Not recorded" }}</td><td>{{ c.approved_at | date }}</td></tr>
+      <td>{{ c.approved_by.display_name if c.approved_by else "Not recorded" }}</td><td>{{ c.approved_at | datetime_cell }}</td></tr>
     {% endfor %}
   </table>
   {% else %}<p>No compensating control is on record.</p>{% endif %}

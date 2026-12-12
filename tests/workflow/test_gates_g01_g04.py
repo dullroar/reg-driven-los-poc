@@ -9,6 +9,7 @@ from los.errors import WorkflowError
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, Blocker, GateResult, check, condition_blocker, determination_blockers
 from los.workflow.states import status_of
+from tests.organization_support import assign_office
 
 APP = "APP1"
 REQUEST = "CR1"
@@ -238,14 +239,17 @@ def test_impose_fee_refuses_a_blocked_fee_and_writes_nothing(grt):
 @pytest.fixture
 def full(grt):
     """Everything that G-03 reads is in order."""
+    assign_office(grt, APP)
     _determine(grt, "AR-10", APP, "farmer_rancher_aquatic")
     _determine(grt, "AR-11", APP, "full_time")
     _determine(grt, "AR-12", APP, "in_territory", record_on_file=True)
     _determine(grt, "AR-15", APP, "within_limit")
+    _fact(grt, "application_party", "AP1", "role", "applicant")
     _fact(grt, "application_party", "AP1", "liability", "primary")
     _fact(grt, "party", PARTY, "identity_verification", {"method": "id", "result": "verified"})
     _fact(grt, "party", PARTY, "alert_status", "none")
     _row(grt, "collateral", "C1")
+    _fact(grt, "collateral", "C1", "residential_units", 0)
     _row(grt, "collateral_link", LINK, credit_request_id=REQUEST, collateral_id="C1")
     _determine(grt, "AR-13", LINK, "appraisal_certified", interior_visit_required=True)
     _row(grt, "valuation", "V1", collateral_id="C1")

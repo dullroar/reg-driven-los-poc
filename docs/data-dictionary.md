@@ -95,9 +95,11 @@ One request for credit, from first contact to a final state.
 | `assigned_officer_user_id` | Loan Officer | Id | - | Election | 028 | The user who is the Loan Officer of the application. The assignment act sets it. |
 | `channel` | Channel | Code | `application.channel` | Legal requirement | 109, 115 | How the application came in. |
 | `completed_at` | Completed at | Timestamp | - | Legal requirement | 059 | When the institution received all the information that it regularly obtains and considers. |
-| `credit_narrative` | Credit narrative before the decision | Text | - | Derived | 042 | The text of the analyst before the decision. Only the credit narrative operation writes it. The decision keeps a copy. |
-| `joint_intent_evidence` | Joint intent evidence | Record | - | Legal requirement | 055 | How and when the applicants stated their intent to apply jointly. |
+| `credit_narrative` | Credit narrative before the decision | Text | - | Election | 042 | The text of the analyst before the decision. Only the credit narrative operation writes it. The decision keeps a copy. |
+| `joint_intent_evidence` | Joint intent evidence | Record | - | Legal requirement | 055 | Use a JSON object with method, date, applicant_party_ids and reference. Include every joint applicant ID and the date of the original joint intent at application, even if recorded later. Signatures on a note or financial statement do not establish joint intent. |
 | `notice_recipient_party_id` | Notice recipient | Id | - | Legal requirement | 061 | The applicant that receives the notices. It must be a primary applicant where one is apparent. |
+| `originating_institution_id` | Originating institution | Id | - | Election | 028 | The institution that originated this application. |
+| `originating_office_id` | Originating office | Id | - | Election | 028 | The recorded office of the originating institution. |
 | `received_at` | Received at | Timestamp | - | Legal requirement | 021 | When the institution first received a request for credit under its own procedures. |
 | `speculation_attestation` | No speculative purpose attested | Tri | - | Legal requirement | 087 | Y: the underwriter attests that investment in agricultural assets for speculative appreciation is not a primary factor. N: it is a primary factor. |
 | `status` | Status | Code | `AppStatus` | Derived | 022 | The state of the application. Only a workflow transition sets it. |
@@ -150,6 +152,7 @@ A property or asset that can secure credit.
 | `cooperative_unit` | Cooperative unit | Bool | - | Legal requirement | - | The collateral is a cooperative unit; TRID covers it. |
 | `county_fips` | County FIPS code | Text | - | Legal requirement | 013, 035 | The 5-digit county code of the property. |
 | `has_structure` | Has a structure | Tri | - | Legal requirement | 151 | A walled and roofed building, or a mobile home on a permanent foundation. It triggers the flood rules. |
+| `hmda_primary_agricultural_use` | HMDA primary agricultural use | Tri | - | Legal requirement | 080 | Primary agricultural use of the real property containing the securing dwelling. Record effective date, source and supporting evidence under F-1; unknown is distinct from false. |
 | `income_producing` | Income producing | Tri | - | Legal requirement | 142 | With the current cash flow facts. It is the HVCRE exclusion test. |
 | `legal_description` | Legal description | Text | - | Election | 013 | Real property only. |
 | `manufactured_home_land_interest` | Land interest of manufactured home | Code | `collateral.manufactured_home_land_interest` | Legal requirement | 034 | The interest of the borrower in the land under a manufactured home. |
@@ -176,6 +179,7 @@ The link between a credit request and a collateral, with the lien position.
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `appraisal_exemption_claimed` | Appraisal exemption claimed | Code | `valuation.appraisal_exemption_basis` | Legal requirement | 046 | The exemption of 12 CFR 614.4260(c) that the institution claims for this lien. The basis must be in the file. |
+| `income_capacity_basis` | Property income documentation basis | Record | - | Legal requirement | 053 | Document integral_to_primary_repayment, supports_primary_repayment, rental_market_appeal, integral_to_agricultural_or_aquatic_operation, and a supporting document identifier. |
 | `lien_position` | Lien position | Int | - | Legal requirement | 015 | 1 is first. Confirm it at closing from the title evidence. |
 | `lien_position_confirmed` | Lien position confirmed | Bool | - | Election | 015 | The lien position was confirmed at closing from the title evidence. Gate G-06 reads it. |
 | `senior_lien_flood_coverage_adequate` | Senior lien has adequate flood coverage | Tri | - | Legal requirement | 164 | For a subordinate lien: the senior lien holder already requires adequate flood insurance. |
@@ -232,6 +236,33 @@ A credit decision with its authority, reasons and exceptions.
 | `risk_rating` | Risk rating | Code | `credit_decision.risk_rating` | Legal requirement | 042, 043 | The risk rating, with the analysis document. |
 | `underwriting_standard_results` | Underwriting standard results | Record | - | Legal requirement | 039 | Standard, measured value, threshold and met. |
 
+### Entity `credit_enhancement`
+
+Documented protection and terms for one credit request.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `credit_enhancement` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `credit_enhancement_current`
+- Restricted: no
+- Specification section: 3.7
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `conditions` | Conditions | Text | - | Election | 027 | The applicable terms and conditions of protection. |
+| `coverage_base` | Coverage base | Record | - | Election | 027 | The verified obligation and its coverage basis as of the relevant date. |
+| `covered_amount` | Covered amount | Money | - | Election | 027 | The documented liability if expressed as a monetary amount. |
+| `covered_percent` | Covered percentage | Ratio | - | Election | 027 | The documented ratio of the identifiable coverage base. |
+| `document_id` | Supporting document | Id | - | Election | 027 | The agreement or other evidence for the protection. |
+| `effective_date` | Effective date | Date | - | Election | 027 | When protection begins under the agreement. |
+| `end_date` | End date | Date | - | Election | 027 | When this protection ends if established. |
+| `enhancement_type` | Enhancement type | Code | `credit_enhancement.enhancement_type` | Election | 027 | The type of documented protection. |
+| `federal_exclusion_evidence` | Federal exclusion evidence | Record | - | Election | 027 | Documented basis for an exclusion from attribution. |
+| `protected_party_id` | Protected obligor | Id | - | Election | 027 | The obligor whose identified liability the enhancement protects. |
+| `provider_party_id` | Protection provider | Id | - | Election | 027 | The party providing the enhancement. |
+| `same_terms_evidence` | Same terms evidence | Record | - | Election | 027 | Documented assessment of terms without the guarantee. |
+| `signature_basis` | Signature basis | Code | `credit_enhancement.signature_basis` | Election | 027 | The separately documented reason for a guarantee signature. |
+| `signature_evidence` | Signature evidence | Record | - | Election | 027 | Staff recorded evidence for the signature assessment. |
+
 ### Entity `credit_report`
 
 A credit report that the institution obtained for a party.
@@ -271,27 +302,44 @@ One request for a credit facility inside an application.
 | `amortization_months` | Amortization in months | Int | - | Legal requirement | 024 | The amortization period. |
 | `approved_amount` | Approved amount | Money | - | Legal requirement | 011 | The amount that the institution approved. Record the date and the approver. |
 | `as_completed_value` | As-completed value | Money | - | Legal requirement | 143 | The appraised value of the project as completed. |
+| `atr_evidence` | Ability-to-repay evidence | Record | - | Legal requirement | AR-22 | The scoped loan terms and documentary evidence for an authorized underwriter's conclusion. |
+| `atr_scope_evidence` | Ability-to-repay scope evidence | Record | - | Legal requirement | AR-22 | Documented evidence of a transaction exclusion or a construction phase. |
 | `balloon` | Balloon payment | Bool | - | Legal requirement | 047 | The credit has a balloon payment. |
 | `borrower_contributed_capital` | Borrower contributed capital | Money | - | Legal requirement | 145 | Cash, unencumbered readily marketable assets, paid development expenses or contributed real property. |
 | `bridge_loan` | Bridge loan | Bool | - | Legal requirement | 131 | Temporary financing to acquire a dwelling. With a term of 12 months or less it is exempt from HPML escrow and appraisal rules. |
+| `business_activity_class` | Business activity | Code | `credit_request.business_activity_class` | Election | 041 | The institution's supported classification for the activity financed. |
 | `capital_retention_required_by_contract` | Capital must stay in the project | Tri | - | Legal requirement | 147 | The contract requires that the contributed capital stays in the project until reclassification. |
 | `cash_flow_supports_permanent_financing` | Cash flow supports permanent financing | Tri | - | Legal requirement | 142 | The cash flow of existing income-producing property supports debt service and expenses under permanent-financing criteria. |
+| `classification_basis` | Classification basis | Record | - | Election | 041 | The source and effective date for each classification. |
 | `commitment_amount` | Commitment amount | Money | - | Legal requirement | 011 | The amount of the commitment. Record the date and the approver. |
+| `commodity_class` | Commodity | Code | `credit_request.commodity_class` | Election | 041 | The institution's agricultural commodity classification when known. |
 | `contribution_before_first_advance` | Capital contributed before the first advance | Tri | - | Legal requirement | 145 | The contribution was made before any advance that is not nominal. |
 | `credit_form` | Credit form | Code | `credit_request.credit_form` | Legal requirement | 031 | Closed-end or open-end credit. |
 | `credit_request_id` | Credit request ID | Id | - | Election | 002 | The ID of the credit request. |
+| `dti_evidence` | Debt to income evidence | Record | - | Legal requirement | 038 | The versioned input evidence and source versions for the ATR calculation. |
 | `dwelling_share_of_collateral_value` | Dwelling share of collateral value | Ratio | - | Legal requirement | 141 | For 1-4 family residential property: the dwelling as a share of the appraised collateral value. |
 | `existing_borrower_new_note` | Existing borrower new note | Bool | - | Legal requirement | 071 | A new note of an existing borrower triggers a new effective interest rate disclosure. |
 | `expected_closing_date` | Expected closing date | Date | - | Election | - | The planned loan transaction date. Rules that test a date use it; without it they use the evaluation date. |
+| `fca_business_loan_evidence` | FCA business loan evidence | Record | - | Legal requirement | 016 | Document category (business_entity, farming_individual, or not_business) and a supporting document identifier for the FCA appraisal exemption. |
+| `fca_lending_authority` | FCA lending authority | Code | `credit_request.fca_lending_authority` | Legal requirement | DL-18 | The documented lending authority for the loan. |
 | `fiduciary_capacity` | Fiduciary capacity | Bool | - | Legal requirement | - | The institution acts as a fiduciary (for example a trustee); excluded from HMDA. |
 | `first_payment_date` | First payment date | Date | - | Legal requirement | 024 | The date of the first payment. |
+| `flood_escrow_payment_status` | Flood escrow payment status | Record | - | Legal requirement | AR-16 | Evidence of days past due prior nonperforming status permanent modification and full cure. |
+| `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
+| `industry_class` | Industry | Code | `credit_request.industry_class` | Election | 041 | The institution's industry classification when known. |
 | `initial_construction_of_dwelling` | Initial construction of a dwelling | Bool | - | Legal requirement | 131 | The loan finances the initial construction of a dwelling. |
 | `interest_only_months` | Interest-only months | Int | - | Legal requirement | 047 | The number of months that only interest is due. |
 | `ltv_within_supervisory_limit` | LTV within the supervisory limit | Tri | - | Legal requirement | 144 | The loan-to-value ratio is within the limit of 12 CFR Part 628 Appendix A. |
 | `maturity_date` | Maturity date | Date | - | Legal requirement | 024 | The date that the credit matures. |
+| `mla_consumer_checks` | MLA consumer checks | Record | - | Election | 241 | Per consumer source and status check evidence. |
+| `mla_disclosure_evidence` | MLA disclosure evidence | Record | - | Election | 244 | Written and oral delivery evidence. |
+| `mla_mapr_evidence` | MLA rate evidence | Record | - | Election | 242 | Cash flow and charge evidence. |
+| `mla_terms_evidence` | MLA terms evidence | Record | - | Election | 243 | Loan term restrictions and exceptions. |
+| `mla_transaction_evidence` | MLA transaction evidence | Record | - | Election | 240 | Purpose and secured transaction evidence. |
 | `negative_amortization` | Negative amortization | Bool | - | Legal requirement | 047 | The balance can grow because the payment is below the interest. |
 | `note_amount` | Note amount | Money | - | Legal requirement | 011 | The amount of the note. Record the date and the approver. |
+| `outstanding_principal_balance` | Outstanding principal balance | Money | - | Legal requirement | AR-16 | The current measured principal balance used for flood coverage. It is not total borrower exposure. |
 | `pace_financing` | PACE financing | Bool | - | Legal requirement | 131 | Property Assessed Clean Energy financing. |
 | `payment_frequency` | Payment frequency | Code | `credit_request.payment_frequency` | Legal requirement | 024 | How often payments are due. |
 | `prepayment_penalty_months` | Prepayment penalty months | Int | - | Legal requirement | 048 | The number of months that a prepayment penalty applies. |
@@ -300,12 +348,37 @@ One request for a credit facility inside an application.
 | `product_id` | Product | Code | `credit_request.product_id` | Election | 024 | The product from the product catalogue. |
 | `qualified_mortgage` | Qualified mortgage | Bool | - | Legal requirement | 135 | The loan is a qualified mortgage; exempt from the HPML appraisal rule. |
 | `requested_amount` | Requested amount | Money | - | Legal requirement | 010 | The amount that the applicant asked for. |
+| `respa_lender_basis` | RESPA lender evidence | Record | - | Election | 226 | Lender and funding evidence for the credit request. |
+| `respa_property_basis` | RESPA property evidence | Record | - | Election | 226 | Lien and residential property evidence for the credit request. |
+| `respa_transaction_basis` | RESPA transaction evidence | Record | - | Election | 226 | Transaction type and exception evidence for the credit request. |
 | `reverse_mortgage` | Reverse mortgage | Bool | - | Legal requirement | - | The loan is a reverse mortgage. Outside TRID; exempt from HPML escrow and appraisal rules. |
 | `streamlined_refinance` | Qualifying streamlined refinance | Bool | - | Legal requirement | 135 | A refinance that meets 12 CFR 1026.35(c)(2)(vii). |
 | `temporary_financing` | Temporary financing | Bool | - | Legal requirement | - | Financing designed to be replaced by permanent financing; excluded from HMDA. |
 | `term_months` | Term in months | Int | - | Legal requirement | 024 | The term of the credit. |
 | `transaction_value` | Transaction value | Money | - | Legal requirement | 016 | The value of the real estate-related transaction under 12 CFR 614.4240. Without it the loan amount is used. |
 | `unconditionally_cancellable` | Unconditionally cancellable | Bool | - | Legal requirement | 188 | For the CECL treatment of the commitment off the balance sheet. |
+| `ybs_reporting_basis` | YBS reporting basis | Record | - | Legal requirement | 095, 103 | Document filing_year, lending_title, loan_type, record_type, filing_treatment and supporting_document for the applicable filing scope. |
+
+### Entity `credit_risk_assessment`
+
+An assessed borrower and facility with documented rating evidence.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `credit_risk_assessment` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `credit_risk_assessment_current`
+- Restricted: no
+- Specification section: 3.11
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `analysis_basis` | Assessment analysis | Record | - | Election | 042 | The documented borrower analysis and its scope and date. |
+| `analysis_document_id` | Supporting analysis | Id | - | Election | 042 | The analysis supporting the borrower and facility assessment. |
+| `facility_lgd_basis` | Loss tier evidence | Record | - | Election | 042 | The independent support for an uncalibrated facility loss tier. |
+| `facility_lgd_tier` | Facility loss tier | Code | `credit_risk_assessment.facility_lgd_tier` | Election | 042 | A separate facility LGD tier with no calibrated interpretation. |
+| `pd_grade` | Borrower PD grade | Code | `credit_decision.risk_rating` | Election | 042 | The documented borrower grade on the 1 to 14 scale. |
+| `rated_party_id` | Rated borrower | Id | - | Election | 042 | The documented borrower whose default risk has been assessed. |
+| `ucs_class` | Exposure classification | Code | `credit_risk_assessment.ucs_class` | Election | 042 | The actual class supported by exposure evidence. |
+| `ucs_classification_basis` | Classification basis | Record | - | Election | 042 | The basis and evidence for a class and any difference from the nominal map. |
 
 ### Entity `credit_score`
 
@@ -388,9 +461,12 @@ One fee or charge on a credit request.
 | `accounting_treatment` | Accounting treatment | Code | `fee.accounting_treatment` | Legal requirement | 185, 208 | Deferred net, recognized at origination or pass-through. |
 | `amount` | Amount | Money | - | Legal requirement | 026 | The amount of the fee. |
 | `consumer_may_shop` | Consumer may shop | Bool | - | Legal requirement | 077 | It feeds the tolerance bucket. |
+| `disclosure_section` | Disclosure section | Text | - | Legal requirement | 057 | Loan Estimate section for the fee. |
 | `estimate_history` | Estimate history | Record | - | Election | 068, 077 | Each disclosed amount, with the disclosure ID and the changed-circumstance ID. |
 | `fee_type` | Fee type | Code | `fee.fee_type` | Legal requirement | 026 | The type of the fee. |
 | `finance_charge` | Finance charge | Bool | - | Derived | 050 | Derived from the finance charge rules of Regulation Z. |
+| `finance_charge_evidence` | Finance charge evidence | Record | - | Election | 050 | Facts used to classify the fee under Regulation Z. |
+| `finance_charge_result` | Finance charge decision | Record | - | Derived | 050 | Included amount and reason, or missing evidence. |
 | `imposed_at` | Imposed at | Timestamp | - | Legal requirement | 058 | It must not precede the intent to proceed, except a bona fide credit report fee. |
 | `on_provider_list` | On provider list | Bool | - | Legal requirement | 077 | It feeds the tolerance bucket. |
 | `origination_charge_for_eir` | Origination charge for EIR | Bool | - | Derived | 093 | A one-time charge paid to the lender for making the loan, including points (12 CFR 617.7115). |
@@ -398,6 +474,7 @@ One fee or charge on a credit request.
 | `paid_to_category` | Paid to category | Code | `fee.paid_to_category` | Legal requirement | 026 | Creditor, affiliate or third party. |
 | `payee_party_id` | Payee | Id | - | Legal requirement | 026 | The party that gets the fee. |
 | `tolerance_bucket` | Tolerance bucket | Code | `fee.tolerance_bucket` | Derived | 077 | Zero, ten percent aggregate or no limit. |
+| `tolerance_evidence` | Tolerance evidence | Record | - | Election | 077 | Service and provider facts and estimate basis. |
 
 ### Entity `financial_statement`
 
@@ -434,7 +511,8 @@ The standard flood hazard determination of a collateral.
 | --- | --- | --- | --- | --- | --- | --- |
 | `community_participates` | Community participates in NFIP | Tri | - | Legal requirement | 155 | It says if NFIP insurance is available. |
 | `determination_date` | Determination date | Date | - | Legal requirement | 152, 165 | The date of the flood determination. |
-| `escrow_exception_basis` | Escrow exception basis | Code | `flood_determination.escrow_exception_basis` | Derived | 164 | Set by AR-16. |
+| `escrow_exception_bases` | Flood escrow policy results | Record | - | Derived | AR-16 | Derived results and exception bases for each request structure and required policy. |
+| `escrow_exception_basis` | Escrow exception basis | Code | `flood_determination.escrow_exception_basis` | Derived | 164 | Record the applicable exception basis for each required policy. |
 | `escrow_required` | Escrow required | Bool | - | Derived | 164 | Set by AR-16. |
 | `flood_zone` | Flood zone | Code | `flood_determination.flood_zone` | Legal requirement | 153 | The flood zone of the building or mobile home. |
 | `in_sfha` | In a special flood hazard area | Tri | - | Legal requirement | 154 | The building or mobile home is, or will be, in a special flood hazard area. |
@@ -445,7 +523,32 @@ The standard flood hazard determination of a collateral.
 | `panel_effective_date` | Panel effective date | Date | - | Legal requirement | 153 | The effective date of the flood map panel. |
 | `required_coverage` | Required coverage | Money | - | Derived | 160 | Set by AR-16. |
 | `sfhdf_document_id` | SFHDF document | Id | - | Legal requirement | 152 | The completed Standard Flood Hazard Determination Form. |
+| `structure_id` | Determined structure | Id | - | Legal requirement | AR-16 | The structure on the same collateral that this determination covers. |
 | `vendor` | Vendor | Text | - | Legal requirement | 152, 165 | The vendor that made the determination. |
+
+### Entity `hvcre_reclassification`
+
+Evidence and decision for a reclassified HVCRE facility.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `hvcre_reclassification` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `hvcre_reclassification_current`
+- Restricted: no
+- Specification section: 3.6
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `approved_by` | Authorized decision maker | Id | - | Election | 150 | The authenticated actor who recorded the decision. |
+| `cash_flow_evidence` | Cash flow evidence | Record | - | Election | 150 | The property analysis and relevant period supporting the finding. |
+| `cash_flow_finding` | Cash flow finding | Tri | - | Election | 150 | Whether property cash flow satisfies permanent financing underwriting criteria. |
+| `collateral_id` | Financed property | Id | - | Election | 150 | The property to which both findings apply. |
+| `completion_evidence` | Completion evidence | Record | - | Election | 150 | The dated and scoped evidence for completion. |
+| `completion_finding` | Substantial completion | Tri | - | Election | 150 | Whether construction or development is substantially complete. |
+| `current_exposure` | Current exposure | Record | - | Election | 150 | Documented scoped current outstanding principal and undisbursed amount. |
+| `decided_at` | Decision time | Timestamp | - | Election | 150 | When the authorized actor reclassified this facility. |
+| `post_reclassification_weight_basis` | Post reclassification weight basis | Record | - | Election | 150 | Documented basis for the applicable exposure class. |
+| `prior_determination_id` | Prior determination | Id | - | Election | 150 | The HVCRE result whose history must be preserved. |
+| `underwriting_criterion` | Permanent financing criterion | Record | - | Election | 150 | The criterion and version used to evaluate the cash flow. |
 
 ### Entity `income_line`
 
@@ -478,6 +581,7 @@ A flood insurance policy on a collateral.
 
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
+| `building_allocations` | Building coverage schedule | Record | - | Legal requirement | AR-16 | A map of physical building IDs to coverage amounts as decimal money text. |
 | `building_coverage` | Building coverage | Money | - | Legal requirement | 161 | The building coverage of the policy. |
 | `carrier` | Carrier | Text | - | Legal requirement | 161 | The insurance carrier. |
 | `contents_coverage` | Contents coverage | Money | - | Legal requirement | 161 | The contents coverage of the policy. |
@@ -485,6 +589,8 @@ A flood insurance policy on a collateral.
 | `deductible` | Deductible | Money | - | Legal requirement | 161 | The deductible of the policy. |
 | `effective_date` | Effective date | Date | - | Legal requirement | 161 | The first day of the cover. |
 | `expiry_date` | Expiry date | Date | - | Legal requirement | 161 | The last day of the cover. |
+| `flood_escrow_association_provider` | Policy provided by association | Tri | - | Legal requirement | AR-16 | Whether a qualifying association cooperative or other applicable group provides this policy. |
+| `flood_escrow_common_expense` | Policy premium is a common expense | Tri | - | Legal requirement | AR-16 | Whether the qualifying group pays this policy premium as a common expense. |
 | `mortgagee_clause` | Mortgagee clause | Text | - | Legal requirement | 161 | The mortgagee clause of the policy. |
 | `policy_kind` | Policy kind | Code | `insurance_policy.policy_kind` | Legal requirement | 161 | NFIP or private. |
 | `policy_number` | Policy number | Text | - | Legal requirement | 161 | The number of the policy. |
@@ -523,6 +629,22 @@ A booked loan.
 | `ybs_small` | Small borrower flag | Bool | - | Election | 097 | The booked YBS flag small. It comes from the current AR-14 determination. |
 | `ybs_young` | Young borrower flag | Bool | - | Election | 095 | The booked YBS flag young. It comes from the current AR-14 determination. |
 
+### Entity `loan_officer_originator_profile`
+
+An officer's assigned originator identifier with evidence.
+
+- Parents: none
+- Key table: `loan_officer_originator_profile` with the columns `id`, `created_at`, `created_by`
+- View: `loan_officer_originator_profile_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `assignment_evidence` | Identifier evidence | Record | - | Election | 114 | The source and effective period for the profile identifier. |
+| `nmlsr_identifier` | Officer's assigned identifier | Text | - | Election | 114 | The assigned one when evidence supports it. |
+| `officer_user_id` | Officer | Id | - | Election | 114 | The staff user whose originator evidence this profile records. |
+
 ### Entity `monitoring_information`
 
 Voluntary monitoring information. It is in a restricted store and no decision rule reads it.
@@ -543,6 +665,50 @@ Voluntary monitoring information. It is in a restricted store and no decision ru
 | `race` | Race | Record | - | Legal requirement | 108, 122 | Aggregate categories, or the Regulation C Appendix B categories when HMDA applies. |
 | `sex` | Sex | Code | `monitoring_information.sex` | Legal requirement | 108, 122 | The sex of the applicant. |
 | `voluntary_notice_given_at` | Voluntary notice given at | Timestamp | - | Legal requirement | 124 | When the applicant was told that the information is for monitoring and is not required. |
+
+### Entity `mortgage_originator_involvement`
+
+An individual's recorded origination involvement with a credit request.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `mortgage_originator_involvement` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `mortgage_originator_involvement_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nmlsr_identifier` | Assigned NMLSR identifier | Text | - | Election | 114 | Actual assigned value at the relevant event when supported. |
+| `originator_user_id` | Actual originator | Id | - | Election | 114 | The person documented as acting on this request. |
+| `reporting_basis` | Origination evidence | Record | - | Election | 114 | Evidence of involvement and selection as of the action date or a supported absence. |
+
+### Entity `originating_institution`
+
+The institution that can originate an application.
+
+- Parents: none
+- Key table: `originating_institution` with the columns `id`, `created_at`, `created_by`
+- View: `originating_institution_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `name` | Institution name | Text | - | Election | 028 | The originating institution name. |
+
+### Entity `originating_office`
+
+A named office that belongs to an originating institution.
+
+- Parents: `originating_institution` (column `originating_institution_id`)
+- Key table: `originating_office` with the columns `id`, `originating_institution_id`, `created_at`, `created_by`
+- View: `originating_office_current`
+- Restricted: no
+- Specification section: 3.3
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `name` | Office name | Text | - | Election | 028 | The originating office's name. |
 
 ### Entity `party`
 
@@ -582,7 +748,7 @@ A person or an entity. One row for each real-world party across all applications
 | `produces_agricultural_products` | Produces agricultural products | Tri | - | Legal requirement | 084 | The party is engaged in the production of agricultural products. |
 | `red_flags` | Red flags | Record | - | Legal requirement | 167, 170 | Flag type, detected at, disposition and resolved by. |
 | `tax_classification` | Tax classification | Record | - | Legal requirement | 176, 177, 178, 179, 180 | W-9 or W-8 type, date, foreign status and GIIN where it applies. |
-| `tax_id` | Tax ID | Text | - | Legal requirement | 177 | The tax ID is encrypted and masked in all displays. |
+| `tax_id` | Tax ID | Text | - | Legal requirement | 177 | The tax ID is masked in the facts display; encryption is not built. |
 | `tax_id_type` | Tax ID type | Code | `party.tax_id_type` | Legal requirement | 177 | The type of the tax ID: SSN, ITIN or EIN. |
 | `year_began_farming` | Year began farming | Year | - | Legal requirement | 096 | The year the person first operated a farm with ownership or management risk. |
 
@@ -626,12 +792,15 @@ The rate and the pricing terms of a credit request.
 | `apor_table_date` | APOR table date | Date | - | Derived | 051 | The date of the APOR table that was used. |
 | `apor_term_used` | APOR term used | Int | - | Derived | 051 | The term in years of the comparable transaction. |
 | `apr` | APR | Rate | - | Derived | 050 | Derived under Regulation Z when AR-03 applies. |
+| `apr_schedule` | APR schedule evidence | Record | - | Election | 050 | Dated gross and net advances, payments, finance start, source and pricing inputs. |
+| `calculation_evidence` | Calculation evidence | Record | - | Election | 050 | Sourced scheduled components and fee allocations. A financed fee is included in the note face. |
 | `eir` | Effective interest rate | Rate | - | Derived | 093 | Derived under 12 CFR 617.7125 when AR-09 applies. |
 | `externally_published_index` | Externally published index | Bool | - | Legal requirement | 025 | It selects which terms of 12 CFR 617.7130(b) and 617.7135 apply. |
 | `first_adjust_date` | First adjustment date | Date | - | Legal requirement | 025 | The date of the first rate adjustment. |
 | `floor` | Floor | Rate | - | Legal requirement | 025 | The lowest rate that can apply. |
 | `index_name` | Index name | Code | `pricing_terms.index_name` | Legal requirement | 025 | The index of an adjustable rate. |
 | `lifetime_cap` | Lifetime cap | Rate | - | Legal requirement | 025 | The most that the rate can rise over the life of the loan. |
+| `loan_calculation_result` | Loan calculations | Record | - | Derived | 050 | Calculated amounts and input fact versions. |
 | `margin` | Margin | Rate | - | Legal requirement | 025 | The margin over the index. |
 | `materially_less_favorable_terms` | Materially less favorable terms | Tri | - | Legal requirement | 174 | The terms are materially less favorable than the most favorable terms available to a substantial proportion of consumers. |
 | `note_rate` | Note rate | Rate | - | Legal requirement | 025 | The rate of the note, in percent. |
@@ -690,12 +859,31 @@ One ranked source of repayment of a credit request.
 
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
+| `depends_on_cash_rental_of_real_estate` | Depends on cash rental of real estate | Tri | - | Legal requirement | 016 | Whether the primary repayment source depends on income from cash rental of real estate. |
 | `depends_on_collateral_sale` | Depends on collateral sale | Tri | - | Legal requirement | 019, 139 | The source depends on the sale of the collateral. |
 | `depends_on_future_income_of_property` | Depends on future income of property | Tri | - | Legal requirement | 019, 139 | The source depends on the future income of the property. |
 | `depends_on_real_estate_rental` | Depends on real estate rental | Tri | - | Legal requirement | 019, 139 | The source depends on the rental of real estate. |
+| `depends_on_real_estate_sale` | Depends on real estate sale | Tri | - | Legal requirement | 016 | Whether this repayment source depends on income from sale of real estate, including property other than the collateral. |
 | `depends_on_refinancing` | Depends on refinancing | Tri | - | Legal requirement | 019, 139 | The source depends on a refinancing. |
 | `description` | Description | Text | - | Legal requirement | 019, 139 | What the source of repayment is. |
 | `rank` | Rank | Int | - | Legal requirement | 019, 139 | The rank of the source of repayment. |
+
+### Entity `respa_referral`
+
+One request-scoped settlement-service referral and its evidence.
+
+- Parents: `credit_request` (column `credit_request_id`)
+- Key table: `respa_referral` with the columns `id`, `credit_request_id`, `created_at`, `created_by`
+- View: `respa_referral_current`
+- Restricted: no
+- Specification section: 3.4
+
+| Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `provider_party_id` | Referred provider | Id | - | Election | 229 | The settlement service provider. |
+| `recipient_party_id` | Referred person | Id | - | Election | 229 | The person whose business is referred. |
+| `referral_at` | Referral time | Timestamp | - | Election | 229 | When the referral occurred. |
+| `relationship_basis` | Relationship evidence | Record | - | Election | 229 | The relationship and estimated charge evidence. |
 
 ### Entity `stock_purchase`
 
@@ -729,7 +917,10 @@ A building or a mobile home on a collateral property.
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `detached_from_primary_residence` | Detached from primary residence | Tri | - | Legal requirement | 151, 158 | The structure is detached from the primary residence. |
+| `flood_detached_personal_use` | Personal use of detached structure | Tri | - | Legal requirement | AR-16 | Whether this structure is used primarily for personal family or household purposes. This is separate from loan purpose and residential use. |
 | `insurable_value` | Insurable value | Money | - | Legal requirement | 151, 158 | The insurable value of the structure. |
+| `physical_building_id` | Physical building ID | Id | - | Legal requirement | AR-16 | The explicit stable identity shared by records of the same physical building. |
+| `residential_units` | Residential units of the structure | Int | - | Legal requirement | AR-16 | The number of residential units in this structure. Zero means nonresidential. |
 | `residential_use` | Residential use | Tri | - | Legal requirement | 151, 158 | The structure is used as a residence. |
 | `structure_kind` | Structure kind | Code | `structure.structure_kind` | Legal requirement | 151, 158 | A building, a mobile home on a permanent foundation, or other. |
 
@@ -957,6 +1148,25 @@ SQL file: `src/los/db/schema/45_decision.sql`. It is a `STRICT` table.
 - Trigger `compensating_control_no_delete` (delete): a compensating control row is never deleted
 - Trigger `compensating_control_no_update` (update): a compensating control row is never changed
 
+### Table `credit_guarantee_scope`
+
+The immutable request and party identity of a documented guarantee. Versioned terms are facts of the credit enhancement.
+
+SQL file: `src/los/db/schema/53_credit_guarantee_scope.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `enhancement_id` | TEXT | `PRIMARY KEY REFERENCES credit_enhancement(id)` | The credit enhancement whose evidence carries the guarantee terms. |
+| `credit_request_id` | TEXT | `NOT NULL REFERENCES credit_request(id)` | The credit request for the covered obligation. |
+| `provider_party_id` | TEXT | `NOT NULL REFERENCES party(id)` | The party that bears the documented liability. |
+| `protected_party_id` | TEXT | `NOT NULL REFERENCES party(id)` | The obligor whose obligation the guarantee covers. |
+
+- Table constraint: `CHECK (provider_party_id <> protected_party_id)`
+- Trigger `credit_guarantee_scope_no_delete` (delete): guarantee identity is immutable
+- Trigger `credit_guarantee_scope_no_replace` (insert): guarantee identity is immutable
+- Trigger `credit_guarantee_scope_no_update` (update): guarantee identity is immutable
+- Trigger `credit_guarantee_scope_request_match` (insert): guarantee request must match its enhancement
+
 ### Table `deadline`
 
 The dated duties of an application: one row for each event of an act, and one row for each rule, subject and class when the trigger is a change of determinations.
@@ -1044,6 +1254,27 @@ SQL file: `src/los/db/schema/30_determinations.sql`. It is a `STRICT` table.
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> requested_by)`
 - Trigger `determination_override_refuse_delete` (delete): override rows are never deleted (F-3)
+- Trigger `override_refused_parent_no_move` (update): a refused override cannot be replaced
+- Trigger `override_refused_parent_no_replace` (insert): a refused override cannot be replaced
+- Trigger `override_refused_request_no_update` (update): a refused override is immutable
+- Trigger `override_terminal_approval_no_change` (update): an approved override cannot be decided again
+
+### Table `determination_override_refusal`
+
+An immutable refusal of an override request.
+
+SQL file: `src/los/db/schema/51_override_refusal.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `override_id` | INTEGER | `PRIMARY KEY REFERENCES determination_override (override_id)` | The refused override request. |
+| `refused_by` | TEXT | `NOT NULL CHECK (length(trim(refused_by)) > 0)` | The second user who refused the request. |
+| `refused_at` | TEXT | `NOT NULL CHECK (length(trim(refused_at)) > 0)` | The time of the refusal. |
+| `reason` | TEXT | `NOT NULL CHECK (length(trim(reason)) > 0)` | The reason for the refusal. |
+
+- Trigger `override_refusal_no_delete` (delete): refusal records are immutable
+- Trigger `override_refusal_no_update` (update): refusal records are immutable
+- Trigger `override_refusal_pending_only` (insert): refusal needs a pending request and a different reviewer
 
 ### Table `e_consent`
 
@@ -1058,6 +1289,28 @@ SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
 | `consented_at` | TEXT | `NOT NULL CHECK (consented_at <> '')` | The moment of the consent. |
 | `method` | TEXT | `NOT NULL CHECK (method <> '')` | How the party gave the consent. |
 | `recorded_by` | TEXT | `NOT NULL CHECK (recorded_by <> '')` | The user who recorded the consent. |
+
+### Table `eir_closing_group`
+
+An immutable revision of a planned same-application simultaneous closing group.
+
+SQL file: `src/los/db/schema/52_eir_closing_group.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `group_id` | TEXT | `PRIMARY KEY CHECK (group_id <> '')` | Identifier of this immutable revision. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | Application containing the group requests. |
+| `borrower_party_id` | TEXT | `NOT NULL REFERENCES party(id)` | Named borrower who signs the note. |
+| `closing_date` | TEXT | `NOT NULL` | Date of the planned simultaneous closing. |
+| `closing_evidence` | TEXT | `NOT NULL CHECK (closing_evidence <> '')` | Reference to evidence of the planned group. |
+| `policy_version_id` | INTEGER | `NOT NULL REFERENCES parameter(parameter_version_id)` | Allocation policy version used for this revision. |
+| `replaces_group_id` | TEXT | `UNIQUE REFERENCES eir_closing_group(group_id)` | Prior revision explicitly replaced by this revision. |
+| `snapshot` | TEXT | `NOT NULL` | JSON snapshot of members and principal versions; shared costs and allocated shares. |
+| `recorded_at` | TEXT | `NOT NULL` | Time this revision was recorded. |
+| `recorded_by` | TEXT | `NOT NULL` | Authenticated user recording the revision. |
+
+- Trigger `eir_closing_group_no_delete` (delete): closing group evidence is immutable
+- Trigger `eir_closing_group_no_update` (update): closing group evidence is immutable
 
 ### Table `event`
 
@@ -1152,6 +1405,26 @@ SQL file: `src/los/db/schema/49_reports.sql`. It is a `STRICT` table.
 | `reason` | TEXT | `NOT NULL CHECK (reason <> '')` | The reason for the exclusion. |
 | `documented_by` | TEXT | `NOT NULL CHECK (documented_by <> '')` | The user who documented the reason. |
 
+### Table `hmda_external_submission`
+
+Evidence of an annual register submitted outside the application; the application does not transmit it.
+
+SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `reporting_year` | INTEGER | `PRIMARY KEY` | The reporting year. |
+| `submitted_at` | TEXT | `NOT NULL` | The externally reported submission time. |
+| `issuing_agency` | TEXT | `NOT NULL` | The agency issuing the acknowledgment. |
+| `acknowledgment` | TEXT | `NOT NULL` | The external acknowledgment identifier. |
+| `certifier` | TEXT | `NOT NULL` | The reported authorized certifier. |
+| `supporting_document` | TEXT | `NOT NULL` | The supporting document identifier. |
+| `recorded_at` | TEXT | `NOT NULL` | The time the evidence was recorded. |
+| `recorded_by` | TEXT | `NOT NULL` | The person recording the evidence. |
+
+- Trigger `hmda_submission_no_delete` (delete): HMDA submission evidence is immutable
+- Trigger `hmda_submission_no_update` (update): HMDA submission evidence is immutable
+
 ### Table `hmda_quarter_lock`
 
 A quarter of the HMDA register that is locked and does not change.
@@ -1163,6 +1436,27 @@ SQL file: `src/los/db/schema/49_reports.sql`. It is a `STRICT` table.
 | `quarter` | TEXT | `PRIMARY KEY CHECK (quarter GLOB '[0-9][0-9][0-9][0-9]Q[1-4]')` | The locked quarter, for example 2027Q1. |
 | `locked_at` | TEXT | `NOT NULL CHECK (locked_at <> '')` | The moment of the lock. |
 | `locked_by` | TEXT | `NOT NULL CHECK (locked_by <> '')` | The user who locked the quarter. |
+
+- Trigger `hmda_lock_no_delete` (delete): HMDA quarter locks cannot be deleted
+- Trigger `hmda_lock_no_update` (update): HMDA quarter locks cannot change
+
+### Table `hmda_register_lineage`
+
+The source versions captured with one HMDA register row when built.
+
+SQL file: `src/los/db/schema/50_hmda_lineage.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `credit_request_id` | TEXT | `NOT NULL` | The credit request of the register row. |
+| `quarter` | TEXT | `NOT NULL` | The quarter of the register row. |
+| `sources` | TEXT | `NOT NULL CHECK (json_valid(sources) AND json_type(sources) = 'object')` | JSON object mapping each captured field to its source version references. |
+
+- Table constraint: `PRIMARY KEY (credit_request_id, quarter)`
+- Table constraint: `FOREIGN KEY (credit_request_id, quarter) REFERENCES hmda_register_row (credit_request_id, quarter) ON DELETE CASCADE`
+- Trigger `hmda_lineage_locked_delete` (delete): locked HMDA lineage cannot change
+- Trigger `hmda_lineage_locked_insert` (insert): locked HMDA lineage cannot change
+- Trigger `hmda_lineage_locked_update` (update): locked HMDA lineage cannot change
 
 ### Table `hmda_register_row`
 
@@ -1181,6 +1475,29 @@ SQL file: `src/los/db/schema/49_reports.sql`. It is a `STRICT` table.
 | `built_at` | TEXT | `NOT NULL CHECK (built_at <> '')` | The moment at which the row was built. |
 
 - Table constraint: `PRIMARY KEY (credit_request_id, quarter)`
+- Trigger `hmda_row_locked_delete` (delete): locked HMDA quarter cannot change
+- Trigger `hmda_row_locked_insert` (insert): locked HMDA quarter cannot change
+- Trigger `hmda_row_locked_update` (update): locked HMDA quarter cannot change
+
+### Table `hmda_row_completion`
+
+Immutable evidence of a recorded register row for one final-action occurrence.
+
+SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `deadline_id` | INTEGER | `PRIMARY KEY REFERENCES deadline(deadline_id)` | The exact DL-31 deadline occurrence. |
+| `quarter` | TEXT | `NOT NULL` | The quarter of the recorded final action. |
+| `credit_request_id` | TEXT | `NOT NULL` | The credit request of the register row. |
+| `row_snapshot` | TEXT | `NOT NULL CHECK(json_valid(row_snapshot))` | The stored register row retained at evidence recording. |
+| `lineage_snapshot` | TEXT | `NOT NULL CHECK(json_valid(lineage_snapshot))` | The row source versions retained with the evidence. |
+| `built_at` | TEXT | `NOT NULL` | The time the stored row was built. |
+| `recorded_at` | TEXT | `NOT NULL` | The time the row evidence was recorded. |
+| `recorded_by` | TEXT | `NOT NULL` | The person recording the row evidence. |
+
+- Trigger `hmda_row_completion_no_delete` (delete): HMDA row evidence is immutable
+- Trigger `hmda_row_completion_no_update` (update): HMDA row evidence is immutable
 
 ### Table `interface_batch`
 
@@ -1257,6 +1574,22 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `status` | TEXT | `NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'approved'))` | The status of the change: proposed or approved. |
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> proposed_by)`
+
+### Table `role_task_request`
+
+The role assignment and requester of a task for an open application stop.
+
+SQL file: `src/los/db/schema/54_role_task.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `task_id` | INTEGER | `PRIMARY KEY REFERENCES task(task_id)` | The task that carries the assigned work. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | The application of the assigned task. |
+| `requester` | TEXT | `NOT NULL REFERENCES app_user(user_id)` | The user who asked for the work. |
+| `target_role` | TEXT | `NOT NULL` | The role that can do the assigned work. |
+| `gate_id` | TEXT | `NOT NULL` | The gate or task that caused the assignment. |
+| `blocker_code` | TEXT | `NOT NULL` | The identified stop or source task for the assignment. |
+| `repair_operation` | TEXT | `NOT NULL` | The operation that can address the assigned work. |
 
 ### Table `task`
 
@@ -1369,6 +1702,7 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `government_guarantee` | Government guarantee | - | - |
 | `stock_in_institution` | Stock in the institution | - | - |
 | `other` | Other | - | - |
+| `motor_vehicle` | Motor vehicle | - | - |
 
 ### Code set `DenialReason`
 
@@ -1465,6 +1799,7 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `stock_purchase` | Stock purchase | - | - |
 | `closing_costs` | Closing costs | - | - |
 | `other` | Other | - | - |
+| `purchase_motor_vehicle` | Purchase motor vehicle | - | - |
 
 ### Code set `VerificationStatus`
 
@@ -1570,6 +1905,15 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `3` | Grade 3 | - | - |
 | `4` | Grade 4 | - | - |
 | `5` | Grade 5 | - | - |
+| `6` | Grade 6 | - | - |
+| `7` | Grade 7 | - | - |
+| `8` | Grade 8 | - | - |
+| `9` | Grade 9 | - | - |
+| `10` | Grade 10 | - | - |
+| `11` | Grade 11 | - | - |
+| `12` | Grade 12 | - | - |
+| `13` | Grade 13 | - | - |
+| `14` | Grade 14 | - | - |
 
 ### Code set `credit_decision.risk_rating`
 
@@ -1590,6 +1934,23 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `13` | Grade 13 | - | - |
 | `14` | Grade 14 | - | - |
 
+### Code set `credit_enhancement.enhancement_type`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `guarantee` | Guarantee | - | - |
+| `insurance` | Insurance | - | - |
+| `other` | Other documented enhancement | - | - |
+
+### Code set `credit_enhancement.signature_basis`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `needed_additional_party` | Needed additional party | - | - |
+| `permitted_business_relationship` | Permitted business relationship | - | - |
+| `voluntary` | Voluntary | - | - |
+| `unknown` | Not established | - | - |
+
 ### Code set `credit_report.permissible_purpose`
 
 | Code | Label | External scheme | External code |
@@ -1608,12 +1969,44 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `revolving` | Revolving | - | - |
 | `construction_draws` | Construction draws | - | - |
 
+### Code set `credit_request.business_activity_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `farm_operation` | Farm operation | - | - |
+| `processing_marketing` | Processing and marketing | - | - |
+| `other_identified` | Other identified activity | - | - |
+
+### Code set `credit_request.commodity_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `grain` | Grain | - | - |
+| `livestock` | Livestock | - | - |
+| `other_identified` | Other identified commodity | - | - |
+
 ### Code set `credit_request.credit_form`
 
 | Code | Label | External scheme | External code |
 | --- | --- | --- | --- |
 | `closed_end` | Closed end | - | - |
 | `open_end` | Open end | - | - |
+
+### Code set `credit_request.fca_lending_authority`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `producer` | Producer lending authority | - | - |
+| `rural_home_613_3030` | Rural home authority | - | - |
+| `farm_service_613_3020` | Farm service authority | - | - |
+
+### Code set `credit_request.industry_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `agriculture` | Agriculture | - | - |
+| `local_business` | Local business | - | - |
+| `other_identified` | Other identified industry | - | - |
 
 ### Code set `credit_request.payment_frequency`
 
@@ -1634,6 +2027,27 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `operating_line` | Operating line of credit | - | - |
 | `equipment_term` | Equipment term loan | - | - |
 | `other` | Other product | - | - |
+
+### Code set `credit_risk_assessment.facility_lgd_tier`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `tier_1` | Uncalibrated tier 1 | - | - |
+| `tier_2` | Uncalibrated tier 2 | - | - |
+| `tier_3` | Uncalibrated tier 3 | - | - |
+| `tier_4` | Uncalibrated tier 4 | - | - |
+| `tier_5` | Uncalibrated tier 5 | - | - |
+| `tier_6` | Uncalibrated tier 6 | - | - |
+
+### Code set `credit_risk_assessment.ucs_class`
+
+| Code | Label | External scheme | External code |
+| --- | --- | --- | --- |
+| `acceptable` | Acceptable | - | - |
+| `special_mention` | Special Mention | - | - |
+| `substandard` | Substandard | - | - |
+| `doubtful` | Doubtful | - | - |
+| `loss` | Loss | - | - |
 
 ### Code set `document.document_type`
 
@@ -1731,9 +2145,13 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | Code | Label | External scheme | External code |
 | --- | --- | --- | --- |
 | `none` | No exception | - | - |
-| `small_loan` | Small loan | - | - |
+| `business_agricultural` | Business commercial or agricultural purpose | - | - |
+| `subordinate_senior_coverage` | Subordinate lien with adequate senior coverage | - | - |
+| `association_policy` | Qualifying association policy | - | - |
+| `home_equity_line` | Home equity line | - | - |
+| `nonperforming` | Nonperforming loan | - | - |
+| `short_term` | Term no longer than 12 months | - | - |
 | `small_lender` | Small lender | - | - |
-| `other` | Other | - | - |
 
 ### Code set `flood_determination.flood_zone`
 

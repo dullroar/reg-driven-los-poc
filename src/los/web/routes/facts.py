@@ -12,10 +12,12 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, error_context, operate, redirect, render
+from los.operations.local_time import local_instant
+from los.web.deps import UserDep, error_context, operate, redirect, render, require_operation
 from los.web.forms import (
     SOURCE_CHOICES,
     VERIFICATION_CHOICES,
+    coverage_choices,
     fields_for,
     form_values,
     message_fields,
@@ -39,6 +41,7 @@ ENTITY_WORDS = {
 }
 # The rows that `facts.record` refuses: each one has its own operations.
 OWN_OPERATIONS = ("disbursement", "loan", "credit_decision")
+RESPA_EVIDENCE_FIELDS = frozenset(("respa_lender_basis", "respa_property_basis", "respa_transaction_basis"))
 # Words of a parameter name that "underscore to space" does not write correctly.
 PARAMETER_WORDS = {
     "apor": "APOR",
@@ -175,6 +178,23 @@ def shown(value: Any, attribute: dict, known: dict[str, str]) -> str:
     value = _decoded(value)
     if value is None or value == "":
         return "Not recorded"
+    name = attribute.get("attribute")
+    if name in {"atr_evidence", "atr_scope_evidence", "dti_evidence"} and isinstance(value, dict):
+        if name == "dti_evidence":
+            return "See the decision page for the reviewed income, payments, and debts."
+        if name == "atr_scope_evidence":
+            return say(value.get("rationale"), known) or "Scope review recorded."
+        conclusion = {
+            "can_repay": "The Credit Analyst found that the consumer can repay.",
+            "cannot_repay": "The Credit Analyst found an ability-to-repay concern.",
+        }.get(value.get("conclusion"), "The Credit Analyst recorded a review.")
+        return " ".join(filter(None, (conclusion, say(value.get("rationale"), known))))
+    if name in RESPA_EVIDENCE_FIELDS and isinstance(value, dict):
+        # The lineage table already shows the credit request, staff member,
+        # document and exact read versions. Give the material attestation in
+        # words without repeating the technical IDs and index of versions.
+        technical = {"request_id", "application_id", "attested_by", "document_id", "scope_snapshot"}
+        return structured({key: item for key, item in value.items() if key not in technical}, known)
     if isinstance(value, dict | list | tuple | bool):
         return structured(value, known)
     if attribute.get("type") == "Id" or str(value) in known:
@@ -258,7 +278,7 @@ def _verification(code: str | None) -> str:
 
 
 def _edit_page(request, entity, entity_id, description, facts, posted, *, outcome=None):
-    fields = fields_for(description, facts)
+    fields = [field for field in fields_for(description, facts) if field.attribute not in RESPA_EVIDENCE_FIELDS]
     error = None
     status = 200
     if outcome is not None:
@@ -268,6 +288,7 @@ def _edit_page(request, entity, entity_id, description, facts, posted, *, outcom
         fields = with_errors(fields, messages, posted.get("values", {}))
         # Field messages show at their field; keep only the rest in the general block.
         error["fields"] = {}
+    coverage_choices(entity, fields)
     first, later = split_fields(fields)
     return render(
         request,
@@ -289,6 +310,7 @@ def _edit_page(request, entity, entity_id, description, facts, posted, *, outcom
 
 @router.get("/e/{entity}/{entity_id}/edit")
 async def edit(request: Request, entity: str, entity_id: str, _user: UserDep):
+    require_operation(request, "facts.record")
     description, facts = _load(request, entity, entity_id)
     return _edit_page(request, entity, entity_id, description, facts, {"source": "applicant_stated"})
 
@@ -298,6 +320,16 @@ async def save(request: Request, entity: str, entity_id: str, _user: UserDep):
     description, facts = _load(request, entity, entity_id)
     form = await request.form()
     values = form_values(form)
+    current = facts.get("facts", facts)
+    for attribute in description.get("attributes", []):
+        key = attribute["attribute"]
+        if attribute.get("type") != "Timestamp" or key not in values:
+            continue
+        prior = current.get(key) or {}
+        old_value = prior.get("value") if isinstance(prior, dict) else None
+        new_instant, old_instant = local_instant(values[key]), local_instant(old_value)
+        if new_instant is not None and old_instant is not None and new_instant.isoformat() == old_instant.isoformat():
+            values[key] = old_value
     posted = {
         key: str(form.get(key) or "").strip()
         for key in ("source", "as_of_date", "verification_status", "supporting_document_id", "change_reason")

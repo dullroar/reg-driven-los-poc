@@ -19,6 +19,7 @@ from datetime import date, timedelta
 
 from los.calendars import add_days
 from los.db.connection import transaction
+from los.deadlines.ended_duties import closing_duty_ended, lifecycle
 from los.deadlines.engine import (
     Computed,
     DeadlineRule,
@@ -29,6 +30,7 @@ from los.deadlines.engine import (
     deadlines_of,
     event_day,
     parse_day,
+    score_condition,
     stop_events,
 )
 from los.errors import ControlError, FactError
@@ -56,7 +58,6 @@ PLAIN_EVENTS = {
     "flood_determination_completed": "The flood hazard determination on the standard form is complete",
     "flood_insurance_in_force": "Flood insurance is in force",
     "escrow_account_established": "The HPML escrow account is established",
-    "risk_based_pricing_notice_sent": "The risk-based pricing notice or credit score disclosure was sent",
     "territory_requirement_met": "The territory notice or concurrence requirement is met",
     "lending_limit_checked": "The lending limit check is done",
     "notice_sent:N-04": "Notice N-04 (effective interest rate disclosure) sent",
@@ -67,6 +68,9 @@ PLAIN_EVENTS = {
 }
 for _name, _definition in PLAIN_EVENTS.items():
     register_event_type(_name, _definition)
+register_event_type(
+    "risk_based_pricing_notice_sent", "The risk-based pricing notice or credit score disclosure was sent"
+)
 
 # {spec_id of a function row: does the duty exist for the application?}
 # The answer is `APPLIES`, `NOT_APPLICABLE` or `NOT_DETERMINED`. For the engine and the gates, only
@@ -118,6 +122,13 @@ def _predicate(rule_id: str) -> Callable[[Predicate], Predicate]:
     return register
 
 
+@_predicate("DL-41")
+def _mla_disclosure_predicate(rt: Runtime, application_id: str) -> str:
+    from los.deadlines.mla_disclosure_occurrence_private import covered_requests
+
+    return APPLIES if covered_requests(rt, application_id) else NOT_APPLICABLE
+
+
 @_predicate("DL-03")
 def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> str:
     # f03-review-deadlines-shopping-evidence: a partial fee list does not prove that nobody may shop.
@@ -147,7 +158,15 @@ def _designated_loan(rt: Runtime, application_id: str) -> str:
 
 @_predicate("DL-29")
 def _flood_escrow(rt: Runtime, application_id: str) -> str:
-    return _flood(rt, application_id, lambda outcome, details: str(details.get("escrow_required")).lower() == "true")
+    from los.rules.flood_escrow_projection import request_escrow
+
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    results = [request_escrow(rt, row["id"]) for row in requests]
+    if any(result.notice_required is True for result in results):
+        return APPLIES
+    if any(result.notice_required == "Unknown" or result.unknown_notice for result in results):
+        return NOT_DETERMINED
+    return NOT_APPLICABLE
 
 
 @_predicate("DL-33")
@@ -221,6 +240,79 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     event is on file. `open`: the duty exists (or the determination is missing or `indeterminate`, DT-1) and no stop
     event is on file.
     """
+    if rule_id == "DL-41":
+        from los.deadlines.ended_duties import lifecycle
+        from los.deadlines.mla_disclosure_evidence_private import assess_party, obligation_time
+        from los.deadlines.mla_disclosure_occurrence_private import active_scopes, covered_requests
+
+        if not covered_requests(rt, application_id):
+            return NOT_APPLICABLE
+        scopes = active_scopes(rt, application_id)
+        if not scopes:
+            return OPEN
+        epoch = lifecycle(rt, application_id).epoch
+        return (
+            MET
+            if all(
+                assess_party(
+                    rt,
+                    application_id,
+                    request,
+                    party,
+                    obligation_at=obligation_time(rt, application_id),
+                    not_before=epoch,
+                ).status
+                == "met"
+                for request, party, _ in scopes
+            )
+            else OPEN
+        )
+    if rule_id in ("DL-30", "DL-30 score"):
+        state, _ = score_condition(rt, application_id, rule_id)
+        return OPEN if state == NOT_DETERMINED else state
+    if rule_id in ("DL-26", "DL-27", "DL-28"):
+        from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+        from los.deadlines.flood_duties import active_duties, building_scopes, sibling_scope_unknown
+
+        if building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED):
+            if closing_duty_ended(rt, application_id, rule_id):
+                return NOT_APPLICABLE
+            if rule_id in ("DL-27", "DL-28") and sibling_scope_unknown(rt, application_id):
+                return OPEN
+            duties = [d for d in active_duties(rt, application_id) if d.rule_id == rule_id]
+            if not duties:
+                return NOT_APPLICABLE if PREDICATES[rule_id](rt, application_id) == NOT_APPLICABLE else OPEN
+            rows = {d.trigger_event_id: d for d in deadlines_of(rt, application_id) if d.deadline_rule_id == rule_id}
+            if rule_id in ("DL-27", "DL-28"):
+                from los.deadlines.flood_sibling_evidence import assess
+
+                if any(
+                    assess(
+                        rt,
+                        application_id,
+                        d.request_id,
+                        d.building_id,
+                        rule_id,
+                        epoch_id=d.epoch_id,
+                        trigger_event_id=d.trigger.event_id,
+                    ).state
+                    != "met"
+                    for d in duties
+                ):
+                    return OPEN
+            return (
+                MET
+                if all(rows.get(d.trigger.event_id) and rows[d.trigger.event_id].status == "met" for d in duties)
+                else OPEN
+            )
+    if closing_duty_ended(rt, application_id, rule_id):
+        return NOT_APPLICABLE
+    if rule_id == "DL-24":
+        from los.deadlines.fca_eir_evidence import grouped_notice_status
+
+        grouped = grouped_notice_status(rt, application_id)
+        if grouped is not None and not all(grouped.values()):
+            return OPEN
     live = [r for r in _rows_of(rt, rule_id) if _holds(rt, application_id, r)]
     if not live:
         return NOT_APPLICABLE
@@ -274,11 +366,25 @@ def condition_status(rt: Runtime, application_id: str, rule_id: str) -> Conditio
     its `open`: a gate blocks both (DT-1). A condition is `open` only when a determination says that the duty
     applies, or when no determination rule controls the duty. `waived`: each unfinished deadline row is waived.
     """
+    if rule_id in ("DL-30", "DL-30 score"):
+        state, reason = score_condition(rt, application_id, rule_id)
+        return ConditionStatus(state, f"{rule_id} {state.replace('_', ' ')}: {reason}.")
     rules = _rows_of(rt, rule_id)
     source = _sources(rules)
     state = condition_state(rt, application_id, rule_id)
+    if rule_id in ("DL-26", "DL-27", "DL-28") and state == OPEN:
+        from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+        from los.deadlines.flood_duties import building_scopes
+
+        if building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED):
+            return ConditionStatus(OPEN, f"{rule_id} is open: one or more building duties need evidence or review.")
     fixed = FIXED_REASONS.get(rule_id)
     if state == NOT_APPLICABLE:
+        if closing_duty_ended(rt, application_id, rule_id):
+            return ConditionStatus(
+                NOT_APPLICABLE,
+                f"{rule_id} does not apply: the application was {lifecycle(rt, application_id).terminal}.",
+            )
         if source:
             why = f"the determination {source} says that the duty does not apply"
         else:

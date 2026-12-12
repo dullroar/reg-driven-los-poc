@@ -32,7 +32,7 @@
       { "select": "Channel", "value": "In person" },
       { "click": "Take the application" },
       { "expect": "The application was taken." },
-      { "expect": "A-2027-0028" },
+      { "expect": "A-2027-0029" },
       { "click": "Add a party" },
       { "select": "Role", "value": "Applicant" },
       { "select": "Liability", "value": "Primary" },
@@ -79,8 +79,9 @@
     "title": "Price the credit request and read what the rules decided",
     "actions": [
       { "click": "Set the pricing" },
-      { "fill": "Note rate", "value": "6.375" },
       { "select": "Rate type", "value": "Fixed" },
+      { "click": "Show fields" },
+      { "fill": "Note rate", "value": "6.375" },
       { "fill": "Rate set date", "value": "2027-03-03" },
       { "select": "Accrual basis", "value": "Actual over 365" },
       { "shot": "pricing-form", "caption": "The pricing form" },
@@ -101,6 +102,14 @@
       { "click": "Fees" },
       { "select": "Fee type", "value": "Appraisal fee" },
       { "fill": "Amount (USD)", "value": "500" },
+      { "select": "What is this charge for?", "value": "Service" },
+      { "fill": "Service, if applicable", "value": "Appraisal" },
+      { "select": "Payee relationship for a service", "value": "Unaffiliated third party" },
+      { "select": "Is the service required?", "value": "Yes" },
+      { "select": "May the consumer shop?", "value": "No" },
+      { "select": "Is the charge bona fide?", "value": "Yes" },
+      { "select": "Does the estimate use the best information available?", "value": "Yes" },
+      { "fill": "Basis of the estimate", "value": "Fictional appraisal quote" },
       { "click": "Charge the fee" },
       { "expect": "A gate stops this act." },
       { "expect": "is not allowed before the consumer receives the Loan Estimate" },
@@ -111,6 +120,10 @@
       { "select": "Recipient", "value": "Tobias N. Harkness", "within": "Loan Estimate (summary sheet)" },
       { "select": "Method", "value": "In person", "within": "Loan Estimate (summary sheet)" },
       { "shot": "notices", "caption": "The notices page" },
+      { "click": "Preview", "within": "Loan Estimate (summary sheet)" },
+      { "click": "Disclosures and tolerance for this credit request" },
+      { "expect": "Closing-cost tolerance" },
+      { "click": "Notices and refund evidence" },
       { "click": "Send", "within": "Loan Estimate (summary sheet)" },
       { "expect": "was sent." },
       { "fill": "Received on", "value": "2027-03-03" },
@@ -128,6 +141,14 @@
       { "click": "Fees" },
       { "select": "Fee type", "value": "Appraisal fee" },
       { "fill": "Amount (USD)", "value": "500" },
+      { "select": "What is this charge for?", "value": "Service" },
+      { "fill": "Service, if applicable", "value": "Appraisal" },
+      { "select": "Payee relationship for a service", "value": "Unaffiliated third party" },
+      { "select": "Is the service required?", "value": "Yes" },
+      { "select": "May the consumer shop?", "value": "No" },
+      { "select": "Is the charge bona fide?", "value": "Yes" },
+      { "select": "Does the estimate use the best information available?", "value": "Yes" },
+      { "fill": "Basis of the estimate", "value": "Fictional appraisal quote" },
       { "click": "Charge the fee" },
       { "expect_not": "A gate stops this act." },
       { "shot": "fee-charged", "caption": "The fees page after the fee" }
@@ -136,7 +157,7 @@
   {
     "title": "Order a valuation",
     "actions": [
-      { "open": { "application": "A-2027-0028" } },
+      { "open": { "application": "A-2027-0029" } },
       { "click": "Valuations" },
       { "expect": "No valuation yet." },
       { "select": "Evaluator", "value": "Prairie Benchmark Appraisal LLC" },
@@ -150,7 +171,8 @@
     "title": "Mark the application complete",
     "actions": [
       { "open": { "application": "A-2027-0026" } },
-      { "expect": "No open task." },
+      { "expect": "Resolve AR-14" },
+      { "expect": "Resolve AR-16" },
       { "click": "Mark complete and start underwriting" },
       { "expect": "The application is now Underwriting." },
       { "shot": "complete", "caption": "The application page in underwriting" }
@@ -163,10 +185,8 @@
       { "expect": "Closing preparation" },
       { "expect": "Conditions before closing" },
       { "shot": "conditions", "caption": "The conditions before closing" },
-      { "select": "Condition that is met", "value": "Flood insurance is in force" },
-      { "fill": "Evidence of the condition", "value": "Practice entry: the policy is in the record." },
-      { "click": "Record the condition" },
-      { "expect": "The condition was recorded." }
+      { "expect": "DL-28" },
+      { "expect_not": "Building with flood insurance" }
     ]
   },
   {
@@ -186,6 +206,16 @@
       { "click": "AR-16" },
       { "expect": "Rule text" },
       { "shot": "requirement", "caption": "The requirement of the specification" }
+    ]
+  },
+  {
+    "title": "Review the guarantee record",
+    "actions": [
+      { "start_as": "Oscar Orchard" },
+      { "open": { "application": "A-2027-0017" } },
+      { "expect": "Guarantees" },
+      { "expect": "No documented guarantee." },
+      { "shot": "guarantee-review", "caption": "The read view when the application has no documented guarantee" }
     ]
   }
 ]

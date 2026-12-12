@@ -6,10 +6,10 @@
 | A needed fact is absent or Unknown                                            | indeterminate |
 
 The limit is `lending_limit_pct` of `lending_limit_base` (12 CFR 614.4353). The total of a borrower A is the
-existing exposure of A, the existing exposure of each related party whose loans are attributed to A (each party
-once), and the new commitment. A related party B is attributed to A when a relationship from A to B is:
+existing exposure of A, related parties under a supported full attribution basis, documented scoped guarantee
+liability, and the new commitment. A related party B is attributed to A when a relationship from A to B is:
 
-- `guarantees`: A is liable for the loans of B (12 CFR 614.4359(a)(1));
+- documented guarantee liability for a specific obligation (12 CFR 614.4359(a)(1));
 - `owns` with `ownership_pct` at or above `attribution_control_ownership_pct` (control);
 - `owns` or `controls_votes` with `voting_pct` at or above `attribution_control_voting_pct`, and a control
   condition is met (control);
@@ -25,7 +25,8 @@ of each credit request of the application; the parameters `lending_limit_base`, 
 `internal_hold_limit_pct` and the three attribution parameters.
 """
 
-from decimal import ROUND_DOWN, Decimal
+from datetime import date
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from typing import Any
 
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
@@ -66,10 +67,14 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     attributed_ids: set[str] = set()
     for party_id in borrower_ids:
         total = ctx.fact("party", party_id, "existing_exposure")
+        _review_guarantee_interdependence(ctx, party_id)
         related_ids = _attributed_party_ids(ctx, party_id)
         attributed_ids |= related_ids
         for related_id in sorted(related_ids):
             total += ctx.fact("party", related_id, "existing_exposure")
+        guarantee_total, guarantee_parties = _guarantee_liability(ctx, party_id, related_ids)
+        attributed_ids |= guarantee_parties
+        total += guarantee_total
         totals[party_id] = total + new_commitment
 
     largest_party = max(sorted(totals), key=lambda party: totals[party])
@@ -133,6 +138,42 @@ def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
     return ctx.fact("credit_request", credit_request_id, "requested_amount")
 
 
+def _review_guarantee_interdependence(ctx: RuleContext, party_id: str) -> None:
+    """Do not let legacy interdependence alone clear a guarantee on the same party."""
+    targets: set[str] = set()
+    for eid in ctx.children("party", party_id, "credit_enhancement"):
+        if ctx.fact("credit_enhancement", eid, "provider_party_id") != party_id:
+            raise MissingFact("credit_enhancement", eid, "provider_party_id")
+        if ctx.fact("credit_enhancement", eid, "enhancement_type") != "guarantee":
+            continue
+        start = ctx.fact("credit_enhancement", eid, "effective_date")
+        end = ctx.fact("credit_enhancement", eid, "end_date", default=None)
+        if start <= ctx.as_of and (end is None or end > ctx.as_of):
+            targets.add(ctx.fact("credit_enhancement", eid, "protected_party_id"))
+    relationships = ctx.children("party", party_id, "party_relationship")
+    active = []
+    controls = set()
+    for rid in relationships:
+        if not is_effective(ctx, rid, ctx.as_of):
+            continue
+        source = ctx.parent("party_relationship", rid, "from_party")
+        dest = ctx.parent("party_relationship", rid, "to_party")
+        outgoing = source == party_id
+        other = dest if outgoing else source
+        kind = ctx.fact("party_relationship", rid, "relationship_type")
+        active.append((rid, other, outgoing, kind))
+        if outgoing and kind == "guarantees":
+            targets.add(other)
+    for rid, other, outgoing, kind in active:
+        if other in targets and outgoing and kind in {"owns", "controls_votes"} and _attributes(ctx, rid, True):
+            controls.add(other)
+    for rid, other, outgoing, kind in active:
+        if other not in targets or other in controls:
+            continue
+        if kind in {"commingled_with", "supplies_receipts_to"} and _attributes(ctx, rid, outgoing):
+            raise MissingFact("party_relationship", rid, "interdependence_evidence")
+
+
 def _attributed_party_ids(ctx: RuleContext, party_id: str) -> set[str]:
     """Return the related parties whose loans count against the borrower. A party counts once."""
     attributed: set[str] = set()
@@ -147,9 +188,138 @@ def _attributed_party_ids(ctx: RuleContext, party_id: str) -> set[str]:
         # counting the same exposure twice.
         if other == party_id or other in attributed:
             continue
+        if ctx.fact("party_relationship", relationship_id, "relationship_type") == "guarantees":
+            continue
         if _attributes(ctx, relationship_id, outgoing):
             attributed.add(other)
     return attributed
+
+
+def _guarantee_liability(ctx: RuleContext, party_id: str, full_parties: set[str]) -> tuple[Decimal, set[str]]:
+    """Count only documented, current, uniquely scoped guarantee liability."""
+    candidates = ctx.children("party", party_id, "credit_enhancement")
+    bare_targets = set()
+    for rid in ctx.children("party", party_id, "party_relationship"):
+        if (
+            is_effective(ctx, rid, ctx.as_of)
+            and ctx.fact("party_relationship", rid, "relationship_type") == "guarantees"
+            and ctx.parent("party_relationship", rid, "from_party") == party_id
+        ):
+            bare_targets.add(ctx.parent("party_relationship", rid, "to_party"))
+    seen: dict[str, tuple[str, Decimal]] = {}
+    resolved_legacy = set()
+    attributed_guarantors = set()
+    total = ZERO
+    for eid in candidates:
+        if ctx.fact("credit_enhancement", eid, "provider_party_id") != party_id:
+            raise MissingFact("credit_enhancement", eid, "provider_party_id")
+        if ctx.fact("credit_enhancement", eid, "enhancement_type") != "guarantee":
+            continue
+        target = ctx.fact("credit_enhancement", eid, "protected_party_id")
+        start = ctx.fact("credit_enhancement", eid, "effective_date")
+        end = ctx.fact("credit_enhancement", eid, "end_date", default=None)
+        if start > ctx.as_of or (end is not None and end <= ctx.as_of):
+            continue
+        request_id = ctx.parent("credit_enhancement", eid, "credit_request")
+        basis = ctx.fact("credit_enhancement", eid, "coverage_base")
+        try:
+            if not isinstance(basis, dict):
+                raise ValueError
+            oid = basis["obligation_id"]
+            outstanding = Decimal(basis["outstanding_amount"])
+            if (
+                not isinstance(oid, str)
+                or not oid
+                or not outstanding.is_finite()
+                or outstanding < 0
+                or date.fromisoformat(basis["as_of"]) != ctx.as_of
+                or basis["provider_exposure_fact_id"] != ctx.facts_read[f"party:{party_id}:existing_exposure"]
+                or type(basis["already_in_provider_exposure"]) is not bool
+            ):
+                raise ValueError
+            if "protected_exposure_fact_id" in basis:
+                ctx.fact("party", target, "existing_exposure")
+                if basis["protected_exposure_fact_id"] != ctx.facts_read[f"party:{target}:existing_exposure"]:
+                    raise ValueError
+            amount = ctx.fact("credit_enhancement", eid, "covered_amount", default=None)
+            pct = ctx.fact("credit_enhancement", eid, "covered_percent", default=None)
+            if amount is None and pct is None:
+                raise ValueError
+            amount = Decimal(amount) if amount is not None else None
+            pct = Decimal(pct) if pct is not None else None
+            if (amount is not None and (not amount.is_finite() or amount < 0 or amount > outstanding)) or (
+                pct is not None and (not pct.is_finite() or pct < 0 or pct > 1)
+            ):
+                raise ValueError
+            calculated = (outstanding * pct).quantize(CENT, rounding=ROUND_DOWN) if pct is not None else amount
+            if amount is not None and pct is not None and amount != calculated:
+                raise ValueError
+            liability = calculated
+            if target in full_parties:
+                ctx.fact("party", target, "existing_exposure")
+                if (
+                    basis.get("within_protected_exposure") is not True
+                    or basis.get("protected_exposure_fact_id") != ctx.facts_read[f"party:{target}:existing_exposure"]
+                ):
+                    raise ValueError
+        except (KeyError, ValueError, TypeError, InvalidOperation):
+            raise MissingFact("credit_enhancement", eid, "coverage_base") from None
+        proof = ctx.fact("credit_enhancement", eid, "same_terms_evidence", default=None)
+        exception = False
+        if isinstance(proof, dict) and all(
+            isinstance(proof.get(k), str) and proof[k] for k in ("decision_reference", "terms_reference", "document_id")
+        ):
+            ctx.fact("party", target, "existing_exposure")
+            exception = (
+                proof.get("assessed_without_guarantee") is True
+                and proof.get("same_basic_terms") is True
+                and proof.get("as_of") == ctx.as_of.isoformat()
+                and proof.get("protected_exposure_fact_id") == ctx.facts_read[f"party:{target}:existing_exposure"]
+            )
+        federal = ctx.fact("credit_enhancement", eid, "federal_exclusion_evidence", default=None)
+        if isinstance(federal, dict):
+            exception = exception or (
+                all(isinstance(federal.get(k), str) and federal[k] for k in ("document_id", "authority_reference"))
+                and federal.get("full_faith_and_credit") is True
+                and federal.get("terms_compliance_established") is True
+                and federal.get("unenforceability_evidence") is False
+                and federal.get("covers_attributable_portion") is True
+                and federal.get("as_of") == ctx.as_of.isoformat()
+            )
+        if target in bare_targets and basis.get("within_protected_exposure") is True:
+            protected_total = ctx.fact("party", target, "existing_exposure")
+            if (
+                basis.get("protected_exposure_fact_id") == ctx.facts_read[f"party:{target}:existing_exposure"]
+                and outstanding == protected_total
+                and liability == outstanding
+                and not exception
+            ):
+                resolved_legacy.add(target)
+        if liability > 0 and not exception:
+            attributed_guarantors.add(target)
+        signature = (
+            target,
+            liability,
+            basis["already_in_provider_exposure"],
+            exception,
+            basis.get("protected_exposure_fact_id"),
+            basis.get("within_protected_exposure"),
+            outstanding,
+        )
+        if request_id in seen and seen[request_id] != signature:
+            raise MissingFact("credit_enhancement", eid, "overlapping_obligation")
+        if (
+            request_id not in seen
+            and not exception
+            and not basis["already_in_provider_exposure"]
+            and target not in full_parties
+        ):
+            total += liability
+        seen[request_id] = signature
+    unresolved = bare_targets - resolved_legacy - full_parties
+    if unresolved:
+        raise MissingFact("party", sorted(unresolved)[0], "guarantee_liability")
+    return total, attributed_guarantors
 
 
 def _attributes(ctx: RuleContext, relationship_id: str, outgoing: bool) -> bool:
@@ -160,10 +330,6 @@ def _attributes(ctx: RuleContext, relationship_id: str, outgoing: bool) -> bool:
         return True
     if not outgoing:
         return False
-    if kind == "guarantees":
-        # Working assumption: the full exposure of the guaranteed party is attributed, not only the
-        # guaranteed part (issue b15-ar15-lending-limit-liability-extent).
-        return True
     if kind == "supplies_receipts_to":
         share = ctx.fact("party_relationship", relationship_id, "receipts_share_pct")
         return share >= _fraction(ctx.param("attribution_interdependence_pct"))

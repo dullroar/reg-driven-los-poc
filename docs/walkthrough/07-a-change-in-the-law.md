@@ -96,7 +96,7 @@ Source: `tests/controls/test_ic_7.py`
 
 ```python
     # one user alone can not change the threshold
-    change_id = rt.params.propose_change(PARAMETER, format(NEW_BASE, "f"), today, "u-admin")
+    change_id = rt.params.propose_change(PARAMETER, format(NEW_BASE, "f"), today, "u-admin", source="Board decision 7")
     with pytest.raises(ControlError):
         rt.params.approve_change(change_id, "u-admin")
     assert rt.params.get(PARAMETER, today)[1] == old_version

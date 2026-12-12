@@ -68,7 +68,11 @@
       { "click": "AR-05" },
       { "expect": "AR-05: HPML" },
       { "expect": "Rule text" },
-      { "shot": "trace", "caption": "The trace page of the requirement AR-05" }
+      { "expect": "Code and tests" },
+      { "shot": "trace", "caption": "The trace page of the requirement AR-05" },
+      { "click": "Code and tests" },
+      { "expect": "Code" },
+      { "expect": "Tests" }
     ]
   },
   {
@@ -151,6 +155,17 @@
       { "click": "Back to the application" },
       { "click": "Fees" },
       { "expect": "Only a Loan Officer can charge a fee." }
+    ]
+  },
+  {
+    "title": "Reconcile original booked principal by activity",
+    "actions": [
+      { "start_as": "Examiner" },
+      { "open": "/reports/classification" },
+      { "expect": "Original booked principal by activity" },
+      { "expect": "Unclassified" },
+      { "expect": "501,000.00 USD" },
+      { "shot": "classification", "caption": "The examiner's read-only classification report" }
     ]
   }
 ]

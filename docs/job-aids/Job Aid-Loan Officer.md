@@ -73,7 +73,7 @@ First, take the application.
 2. Select **In person** in **Channel**.
 3. Click **Take the application**.
 
-Result: the page shows "The application was taken." and the new application number A-2027-0028.
+Result: the page shows "The application was taken." and the new application number A-2027-0029.
 
 Next, add the party.
 
@@ -146,14 +146,15 @@ Do this task when you know the terms that you offer.
 Continue on the application of the task above.
 
 1. Click **Set the pricing**.
-2. Enter `6.375` in **Note rate**.
-3. Select **Fixed** in **Rate type**.
-4. Enter 2027-03-03 in **Rate set date**.
-5. Select **Actual over 365** in **Accrual basis**.
+2. Select **Fixed** in **Rate type**.
+3. Click **Show fields**.
+4. Enter `6.375` in **Note rate**.
+5. Enter 2027-03-03 in **Rate set date**.
+6. Select **Actual over 365** in **Accrual basis**.
 
 ![The pricing form](images/loan-officer/08-pricing-form.png)
 
-6. Click **Store the pricing**.
+7. Click **Store the pricing**.
 
 Result: the page shows "The pricing was stored. APR 6.375 %."
 The part **Determinations** shows each rule, its outcome, the reason and the citation.
@@ -173,6 +174,12 @@ Result: the page shows the reason, the citation "12 CFR 1026.35(a)(1)" and each 
 
 ## Give the Loan Estimate, record the intent to proceed, then charge a fee
 
+Select the credit request before you preview or send the Loan Estimate.
+The preview shows the disclosure content, not the official layout.
+From the preview, open **Disclosures and tolerance for this credit request**.
+Review the tolerance status and the refund still due for that credit request.
+Return to **Notices and refund evidence** to send the Loan Estimate.
+
 Do this task for a consumer home loan, before you charge a fee.
 Use the application A-2027-0026 of Oscar Orchard. Its Loan Estimate is not sent yet.
 First, see what the product stops when the order is wrong.
@@ -181,7 +188,15 @@ First, see what the product stops when the order is wrong.
 2. Click **Fees**.
 3. Select **Appraisal fee** in **Fee type**.
 4. Enter `500` in **Amount (USD)**.
-5. Click **Charge the fee**.
+5. Select **Service** in **What is this charge for?**
+6. Enter `Appraisal` in **Service, if applicable**.
+7. Select **Unaffiliated third party** in **Payee relationship for a service**.
+8. Select **Yes** in **Is the service required?**
+9. Select **No** in **May the consumer shop?**
+10. Select **Yes** in **Is the charge bona fide?**
+11. Select **Yes** in **Does the estimate use the best information available?**
+12. Enter `Fictional appraisal quote` in **Basis of the estimate**.
+13. Click **Charge the fee**.
 
 Result: the product charges no fee. The page shows "A gate stops this act." with two reasons.
 The consumer did not receive the Loan Estimate, and did not give an intent to proceed.
@@ -232,7 +247,8 @@ After the receipt and the intent, the rules permit a fee. Charge it.
 5. Click **Fees**.
 6. Select **Appraisal fee** in **Fee type**.
 7. Enter `500` in **Amount (USD)**.
-8. Click **Charge the fee**.
+8. Enter the same service and estimate details as in steps 5 to 12 above.
+9. Click **Charge the fee**.
 
 Result: the product charges the fee.
 
@@ -241,9 +257,9 @@ Result: the product charges the fee.
 ## Order a valuation
 
 Do this task when the loan needs a value of the property.
-Use your new application A-2027-0028.
+Use your new application A-2027-0029.
 
-1. Open the application A-2027-0028.
+1. Open the application A-2027-0029.
 2. Click **Valuations** in the line of the collateral.
 3. Select **Prairie Benchmark Appraisal LLC** in **Evaluator**.
 4. Click **Order**.
@@ -263,13 +279,13 @@ After this, the Credit Analyst gets the application.
 Use the application A-2027-0026.
 
 1. Open the application A-2027-0026.
-2. Make sure that the part **Open tasks** says "No open task."
+2. Read **Open tasks**. This example still has separate reviews for lending authority (AR-14) and flood evidence (AR-16). Completing intake does not resolve those tasks.
 3. Check the parties, the credit request, the collateral and the pricing yourself.
 4. Click **Mark complete and start underwriting**.
 
 Result: the page shows "The application is now Underwriting."
 
-The product does not check that the application holds a party or a credit request. Step 3 is your check.
+The product requires a linked party and a credit request. You still check whether the applicant gave you everything the institution needs.
 
 ![The application page in underwriting](images/loan-officer/17-complete.png)
 
@@ -289,31 +305,12 @@ Result: the table shows each condition, its status, the reason and the citation.
 
 When you have the proof that a condition is met, record it.
 
-The choices in **Condition that is met** use other words than the rows of the table.
-Use the ID of the rule in the row to find the choice.
+Some duties have their own controls. Use the matching act rather than entering a general note.
 
-| Rule in the row | Choice in **Condition that is met** |
-| --- | --- |
-| DL-14a | The consumer waived the waiting period for a bona fide personal financial emergency |
-| DL-17 | The HPML escrow account is established |
-| DL-24 | Notice N-04 (effective interest rate disclosure) sent |
-| DL-25 | Notice N-05 (right to request interest-rate review) sent | <!-- check_terms: ignore the words of the choice on the screen -->
-| DL-26 | The flood hazard determination on the standard form is complete |
-| DL-27 | Notice N-06 (special flood hazards) received by the borrower |
-| DL-28 | Flood insurance is in force |
-| DL-29 | Notice N-07 (flood escrow) sent |
-| DL-30 | The risk-based pricing notice or credit score disclosure was sent |
-| DL-33 | The territory notice or concurrence requirement is met |
-| DL-34 | The lending limit check is done |
+- **DL-26**, flood determination. If a recorded form matches the credit request and building, choose it in **Completed form for this building** and click **Record the flood determination**.
+- **DL-28**, flood insurance. When the stated coverage is supported, choose the credit request and building in **Building with flood insurance**, give the evidence, and click **Record flood insurance**.
 
-This example is for practice. It uses the open row of DL-28, for flood insurance.
-In real work, record a condition only when you have the proof.
-
-5. Select **Flood insurance is in force** in **Condition that is met**.
-6. Enter `Practice entry: the policy is in the record.` in **Evidence of the condition**.
-7. Click **Record the condition**.
-
-Result: the page shows "The condition was recorded."
+A-2027-0017 does not have sufficient recorded flood policy coverage. DL-28 remains open, and the building action is not shown. A note cannot clear it. Leave this example open.
 
 ## Find why a field is on a form
 
@@ -344,6 +341,31 @@ Result: the page shows the flood determination, its reason and its citations, fo
 Result: the page shows the text of the requirement in the specification.
 
 ![The requirement of the specification](images/loan-officer/21-requirement.png)
+
+## Record and review a documented guarantee
+
+Open the protected application and read **Guarantees**. The borrower and credit request named in this panel
+are the ones protected by that guarantee. A person's role on an application does not prove a signed
+guarantee. When the panel says **No documented guarantee**, check the record before drawing a conclusion.
+
+![The read view when the application has no documented guarantee](images/loan-officer/22-guarantee-review.png)
+
+To record the guarantee in this demo, the Loan Officer uses the documented guarantee API. The panel is
+read-only. Prepare the exact credit request, provider, protected party, covered obligation, effective date,
+amount or percentage, and document. The signature basis is recorded separately. If the guarantee is
+being used for attribution, give the supported exposure amount and the current fact version on which
+you relied. Do not treat a spouse's relationship alone as a reason to require a signature.
+
+Rehearse with **CB-02** from the repository root. Use an unused path for the fictional database.
+
+```sh
+python3 test-cases/run.py --only CB-02 --db /tmp/los-guarantee-rehearsal.sqlite3
+```
+
+The rehearsal reports one pass. It records a $500,000 guarantee on a $2 million obligation, checks the
+provider's attributed total, and tests why stale evidence must be refreshed. Ending the guarantee
+does not erase the earlier calculation. The demo records staff evidence and does not verify the
+signed document itself. See the [guarantee API](../api.md).
 
 ## What the product stops, and why
 

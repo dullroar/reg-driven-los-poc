@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from los.operations.local_time import local_field
+
 # The sources that a person may choose. `system_derived` is only for rules.
 SOURCE_CHOICES = [
     ("applicant_stated", "Stated by the applicant"),
@@ -59,6 +61,18 @@ class Field:
     provenance: dict[str, Any] | None = None
     error: str | None = None
     group: str = "later"  # first, later or system
+
+
+def coverage_choices(entity: str, fields: list[Field]) -> None:
+    """Use the policy types defined by the catalog, retaining other stored values."""
+    if entity != "insurance_policy":
+        return
+    for item in fields:
+        if item.attribute == "coverage_type":
+            item.kind = "select"
+            item.options = [("flood", "Flood"), ("hazard", "Hazard")]
+            if item.value and item.value not in {code for code, _ in item.options}:
+                item.options.append((item.value, item.value.replace("_", " ")))
 
 
 def split_fields(fields: list[Field]) -> tuple[list[Field], list[Field]]:
@@ -114,8 +128,13 @@ def fields_for(
                 obligation_class=attr["obligation_class"],
                 class_name=CLASS_NAMES.get(attr["obligation_class"], attr["obligation_class"]),
                 spec_ids=list(attr.get("spec_ids", [])),
-                editable=attr["obligation_class"] != "D",
-                value=fact["value"] if fact and fact.get("value") is not None else "",
+                editable=attr["obligation_class"] != "D"
+                and not (entity_description.get("entity") == "application" and name == "credit_narrative"),
+                value=(local_field(fact["value"]) or fact["value"])
+                if fact and fact.get("value") is not None and type_name == "Timestamp"
+                else fact["value"]
+                if fact and fact.get("value") is not None
+                else "",
                 options=options,
                 step=_STEPS.get(type_name),
                 provenance=fact,

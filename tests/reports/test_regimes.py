@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from los.reports import regimes
+from los.rules import determinations
 from los.rules.base import RULES
 from los.workflow.events import record_event
 
@@ -32,6 +33,8 @@ HOME = {
     ("AR-17", APP): "not_required",
     ("AR-18", CR): "score_disclosure_exception",
     ("AR-19", CR): "not_hvcre",
+    ("AR-22", CR): "non_qm",
+    ("G-03", APP): "not_joint",
 }
 
 
@@ -46,11 +49,23 @@ def _determine(rt, rule_id, subject_id, outcome):
         "UPDATE determination SET superseded_at = 'x' WHERE rule_id = ? AND subject_id = ? AND superseded_at IS NULL",
         (rule_id, subject_id),
     )
+    details = (
+        {"scope": "covered", "general_atr_complete": True, "repayment_conclusion": "can_repay"}
+        if rule_id == "AR-22" and outcome == "non_qm"
+        else {}
+    )
     cursor = rt.conn.execute(
         "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, missing_facts,"
         " facts_read, params_read, outcomes_read, rationale, cites, evaluated_at)"
         " VALUES (?, '1', 'x', ?, ?, ?, '[]', '{}', '{}', '{}', '', ?, ?)",
-        (rule_id, subject_id, outcome, json.dumps({}), json.dumps([f"cite of {rule_id}"]), rt.clock.now().isoformat()),
+        (
+            rule_id,
+            subject_id,
+            outcome,
+            json.dumps(details),
+            json.dumps([f"cite of {rule_id}"]),
+            rt.clock.now().isoformat(),
+        ),
     )
     return cursor.lastrowid
 
@@ -83,7 +98,9 @@ def marks(rt):
 
 def test_the_regimes_of_the_file_are_in_order_and_complete(rt):
     found = regimes.load_regimes(rt.reference_dir)
-    assert [item.sort_order for item in found] == list(range(1, 14))
+    assert [item.sort_order for item in found] == list(range(1, 16))
+    assert found[-2].regime_id == "respa"
+    assert found[-1].regime_id == "mla"
     rules = [rule_id for item in found for rule_id in item.rules]
     assert sorted(rules) == sorted(set(RULES) - {"AR-01", "AR-02"})
     assert all(item.label and item.short_label and item.regulator and item.citation for item in found)
@@ -174,6 +191,18 @@ def test_an_override_that_waits_needs_attention_and_an_approved_override_counts(
     assert marks(home)["hpml"].mark == regimes.NOT_APPLICABLE
 
 
+@pytest.mark.spec("G-03", "055")
+def test_joint_intent_demo_exception_does_not_give_a_green_reg_b_mark(home):
+    determination_id = _determine(home, "G-03", APP, "late_joint_intent")
+    override_id = determinations.request_override(
+        home.conn, determination_id, "late_demo_exception", "Review late evidence.", "u1"
+    )
+    determinations.approve_override(home.conn, override_id, "u2", "Demo policy", home.clock)
+    found = marks(home)["ecoa"]
+    assert found.mark == regimes.ATTENTION
+    assert any(r.rule == "G-03" and "does not prove joint intent" in r.text for r in found.reasons)
+
+
 def test_the_worst_subject_gives_the_mark(home):
     _row(home, "credit_request", "CR2", application_id=APP)
     for (rule_id, subject_id), outcome in HOME.items():
@@ -224,3 +253,18 @@ def test_the_marks_write_nothing(home):
     before = home.conn.total_changes
     regimes.regime_statuses(home, APP)
     assert home.conn.total_changes == before
+
+
+@pytest.mark.spec("DL-14")
+def test_missed_valuation_policy_target_does_not_mark_ecoa_out_of_compliance(home):
+    from los.deadlines.engine import deadlines_of, mark_missed
+
+    home.conn.execute(
+        "UPDATE determination SET details = ? WHERE rule_id = 'AR-07'",
+        (json.dumps({"appraisal_copies_required": True}),),
+    )
+    record_event(home, APP, "EV-08", by="setup", payload={"valuation_id": "V1"})
+    mark_missed(home, date(2027, 3, 2))
+    target = next(d for d in deadlines_of(home, APP) if d.deadline_rule_id == "DL-14" and d.cls == "O")
+    assert target.status == "missed"
+    assert marks(home)["ecoa"].mark == regimes.IN_COMPLIANCE

@@ -22,7 +22,7 @@
     <input type="checkbox" id="v_{{ f.attribute }}" name="v_{{ f.attribute }}" value="true"{% if f.value == "true" %} checked{% endif %}>
   {% elif f.kind == "select" %}
     <select id="v_{{ f.attribute }}" name="v_{{ f.attribute }}">
-      <option value="">{% if f.value %}(no change){% else %}(not set){% endif %}</option>
+      <option value="">Choose</option>
       {% for code, text in f.options %}<option value="{{ code }}"{% if f.value == code %} selected{% endif %}>{{ text }}</option>{% endfor %}
     </select>
   {% elif f.kind == "json" %}

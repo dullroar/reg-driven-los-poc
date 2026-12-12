@@ -5,5 +5,5 @@ DL-04,Revised Loan Estimate,EV-07,revised_le_received,AR-04=covered,function,,,M
 DL-04 receipt,Revised Loan Estimate received 4 BD-P before consummation,EV-07,,AR-04=covered,not_before,4,BD-P,M,§ 1026.19(e)(4)(ii),068
 DL-05,Closing Disclosure received: consummation not before the 3rd BD-P,EV-14,,AR-04=covered,not_before,3,BD-P,M,§ 1026.19(f)(1)(ii)(A),069
 DL-06,Corrected Closing Disclosure: new 3 BD-P wait,corrected_cd_received,,AR-04=covered,not_before,3,BD-P,M,§ 1026.19(f)(2)(ii),070
-DL-07a,Refund of tolerance excess and corrected disclosure,EV-16,,AR-04=covered,days_after,60,CD,M,§ 1026.19(f)(2)(v),078
-DL-07b,Corrected disclosure for a post-consummation event,post_consummation_event_info,,AR-04=covered,function,,,M,§ 1026.19(f)(2)(iii),078
+DL-07a,Refund of tolerance excess and corrected disclosure,EV-16,tolerance_refund_and_corrected_disclosure_completed,AR-04=covered,days_after,60,CD,M,§ 1026.19(f)(2)(v),078
+DL-07b,Corrected disclosure for a post-consummation event,post_consummation_event_info,post_consummation_corrected_disclosure_delivered,AR-04=covered,function,,,M,§ 1026.19(f)(2)(iii),078

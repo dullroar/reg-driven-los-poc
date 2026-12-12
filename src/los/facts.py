@@ -17,6 +17,7 @@ from los.clock import Clock
 from los.db.connection import transaction
 from los.db.views import quote_identifier
 from los.errors import FactError, RestrictedError
+from los.flood_facts import validate_flood_fact
 from los.spec import implements
 from los.types import UNKNOWN, decode, encode
 
@@ -175,11 +176,13 @@ class FactStore:
             raise FactError("Say who collected the value (collected_by).")
         if not entity_id:
             raise FactError("The entity id is empty.")
-        text = self._encode(attr, value)
         as_of = as_of_date.isoformat() if isinstance(as_of_date, date) else as_of_date
         key_row = self.conn.execute(f"SELECT 1 FROM {quote_identifier(entity)} WHERE id = ?", (entity_id,)).fetchone()
         if key_row is None:
             raise FactError(f"The {entity} '{entity_id}' does not exist.")
+
+        validate_flood_fact(self.conn, entity, entity_id, attribute, value)
+        text = self._encode(attr, value)
 
         now = self.clock.now().isoformat()
         old: Fact | None

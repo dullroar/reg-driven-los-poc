@@ -9,6 +9,7 @@ import pytest
 from los.clock import FixedClock
 from los.db.connection import connect
 from los.monitoring import record as record_monitoring
+from los.notices.send import recipients_of
 from los.runtime import close_runtime, open_runtime
 from tests.api.conftest import NOW, REFERENCE_DIR
 
@@ -47,6 +48,10 @@ def set_status(db_path, status):
 def determine(db_path, rule_id, outcome, subject=APP, **details):
     conn = connect(db_path)
     try:
+        conn.execute(
+            "UPDATE determination SET superseded_at = ? WHERE rule_id = ? AND subject_id = ? AND superseded_at IS NULL",
+            (NOW.isoformat(), rule_id, subject),
+        )
         conn.execute(
             "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details,"
             " evaluated_at) VALUES (?, '1', 'x', ?, ?, ?, ?)",
@@ -214,10 +219,82 @@ def test_a_decision_records_the_credit_reports_that_it_used(api, db_path):
     body = {"decision": "deny", "risk_rating": 7, "reasons": ["credit_history"]}
     unknown = api.post(f"/applications/{APP}/decision", {**body, "credit_report_ids": ["nothing"]}, UW1)
     assert (unknown.status_code, unknown.json()["error"]["code"]) == (422, "invalid_fact")
-    decided = api.post(f"/applications/{APP}/decision", {**body, "credit_report_ids": [report_id]}, UW1)
+    decided = api.post(
+        f"/applications/{APP}/decision",
+        {**body, "credit_report_ids": [report_id], "credit_score_ids_by_report": {report_id: [score_id]}},
+        UW1,
+    )
     assert decided.status_code == 200, decided.text
     found = api.get(f"/applications/{APP}/decision", UW1).json()
-    assert found["credit_reports_used"] == [{"credit_report_id": report_id, "credit_score_ids": [score_id]}]
+    assert found["credit_reports_used"] == [
+        {
+            "credit_report_id": report_id,
+            "credit_score_ids": [score_id],
+            "report_use_named": True,
+            "score_use_complete": True,
+        }
+    ]
+
+
+@pytest.mark.operation(
+    "decisions.record", "notices.preview", "notices.send", "notices.communication", "notices.record_receipt"
+)
+@pytest.mark.spec("173", "AR-17", "N-01")
+def test_adverse_notice_previews_and_receipts_follow_each_consumer(api, db_path):
+    prepare(db_path)
+    report1, score1 = pulled_report(api, "000-00-0720")
+    report2, score2 = pulled_report(api, "000-00-0655")
+    conn = connect(db_path)
+    try:
+        owners = [
+            conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (item,)).fetchone()[0]
+            for item in (report1, report2)
+        ]
+    finally:
+        conn.close()
+    set_fact(db_path, "credit_report", report2, "used_in_decision", True)
+    set_status(db_path, "underwriting")
+    decided = api.post(
+        f"/applications/{APP}/decision",
+        {
+            "decision": "deny",
+            "risk_rating": 7,
+            "reasons": ["credit_history"],
+            "credit_report_ids": [report1],
+            "credit_score_ids_by_report": {report1: [score1], report2: [score2]},
+        },
+        UW1,
+    )
+    assert decided.status_code == 200, decided.text
+    decision_id = decided.json()["decision_id"]
+    confirmed = api.post(f"/decisions/{decision_id}/confirm-reasons", {}, UW2)
+    assert confirmed.status_code == 200, confirmed.text
+    previews = [
+        api.get(f"/applications/{APP}/notices/N-01/preview", OFFICER, recipient_party_id=owner) for owner in owners
+    ]
+    assert all(result.status_code == 200 for result in previews), [result.text for result in previews]
+    assert "Credit score: 720" in previews[0].json()["text"] and "Credit score: 655" not in previews[0].json()["text"]
+    assert "Credit score: 655" in previews[1].json()["text"] and "Credit score: 720" not in previews[1].json()["text"]
+    rt = runtime(db_path)
+    try:
+        designated = recipients_of(rt, APP)[0]
+    finally:
+        close_runtime(rt)
+    sent = api.post(
+        f"/applications/{APP}/notices/N-01/send", {"method": "us_mail", "recipient_party_id": designated}, OFFICER
+    )
+    assert sent.status_code == 200, sent.text
+    rows = [api.get(f"/communications/{item}", OFFICER).json() for item in sent.json()["communication_ids"]]
+    for owner, preview in zip(owners, previews, strict=True):
+        row = next(item for item in rows if item["recipient_party_id"] == owner)
+        assert row["content"] == preview.json()["text"]
+        assert row["is_copy"] is (owner != designated)
+        receipt = api.post(
+            f"/communications/{row['communication_id']}/receipt",
+            {"received_on": "2027-03-01", "receipt_note": "Received by the consumer."},
+            OFFICER,
+        )
+        assert receipt.status_code == 200, receipt.text
 
 
 @pytest.mark.operation("applications.price")
@@ -274,7 +351,19 @@ def test_a_decision_is_refused_by_role_gate_and_reason(api, db_path):
 @pytest.mark.operation("decisions.record", "underwriting.record_standards", "underwriting.add_exception")
 @pytest.mark.spec("CD-1")
 def test_an_offer_with_a_standard_that_is_not_met_needs_an_exception(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     set_status(db_path, "underwriting")
+    assigned = api.post(
+        f"/applications/{APP}/organization",
+        {
+            "originating_institution_id": "demo-originating-institution",
+            "originating_office_id": "demo-originating-office",
+        },
+        OFFICER,
+    )
+    assert assigned.status_code == 200, assigned.text
+    record_atr_for_offer(api, TERMS)
     prepare(db_path, g03=True)
     api.post(f"/applications/{APP}/underwriting/standards", {"standards": [{"standard": "dscr", "met": False}]}, UW1)
     offer = {
@@ -414,7 +503,19 @@ def test_at16_the_review_window_through_the_api(api, db_path, asked_on, timely, 
 
 @pytest.mark.operation("decisions.record", "decisions.accept_counteroffer")
 def test_a_counteroffer_can_be_accepted(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     set_status(db_path, "underwriting")
+    assigned = api.post(
+        f"/applications/{APP}/organization",
+        {
+            "originating_institution_id": "demo-originating-institution",
+            "originating_office_id": "demo-originating-office",
+        },
+        OFFICER,
+    )
+    assert assigned.status_code == 200, assigned.text
+    record_atr_for_offer(api, TERMS)
     prepare(db_path, g03=True)
     offered = api.post(
         f"/applications/{APP}/decision",
@@ -445,7 +546,19 @@ def test_a_counteroffer_answer_needs_an_open_counteroffer(api):
 
 @pytest.mark.operation("decisions.record", "decisions.reject_counteroffer")
 def test_a_counteroffer_can_be_refused(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     set_status(db_path, "underwriting")
+    assigned = api.post(
+        f"/applications/{APP}/organization",
+        {
+            "originating_institution_id": "demo-originating-institution",
+            "originating_office_id": "demo-originating-office",
+        },
+        OFFICER,
+    )
+    assert assigned.status_code == 200, assigned.text
+    record_atr_for_offer(api, TERMS)
     prepare(db_path, g03=True)
     api.post(
         f"/applications/{APP}/decision",

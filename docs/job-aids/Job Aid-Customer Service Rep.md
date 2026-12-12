@@ -114,7 +114,7 @@ Now add the credit request.
 
 44. Click **Add the credit request**.
 
-Result: the screen shows "The credit request was added." The application has a number, A-2027-0028.
+Result: the screen shows "The credit request was added." The application has a number, A-2027-0029.
 The page shows the two parties, the credit request, the open tasks and the legal deadlines.
 
 45. Select **Marisol T. Penrose** in **Notice recipient of the application**.
@@ -145,7 +145,7 @@ The score is not a decision. Do not tell the applicant that the credit is approv
 Do this task when the applicant sends a document, or when a fact needs proof.
 
 1. Click **Applications**.
-2. Click **A-2027-0028**.
+2. Click **A-2027-0029**.
 
 3. Select **Tax return** in **Type of the supporting document**.
 4. Enter `Marisol T. Penrose` in **Who gave the document**.
@@ -222,6 +222,11 @@ Do this task when a notice is due. Here, the Loan Estimate (DL-01) is due on 202
 5. Click **Preview** in the row "Loan Estimate (summary sheet) (N-08-LE)".
 6. Read the text. The preview stores nothing and sends nothing.
 
+Select the credit request before you preview or send the Loan Estimate.
+The preview shows the disclosure content, not the official layout.
+Click **Disclosures and tolerance for this credit request** to review the same credit request.
+Read the tolerance status. Return to **Notices and refund evidence** to send the Loan Estimate.
+
 ![The preview of the Loan Estimate](images/customer-service-rep/16-loan-estimate-preview.png)
 
 7. Click **Back to the notices**.
@@ -251,7 +256,7 @@ To open a sent notice again, do these steps.
 Do this task one time, to learn who sets the pricing.
 
 1. Click **Applications**.
-2. Click **A-2027-0028**.
+2. Click **A-2027-0029**.
 3. Read the part "Pricing" of the credit request.
 
 Result: the part shows "Not priced yet." and "Only a Loan Officer can set the pricing."

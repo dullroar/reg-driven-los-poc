@@ -1,14 +1,17 @@
 """The notices N-04 to N-11: one assertion for each content item that the specification lists (section 8)."""
 
+import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
 
 import los.rules.ar12_territory  # noqa: F401 - register AR-12 for the territory notice
 from los.clock import INSTITUTION_ZONE
+from los.db.loader import load_seed
 from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import render
@@ -214,6 +217,25 @@ def test_n10_prints_each_required_item(app_rt):
 # -- N-06, N-07 --------------------------------------------------------------------------------------
 
 
+def escrow_result(rt, link, required, notice, *, outcome="designated_loan"):
+    now = rt.clock.now().isoformat()
+    rt.conn.execute(
+        "UPDATE determination SET superseded_at = ? WHERE rule_id = 'AR-16' AND subject_id = ?", (now, link)
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-16', '1', 'collateral_link', ?, ?, ?, ?)",
+        (
+            link,
+            outcome,
+            json.dumps(
+                {"escrow_required": required, "escrow_notice_required": notice, "escrow_notice_conditional": False}
+            ),
+            now,
+        ),
+    )
+
+
 @pytest.mark.spec("N-06")
 def test_n06_prints_each_required_item(app_rt):
     text = text_of("N-06", content.n06_data(app_rt, APP))
@@ -241,6 +263,55 @@ def test_n06_needs_a_collateral_in_a_flood_hazard_area(app_rt):
         content.n06_data(app_rt, APP)
 
 
+@pytest.mark.spec("N-06", "AR-16")
+def test_flood_notice_names_current_forms_for_each_building(app_rt):
+    for structure in ("BUILDING1", "BUILDING2", "BUILDING3", "OTHER"):
+        key(app_rt, "structure", structure, collateral_id="COL1")
+    put(app_rt, "structure", "OTHER", "structure_kind", "other")
+    # This unscoped form is newer but cannot replace a building's individual determination.
+    put(app_rt, "flood_determination", "FD1", "determination_date", date(2027, 3, 5))
+    for form, structure, zone, sfha, participates, day in (
+        ("FD2", "BUILDING1", "ae", "Y", "Y", 1),
+        ("FD3", "BUILDING2", "ve", "Y", "N", 2),
+        ("FD4", "BUILDING3", "a", "Y", "Y", 1),
+        ("FD5", "BUILDING3", "x", "N", "Y", 3),
+        ("FD6", "OTHER", "ah", "Y", "Y", 1),
+    ):
+        key(app_rt, "flood_determination", form, collateral_id="COL1")
+        put(app_rt, "flood_determination", form, "structure_id", structure)
+        put(app_rt, "flood_determination", form, "flood_zone", zone)
+        put(app_rt, "flood_determination", form, "in_sfha", sfha)
+        put(app_rt, "flood_determination", form, "community_participates", participates)
+        put(app_rt, "flood_determination", form, "determination_date", date(2027, 3, day))
+
+    data = content.n06_data(app_rt, APP)
+    assert data["credit_request_id"] == CR
+    assert [(row["structure_id"], row["determination_id"]) for row in data["flood_buildings"]] == [
+        ("BUILDING1", "FD2"),
+        ("BUILDING2", "FD3"),
+    ]
+    text = text_of("N-06", data)
+    assert "(flood zone: Zone AE). The community takes part" in text
+    assert "(flood zone: Zone VE). The community does not take part" in text
+    assert "Each of those buildings must be covered" in text
+    (communication_id,) = send_notice(
+        app_rt, APP, "N-06", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data
+    )
+    stored = app_rt.conn.execute(
+        "SELECT template_version, data_snapshot FROM communication WHERE communication_id = ?", (communication_id,)
+    ).fetchone()
+    assert stored["template_version"] == "2"
+    assert json.loads(stored["data_snapshot"])["flood_buildings"] == data["flood_buildings"]
+
+
+@pytest.mark.spec("N-06", "AR-16")
+def test_flood_notice_does_not_guess_order_for_undated_forms(app_rt):
+    key(app_rt, "flood_determination", "FD2", collateral_id="COL1")
+    put(app_rt, "flood_determination", "FD2", "determination_date", date(2027, 2, 1))
+    with pytest.raises(FactError, match="dates to choose the current flood determination"):
+        content.n06_data(app_rt, APP)
+
+
 @pytest.mark.spec("N-06")
 def test_n06_receipt_of_the_borrower_is_recorded(app_rt):
     ids = send_notice(
@@ -262,6 +333,7 @@ def test_n06_receipt_of_the_borrower_is_recorded(app_rt):
 
 @pytest.mark.spec("N-07")
 def test_n07_prints_the_model_clause_in_substance(app_rt):
+    escrow_result(app_rt, "CL1", True, True)
     text = text_of("N-07", content.n07_data(app_rt, APP))
     assert "Federal law requires us to escrow the premiums and fees for the flood insurance" in text
     assert "We will collect these amounts with your loan payments" in text
@@ -271,31 +343,45 @@ def test_n07_prints_the_model_clause_in_substance(app_rt):
 @pytest.mark.spec("N-07")
 def test_n07_goes_out_only_when_escrow_is_required(app_rt):
     put(app_rt, "flood_determination", "FD1", "escrow_required", False)
+    escrow_result(app_rt, "CL1", False, False)
     with pytest.raises(ControlError):
         content.n07_data(app_rt, APP)
 
 
 @pytest.mark.spec("N-07", "AR-16")
-def test_n07_reads_the_latest_flood_determination(app_rt):
-    put(app_rt, "flood_determination", "FD1", "determination_date", date(2027, 1, 5))
-    key(app_rt, "flood_determination", "FD2", collateral_id="COL1")
-    put(app_rt, "flood_determination", "FD2", "determination_date", date(2027, 2, 5))
-    with pytest.raises(FactError):  # the new form has no result yet
-        content.n07_data(app_rt, APP)
-    put(app_rt, "flood_determination", "FD2", "escrow_required", False)
+def test_n07_reads_the_latest_flood_determination(rt):
+    load_seed(rt.conn, rt.catalog, rt.store, Path(__file__).resolve().parents[2] / "data" / "seed")
+    app, request = "s06-app-1", "s06-cr-1"
+    run_rules(rt, app, by="u1")
+    assert content.n07_data(rt, app, request)["required_properties"]
+    key(rt, "flood_determination", "FD2", collateral_id="s06-col-1")
+    put(rt, "flood_determination", "FD2", "structure_id", "s06-building-1")
+    put(rt, "flood_determination", "FD2", "determination_date", date(2027, 2, 25))
+    with pytest.raises(ControlError):  # the prior rule result does not establish the new form
+        content.n07_data(rt, app, request)
+    run_rules(rt, app, by="u1")
+    with pytest.raises(ControlError):  # the new form has no result yet
+        content.n07_data(rt, app, request)
+    put(rt, "flood_determination", "FD2", "in_sfha", "N")
+    run_rules(rt, app, by="u1")
     with pytest.raises(ControlError):
-        content.n07_data(app_rt, APP)
-    put(app_rt, "flood_determination", "FD2", "escrow_required", True)
-    assert "100 Example Road" in content.n07_data(app_rt, APP)["property"]
+        content.n07_data(rt, app, request)
+    put(rt, "flood_determination", "FD2", "in_sfha", "Y")
+    put(rt, "flood_determination", "FD2", "community_participates", "Y")
+    put(rt, "flood_determination", "FD2", "flood_zone", "ae")
+    run_rules(rt, app, by="u1")
+    assert content.n07_data(rt, app, request)["required_properties"]
 
 
 @pytest.mark.spec("N-07")
 def test_n07_names_each_property_that_needs_the_escrow(app_rt):
+    escrow_result(app_rt, "CL1", True, True)
     key(app_rt, "collateral", "COL2")
     put(app_rt, "collateral", "COL2", "address", {"line": "200 Example Road"})
     key(app_rt, "collateral_link", "CL2", credit_request_id=CR, collateral_id="COL2")
     key(app_rt, "flood_determination", "FD2", collateral_id="COL2")
     put(app_rt, "flood_determination", "FD2", "escrow_required", True)
+    escrow_result(app_rt, "CL2", True, True)
     found = content.n07_data(app_rt, APP)["property"]
     assert "100 Example Road" in found and "200 Example Road" in found
 
@@ -305,23 +391,43 @@ def test_n07_names_each_property_that_needs_the_escrow(app_rt):
 
 @pytest.mark.spec("N-08")
 @pytest.mark.parametrize("notice_id", ["N-08-LE", "N-08-CD"])
-def test_n08_summary_sheets_start_with_the_demonstration_line(app_rt, notice_id):
+def test_n08_summary_sheets_start_with_the_demonstration_line(loan_estimate_original_values, notice_id):
+    app_rt = loan_estimate_original_values
     build = content.n08_le_data if notice_id == "N-08-LE" else content.n08_cd_data
     text = text_of(notice_id, build(app_rt, APP))
-    assert text.splitlines()[0] == "Summary for the demonstration. This is not the regulatory form."
+    if notice_id == "N-08-LE":
+        assert (
+            text.splitlines()[0]
+            == "This document has the content of the Loan Estimate, not the page layout of the official form."
+        )
+    else:
+        assert text.splitlines()[0] == "Summary for the demonstration. This is not the regulatory form."
 
 
 @pytest.mark.spec("N-08")
-def test_n08_loan_estimate_prints_terms_fees_buckets_and_dates(app_rt):
-    text = text_of("N-08-LE", content.n08_le_data(app_rt, APP))
-    assert "Loan amount: 400000.00" in text
-    assert "Interest rate: 7.250 percent" in text
-    assert "- Origination fee: 2000.00 (tolerance bucket: Zero tolerance)" in text
-    assert "- Appraisal fee: 750.00 (tolerance bucket: Ten percent aggregate)" in text
-    assert "Total fees: 2750.00" in text
-    assert "First payment: 2027-05-01" in text
-    assert "Maturity: 2047-04-01" in text
-    assert "Rate lock ends: no rate lock" in text
+def test_n08_loan_estimate_prints_terms_fees_buckets_and_dates(loan_estimate_original_values):
+    app_rt = loan_estimate_original_values
+    data = content.n08_le_data(app_rt, APP)
+    text = text_of("N-08-LE", data)
+    lines = text.splitlines()
+    assert "Loan Amount: 400000" in lines
+    assert "Interest Rate: 7.25%" in lines
+    assert "Loan Term: 20 years" in lines
+    origination = text.split("Origination Charges:\n", 1)[1].split("Services You Cannot Shop For:", 1)[0]
+    shopping = text.split("Services You Can Shop For:\n", 1)[1].split("Total Loan Costs:", 1)[0]
+    assert "Origination fee: 2000" in origination.splitlines()
+    assert "Appraisal fee: 750" in shopping.splitlines()
+    assert "Total Loan Costs: 2750" in lines
+    assert data["credit_request_id"] == CR
+    assert data["tolerance_charges"] == [
+        {"fee_id": "F1", "amount": Decimal("2000.00"), "bucket": "zero"},
+        {"fee_id": "F2", "amount": Decimal("750.00"), "bucket": "ten_percent_aggregate"},
+    ]
+    assert app_rt.store.get("credit_request", CR, "first_payment_date").value == date(2027, 5, 1)
+    assert app_rt.store.get("credit_request", CR, "maturity_date").value == date(2047, 4, 1)
+    assert "Date Issued: To be entered when mailed or delivered." in lines
+    assert "Rate Lock: No" in lines
+    assert "Estimated closing costs expire: 2027-03-15T17:00:00-05:00" in lines
 
 
 @pytest.mark.spec("N-08")
@@ -345,7 +451,8 @@ def test_n08_events_follow_the_notice_rows(app_rt):
 
 
 @pytest.mark.spec("N-08")
-def test_n08_send_records_ev_05_for_the_loan_estimate(app_rt):
+def test_n08_send_records_ev_05_for_the_loan_estimate(loan_estimate_ready):
+    app_rt = loan_estimate_ready
     send_notice(
         app_rt,
         APP,
@@ -430,3 +537,246 @@ def test_a_credit_request_must_be_named_when_there_are_several(app_rt):
     key(app_rt, "credit_request", "CR2", application_id=APP)
     with pytest.raises(FactError):
         content.n04_data(app_rt, APP)
+
+
+@pytest.fixture
+def loan_estimate_ready(rt):
+    from tests.services.test_disclosures import build_disclosure_test_application, prepare_loan_estimate_fixed_app
+
+    return prepare_loan_estimate_fixed_app(build_disclosure_test_application(rt))
+
+
+@pytest.fixture
+def loan_estimate_original_values(app_rt):
+    """Document the original test's unchanged terms, fees, buckets and dates."""
+    import importlib.util
+
+    source = Path(__file__).resolve().parents[2] / "data" / "demo" / "generate_loan_estimate_schedules.py"
+    specification = importlib.util.spec_from_file_location("fictional_schedule_fixture", source)
+    generator = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(generator)
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.originators import record_involvement
+    from los.operations.registry import Call
+    from los.rules.engine import run_rules
+    from los.services import pricing
+
+    put(app_rt, "party", "P1", "party_kind", "individual")
+    put(app_rt, "party", "P1", "legal_name", "Fictional Borrower")
+    put(app_rt, "application_party", "AP1", "liability", "primary")
+    key(app_rt, "address", "LE-ORIGINAL-MAIL", party_id="P1")
+    for field, value in {
+        "address_type": "mailing",
+        "line1": "Example Road",
+        "city": "Sampletown",
+        "state": "ST",
+        "postal_code": "00000",
+    }.items():
+        put(app_rt, "address", "LE-ORIGINAL-MAIL", field, value)
+    for field, value in {
+        "collateral_type": "dwelling_1_4",
+        "residential_units": 1,
+        "occupancy": "principal_residence",
+        "has_structure": "Y",
+        "address": {"line1": "Property Road", "city": "Sampletown", "state": "ST", "postal_code": "00000"},
+    }.items():
+        put(app_rt, "collateral", "COL1", field, value)
+    put(app_rt, "collateral_link", "CL1", "lien_position", 1)
+    key(app_rt, "purpose_allocation", "LE-ORIGINAL-PURPOSE", credit_request_id=CR)
+    for field, value in {
+        "use_of_proceeds": "purchase_dwelling",
+        "amount": Decimal("400000.00"),
+        "purpose_class": "personal_family_household",
+        "property_improved_or_acquired": "COL1",
+    }.items():
+        put(app_rt, "purpose_allocation", "LE-ORIGINAL-PURPOSE", field, value)
+    put(app_rt, "credit_request", CR, "expected_closing_date", date(2027, 3, 20))
+    for fee, section, paid_to, charge, tolerance in (
+        (
+            "F1",
+            "f1",
+            "creditor",
+            {"cash_comparable_amount": "0", "required_for_credit": True, "real_estate_service": False, "prepaid": True},
+            {"kind": "origination", "bona_fide": True, "best_information": True, "estimate_basis": "fictional quote"},
+        ),
+        (
+            "F2",
+            "f3",
+            "third_party",
+            {"cash_comparable_amount": "750.00", "prepaid": True},
+            {
+                "kind": "service",
+                "service": "Appraisal",
+                "required": True,
+                "may_shop": True,
+                "payee": "third_party",
+                "bona_fide": True,
+                "best_information": True,
+                "estimate_basis": "fictional quote",
+                "list_delivered": False,
+                "selected_off_list": False,
+                "selected_by_consumer": True,
+                "no_list_evidence": "Fictional list not delivered.",
+            },
+        ),
+    ):
+        put(app_rt, "fee", fee, "paid_by", "applicant")
+        put(app_rt, "fee", fee, "paid_to_category", paid_to)
+        put(app_rt, "fee", fee, "disclosure_section", section)
+        put(app_rt, "fee", fee, "finance_charge_evidence", charge)
+        put(app_rt, "fee", fee, "tolerance_evidence", tolerance)
+        pricing.derive_fee_flags(app_rt, fee, by="u1")
+    request_step = {
+        "op": "applications.add_credit_request",
+        "body": {"facts": {"requested_amount": "400000.00", "term_months": 240, "payment_frequency": "monthly"}},
+    }
+    date_step = {
+        "op": "facts.record",
+        "body": {
+            "values": {
+                "expected_closing_date": "2027-03-20",
+                "first_payment_date": "2027-05-01",
+                "maturity_date": "2047-04-01",
+            }
+        },
+    }
+    pricing_step = {
+        "op": "applications.price",
+        "body": {"terms": {"note_rate": "7.250", "rate_type": "fixed", "accrual_basis": "actual_365"}},
+    }
+    evidence = generator.payload([request_step, date_step, pricing_step], pricing_step)
+    evidence["calculation_evidence"]["fee_allocations"] = [
+        {"fee_id": "F1", "borrower_amount": "2000.00", "financed": False, "prepaid": True},
+        {"fee_id": "F2", "borrower_amount": "750.00", "financed": False, "prepaid": True},
+    ]
+    prepaid = Decimal(evidence["calculation_evidence"]["prepaid_interest"]) + Decimal("2000")
+    evidence["apr_schedule"]["prepaid_finance_charges"] = str(prepaid)
+    evidence["apr_schedule"]["advances"][0]["net"] = str(Decimal("400000") - prepaid)
+    run_rules(app_rt, APP, by="u1")
+    terms_id = pricing.price(app_rt, CR, {"accrual_basis": "actual_365", **evidence}, by="u1")
+    from los.services.pricing import _dated_schedule_apr, _fee_total
+
+    paid_at_closing = _fee_total(app_rt, CR, "finance_charge", prepaid_only=True) + Decimal(
+        evidence["calculation_evidence"]["prepaid_interest"]
+    )
+    calculated_apr = _dated_schedule_apr(
+        evidence["apr_schedule"],
+        Decimal("400000"),
+        paid_at_closing,
+        app_rt.store.current("pricing_terms", terms_id),
+        app_rt.store.current("credit_request", CR),
+    )
+    app_rt.store.set(
+        "pricing_terms",
+        terms_id,
+        "apr",
+        calculated_apr,
+        source="system_derived",
+        collected_by="u1",
+        change_reason="Calculated from documented fictional cash flows.",
+    )
+    app_rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+        ("notice-officer", "Fictional Officer", '["loan_officer"]'),
+    )
+    key(app_rt, "document", "LE-ORIGINAL-DOC")
+    path = {"application_id": APP, "credit_request_id": CR}
+    involvement = record_involvement(
+        Call(
+            app_rt,
+            {"user_id": "u1"},
+            path,
+            body={
+                "originator_user_id": "notice-officer",
+                "nmlsr_identifier": "123456",
+                "reporting_basis": {
+                    "source": "fictional origination record",
+                    "effective_from": "2027-01-01",
+                    "assessed_on": "2027-03-01",
+                    "acted_as_mlo": True,
+                    "primary_responsibility": True,
+                    "identifier_source": "fictional identifier record",
+                },
+            },
+        )
+    )["involvement_id"]
+    body = {
+        "evidence_document_id": "LE-ORIGINAL-DOC",
+        "rate_locked": False,
+        "cost_offer_expires_at": datetime(2027, 3, 15, 17, tzinfo=ZoneInfo(INSTITUTION_ZONE)),
+        "fee_details": [{"fee_id": "F1", "is_points": False}],
+        "escrow_required": True,
+        "escrow_analysis": {
+            "first_payment_date": "2027-05-01",
+            "charges": [
+                {
+                    "kind": "tax",
+                    "amount": "1200",
+                    "disbursement_date": "2027-05-01",
+                    "source": "LE-ORIGINAL-DOC",
+                    "deadlines_reviewed": True,
+                },
+                {
+                    "kind": "insurance",
+                    "amount": "600",
+                    "disbursement_date": "2027-05-01",
+                    "source": "LE-ORIGINAL-DOC",
+                    "deadlines_reviewed": True,
+                },
+            ],
+            "line_items": [
+                {"category": "property_tax", "monthly_amount": "100.00", "months_at_closing": 1},
+                {"category": "homeowners_insurance", "monthly_amount": "50.00", "months_at_closing": 1},
+            ],
+        },
+        "transaction": {
+            "purchases_property": True,
+            "has_seller": True,
+            "refinances_same_property": False,
+            "new_construction": False,
+            "sale_price": "450000",
+            "loan_type": "Conventional",
+            "product_features": [],
+        },
+        "contract": {
+            "principal_may_increase": False,
+            "rate_may_increase": False,
+            "payment_may_increase": False,
+            "prepayment_penalty": False,
+            "balloon_payment": False,
+            "payment_changes_other_than_rate": False,
+            "seasonal": False,
+            "assumable": False,
+            "late_days": 15,
+            "late_charge": "5",
+            "late_charge_unit": "percent",
+            "servicing": "retain",
+        },
+        "contact": {
+            "involvement_id": involvement,
+            "officer_email": "officer@example.invalid",
+            "officer_phone": "555-0100",
+            "creditor_identifier_status": "not_assigned",
+            "broker_present": False,
+        },
+        "purchase": {
+            "assumed_loans": "0",
+            "third_party_payments": "450000",
+            "deposit": "0",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "specific_lender_credits": "0",
+            "general_lender_credits": "0",
+            "property_tax_monthly": "100",
+            "insurance_monthly": "50",
+            "assessments_monthly": "0",
+            "tax_basis": "Post-closing assessed value",
+            "insurance_basis": "Replacement cost",
+            "all_required_settlement_costs_identified": True,
+            "appraisal_applies": True,
+            "signature_line": False,
+            "homeowners_insurance_statement": False,
+        },
+    }
+    record_loan_estimate_evidence(Call(app_rt, {"user_id": "u1"}, path, body=body))
+    return app_rt

@@ -2,6 +2,28 @@
 
 Newest first. Each line names the issue files (in `issues/`) that caused the change.
 
+## Revision 4 (2026-12-09)
+
+- Close the revision review with 240 numbered requirements, 22 rules, 45 deadline IDs, 8 gates and 94 acceptance cases. Add AR-22 to the Regulation Z regime list. Correct obsolete claims that FIG mapping and irregular APR are wholly absent; retain their bounded implementation and human review limits. (t12-atr-qm-evidence-limits, c14-reports-hmda-codes, t01-trid-unverified)
+- Defer unresolved evidence and policy questions. Preserve the current restrictive readings for flood reuse, score use, borrower rights, tolerance, disclosures, escrow, HMDA and DTI. The issue resolutions and `plans/archive/demo-correctness/records/owner-to-decide.md` record the questions and effects. (a03-prior-flood-proof, s01-spec-corrections, s06-score-duty-basis, s07-score-evidence-limits, s08-part617-authority, t04-tolerance-review-boundaries, t06-calculation-scope, t06-finance-charge-evidence-limits, t07-escrow-payment-evidence, t08-credit-revision-row, t08-historical-offer-boundary, t09-closing-disclosure-evidence-limits, t09-closing-disclosure-settlement-evidence, t10-hmda-cost-evidence-limits, t11-dti-evidence-limits)
+
+- Specify AR-22, ATR evidence, DTI and residual income, portfolio QM, thresholds and retention. Reserve AT-81 through AT-94; retain implementation deferrals. (t02-atr-unverified)
+
+- Specify planned TRID content, fee tolerance, APR and escrow evidence, corrected-disclosure comparisons and written-list timing. Specify standard and alternative cash-to-close rows and change statements. Reserve AT-61 through AT-80. Existing demonstrations and deferred implementation remain identified. (c10-notices-rest-n08-content-deferred, c01-calc-apr-scope, t01-trid-unverified)
+
+- Specify bounded MLA coverage, evidence, MAPR and disclosure requirements; reserve AR-21, DL-41, N-20 and AT-54–60. (c04-mla-counsel)
+
+- Specify request-scoped RESPA coverage and separate origination duties, source and simulated-delivery boundaries; reserve AR-20, DL-35–40, N-14–19 and AT-47–53. (c01-respa-evidence-and-scope)
+
+- Specify bounded guarantee attribution, origination office and originator evidence, local activity classification, HVCRE reclassification and separate rating dimensions. Add EV-20 and AT-41 through AT-46. Keep existing deferrals until the later implementation steps have evidence. (b01-guarantee-attribution, b01-hvcre-other-risk-weights, b01-specialized-classification, c08-decision-risk-rating-scale, b01-lgd-calibration)
+
+- Correct YBS scope, define completion evidence and recurring duty identity, shared EIR allocation and locked-row lineage, and add the separate HMDA property-use fact. (a02-spec-followups)
+
+- Apply owner decisions D-1 to D-8: tax ID deferral, independent HPML results, joint intent, HMDA lock, FCA evaluation, stale analysis, seven duty transitions and policy-specific flood escrow. Source qualifications and remaining questions are in `plans/archive/demo-correctness/records/a01-source-audit.md`. (a01-spec-decisions)
+
+- Correct AR-08, AR-16 to AR-18, DL-14, DL-30, DL-32, borrower-rights coverage and notice recipients. The source review and case inputs are in `plans/archive/demo-correctness/records/s01-source-audit.md`. (s01-spec-corrections)
+- Requirement 077 has a bounded tolerance implementation from `t04-tolerance`; unresolved cases remain in review. Requirement 177 is not built; `a01-spec-decisions` records its deferral. **[P: owner decision 2026-12-09; counsel to confirm]**
+
 ## Revision 3 (2026-12-08)
 
 No ID was added, removed or renumbered. No duty was removed.

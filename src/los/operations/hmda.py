@@ -11,7 +11,7 @@ from typing import Any
 
 from los import monitoring
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
-from los.reports import hmda
+from los.reports import hmda, hmda_completion
 from los.workflow.gates.g08 import lock_quarter, register_lock_gate
 
 
@@ -45,12 +45,17 @@ def hmda_quarters(call: Call) -> dict:
     roles=("compliance", "examiner"),
 )
 def hmda_lar_file(call: Call) -> dict:
-    """Result: `{"year", "draft": bool, "file_name", "content", "line_count", "gaps": [{"record", "field_number",
-    "name", "requirement", "deferred": bool, "reason"}]}`. `content` is a text with the separator `|`. Its first
-    line is the transmittal sheet. A file with gaps cannot be filed. 409 `workflow` when a quarter of the year is not
-    locked, unless the query has `draft=true`; the name of a draft file has the word DRAFT. 422 `invalid_fact` for a
-    text that is not a year. A user without the role compliance gets no monitoring value, and cannot make a draft of
-    an open quarter that has rows (403, on the access log)."""
+    """Result: `{"year", "draft": bool, "locked": bool, "redacted": bool, "guide", "filing_review",
+    "file_name", "content", "line_count", "gaps": [{"record", "field_number", "name", "requirement", "deferred": bool,
+    "reason"}], "validation": {"ran": [edit name], "findings": [{"edit", "line", "fields", "reason"}],
+    "not_run": [{"edit", "reason"}]}}`. A finding gives one-based line and field numbers; line 0 refers to the whole
+    file. `content` is pipe-delimited with the transmittal first. An open quarter requires `draft=true` (409 otherwise).
+    An open snapshot, withheld values, gaps, failed checks or unrun published syntactical or validity edits keep the
+    output draft. `locked` and `redacted` are separate from review. `filing_review` is `unsupported_year`,
+    `edits_pending`, `checks_failed`, or `checked` for the named local checks only. An unsupported year returns empty
+    content and zero lines. This is not platform validation or a submission. 422 `invalid_fact` for a text that is not
+    a year. A user without the role compliance gets no monitoring value, and cannot make a draft of an open quarter
+    with rows (403, on the access log)."""
     return hmda.lar_file(
         call.rt,
         call.path["year"],
@@ -58,6 +63,21 @@ def hmda_lar_file(call: Call) -> dict:
         user_roles=call.user["roles"],
         draft=call.query.get("draft") == "true",
     )
+
+
+@operation(
+    "hmda.exclusions",
+    "GET",
+    "/reports/hmda-exclusions",
+    summary="List documented HMDA exclusions",
+    roles=("compliance", "examiner"),
+)
+def exclusions(call: Call) -> dict:
+    """Return all documented exclusions. The records do not store a quarter or a lock snapshot."""
+    rows = call.rt.conn.execute(
+        "SELECT credit_request_id, reason, documented_by FROM hmda_exclusion ORDER BY credit_request_id"
+    ).fetchall()
+    return {"items": [dict(row) for row in rows]}
 
 
 @operation(
@@ -142,8 +162,14 @@ def document_exclusion(call: Call) -> dict:
     body={},
 )
 def hmda_lock(call: Call) -> dict:
-    """Result: `{"ok": true, "quarter", "locked": true}`. 409 `gate_blocked` with the `blockers` of G-08 (a final
-    action with no valid row or exclusion, a quarter that is locked already, a text that is not a quarter)."""
+    """Result: `{"ok": true, "quarter", "locked": true}`. 409 `gate_blocked` gives the reasons G-08 refuses a lock.
+
+    `G08_ACTION_STATE_CONFLICT` names an application whose recorded final action disagrees with its workflow status.
+    `G08_ACTION_UNVERIFIED` names unresolved final action evidence. `AR-08_MISSING` names the application and credit
+    request and directs the caller to run determinations. A consistent reportable action still needs a valid current
+    register row or a documented exclusion. `G08_LINEAGE_MISSING` directs the caller to rebuild an open register row
+    without captured evidence. An invalid quarter or a quarter that is locked already is refused.
+    """
     quarter = call.path["quarter"]
     if not quarter:
         raise BadRequest("send a quarter")
@@ -152,3 +178,53 @@ def hmda_lock(call: Call) -> dict:
         raise GateBlocked(result)
     lock_quarter(call.rt, quarter, by=call.user["user_id"])
     return {"ok": True, "quarter": quarter, "locked": True}
+
+
+@operation(
+    "hmda.record_row_evidence",
+    "POST",
+    "/reports/hmda/{quarter}/recorded-rows",
+    summary="Record evidence of a stored register row",
+    roles=("compliance",),
+    body={"credit_request_id": "Id"},
+)
+def record_row_evidence(call: Call) -> dict:
+    """Retain the stored row and its lineage as evidence for the exact final action occurrence."""
+    return hmda_completion.record_row(
+        call.rt, call.path["quarter"], call.body["credit_request_id"], by=call.user["user_id"]
+    )
+
+
+@operation(
+    "hmda.record_external_submission",
+    "POST",
+    "/reports/hmda/{year}/external-submission",
+    summary="Record an externally submitted annual register",
+    roles=("compliance",),
+    body={
+        "submitted_at": "Text",
+        "issuing_agency": "Text",
+        "acknowledgment": "Text",
+        "certifier": "Text",
+        "supporting_document": "Text",
+    },
+)
+def record_external_submission(call: Call) -> dict:
+    """Record evidence of an existing external submission; this operation sends no filing."""
+    return hmda_completion.record_submission(call.rt, call.path["year"], call.body, by=call.user["user_id"])
+
+
+@operation(
+    "hmda.external_submission",
+    "GET",
+    "/reports/hmda/{year}/external-submission",
+    summary="Read recorded evidence of an external annual submission",
+    roles=("compliance", "examiner"),
+)
+def external_submission(call: Call) -> dict:
+    """Return existing institution-year evidence; no register monitoring information is exposed."""
+    year = call.path["year"]
+    if len(year) != 4 or not year.isdigit():
+        raise BadRequest("Send a four-digit reporting year.")
+    row = call.rt.conn.execute("SELECT * FROM hmda_external_submission WHERE reporting_year=?", (int(year),)).fetchone()
+    return {"year": int(year), "submission": dict(row) if row else None}

@@ -4,11 +4,18 @@ Requirement: "Every attribute on a regulatory report traces to fact versions thr
 Test: "Pick any register or YBS value: lineage resolves to source documents."
 """
 
+from decimal import Decimal
+
 import pytest
 
+from los import monitoring
+from los.errors import RestrictedError
+from los.reports import hmda
 from los.reports.lineage import lineage_of_report_value
+from los.rules import determinations
 from los.rules.engine import run_rules
 from los.workflow.closing import book
+from los.workflow.gates.g08 import lock_quarter
 from tests.controls.conftest import (
     CLASSIFICATION,
     EQUIPMENT_APP,
@@ -62,6 +69,63 @@ def test_a_register_fact_resolves_to_its_source_document(crt):
     assert found.value == "19153001200"
     assert (found.fact.source, found.fact.collected_by) == ("document", "u-officer")
     assert found.fact.supporting_document_id == DOCUMENT
+
+
+def test_hmda_locked_lineage_keeps_fact_parameter_determination_and_monitoring_versions(crt):
+    run_rules(crt, HMDA_APP, by="u-uw1")
+    roles = ("compliance",)
+    user, party, quarter = "u-comp", "s09-party-1", "2027Q1"
+    monitoring.record(crt, HMDA_APP, party, {"sex": "female"}, by=user, user_roles=roles)
+    hmda.build_quarter(crt, quarter, by=user, user_roles=roles)
+    lock_quarter(crt, quarter, by=user)
+    stored_rows = hmda._stored_rows(crt, quarter)  # noqa: SLF001
+    assert any(row["credit_request_id"] == HMDA_REQUEST for row in stored_rows)
+
+    def read(field, user_roles=roles):
+        return lineage_of_report_value(
+            crt, "hmda", HMDA_REQUEST, field, quarter=quarter, by=user, user_roles=user_roles
+        )
+
+    before = {field: read(field) for field in ("census_tract", "uli", "loan_purpose", f"monitoring:{party}:sex")}
+    old_lei_version = crt.params.get("hmda_lei", "2027-12-31")[1]
+    assert before["uli"].parameters[0].version == str(old_lei_version)
+    old_ar08 = before["loan_purpose"].lineage.determination.determination_id
+    old_tract_fact = next(source for source in before["census_tract"].facts if source.key.endswith(":census_tract"))
+    assert before["census_tract"].value == "19069950100"
+    assert before[f"monitoring:{party}:sex"].value == "female"
+
+    crt.store.set(
+        "collateral",
+        "s09-col-1",
+        "census_tract",
+        "19153001200",
+        source="staff_observed",
+        collected_by=user,
+        change_reason="Correct the current tract.",
+    )
+    crt.store.set(
+        "credit_request",
+        HMDA_REQUEST,
+        "requested_amount",
+        Decimal("180000.01"),
+        source="staff_observed",
+        collected_by=user,
+        change_reason="Correct the current requested amount.",
+    )
+    proposed = crt.params.propose_change(
+        "hmda_lei", "TESTONLYLEIVERSION02", "2027-03-01", "u-admin", source="Simulated institution change"
+    )
+    assert crt.params.approve_change(proposed, "u-comp") != old_lei_version
+    run_rules(crt, HMDA_APP, by="u-uw1")
+    assert determinations.current(crt.conn, "AR-08", HMDA_REQUEST).determination_id != old_ar08
+    assert crt.store.get("collateral", "s09-col-1", "census_tract").fact_id != old_tract_fact.fact_id
+    monitoring.record(crt, HMDA_APP, party, {"sex": "male"}, by=user, user_roles=roles)
+
+    assert {field: read(field) for field in before} == before
+    assert hmda._stored_rows(crt, quarter) == stored_rows  # noqa: SLF001
+    with pytest.raises(RestrictedError):
+        read(f"monitoring:{party}:sex", ("examiner",))
+    assert monitoring.access_log_of(crt, HMDA_APP)[-1].allowed is False
 
 
 def test_a_ybs_flag_resolves_to_fact_versions(crt):

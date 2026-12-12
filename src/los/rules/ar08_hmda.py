@@ -8,6 +8,7 @@ The rule tests these conditions in this order:
 | No linked collateral is a dwelling under Regulation C        | excluded: not_dwelling_secured              |
 | The loan is temporary financing                              | excluded: temporary_financing               |
 | The loan amount is under the HMDA minimum amount             | excluded: under_minimum_amount              |
+| A securing dwelling is on primarily agricultural property    | excluded: agricultural_property             |
 | AR-01 is `agricultural`                                      | excluded: agricultural_purpose              |
 | AR-01 is `business_commercial` and the HMDA purpose is not   | excluded: business_purpose_not_home_related |
 |   home purchase, home improvement or refinancing             |                                             |
@@ -20,7 +21,7 @@ Subject: a credit request. Reads: `credit_form` of the credit request; the param
 `hmda_reporter_closed_end` or `hmda_reporter_open_end`; the AR-02 result (`dwelling_reg_c`) of each linked
 collateral; `temporary_financing`; the loan amount (`note_amount`, `commitment_amount`, `approved_amount`,
 `requested_amount`); the parameter `hmda_minimum_amount`; the AR-01 outcome; `use_of_proceeds` and `amount` of
-each `purpose_allocation` row; `fiduciary_capacity`.
+each `purpose_allocation` row; `fiduciary_capacity`; the recorded HMDA primary agricultural use of each property.
 """
 
 from decimal import Decimal
@@ -39,6 +40,7 @@ NOT_DWELLING_SECURED = "not_dwelling_secured"
 TEMPORARY_FINANCING = "temporary_financing"
 UNDER_MINIMUM_AMOUNT = "under_minimum_amount"
 AGRICULTURAL_PURPOSE = "agricultural_purpose"
+AGRICULTURAL_PROPERTY = "agricultural_property"
 BUSINESS_PURPOSE_NOT_HOME_RELATED = "business_purpose_not_home_related"
 FIDUCIARY_CAPACITY = "fiduciary_capacity"
 
@@ -70,7 +72,7 @@ CITES = (
 )
 
 
-@rule("AR-08", subject="credit_request", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
+@rule("AR-08", subject="credit_request", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES, version="2")
 @implements("AR-08")
 def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
     # The institution test of 12 CFR 1003.2(g), with the volume thresholds of 1003.3(c)(11) and (12), is an
@@ -104,7 +106,7 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
     undecided: list[str] = []
 
     # A lien on unimproved land is not a lien on a dwelling, so this test also carries 1003.3(c)(2).
-    secured, unknown_collateral = _secured_by_dwelling(ctx, credit_request_id)
+    secured, unknown_collateral, agricultural, unknown_use = _secured_by_dwelling(ctx, credit_request_id)
     if not secured and not unknown_collateral:
         return _excluded(
             NOT_DWELLING_SECURED,
@@ -112,13 +114,22 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
             business,
         )
     undecided.extend(unknown_collateral)
+    undecided.extend(unknown_use)
+    if agricultural:
+        return _excluded(
+            AGRICULTURAL_PROPERTY, "A securing dwelling is on property used primarily for agriculture.", business
+        )
 
     if ctx.fact("credit_request", credit_request_id, "temporary_financing", default=False):
         return _excluded(TEMPORARY_FINANCING, "The loan is temporary financing, which Regulation C excludes.", business)
 
-    amount = _loan_amount(ctx, credit_request_id)
+    try:
+        amount = _loan_amount(ctx, credit_request_id)
+    except MissingFact as exc:
+        amount = None
+        undecided.append(exc.reference)
     minimum = ctx.param("hmda_minimum_amount")
-    if amount < minimum:
+    if amount is not None and amount < minimum:
         return _excluded(
             UNDER_MINIMUM_AMOUNT,
             f"The loan amount {amount} is under the HMDA minimum amount of {minimum}, so Regulation C excludes it.",
@@ -131,8 +142,11 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
         )
     purpose = ""
     if business:
-        purpose = _hmda_purpose(ctx, credit_request_id)
-        if purpose not in HOME_RELATED:
+        try:
+            purpose = _hmda_purpose(ctx, credit_request_id)
+        except MissingFact as exc:
+            undecided.append(exc.reference)
+        if purpose and purpose not in HOME_RELATED:
             return _excluded(
                 BUSINESS_PURPOSE_NOT_HOME_RELATED,
                 "The primary purpose is business or commercial, and the loan is not for home purchase, "
@@ -159,7 +173,8 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
         return Result(
             INDETERMINATE,
             details=_details(business=business, purpose=purpose),
-            rationale="No exclusion applies so far, but the dwelling flags or the primary purpose are not decided.",
+            rationale="No exclusion applies so far, but a dwelling flag, property use, loan amount "
+            "or primary purpose is not decided.",
             cites=CITES,
             missing_facts=tuple(undecided),
         )
@@ -174,19 +189,32 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
     )
 
 
-def _secured_by_dwelling(ctx: RuleContext, credit_request_id: str) -> tuple[bool, list[str]]:
-    """Return (a linked collateral is a Regulation C dwelling, references of collaterals not yet decided)."""
-    undecided: list[str] = []
+def _secured_by_dwelling(ctx: RuleContext, credit_request_id: str) -> tuple[bool, list[str], bool, list[str]]:
+    """Return known dwelling and agricultural status, and the decisive unresolved fact references."""
+    uncertain_dwellings: list[tuple[str, str | None]] = []
+    unknown_use: list[str] = []
+    secured = False
+    agricultural = False
     for link_id in ctx.children("credit_request", credit_request_id, "collateral_link"):
         collateral_id = ctx.parent("collateral_link", link_id, "collateral")
         flags = ctx.outcome("AR-02", collateral_id)
         value = None if flags.outcome == INDETERMINATE else flags.details.get("dwelling_reg_c")
         if value is True:
-            return True, []
-        # A flag that is absent or not a Bool is not a decision. Do not read it as "no dwelling".
-        if value is not False:
-            undecided.append(f"determination:AR-02:{collateral_id}")
-    return False, undecided
+            secured = True
+            use = ctx.fact("collateral", collateral_id, "hmda_primary_agricultural_use", default=None)
+            if use == "Y":
+                agricultural = True
+            elif use != "N":
+                unknown_use.append(f"collateral:{collateral_id}:hmda_primary_agricultural_use")
+        elif value is not False:
+            use = ctx.fact("collateral", collateral_id, "hmda_primary_agricultural_use", default=None)
+            uncertain_dwellings.append((collateral_id, use))
+    undecided = [
+        f"determination:AR-02:{collateral_id}"
+        for collateral_id, use in uncertain_dwellings
+        if not secured or use != "N"
+    ]
+    return secured, undecided, agricultural, unknown_use
 
 
 def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:

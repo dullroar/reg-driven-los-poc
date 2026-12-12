@@ -5,7 +5,7 @@ When: Schedules are computed.
 Then: Meeting notice due by 2027-05-17; decision due by 2027-07-01.
 
 The scenario `s07-denied-review` holds a denied application. The test records the receipt of the notice of
-action (EV-11) on 2027-04-05 and a timely request for review on 2027-05-05. Then the committee meeting is set
+action on 2027-04-05 and a timely request for review on 2027-05-05. Then the committee meeting is set
 for 2027-06-01. The deadline rows DL-20 (meeting notice) and DL-21 (committee decision) give the schedules.
 """
 
@@ -18,7 +18,7 @@ from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import Deadline, deadlines_of
 from los.runtime import Runtime
 from los.services.review import request_review, schedule_committee
-from los.workflow.events import record_event
+from tests.review_evidence import notice_received
 
 pytestmark = pytest.mark.spec("AT-17")
 
@@ -40,14 +40,7 @@ def _schedule_meeting(rt: Runtime) -> None:
     # The applicant receives the notice of action. EV-11 with `received_at` starts the review window (DL-19).
     rt.clock.set(_morning(NOTICE_RECEIVED_ON))
     received = datetime.combine(NOTICE_RECEIVED_ON, time(12, 0), tzinfo=ZONE)
-    record_event(
-        rt,
-        APPLICATION,
-        "EV-11",
-        by=OFFICER,
-        occurred_at=received,
-        payload={"received_at": received.isoformat(), "receipt_basis": "actual"},
-    )
+    notice_received(rt, APPLICATION, "s07-p-farmer", received, by=OFFICER)
     # The written request for review arrives inside the window. The application goes to `under_review`.
     rt.clock.set(_morning(REVIEW_REQUESTED_ON))
     request = request_review(rt, APPLICATION, REVIEW_REQUESTED_ON, by=OFFICER)

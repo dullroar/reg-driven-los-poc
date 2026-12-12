@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flows import (
+    assign_originating_office,
     build_business,
     build_consumer_home,
     child,
@@ -16,7 +19,12 @@ from flows import (
     determinations,
     fund_and_book,
     outcomes,
+    purchase_disclosure_persona,
     record,
+    record_atr_review,
+    record_purchase_disclosure_evidence,
+    record_respa_counseling_provision,
+    record_respa_home_evidence,
     set_clock,
 )
 from harness import (
@@ -50,12 +58,98 @@ def case(case_id: str, title: str):
     return register
 
 
+def record_ybs_scope(c: Case, request: str, authority: str, loan_type: str, treatment: str, document: str):
+    basis = {
+        "filing_year": 2027,
+        "lending_title": "title_i",
+        "loan_type": loan_type,
+        "record_type": "loan",
+        "filing_treatment": treatment,
+        "supporting_document": document,
+    }
+    record(
+        c,
+        "credit_request",
+        request,
+        {"fca_lending_authority": authority, "ybs_reporting_basis": json.dumps(basis)},
+        source="document",
+    )
+
+
+def record_activity_for_offer(c: Case, request: str, source: str):
+    """Record the dated fictional farm activity evidence for this offer."""
+    return c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/classifications",
+            {
+                "classifications": {
+                    "business_activity_class": {
+                        "code": "farm_operation",
+                        "source": source,
+                        "effective_date": "2027-03-01",
+                    }
+                }
+            },
+            OFFICER,
+        ),
+        "record the supported farm activity",
+    )
+
+
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
-def hp01(c: Case):
-    p = d.LINDQVIST
+def hp01(c: Case, checkpoint=None):
+    p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
     set_clock(c, "2027-03-01")  # a Monday
-    ids = build_consumer_home(c, p)
+    ids = build_consumer_home(c, p, include_repayment_source=False)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
+    record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "HP-01 rural home record")
+    evaluation = determinations(c, app).get("AR-13", {})
+    c.expect(
+        evaluation.get("outcome") == "appraisal_licensed_or_certified",
+        "the 285,000 consumer loan has its evaluation type without a repayment source",
+        evaluation,
+    )
+    evaluation_detail = c.ok(
+        c.api.get(f"/determinations/{evaluation['determination_id']}", OFFICER), "read the evaluation details"
+    )
+    c.expect(
+        evaluation_detail["details"]["income_capacity_documentation_required"] is None,
+        "the separate property income documentation question remains undecided",
+        evaluation_detail["details"],
+    )
+    child(
+        c,
+        "credit_request",
+        request,
+        "repayment_source",
+        {
+            "rank": "1",
+            "description": "Wage income",
+            "depends_on_collateral_sale": "N",
+            "depends_on_real_estate_rental": "N",
+            "depends_on_future_income_of_property": "N",
+        },
+        user=OFFICER,
+    )
+    overview = c.ok(c.api.get(f"/applications/{app}", OFFICER), "read the application date")
+    application_day = datetime.fromisoformat(overview["received_at"]).astimezone(ZoneInfo("America/Chicago")).date()
+    record(
+        c,
+        "application",
+        app,
+        {
+            "joint_intent_evidence": json.dumps(
+                {
+                    "method": "signed_joint_application_form",
+                    "date": application_day.isoformat(),
+                    "applicant_party_ids": ids["parties"],
+                    "reference": "HP-01 signed joint application",
+                }
+            )
+        },
+        source="document",
+    )
     SHARED["hp01_request"] = request
     for party, values in zip(ids["parties"], p["monitoring"], strict=True):
         values = {k: (json.dumps(v) if isinstance(v, dict) else v) for k, v in values.items()}
@@ -86,6 +180,9 @@ def hp01(c: Case):
         c.api.post(f"/applications/{app}/notices/N-03/send", {**notice, "valuation_id": ids["valuation"]}, OFFICER),
         "send the appraisal copy N-03",
     )
+    if checkpoint:
+        checkpoint("before_estimate", c, ids, p)
+    record_purchase_disclosure_evidence(c, ids, p)
     le_sent = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the Loan Estimate")
     c.expect(len(le_sent["communication_ids"]) >= 1, "the Loan Estimate is stored as a communication", le_sent)
     c.ok(
@@ -99,7 +196,20 @@ def hp01(c: Case):
     c.ok(
         c.api.post(
             f"/applications/{app}/conditions",
-            {"condition": "settlement_provider_list_sent", "note": "Gave the list with the Loan Estimate."},
+            {
+                "condition": "settlement_provider_list_sent",
+                "provider_list": {
+                    "credit_request_id": ids["request"],
+                    "providers": [
+                        {"service": "Title search", "name": "Example Settlement Services", "contact": "555-0100"}
+                    ],
+                    "consumer_may_choose_other": True,
+                    "act": "delivered",
+                    "delivered_on": "2027-03-01",
+                    "received_on": "2027-03-01",
+                    "receipt_evidence": "Signed at delivery.",
+                },
+            },
             OFFICER,
         ),
         "give the written list of settlement service providers",
@@ -123,6 +233,7 @@ def hp01(c: Case):
         ),
         "record the lending limit check",
     )
+    record_atr_review(c, app, request, ids["parties"], p["terms"], p["request"]["term_months"])
     gate = c.ok(c.api.get(f"/applications/{app}/gates/G-03", OFFICER), "check gate G-03")
     c.need(gate["passed"], "gate G-03 (decision) passes", gate)
     c.ok(
@@ -155,6 +266,8 @@ def hp01(c: Case):
         c.api.post(f"/credit-requests/{request}/executed-terms", {"terms": p["terms"]}, CLOSER),
         "record the executed terms",
     )
+    if checkpoint:
+        checkpoint("before_cd", c, ids, p)
     cd = c.ok(c.api.post(f"/applications/{app}/notices/N-08-CD/send", notice, OFFICER), "send the Closing Disclosure")
     c.ok(
         c.api.post(
@@ -164,10 +277,17 @@ def hp01(c: Case):
         ),
         "record the receipt of the Closing Disclosure",
     )
-    ids["override"] = {"AR-14": "not_ybs"}
+    if checkpoint and checkpoint("after_cd", c, ids, p):
+        return
+    record_respa_home_evidence(c, ids)
+    record_respa_counseling_provision(c, ids)
     seen = clear_closing_gate(c, app, ids, notice)
     c.note(f"G-05 blockers cleared, in order: {seen}")
+    if checkpoint:
+        checkpoint("before_closing", c, ids, p)
     loan = fund_and_book(c, app, ids, p)
+    if checkpoint:
+        checkpoint("after_closing", c, ids, p)
     snap = c.ok(c.api.get(f"/loans/{loan}/snapshot", OFFICER), "read the origination snapshot")
     c.expect(
         snap["content"]["terms"][request]["booked"]["rate"] == "6.375",
@@ -188,6 +308,11 @@ def hp02(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, p)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
+    record_activity_for_offer(c, request, "HP02 fictional farm operating plan")
+    record_ybs_scope(c, request, "producer", "production_intermediate_term", "included", "HP-02 producer loan record")
+    for owner in ids["owners"]:
+        record(c, "party", owner, {"produces_agricultural_products": "Y"}, source="applicant_stated")
     found = outcomes(c, app)
     c.note(f"Determinations: {found}")
     c.expect(found.get("AR-01") == "agricultural", "AR-01 says agricultural purpose", found.get("AR-01"))
@@ -288,7 +413,7 @@ def to_underwriting(c: Case, app):
     )
 
 
-def deny(c: Case, app, reasons=("repayment_capacity", "collateral_value")):
+def deny(c: Case, app, reasons=("repayment_capacity", "collateral_value"), *, narrative=None):
     c.ok(
         c.api.post(
             f"/applications/{app}/underwriting/standards",
@@ -302,6 +427,8 @@ def deny(c: Case, app, reasons=("repayment_capacity", "collateral_value")):
         "record the standards (coverage not met)",
     )
     body = {"decision": "deny", "risk_rating": 5, "reasons": list(reasons)}
+    if narrative is not None:
+        body["credit_narrative"] = narrative
     first = c.api.post(f"/applications/{app}/decision", body, APPR1)
     c.need(
         first.status == 200,
@@ -411,9 +538,35 @@ def hp05(c: Case):
     lock = c.api.post("/reports/hmda/2027Q1/lock", {}, COMP)
     own = SHARED.get("hp01_request", "?")
     c.expect(own not in str(lock.body), "the HP-01 row is valid: no lock blocker names it", lock.body)
-    if lock.status != 200:
-        c.note(f"Lock refused: {lock.error.get('blockers')}")
-        return
+    seed = c.ok(c.api.get("/applications/s09-app-1", OFFICER), "read the seeded application")
+    seed_number = seed["application_number"] or "s09-app-1"
+    blockers = lock.error.get("blockers", [])
+    c.need(
+        lock.status == 409
+        and any(
+            item["code"] == "AR-08_MISSING"
+            and "s09-cr-1" in item["text"]
+            and seed_number in item["text"]
+            and "Run determinations for this application." in item["text"]
+            for item in blockers
+        ),
+        "the seeded final action waits for its missing AR-08 determination",
+        lock.body,
+    )
+    c.expect(outcomes(c, "s09-app-1").get("AR-08") == "reportable", "AR-08 finds the seeded loan reportable")
+    c.note("The seed's applicant monitoring response below is simulated for this system test.")
+    c.ok(
+        c.api.post(
+            "/applications/s09-app-1/monitoring", {"party_id": "s09-party-1", "values": {"sex": "female"}}, OFFICER
+        ),
+        "record the simulated monitoring response",
+    )
+    c.ok(c.api.post("/reports/hmda/2027Q1/build", {}, COMP), "rebuild with the seeded final action")
+    rebuilt = c.ok(c.api.get("/reports/hmda/2027Q1", COMP), "read the rebuilt quarter")
+    request_ids = {row["credit_request_id"] for row in rebuilt["rows"]}
+    c.expect({own, "s09-cr-1"} <= request_ids, "the booked loan and seeded denial are on the register", request_ids)
+    c.expect(not rebuilt["problems"], "the rebuilt rows have no register problems", rebuilt["problems"])
+    c.ok(c.api.post("/reports/hmda/2027Q1/lock", {}, COMP), "lock the completed quarter")
     again = c.api.post("/reports/hmda/2027Q1/build", {}, COMP)
     c.expect(again.status != 200, "a locked quarter can not be built again", again.body)
 
@@ -444,6 +597,26 @@ def ec02(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_consumer_home(c, d.CASTANEDA)
     app, request = ids["app"], ids["request"]
+    c.expect(ids["pricing"].get("apor") == "6.550", "the APOR for 2027-03-01, 30-year fixed, is 6.550", ids["pricing"])
+    pending = determinations(c, app).get("AR-05", {})
+    detail = c.ok(c.api.get(f"/determinations/{pending['determination_id']}", OFFICER), "read HPML details")
+    c.expect(pending.get("outcome") == "hpml", "APR 8.050 gives HPML before seller facts", pending)
+    c.expect(
+        detail["details"].get("second_appraisal_status") == "pending"
+        and detail["details"].get("second_appraisal_required") is None,
+        "the second appraisal is pending",
+        detail["details"],
+    )
+    marks = c.ok(c.api.get(f"/applications/{app}/regimes", COMP), "read HPML compliance")
+    hpml = next(item for item in marks["regimes"] if item["regime_id"] == "hpml")
+    c.expect(
+        hpml["mark"] == "attention"
+        and any(
+            reason["rule"] == "AR-05" and "second appraisal" in reason["text"].lower() for reason in hpml["reasons"]
+        ),
+        "HPML attention names the pending second appraisal",
+        hpml,
+    )
     record(
         c,
         "collateral",
@@ -456,9 +629,14 @@ def ec02(c: Case):
         },
         source="document",
     )
-    c.expect(ids["pricing"].get("apor") == "6.550", "the APOR for 2027-03-01, 30-year fixed, is 6.550", ids["pricing"])
-    got = outcomes(c, app).get("AR-05")
-    c.expect(got == "hpml", "APR 8.050 gives HPML", got)
+    resolved = determinations(c, app).get("AR-05", {})
+    detail = c.ok(c.api.get(f"/determinations/{resolved['determination_id']}", OFFICER), "read resolved HPML details")
+    c.expect(resolved.get("outcome") == "hpml", "APR 8.050 gives HPML", resolved)
+    c.expect(
+        detail["details"].get("second_appraisal_status") == "not_required",
+        "seller facts resolve the second appraisal",
+        detail["details"],
+    )
     priced = c.ok(
         c.api.post(
             f"/credit-requests/{request}/pricing",
@@ -498,6 +676,7 @@ def ec03(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, {**d.BRANDT, "expected_closing_date": "2027-06-14"})
     app = ids["app"]
+    record_ybs_scope(c, ids["request"], "producer", "production_intermediate_term", "included", "EC-03 producer loan")
     first = determinations(c, app).get("AR-14", {})
     c.expect(first.get("outcome") == "ybs", "closing 2027-06-14 (age 35): YBS", first.get("outcome"))
     record(c, "credit_request", ids["request"], {"expected_closing_date": "2027-06-15"}, reason="Closing moved one day")
@@ -511,6 +690,8 @@ def ec04(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, d.TWIN_RIVERS)
     app = ids["app"]
+    assign_originating_office(c, app)
+    record_activity_for_offer(c, ids["request"], "EC04 fictional farm operating plan")
     c.expect(
         outcomes(c, app).get("AR-15") == "over_limit",
         "3,000,000 more gives 30,500,000: over the 30,000,000 limit",
@@ -555,6 +736,31 @@ def ec05(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, d.ECKHOFF)
     app, request = ids["app"], ids["request"]
+    record(
+        c,
+        "credit_request",
+        request,
+        {
+            "fca_business_loan_evidence": json.dumps(
+                {"category": "farming_individual", "reference": "EC-05 farming loan record"}
+            )
+        },
+        source="document",
+    )
+    record(
+        c,
+        "collateral_link",
+        ids["link"],
+        {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"},
+        source="document",
+    )
+    record(
+        c,
+        "repayment_source",
+        ids["repayment_source"],
+        {"depends_on_real_estate_sale": "N", "depends_on_cash_rental_of_real_estate": "Y"},
+        source="document",
+    )
     for value, wanted in (
         ("250000.00", "valuation"),
         ("250000.01", "appraisal_licensed_or_certified"),
@@ -565,6 +771,31 @@ def ec05(c: Case):
         got = outcomes(c, app).get("AR-13")
         c.expect(got == wanted, f"transaction value {value} gives {wanted}", got)
     other = build_business(c, {**d.VANDER_PLOEG, "transaction_value": "600000.00"})
+    record(
+        c,
+        "credit_request",
+        other["request"],
+        {
+            "fca_business_loan_evidence": json.dumps(
+                {"category": "farming_individual", "reference": "EC-05 farm operation record"}
+            )
+        },
+        source="document",
+    )
+    record(
+        c,
+        "collateral_link",
+        other["link"],
+        {"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"},
+        source="document",
+    )
+    record(
+        c,
+        "repayment_source",
+        other["repayment_source"],
+        {"depends_on_real_estate_sale": "N", "depends_on_cash_rental_of_real_estate": "N"},
+        source="document",
+    )
     got = determinations(c, other["app"]).get("AR-13", {})
     c.expect(
         got.get("outcome") == "valuation",
@@ -607,7 +838,8 @@ def ec06(c: Case):
 @case("EC-14", "Deadlines around Independence Day 2027 (Sun 07-04, observed Mon 07-05) on both calendars")
 def ec14(c: Case):
     set_clock(c, "2027-07-01")  # a Thursday
-    ids = build_consumer_home(c, d.KIM_DELGADO)
+    p = purchase_disclosure_persona(d.KIM_DELGADO, sale_price="244000.00", first_payment="2027-09-01")
+    ids = build_consumer_home(c, p)
     app = ids["app"]
     le = deadline(c, app, "DL-01")
     c.expect(
@@ -616,6 +848,7 @@ def ec14(c: Case):
         le,
     )
     notice = {"recipient_party_id": ids["primary"], "method": "us_mail"}
+    record_purchase_disclosure_evidence(c, ids, p)
     c.ok(
         c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "mail the Loan Estimate on 2027-07-01"
     )
@@ -889,10 +1122,11 @@ def ec12(c: Case):
 
 @case("EC-13", "Flood: home in zone AE, 400,000 loan, designated; G-05 blocked until the policy and N-06 (AT-15)")
 def ec13(c: Case):
-    p = d.OYEN
+    p = purchase_disclosure_persona(d.OYEN, sale_price="460000.00")
     set_clock(c, "2027-03-01")
     ids = build_consumer_home(c, p)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
     found = determinations(c, app)
     c.expect(
         found.get("AR-16", {}).get("outcome") == "designated_loan",
@@ -902,6 +1136,7 @@ def ec13(c: Case):
     c.note(f"AR-16 rationale: {found.get('AR-16', {}).get('rationale')}")
     notice = {"recipient_party_id": ids["primary"], "method": "in_person"}
     c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, UW1), "rely on the appraisal")
+    record_purchase_disclosure_evidence(c, ids, p, flood_escrow=True)
     le = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the LE")
     c.ok(
         c.api.post(
@@ -916,6 +1151,7 @@ def ec13(c: Case):
         "intent to proceed",
     )
     to_underwriting(c, app)
+    record_atr_review(c, app, request, ids["parties"], p["terms"], p["request"]["term_months"])
     gate = c.ok(c.api.get(f"/applications/{app}/gates/G-03", OFFICER), "check gate G-03")
     if not gate["passed"]:
         c.note(f"G-03 blockers: {[b['code'] for b in gate['blockers']]}")
@@ -968,7 +1204,7 @@ def ec13(c: Case):
         "expiry_date": "2028-03-01",
         "mortgagee_clause": "Demonstration Farm Credit, ACA, its successors and assigns",
     }
-    child(
+    policy_id = child(
         c,
         "collateral",
         ids["collateral"],
@@ -976,9 +1212,19 @@ def ec13(c: Case):
         {**policy, "building_coverage": "150000.00"},
         source="document",
     )
+    deadlines = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read the flood insurance duty")
+    (insurance_duty,) = [
+        row
+        for row in deadlines["legal"]
+        if row["deadline_rule_id"] == "DL-28" and row.get("flood_scope") and row["status"] == "open"
+    ]
     under = c.api.post(
         f"/applications/{app}/conditions",
-        {"condition": "flood_insurance_in_force", "note": "Policy FLD-4471902-27 bound."},
+        {
+            "condition": "flood_insurance_in_force",
+            "deadline_id": insurance_duty["deadline_id"],
+            "note": "Policy FLD-4471902-27 bound.",
+        },
         OFFICER,
     )
     codes = [b["code"] for b in c.ok(c.api.get(f"/applications/{app}/closing", OFFICER), "closing gate")["blockers"]]
@@ -988,18 +1234,24 @@ def ec13(c: Case):
         "a 150,000 policy does not meet the 250,000 required coverage (AT-15)",
         codes,
     )
-    child(
+    record(
         c,
-        "collateral",
-        ids["collateral"],
         "insurance_policy",
-        {**policy, "policy_number": "FLD-4471902-27A", "building_coverage": "250000.00"},
+        policy_id,
+        {"building_coverage": "250000.00"},
         source="document",
+        reason="Policy endorsed to the required coverage.",
     )
+    deadlines = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read the current insurance duty")
+    (adequate,) = [row for row in deadlines["insurance_options"] if row["credit_request_id"] == request]
     c.ok(
         c.api.post(
             f"/applications/{app}/conditions",
-            {"condition": "flood_insurance_in_force", "note": "Endorsed to 250,000."},
+            {
+                "condition": "flood_insurance_in_force",
+                "deadline_id": adequate["deadline_id"],
+                "note": "Endorsed to 250,000.",
+            },
             OFFICER,
         ),
         "record that the 250,000 policy is in force",
@@ -1025,12 +1277,17 @@ def ec15(c: Case):
         "mixed purposes with no analysis: AR-01 asks for the analysis (OI-07)",
         first.get("AR-01"),
     )
-    analysis = {
-        "conclusion": "agricultural",
-        "reasons": "58 percent machinery for the farm; family living is secondary.",
-        "analyst_user_id": OFFICER,
-    }
-    record(c, "credit_request", request, {"primary_purpose_analysis": json.dumps(analysis)})
+    c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/purpose-analysis",
+            {
+                "conclusion": "agricultural",
+                "reasons": "Machinery supports the applicant's farm work; family living is secondary.",
+            },
+            OFFICER,
+        ),
+        "record the named purpose analysis",
+    )
     second = outcomes(c, app)
     c.expect(
         second.get("AR-03") == "exempt_business_or_agricultural_purpose",
@@ -1040,26 +1297,61 @@ def ec15(c: Case):
     purposes = ids["overview"]["credit_requests"][0]["purposes"]
     machine = [x for x in purposes if x["use_of_proceeds"] == "machinery_equipment"][0]["purpose_allocation_id"]
     family = [x for x in purposes if x["use_of_proceeds"] == "family_living"][0]["purpose_allocation_id"]
+    history_url = f"/entities/purpose_allocation/{machine}/facts/amount/history"
+    before = c.ok(c.api.get(history_url, OFFICER), "read the allocation history")["items"]
+    record(c, "purpose_allocation", machine, {"amount": "70000.00"})
+    after = c.ok(c.api.get(history_url, OFFICER), "read unchanged allocation history")["items"]
+    c.expect(
+        [x["fact_id"] for x in before] == [x["fact_id"] for x in after],
+        "recording the same allocation creates no new fact version",
+        after,
+    )
+    open_tasks = c.ok(c.api.get(f"/applications/{app}/tasks", OFFICER), "read current tasks")["items"]
+    c.expect(
+        not any(t["kind"] == "review_purpose_analysis" for t in open_tasks),
+        "the same allocation creates no purpose review task",
+        open_tasks,
+    )
     record(c, "purpose_allocation", machine, {"amount": "30000.00"}, reason="Applicant changed the use of funds")
     record(c, "purpose_allocation", family, {"amount": "90000.00"}, reason="Applicant changed the use of funds")
     third = outcomes(c, app)
     c.note(f"After the edit to 25 percent farm: AR-01 {third.get('AR-01')}, AR-03 {third.get('AR-03')}")
     c.expect(
-        third.get("AR-01") != "agricultural",
-        "the old analysis (made at 58 percent farm use) does not still decide after the edit",
-        third.get("AR-01"),
+        third.get("AR-01") == "indeterminate" and third.get("AR-03") == "indeterminate",
+        "both purpose and Regulation Z wait for a new analysis",
+        third,
     )
-    new = {
-        "conclusion": "personal_family_household",
-        "reasons": "75 percent of the proceeds now pay family living costs.",
-        "analyst_user_id": OFFICER,
-    }
-    record(c, "credit_request", request, {"primary_purpose_analysis": json.dumps(new)}, reason="Purposes changed")
+    tasks = c.ok(c.api.get(f"/applications/{app}/tasks", OFFICER), "read the purpose review task")["items"]
+    c.expect(
+        any(t["kind"] == "review_purpose_analysis" and t["ref"] == f"AR-01:{request}" for t in tasks),
+        "a named purpose review task is open",
+        tasks,
+    )
+    c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/purpose-analysis",
+            {
+                "conclusion": "consumer",
+                "reasons": "The applicant says the larger request is for family living; machinery is secondary.",
+            },
+            OFFICER,
+        ),
+        "record a new named purpose analysis",
+    )
     fourth = outcomes(c, app)
     c.expect(fourth.get("AR-01") == "consumer", "with a new analysis AR-01 is consumer", fourth.get("AR-01"))
     c.expect(fourth.get("AR-03") == "covered", "AR-03 re-evaluates to covered", fourth.get("AR-03"))
     tasks = c.ok(c.api.get(f"/applications/{app}/tasks", OFFICER), "tasks").get("items", [])
     c.note(f"Tasks after the change: {[t.get('title') for t in tasks]}")
+    history = c.ok(
+        c.api.get(f"/entities/credit_request/{request}/facts/primary_purpose_analysis/history", OFFICER),
+        "read the analysis history",
+    )["items"]
+    c.expect(
+        len(history) == 2 and all(item["value"]["analyst_user_id"] == OFFICER for item in history),
+        "both named analyses remain in history",
+        history,
+    )
 
 
 @case("EC-16", "Incomplete application: notice of incompleteness and the daily job")
@@ -1102,6 +1394,8 @@ def ec17(c: Case):
     set_clock(c, "2027-03-01")
     ids = build_business(c, d.JEPSEN)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
+    record_activity_for_offer(c, request, "EC17 fictional farm operating plan")
     outcomes(c, app)
     to_underwriting(c, app)
     c.ok(
@@ -1417,9 +1711,11 @@ def rc03(c: Case):
 @case("RC-04", "Scored approval: bureau report, recommendation, decision, score disclosure and DL-30 at closing")
 def rc04(c: Case):
     set_clock(c, "2027-03-01")
-    p = d.SORENSEN
+    p = purchase_disclosure_persona(d.SORENSEN, sale_price="230000.00")
     ids = build_consumer_home(c, p, before_pricing=pricing_with_report)
     app, request = ids["app"], ids["request"]
+    assign_originating_office(c, app)
+    record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "RC-04 rural home record")
     c.expect(ids["score"] == "765", "the tax ID gives the score 765 (P-14)", ids["score"])
     report = last_report(c, ids["primary"])
     c.expect(report["cra_name"].startswith("Dewey, Scorem & Howe"), "the report is of the fictional bureau", report)
@@ -1437,11 +1733,25 @@ def rc04(c: Case):
         c.api.post(f"/applications/{app}/notices/N-03/send", {**notice, "valuation_id": ids["valuation"]}, OFFICER),
         "send the appraisal copy N-03",
     )
+    record_purchase_disclosure_evidence(c, ids, p)
     send_and_receive(c, app, "N-08-LE", notice)
     c.ok(
         c.api.post(
             f"/applications/{app}/conditions",
-            {"condition": "settlement_provider_list_sent", "note": "Given with the Loan Estimate."},
+            {
+                "condition": "settlement_provider_list_sent",
+                "provider_list": {
+                    "credit_request_id": ids["request"],
+                    "providers": [
+                        {"service": "Title search", "name": "Example Settlement Services", "contact": "555-0100"}
+                    ],
+                    "consumer_may_choose_other": True,
+                    "act": "delivered",
+                    "delivered_on": "2027-03-01",
+                    "received_on": "2027-03-01",
+                    "receipt_evidence": "Signed at delivery.",
+                },
+            },
             OFFICER,
         ),
         "give the list of settlement service providers",
@@ -1449,6 +1759,7 @@ def rc04(c: Case):
     intent = {"method": "in_person", "who": "Anna K. Sorensen"}
     c.ok(c.api.post(f"/applications/{app}/intent-to-proceed", intent, OFFICER), "record the intent to proceed")
     to_underwriting(c, app)
+    record_atr_review(c, app, request, ids["parties"], p["terms"], p["request"]["term_months"])
     standards = [{"standard": "ltv", "measured": "85.00", "threshold": "86", "met": True}]
     c.ok(
         c.api.post(f"/applications/{app}/underwriting/standards", {"standards": standards}, UW1),
@@ -1488,12 +1799,31 @@ def rc04(c: Case):
     c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicant accepts")
     c.ok(c.api.post(f"/credit-requests/{request}/executed-terms", {"terms": p["terms"]}, CLOSER), "executed terms")
 
+    record_respa_home_evidence(c, ids)
+
     def dl30_blocks() -> tuple[bool, object]:
         gate = c.ok(c.api.get(f"/applications/{app}/closing", OFFICER), "read the closing gate G-05")
         return any("DL-30" in f"{b['code']} {b.get('spec_id')}" for b in gate["blockers"]), gate["blockers"]
 
     blocks, detail = dl30_blocks()
     c.expect(blocks, "the closing gate blocks for DL-30 before the score disclosure", detail)
+    c.ok(
+        c.api.post(
+            f"/applications/{app}/score-notice-basis",
+            {
+                "credit_request_id": request,
+                "party_id": ids["primary"],
+                "evidence": {
+                    "route": "d",
+                    "report_id": ids["report"],
+                    "score_id": score["credit_score_id"],
+                    "provider": report["cra_name"],
+                },
+            },
+            OFFICER,
+        ),
+        "record the consumer's score disclosure evidence",
+    )
     sent = c.ok(
         c.api.post(f"/applications/{app}/notices/N-13/send", notice, OFFICER), "send the credit score disclosure"
     )
@@ -1503,15 +1833,14 @@ def rc04(c: Case):
     blocks, detail = dl30_blocks()
     c.expect(not blocks, "the closing gate does not block for DL-30 after the disclosure", detail)
     send_and_receive(c, app, "N-08-CD", notice)
-    ids["override"] = {"AR-14": "not_ybs"}
     c.note(f"G-05 blockers cleared: {clear_closing_gate(c, app, ids, notice)}")
     fund_and_book(c, app, ids, p)
 
 
 @case("RC-05", "Scored denial: specific reasons, and the notice of action holds the score facts")
-def rc05(c: Case):
-    set_clock(c, "2027-03-01")
-    ids = build_consumer_home(c, d.VOSS, before_pricing=pricing_with_report)
+def rc05(c: Case, *, when="2027-03-01", persona=d.VOSS):
+    set_clock(c, when)
+    ids = build_consumer_home(c, persona, before_pricing=pricing_with_report)
     app = ids["app"]
     c.expect(ids["score"] == "540", "the tax ID gives the score 540 (P-14)", ids["score"])
     factors = [f["text"] for f in last_report(c, ids["primary"])["scores"][0]["key_factors"]]
@@ -1527,6 +1856,11 @@ def rc05(c: Case):
     reasons = [r["code"] for r in got["reasons"]]
     c.expect(got.get("decision_basis") == "scored", "the basis is scored", got)
     c.expect(bool(reasons) and reasons == found["denial_reasons"], "the reasons are those of the score", got)
+    c.expect(
+        reasons == ["delinquency", "collection_or_public_record", "high_revolving_use", "recent_delinquency"],
+        "the 540 score's four specific factors were adopted in rank order",
+        reasons,
+    )
     c.expect(
         not any("score" in r or "internal" in r or r == "other" for r in reasons),
         "no reason is 'failed to score' or 'internal standards' (specification 3.11)",
@@ -1544,6 +1878,14 @@ def rc05(c: Case):
         c.expect(part.lower() in flat, f"the notice of action holds '{part}'", text)
     for part, what in (("not make", "the agency did not decide"), ("60 days", "a free report"), ("dispute", "dispute")):
         c.expect(part in flat, f"the notice states: {what} (AR-17)", text)
+    for words in (
+        "One or more accounts have payments that are past due",
+        "The report shows a collection account or a public record",
+        "The balances on revolving accounts are high in relation to the limits",
+        "A payment was late in the last twelve months",
+    ):
+        c.expect(words.lower() in flat, f"the sent notice uses the adopted wording for '{words}'", text)
+    return ids
 
 
 @case("RC-06", "Compliance marks: missed Loan Estimate, attention until a fact arrives, and 'does not apply'")

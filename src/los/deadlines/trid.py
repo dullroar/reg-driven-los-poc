@@ -86,7 +86,11 @@ def post_consummation_correction(
     rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event
 ) -> Computed | None:
     """30 CD after receipt of information about a settlement event in the 30 CD window."""
-    consummation = first_event(rt, application_id, CONSUMMATION)
+    close_id = trigger.payload.get("consummation_event_id")
+    if close_id is None:
+        consummation = first_event(rt, application_id, CONSUMMATION)  # legacy informational row
+    else:
+        consummation = next((e for e in events_of(rt, application_id, CONSUMMATION) if e.event_id == close_id), None)
     if consummation is None:
         return None
     learned = receipt_day(rt, trigger, presumed_by_default=False)

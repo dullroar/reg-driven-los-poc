@@ -16,16 +16,18 @@ from zoneinfo import ZoneInfo
 from los.clock import INSTITUTION_ZONE
 from los.deadlines.conditions import PREDICATES, condition_state
 from los.deadlines.engine import deadlines_of, load_rules
-from los.errors import ControlError, FactError, WorkflowError
+from los.deadlines.score_duties import active_duties
+from los.errors import ControlError, FactError, LosError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
-from los.notices.send import APPLICABILITY_ROWS, check_applies, load_notices, territory_recipients
+from los.notices.send import DOCUMENTARY_PREVIEWS, check_applies, load_notices, territory_recipients
 from los.notices.send import record_receipt as record_communication_receipt
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.rules.determinations import current, effective_outcome
 from los.runtime import Runtime
 from los.services import decision as decision_service
 from los.services import disclosures
+from los.spec import implements
 from los.workflow.gates import check
 from los.workflow.states import status_of
 
@@ -118,23 +120,65 @@ def applicable_notices(call: Call) -> dict:
     "recipient_name", "is_copy", "method", "sent_at", "received_at"}]}`. `sent` holds each stored communication of
     the application, the oldest first.
     A notice applies when a deadline row that it meets is open (the rows come from the determinations),
-    or a condition that it meets is open. `sent_count` is how many communications of the notice
+    or a condition that it meets is open. Each N-12 or N-13 item identifies its own `credit_request_id`,
+    `recipient_party_id` and `recipient_name`. `sent_count` is how many communications of the notice
     are stored. 404 for an unknown application."""
     application_id = _application(call)
     rt = call.rt
     notices = load_notices(rt)
     rules = load_rules(rt.reference_dir)
     open_rows = [row for row in deadlines_of(rt, application_id, "open") if row.cls == "M"]
+    open_by_trigger = {row.trigger_event_id: row for row in open_rows}
+    score_duties = active_duties(rt, application_id)
     items: list[dict[str, Any]] = []
     for notice_id, kind in NOTICES.items():
-        try:
-            check_applies(rt, application_id, notice_id)
-        except WorkflowError:
-            continue  # a deadline row can stay open until the engine runs again
         sent = rt.conn.execute(  # read model
             "SELECT COUNT(*) AS n FROM communication WHERE application_id = ? AND template_id = ?",
             (application_id, notice_id),
         ).fetchone()["n"]
+        if notice_id == "N-04":
+            from los.deadlines.fca_eir_evidence import grouped_notice_status
+
+            grouped = grouped_notice_status(rt, application_id)
+            if grouped is not None:
+                try:
+                    recipient = disclosures.recipients_of(rt, application_id)[0]
+                except LosError:
+                    recipient = None
+                name = rt.store.get("party", recipient, "legal_name") if recipient else None
+                for request_id, complete in grouped.items():
+                    if not complete:
+                        try:
+                            content.n04_data(rt, application_id, request_id)
+                            ready = recipient is not None
+                        except LosError:
+                            ready = False
+                        item = _item(notice_id, notices, "DL-24", None, "open" if ready else "review", sent)
+                        item.update(
+                            ready_to_send=ready,
+                            credit_request_id=request_id,
+                            recipient_party_id=recipient,
+                            recipient_name=name.value if name else None,
+                        )
+                        items.append(item)
+                continue
+        if notice_id in SCORE_NOTICES:
+            for duty in score_duties:
+                row = open_by_trigger.get(duty.trigger.event_id)
+                if duty.notice_id == notice_id and row is not None:
+                    name = rt.store.get("party", duty.party_id, "legal_name")
+                    item = _item(notice_id, notices, row.deadline_rule_id, None, row.status, sent)
+                    item.update(
+                        credit_request_id=duty.request_id,
+                        recipient_party_id=duty.party_id,
+                        recipient_name=name.value if name else None,
+                    )
+                    items.append(item)
+            continue
+        try:
+            check_applies(rt, application_id, notice_id)
+        except WorkflowError:
+            continue  # a deadline row can stay open until the engine runs again
         if notice_id == "N-02":
             # DL-09 stops on several events, so the loop below does not find it.
             if status_of(rt, application_id) == "incomplete":
@@ -155,9 +199,6 @@ def applicable_notices(call: Call) -> dict:
         for rule in rules:
             if rule.stops_on not in kind.stops:
                 continue
-            # N-12 and N-13 stop on one event. Each one meets only its own row.
-            if notice_id in SCORE_NOTICES and rule.spec_id != APPLICABILITY_ROWS[notice_id]:
-                continue
             base = rule.spec_id.split(" ")[0]
             if rule.method == "condition" or base in PREDICATES:
                 if condition_state(rt, application_id, base) == "open":
@@ -167,6 +208,18 @@ def applicable_notices(call: Call) -> dict:
                 if row.deadline_rule_id == rule.spec_id:
                     due = row.due_at.isoformat() if row.due_at else None
                     items.append(_item(notice_id, notices, rule.spec_id, due, row.status, sent))
+    for notice_id, rule_id in DOCUMENTARY_PREVIEWS.items():
+        for row in open_rows:
+            if row.deadline_rule_id == rule_id:
+                due = row.due_at.isoformat() if row.due_at else None
+                item = _item(notice_id, notices, rule_id, due, "review", 0)
+                item.update(
+                    ready_to_send=False,
+                    documentary_only=True,
+                    credit_request_id=row.subject_id,
+                    trigger_event_id=row.trigger_event_id,
+                )
+                items.append(item)
     return {"items": items, "sent": _sent(call, application_id, notices)}
 
 
@@ -216,13 +269,29 @@ def _item(
     "/applications/{application_id}/notices/{notice_id}/preview",
     summary="Show the text that a notice would have now",
 )
+@implements("N-14", "N-15", "N-16", "N-17", "N-18", "N-20")
 def preview_notice(call: Call) -> dict:
-    """Result: `{"notice_id", "template_version", "text", "data_snapshot"}`. It stores nothing. 404 for an
-    unknown application or notice. 400 `bad_request` for a notice that this operation does not build. 403
-    `control` or 422 `invalid_fact` when the data of the notice is not on file."""
+    """Result: `{"notice_id", "template_version", "text", "data_snapshot"}`. It stores nothing.
+    For N-01, optional query `recipient_party_id` selects that recipient's copy. For N-12 and N-13 use
+    `credit_request_id` and `recipient_party_id` when there is more than one choice. `joint_recipient_party_id`
+    is for a score-free N-12 addressed to two consumers at the same address. For N-04, N-06 and N-07, use
+    `credit_request_id` to select the credit request. 404 for an unknown application or
+    notice. N-14 through N-18 show fictional examples and do not create proof of provision.
+    400 `bad_request` for an unsupported notice. 403 `control` or 422 `invalid_fact` for missing evidence."""
     application_id = _application(call)
-    notice_id, kind = _kind(call)
-    rendered = render(notice_id, kind.data(call.rt, application_id))
+    notice_id = call.path["notice_id"]
+    if notice_id == "N-20":
+        from los.operations.mla_disclosure_private import n20_preview_data
+
+        data = n20_preview_data(
+            call.rt, application_id, call.query.get("credit_request_id"), call.query.get("recipient_party_id")
+        )
+    elif notice_id in DOCUMENTARY_PREVIEWS:
+        data = {"mode": "simulation"}
+    else:
+        _, kind = _kind(call)
+        data = _preview_data(call, application_id, notice_id, kind)
+    rendered = render(notice_id, data)
     return {
         "notice_id": notice_id,
         "template_version": rendered.template_version,
@@ -231,40 +300,117 @@ def preview_notice(call: Call) -> dict:
     }
 
 
+def _preview_data(call: Call, application_id: str, notice_id: str, kind: NoticeKind) -> dict:
+    if notice_id == "N-01":
+        data = notice_of_action_data(
+            call.rt,
+            application_id,
+            _decision_of(call.rt, application_id),
+            recipient_party_id=call.query.get("recipient_party_id"),
+        )
+    elif notice_id in SCORE_NOTICES:
+        request_id, recipients = disclosures.score_notice_context(
+            call.rt,
+            application_id,
+            notice_id,
+            credit_request_id=call.query.get("credit_request_id"),
+            recipient_party_id=call.query.get("recipient_party_id"),
+            joint_recipient_party_id=call.query.get("joint_recipient_party_id"),
+        )
+        data = content.score_notice_data(call.rt, application_id, notice_id, request_id, recipients)
+    elif notice_id in {"N-04", "N-06", "N-07", "N-08-LE", "N-08-CD"}:
+        data = kind.data(call.rt, application_id, call.query.get("credit_request_id"))
+    else:
+        data = kind.data(call.rt, application_id)
+    return data
+
+
+@operation(
+    "trid.send_closing_disclosure",
+    "POST",
+    "/applications/{application_id}/credit-requests/{credit_request_id}/closing-disclosure/send",
+    summary="Send a Closing Disclosure for one credit request",
+    roles=("closer",),
+    body={"method": "Code"},
+)
+def send_closing_disclosure(call: Call) -> dict:
+    """Send to the designated recipients. Refuse a request from another application or an inapplicable notice."""
+    app = _application(call)
+    request_id = call.path["credit_request_id"]
+    if (
+        call.rt.conn.execute(
+            "SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?", (request_id, app)
+        ).fetchone()
+        is None
+    ):
+        raise FactError("The credit request does not belong to this application.")
+    check_applies(call.rt, app, "N-08-CD")
+    content_data = content.n08_cd_data(call.rt, app, request_id)
+    if "closing_disclosure" not in content_data or "cash_to_close_comparison" not in content_data:
+        raise FactError("The Closing Disclosure needs complete settlement and comparison evidence before send.")
+    ids = disclosures.send_closing_disclosure(
+        call.rt, app, by=call.user["user_id"], method=call.body["method"], credit_request_id=request_id
+    )
+    return {"ok": True, "notice_id": "N-08-CD", "communication_ids": ids}
+
+
 @operation(
     "notices.send",
     "POST",
     "/applications/{application_id}/notices/{notice_id}/send",
     summary="Send one notice and store the text as sent",
     roles=("loan_officer", "customer_service_rep", "compliance"),
-    body={"recipient_party_id": "Id", "method": "Code", "valuation_id": "Id?"},
+    body={
+        "recipient_party_id": "Id",
+        "method": "Code",
+        "valuation_id": "Id?",
+        "credit_request_id": "Id?",
+        "joint_recipient_party_id": "Id?",
+        "revision_reason": "Text?",
+    },
 )
 def send_notice(call: Call) -> dict:
     """Result: `{"ok": true, "notice_id", "communication_ids"}`: the original first, then the copies (N-R2).
     Select an identified territory institution for N-11. All identified institutions receive it.
-    For N-12 and N-13, select the person whose credit score the notice prints. No other party gets a copy.
-    N-13 refuses the method `oral` (403 `control`). N-12 and N-13 give 409 `workflow` when AR-18 rules the notice
-    out, 403 `control` when AR-18 is not decided, and 422 `invalid_fact` when the pricing names no credit report.
-    Select the designated recipient for other notices. `valuation_id` is allowed for N-03
+    For N-12 and N-13, select the consumer and the credit request. A score-free N-12 may name a second consumer
+    at the same address. All other score notices go to one consumer. A retry with a valid send already on file
+    returns the existing communication. N-13 refuses oral delivery. A missing basis needs review (403 `control`).
+    N-04 and N-08-LE use `credit_request_id` for the selected loan. A revised N-08-LE needs `revision_reason`.
+    Grouped disclosures need written delivery.
+    N-06 and N-07 use `credit_request_id` and go out together when the escrow notice applies. Both need written
+    delivery. Select the designated recipient for other notices. `valuation_id` is allowed for N-03
     only: the copy of that valuation is then recorded as delivered. 403 `control` for an electronic notice with no
     consent (N-R3) or a refused gate. 400 `bad_request` for another recipient or a notice that this operation does
     not send. 404 for an unknown application or notice. 422 `invalid_fact` for a method that is not known.
     409 `workflow` for N-08-LE or N-08-CD when AR-04 is not `covered`, and for N-04 when AR-09 is `not_required`.
     A missing or `indeterminate` determination does not stop the send."""
     application_id = _application(call)
+    if call.path["notice_id"] == "N-20":
+        raise ControlError("This fictional summary cannot be sent or used as disclosure evidence.", spec_ids=("N-20",))
     notice_id, kind = _kind(call)
     body = call.body
+    if body.get("revision_reason") and notice_id != "N-08-LE":
+        raise BadRequest("A revision reason is for a Loan Estimate only.")
+    if body.get("joint_recipient_party_id") and notice_id not in SCORE_NOTICES:
+        raise BadRequest("A joint recipient is for a score notice only.")
+    if body.get("credit_request_id") and notice_id not in (*SCORE_NOTICES, "N-04", "N-06", "N-07", "N-08-LE"):
+        raise BadRequest("A credit request is for an FCA, score, flood or Loan Estimate notice only.")
     if notice_id == "N-11":
         if body["recipient_party_id"] not in territory_recipients(call.rt, application_id):
             raise BadRequest("Select an FCS institution identified for this territory notice.")
     elif notice_id in SCORE_NOTICES:
-        check_applies(call.rt, application_id, notice_id)
-        person = content.score_notice_recipient(call.rt, application_id, notice_id)
-        if body["recipient_party_id"] != person:
-            raise BadRequest(
-                "Select the person whose credit score the notice prints.",
-                {"recipient_party_id": "not the person of the credit score"},
-            )
+        if body.get("valuation_id"):
+            raise BadRequest("valuation_id is for N-03 only", {"valuation_id": "not allowed for this notice"})
+        details = {
+            "credit_request_id": body.get("credit_request_id"),
+            "recipient_party_id": body["recipient_party_id"],
+        }
+        if notice_id == "N-12":
+            details["joint_recipient_party_id"] = body.get("joint_recipient_party_id")
+        elif body.get("joint_recipient_party_id"):
+            raise BadRequest("N-13 must be separate for each consumer.")
+        ids = kind.send(call.rt, application_id, by=call.user["user_id"], method=body["method"], **details)
+        return {"ok": True, "notice_id": notice_id, "communication_ids": ids}
     else:
         designated = disclosures.recipients_of(call.rt, application_id)[0]
         if body["recipient_party_id"] != designated:
@@ -278,7 +424,12 @@ def send_notice(call: Call) -> dict:
     # Before the data of the notice is built: a loan that is exempt often has no data for the notice.
     check_applies(call.rt, application_id, notice_id)
     by = call.user["user_id"]
-    ids = kind.send(call.rt, application_id, by=by, method=body["method"])
+    details = (
+        {"credit_request_id": body.get("credit_request_id")} if notice_id in {"N-04", "N-06", "N-07", "N-08-LE"} else {}
+    )
+    if notice_id == "N-08-LE":
+        details["revision_reason"] = body.get("revision_reason")
+    ids = kind.send(call.rt, application_id, by=by, method=body["method"], **details)
     if valuation_id:
         disclosures.deliver_valuation_copy(call.rt, application_id, valuation_id, by=by, method=body["method"])
     return {"ok": True, "notice_id": notice_id, "communication_ids": ids}
@@ -340,11 +491,12 @@ def record_receipt(call: Call) -> dict:
     the day counts. For a receipt on the current day, the time is not later than the clock.
     `evidence` gives the basis, `actual` (default) or `presumed`. Actual receipt requires a
     `receipt_note` that describes the evidence. The receipt records
-    the event of the notice (and EV-11 for N-01), which starts the deadlines that wait for it. 403 `control` when
-    the receipt is recorded already. 400 `bad_request` for a copy: record the receipt of the original. 404 for an
-    unknown communication. 422 `invalid_fact` for another basis."""
+    the event of the notice (and EV-11 for the original N-01), which starts the deadlines that wait for it.
+    N-01 recipient copies can have a separate receipt that does not start the review clock. Other copies give
+    400 `bad_request`. 403 `control` for an already recorded receipt. 404 for an unknown communication.
+    422 `invalid_fact` for another basis."""
     row = _communication(call)
-    if row["is_copy"]:
+    if row["is_copy"] and row["template_id"] != "N-01":
         raise BadRequest("record the receipt of the original, not of a copy")
     basis = call.body.get("evidence") or "actual"
     note = (call.body.get("receipt_note") or "").strip()

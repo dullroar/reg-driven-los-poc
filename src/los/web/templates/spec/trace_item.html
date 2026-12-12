@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "authority.html" import official_citation %}
 {% block title %}{{ d.spec_id }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/admin.css">{% endblock %}
 {% macro files(entries) %}
@@ -12,15 +13,31 @@
 <p><a href="/trace">Back to the traceability table</a> · <a href="/spec">Specification</a> · <span data-raw>Kind: {{ d.kind }} · Status: {{ d.state }}</span></p>
 <h2>Rule text</h2>
 <div class="spec-text" data-raw>{{ text_html | safe }}</div>
-<h2>Code</h2>
-<div data-raw>{{ files(d.code) }}</div>
+{% set authorities = namespace(found=false) %}
+{% if official_citation_parts is defined %}
+{% for entry in d.data %}
+{% for key in ("citation", "cite", "cites") %}
+{% if entry.row.get(key) %}
+{% for part in official_citation_parts(entry.row[key]) if part.url %}
+{% if not authorities.found %}<h2>Official source</h2>{% set authorities.found = true %}{% endif %}
+<p><a href="{{ part.url }}" rel="noopener noreferrer">{{ part.text }}</a></p>
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% endif %}
 <h2>Data rows</h2>
 <div data-raw>
 {% for r in d.data %}
 <h3><code>{{ r.file }}</code></h3>
-<dl class="facts">{% for key, value in r.row.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+<dl class="facts">{% for key, value in r.row.items() %}<dt>{{ key }}</dt><dd>{% if key in ("citation", "cite", "cites", "source") %}{{ official_citation(value) }}{% else %}{{ value }}{% endif %}</dd>{% endfor %}</dl>
 {% else %}<p>No entry.</p>{% endfor %}
 </div>
+<details id="trace-technical">
+<summary>Code and tests</summary>
+<h2>Code</h2>
+<div data-raw>{{ files(d.code) }}</div>
 <h2>Tests</h2>
 <div data-raw>{{ files(d.tests) }}</div>
+</details>
 {% endblock %}

@@ -93,7 +93,7 @@ def crt(rt):
     _determine(rt, "AR-16", LINK, "no_structure")
     _determine(rt, "AR-18", REQUEST, "not_applicable", reason="no_consumer_report_used_in_pricing")
     _determine(rt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
-    _determine(rt, "AR-14", REQUEST, "ybs", young=True, beginning=False, small=True)
+    _determine(rt, "AR-14", REQUEST, "ybs", scope_status="included", young=True, beginning=False, small=True)
     record_event(rt, APP, "determinations_changed", by="setup")
     record_event(rt, APP, "notice_sent:N-05", by="setup")  # DL-25 (the institution offers differential rates)
     record_event(rt, APP, "EV-01", by="setup")
@@ -168,6 +168,7 @@ def test_consummation_needs_an_approved_application(crt):
 @pytest.mark.spec("G-05", "AR-16")
 def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt):
     accept_commitment(crt, APP, by="u-closer")
+    _row(crt, "structure", "FLOOD-B1", collateral_id=COLLATERAL)
     _determine(
         crt,
         "AR-16",
@@ -175,7 +176,18 @@ def test_a_designated_flood_loan_waits_for_the_policy_and_the_notice_receipt(crt
         "designated_loan",
         notice_required=True,
         escrow_required=False,
+        escrow_notice_required=False,
+        escrow_notice_conditional=False,
         required_coverage="250000.00",
+        buildings=[
+            {
+                "building_id": "FLOOD-B1",
+                "structure_id": "FLOOD-B1",
+                "collateral_id": COLLATERAL,
+                "status": "designated_loan",
+                "cap": "250000.00",
+            }
+        ],
     )
     record_event(crt, APP, "determinations_changed", by="setup")
     with pytest.raises(ControlError) as blocked:
@@ -337,7 +349,7 @@ def test_snapshot_identifies_original_fact_and_determination_versions(crt):
 
 @pytest.mark.spec("G-07", "AR-14")
 def test_a_loan_with_ar14_not_applicable_books_with_no_ybs_flags(crt):
-    _determine(crt, "AR-14", REQUEST, "not_applicable")
+    _determine(crt, "AR-14", REQUEST, "not_applicable", scope_status="excluded")
     loan_id = _funded(crt)
     book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
     assert status_of(crt, APP) == "booked"

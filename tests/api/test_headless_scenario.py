@@ -7,6 +7,7 @@ The database holds the reference files and the seed of the repository (`data/`),
 """
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ from los.facts import FactStore
 from los.operations import all_operations
 from los.params import load_parameters
 from tests.api.conftest import NOW, REFERENCE_DIR
+from tests.api.respa_fixture import attest_home
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
 
@@ -78,6 +80,54 @@ def codes(blockers):
     return [blocker["code"] for blocker in blockers]
 
 
+def _fictional_signed_stub_terms():
+    """Build exact monthly and dated evidence for the existing ACT/365 dates."""
+    from datetime import date
+    from decimal import ROUND_HALF_UP, Decimal, localcontext
+
+    principal, annual, monthly = Decimal("250000"), Decimal("6.5"), Decimal("1580.17")
+    settlement, accrual, first = date(2027, 3, 20), date(2027, 3, 1), date(2027, 4, 1)
+    with localcontext() as context:
+        context.prec = 50
+        stub = (principal * annual / Decimal(36500) * (accrual - settlement).days).quantize(
+            Decimal("0.01"), ROUND_HALF_UP
+        )
+        balance = principal
+        schedule, dated = [], []
+        for month in range(360):
+            interest = (balance * annual / Decimal(1200)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            paid_principal = monthly - interest if month < 359 else balance
+            balance -= paid_principal
+            schedule.append({"principal": str(paid_principal), "interest": str(interest), "mortgage_insurance": "0"})
+            year, number = divmod(first.year * 12 + first.month - 1 + month, 12)
+            dated.append({"date": date(year, number + 1, 1).isoformat(), "amount": str(paid_principal + interest)})
+    calculation = {
+        "source": "Fictional equal-month schedule with signed ACT/365 stub",
+        "regular_monthly_timing": True,
+        "prepaid_interest": str(stub),
+        "prepaid_interest_details": {
+            "source": "Fictional settlement and accrual worksheet",
+            "settlement_on": settlement.isoformat(),
+            "scheduled_accrual_on": accrual.isoformat(),
+        },
+        "fee_allocations": [],
+        "specific_credits": [],
+        "schedule": schedule,
+    }
+    dated_apr = {
+        "source": "Fictional signed-stub and scheduled payment worksheet",
+        "note_rate": str(annual),
+        "term_months": 360,
+        "payment_frequency": "monthly",
+        "all_finance_charges_prepaid": True,
+        "prepaid_finance_charges": str(stub),
+        "finance_start": settlement.isoformat(),
+        "advances": [{"date": settlement.isoformat(), "gross": str(principal), "net": str(principal - stub)}],
+        "payments": dated,
+    }
+    return {"calculation_evidence": json.dumps(calculation), "apr_schedule": json.dumps(dated_apr)}
+
+
 @pytest.mark.operation(
     "applications.create",
     "applications.add_party",
@@ -94,10 +144,8 @@ def codes(blockers):
     "valuations.rely_on",
     "valuations.list",
     "deadlines.list",
-    "deadlines.record_condition",
-    "determinations.list",
-    "determinations.request_override",
-    "determinations.approve_override",
+    "flood.determination_completion_options",
+    "flood.record_determination_completion",
     "notices.send",
     "notices.record_receipt",
     "underwriting.record_standards",
@@ -117,8 +165,18 @@ def codes(blockers):
     "loans.snapshot",
     "events.list",
     "system.about",
+    "reports.ybs",
 )
 def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_with):
+    _exercise_home_booking(api, user_with, eligible_farmer=False)
+
+
+@pytest.mark.spec("AR-14", "104")
+def test_eligible_farmer_consumer_loan_books_and_counts_in_the_ybs_report(api, user_with):
+    _exercise_home_booking(api, user_with, eligible_farmer=True)
+
+
+def _exercise_home_booking(api, user_with, *, eligible_farmer):
     officer = user_with("loan_officer")
     underwriter = user_with("underwriter")
     approver = user_with("approver")
@@ -198,12 +256,13 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             officer,
         )
     )["credit_request_id"]
-    collateral = ok(
+    linked = ok(
         api.post(
             f"/credit-requests/{request}/collateral",
             {
                 "collateral": {
                     "collateral_type": "dwelling_1_4",
+                    "hmda_primary_agricultural_use": "N",
                     "state": "IA",
                     "county_fips": COUNTY,
                     "has_structure": "Y",
@@ -215,7 +274,8 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             },
             officer,
         )
-    )["collateral_id"]
+    )
+    collateral = linked["collateral_id"]
     overview = ok(api.get(f"/applications/{app}", officer))
     purpose = overview["credit_requests"][0]["purposes"][0]["purpose_allocation_id"]
     assert overview["status"] == "received"
@@ -224,13 +284,15 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     # The facts that the rules read: the notice recipient, the farmer tests, the rural home tests, the
     # use of the proceeds, the identity check, the property address and the dates of the note.
     record("application", app, {"notice_recipient_party_id": party})
+    if eligible_farmer:
+        record("application", app, {"speculation_attestation": "Y"}, source="document")
     record(
         "party",
         party,
         {
             "owns_agricultural_land": "N",
-            "produces_agricultural_products": "N",
-            "year_began_farming": "2012",
+            "produces_agricultural_products": "Y" if eligible_farmer else "N",
+            **({"year_began_farming": "2022", "farming_posture": "part_time"} if eligible_farmer else {}),
             "other_fcs_rural_home_loan": "N",
             "existing_exposure": "0.00",
             "identity_verification": '{"method": "id", "result": "verified"}',
@@ -254,7 +316,27 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             "expected_closing_date": "2027-03-20",
         },
     )
-    entity_child(
+    record(
+        "credit_request",
+        request,
+        {
+            "fca_lending_authority": "producer" if eligible_farmer else "rural_home_613_3030",
+            "ybs_reporting_basis": json.dumps(
+                {
+                    "filing_year": 2027,
+                    "lending_title": "title_ii",
+                    "loan_type": "real_estate_mortgage" if eligible_farmer else "rural_home",
+                    "record_type": "loan",
+                    "filing_treatment": "included" if eligible_farmer else "excluded",
+                    "supporting_document": "DEMO-HEADLESS-2027-PRODUCER"
+                    if eligible_farmer
+                    else "DEMO-HEADLESS-2027-RURAL",
+                }
+            ),
+        },
+        source="document",
+    )
+    structure = entity_child(
         "collateral",
         collateral,
         "structure",
@@ -265,11 +347,16 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             "insurable_value": "300000.00",
         },
     )
-    entity_child(
+    flood_document = ok(
+        api.post("/documents", {"document_type": "flood_determination_form", "source": "Example Flood Co"}, officer)
+    )["document_id"]
+    flood_form = entity_child(
         "collateral",
         collateral,
         "flood_determination",
         {
+            "structure_id": structure,
+            "sfhdf_document_id": flood_document,
             "determination_date": day_one,
             "vendor": "Example Flood Co",
             "life_of_loan_tracking": "true",
@@ -297,6 +384,20 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             "ownership_share_pct": "1.0",
         },
     )
+    if eligible_farmer:
+        entity_child(
+            "financial_statement",
+            statement,
+            "income_line",
+            {
+                "source_category": "crop_sales",
+                "amount": "32500.00",
+                "agricultural": "true",
+                "recurring": "true",
+                "ownership_share_pct": "1.0",
+            },
+            source="document",
+        )
     pricing = ok(
         api.post(
             f"/credit-requests/{request}/pricing",
@@ -313,6 +414,7 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     )
     assert pricing["apr"] == "6.500"
     assert pricing["apor"] is not None
+    ok(api.post(f"/credit-requests/{request}/pricing", {"terms": _fictional_signed_stub_terms()}, officer))
 
     # ------------------------------------------------------------------------------------------------
     # Stage 2. The valuation gives the sixth TRID element (the estimated value). Then the six elements are
@@ -366,6 +468,95 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     # ------------------------------------------------------------------------------------------------
     # Stage 3. The Loan Estimate goes out. The applicant receives it and says that they want to proceed.
     # ------------------------------------------------------------------------------------------------
+    entity_child(
+        "party",
+        party,
+        "address",
+        {
+            "address_type": "mailing",
+            "line1": "100 Example Lane",
+            "city": "Exampleton",
+            "state": "IA",
+            "postal_code": "50000",
+            "county_fips": COUNTY,
+        },
+    )
+    source_document = ok(
+        api.post("/documents", {"document_type": "other", "source": "Fictional Loan Estimate evidence"}, officer)
+    )["document_id"]
+    involvement = ok(
+        api.post(
+            f"/applications/{app}/credit-requests/{request}/originator-involvements",
+            {
+                "originator_user_id": officer,
+                "nmlsr_identifier": "123456",
+                "reporting_basis": {
+                    "source": "Fictional origination record",
+                    "effective_from": day_one,
+                    "assessed_on": day_one,
+                    "acted_as_mlo": True,
+                    "primary_responsibility": True,
+                    "identifier_source": "Fictional record",
+                },
+            },
+            officer,
+        )
+    )["involvement_id"]
+    evidence = {
+        "evidence_document_id": source_document,
+        "rate_locked": False,
+        "escrow_required": False,
+        "cost_offer_expires_at": "2027-03-15T17:00:00-05:00",
+        "transaction": {
+            "purchases_property": True,
+            "has_seller": True,
+            "refinances_same_property": False,
+            "new_construction": False,
+            "sale_price": "300000",
+            "loan_type": "Conventional",
+            "product_features": [],
+        },
+        "contract": {
+            "principal_may_increase": False,
+            "rate_may_increase": False,
+            "payment_may_increase": False,
+            "prepayment_penalty": False,
+            "balloon_payment": False,
+            "payment_changes_other_than_rate": False,
+            "seasonal": False,
+            "assumable": False,
+            "late_days": 15,
+            "late_charge": "5",
+            "late_charge_unit": "percent",
+            "servicing": "retain",
+        },
+        "contact": {
+            "involvement_id": involvement,
+            "officer_email": "officer@example.invalid",
+            "officer_phone": "555-0100",
+            "creditor_identifier_status": "not_assigned",
+            "broker_present": False,
+        },
+        "purchase": {
+            "assumed_loans": "0",
+            "third_party_payments": "300000",
+            "deposit": "0",
+            "seller_credits": "0",
+            "other_adjustments": "0",
+            "specific_lender_credits": "0",
+            "general_lender_credits": "0",
+            "property_tax_monthly": "100",
+            "insurance_monthly": "50",
+            "assessments_monthly": "0",
+            "tax_basis": "Post-closing assessed value",
+            "insurance_basis": "Replacement cost",
+            "all_required_settlement_costs_identified": True,
+            "appraisal_applies": True,
+            "signature_line": False,
+            "homeowners_insurance_statement": False,
+        },
+    }
+    ok(api.post(f"/applications/{app}/credit-requests/{request}/loan-estimate-evidence", evidence, officer))
     loan_estimate = ok(api.post(f"/applications/{app}/notices/N-08-LE/send", notice_body, officer))
     ok(
         api.post(
@@ -382,6 +573,16 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     # ------------------------------------------------------------------------------------------------
     # Stage 4. The application is complete. The decision comes from a user with authority.
     # ------------------------------------------------------------------------------------------------
+    ok(
+        api.post(
+            f"/applications/{app}/organization",
+            {
+                "originating_institution_id": "demo-originating-institution",
+                "originating_office_id": "demo-originating-office",
+            },
+            officer,
+        )
+    )
     blocked = ok(api.get(f"/applications/{app}/gates/G-03", officer))
     assert blocked["passed"] is False
     assert "G03_STATUS" in codes(blocked["blockers"])  # the application is not complete yet
@@ -395,6 +596,65 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
             officer,
         )
     )
+    # Verify the known income and property obligations before the separate underwriter conclusion.
+    atr_document = ok(
+        api.post(
+            "/documents",
+            {"document_type": "other", "source": "Synthetic payroll and property records", "application_id": app},
+            officer,
+        )
+    )["document_id"]
+    dti_evidence = {
+        "loan": {
+            "type": "amortizing",
+            "principal": "250000.00",
+            "term_months": 360,
+            "introductory_rate": "0.065",
+            "fully_indexed_rate": "0.065",
+            "source": "note terms",
+            "verification": "verified",
+        },
+        "income": [
+            {
+                "description": "wages",
+                "amount": "90000.00",
+                "months": 12,
+                "source": "payroll",
+                "verification": "verified",
+                "supporting_document_id": atr_document,
+                "party_id": party,
+                "kind": "wages",
+            }
+        ],
+        "debts": [
+            {
+                "description": "tax and required insurance",
+                "amount": "150",
+                "months": 1,
+                "source": "property cost records",
+                "verification": "verified",
+                "supporting_document_id": atr_document,
+                "kind": "mortgage_obligations",
+            }
+        ],
+        "income_complete": True,
+        "debt_complete": True,
+    }
+    dti = ok(api.post(f"/credit-requests/{request}/dti", {"evidence": dti_evidence}, underwriter))
+    review = {
+        "document_id": atr_document,
+        "calculation_id": dti["calculation_id"],
+        "terms": TERMS,
+        "conclusion": "can_repay",
+        "rationale": "Reviewed recurring income and documented obligations.",
+        "income_review": {"document_id": atr_document, "future_changes_considered": True},
+        "employment": [{"party_id": party, "method": "oral", "notes": "Verified current employment with payroll."}],
+        "simultaneous_loan": {"document_id": atr_document, "included": False},
+        "mortgage_obligations": {"document_id": atr_document, "included": True},
+        "current_debt": [{"party_id": party, "document_id": atr_document}],
+        "credit_history": [{"party_id": party, "document_id": atr_document}],
+    }
+    ok(api.post(f"/credit-requests/{request}/atr", {"evidence": review}, underwriter))
     gate = ok(api.get(f"/applications/{app}/gates/G-03", officer))
     assert gate["passed"] is True, gate["blockers"]
 
@@ -436,6 +696,12 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
         )
     )
 
+    before = ok(api.get(f"/applications/{app}/closing", officer))
+    assert "AR-20" in {blocker["spec_id"] for blocker in before["blockers"]}
+    attest_home(api, app, request, linked["collateral_link_id"], collateral, officer, day_one)
+    after = ok(api.get(f"/applications/{app}/closing", officer))
+    assert "AR-20" not in {blocker["spec_id"] for blocker in after["blockers"]}
+
     satisfied: list[str] = []
     for _ in range(10):
         closing = ok(api.get(f"/applications/{app}/closing", officer))
@@ -445,26 +711,23 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
         for blocker in closing["blockers"]:
             code = blocker["code"]
             satisfied.append(code)
-            if code == "G05_INDETERMINATE_DETERMINATION":
-                # AR-14 can not be decided: nothing derives `gross_cash_farm_income` (see the issue file). A
-                # second user approves an override of the determination.
-                assert blocker["spec_id"] == "AR-14", blocker
-                found = {d["rule_id"]: d for d in ok(api.get(f"/applications/{app}/determinations", officer))["items"]}
-                override = ok(
-                    api.post(
-                        f"/determinations/{found['AR-14']['determination_id']}/override",
-                        {"outcome": "ybs", "reason": "The applicant has no farm income, so the small flag is true."},
-                        officer,
-                    )
-                )
-                ok(api.post(f"/overrides/{override['override_id']}/approve", {}, approver))
-            elif code == "DL-25_NOT_MET":
+            if code == "DL-25_NOT_MET":
                 ok(api.post(f"/applications/{app}/notices/N-05/send", notice_body, officer))
             elif code == "DL-26_NOT_MET":
+                options = ok(api.get(f"/applications/{app}/flood-determination-completion-options", officer))["items"]
+                (duty,) = [item for item in options if item["credit_request_id"] == request]
+                assert any(
+                    form["flood_determination_id"] == flood_form and form["evidence_document_id"] == flood_document
+                    for form in duty["forms"]
+                )
                 ok(
                     api.post(
-                        f"/applications/{app}/conditions",
-                        {"condition": "flood_determination_completed", "note": "Reviewed the flood determination."},
+                        f"/applications/{app}/flood-determination-completions",
+                        {
+                            "deadline_id": duty["deadline_id"],
+                            "flood_determination_id": flood_form,
+                            "evidence_document_id": flood_document,
+                        },
                         officer,
                     )
                 )
@@ -532,6 +795,27 @@ def test_a_loan_goes_from_first_contact_to_booking_with_the_api_alone(api, user_
     assert ok(api.get(f"/applications/{app}", officer))["status"] == "booked"
     snapshot = ok(api.get(f"/loans/{loan}/snapshot", officer))
     assert snapshot["content"]["terms"][request]["booked"]["rate"] == "6.500"
+    ybs_scope = next(
+        item
+        for item in snapshot["content"]["determinations"]
+        if item["rule_id"] == "AR-14" and item["subject_id"] == request
+    )
+    assert ybs_scope["outcome"] == ybs_scope["effective_outcome"] == ("ybs" if eligible_farmer else "not_applicable")
+    assert ybs_scope["details"]["scope_status"] == ("included" if eligible_farmer else "excluded")
+    assert f"credit_request:{request}:ybs_reporting_basis" in ybs_scope["facts_read"]
+    if eligible_farmer:
+        assert snapshot["content"]["loan"]["ybs_beginning"] is True
+    else:
+        assert all(f"ybs_{name}" not in snapshot["content"]["loan"] for name in ("young", "beginning", "small"))
+    reg_z_purpose = next(
+        item
+        for item in snapshot["content"]["determinations"]
+        if item["rule_id"] == "AR-01" and item["subject_id"] == request
+    )
+    assert reg_z_purpose["outcome"] == "consumer"
+    report = ok(api.get("/reports/ybs", officer, period_start="2027-01-01", period_end="2027-12-31"))
+    assert report["loans"] == report["beginning"]["count"] == int(eligible_farmer)
+    assert report["unflagged"] == []
     assert snapshot["content"]["terms"][request]["approved"]["amount"] == "250000.00"
     events = ok(api.get(f"/applications/{app}/events", officer))["items"]
     chronological = [event["event_type"] for event in reversed(events)]

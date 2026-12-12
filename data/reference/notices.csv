@@ -13,3 +13,10 @@ N-10,Monitoring information request,N-10.txt.j2,"12 CFR 1002.13(b), (c)",notice_
 N-11,Territory notice to other FCS institutions,N-11.txt.j2,12 CFR 614.4070(b),notice_sent:N-11,notice_received:N-11,fca_disclosure
 N-12,Risk-based pricing notice,N-12.txt.j2,"12 CFR 1022.72(a), 1022.73",risk_based_pricing_notice_sent,notice_received:N-12,ecoa_notice
 N-13,Credit score disclosure,N-13.txt.j2,12 CFR 1022.74(d),risk_based_pricing_notice_sent,notice_received:N-13,ecoa_notice
+N-14,Homeownership counseling list,N-14.txt.j2,12 CFR 1024.20,respa_counseling_list_provided,,origination_snapshot
+N-15,Regulation X special information booklet,N-15.txt.j2,12 CFR 1024.6,respa_x_documentary_provision,,origination_snapshot
+N-16,Regulation X good faith estimate,N-16.txt.j2,12 CFR 1024.7,respa_x_documentary_provision,,origination_snapshot
+N-17,Regulation X settlement statement,N-17.txt.j2,12 CFR 1024.8; 12 CFR 1024.10,respa_x_documentary_provision,,origination_snapshot
+N-18,Affiliated business disclosure,N-18.txt.j2,12 CFR 1024.15,respa_referral_delivery_attested,,origination_snapshot
+N-20,Military lending disclosure summary,N-20.txt.j2,32 CFR 232.6,mla_disclosure_in_person_attested_draft,,reg_z_disclosure
+N-19,Initial escrow account statement,N-19.txt.j2,12 CFR 1024.17(g),notice_sent:N-19,,origination_snapshot

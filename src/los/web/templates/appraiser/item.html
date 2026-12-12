@@ -49,7 +49,7 @@
     <div class="field">
       <label for="{{ name }}">{{ text }}</label>
       <select id="{{ name }}" name="{{ name }}" required>
-        <option value="">Not recorded</option>
+        <option value="">Choose</option>
         {% for code, label_text in options %}<option value="{{ code }}"{% if posted.get(name) == code %} selected{% endif %}>{{ label_text | plain }}</option>{% endfor %}
       </select>
     </div>

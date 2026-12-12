@@ -17,10 +17,12 @@ from los.web.deps import (
     error_context,
     helpers_for,
     money,
+    nominal_from_recorded,
     operate,
     redirect,
     render,
     require_role,
+    stop_error_context,
 )
 from los.web.routes.applications import _known_names, plain, words
 
@@ -75,6 +77,10 @@ ACTS = (
     "reviews.request",
     "reviews.schedule_committee",
     "reviews.request_evaluation",
+    "reviews.reasons_requested",
+    "reviews.reasons_delivered",
+    "reviews.evaluator_list_received",
+    "reviews.evaluation_contract_entered",
     "reviews.committee_decision",
 )
 # Stored wording of an operation or a code set that uses a word that the glossary does not allow.
@@ -176,6 +182,10 @@ def _authority(request: Request, delegation_id: str | None) -> str:
         f"Delegated authority of the role {role}: exposure up to {amount}, "
         f"risk rating up to {ratings.get(weakest, 'Grade ' + weakest)}."
     )
+    with helpers_for(request):
+        ceiling_class = nominal_from_recorded(row["weakest_risk_rating"])
+    if ceiling_class:
+        text += f" Current demo nominal class at this authority ceiling: {ceiling_class}."
     if row["user_id"]:
         user = operate(request, "users.get", path={"user_id": row["user_id"]})
         if user.ok:
@@ -249,6 +259,16 @@ def _decision_page(
     status = overview.data["status"]
     known = _known_names(request, overview.data)
     underwriting = operate(request, "underwriting.get", path={"application_id": application_id})
+    dti = []
+    atr = []
+    for credit_request in overview.data["credit_requests"]:
+        request_id = credit_request["credit_request_id"]
+        preview = operate(request, "underwriting.preview_dti", path={"credit_request_id": request_id})
+        if preview.ok and (status == "underwriting" or preview.data["status"] != "missing"):
+            dti.append({"request_id": request_id, **preview.data})
+        assessment = operate(request, "underwriting.preview_atr", path={"credit_request_id": request_id})
+        if assessment.ok and assessment.data["details"].get("scope") != "not_applicable":
+            atr.append({"request_id": request_id, **assessment.data})
     decision_outcome = operate(request, "decisions.get", path={"application_id": application_id})
     decision = decision_outcome.data if decision_outcome.ok else None
     notice_blockers = []
@@ -264,6 +284,7 @@ def _decision_page(
         narrative_source = decision
     reasons = [(code, _glossary(label)) for code, label in _codes(request, "DenialReason")]
     application = operate(request, "names.resolve", query={"refs": f"application:{application_id}"})
+    completion = operate(request, "reviews.completion_options", path={"application_id": application_id})
     return render(
         request,
         "decision/show.html",
@@ -276,6 +297,8 @@ def _decision_page(
         before_decision=before_decision,
         gate_blockers=_blockers(request, application_id, "G-03", known) if before_decision else [],
         underwriting=underwriting.data if underwriting.ok else None,
+        dti=dti,
+        atr=atr,
         decision=decision,
         scorecards=scorecards,
         scored_decision=SCORED_DECISIONS.get(recommendation),
@@ -298,7 +321,8 @@ def _decision_page(
         allowed_roles=_who(request),
         notice_blockers=notice_blockers,
         posted=posted or {},
-        show_control=bool(error and error.get("code") == "control"),
+        completion=completion.data if completion.ok else {"notices": [], "lists": [], "deadlines": []},
+        show_control=bool(error and error.get("code") == "control" and "IC-2" in error.get("spec_ids", [])),
         control_request=request.query_params.get("control_request", ""),
     )
 
@@ -309,7 +333,7 @@ def _done(request: Request, application_id: str, outcome, flash: str, posted: di
     if outcome.status == 404:
         raise _fail(outcome)
     return _decision_page(
-        request, application_id, error=error_context(outcome), status_code=outcome.status, posted=posted
+        request, application_id, error=stop_error_context(request, outcome), status_code=outcome.status, posted=posted
     )
 
 
@@ -337,6 +361,21 @@ async def decision_page(request: Request, application_id: str, _user: RoleDep):
     return _decision_page(request, application_id)
 
 
+@router.post("/applications/{application_id}/decision/request-office")
+async def request_office(request: Request, application_id: str, _user: RoleDep):
+    outcome = operate(
+        request,
+        "tasks.request_role",
+        path={"application_id": application_id},
+        body={"gate_id": "G-03", "blocker_code": "G03_ORGANIZATION_MISSING"},
+    )
+    if outcome.ok:
+        return redirect(
+            f"/applications/{application_id}/decision", flash="The request was added to the Loan Officer work list."
+        )
+    return _decision_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
+
+
 @router.post("/applications/{application_id}/decision")
 async def record_decision(request: Request, application_id: str, _user: RoleDep):
     form = await request.form()
@@ -352,6 +391,8 @@ async def record_decision(request: Request, application_id: str, _user: RoleDep)
         body["counteroffer_expires_at"] = posted["counteroffer_expires_at"]
     if posted.get("decision") == "approve_reduced":
         body["applicant_requested_lower_amount"] = posted.get("applicant_requested_lower_amount") == "yes"
+    if reliance := _dti_reliance(posted):
+        body["dti_reliance"] = reliance
     outcome = operate(request, "decisions.record", path={"application_id": application_id}, body=body)
     return _done(request, application_id, outcome, "The decision was recorded.", posted)
 
@@ -361,6 +402,14 @@ def _int(text: str | None) -> Any:
         return int(text or "")
     except ValueError:
         return text or ""
+
+
+def _dti_reliance(posted: dict[str, str]) -> dict[str, Any]:
+    return {
+        key.removeprefix("dti__"): None if value == "not_used" else _int(value)
+        for key, value in posted.items()
+        if key.startswith("dti__") and value
+    }
 
 
 def _terms_of(request: Request, application_id: str, posted: dict[str, str]) -> dict[str, dict[str, str]]:
@@ -391,6 +440,8 @@ async def record_scored_decision(request: Request, application_id: str, _user: R
     terms = _terms_of(request, application_id, posted)
     if terms:
         body["approved_terms"] = terms
+    if reliance := _dti_reliance(posted):
+        body["dti_reliance"] = reliance
     outcome = operate(request, "decisions.record", path={"application_id": application_id}, body=body)
     return _done(request, application_id, outcome, "The scored decision was recorded.", posted)
 
@@ -588,3 +639,48 @@ async def review_decision(request: Request, application_id: str, _user: RoleDep)
     body = {"upheld": posted.get("upheld") == "yes", "reasons": reasons}
     outcome = operate(request, "reviews.committee_decision", path={"application_id": application_id}, body=body)
     return _done(request, application_id, outcome, "The committee decision was recorded.", posted)
+
+
+@router.post("/applications/{application_id}/review/{completion_act}")
+async def review_completion(request: Request, application_id: str, completion_act: str, _user: RoleDep):
+    posted = _posted(await request.form())
+    acts = {
+        "reasons-requested": (
+            "reviews.reasons_requested",
+            ("notice_event_id",),
+            ("party_id", "requested_on", "evidence_reference"),
+        ),
+        "reasons-delivered": ("reviews.reasons_delivered", ("deadline_id",), ("delivered_on", "evidence_reference")),
+        "list-received": (
+            "reviews.evaluator_list_received",
+            ("list_event_id",),
+            ("party_id", "received_on", "evidence_reference"),
+        ),
+        "contract-entered": (
+            "reviews.evaluation_contract_entered",
+            ("deadline_id",),
+            ("evaluator", "entered_on", "contract_reference"),
+        ),
+    }
+    if completion_act not in acts:
+        raise HTTPException(status_code=404)
+    _, numbers, fields = acts[completion_act]
+    body = {field: posted.get(field, "") for field in fields}
+    for field in numbers:
+        value = posted.get(field, "")
+        body[field] = int(value) if value.isascii() and value.isdigit() and len(value) < 19 else value
+    if completion_act == "contract-entered":
+        body["lender_standards_attested"] = posted.get("lender_standards_attested") == "yes"
+    if completion_act == "reasons-requested":
+        outcome = operate(request, "reviews.reasons_requested", path={"application_id": application_id}, body=body)
+    elif completion_act == "reasons-delivered":
+        outcome = operate(request, "reviews.reasons_delivered", path={"application_id": application_id}, body=body)
+    elif completion_act == "list-received":
+        outcome = operate(
+            request, "reviews.evaluator_list_received", path={"application_id": application_id}, body=body
+        )
+    else:
+        outcome = operate(
+            request, "reviews.evaluation_contract_entered", path={"application_id": application_id}, body=body
+        )
+    return _done(request, application_id, outcome, "The review evidence was recorded.", posted)

@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, date_time, error_context, operate, redirect, render, yes_no
+from los.web.deps import UserDep, date_time, error_context, operate, redirect, render, stop_error_context, yes_no
 from los.web.routes.applications import _known_names, plain, words
 
 router = APIRouter()
@@ -65,7 +65,7 @@ def _snapshot(value: Any, known: dict[str, str], label: str = "") -> list[tuple[
     if isinstance(value, dict):
         lines = []
         for key, item in value.items():
-            if key == "code" and "label" in value:
+            if (key == "code" and "label" in value) or key in {"closing_group_id", "eir_fingerprint"}:
                 continue
             name = plain(words(key))
             lines += _snapshot(item, known, f"{label}: {name}" if label else name)
@@ -90,6 +90,7 @@ def _snapshot(value: Any, known: dict[str, str], label: str = "") -> list[tuple[
 def _list_page(request: Request, application_id: str, *, error=None, status_code: int = 200):
     data = _data(operate(request, "notices.applicable", path={"application_id": application_id}))
     overview = _data(operate(request, "applications.get", path={"application_id": application_id}))
+    deadlines = _data(operate(request, "deadlines.list", path={"application_id": application_id}))
     return render(
         request,
         "notices/list.html",
@@ -98,6 +99,9 @@ def _list_page(request: Request, application_id: str, *, error=None, status_code
         application_id=application_id,
         items=data["items"],
         parties=overview["parties"],
+        credit_requests=overview["credit_requests"],
+        trid_closings=[row for row in deadlines["legal"] if row["deadline_rule_id"] == "DL-07a"],
+        trid_info=[row for row in deadlines["legal"] if row["deadline_rule_id"] == "DL-07b"],
         methods=METHODS,
         method_names=dict(METHODS),
         sent=[{**item, "title": DISCLOSURES.get(item["notice_id"], item["title"])} for item in data["sent"]],
@@ -111,7 +115,14 @@ async def notices_page(request: Request, application_id: str, _user: UserDep):
 
 @router.get("/applications/{application_id}/notices/{notice_id}/preview")
 async def preview_page(request: Request, application_id: str, notice_id: str, _user: UserDep):
-    outcome = operate(request, "notices.preview", path={"application_id": application_id, "notice_id": notice_id})
+    query = {
+        key: request.query_params[key]
+        for key in ("credit_request_id", "recipient_party_id")
+        if request.query_params.get(key)
+    }
+    outcome = operate(
+        request, "notices.preview", path={"application_id": application_id, "notice_id": notice_id}, query=query
+    )
     if outcome.status == 404:
         raise _fail(outcome)
     error = None if outcome.ok else _worded(error_context(outcome), _known(request, application_id))
@@ -126,6 +137,63 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
         notice_id=notice_id,
         title=_title(request, notice_id),
         preview=outcome.data if outcome.ok else None,
+        credit_request_id=query.get("credit_request_id"),
+        snapshot=_snapshot(outcome.data.get("data_snapshot", {}), _known(request, application_id))
+        if outcome.ok and notice_id in DISCLOSURES
+        else [],
+    )
+
+
+def _disclosure_page(request: Request, application_id: str, credit_request_id: str, *, error=None, status_code=200):
+    path = {"application_id": application_id, "credit_request_id": credit_request_id}
+    outcome = operate(request, "trid.tolerance_preview", path=path)
+    if not outcome.ok:
+        raise _fail(outcome)
+    listing = operate(request, "notices.applicable", path={"application_id": application_id})
+    sent = []
+    if listing.ok:
+        for item in listing.data["sent"]:
+            if item["notice_id"] not in DISCLOSURES:
+                continue
+            copy = operate(request, "notices.communication", path={"communication_id": item["communication_id"]})
+            if copy.ok and copy.data["data_snapshot"].get("credit_request_id") == credit_request_id:
+                sent.append({**item, "title": DISCLOSURES[item["notice_id"]]})
+    return render(
+        request,
+        "notices/disclosure.html",
+        application_id=application_id,
+        credit_request_id=credit_request_id,
+        tolerance=outcome.data,
+        sent_disclosures=sent,
+        methods=METHODS,
+        error=error,
+        status_code=status_code,
+    )
+
+
+@router.get("/applications/{application_id}/disclosures/{credit_request_id}")
+async def disclosure_page(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    return _disclosure_page(request, application_id, credit_request_id)
+
+
+@router.post("/applications/{application_id}/disclosures/{credit_request_id}/send")
+async def send_closing_disclosure(request: Request, application_id: str, credit_request_id: str, _user: UserDep):
+    outcome = operate(
+        request,
+        "trid.send_closing_disclosure",
+        path={"application_id": application_id, "credit_request_id": credit_request_id},
+        body={"method": _posted(await request.form()).get("method", "")},
+    )
+    if outcome.ok:
+        return redirect(
+            f"/communications/{outcome.data['communication_ids'][0]}", flash="The Closing Disclosure was sent."
+        )
+    return _disclosure_page(
+        request,
+        application_id,
+        credit_request_id,
+        error=stop_error_context(request, outcome),
+        status_code=outcome.status,
     )
 
 
@@ -133,6 +201,10 @@ async def preview_page(request: Request, application_id: str, notice_id: str, _u
 async def send(request: Request, application_id: str, notice_id: str, _user: UserDep):
     posted = _posted(await request.form())
     body = {"recipient_party_id": posted.get("recipient_party_id", ""), "method": posted.get("method", "")}
+    if notice_id in {"N-04", "N-08-LE", "N-12", "N-13"} and posted.get("credit_request_id"):
+        body["credit_request_id"] = posted["credit_request_id"]
+    if notice_id == "N-08-LE" and posted.get("revision_reason"):
+        body["revision_reason"] = posted["revision_reason"]
     if posted.get("valuation_id"):
         body["valuation_id"] = posted["valuation_id"]
     outcome = operate(
@@ -143,7 +215,7 @@ async def send(request: Request, application_id: str, notice_id: str, _user: Use
         return redirect(f"/communications/{outcome.data['communication_ids'][0]}", flash=sent)
     if outcome.status == 404:
         raise _fail(outcome)
-    return _list_page(request, application_id, error=error_context(outcome), status_code=outcome.status)
+    return _list_page(request, application_id, error=stop_error_context(request, outcome), status_code=outcome.status)
 
 
 def _communication_page(request: Request, communication_id: str, *, error=None, status_code: int = 200):
@@ -180,3 +252,27 @@ async def receipt(request: Request, communication_id: str, _user: UserDep):
     if outcome.status == 404:
         raise _fail(outcome)
     return _communication_page(request, communication_id, error=error_context(outcome), status_code=outcome.status)
+
+
+@router.post("/applications/{application_id}/trid-record/{action}")
+async def record_trid_completion(request: Request, application_id: str, action: str, _user: UserDep):
+    """Record evidence of an act that already happened."""
+    body = _posted(await request.form())
+    path = {"application_id": application_id}
+    if action == "corrected-disclosure":
+        if not body.get("information_event_id"):
+            body.pop("information_event_id", None)
+        outcome = operate(request, "trid.record_corrected_disclosure", path=path, body=body)
+    elif action == "tolerance-cure":
+        outcome = operate(request, "trid.tolerance_cure", path=path, body=body)
+    elif action == "post-consummation-info":
+        body["consumer_amount_changed"] = body.get("consumer_amount_changed") == "yes"
+        body["per_diem_interest_only"] = body.pop("not_per_diem", "") != "yes"
+        outcome = operate(request, "trid.post_consummation_info", path=path, body=body)
+    elif action == "post-consummation-correction":
+        outcome = operate(request, "trid.post_consummation_correction", path=path, body=body)
+    else:
+        raise HTTPException(status_code=404)
+    if outcome.ok:
+        return redirect(f"/applications/{application_id}/notices", flash="The evidence was recorded.")
+    return _list_page(request, application_id, error=error_context(outcome), status_code=outcome.status)

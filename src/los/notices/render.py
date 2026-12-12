@@ -107,28 +107,24 @@ def _ranked_reasons(rt: Runtime, raw: Any) -> list[dict[str, Any]]:
         if not isinstance(code, str) or not rt.catalog.has_code("DenialReason", code):
             raise FactError(f"'{code}' is not a code of the code set DenialReason.", spec_ids=("N-R1",))
         entries.append((int(rank), position, code))
+    from los.denial_reasons import REASONS
+
     labels = {value.code: value.label for value in rt.catalog.codes("DenialReason")}
+    labels.update({code: entry.notice_text for code, entry in REASONS.items() if entry.notice_text})
     return [{"rank": rank, "code": code, "label": labels[code]} for rank, _position, code in sorted(entries)]
 
 
-def _used_for_notice(rt: Runtime, decision_id: str | None, details: Mapping[str, Any]) -> dict[str, list[str]]:
-    """Return `{credit report ID: score IDs}` to print.
-
-    The decision of the notice decides when it names its reports. If it names none, the AR-17 details decide.
-    Details that come from another decision stop the notice: they can miss a report of this one.
-    """
-    if decision_id is not None:
-        named = rt.store.get("credit_decision", decision_id, "credit_reports_used")
-        if named is not None and named.value:
-            return {item["credit_report_id"]: item["credit_score_ids"] for item in named.value}
-        if details.get("decision_ids") and decision_id not in details["decision_ids"]:
-            raise ControlError(
-                "The AR-17 determination reads the credit reports of another decision. "
-                "Send the notice of action of the latest decision.",
-                spec_ids=("AR-17", "DT-1"),
-            )
-    score_ids = details.get("score_disclosure_ids", [])
-    return {report_id: score_ids for report_id in details.get("credit_report_ids", [])}
+def _used_for_notice(decision_id: str | None, details: Mapping[str, Any]) -> tuple[list[str], set[str]]:
+    """Use the AR-17 union and refuse evidence from another decision or unresolved score use."""
+    if decision_id is not None and details.get("decision_ids") and decision_id not in details["decision_ids"]:
+        raise ControlError(
+            "The AR-17 determination reads the credit reports of another decision. "
+            "Send the notice of action of the latest decision.",
+            spec_ids=("AR-17", "DT-1"),
+        )
+    if details.get("score_use_unknown_report_ids"):
+        raise ControlError("Review the evidence of score use before sending the notice.", spec_ids=("AR-17", "DT-1"))
+    return details.get("credit_report_ids", []), set(details.get("score_disclosure_ids", []))
 
 
 def _fictional(name: Any) -> str:
@@ -138,7 +134,13 @@ def _fictional(name: Any) -> str:
 
 
 @implements("173")
-def _consumer_report_content(rt: Runtime, application_id: str, decision_id: str | None = None) -> dict[str, Any] | None:
+def _consumer_report_content(
+    rt: Runtime,
+    application_id: str,
+    decision_id: str | None = None,
+    recipient_party_id: str | None = None,
+    valid_recipients: list[str] | None = None,
+) -> dict[str, Any] | None:
     """Return the AR-17 content, or `None` when the determination says it is not required (DT-1: else stop)."""
     outcome = determinations.effective_outcome(rt.conn, "AR-17", application_id)
     if determinations.is_blocking(outcome):
@@ -146,12 +148,22 @@ def _consumer_report_content(rt: Runtime, application_id: str, decision_id: str 
             "The AR-17 determination is missing or indeterminate. The notice of action must wait for it.",
             spec_ids=("AR-17", "DT-1"),
         )
-    if outcome != CONTENT_REQUIRED:
-        return None
     current = determinations.current(rt.conn, "AR-17", application_id)
     assert current is not None  # effective_outcome found a row
+    if valid_recipients is None:
+        from los.notices.send import recipients_of
+
+        valid_recipients = recipients_of(rt, application_id)
+    report_ids, score_ids = _used_for_notice(decision_id, current.details)
+    if outcome != CONTENT_REQUIRED:
+        return None
     reports = []
-    for report_id, score_ids in _used_for_notice(rt, decision_id, current.details).items():
+    for report_id in report_ids:
+        report = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report_id,)).fetchone()
+        if report is None or report["party_id"] not in valid_recipients:
+            raise ControlError("Review the owner of each report used in the decision.", spec_ids=("AR-17", "DT-1"))
+        if recipient_party_id is not None and report["party_id"] != recipient_party_id:
+            continue
         scores = []
         for score_id in rt.conn.execute(
             "SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,)
@@ -178,11 +190,13 @@ def _consumer_report_content(rt: Runtime, application_id: str, decision_id: str 
                 "scores": scores,
             }
         )
-    return {"free_report_days": FREE_REPORT_DAYS, "reports": reports}
+    return {"free_report_days": FREE_REPORT_DAYS, "reports": reports} if reports else None
 
 
 @implements("N-01", "N-R1")
-def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) -> dict[str, Any]:
+def notice_of_action_data(
+    rt: Runtime, application_id: str, decision_id: str, *, recipient_party_id: str | None = None
+) -> dict[str, Any]:
     """Build the data of N-01 from the decision record. It takes no free text (N-R1).
 
     Stops with `FactError` when the decision, or a value that the notice prints, is not on file. Stops with
@@ -191,6 +205,17 @@ def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) ->
     row = rt.conn.execute("SELECT application_id FROM credit_decision WHERE id = ?", (decision_id,)).fetchone()
     if row is None or row["application_id"] != application_id:
         raise FactError(f"The decision '{decision_id}' does not belong to the application '{application_id}'.")
+    decisions = rt.conn.execute("SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)).fetchall()
+    if len(decisions) > 1:
+        times = {item["id"]: rt.store.get("credit_decision", item["id"], "decided_at") for item in decisions}
+        if all(times.values()) and times[decision_id].value < max(item.value for item in times.values()):
+            raise ControlError("Send the notice of action of the latest decision.", spec_ids=("N-01",))
+    from los.notices.send import recipients_of  # Local import avoids the send/render dependency cycle.
+
+    recipients = recipients_of(rt, application_id)
+    recipient = recipient_party_id if recipient_party_id is not None else recipients[0]
+    if recipient not in recipients:
+        raise FactError("The notice recipient is not a borrower recipient of this application.")
     decision = _fact(rt, "credit_decision", decision_id, "decision")
     reasons: list[dict[str, Any]] = []
     if decision in ADVERSE_DECISIONS:
@@ -204,7 +229,11 @@ def notice_of_action_data(rt: Runtime, application_id: str, decision_id: str) ->
         "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
         "review_request_days": _param(rt, "review_request_days"),
         "reasons": reasons,
-        "consumer_report": _consumer_report_content(rt, application_id, decision_id),
+        "consumer_report": (
+            _consumer_report_content(rt, application_id, decision_id, recipient, recipients)
+            if decision in ADVERSE_DECISIONS
+            else None
+        ),
     }
 
 

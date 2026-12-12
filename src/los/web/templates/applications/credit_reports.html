@@ -38,7 +38,7 @@
       <dt>Bureau</dt>
       <dd>{{ report.cra_name | or_not_recorded }}{% if report.cra_name in simulator_names %} (fictional){% endif %}</dd>
       <dt>Date</dt>
-      <dd>{{ report.pulled_at | date }}</dd>
+      <dd>{{ report.pulled_at | datetime }}</dd>
       <dt>Permissible purpose</dt>
       <dd>{{ report.permissible_purpose | label("credit_report.permissible_purpose") }}</dd>
       <dt>Used in a decision</dt>

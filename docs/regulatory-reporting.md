@@ -16,47 +16,45 @@ For two regimes, the lender sends a report that comes from origination data.
 
 | Report | Receiver | When | Citation | Page | Built |
 | --- | --- | --- | --- | --- | --- |
-| HMDA loan/application register | to verify | Each year by March 1 for the year before (DL-32) | 12 CFR 1003.5(a)(1) | `/reports/hmda` | In part |
+| HMDA loan/application register | Appropriate federal agency, via the CFPB HMDA Platform for the annual file | March 1 for the year before, moved forward if it falls on a Saturday or Sunday (DL-32) | 12 CFR 1003.5(a)(1) | `/reports/hmda` | In part |
 | Young, beginning and small farmers: counts and amounts of loans | to verify | For each reporting period. The date is to verify. | 12 CFR 614.4165 | `/reports/ybs` | Yes |
 
 ### HMDA register
 
 - The institution records each final action within 30 calendar days after the end of its quarter (DL-31, 12 CFR 1003.4(f)).
-- A Compliance Specialist builds the rows of a quarter, corrects the problems and locks the register. The lock needs a complete row or a documented exclusion for each final action (gate G-08).
-- Only a very large reporter must also report each quarter. The specification sets the limit at 60,000 covered loans and applications.
+- A Compliance Specialist builds the rows of a quarter, corrects the problems and locks the register. A covered and consistent final action needs its own row and source history. An action kept out of the register needs an explicit exclusion with an author and a reason. An unresolved action cannot silently disappear into a lock (gate G-08).
+- Reporters with at least 60,000 covered loans and applications in the prior year, excluding purchased covered loans, also report the first three quarters. [Regulation C reporting and interpretation](https://www.consumerfinance.gov/rules-policy/regulations/1003/5/).
 - The institution keeps the annual register for 3 years after it sends it.
 - The working answer for the demonstration is that the institution reports closed-end loans. It does not report open-end lines. This answer is open (OI-01).
 
-The register is built in part. The product does not send it to a receiver. The section "What the product does not make" gives the other limits.
+Recording the exact row is separate from locking the quarter. An annual external submission can be recorded by reporting year with an evidence reference and submission time. It does not send anything or create the annual reporting-year event. See the [reporting-year event issue](./spec/issues/a16-hmda-reporting-year-event-production.md).
 
 ### The register file and its gaps
 
 The product makes the register of one year as a text file. A Compliance Specialist or an Examiner downloads it from the page `/reports/hmda`. A program uses the operation `hmda.lar_file`.
 
-**A file with gaps cannot be filed.** The file of this product has gaps. The screen calls it the "register data file".
+**The demonstration does not produce a file ready to submit.** The screen calls its output the "register data file".
 
-The layout comes from the Filing Instructions Guide for data of 2027 (Version 1.0, November 2026).
+The product recognizes the 2026 and 2027 data years, both using guide version 1.0. It does not guess a layout for any other year. [2026 Filing Instructions Guide](https://ffiec.cfpb.gov/documentation/fig/2026/overview), [2027 Filing Instructions Guide](https://ffiec.cfpb.gov/documentation/fig/2027/overview).
 
 - The first line is the transmittal sheet. It has 15 fields.
 - Each next line is one register row of the four quarters. It has 110 fields.
 - The character `|` separates the fields.
 
-The product makes the file only when the four quarters of the year are locked. A draft is possible before that. The name of a draft has the word DRAFT. Only a Compliance Specialist can make a draft of an open quarter that has rows.
+An open quarter requires a draft request. Only a Compliance Specialist can preview an open quarter that has rows. Locked quarters use the stored rows and do not change when application facts later change. The name still contains DRAFT for an open quarter, withheld values, gaps, failed checks or published syntactical or validity edits that have not run. Locking and filing review are separate.
 
-The product invents no value. A field with no value stays empty. The page and the operation give the list of gaps, with the field number, the name and the reason. For a deferred field, the page links to the requirement, which gives the reason. A field is a gap when it is empty in one line or more. These are the main causes.
+The product distinguishes deliberate guide blanks and allowed codes from fields whose required evidence is missing. It does not invent a value or presume the institution qualifies for a partial exemption. The page and the operation name the field and the reason for each gap. A deferred field can also link to its requirement.
 
 | Cause | Examples |
 | --- | --- |
-| The list `docs/spec/deferred.csv` defers the field. | Loan type, HOEPA status, cost fields |
-| The register does not keep the field. | Property address, credit score, reasons for denial, loan term |
-| The product has no code list for the value. | Ethnicity and race |
-| The guide has no code that is equal to the value. | Loan purpose "refinancing"; sex "not provided" |
-| The register does not say enough. | Two or more applicants; rate spread of a loan that is not higher-priced |
-| The role of the user does not read monitoring information. | Sex and age in the file of an Examiner |
+| The list `docs/spec/deferred.csv` defers the field. | Loan type, HOEPA status, purchaser type |
+| The stored row does not establish the guide value. | An unsupported local code, missing address detail or ambiguous denial evidence |
+| The configured institution or file evidence is missing. | Transmittal details or independent evidence of eligibility for an exemption |
+| The role of the user does not read monitoring information. | Restricted applicant fields in the file of an Examiner |
 
-The codes are in `data/reference/hmda_fig_codes.csv`. No compliance officer confirmed them. When a Compliance Specialist makes the file, the access log records each read of monitoring information.
+When a Compliance Specialist makes the file, the access log records each read of monitoring information. No compliance officer approved this implementation for real filing.
 
-The product does not run the edit checks of the guide.
+The product runs named local checks and distinguishes their findings from edits that did not run. It does not run the complete guide edits or validate the file on the HMDA Platform.
 
 ### Young, beginning and small farmers
 
@@ -81,6 +79,8 @@ The other regimes have no filed report. The examiner reads the application recor
 | Collateral evaluation | Farm Credit Administration |
 | Lending limit | Farm Credit Administration |
 | High volatility commercial real estate | Farm Credit Administration |
+| Real Estate Settlement Procedures Act (Regulation X) | to verify |
+| Military Lending Act | to verify |
 
 ### How an examiner gets the proof
 
@@ -89,7 +89,9 @@ The proof is in two places.
 - The **compliance dashboard** (`/compliance/dashboard`) shows one row for each application and one compliance mark for each regime. Select "All applications" to see each application. A red or yellow mark gives its reasons, with the rule and the citation.
 - The **compliance file** of one application shows the rules, the facts, the deadlines, the sent notices and the decision. Its address is `/applications/<application ID>/compliance-file`. The examiner can print it.
 
-The dashboard shows all regimes together. It does not yet show one regime alone. A program can read one regime with the operation `regimes.dashboard` and the query `regime`.
+The dashboard can show all regimes or one regime. Follow the corresponding report directory entry to the single-regime view. A program can read it with the operation `regimes.dashboard` and the query `regime`.
+
+The RESPA and MLA entries record origination coverage and evidence, not periodic filings. A file can show an open MLA disclosure duty for one exact request and recipient. A fictional bureau indicator, a preview or an unresolved record is not actual safe-harbor or delivery proof.
 
 A compliance mark is a summary that the institution chose. No regulation defines it.
 
@@ -128,14 +130,14 @@ The list `docs/spec/deferred.csv` holds these HMDA fields, which the product doe
 | 110 | HOEPA status |
 | 111 | Purchaser type |
 | 113 | Automated underwriting system and its answer |
-| 114 | NMLSR identifier of the mortgage loan originator |
 | 116 | Initially-payable indicator |
 | 117 | Reverse mortgage indicator |
 | 118 | Count of affordable multifamily units |
-| 119 | Cost fields that come from the disclosures |
 | 120 | Full exclusion tests. The product builds them in part. |
 
-The register also keeps the internal codes of the product. The register file gives the codes of the HMDA Filing Instructions Guide for some fields only. A compliance officer must supply the other codes and confirm all codes before a real report.
+Requirement 119 maps supported cost and term data from Closing Disclosure evidence. The booked-home row and a denied row have automated coverage. Missing or unsupported evidence can still leave a gap. See the [cost evidence limits](./spec/issues/t10-hmda-cost-evidence-limits.md).
+
+The register also keeps internal codes. The exporter maps a value only when the stored row establishes a supported guide value. A compliance officer must approve the mappings and resolve required gaps before real reporting.
 
 ### Regimes that the specification set aside
 
@@ -143,6 +145,5 @@ The product has no report and no compliance mark for the regimes below (OI-10).
 
 - OFAC screening.
 - SAFE Act registration.
-- RESPA.
-- The Military Lending Act and the Servicemembers Civil Relief Act.
+- The Servicemembers Civil Relief Act.
 - State law.

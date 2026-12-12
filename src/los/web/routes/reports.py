@@ -11,7 +11,19 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 
-from los.web.deps import UserDep, error_context, money, operate, rate, redirect, render, yes_no
+from los.operations.local_time import local_date
+from los.web.deps import (
+    UserDep,
+    date_time,
+    error_context,
+    money,
+    operate,
+    rate,
+    redirect,
+    render,
+    stop_error_context,
+    yes_no,
+)
 from los.web.routes.applications import words
 from los.web.routes.compliance import _data, _posted, _worded
 from los.web.routes.facts import (
@@ -86,6 +98,10 @@ DETAIL_WORDS = {
     "requested_on": "Asked for on",
     "approved_by": "Approved by",
     "approved_on": "Approved on",
+    "refused_by": "Refused by",
+    "refused_at": "Refused at",
+    "refusal_reason": "Reason for refusal",
+    "status": "Decision status",
     "authority": "Authority",
     "number": "Exception number",
     "exception": "Exception",
@@ -113,7 +129,7 @@ RETENTION_WORDS = {
 def _period(request: Request, start: str, end: str) -> dict[str, str]:
     """The period of a report. The default is the year of the clock date up to the clock date."""
     about = operate(request, "system.about")
-    today = about.data["now"][:10] if about.ok else ""
+    today = (local_date(about.data["now"]) or "") if about.ok else ""
     return {"period_start": start or (today[:4] + "-01-01" if today else ""), "period_end": end or today}
 
 
@@ -404,7 +420,7 @@ def _hmda_rows(request: Request, rows: list[dict]) -> list[dict]:
     for row in rows:
         # A locked quarter holds no monitoring information for a role that cannot read it.
         others = [key for key in HMDA_LABELS if key not in HMDA_MAIN and (key != "monitoring" or key in row)]
-        others += sorted(key for key in row if key not in HMDA_LABELS)
+        others += sorted(key for key in row if key not in HMDA_LABELS and key not in {"applicant_slots", "fig_values"})
         found.append(
             {
                 "application_id": row.get("application_id"),
@@ -428,6 +444,24 @@ def _hmda_problem(text: str, known: dict[str, str]) -> str:
         if rest == "is not determined":
             return f"{label}: not determined."
     return say(text, known)
+
+
+@router.get("/reports/hmda/exclusions")
+async def hmda_exclusions_page(request: Request, _user: UserDep):
+    outcome = operate(request, "hmda.exclusions")
+    data = _data(outcome)
+    items = [
+        {
+            **item,
+            "name": record_name(request, item["credit_request_id"], "credit_request"),
+            "applications": [
+                (aid, record_name(request, aid, "application"))
+                for aid in records(request)["applications"].get(item["credit_request_id"], [])
+            ],
+        }
+        for item in data["items"]
+    ]
+    return render(request, "reports/hmda_exclusions.html", items=items)
 
 
 def _hmda_page(request: Request, quarter: str, *, error=None, status_code: int = 200):
@@ -457,6 +491,10 @@ def _hmda_page(request: Request, quarter: str, *, error=None, status_code: int =
         problems=[
             {
                 "name": record_name(request, item["credit_request_id"], "credit_request"),
+                "applications": [
+                    (aid, record_name(request, aid, "application"))
+                    for aid in records(request)["applications"].get(item["credit_request_id"], [])
+                ],
                 "problems": [_hmda_problem(text, known) for text in item["problems"]],
             }
             for item in data["problems"]
@@ -473,7 +511,19 @@ GAP_NAMES = {
 
 def _gap(item: dict) -> dict:
     """One gap in the words of the screen. The trace page of a deferred requirement gives its reason."""
-    return {**item, "name": GAP_NAMES.get((item["record"], item["field_number"]), item["name"])}
+    name = GAP_NAMES.get((item["record"], item["field_number"]), item["name"])
+    reason = item["reason"].replace("its result", "its outcome")
+    if (item["record"], item["field_number"]) in GAP_NAMES:
+        reason = reason.replace("State", "postal abbreviation")
+    return {**item, "name": name, "reason": reason}
+
+
+def _hmda_validation(review: dict) -> dict:
+    """Group edits outside the local review by the reason why they did not run."""
+    not_run: dict[str, list[str]] = {}
+    for entry in review["not_run"]:
+        not_run.setdefault(entry["reason"], []).append(entry["edit"])
+    return {**review, "not_run_groups": not_run}
 
 
 def _register_years(request: Request, user: dict) -> list[dict]:
@@ -491,7 +541,19 @@ def _register_years(request: Request, user: dict) -> list[dict]:
         if not draft or "compliance" in user["roles"]:
             made = operate(request, "hmda.lar_file", path={"year": year}, query={"draft": "true"} if draft else {})
             if made.ok:
-                entry = {**entry, "made": True, "gaps": [_gap(item) for item in made.data["gaps"]]}
+                entry = {
+                    **entry,
+                    "made": True,
+                    "gaps": [_gap(item) for item in made.data["gaps"]],
+                    "redacted": made.data["redacted"],
+                    "guide": made.data["guide"],
+                    "is_draft": made.data["draft"],
+                    "filing_review": made.data["filing_review"],
+                    "validation": _hmda_validation(made.data["validation"]),
+                }
+        submission = operate(request, "hmda.external_submission", path={"year": year})
+        if submission.ok:
+            entry["submission"] = submission.data["submission"]
         found.append(entry)
     return found
 
@@ -523,6 +585,10 @@ async def hmda_file(request: Request, year: str, user: UserDep, draft: str = "")
         elif error["code"] == "restricted":
             error["message"] = "Only a Compliance Specialist can make a draft of an open quarter."
         return _choose_page(request, user, error=error, status_code=outcome.status)
+    if outcome.data["filing_review"] == "unsupported_year":
+        return _choose_page(
+            request, user, error={"message": "No supported filing guide is available for this year."}, status_code=409
+        )
     return Response(
         outcome.data["content"].encode("utf-8"),
         media_type="text/plain; charset=utf-8",
@@ -561,10 +627,24 @@ async def hmda_lock(request: Request, quarter: str, _user: UserDep):
     outcome = operate(request, "hmda.lock", path={"quarter": quarter}, body={})
     if outcome.ok:
         return redirect(f"/reports/hmda/{quarter}", flash="The register is locked.")
-    return _hmda_page(request, quarter, error=error_context(outcome), status_code=outcome.status)
+    error = stop_error_context(request, outcome, hmda=True)
+    return _hmda_page(request, quarter, error=error, status_code=outcome.status)
 
 
 # ------------------------------------------------------------------------------------------------ period reports
+
+
+@router.get("/reports/classification")
+async def classification_page(request: Request, _user: UserDep):
+    outcome = operate(request, "reports.classification")
+    if not outcome.ok:
+        return render(request, "reports/classification.html", status_code=outcome.status, error=error_context(outcome))
+    return render(
+        request,
+        "reports/classification.html",
+        data=outcome.data,
+        missing=[record_name(request, loan_id, "loan") for loan_id in outcome.data["missing_principal"]],
+    )
 
 
 @router.get("/reports/ybs")
@@ -602,6 +682,8 @@ def _detail(request: Request, key: str, value: Any, roles: dict[str, str]) -> di
         return item
     if key == "rule_id":
         return {**item, "spec_id": value}
+    if key == "refused_at":
+        return {**item, "value": date_time(None, value)}
     if key in ("outcome", "original_outcome", "duty_pair"):
         return {**item, "value": say(words(value))}
     if key == "authority":
@@ -725,7 +807,9 @@ def _lineage(request: Request, node: dict, users: dict[str, str]) -> dict:
         facts.append(
             {
                 "record": entity_words(entity) if record == "A record" else f"{entity_words(entity)}: {record}",
-                "label": say(attribute.get("label") or words(name)),
+                "label": "Property jurisdiction"
+                if (entity, name) == ("collateral", "state")
+                else say(attribute.get("label") or words(name)),
                 "history": f"/e/{entity}/{entity_id}/{name}/history",
                 "value": shown(fact["value"], attribute, known),
                 "source": SOURCE_WORDS.get(fact["source"], words(fact["source"])),
@@ -774,3 +858,32 @@ async def lineage_page(request: Request, determination_id: str, _user: UserDep):
     data = _data(operate(request, "reports.lineage", path={"determination_id": determination_id}))
     known = records(request)["names"]
     return render(request, "reports/lineage.html", d=_lineage(request, data, known), determination_id=determination_id)
+
+
+@router.post("/reports/hmda/{quarter}/recorded-rows")
+async def hmda_recorded_row(request: Request, quarter: str, _user: UserDep):
+    posted = await request.form()
+    outcome = operate(
+        request,
+        "hmda.record_row_evidence",
+        path={"quarter": quarter},
+        body={"credit_request_id": posted.get("credit_request_id", "")},
+    )
+    if outcome.ok:
+        return redirect(f"/reports/hmda/{quarter}", flash="The stored row evidence was recorded.")
+    return _hmda_page(request, quarter, error=error_context(outcome), status_code=outcome.status)
+
+
+@router.post("/reports/hmda/{year}/external-submission")
+async def hmda_external_submission(request: Request, year: str, user: UserDep):
+    posted = await request.form()
+    fields = ("submitted_at", "issuing_agency", "acknowledgment", "certifier", "supporting_document")
+    outcome = operate(
+        request,
+        "hmda.record_external_submission",
+        path={"year": year},
+        body={name: posted.get(name, "") for name in fields},
+    )
+    if outcome.ok:
+        return redirect("/reports/hmda", flash="The external submission evidence was recorded.")
+    return _choose_page(request, user, error=error_context(outcome), status_code=outcome.status)

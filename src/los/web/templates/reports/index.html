@@ -39,6 +39,10 @@
   <tr><th scope="row">{{ row.report }}</th><td>{{ row.receiver }}</td><td>{{ row.when_due }}</td>
     <td>{{ report_link(row) }}</td></tr>
   {% endfor %}
+  {% if can("reports.classification") %}
+  <tr><th scope="row">Original booked principal by activity</th><td>The institution uses the report.</td>
+    <td>No report is due.</td><td><a href="/reports/classification">Booked principal by activity</a></td></tr>
+  {% endif %}
   <tr><th scope="row">Overrides and exceptions</th><td>No receiver. The institution uses the list.</td>
     <td>No report is due.</td><td><a href="/reports/overrides">Overrides and exceptions</a></td></tr>
   </tbody>

@@ -1,0 +1,3 @@
+method,operation,roles
+GET,flood.determination_completion_options,loan_officer customer_service_rep compliance examiner
+POST,flood.record_determination_completion,loan_officer compliance

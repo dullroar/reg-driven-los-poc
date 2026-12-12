@@ -23,6 +23,8 @@ Seed files (`data/seed/<scenario>/`):
 - `settings.csv` has the columns `key,value`. `load_seed` writes each row into `app_setting` only when the
   caller gives `settings=True`. With `set_clock=False`, it does not write the key `demo_now`, which is the
   demonstration clock. `seed_clock(seed_dir)` returns the moment of that key.
+- `seed_events.csv` imports supported dated EV-10 denial history after the seed facts. It validates the decision,
+  actor, scope and timestamps without firing live event handlers.
 - A row that the catalog refuses stops the load with the file name, the line number and the reason.
   The whole load is one transaction: a stop leaves no partial data.
 - A module can register a function `(conn, store)` with `@after_seed`, for example to set a derived value.
@@ -37,6 +39,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from los.catalog import Catalog, load_catalog
@@ -51,6 +54,7 @@ SEED_USER = "seed"
 USERS_FILE = "users.csv"
 EXPECTED_FILE = "expected.csv"
 SETTINGS_FILE = "settings.csv"
+SEED_EVENTS_FILE = "seed_events.csv"
 # The same key as `los.operations.registry.DEMO_NOW_KEY`. This layer does not import the operations.
 DEMO_NOW_KEY = "demo_now"
 ROLES_FILE = "roles.csv"
@@ -265,10 +269,133 @@ def _load_entity_file(
                     as_of_date=row.get("_as_of_date") or None,
                     verification_status=row.get("_verification_status") or "unverified",
                 )
-            except (FactError, ValueError) as error:
+            except (FactError, ValueError, InvalidOperation) as error:
                 reason = error.message if isinstance(error, FactError) else str(error)
                 raise LoadError(f"{where}: {reason}") from None
     return len(rows)
+
+
+def _load_seed_events(conn: sqlite3.Connection, store: FactStore, path: Path) -> int:
+    """Import explicitly dated decision history without firing live workflow handlers."""
+    count = 0
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            try:
+                if row.get("event_type") != "EV-10":
+                    raise ValueError("only EV-10 decision history is supported")
+                occurred = datetime.fromisoformat(row["occurred_at"])
+                recorded = datetime.fromisoformat(row["recorded_at"])
+                if occurred.tzinfo is None or recorded.tzinfo is None or recorded < occurred:
+                    raise ValueError("history times need offsets and recorded time cannot precede occurrence")
+                payload = json.loads(row["payload"])
+                if not isinstance(payload, dict):
+                    raise ValueError("decision payload must be an object")
+                required = {
+                    "decision_id",
+                    "decision",
+                    "state",
+                    "risk_rating",
+                    "exposure",
+                    "authority_basis",
+                    "exceptions",
+                    "approved_request_ids",
+                    "affected_request_ids",
+                    "primary_applicant_ids",
+                }
+                if (
+                    set(payload) != required
+                    or type(payload["risk_rating"]) is not int
+                    or type(payload["exceptions"]) is not bool
+                ):
+                    raise ValueError("decision payload has invalid fields")
+                amount = Decimal(str(payload["exposure"]))
+                if (
+                    not amount.is_finite()
+                    or amount < 0
+                    or not 1 <= payload["risk_rating"] <= 14
+                    or payload["decision"] != "deny"
+                    or payload["state"] != "denied"
+                    or payload["approved_request_ids"]
+                ):
+                    raise ValueError("only a denial with no approved requests and a valid rating is supported")
+                if any(
+                    not isinstance(payload[name], list) or any(not isinstance(v, str) or not v for v in payload[name])
+                    for name in ("approved_request_ids", "affected_request_ids", "primary_applicant_ids")
+                ):
+                    raise ValueError("decision scope must contain identifier lists")
+                decision_id = payload["decision_id"]
+                decision = conn.execute(
+                    "SELECT application_id FROM credit_decision WHERE id = ?", (decision_id,)
+                ).fetchone()
+                if not decision or decision["application_id"] != row["application_id"]:
+                    raise ValueError("decision does not belong to the application")
+                request_ids = {
+                    r["id"]
+                    for r in conn.execute(
+                        "SELECT id FROM credit_request WHERE application_id = ?", (row["application_id"],)
+                    )
+                }
+                party_ids = {
+                    r["party_id"]
+                    for r in conn.execute(
+                        "SELECT party_id FROM application_party WHERE application_id = ?", (row["application_id"],)
+                    )
+                }
+                if (
+                    not set(payload["affected_request_ids"]) <= request_ids
+                    or not set(payload["approved_request_ids"]) <= request_ids
+                    or not set(payload["primary_applicant_ids"]) <= party_ids
+                ):
+                    raise ValueError("decision scope contains unrelated parties or requests")
+                requested = [
+                    store.get("credit_request", request, "requested_amount")
+                    for request in payload["affected_request_ids"]
+                ]
+                if (
+                    not requested
+                    or any(item is None for item in requested)
+                    or amount < sum(item.value for item in requested)
+                ):
+                    raise ValueError("decision exposure is below its documented request amounts")
+
+                def value(name, decision_id=decision_id):
+                    fact = store.get("credit_decision", decision_id, name)
+                    return fact.value if fact else None
+
+                if (
+                    value("decided_at") != occurred
+                    or value("decided_by") != [row["recorded_by"]]
+                    or value("authority_basis") != payload["authority_basis"]
+                    or value("decision") != payload["decision"]
+                    or str(value("risk_rating")) != str(payload["risk_rating"])
+                ):
+                    raise ValueError("decision history does not match its recorded facts")
+                if conn.execute("SELECT 1 FROM app_user WHERE user_id = ?", (row["recorded_by"],)).fetchone() is None:
+                    raise ValueError("decision actor is not a known user")
+                encoded = json.dumps(payload, sort_keys=True)
+                prior = conn.execute(
+                    "SELECT occurred_at, recorded_at, recorded_by, payload FROM event WHERE "
+                    "application_id = ? AND event_type = 'EV-10' AND json_extract(payload, '$.decision_id') = ?",
+                    (row["application_id"], decision_id),
+                ).fetchall()
+                if prior:
+                    if len(prior) != 1 or tuple(prior[0]) != (
+                        row["occurred_at"],
+                        row["recorded_at"],
+                        row["recorded_by"],
+                        encoded,
+                    ):
+                        raise ValueError("decision history conflicts with an existing event")
+                    continue
+                conn.execute(
+                    "INSERT INTO event (application_id, event_type, occurred_at, recorded_at, recorded_by, payload) "
+                    "VALUES (?, 'EV-10', ?, ?, ?, ?)",
+                    (row["application_id"], row["occurred_at"], row["recorded_at"], row["recorded_by"], encoded),
+                )
+                count += 1
+            except (KeyError, TypeError, ValueError, InvalidOperation) as error:
+                raise LoadError(f"{path.name}: invalid decision history: {error}") from error
+    return count
 
 
 def load_seed(
@@ -300,7 +427,7 @@ def load_seed(
             settings_file = folder / SETTINGS_FILE
             if settings and settings_file.exists():
                 _load_settings(conn, settings_file, set_clock)
-            other = (USERS_FILE, EXPECTED_FILE, SETTINGS_FILE)
+            other = (USERS_FILE, EXPECTED_FILE, SETTINGS_FILE, SEED_EVENTS_FILE)
             known = {p.stem: p for p in folder.glob("*.csv") if p.name not in other}
             for name in known:
                 if name not in order:
@@ -314,4 +441,8 @@ def load_seed(
                 raise LoadError(f"{where}: there is no party {party_id}")
         for step in _SEED_STEPS:
             step(conn, store)
+        for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+            event_file = folder / SEED_EVENTS_FILE
+            if event_file.exists():
+                _load_seed_events(conn, store, event_file)
     return {"users": users, "rows": count}

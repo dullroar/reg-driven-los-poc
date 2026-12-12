@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+collateral,hmda_primary_agricultural_use,Tri,,M,080,3.5 AR-08,HMDA primary agricultural use,"Primary agricultural use of the real property containing the securing dwelling. Record effective date, source and supporting evidence under F-1; unknown is distinct from false."

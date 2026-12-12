@@ -1,0 +1,3 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,atr_evidence,Record,,M,AR-22,5 AR-22,Ability-to-repay evidence,The scoped loan terms and documentary evidence for an authorized underwriter's conclusion.
+credit_request,atr_scope_evidence,Record,,M,AR-22,5 AR-22,Ability-to-repay scope evidence,Documented evidence of a transaction exclusion or a construction phase.

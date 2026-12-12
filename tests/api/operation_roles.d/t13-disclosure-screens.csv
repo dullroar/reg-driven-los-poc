@@ -1,0 +1,2 @@
+method,operation,roles
+POST,trid.send_closing_disclosure,closer

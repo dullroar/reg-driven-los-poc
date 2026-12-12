@@ -1,0 +1,4 @@
+method,operation,roles
+POST,respa_x.record_occurrence,loan_officer compliance
+POST,respa_x.record_provision,loan_officer compliance
+GET,respa_x.occurrence,loan_officer compliance examiner

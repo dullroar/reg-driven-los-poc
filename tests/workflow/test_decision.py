@@ -23,6 +23,7 @@ from los.workflow.decision import decisions_without_delegation, record_decision
 from los.workflow.events import events_of
 from los.workflow.states import status_of
 from los.workflow.terms import reconcile, record_terms
+from tests.organization_support import assign_office
 
 pytestmark = pytest.mark.spec("CD-1", "CD-2", "IC-1", "IC-2")
 
@@ -84,9 +85,11 @@ def drt(rt):
     _determine(rt, "AR-11", APP, "full_time")
     _determine(rt, "AR-12", APP, "in_territory", record_on_file=True)
     _determine(rt, "AR-15", APP, "within_limit")
+    _fact(rt, "application_party", "AP1", "role", "applicant")
     _fact(rt, "application_party", "AP1", "liability", "primary")
     _fact(rt, "party", "P1", "identity_verification", {"method": "id", "result": "verified"})
     _fact(rt, "party", "P1", "alert_status", "none")
+    assign_office(rt, APP)
     return rt
 
 
@@ -317,6 +320,7 @@ def test_decider_entered_the_income_is_refused_then_allowed_with_a_compensating_
 
 def test_decider_ordered_the_valuation_is_refused(drt):
     _row(drt, "collateral", "COL1")
+    _fact(drt, "collateral", "COL1", "collateral_type", "equipment", by="setup")
     _row(drt, "collateral_link", "CL1", credit_request_id=REQUEST, collateral_id="COL1")
     _determine(drt, "AR-13", "CL1", "not_real_estate")  # G-03 reads one AR-13 outcome for each link
     _row(drt, "valuation", "V1", collateral_id="COL1")

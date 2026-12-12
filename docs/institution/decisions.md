@@ -139,7 +139,7 @@ This institution is fictional. Never present it as a real one.
 ## OI-08: Qualified mortgages and ability to repay
 
 - Question: Which consumer loans are qualified mortgages?
-- Answer: Each consumer-purpose, dwelling-secured, closed-end rural home loan is subject to ability-to-repay. The institution holds them in portfolio as small-creditor portfolio qualified mortgages (1026.43(e)(5)). It falls back to General QM or documented non-QM ATR.
+- Answer: The institution intends qualifying consumer loans to be small-creditor portfolio qualified mortgages. Assess coverage and each transaction under AR-22. Record the general ATR conclusion when applicable. **[P: owner decision 2026-12-09; counsel to confirm]**
 - Basis: FCA memos explain the small-creditor thresholds for System institutions. No association states its QM policy publicly. Confidence: medium.
 - Review needed: small-creditor status with the combined assets of the ACA and its subsidiaries; whether loans are sold.
 - Sources:

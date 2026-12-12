@@ -160,7 +160,7 @@ def test_the_five_parts_of_a_booked_home_loan(booked):
     assert [item["regime_id"] for item in found["regimes"]][:3] == ["reg_z_trid", "hpml", "ecoa"]
     trid = regime(found, "reg_z_trid")
     assert trid["mark"] and trid["reasons"]
-    assert {item["rule_id"] for item in trid["determinations"]} == {"AR-03", "AR-04"}
+    assert {item["rule_id"] for item in trid["determinations"]} == {"AR-03", "AR-04", "AR-22"}
     assert all(item["rationale"] and item["citations"] and item["evaluated_at"] for item in trid["determinations"])
     estimate = next(item for item in trid["deadlines"] if item["deadline_rule_id"] == "DL-01")
     assert estimate["status"] == "met" and estimate["due_at"] and estimate["met_by"]["event_type"] == "EV-05"

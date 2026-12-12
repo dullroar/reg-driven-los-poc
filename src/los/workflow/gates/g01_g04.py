@@ -24,6 +24,7 @@ from los.clock import INSTITUTION_ZONE
 from los.deadlines.trid import receipt_day
 from los.errors import ControlError, FactError
 from los.notices.render import _consumer_report_content
+from los.reports.classification import supported_activity
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
@@ -269,13 +270,33 @@ def _valuation_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     return blockers
 
 
+def joint_offer_exception(rt: Runtime, application_id: str) -> tuple[str, int | None]:
+    """Assess actual intent and return a matching approved demo exception ID, if any."""
+    from los.rules.ar_joint_intent import assess_joint_intent
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+
+    joint_context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+    joint = assess_joint_intent(joint_context, application_id)
+    if joint.outcome == "late_joint_intent":
+        stored = determinations.current(rt.conn, "G-03", application_id)
+        approved = determinations.approved_override_of(rt.conn, stored.determination_id) if stored else None
+        matching = (
+            stored is not None
+            and stored.outcome == joint.outcome
+            and stored.details == joint.details
+            and stored.facts_read == joint_context.facts_read
+            and stored.missing_facts == joint.missing_facts
+        )
+        if matching and approved and approved["outcome"] == "late_demo_exception":
+            return joint.outcome, approved["override_id"]
+    return joint.outcome, None
+
+
 @gate("G-03")
 @implements("G-03")
 def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
-    """Stop the credit decision. Underwriting standards and authority are checked by `record_decision`.
-
-    With `context["decision"] == "deny"` only the status item applies.
-    """
+    """Stop the credit decision. Denial checks only status; offer checks also assess joint intent."""
     blockers: list[Blocker] = []
     status = status_of(rt, application_id)
     if status not in DECISION_STATES:
@@ -285,9 +306,57 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
             )
         )
     if context.get("decision") == "deny":
-        # Do not prevent a denial for a condition that prevents approval.
-        # See f04-review-workflow-denial-gate.
         return result_of(blockers)
+    from los.workflow.gates.atr import blockers as atr_blockers
+
+    blockers.extend(
+        atr_blockers(
+            rt, application_id, "G-03", proposed_terms=context.get("proposed_terms"), decision=context.get("decision")
+        )
+    )
+    from los.workflow.gates.mla_mapr_draft import mapr_blockers
+
+    blockers.extend(mapr_blockers(rt, application_id, "G-03", context.get("proposed_terms")))
+    from los.workflow.gates.mla_terms_draft import terms_blockers
+
+    blockers.extend(terms_blockers(rt, application_id, "G-03", context.get("proposed_terms")))
+    from los.services.organizations import valid_pair
+
+    institution = _fact(rt, "application", application_id, "originating_institution_id")
+    office = _fact(rt, "application", application_id, "originating_office_id")
+    if not valid_pair(rt, institution, office):
+        blockers.append(Blocker("G03_ORGANIZATION_MISSING", "Record the institution and its office.", "028"))
+    activity_codes = {item.code for item in rt.catalog.codes("credit_request.business_activity_class")}
+    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
+        request_id = row["id"]
+        purpose = determinations.effective_outcome(rt.conn, "AR-01", request_id)
+        if purpose in {"business_commercial", "agricultural"}:
+            facts = {
+                "business_activity_class": _fact(rt, "credit_request", request_id, "business_activity_class"),
+                "classification_basis": _fact(rt, "credit_request", request_id, "classification_basis"),
+            }
+            if supported_activity(facts, rt.clock.today(), activity_codes) is None:
+                blockers.append(
+                    Blocker(
+                        "G03_ACTIVITY_CLASS_MISSING",
+                        f"Credit request {request_id} needs a supported business activity class.",
+                        "041",
+                    )
+                )
+    joint_outcome, exception_id = joint_offer_exception(rt, application_id)
+    if joint_outcome == "late_joint_intent":
+        if exception_id is None:
+            blockers.append(
+                Blocker("G03_JOINT_INTENT_LATE", "Joint intent was stated after the application date.", "G-03")
+            )
+    elif joint_outcome not in {"not_joint", "joint_intent_proved"}:
+        blockers.append(
+            Blocker(
+                "G03_JOINT_INTENT_MISSING",
+                "Joint intent at application is not established for every applicant.",
+                "G-03",
+            )
+        )
 
     blockers.extend(determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"]))
 

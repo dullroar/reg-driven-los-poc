@@ -1,0 +1,38 @@
+<section class="decision-section" aria-label="Debt-to-income and residual income">
+  <h2>Debt-to-income and residual income</h2>
+  {% for item in dti %}
+  <h3>{{ ("credit_request:" ~ item.request_id) | name }}</h3>
+  {% if item.status == "missing" %}
+  <p>Monthly income and debt evidence has not been recorded.</p>
+  {% else %}
+  <dl class="facts">
+    <dt>Verified monthly income</dt><dd>{{ item.monthly_income | money }}</dd>
+    <dt>Monthly covered loan payment</dt><dd>{{ item.covered_payment | money if item.covered_payment is not none else "Needs review" }}</dd>
+    <dt>Total monthly debt</dt><dd>{{ item.monthly_debt | money if item.monthly_debt is not none else "Needs review" }}</dd>
+    {% if item.status == "complete" %}
+    <dt>Debt-to-income</dt><dd>{{ item.dti_percent }}%</dd>
+    <dt>Monthly residual income</dt><dd>{{ item.residual_income | money }}</dd>
+    {% endif %}
+  </dl>
+  {% for label, items in [("Monthly income sources", item.income_components), ("Monthly debt obligations", item.debt_components)] %}
+  {% if items %}
+  <h4>{{ label }}</h4>
+  <table>
+    <thead><tr><th>Item</th><th>Source</th><th>Monthly amount</th></tr></thead>
+    <tbody>
+    {% for component in items %}
+    <tr>
+      <td>{{ component.description }}</td><td>{{ component.source }}</td>
+      <td>{% if component.exclusion_reason %}{{ component.exclusion_reason }}{% else %}{{ component.monthly_amount | money }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% endfor %}
+  {% if item.exclusions %}
+  <ul>{% for reason in item.exclusions %}<li>{{ reason }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% endif %}
+  {% endfor %}
+</section>

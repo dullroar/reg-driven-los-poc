@@ -12,6 +12,8 @@ from los.errors import ControlError, FactError
 from los.notices import content
 from los.notices.render import render
 from los.notices.send import send_notice
+from los.services import disclosures
+from los.services.score_notice_basis import Basis, record_basis
 from los.workflow.events import events_of, record_event
 
 APP = "APP1"
@@ -53,6 +55,7 @@ def app_rt(rt):
     key(rt, "application", APP)
     key(rt, "party", "P1")
     key(rt, "application_party", "AP1", application_id=APP, party_id="P1")
+    put(rt, "application_party", "AP1", "role", "applicant")
     put(rt, "party", "P1", "legal_name", "Pat Sample")
     put(rt, "party", "P1", "party_kind", "individual")
     key(rt, "credit_request", CR, application_id=APP)
@@ -210,15 +213,152 @@ def test_a_report_that_ar18_does_not_read_is_refused(app_rt):
 def test_the_send_records_the_event_of_dl30_after_the_approval(app_rt, notice_id):
     use_report(app_rt)
     determine(app_rt, OUTCOMES[notice_id])
+    evidence = {
+        "route": "n12" if notice_id == "N-12" else "d",
+        "report_id": "RPT1",
+        "score_id": "SC1",
+        "provider": "Sample Credit Bureau",
+    }
+    if notice_id == "N-12":
+        evidence["score_used"] = True
+    record_basis(app_rt, APP, CR, "P1", evidence, by="u1")
 
     def send():
-        data = BUILDERS[notice_id](app_rt, APP)
-        send_notice(app_rt, APP, notice_id, recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+        sender = (
+            disclosures.send_risk_based_pricing_notice
+            if notice_id == "N-12"
+            else disclosures.send_credit_score_disclosure
+        )
+        sender(app_rt, APP, method="us_mail", by="u1")
 
+    if notice_id == "N-12":
+        with pytest.raises(ControlError):
+            send()
+        assert not events_of(app_rt, APP, "risk_based_pricing_notice_sent")
+        record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
     send()
-    assert len(events_of(app_rt, APP, "risk_based_pricing_notice_sent")) == 1
-    assert condition_state(app_rt, APP, "DL-30") == "open"  # the approval was not communicated yet
-    record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
-    assert condition_state(app_rt, APP, "DL-30") == "open"
+    (sent,) = events_of(app_rt, APP, "risk_based_pricing_notice_sent")
+    assert sent.payload["credit_request_id"] == CR
+    assert isinstance(sent.payload["score_duty_id"], int)
+    assert sent.payload["notice_id"] == notice_id
+    (communication_id,) = sent.payload["communication_ids"]
+    recipient = app_rt.conn.execute(
+        "SELECT recipient_party_id FROM communication WHERE communication_id = ?", (communication_id,)
+    ).fetchone()
+    assert recipient["recipient_party_id"] == "P1"
+    assert condition_state(app_rt, APP, "DL-30") == "met"
+    if notice_id == "N-13":
+        record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
+        assert condition_state(app_rt, APP, "DL-30") == "met"
     send()
     assert condition_state(app_rt, APP, "DL-30") == "met"
+
+
+@pytest.mark.spec("DL-30")
+@pytest.mark.parametrize("notice_id", ["N-12", "N-13"])
+def test_legacy_single_consumer_send_without_provenance_does_not_satisfy_the_duty(app_rt, notice_id):
+    use_report(app_rt)
+    determine(app_rt, OUTCOMES[notice_id])
+    record_event(app_rt, APP, "EV-11", by="u1", payload={"decision": "approve"})
+    data = BUILDERS[notice_id](app_rt, APP)
+    send_notice(app_rt, APP, notice_id, recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    (sent,) = events_of(app_rt, APP, "risk_based_pricing_notice_sent")
+    assert "score_duty_id" not in sent.payload
+    assert condition_state(app_rt, APP, "DL-30") == "open"
+
+
+def basis(monkeypatch, route, party="P1"):
+    monkeypatch.setattr(
+        "los.services.score_notice_basis.resolve",
+        lambda rt, app, request, person: Basis(
+            route,
+            report_id="RPT1",
+            score_id="SC1" if route in {"n12_score", "n13_d"} else None,
+            provider="Actual Provider",
+            evidence_event_id=42 if person == party else 43,
+            evidence={"regular_agency": "Regular Agency"},
+        ),
+    )
+
+
+@pytest.mark.spec("AR-18", "DL-30")
+@pytest.mark.parametrize(
+    "route,notice", [("n12_score", "N-12"), ("n12_no_score", "N-12"), ("n13_d", "N-13"), ("n13_f", "N-13")]
+)
+def test_scoped_notice_routes(app_rt, monkeypatch, route, notice):
+    basis(monkeypatch, route)
+    data = content.score_notice_data(app_rt, APP, notice, CR, ["P1"])
+    text = render(notice, data).text
+    assert data["score_notice_route"] == route
+    assert data["score_notice_basis_id"] == 42
+    assert data["addressees"] == ["Pat Sample"]
+    assert data["section_609g_combined"] == (route == "n13_d")
+    if route in {"n12_score", "n13_d"}:
+        assert "Credit score: 640" in text and "Actual Provider" in text
+    else:
+        assert data["scores"] == [] and "Credit score: 640" not in text
+    if route == "n12_no_score":
+        assert "was used to set the terms" not in text
+    if route == "n13_f":
+        assert "Regular Agency" in text and "generally unavailable" in text
+        assert "AnnualCreditReport.com" in text and "dispute" in text
+        assert "NOTICE TO THE HOME LOAN APPLICANT" not in text
+
+
+@pytest.mark.spec("DL-30")
+def test_joint_notice_requires_score_free_and_identical_complete_addresses(app_rt, monkeypatch):
+    key(app_rt, "party", "P2")
+    put(app_rt, "party", "P2", "legal_name", "Sam Sample")
+    for party in ("P1", "P2"):
+        address = f"A-{party}"
+        key(app_rt, "address", address, party_id=party)
+        for attribute, value in (
+            ("address_type", "mailing"),
+            ("line1", "1 Main St"),
+            ("city", "Ames"),
+            ("state", "IA"),
+            ("postal_code", "50010"),
+        ):
+            put(app_rt, "address", address, attribute, value)
+    basis(monkeypatch, "n12_no_score")
+    data = content.score_notice_data(app_rt, APP, "N-12", CR, ["P1", "P2"])
+    text = render("N-12", data).text
+    assert "Pat Sample and Sam Sample" in text and "1 Main St" in text
+    assert data["score_notice_basis_ids"] == {"P1": 42, "P2": 43}
+    put(app_rt, "address", "A-P2", "postal_code", "50011")
+    with pytest.raises(ControlError, match="same address"):
+        content.score_notice_data(app_rt, APP, "N-12", CR, ["P1", "P2"])
+    basis(monkeypatch, "n12_score")
+    with pytest.raises(ControlError, match="score-free"):
+        content.score_notice_data(app_rt, APP, "N-12", CR, ["P1", "P2"])
+
+
+@pytest.mark.spec("AR-18", "DL-30")
+def test_n12_names_decision_report_agencies_only_for_recipient(app_rt, monkeypatch):
+    key(app_rt, "party", "P2")
+    key(app_rt, "credit_decision", "D1", application_id=APP)
+    for report, party, agency in (("RPT2", "P1", "Second Bureau"), ("RPT3", "P2", "Sibling Bureau")):
+        key(app_rt, "credit_report", report, party_id=party)
+        for field, value in (("cra_name", agency), ("cra_address", "2 Main St"), ("cra_phone", "555-0102")):
+            put(app_rt, "credit_report", report, field, value)
+    put(
+        app_rt,
+        "credit_decision",
+        "D1",
+        "credit_reports_used",
+        [{"credit_report_id": "RPT1", "credit_score_ids": ["SC1"]}],
+    )
+    app_rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at)"
+        " VALUES ('AR-17', '2', 'application', ?, 'content_required', ?, ?)",
+        (
+            APP,
+            json.dumps({"decision_ids": ["D1"], "credit_report_ids": ["RPT1", "RPT2", "RPT3"]}),
+            app_rt.clock.now().isoformat(),
+        ),
+    )
+    basis(monkeypatch, "n12_score")
+    data = content.score_notice_data(app_rt, APP, "N-12", CR, ["P1"])
+    text = render("N-12", data).text
+    assert "Sample Credit Bureau" in text and "Second Bureau" in text
+    assert "Sibling Bureau" not in text and len(data["scores"]) == 1

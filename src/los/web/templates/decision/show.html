@@ -2,6 +2,7 @@
 {% from "decision/macros.html" import gate_list with context %}
 {% from "decision/macros.html" import reason_selects with context %}
 {% from "decision/macros.html" import terms_fields with context %}
+{% from "decision/macros.html" import dti_reliance_fields with context %}
 {% block title %}Decision for {{ application_name }}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="/static/decision.css">{% endblock %}
 {% block content %}
@@ -14,6 +15,15 @@
 <section class="decision-section" aria-label="Check before the decision">
   <h2>Check before the decision (<a href="/trace/G-03">G-03</a>)</h2>
   {{ gate_list(gate_blockers) }}
+  {% if can("tasks.request_role") %}
+  {% for blocker in gate_blockers %}
+  {% if blocker.code == "G03_ORGANIZATION_MISSING" %}
+  <form method="post" action="/applications/{{ aid }}/decision/request-office">
+    <button type="submit">Ask a Loan Officer to record the office</button>
+  </form>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
 </section>
 {% endif %}
 
@@ -68,8 +78,16 @@
   {% endif %}
 </section>
 
+{% if dti %}
+{% include "decision/dti.html" %}
+{% endif %}
+{% if atr %}
+{% include "decision/atr.html" %}
+{% endif %}
+
 <section class="decision-section" aria-label="Scorecard">
   <h2>Scorecard</h2>
+  <p class="help">The credit score and the risk rating are different.</p>
   <p>The recommendation is not a decision. A user with delegated authority decides.</p>
   {% if not can("underwriting.scorecard") %}
   <p class="help">Only these roles can read the scorecard: {{ allowed_roles["underwriting.scorecard"] }}.</p>
@@ -106,6 +124,7 @@
     {% if scored_decision == "approve" %}
     {{ terms_fields("Approved terms. An empty field takes the value of the application.", posted, "scored_") }}
     {% endif %}
+    {{ dti_reliance_fields(dti, "scored_") }}
     <button type="submit">Decide as the scorecard recommends</button>
   </form>
   {% else %}<p class="help">Only these roles can record the decision: {{ allowed_roles["decisions.record"] }}.</p>{% endif %}
@@ -154,10 +173,15 @@
     <input type="date" id="counteroffer_expires_at" name="counteroffer_expires_at" value="{{ posted.get('counteroffer_expires_at', '') }}">
     <label><input type="checkbox" name="applicant_requested_lower_amount" value="yes"> The applicant asked for a lower amount</label>
     {{ terms_fields("Terms (counteroffer terms, or approved terms). An empty field takes the value of the application.", posted) }}
+    {{ dti_reliance_fields(dti) }}
     <button type="submit">Record the decision</button>
   </form>
   {% else %}<p class="help">Only these roles can record the decision: {{ allowed_roles["decisions.record"] }}.</p>{% endif %}
 </section>
+{% endif %}
+
+{% if error and "IC-1" in error.spec_ids %}
+<p>Compensating control does not grant decision authority.</p>
 {% endif %}
 
 {% if show_control and can("decisions.record_compensating_control") %}
@@ -213,9 +237,15 @@
     <dt>Decided by</dt><dd>{% for u in decision.decided_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Not recorded{% endfor %}</dd>
     <dt>Authority</dt><dd>{{ authority }}</dd>
     <dt>Risk rating</dt><dd>{{ decision.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    {% for request_id, reliance in decision.dti_reliance.items() %}
+    <dt>Debt-to-income used for {{ ("credit_request:" ~ request_id) | name }}</dt>
+    <dd>{% if reliance.used %}{{ reliance.percent }}%{% else %}No{% endif %}</dd>
+    {% endfor %}
+    {% if nominal_from_recorded(decision.risk_rating) %}<dt>Nominal class (current demo map)</dt><dd>{{ nominal_from_recorded(decision.risk_rating) }}</dd>{% endif %}
     {% if decision.decision in ("deny", "counteroffer") %}<dt>Reasons confirmed by</dt><dd>{% for u in decision.reasons_reviewed_by or [] %}{{ u | user_name }}{{ ", " if not loop.last }}{% else %}Nobody yet{% endfor %}</dd>{% endif %}
     {% if decision.counteroffer_expires_at %}<dt>Counteroffer expires on</dt><dd>{{ decision.counteroffer_expires_at | date }}</dd>{% endif %}
   </dl>
+  {% if decision and nominal_from_recorded(decision.risk_rating) %}<p class="help">Nominal class is not the assessed exposure classification.</p>{% endif %}
   {% if decision.reasons %}
   <ol>{% for r in decision.reasons %}<li>{{ reason_labels.get(r.code) or (r.code | words) }}</li>{% endfor %}</ol>
   {% endif %}
@@ -240,7 +270,7 @@
   {% endif %}
   {% if decision.notice.sent %}
   <p>Sent on {{ decision.notice.sent_at | datetime }}.
-    {% if decision.notice.received_at %}Received on {{ decision.notice.received_at | date }} ({{ "presumed date" if decision.notice.receipt_basis == "presumed" else "actual date" }}).{% endif %}</p>
+    {% if decision.notice.received_at %}Received on {{ decision.notice.received_at | datetime }} ({{ "presumed date" if decision.notice.receipt_basis == "presumed" else "actual date" }}).{% endif %}</p>
   {% elif can("decisions.send_notice") %}
   <form method="post" action="/applications/{{ aid }}/decision/send-notice" class="stack">
     <input type="hidden" name="decision_id" value="{{ decision.decision_id }}">
@@ -285,6 +315,29 @@
 <section class="decision-section" aria-label="Credit review">
   <h2>Credit review</h2>
   <p class="help">Rule: {{ "DL-19" | spec_ref }}.</p>
+  {% set reasons_due = completion.deadlines | selectattr("rule_id", "equalto", "DL-11") | list %}
+  {% set contracts_due = completion.deadlines | selectattr("rule_id", "equalto", "DL-23") | list %}
+  {% if can("reviews.reasons_requested") and (completion.notices or reasons_due) %}
+  <h3>Specific reasons</h3>
+  {% if completion.notices %}
+  <form method="post" action="/applications/{{ aid }}/review/reasons-requested" class="stack">
+    <label>Notice <select name="notice_event_id">{% for n in completion.notices %}<option value="{{ n.event_id }}">Notice sent {{ n.date }} to {{ ("party:" ~ n.party_id) | name }}</option>{% endfor %}</select></label>
+    <label>Applicant <select name="party_id">{% for n in completion.notices %}<option value="{{ n.party_id }}">{{ ("party:" ~ n.party_id) | name }}</option>{% endfor %}</select></label>
+    <label>Date of request for reasons <input type="date" name="requested_on"></label>
+    <label>Evidence of the request for reasons <input type="text" name="evidence_reference"></label>
+    <button type="submit">Record request for reasons</button>
+  </form>
+  {% endif %}
+  {% if reasons_due and can("reviews.reasons_delivered") %}
+  <form method="post" action="/applications/{{ aid }}/review/reasons-delivered" class="stack">
+    <label>Request for reasons <select name="deadline_id">{% for d in completion.deadlines if d.rule_id == "DL-11" %}<option value="{{ d.deadline_id }}">{{ ("party:" ~ d.party_id) | name }}, due {{ d.due_at }}</option>{% endfor %}</select></label>
+    <label>Delivery date <input type="date" name="delivered_on"></label>
+    <label>Evidence of the delivery <input type="text" name="evidence_reference"></label>
+    <button type="submit">Record delivery of reasons</button>
+  </form>
+  {% endif %}
+  {% endif %}
+
   {% if status == "denied" %}
   {% if can("reviews.request") %}
   <form method="post" action="/applications/{{ aid }}/review/request" class="stack">
@@ -308,6 +361,25 @@
     <textarea id="evaluators" name="evaluators" rows="3"></textarea>
     <button type="submit">Record the list sent</button>
   </form>
+  {% if completion.lists and can("reviews.evaluator_list_received") %}
+  <form method="post" action="/applications/{{ aid }}/review/list-received" class="stack">
+    <label>List received <select name="list_event_id">{% for item in completion.lists %}<option value="{{ item.event_id }}">Sent {{ item.date }}: {{ item.evaluators | join(", ") }}</option>{% endfor %}</select></label>
+    <label>Applicant <select name="party_id">{% for item in completion.lists %}<option value="{{ item.party_id }}">{{ ("party:" ~ item.party_id) | name }}</option>{% endfor %}</select></label>
+    <label>Receipt date <input type="date" name="received_on"></label>
+    <label>Evidence of receipt <input type="text" name="evidence_reference"></label>
+    <button type="submit">Record receipt of list</button>
+  </form>
+  {% endif %}
+  {% if contracts_due and can("reviews.evaluation_contract_entered") %}
+  <form method="post" action="/applications/{{ aid }}/review/contract-entered" class="stack">
+    <label>Applicant deadline <select name="deadline_id">{% for d in completion.deadlines if d.rule_id == "DL-23" %}<option value="{{ d.deadline_id }}">{{ ("party:" ~ d.party_id) | name }}, due {{ d.due_at }}</option>{% endfor %}</select></label>
+    <label>Evaluator <input type="text" name="evaluator"></label>
+    <label>Written contract date <input type="date" name="entered_on"></label>
+    <label>Written contract evidence <input type="text" name="contract_reference"></label>
+    <label><input type="checkbox" name="lender_standards_attested" value="yes"> Contract meets lender standards</label>
+    <button type="submit">Record written contract</button>
+  </form>
+  {% endif %}
   <form method="post" action="/applications/{{ aid }}/review/evaluation/engaged" class="stack">
     <label for="evaluator">Evaluator that the applicant engaged</label>
     <input type="text" id="evaluator" name="evaluator">

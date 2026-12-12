@@ -97,6 +97,8 @@ Do this task when an examiner or a manager needs the proof for one application.
 3. Click **Compliance file**.
 4. Read each regime: its mark, reasons, determinations, overrides, legal deadlines and sent notices.
 
+For an application with an applicable Regulation X duty, read its trigger and any evidence of provision. For an applicable military lending disclosure, read the exact recipient and credit request. A preview is not evidence. A staff attestation does not prove that the product independently verified the document or that a fictional bureau indicator qualifies for statutory safe harbor.
+
 ![The compliance file](images/compliance-specialist/07-compliance-file.png)
 
 5. Click **Lineage** in a row to read the source of each fact.
@@ -138,7 +140,7 @@ Result: the screen shows "Another user must approve your override."
 
 ![You cannot approve your own override](images/compliance-specialist/10-own-override.png)
 
-The product has no act to refuse an override. If you do not agree, do not approve it.
+To refuse a pending override requested by another user, enter a **Reason for refusal** and click **Refuse the override**. The record shows who refused it, when and why. The original determination stays in effect.
 
 ## Record the monitoring information and read its access log
 
@@ -183,7 +185,7 @@ Do this task each quarter, within 30 calendar days after the end of the quarter 
 3. Click **2027Q1**.
 4. Click **Store register rows**.
 
-Result: the screen shows "The register rows were stored." and one row for each final action.
+Result: the screen shows "The register rows were stored." and the reportable final actions with stored rows. Storing rows does not lock the quarter or submit it.
 Read the part "Validation problems". Click **Show** in a row to read its other fields.
 
 ![The HMDA register of a quarter](images/compliance-specialist/14-hmda-register.png)
@@ -191,9 +193,10 @@ Read the part "Validation problems". Click **Show** in a row to read its other f
 Next, document an exclusion. Do this only when a credit request must not be on the register.
 The entry here is for practice.
 
-5. Select **Rural home loan, 139,000.00 USD** in **Credit request**.
+5. In **Document an exclusion**, select **Rural home loan, 139,000.00 USD** in **Credit request**. The **Record evidence of a stored row** section has a separate selector for documenting the actual row.
 6. Enter the reason in **Reason**.
-7. Click **Document the exclusion**.
+7. Select **Confirm the exclusion**.
+8. Click **Document the exclusion**.
 
 Result: the screen shows "The exclusion is documented." The row is not on the register.
 
@@ -201,7 +204,8 @@ Result: the screen shows "The exclusion is documented." The row is not on the re
 
 Next, try to lock the quarter.
 
-8. Click **Lock the register**.
+9. Select **Confirm the lock**.
+10. Click **Lock the register**.
 
 Result: the screen shows "A gate stops this act." It names the application to correct.
 
@@ -209,16 +213,17 @@ Result: the screen shows "A gate stops this act." It names the application to co
 
 Now read the quarters and the register data file.
 
-9. Click **Choose another quarter, or download the register data file**.
-10. Click **Download the register data file** if you need a copy. A register with gaps cannot be filed.
+11. Click **Choose another quarter, or download the register data file**.
+12. Click **Download the register data file** if you need a copy. When filing fields or edits need review, the download is marked **DRAFT**. The demo can record an acknowledgment from an external submission. It cannot submit a register or start the annual filing duty automatically.
 
 ![The quarters and the register data file](images/compliance-specialist/17-hmda-download.png)
 
 Now lock a quarter that has no open problem.
 
-11. Enter `2026Q4` in **Another quarter, for example 2026Q4**.
-12. Click **Show the register**.
-13. Click **Lock the register**.
+13. Enter `2026Q4` in **Another quarter, for example 2026Q4**.
+14. Click **Show the register**.
+15. Select **Confirm the lock**.
+16. Click **Lock the register**.
 
 Result: the screen shows "The register is locked." You cannot change a locked quarter.
 

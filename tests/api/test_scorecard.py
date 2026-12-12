@@ -4,6 +4,7 @@ import pytest
 
 from los.db.connection import connect
 from tests.api.test_decisions import APP, APPR1, OFFICER, PARTY, REQUEST, TERMS, UW1, prepare, set_fact, set_status
+from tests.organization_support import assign_office_api
 
 CARD = f"/credit-requests/{REQUEST}/scorecard"
 DECISION = f"/applications/{APP}/decision"
@@ -101,8 +102,12 @@ def test_a_scored_decision_against_the_recommendation_is_refused(api, db_path):
 @pytest.mark.operation("decisions.record", "decisions.get")
 @pytest.mark.spec("IC-1", "199")
 def test_a_scored_approval_needs_the_delegated_authority(api, db_path):
+    from tests.api.test_t12_atr import record_atr_for_offer
+
     pull(api, db_path, "000-00-0750")
     set_status(db_path, "underwriting")
+    assign_office_api(api, APP)
+    record_atr_for_offer(api, TERMS)
     ready_for_offer(db_path)
     conn = connect(db_path)
     try:

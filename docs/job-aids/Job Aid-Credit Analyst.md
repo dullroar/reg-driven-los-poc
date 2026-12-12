@@ -37,7 +37,7 @@ Result: the home page shows "Welcome, Ulysses Underhill" and the list "Applicati
 Do this task to choose your next work and to learn which rules apply.
 
 1. Click **Home**.
-2. Read the list "Applications to analyse". Each application in it is complete and has no decision.
+2. Read the list "Applications to analyse". It includes applications that need credit analysis or review of a purpose analysis.
 3. Click **A-2027-0021**.
 4. Click **AR-06** in the part "Determinations".
 5. Click **All determinations**.
@@ -73,6 +73,9 @@ The recommendation is not a decision. A person with delegated authority decides.
 
 ## Analyse a credit request that is not scored
 
+On the decision screen, read **Ability to repay** for each credit request.
+Review the documented conclusion, its basis, the factors and qualified mortgage status.
+
 Do this task when the scorecard shows "Not scored" or "Send to a Credit Analyst".
 
 First, read an example of the underwriting standards.
@@ -90,7 +93,7 @@ Next, choose the valuation and write the credit narrative.
 6. Click **A-2027-0016**.
 7. Click **Valuations**.
 8. Read the evaluator, the kind, the value and the date of the valuation.
-9. Click **Rely on this valuation**.
+9. Read **Relied on: the decision relies on this valuation**. This valuation is already in use.
 
 ![The valuation page](images/credit-analyst/07-valuation.png)
 
@@ -157,7 +160,8 @@ Last, see the rule of two duties.
 18. Click **Open the decision screen**.
 19. Select **Approve** in **Decision**.
 20. Enter `3` in **Risk rating**.
-21. Click **Record the decision**.
+21. Enter `1010.67` in **Payment amount**.
+22. Click **Record the decision**.
 
 Result: the screen says that you did both duties of "order valuation vs decide".
 The decision is not recorded.

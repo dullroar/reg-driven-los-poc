@@ -29,7 +29,6 @@ from tests.controls.conftest import OPERATING_APP, OPERATING_REQUEST, OPERATING_
 pytestmark = pytest.mark.spec("IC-2")
 
 STATEMENT = "s02-fs-llc"
-SEEDED_DENIAL = "s07-dec-1"  # see the issue file e07-controls-seed-decision-has-no-delegation
 
 
 def _compensate(rt, pair, user, approver="u-appr2"):
@@ -74,7 +73,7 @@ def test_enter_facts_versus_approve(crt):
     _compensate(crt, ENTER_FACTS_VS_APPROVE, "u-appr1")
     decision_id = record_decision(crt, OPERATING_APP, "approve", by="u-appr1", risk_rating=5, approved_terms=terms)
     assert status_of(crt, OPERATING_APP) == "approved"
-    assert decisions_without_delegation(crt) == [SEEDED_DENIAL]
+    assert decisions_without_delegation(crt) == []
     assert crt.store.get("credit_decision", decision_id, "decided_by").value == ["u-appr1"]
 
 

@@ -21,8 +21,26 @@
     <dt>Young farmer</dt><dd>{% if loan.get("ybs_young") is not none %}{{ loan.get("ybs_young") | yes_no }}{% else %}Not recorded{% endif %}</dd>
     <dt>Beginning farmer</dt><dd>{% if loan.get("ybs_beginning") is not none %}{{ loan.get("ybs_beginning") | yes_no }}{% else %}Not recorded{% endif %}</dd>
     <dt>Small farmer</dt><dd>{% if loan.get("ybs_small") is not none %}{{ loan.get("ybs_small") | yes_no }}{% else %}Not recorded{% endif %}</dd>
-    {% for rating in content.ratings %}<dt>Risk rating</dt><dd>{{ rating.risk_rating | label("credit_decision.risk_rating") }}</dd>{% endfor %}
+    {% for rating in content.ratings %}
+    <dt>Risk rating</dt><dd>{{ rating.risk_rating | label("credit_decision.risk_rating") }}</dd>
+    {% if nominal_from_recorded(rating.risk_rating) %}<dt>Current demo nominal class</dt><dd>{{ nominal_from_recorded(rating.risk_rating) }}. This is not the assessed exposure classification.</dd>{% endif %}
+    {% endfor %}
   </dl>
+</section>
+
+<section class="decision-section" aria-label="HVCRE history">
+  <h2>HVCRE history</h2>
+  <dl class="facts">
+    <dt>At booking</dt><dd>{% if hvcre_original %}
+      {% set effective = hvcre_original.get("effective_outcome") or hvcre_original.outcome %}
+      {{ effective | words }}{% if effective != hvcre_original.outcome %} (approved override, rule gave {{ hvcre_original.outcome | words }}){% endif %}
+    {% else %}Not recorded{% endif %}</dd>
+    <dt>Risk weight at booking</dt><dd>{% if loan.get("risk_weight") is not none %}{{ loan.get("risk_weight") }} %{% else %}Not recorded{% endif %}</dd>
+    <dt>Current classification</dt><dd>{% if not hvcre_history_available %}Not available{% elif hvcre_history %}{% set last = hvcre_history[-1] %}{% if last.current_result_available %}{{ last.current_outcome | words }}{% else %}Needs review{% endif %}{% else %}No reclassification recorded{% endif %}</dd>
+    {% if hvcre_history %}{% set last = hvcre_history[-1] %}<dt>Current risk weight</dt><dd>{% if last.current_result_available and last.current_risk_weight_pct is not none %}{{ last.current_risk_weight_pct }} %{% else %}Not established{% endif %}</dd>
+    <dt>Reclassified at</dt><dd>{{ last.decided_at | datetime }} by {{ last.approved_by | user_name }}</dd>{% endif %}
+  </dl>
+  <p>See 12 CFR 628.2, HVCRE exposure, paragraph (6), and 12 CFR 628.32(f)(1)(i).</p>
 </section>
 
 <section class="decision-section" aria-label="Terms">
@@ -77,7 +95,7 @@
     <tr><td>{{ ((("spec:" ~ d.rule_id) | name).split(" [") | first) | plain }} (<a href="/trace/{{ d.rule_id }}">{{ d.rule_id }}</a>)</td>
       <td>{{ known.get(d.subject_id) or "A record of this application" }}</td>
       <td>{{ d.effective_outcome | words }}{% if d.effective_outcome != d.outcome %} (override; the rule gave: {{ d.outcome | words }}){% endif %}</td>
-      <td>{{ d.evaluated_at | datetime }}</td></tr>
+      <td>{{ d.evaluated_at | datetime_cell }}</td></tr>
     {% else %}<tr><td colspan="4">No determination.</td></tr>{% endfor %}
     </tbody>
   </table>

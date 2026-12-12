@@ -47,6 +47,9 @@ NOTICE_STOPS = frozenset(
         "risk_based_pricing_notice_sent",
         "committee_notice_sent",
         "evaluator_list_provided",
+        "respa_counseling_list_provided",
+        "respa_referral_delivery_attested",
+        "respa_x_documentary_provision",
     }
 )
 NOTICE_STOP_PREFIXES = ("notice_sent:", "notice_received:")
@@ -190,14 +193,15 @@ class _Reader:
 
 
 def _officer(read: _Reader) -> list[Row]:
-    return [
-        read.row(
-            application_id,
-            next_deadline=read.next_deadline(application_id),
-            open_tasks=len(tasks_of(read.rt, application_id)),
-        )
-        for application_id in read.assigned("assigned_officer_user_id")
-    ]
+    rows = []
+    for application_id in read.assigned("assigned_officer_user_id", final_too=True):
+        tasks = tasks_of(read.rt, application_id)
+        if is_terminal(read.status[application_id]):
+            tasks = [task for task in tasks if task.kind == "respa_disclosure"]
+            if not tasks:
+                continue
+        rows.append(read.row(application_id, next_deadline=read.next_deadline(application_id), open_tasks=len(tasks)))
+    return rows
 
 
 def _representative(read: _Reader) -> list[Row]:
@@ -222,11 +226,21 @@ def _analyst(read: _Reader) -> list[Row]:
     zone = ZoneInfo(INSTITUTION_ZONE)
     rows = []
     for application_id in read.applications:
-        if read.status[application_id] not in ANALYSIS_STATES:
+        purpose_reviews = [task for task in tasks_of(read.rt, application_id) if task.kind == "review_purpose_analysis"]
+        if read.status[application_id] not in ANALYSIS_STATES and not purpose_reviews:
             continue
         completed = read.facts("application", application_id).get("completed_at")
         days = (today - completed.astimezone(zone).date()).days if completed else None
-        rows.append(read.row(application_id, requested_amount=read.amount(application_id), days_since_complete=days))
+        rows.append(
+            read.row(
+                application_id,
+                requested_amount=read.amount(application_id),
+                days_since_complete=days,
+                purpose_reviews=[
+                    {"task_id": task.task_id, "ref": task.ref, "title": task.title} for task in purpose_reviews
+                ],
+            )
+        )
     return rows
 
 
@@ -392,8 +406,13 @@ SECTIONS = (
         "analyst",
         ("underwriter",),
         "Applications to analyse",
-        "These applications are complete and have no credit decision.",
-        (*COMMON_COLUMNS, ("requested_amount", "Amount"), ("days_since_complete", "Days since complete")),
+        "These applications need credit analysis or review of a purpose analysis.",
+        (
+            *COMMON_COLUMNS,
+            ("requested_amount", "Amount"),
+            ("days_since_complete", "Days since complete"),
+            ("purpose_reviews", "Purpose analysis reviews"),
+        ),
         _analyst,
     ),
     _Section(
@@ -457,7 +476,7 @@ def work_lists(rt: Runtime, user: dict[str, Any]) -> list[dict[str, Any]]:
     if not wanted:
         return []
     read = _Reader(rt, user)
-    return [
+    sections = [
         {
             "section_id": item.section_id,
             "title": item.title,
@@ -467,3 +486,41 @@ def work_lists(rt: Runtime, user: dict[str, Any]) -> list[dict[str, Any]]:
         }
         for item in wanted
     ]
+    for section, definition in zip(sections, wanted, strict=True):
+        added = False
+        for row in rt.conn.execute(
+            "SELECT r.task_id,r.application_id,r.requester,r.target_role,r.repair_operation,r.blocker_code,t.title,"
+            "COALESCE(u.display_name,r.requester) AS requester_name FROM role_task_request r "
+            "JOIN task t ON t.task_id=r.task_id LEFT JOIN app_user u ON u.user_id=r.requester "
+            "WHERE t.status='open' ORDER BY r.task_id"
+        ):
+            if row["target_role"] not in definition.roles or row["target_role"] not in user["roles"]:
+                continue
+            if not added:
+                section["columns"].extend(
+                    [
+                        {"key": "requester_name", "label": "Requested by"},
+                        {"key": "role_task_action", "label": "Requested action"},
+                    ]
+                )
+                added = True
+            app = row["application_id"]
+            action_url = f"/applications/{app}"
+            if row["repair_operation"] == "purpose_analysis.record":
+                request = row["blocker_code"].split(":", 2)[-1]
+                action_url = f"/applications/{app}/credit-requests/{request}/purpose-analysis"
+            section["rows"].append(
+                read.row(
+                    app,
+                    task_id=row["task_id"],
+                    requested_by=row["requester"],
+                    requester_name=row["requester_name"],
+                    title=row["title"],
+                    role_task_action=row["title"],
+                    action_url=action_url,
+                    repair_operation=row["repair_operation"],
+                    next_deadline=read.next_deadline(app),
+                    open_tasks=len(tasks_of(rt, app)),
+                )
+            )
+    return sections

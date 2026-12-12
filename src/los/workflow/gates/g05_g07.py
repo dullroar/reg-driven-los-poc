@@ -18,18 +18,22 @@ Blocker codes (the part before `{n}` is fixed; a determination or a condition ad
 
 from __future__ import annotations
 
-from datetime import date
-from decimal import Decimal
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.controls import CHANGE_PAYEE_VS_RELEASE, check_duty_pair
 from los.deadlines.conditions import condition_state
-from los.deadlines.engine import _rules, applies, deadlines_of, earliest_consummation_date
+from los.deadlines.engine import _rules, applies, deadlines_of, event_day, stop_events
 from los.errors import ControlError, WorkflowError
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
+from los.workflow.events import Event, events_of
 from los.workflow.gates import Blocker, GateResult, condition_blocker, determination_blockers, gate, result_of
+from los.workflow.gates.valuation_copy import valuation_copy_assessment
 from los.workflow.states import status_of
 from los.workflow.terms import reconcile
 
@@ -51,6 +55,8 @@ CONDITION_RULES = (
     "DL-33",
     "DL-34",
 )
+
+
 APPLICANT_ROLES = ("applicant", "co_applicant", "borrower", "co_borrower")
 NOT_AN_ENTITY = "sole_proprietorship"
 DISBURSEMENT_STATES = ("consummated", "funded")
@@ -124,38 +130,149 @@ def _active_policy(rt: Runtime, policy_id: str, coverage_type: str, day: date) -
     return start is not None and end is not None and start <= day <= end
 
 
-@implements("AR-16")
-def _flood_coverage_blockers(rt: Runtime, links: list[dict[str, str]], day: date, gate_id: str) -> list[Blocker]:
-    """One blocker for each designated loan link whose flood policies in force on `day` are short.
+def _flood_money(value: Any) -> Decimal | None:
+    """Accept only nonnegative, finite money with no fraction of a cent."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, Decimal)):
+        return None
+    try:
+        amount = Decimal(value)
+        if not amount.is_finite() or amount < 0 or amount != amount.quantize(Decimal("0.01")):
+            return None
+        return amount
+    except (InvalidOperation, ValueError):
+        return None
 
-    The building coverage of the flood policies on the collateral must be at least the `required_coverage` of the
-    current AR-16 determination of the link. A designated loan with no required amount blocks (DT-1).
-    See the issue file `systest-s02-flood-coverage`.
-    """
+
+def _other_live_flood_exposure(rt: Runtime, request_id: str, designated: dict[str, dict[str, Any]]) -> bool:
+    """Find another known live request secured by a covered physical building."""
+    collateral_ids = set().union(*(item["collaterals"] for item in designated.values()))
+    for other in rt.conn.execute("SELECT id FROM credit_request WHERE id != ? ORDER BY id", (request_id,)):
+        other_id = other["id"]
+        has_loan = rt.conn.execute("SELECT 1 FROM loan WHERE credit_request_id = ? LIMIT 1", (other_id,)).fetchone()
+        live_amounts = (
+            _flood_money(fact_value(rt, "credit_request", other_id, field))
+            for field in ("commitment_amount", "outstanding_principal_balance")
+        )
+        if not has_loan and not any(value is not None and value > 0 for value in live_amounts):
+            continue
+        for link in links_of(rt, other_id):
+            rows = rt.conn.execute(
+                "SELECT id FROM structure WHERE collateral_id = ?", (link["collateral_id"],)
+            ).fetchall()
+            if not rows and link["collateral_id"] in collateral_ids:
+                return True
+            for row in rows:
+                identity = fact_value(rt, "structure", row["id"], "physical_building_id") or row["id"]
+                if identity in designated:
+                    return True
+    return False
+
+
+@implements("AR-16")
+def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: str) -> list[Blocker]:
+    """Check the loan-wide minimum and the coverage evidence of every designated building."""
     code = f"{gate_id.replace('-', '')}_FLOOD_COVERAGE_SHORT"
-    blockers: list[Blocker] = []
+
+    def blocked(reason: str) -> list[Blocker]:
+        return [Blocker(code, f"Review flood coverage of credit request '{request_id}': {reason}", "AR-16")]
+
+    links = links_of(rt, request_id)
+    collateral_by_link = {link["id"]: link["collateral_id"] for link in links}
+    buildings: dict[str, dict[str, Any]] = {}
+    required: set[Decimal] = set()
     for link in links:
-        if determinations.effective_outcome(rt.conn, "AR-16", link["id"]) != DESIGNATED:
+        current = determinations.current(rt.conn, "AR-16", link["id"])
+        outcome = determinations.effective_outcome(rt.conn, "AR-16", link["id"])
+        if current is None or outcome in (None, "indeterminate", "determination_required"):
+            return blocked("a flood determination is missing or needs review.")
+        entries = current.details.get("buildings")
+        if outcome == DESIGNATED:
+            total = _flood_money(current.details.get("required_coverage"))
+            if total is None or not isinstance(entries, list) or not entries:
+                return blocked("the loan minimum or building details are not decided.")
+            required.add(total)
+        elif not entries:
             continue
-        collateral_id = link["collateral_id"]
-        amounts = (
-            fact_value(rt, "insurance_policy", policy_id, "building_coverage")
-            for policy_id in _policies_of(rt, collateral_id)
-            if _active_policy(rt, policy_id, "flood", day)
-        )
-        present = sum((amount for amount in amounts if amount is not None), Decimal("0.00"))
-        required = determinations.current(rt.conn, "AR-16", link["id"]).details.get("required_coverage")
-        if required and present >= Decimal(str(required)):
+        if not isinstance(entries, list):
+            return blocked("building details need review.")
+        for building in entries:
+            if not isinstance(building, dict) or not isinstance(building.get("building_id"), str):
+                return blocked("a building identity is missing.")
+            building_id = building["building_id"]
+            status = building.get("status")
+            if not building_id or status not in {DESIGNATED, "exempt", "not_in_sfha", "in_sfha_no_nfip"}:
+                return blocked("a building determination needs review.")
+            cap = _flood_money(building.get("cap")) if status == DESIGNATED else None
+            if status == DESIGNATED and (cap is None or cap <= 0):
+                return blocked("a designated building has no insurable limit.")
+            existing = buildings.get(building_id)
+            if existing and (existing["status"], existing["cap"]) != (status, cap):
+                return blocked("the same building has conflicting determinations.")
+            if existing is None:
+                existing = buildings[building_id] = {"status": status, "cap": cap, "collaterals": set()}
+            collateral = building.get("collateral_id")
+            if collateral not in collateral_by_link.values():
+                return blocked("a building is not linked to this credit request.")
+            existing["collaterals"].add(collateral)
+            linked_ids = building.get("link_ids", [])
+            if not isinstance(linked_ids, list) or any(item not in collateral_by_link for item in linked_ids):
+                return blocked("a building link is not part of this credit request.")
+            existing["collaterals"].update(collateral_by_link[item] for item in linked_ids)
+    if not required:
+        return []
+    if len(required) != 1:
+        return blocked("the loan minimum differs between determinations.")
+    minimum = next(iter(required))
+    if minimum == 0:
+        return blocked("the zero balance does not establish coverage for the prospective extension.")
+    designated = {key: value for key, value in buildings.items() if value["status"] == DESIGNATED}
+    if not designated:
+        return blocked("no designated building is identified.")
+    if _other_live_flood_exposure(rt, request_id, designated):
+        return blocked("another live loan or commitment shares a covered building; review the combined exposure.")
+    coverage = dict.fromkeys(designated, Decimal("0"))
+    policies = {policy for link in links for policy in _policies_of(rt, link["collateral_id"])}
+    identities: dict[tuple[str, str], tuple[Decimal, Any]] = {}
+    for policy in sorted(policies):
+        if not _active_policy(rt, policy, "flood", day):
             continue
-        blockers.append(
-            Blocker(
-                code,
-                f"The flood insurance of the collateral '{collateral_id}' is short on {day.isoformat()}. "
-                f"Required building coverage: {required or 'not decided'}. In force: {present:.2f}.",
-                "AR-16",
-            )
-        )
-    return blockers
+        allocation = fact_value(rt, "insurance_policy", policy, "building_allocations")
+        collateral = rt.conn.execute("SELECT collateral_id FROM insurance_policy WHERE id = ?", (policy,)).fetchone()[0]
+        eligible = [key for key, value in designated.items() if collateral in value["collaterals"]]
+        if not eligible and not (isinstance(allocation, dict) and set(allocation) & designated.keys()):
+            continue
+        limit = _flood_money(fact_value(rt, "insurance_policy", policy, "building_coverage"))
+        if limit is None:
+            return blocked("an active flood policy has no valid building coverage amount.")
+        if allocation is None:
+            if len(eligible) != 1 or sum(collateral in item["collaterals"] for item in buildings.values()) != 1:
+                return blocked("the policy does not identify coverage for each building.")
+            allocations = {eligible[0]: limit}
+        elif isinstance(allocation, dict) and allocation:
+            allocations = {key: _flood_money(value) for key, value in allocation.items()}
+            if any(not isinstance(key, str) or not key or value is None for key, value in allocations.items()):
+                return blocked("the building allocation is malformed.")
+            if sum(allocations.values(), Decimal("0")) > limit:
+                return blocked("the building allocation exceeds the policy limit.")
+        else:
+            return blocked("the building allocation is missing or malformed.")
+        carrier = fact_value(rt, "insurance_policy", policy, "carrier")
+        number = fact_value(rt, "insurance_policy", policy, "policy_number")
+        if carrier and number:
+            identity = (str(carrier).strip().casefold(), str(number).strip().casefold())
+            previous = identities.get(identity)
+            if previous is not None:
+                if previous != (limit, allocations):
+                    return blocked("duplicate policy identity has conflicting coverage.")
+                continue
+            identities[identity] = (limit, allocations)
+        for building_id, amount in allocations.items():
+            if building_id in coverage:
+                coverage[building_id] += amount
+    credited = sum((min(coverage[key], value["cap"]) for key, value in designated.items()), Decimal("0"))
+    if any(value <= 0 for value in coverage.values()) or credited < minimum:
+        return blocked(f"required building coverage is {minimum:.2f}; supported coverage is {credited:.2f}.")
+    return []
 
 
 # -- G-05 -----------------------------------------------------------------------------------------
@@ -176,8 +293,28 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
             (subject,),
         ).fetchall()
         for row in rows:
+            if row["rule_id"] == "G-03":
+                # Joint intent at closing is assessed from current facts below, not an offer exception.
+                continue
+            if row["rule_id"] == "AR-22":
+                # The closing ATR check below uses the executed terms and the time of the obligation.
+                continue
             outcome = determinations.effective_outcome(rt.conn, row["rule_id"], subject)
-            if determinations.is_blocking(outcome):
+            current = determinations.current(rt.conn, "AR-14", subject) if row["rule_id"] == "AR-14" else None
+            actual_ybs_unknown = (
+                row["rule_id"] == "AR-14"
+                and current is not None
+                and (
+                    current.details.get("scope_status") == "unresolved"
+                    or (
+                        current.outcome == "indeterminate"
+                        and current.details.get("scope_status") not in ("included", "excluded")
+                    )
+                )
+            )
+            actual_respa = determinations.current(rt.conn, "AR-20", subject) if row["rule_id"] == "AR-20" else None
+            actual_respa_unknown = actual_respa is not None and determinations.is_blocking(actual_respa.outcome)
+            if determinations.is_blocking(outcome) or actual_ybs_unknown or actual_respa_unknown:
                 blockers.append(
                     Blocker(
                         "G05_INDETERMINATE_DETERMINATION",
@@ -185,6 +322,108 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
                         row["rule_id"],
                     )
                 )
+    return blockers
+
+
+def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) -> list[Blocker]:
+    """Check modeled second-appraisal evidence against each actual request result."""
+    blockers = []
+    versions: dict[str, Event] | None = None
+    requests = request_ids(rt, application_id)
+    for request_id in requests:
+        actual = determinations.current(rt.conn, "AR-05", request_id)
+        if actual is None or actual.outcome != "hpml":
+            continue
+        details = actual.details
+        if details.get("appraisal_exemption") == "qualified_mortgage":
+            from los.services.atr import supports_qm_appraisal_exemption
+
+            if not supports_qm_appraisal_exemption(rt, request_id, closing):
+                blockers.append(
+                    Blocker(
+                        "G05_HPML_DUTY_UNVERIFIED",
+                        f"Review the HPML appraisal exemption for '{request_id}' using the current closing evidence.",
+                        "AR-05",
+                    )
+                )
+        for key, label in (("escrow_required", "escrow"), ("appraisal_required", "first appraisal")):
+            if key in details and (details[key] is None or str(details[key]).lower() == "unknown"):
+                blockers.append(
+                    Blocker(
+                        "G05_HPML_DUTY_UNVERIFIED", f"The HPML {label} duty for '{request_id}' is not decided.", "AR-05"
+                    )
+                )
+        status = details.get("second_appraisal_status")
+        if status == "pending":
+            reason = details.get("second_appraisal_reason")
+            explanation = f" {reason.strip()}" if isinstance(reason, str) and reason.strip() else ""
+            blockers.append(
+                Blocker(
+                    "G05_HPML_SECOND_APPRAISAL_PENDING",
+                    f"The second appraisal for '{request_id}' is pending.{explanation}",
+                    "AR-05",
+                )
+            )
+            continue
+        if status != "required" and details.get("second_appraisal_required") is not True:
+            continue
+        collateral = details.get("principal_dwelling_collateral_id")
+        if collateral not in {link["collateral_id"] for link in links_of(rt, request_id)}:
+            collateral = None
+        shared = collateral is not None and any(
+            collateral in {link["collateral_id"] for link in links_of(rt, other)}
+            for other in requests
+            if other != request_id
+        )
+        if versions is None:
+            versions = {}
+            for event in events_of(rt, application_id, "EV-08"):
+                valuation_id = event.payload.get("valuation_id")
+                if not isinstance(valuation_id, str):
+                    continue
+                prior = versions.get(valuation_id)
+                if prior is None or (event.occurred_at, event.event_id) > (prior.occurred_at, prior.event_id):
+                    versions[valuation_id] = event
+        evaluators: set[str] = set()
+        for valuation_id, version in versions.items():
+            scoped = version.payload.get("credit_request_id")
+            if event_day(version) > closing or (scoped != request_id and (shared or scoped is not None)):
+                continue
+            row = rt.conn.execute("SELECT collateral_id FROM valuation WHERE id = ?", (valuation_id,)).fetchone()
+            if row is None or collateral is None or row["collateral_id"] != collateral:
+                continue
+            facts = rt.store.current("valuation", valuation_id)
+            values = {name: fact.value for name, fact in facts.items()}
+            completed = values.get("completed_at")
+            evaluator = values.get("evaluator_party_id")
+            if not (
+                isinstance(completed, datetime) and isinstance(evaluator, str) and evaluator and evaluator != "Unknown"
+            ):
+                continue
+            if rt.conn.execute("SELECT 1 FROM party WHERE id = ?", (evaluator,)).fetchone() is None:
+                continue
+            expiry = values.get("credential_expiry")
+            completion_day = completed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            if completion_day > closing or (isinstance(expiry, date) and expiry < completion_day):
+                continue
+            if (
+                values.get("valuation_kind") == "appraisal"
+                and values.get("credential") in {"state_licensed", "state_certified"}
+                and values.get("interior_inspection") == "Y"
+            ):
+                evaluators.add(evaluator)
+        if len(evaluators) < 2:
+            scope = (
+                " Identify which appraisals support this request when requests share the dwelling." if shared else ""
+            )
+            blockers.append(
+                Blocker(
+                    "G05_HPML_SECOND_APPRAISAL_REQUIRED",
+                    f"The request '{request_id}' needs two completed appraisals for its dwelling, "
+                    f"with different evaluators and recorded licensed or certified credentials.{scope}",
+                    "AR-05",
+                )
+            )
     return blockers
 
 
@@ -232,11 +471,17 @@ def _party_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     applicants = [
         r for r in rows if set(_roles(fact_value(rt, "application_party", r["id"], "role"))) & set(APPLICANT_ROLES)
     ]
-    if len(applicants) >= 2 and not _present(fact_value(rt, "application", application_id, "joint_intent_evidence")):
+    from los.rules.ar_joint_intent import assess_joint_intent
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+
+    context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+    assessment = assess_joint_intent(context, application_id)
+    if assessment.outcome not in {"not_joint", "joint_intent_proved"}:
         blockers.append(
             Blocker(
                 "G05_JOINT_INTENT_EVIDENCE_MISSING",
-                "The application has two or more applicants. The evidence of joint intent is not on file.",
+                "The application does not establish joint intent at application for each applicant.",
                 "G-05",
             )
         )
@@ -294,13 +539,125 @@ def _terms_blockers(rt: Runtime, credit_request_ids: list[str], stage_a: str, st
     return blockers
 
 
+@implements("DL-06")
+def _pending_corrected_receipts(rt: Runtime, application_id: str, closing_date: date) -> set[str]:
+    """Find scoped corrections that require a new wait and lack qualifying receipt evidence."""
+    from los.deadlines.trid import CORRECTED_CD_RECEIVED
+
+    received = {
+        (event.payload.get("credit_request_id"), event.payload.get("communication_id"))
+        for event in events_of(rt, application_id, CORRECTED_CD_RECEIVED)
+        if event_day(event) <= closing_date
+        and isinstance(event.payload.get("credit_request_id"), str)
+        and isinstance(event.payload.get("communication_id"), str)
+    }
+    pending = set()
+    for event in events_of(rt, application_id, "notice_sent:N-08-CD"):
+        payload = event.payload
+        correction = payload.get("correction")
+        request = payload.get("credit_request_id")
+        identifiers = payload.get("communication_ids")
+        if (
+            isinstance(correction, dict)
+            and correction.get("new_wait_required") is True
+            and isinstance(request, str)
+            and request
+            and isinstance(identifiers, list)
+            and identifiers
+            and isinstance(identifiers[0], str)
+            and event_day(event) <= closing_date
+            and (request, identifiers[0]) not in received
+        ):
+            pending.add(request)
+    return pending
+
+
 @gate("G-05")
 @implements("G-05", "201")
 def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateResult:
     """Stop consummation until each condition of G-05 holds. `context["consummation_date"]` defaults to today."""
     blockers = _indeterminate_blockers(rt, application_id)
+    from los.workflow.gates.mla_mapr_draft import mapr_blockers, prepayment_blockers
+
     consummation_date = _day(context.get("consummation_date"), rt.clock.today())
+    blockers.extend(mapr_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
+    blockers.extend(prepayment_blockers(rt, application_id))
+    from los.workflow.gates.mla_terms_draft import terms_blockers
+
+    blockers.extend(terms_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
+    if consummation_date < rt.clock.today():
+        from los.workflow.gates.mla_coverage_draft import coverage_state
+
+        scoped_events = events_of(rt, application_id, "mla_transaction_attested_draft")
+        for request_row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=?", (application_id,)):
+            request = request_row["id"]
+            scoped = any(
+                event.payload.get("credit_request_id") == request
+                and event.occurred_at <= rt.clock.now()
+                and event.recorded_at <= rt.clock.now()
+                and event.evidence_document_ids
+                for event in scoped_events
+            )
+            prior_covered = rt.conn.execute(
+                "SELECT 1 FROM determination WHERE rule_id='AR-21' AND subject_id=? AND outcome='covered' LIMIT 1",
+                (request,),
+            ).fetchone()
+            if scoped or prior_covered or coverage_state(rt, application_id, request) in ("covered", "review"):
+                blockers.append(
+                    Blocker(
+                        "G05_MLA_HISTORICAL_REVIEW",
+                        f"Review historical military lending coverage, rate and contract evidence for '{request}'.",
+                        "240",
+                    )
+                )
+    blockers.extend(_hpml_appraisal_blockers(rt, application_id, consummation_date))
+    from los.deadlines.fca_eir_evidence import grouped_notice_status
+
+    grouped_eir = grouped_notice_status(rt, application_id, no_later_than=consummation_date)
+    if grouped_eir is not None and not all(grouped_eir.values()):
+        blockers.append(
+            Blocker(
+                "DL-24_NOT_MET",
+                "Each applicable credit request needs its current written disclosure by closing.",
+                "DL-24",
+            )
+        )
     ids = request_ids(rt, application_id)
+    from los.deadlines.ended_duties import lifecycle
+    from los.deadlines.mla_disclosure_evidence_private import assess_party, obligation_time
+    from los.deadlines.mla_disclosure_occurrence_private import active_scopes, covered_requests
+
+    mla_epoch = lifecycle(rt, application_id).epoch
+    mla_when = obligation_time(
+        rt, application_id, requested_day=consummation_date, candidate=context.get("consummation_at")
+    )
+    from los.workflow.gates.atr import blockers as atr_blockers
+
+    blockers.extend(atr_blockers(rt, application_id, "G-05", at=mla_when))
+    mla_scopes = active_scopes(rt, application_id)
+    for request in covered_requests(rt, application_id):
+        if not any(scope[0] == request for scope in mla_scopes):
+            blockers.append(Blocker("DL-41_NOT_MET", f"The covered borrowers for '{request}' need review.", "DL-41"))
+    from los.deadlines.mla_regz_evidence_draft import assessed as assessed_regz
+    from los.workflow.gates.mla_coverage_draft import coverage_state
+
+    for request, party, _ in mla_scopes:
+        if (
+            coverage_state(rt, application_id, request) == "covered"
+            and assessed_regz(rt, application_id, request, party, mla_when) is None
+        ):
+            blockers.append(
+                Blocker(
+                    "G05_MLA_REGZ_REVIEW",
+                    f"The Regulation Z disclosure for '{party}' on '{request}' needs separate evidence.",
+                    "244",
+                )
+            )
+        assessment = assess_party(rt, application_id, request, party, obligation_at=mla_when, not_before=mla_epoch)
+        if assessment.status != "met":
+            blockers.append(
+                Blocker("DL-41_NOT_MET", f"The MLA disclosure for '{party}' on '{request}' needs evidence.", "DL-41")
+            )
     waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
     recorded_waits = {
         d.deadline_rule_id
@@ -312,7 +669,38 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             blockers.append(
                 Blocker(f"{rule.spec_id}_NOT_MET", f"The event for {rule.spec_id} is not on file.", rule.spec_id)
             )
-    earliest = earliest_consummation_date(rt, application_id)
+    correction_rule = next((rule for rule in _rules(rt) if rule.spec_id == "DL-06"), None)
+    if correction_rule is not None and applies(rt, application_id, correction_rule):
+        for request in sorted(_pending_corrected_receipts(rt, application_id, consummation_date)):
+            blockers.append(
+                Blocker(
+                    "DL-06_NOT_MET",
+                    f"The corrected Closing Disclosure for '{request}' needs receipt evidence.",
+                    "DL-06",
+                )
+            )
+    earliest = max(
+        (
+            d.due_at
+            for d in deadlines_of(rt, application_id)
+            if d.deadline_rule_id not in ("DL-14 waiting", "DL-16 waiting")
+            and d.status in ("open", "met")
+            and d.cls == "M"
+            and d.due_at is not None
+            and any(r.spec_id == d.deadline_rule_id and r.method == "not_before" for r in _rules(rt))
+        ),
+        default=None,
+    )
+    for spec_id, hpml in (("DL-14", False), ("DL-16", True)):
+        rule = next((r for r in _rules(rt) if r.spec_id == spec_id), None)
+        if rule and applies(rt, application_id, rule):
+            valid, reason, copy_wait = valuation_copy_assessment(rt, application_id, consummation_date, hpml=hpml)
+            if copy_wait is not None:
+                earliest = max(earliest, copy_wait) if earliest else copy_wait
+                if hpml:
+                    blockers.append(Blocker(f"{spec_id}_NOT_MET", reason, spec_id))
+            elif not valid:
+                blockers.append(Blocker(f"{spec_id}_NOT_MET", reason, spec_id))
     if earliest is not None and consummation_date < earliest:
         blockers.append(
             Blocker(
@@ -322,11 +710,27 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             )
         )
     for rule_id in CONDITION_RULES:
+        if rule_id in ("DL-14", "DL-16") or (
+            rule_id == "DL-24" and grouped_eir is not None and not all(grouped_eir.values())
+        ):
+            continue
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
-    links = [link for credit_request_id in ids for link in links_of(rt, credit_request_id)]
-    blockers.extend(_flood_coverage_blockers(rt, links, consummation_date, "G-05"))
+    if condition_state(rt, application_id, "DL-17") != "not_applicable" and not any(
+        blocker.code == "DL-17_NOT_MET" for blocker in blockers
+    ):
+        escrow_rule = next((rule for rule in _rules(rt) if rule.spec_id == "DL-17"), None)
+        if escrow_rule is not None and not stop_events(rt, application_id, escrow_rule, as_of=mla_when):
+            blockers.append(
+                Blocker(
+                    "DL-17_NOT_MET",
+                    "Each applicable request needs an established escrow account before consummation.",
+                    "DL-17",
+                )
+            )
+    for credit_request_id in ids:
+        blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
     blockers.extend(_party_blockers(rt, application_id))
     blockers.extend(_terms_blockers(rt, ids, "approved", "executed", "G05_TERMS_DIFFER", "G-05"))
@@ -338,6 +742,11 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
 
 def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, str]]):
     blockers: list[Blocker] = []
+    flood_in_force = any(
+        _active_policy(rt, policy, "flood", rt.clock.today())
+        for link in links
+        for policy in _policies_of(rt, link["collateral_id"])
+    )
     for link in links:
         collateral_id = link["collateral_id"]
         policies = _policies_of(rt, collateral_id)
@@ -346,7 +755,7 @@ def _insurance_blockers(rt: Runtime, application_id: str, links: list[dict[str, 
         blockers.extend(found)
         if not found and determinations.effective_outcome(rt.conn, "AR-16", link["id"]) == DESIGNATED:
             unmet = condition_blocker(rt, application_id, FLOOD_CONDITION)
-            if unmet is not None or not any(_active_policy(rt, policy_id, "flood", today) for policy_id in policies):
+            if unmet is not None or not flood_in_force:
                 blockers.append(
                     Blocker(
                         "G06_FLOOD_POLICY_NOT_IN_FORCE",
@@ -448,7 +857,7 @@ def disbursement_gate(rt: Runtime, application_id: str, *, disbursement_id: str,
                 )
             )
     blockers.extend(_insurance_blockers(rt, application_id, links))
-    blockers.extend(_flood_coverage_blockers(rt, links, rt.clock.today(), "G-06"))
+    blockers.extend(_flood_coverage_blockers(rt, credit_request_id, rt.clock.today(), "G-06"))
     blockers.extend(_capital_blockers(rt, disbursement_id, credit_request_id))
     payee = fact_value(rt, "disbursement", disbursement_id, "payee")
     if not _present(payee) or not _present(fact_value(rt, "disbursement", disbursement_id, "payee_verification")):
@@ -475,11 +884,25 @@ def booking_gate(rt: Runtime, application_id: str, *, loan_id: str, **context: A
     for attribute, code, label in BOOKED_FACTS:
         if not _present(fact_value(rt, "loan", loan_id, attribute)):
             blockers.append(Blocker(code, f"The {label} of the loan '{loan_id}' is not set.", "G-07"))
-    # AR-14 `not_applicable` (a consumer loan) has no flags. An absent or `indeterminate` result still needs them.
-    ybs_applies = determinations.effective_outcome(rt.conn, "AR-14", found[0]) != "not_applicable"
-    missing = [name for name in YBS_FLAGS if ybs_applies and fact_value(rt, "loan", loan_id, name) is None]
-    if missing:
-        blockers.append(Blocker("G07_YBS_FLAGS_MISSING", f"The YBS flags are not set: {', '.join(missing)}.", "G-07"))
+    # Scope and flags must be supported by the actual determination, not an override or stale loan flags.
+    ybs = determinations.current(rt.conn, "AR-14", found[0])
+    scope = ybs.details.get("scope_status") if ybs else None
+    if ybs is None or scope not in ("included", "excluded") or ybs.outcome == "indeterminate":
+        blockers.append(Blocker("G07_YBS_FLAGS_MISSING", "The YBS classification is not established.", "G-07"))
+    elif scope == "excluded":
+        if ybs.outcome != "not_applicable":
+            blockers.append(Blocker("G07_YBS_FLAGS_MISSING", "The YBS classification is inconsistent.", "G-07"))
+    else:
+        flags = {name: ybs.details.get(name.removeprefix("ybs_")) for name in YBS_FLAGS}
+        missing = [
+            name
+            for name, value in flags.items()
+            if type(value) is not bool or fact_value(rt, "loan", loan_id, name) is not value
+        ]
+        if ybs.outcome not in ("ybs", "not_ybs") or missing:
+            blockers.append(
+                Blocker("G07_YBS_FLAGS_MISSING", "The YBS flags do not match the supported classification.", "G-07")
+            )
     if rt.conn.execute("SELECT 1 FROM origination_snapshot WHERE loan_id = ?", (loan_id,)).fetchone() is not None:
         blockers.append(
             Blocker("G07_SNAPSHOT_EXISTS", f"The origination snapshot of '{loan_id}' is written already.", "G-07")

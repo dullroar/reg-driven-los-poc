@@ -10,15 +10,17 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from contextlib import nullcontext
 from typing import Any
 
 from los.db.connection import transaction
 from los.db.schema import parent_table
 from los.deadlines.engine import deadlines_of, load_rules
 from los.errors import FactError
+from los.flood_facts import validate_flood_fact
 from los.operations.registry import BadRequest, Call, NotFound, operation
-from los.rules.engine import run_rules
-from los.services import intake
+from los.rules.engine import initial_structure_facts, run_rules
+from los.services import intake, organizations
 from los.services import pricing as pricing_service
 from los.services.facts import application_of, create_row, record_facts
 from los.types import decode, new_id
@@ -30,6 +32,11 @@ from los.workflow.tasks import tasks_of
 _OWN_OPERATION = frozenset(
     {
         "credit_request",
+        "originating_office",
+        "credit_enhancement",
+        "credit_risk_assessment",
+        "hvcre_reclassification",
+        "mortgage_originator_involvement",
         "purpose_allocation",
         "pricing_terms",
         "valuation",
@@ -43,6 +50,17 @@ _PRICING_RESULTS = ("apr", "apor", "apor_table_date", "apor_term_used", "rate_sp
 
 
 # ------------------------------------------------------------------------------------------------ helpers
+
+
+def _office_name(call: Call, facts: dict) -> str | None:
+    """Show inconsistent office evidence as needing review."""
+    institution = facts.get("originating_institution_id")
+    office = facts.get("originating_office_id")
+    if not institution and not office:
+        return None
+    if not organizations.valid_pair(call.rt, institution, office):
+        return "Needs review"
+    return call.rt.store.get("originating_office", office, "name").value
 
 
 _ADDRESS = re.compile(
@@ -66,6 +84,24 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
     decoded: dict[str, Any] = {}
     for attribute, text in values.items():
         where = f"{entity}.{attribute}"
+        if entity == "credit_request" and attribute == "dti_evidence":
+            raise FactError("Use underwriting.record_dti for DTI evidence.", field=where)
+        if entity == "credit_request" and attribute in {"atr_evidence", "atr_scope_evidence"}:
+            raise FactError("Use the ability-to-repay evidence operation.", field=where)
+        if entity == "credit_request" and attribute in {
+            "respa_lender_basis",
+            "respa_property_basis",
+            "respa_transaction_basis",
+        }:
+            raise FactError("Use respa.record_evidence for documentary evidence.", field=where)
+        if entity == "credit_request" and attribute in {
+            "mla_transaction_evidence",
+            "mla_consumer_checks",
+            "mla_mapr_evidence",
+            "mla_terms_evidence",
+            "mla_disclosure_evidence",
+        }:
+            raise FactError("Use the dedicated military lending evidence operation.", field=where)
         try:
             attr = call.rt.catalog.attribute(entity, attribute)
         except KeyError:
@@ -86,6 +122,8 @@ def decode_values(call: Call, entity: str, values: Mapping[str, Any], *, text_on
         if _changes_assignment(call, entity, attribute, text):
             raise FactError(f"{where}: use the operation applications.assign to set this user.", field=where)
         try:
+            if (entity, attribute) == ("credit_request", "outstanding_principal_balance"):
+                validate_flood_fact(call.rt.conn, entity, "", attribute, text)
             if text == "Unknown" and attr.type not in ("Tri", "Text"):
                 raise FactError(f"{attr.type} does not accept Unknown.")
             if attribute == "address" and attr.type == "Record" and not text.lstrip().startswith("{"):
@@ -110,6 +148,20 @@ def _changes_assignment(call: Call, entity: str, attribute: str, text: str) -> b
 def current_values(call: Call, entity: str, entity_id: str) -> dict[str, Any]:
     """The current value of each fact of one entity row, by attribute."""
     return {name: fact.value for name, fact in call.rt.store.current(entity, entity_id).items()}
+
+
+def _current_pricing(call: Call, request_id: str, terms_id: str) -> dict[str, Any]:
+    values = current_values(call, "pricing_terms", terms_id)
+    assessment = pricing_service.assess_current_eir(call.rt, request_id)
+    if assessment.group.status != "not_grouped":
+        if assessment.terms_id and assessment.terms_id != terms_id:
+            values = current_values(call, "pricing_terms", assessment.terms_id)
+            values["pricing_terms_id"] = assessment.terms_id
+        values["eir"] = assessment.eir
+        values["eir_status"] = assessment.status
+        if assessment.reason:
+            values["eir_review_reason"] = assessment.reason
+    return values
 
 
 def _application(call: Call) -> str:
@@ -221,6 +273,8 @@ def list_applications(call: Call) -> dict:
                 if deadline
                 else None,
                 "open_tasks": len(tasks_of(rt, application_id)),
+                "originating_office_id": facts.get("originating_office_id"),
+                "originating_office_name": _office_name(call, facts),
                 "assigned_officer_user_id": officer,
                 "assigned_officer_name": names.get(officer),
                 "assigned_csr_user_id": csr,
@@ -307,7 +361,7 @@ def get_application(call: Call) -> dict:
                 **current_values(call, "credit_request", request_id),
                 "purposes": purposes,
                 "collateral": collateral,
-                "pricing": {"pricing_terms_id": terms[0], **current_values(call, "pricing_terms", terms[0])}
+                "pricing": {"pricing_terms_id": terms[0], **_current_pricing(call, request_id, terms[0])}
                 if terms
                 else None,
             }
@@ -327,6 +381,10 @@ def get_application(call: Call) -> dict:
     return {
         "application_id": application_id,
         "application_number": facts.get(intake.NUMBER),
+        "notice_recipient_party_id": facts.get("notice_recipient_party_id"),
+        "originating_institution_id": facts.get("originating_institution_id"),
+        "originating_office_id": facts.get("originating_office_id"),
+        "originating_office_name": _office_name(call, facts),
         "status": status,
         "channel": facts.get("channel"),
         "received_at": facts.get("received_at"),
@@ -337,6 +395,77 @@ def get_application(call: Call) -> dict:
         "credit_requests": requests,
         "open_tasks": open_tasks,
     }
+
+
+@operation(
+    "applications.recorded_items",
+    "GET",
+    "/applications/{application_id}/recorded-items",
+    summary="List recorded items of an application",
+)
+def recorded_items(call: Call) -> dict:
+    """Return fees, documents, verification requests, insurance policies and booked loans."""
+    app = _application(call)
+    rt = call.rt
+
+    def fields(entity: str, entity_id: str, names: tuple[str, ...]) -> dict:
+        values = current_values(call, entity, entity_id)
+        return {key: values.get(key) for key in names}
+
+    def rows(entity: str, sql: str, names: tuple[str, ...]) -> list[dict]:
+        return [fields(entity, row[0], names) for row in rt.conn.execute(sql, (app,))]
+
+    fees = rows(
+        "fee",
+        "SELECT f.id FROM fee f JOIN credit_request c ON c.id=f.credit_request_id WHERE c.application_id=?",
+        ("fee_type", "amount"),
+    )
+    policies = rows(
+        "insurance_policy",
+        "SELECT DISTINCT p.id FROM insurance_policy p JOIN collateral_link l ON l.collateral_id=p.collateral_id "
+        "JOIN credit_request c ON c.id=l.credit_request_id WHERE c.application_id=?",
+        ("carrier", "policy_number", "building_coverage"),
+    )
+    loans = rows(
+        "loan",
+        "SELECT l.id FROM loan l JOIN credit_request c ON c.id=l.credit_request_id WHERE c.application_id=?",
+        ("accounting_classification", "call_report_category", "cecl_segment"),
+    )
+    documents = [
+        fields("document", e.payload["document_id"], ("document_type", "source"))
+        for e in events_of(rt, app, "application_document_recorded")
+    ]
+    requests = [e.payload for e in events_of(rt, app, "verification_documents_requested")]
+    return {
+        "fees": fees,
+        "policies": policies,
+        "loans": loans,
+        "documents": documents,
+        "verification_requests": requests,
+    }
+
+
+@operation(
+    "applications.party_contacts",
+    "GET",
+    "/applications/{application_id}/party-contacts",
+    summary="Read party contact data",
+    roles=("customer_service_rep", "examiner"),
+)
+def party_contacts(call: Call) -> dict:
+    """Return the contact points and addresses of parties on the application."""
+    app = _application(call)
+    rt = call.rt
+    parties = []
+    for row in rt.conn.execute("SELECT DISTINCT party_id FROM application_party WHERE application_id = ?", (app,)):
+        party_id = row[0]
+        facts = current_values(call, "party", party_id)
+        addresses = [
+            current_values(call, "address", a[0])
+            for a in rt.conn.execute("SELECT id FROM address WHERE party_id = ?", (party_id,))
+        ]
+        parties.append({"party_id": party_id, "contact_points": facts.get("contact_points"), "addresses": addresses})
+    return {"parties": parties}
 
 
 # ------------------------------------------------------------------------------------------------ commands
@@ -517,10 +646,16 @@ def add_child(call: Call) -> dict:
     by = call.user["user_id"]
     with transaction(rt.conn):
         child_id = create_row(rt, child, by=by, parents={child_definition.parents[0]: entity_id}, entity_id=new_id())
-        record_facts(rt, child, child_id, values, by=by, source=body["source"], **_provenance(body))
+        initial_shape = initial_structure_facts(rt, child_id) if child == "structure" else nullcontext()
+        with initial_shape:
+            record_facts(rt, child, child_id, values, by=by, source=body["source"], **_provenance(body))
 
         for application_id in application_of(rt, child, child_id):
-            run_rules(rt, application_id, by=by)
+            changes = run_rules(rt, application_id, by=by)
+            if child == "structure" and not changes:
+                from los.deadlines.engine import sync
+
+                sync(rt, application_id)
     return {"ok": True, "entity": child, "entity_id": child_id}
 
 
@@ -545,8 +680,14 @@ def price(call: Call) -> dict:
         by=call.user["user_id"],
         change_reason=body.get("change_reason"),
     )
-    values = current_values(call, "pricing_terms", terms_id)
-    return {"ok": True, "pricing_terms_id": terms_id, **{name: values.get(name) for name in _PRICING_RESULTS}}
+    values = _current_pricing(call, request_id, terms_id)
+    return {
+        "ok": True,
+        "pricing_terms_id": terms_id,
+        **{name: values.get(name) for name in _PRICING_RESULTS},
+        **{name: values[name] for name in ("loan_calculation_result",) if name in values},
+        **{name: values[name] for name in ("eir_status", "eir_review_reason") if name in values},
+    }
 
 
 @operation(
@@ -611,7 +752,7 @@ def items_supplied(call: Call) -> dict:
 )
 def mark_complete(call: Call) -> dict:
     """Result: `{"ok": true, "application_id", "status"}` (status `underwriting`). 409 `workflow` when the
-    application is not `received`. 404 for an unknown application."""
+    application is not `received` or lacks a linked party or credit request. 404 for an unknown application."""
     application_id = _application(call)
     intake.mark_complete(call.rt, application_id, by=call.user["user_id"])
     return _status_result(call, application_id)

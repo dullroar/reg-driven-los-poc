@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from los.db.schema import parent_table
 from los.operations.registry import Call, NotFound, operation
+from los.risk_rating import nominal_class
 from los.runtime import Runtime
 
 
@@ -83,4 +84,9 @@ def get_code_set(call: Call) -> dict:
         items = _codes(call.rt, name)
     except KeyError:
         raise NotFound(f"there is no code set {name}") from None
+    if name == "credit_decision.risk_rating":
+        for item in items:
+            item["nominal_class"] = (
+                nominal_class(int(item["code"])) if item["code"].isascii() and item["code"].isdigit() else None
+            )
     return {"code_set": name, "items": items}

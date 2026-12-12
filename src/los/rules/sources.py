@@ -7,10 +7,12 @@ monitoring information (MI-2).
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from los.catalog import Catalog
 from los.clock import default_clock
@@ -19,7 +21,7 @@ from los.errors import RestrictedError
 from los.facts import FactStore
 from los.params import Params
 from los.rules import determinations
-from los.rules.base import Result
+from los.rules.base import MissingFact, Result
 from los.spec import implements
 
 _PREFIXES = ("from_", "to_")
@@ -57,9 +59,143 @@ class DatabaseSource:
         found = self.facts.get(entity, entity_id, attribute)
         return (found.value, str(found.fact_id)) if found else None
 
+    def mla_draft_events(self, app: str, request: str, as_of: date) -> list[dict]:
+        """Read current-day fictional source events; never used as legal safe-harbor proof."""
+        rows = self.conn.execute(
+            "SELECT event_id,event_type,occurred_at,payload,evidence_document_ids FROM event "
+            "WHERE application_id=? AND event_type IN "
+            "('mla_check_attested_draft','mla_transaction_attested_draft',"
+            "'mla_fictional_bureau_indicator','mla_own_status_attested_draft','mla_purchase_attested_draft',"
+            "'mla_spouse_status_attested_draft') "
+            "ORDER BY event_id",
+            (app,),
+        ).fetchall()
+        out = []
+        for row in rows:
+            try:
+                when = datetime.fromisoformat(row["occurred_at"])
+                payload = json.loads(row["payload"])
+                docs = json.loads(row["evidence_document_ids"])
+                if (
+                    when.tzinfo is None
+                    or when.astimezone(ZoneInfo("America/Chicago")).date() != as_of
+                    or payload.get("credit_request_id") != request
+                    or (not docs and row["event_type"] != "mla_fictional_bureau_indicator")
+                ):
+                    continue
+                if row["event_type"] == "mla_transaction_attested_draft" and payload.get("purpose") == "personal_loan":
+                    agreement = payload.get("written_agreement_document_id")
+                    title = payload.get("title_evidence_document_id")
+                    if not isinstance(agreement, str) or agreement not in docs:
+                        continue
+                    if payload.get("secured_object"):
+                        if not isinstance(title, str) or title not in docs or title == agreement or title == docs[0]:
+                            continue
+                        title_type = self.facts.get("document", title, "document_type")
+                        if (
+                            title_type is None
+                            or title_type.value != "title_evidence"
+                            or title_type.fact_id != payload.get("title_document_type_fact_id")
+                        ):
+                            continue
+                if row["event_type"] == "mla_spouse_status_attested_draft":
+                    relationship = payload.get("relationship_document_id")
+                    order = payload.get("order_document_id")
+                    member = payload.get("member_party_id")
+                    if (
+                        not isinstance(relationship, str)
+                        or not isinstance(order, str)
+                        or relationship == order
+                        or docs != [relationship, order]
+                        or not isinstance(member, str)
+                        or member == payload.get("party_id")
+                        or not self.conn.execute("SELECT 1 FROM party WHERE id=?", (member,)).fetchone()
+                        or not all(
+                            isinstance(payload.get(key), str) and payload[key].strip()
+                            for key in ("relationship_source_reference", "order_source_reference")
+                        )
+                    ):
+                        continue
+                if row["event_type"] == "mla_fictional_bureau_indicator":
+                    report = self.conn.execute(
+                        "SELECT party_id FROM credit_report WHERE id=?", (payload.get("credit_report_id"),)
+                    ).fetchone()
+                    received = self.conn.execute(
+                        "SELECT payload FROM event WHERE application_id=? "
+                        "AND event_type='credit_report_received' AND occurred_at=?",
+                        (app, row["occurred_at"]),
+                    ).fetchall()
+                    if (
+                        not report
+                        or report[0] != payload.get("party_id")
+                        or not any(
+                            json.loads(item[0]).get("credit_report_id") == payload.get("credit_report_id")
+                            and json.loads(item[0]).get("party_id") == payload.get("party_id")
+                            and json.loads(item[0]).get("source") == "third_party"
+                            for item in received
+                        )
+                    ):
+                        continue
+                if any(not self.conn.execute("SELECT 1 FROM document WHERE id=?", (doc,)).fetchone() for doc in docs):
+                    continue
+                out.append({"id": row["event_id"], "kind": row["event_type"], "payload": payload})
+            except (ValueError, TypeError):
+                continue
+        return out
+
+    def respa_executed_amount(self, request_id: str, as_of: date) -> dict | None:
+        row = self.conn.execute(
+            "SELECT term_set_id, amount, rate, recorded_at FROM term_set WHERE credit_request_id=? "
+            "AND stage='executed' ORDER BY term_set_id DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        if not row:
+            return None
+        try:
+            recorded = datetime.fromisoformat(row["recorded_at"])
+            if recorded.tzinfo is None or recorded.astimezone(ZoneInfo("America/Chicago")).date() > as_of:
+                return None
+        except (TypeError, ValueError):
+            return None
+        return {"term_set_id": row["term_set_id"], "amount": row["amount"], "rate": row["rate"]}
+
+    def documented_request_fact(self, request_id: str, attribute: str, version: str, value: dict) -> bool:
+        """Verify documentary attestation provenance, not the contents of the document."""
+        self._check("credit_request")
+        fact = self.facts.get("credit_request", request_id, attribute)
+        if not fact or str(fact.fact_id) != version or fact.value != value or fact.source != "document":
+            return False
+        application = self.parent("credit_request", request_id, "application")
+        return (
+            application is not None
+            and value.get("application_id") == application
+            and fact.as_of_date == value.get("as_of_date")
+            and fact.collected_by == value.get("attested_by")
+            and fact.supporting_document_id is not None
+            and fact.supporting_document_id == value.get("document_id")
+        )
+
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)
         self._check(child_entity)
+        if parent_entity == "party" and child_entity == "credit_enhancement":
+            rows = self.conn.execute(
+                "SELECT enhancement_id, credit_request_id, provider_party_id, protected_party_id "
+                "FROM credit_guarantee_scope WHERE provider_party_id = ? ORDER BY enhancement_id",
+                (parent_id,),
+            ).fetchall()
+            for eid, request_id, provider_id, protected_id in rows:
+                provider = self.fact("credit_enhancement", eid, "provider_party_id")
+                protected = self.fact("credit_enhancement", eid, "protected_party_id")
+                if (
+                    self.parent("credit_enhancement", eid, "credit_request") != request_id
+                    or provider is None
+                    or provider[0] != provider_id
+                    or protected is None
+                    or protected[0] != protected_id
+                ):
+                    raise MissingFact("credit_enhancement", eid, "scope")
+            return [row[0] for row in rows]
         columns = [
             column for column in self.catalog.entity(child_entity).parents if _parent_entity(column) == parent_entity
         ]
@@ -81,6 +217,56 @@ class DatabaseSource:
                 return row[0] if row else None
         return None
 
+    def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
+        """Find an event tied to an actual earlier HVCRE determination of this request."""
+        import json
+
+        rows = self.conn.execute(
+            "SELECT e.event_id, e.payload, e.occurred_at, e.recorded_at, e.recorded_by "
+            "FROM event e JOIN credit_request r ON r.application_id=e.application_id "
+            "WHERE r.id=? AND e.event_type='EV-20' ORDER BY e.event_id DESC",
+            (request_id,),
+        ).fetchall()
+        for row in rows:
+            try:
+                payload = json.loads(row["payload"])
+                if (
+                    not isinstance(payload, dict)
+                    or payload.get("credit_request_id") != request_id
+                    or payload.get("reclassification_id") != record_id
+                ):
+                    continue
+                prior = str(payload["prior_determination_id"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            prior_row = self.conn.execute(
+                "SELECT evaluated_at FROM determination WHERE determination_id=? AND rule_id='AR-19' "
+                "AND subject_id=? AND subject_entity='credit_request' AND outcome='hvcre'",
+                (prior, request_id),
+            ).fetchone()
+            if prior_row is None:
+                continue
+            try:
+                from datetime import datetime
+
+                occurred = datetime.fromisoformat(row["occurred_at"])
+                recorded = datetime.fromisoformat(row["recorded_at"])
+                evaluated = datetime.fromisoformat(prior_row[0])
+                if not all(value.tzinfo is not None for value in (occurred, recorded, evaluated)):
+                    continue
+                if evaluated > occurred or occurred > recorded:
+                    continue
+            except (ValueError, TypeError):
+                continue
+            return {
+                "event_id": str(row["event_id"]),
+                "prior_determination_id": prior,
+                "occurred_at": row["occurred_at"],
+                "recorded_at": row["recorded_at"],
+                "recorded_by": row["recorded_by"],
+            }
+        return None
+
     def param(self, name: str, as_of: date) -> tuple[Any, str] | None:
         found = self.params.get(name, as_of)
         if found is None:
@@ -88,6 +274,10 @@ class DatabaseSource:
         value, version = found
         prefix = "annual:" if name.count(".") == 2 else ""
         return value, f"{prefix}{version}"
+
+    def raw_outcome(self, rule_id: str, subject_id: str) -> Result | None:
+        determination = determinations.current(self.conn, rule_id, subject_id)
+        return determination.to_result() if determination else None
 
     def outcome(self, rule_id: str, subject_id: str) -> Result | None:
         determination = determinations.current(self.conn, rule_id, subject_id)

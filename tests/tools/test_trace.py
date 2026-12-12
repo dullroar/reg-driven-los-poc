@@ -57,3 +57,27 @@ def test_a_deferred_id_is_not_missing(trace, tmp_path, monkeypatch):
     assert trace.cmd_require(found, ["F-1"]) == 1  # `require` wants the real thing
     assert trace.cmd_require(found, ["AR-03", "AT-08"]) == 0
     assert trace.cmd_require(found, ["ZZ-9"]) == 1
+
+
+def test_explicit_part_i_deferral_overrides_catalog_evidence(trace, tmp_path, monkeypatch, capsys):
+    spec = make_tree(tmp_path)
+    spec.write_text(spec.read_text() + "\n| 077 | Tolerances |\n| 177 | Tax identifier protection |\n")
+    deferred = tmp_path / "docs" / "spec" / "deferred.csv"
+    deferred.write_text("id,reason\n077,Correction later\n177,Protection deferred\nAR-03,Rule already implemented\n")
+    (tmp_path / "data" / "reference" / "attributes.csv").write_text("attribute,spec_id\nfees,077\ntax_id,177\n")
+    monkeypatch.setattr(trace, "ROOT", tmp_path)
+    monkeypatch.setattr(trace, "DEFERRED", deferred)
+    found = trace.Trace(root=tmp_path, spec=spec)
+    assert found.state("077") == found.state("177") == "deferred"
+    assert found.state("AR-03") == found.state("AT-08") == "done"
+    assert found.state("DL-01") == "missing: test"
+    assert trace.cmd_matrix(found) == 0
+    matrix = capsys.readouterr().out
+    assert "| 077 | Tolerances | deferred: Correction later | data/reference/attributes.csv | - |" in matrix
+    assert (
+        "| 177 | Tax identifier protection | deferred: Protection deferred | data/reference/attributes.csv | - |"
+        in matrix
+    )
+    assert trace.report(found, ["077", "177", "AR-03"], True) == 0
+    assert trace.cmd_require(found, ["077"]) == 1
+    assert trace.report(found, ["DL-01"], True) == 1

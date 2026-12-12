@@ -15,7 +15,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from los.web.deps import UserDep, error_context, operate, redirect, render, require_role
+from los.web.deps import UserDep, error_context, operate, redirect, render, require_role, stop_error_context
 from los.web.forms import plain_message
 from los.web.routes.applications import plain
 
@@ -55,6 +55,15 @@ CLASS_FIELDS = [
     ("cecl_segment", "CECL segment"),
     ("risk_weight", "Risk weight"),
 ]
+CLASS_CHOICES = {
+    "call_report_category": [("RC-C 1.c.(2)(a)", "RC-C 1.c.(2)(a)"), ("RC-C 3", "RC-C 3"), ("RC-C 4", "RC-C 4")],
+    "cecl_segment": [
+        ("residential_real_estate", "Residential real estate"),
+        ("agricultural_production", "Agricultural production"),
+        ("farm_real_estate", "Farm real estate"),
+        ("farm_operating", "Farm operating"),
+    ],
+}
 CLOSING_STATES = ("approved", "closing_prep", "consummated", "funded", "booked")
 # The statuses in which an act of these screens can be done.
 TERMS_STATES = ("approved", "closing_prep")
@@ -212,6 +221,7 @@ def _points(request: Request, blockers: list[dict], known: dict[str, str]) -> li
         points.append(
             {
                 "text": _point_text(request, blocker, known),
+                "next_step": blocker.get("next_step"),
                 "spec_id": blocker["spec_id"],
                 "rule_name": plain(rule["text"].split(" [")[0]) if rule.get("found") else "",
                 "citation": rule.get("citation", ""),
@@ -238,12 +248,12 @@ def _message(request: Request, message: str, known: dict[str, str]) -> str:
 
 def _error(request: Request, outcome, known: dict[str, str]) -> dict:
     """The error of a failed act. A refusal by a gate lists each open point (screen standard, part 4)."""
-    error = error_context(outcome)
+    error = stop_error_context(request, outcome)
     if error["code"] == "role":
         return error  # the shared helper names the roles
     message, blockers = error["message"], error["blockers"]
     gate = _GATE_MESSAGE.match(message)
-    if gate:
+    if gate and not blockers:
         blockers = []
         for piece in filter(None, _GATE_CODE.split(message[gate.end() :])):
             code, _, text = piece.partition(": ")
@@ -251,7 +261,13 @@ def _error(request: Request, outcome, known: dict[str, str]) -> dict:
     if blockers:
         error["message"] = "The gate does not permit this act now."
         error["blockers"] = [
-            {"code": b["code"], "text": _point_text(request, b, known), "spec_id": b["spec_id"]} for b in blockers
+            {
+                "code": b["code"],
+                "text": _point_text(request, b, known),
+                "spec_id": b["spec_id"],
+                "next_step": b.get("next_step"),
+            }
+            for b in blockers
         ]
     else:
         error["message"] = _message(request, message, known)
@@ -432,6 +448,7 @@ def _booking_page(
     *,
     failed=None,
     posted: dict[str, dict[str, str]] | None = None,
+    class_posted: dict[str, str] | None = None,
 ):
     closing = _closing_data(request, application_id)
     context = _context(request, application_id, closing)
@@ -481,6 +498,8 @@ def _booking_page(
         term_fields=TERM_FIELDS,
         term_labels=TERM_LABELS,
         class_fields=CLASS_FIELDS,
+        class_choices=CLASS_CHOICES,
+        class_posted=class_posted or {},
         choices=_term_choices(request),
     )
 
@@ -503,7 +522,7 @@ async def book(request: Request, application_id: str, loan_id: str, _user: UserD
         return redirect(f"/applications/{application_id}/booking", flash="The loan was booked.")
     if outcome.status == 404:
         raise _fail(outcome)
-    return _booking_page(request, application_id, failed=outcome, posted={loan_id: terms})
+    return _booking_page(request, application_id, failed=outcome, posted={loan_id: terms}, class_posted=posted)
 
 
 # ------------------------------------------------------------------------------------------------ the snapshot
@@ -528,6 +547,15 @@ async def snapshot_page(request: Request, application_id: str, loan_id: str, _us
     if not outcome.ok:
         raise _fail(outcome)
     content = outcome.data["content"]
+    history = operate(request, "hvcre.reclassifications", path={"credit_request_id": content["credit_request_id"]})
+    original_hvcre = next(
+        (
+            d
+            for d in content.get("determinations", [])
+            if d.get("rule_id") == "AR-19" and d.get("subject_id") == content["credit_request_id"]
+        ),
+        None,
+    )
     return render(
         request,
         "closing/snapshot.html",
@@ -537,4 +565,7 @@ async def snapshot_page(request: Request, application_id: str, loan_id: str, _us
         content=content,
         known=_snapshot_names(request, content),
         term_fields=TERM_FIELDS,
+        hvcre_original=original_hvcre,
+        hvcre_history=history.data["items"] if history.ok else [],
+        hvcre_history_available=history.ok,
     )

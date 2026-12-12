@@ -152,6 +152,50 @@ def test_an_approved_override_closes_the_task_of_the_rule(api, outcome, status):
     assert found["title"] == (closed if status == "done" else "Resolve the rule.")
 
 
+@pytest.mark.operation("determinations.approve_override")
+@pytest.mark.spec("F-3", "AR-16", "164")
+def test_flood_escrow_unknown_is_not_erased_by_an_approved_override(api):
+    children = "/entities/collateral/s01-col-1/children"
+    structure = api.post(
+        f"{children}/structure",
+        {
+            "values": {"structure_kind": "building", "residential_units": "1", "residential_use": "Y"},
+            "source": "document",
+        },
+        OFFICER,
+    )
+    assert structure.status_code == 200, structure.text
+    form = api.post(
+        f"{children}/flood_determination",
+        {
+            "values": {"structure_id": structure.json()["entity_id"], "in_sfha": "Y", "community_participates": "Y"},
+            "source": "document",
+        },
+        OFFICER,
+    )
+    assert form.status_code == 200, form.text
+    # Insurable value is still missing, so the federal rule is not decided.
+    original = by_rule(api)["AR-16"]
+    assert original["outcome"] == "indeterminate"
+    path = f"/entities/flood_determination/{form.json()['entity_id']}/facts"
+    before = api.get(path, OFFICER).json()["facts"]["escrow_required"]
+    assert before["value"] == "Unknown"
+    request = api.post(
+        f"/determinations/{original['determination_id']}/override",
+        {"outcome": "exempt", "reason": "Credit approval does not establish the federal assessment."},
+        "u-appr2",
+    )
+    assert request.status_code == 200, request.text
+    approved = api.post(f"/overrides/{request.json()['override_id']}/approve", {}, APPROVER)
+    assert approved.status_code == 200, approved.text
+    effective = by_rule(api)["AR-16"]
+    assert effective["outcome"] == "indeterminate" and effective["effective_outcome"] == "exempt"
+    assert effective["determination_id"] == original["determination_id"]
+    assert api.get(path, OFFICER).json()["facts"]["escrow_required"] == before
+    tasks = api.get(f"{APP}/tasks", OFFICER, status="all").json()["items"]
+    assert any(t["ref"] == f"AR-16:{effective['subject_id']}" and t["status"] == "open" for t in tasks)
+
+
 @pytest.mark.operation("determinations.request_override")
 def test_override_refusals(api):
     run(api)
@@ -168,3 +212,55 @@ def test_override_refusals(api):
 @pytest.mark.operation("determinations.approve_override")
 def test_approve_unknown_override_is_404(api):
     assert api.post("/overrides/99999/approve", {}, APPROVER).status_code == 404
+
+
+@pytest.mark.operation("determinations.refuse_override", "determinations.get")
+@pytest.mark.spec("F-3", "IC-2")
+def test_override_refusal_preserves_earlier_approval_and_open_rule_task(api):
+    run(api)
+    original = by_rule(api)["AR-03"]
+    determination_id = original["determination_id"]
+    path = f"/determinations/{determination_id}/override"
+    first = api.post(path, {"outcome": "covered", "reason": "Original request"}, OFFICER).json()["override_id"]
+    assert api.post(f"/overrides/{first}/approve", {}, APPROVER).status_code == 200
+    second = api.post(path, {"outcome": "indeterminate", "reason": "New request"}, OFFICER).json()["override_id"]
+    with closing(sqlite3.connect(api.db)) as conn, conn:
+        conn.execute(
+            "UPDATE determination_override SET requested_at = '2027-01-01T00:00:00+00:00' WHERE override_id = ?",
+            (second,),
+        )
+    pending = api.get(f"{APP}/regimes", OFFICER).json()["regimes"]
+    assert any("override of AR-03 waits" in reason["text"] for regime in pending for reason in regime["reasons"])
+    ref = f"AR-03:{original['subject_id']}"
+    _open_resolve_task(api, ref)
+    assert api.post(f"/overrides/{second}/refuse", {"reason": "No authority"}, OFFICER).status_code == 403
+    assert api.post(f"/overrides/{second}/refuse", {"reason": " "}, APPROVER).status_code == 403
+    refused = api.post(f"/overrides/{second}/refuse", {"reason": "Evidence is insufficient"}, APPROVER)
+    assert refused.status_code == 200, refused.text
+    assert refused.json()["status"] == "refused"
+    assert api.post(f"/overrides/{second}/approve", {}, APPROVER).status_code == 403
+    assert api.post(f"/overrides/{second}/refuse", {"reason": "Again"}, APPROVER).status_code == 403
+    detail = api.get(f"/determinations/{determination_id}", "u-exam").json()
+    assert detail["effective_outcome"] == "covered"
+    assert [row["status"] for row in detail["overrides"]] == ["approved", "refused"]
+    assert detail["overrides"][1]["refusal_reason"] == "Evidence is insufficient"
+    assert detail["overrides"][1]["refused_by"] == APPROVER
+    assert detail["overrides"][1]["refused_at"] and detail["overrides"][1]["requested_at"]
+    regimes = api.get(f"{APP}/regimes", OFFICER).json()["regimes"]
+    assert not any("override of AR-03 waits" in reason["text"] for regime in regimes for reason in regime["reasons"])
+    compliance = api.get(f"{APP}/compliance-file", "u-exam").json()
+    trail = [item for regime in compliance["regimes"] for item in regime["overrides"] if item["override_id"] == second]
+    assert trail and all(item["refusal_reason"] == "Evidence is insufficient" for item in trail)
+    period = {"period_start": "2027-03-01", "period_end": "2027-03-31"}
+    report = api.get("/reports/overrides-and-exceptions", OFFICER, **period).json()["items"]
+    entry = next(item for item in report if item["details"].get("override_id") == second)
+    assert entry["details"]["status"] == "refused" and entry["details"]["refusal_reason"] == "Evidence is insufficient"
+    tasks = api.get(f"{APP}/tasks", OFFICER, status="all").json()["items"]
+    assert next(item for item in tasks if item["ref"] == ref)["status"] == "open"
+
+
+@pytest.mark.operation("determinations.refuse_override")
+def test_refuse_unknown_override_is_404(api):
+    assert api.post("/overrides/99999/refuse", {"reason": "Review"}, APPROVER).status_code == 404
+    assert api.post("/overrides/9223372036854775807/refuse", {"reason": "Review"}, APPROVER).status_code == 404
+    assert api.post("/overrides/9223372036854775808/refuse", {"reason": "Review"}, APPROVER).status_code == 404

@@ -18,7 +18,7 @@
       <td>{% for r in f.requirements %}{% if r.number %}<a href="/trace/{{ r.id }}">Requirement {{ r.id }}</a>{% else %}{{ r.id | spec_ref }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}No requirement{% endfor %}</td>
       <td{% if f.stored %} data-value="{{ f.stored }}"{% endif %}>{{ f.value }}</td>
       <td>{{ f.source | or_not_recorded }}</td>
-      <td>{{ f.as_of | date }}</td>
+      <td>{{ f.as_of | date_cell }}</td>
       <td>{{ f.verification | or_not_recorded }}</td>
       <td>{{ f.collected_by | or_not_recorded }}</td>
       <td><a href="/why/{{ kind }}/{{ f.attribute }}">Why</a> <a href="/e/{{ kind }}/{{ entity_id }}/{{ f.attribute }}/history">History</a></td>

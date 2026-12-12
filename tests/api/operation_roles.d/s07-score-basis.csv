@@ -1,0 +1,2 @@
+method,operation,roles
+POST,score_notice_basis.record,loan_officer underwriter compliance

@@ -22,6 +22,16 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
+# Import the additional case modules to register their cases in the shared catalog.
+import cycle4_clock_register  # noqa: E402, F401
+import cycle4_duties  # noqa: E402, F401
+import cycle4_regulatory  # noqa: E402, F401
+import cycle5_credit  # noqa: E402, F401
+import cycle5_hvcre  # noqa: E402, F401
+import cycle5_rating  # noqa: E402, F401
+import cycle6_consumer  # noqa: E402, F401
+import cycle8_trid_atr  # noqa: E402, F401
+import cycle9_scores  # noqa: E402, F401
 from cases import CASES  # noqa: E402
 from harness import Api, Case, CaseResult  # noqa: E402
 
@@ -85,7 +95,7 @@ def write_report(results: list[CaseResult], path: Path, calls: int):
                 f"- [{'x' if ch.passed else ' '}] {ch.text}" + (f"  \n  Got: `{ch.detail}`" if ch.detail else "")
             )
         for o in r.observations:
-            lines.append(f"- Note: {o}")
+            lines.append(f"- Note: {o.rstrip()}")
         if r.error:
             lines.append(f"- Stopped: `{r.error.strip().splitlines()[-1]}`")
     path.write_text("\n".join(lines) + "\n")

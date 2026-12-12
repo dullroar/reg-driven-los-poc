@@ -1,7 +1,20 @@
-{# version: 1 #}
+{# version: 2 #}
 YOUR CREDIT SCORE AND THE PRICE YOU PAY FOR CREDIT
 
 From: {{ creditor_name }}
+{% if addressees is defined %}
+To: {{ addressees | join(' and ') }}
+{% endif %}
+
+{% if score_notice_route | default('n13_d') == 'n13_f' %}
+ABOUT CREDIT REPORTS AND CREDIT SCORES
+A consumer report is a record of your credit history, including how you pay your obligations and how much you owe. A credit score is a number based on information in a consumer report and can change over time. Credit scores are important because they can affect whether you can obtain credit and what it costs. Not having a credit score can also affect whether you can obtain credit and what it costs.
+
+A credit score about you was not available from {{ regular_agency }}. A score is generally unavailable because there is insufficient information about a consumer's credit history.
+
+CHECK YOUR CREDIT REPORT
+We encourage you to verify the accuracy of your consumer report. You have the right to dispute inaccurate information. Federal law gives you the right to a free report from each nationwide consumer reporting agency once every 12 months. Contact the centralized source at www.AnnualCreditReport.com, 1-877-322-8228, or Annual Credit Report Request Service, P.O. Box 105281, Atlanta, GA 30348-5281. For more information about consumer reports, visit www.consumerfinance.gov/learnmore.
+{% else %}
 
 ABOUT CREDIT REPORTS AND CREDIT SCORES
 A credit report (consumer report) is a record of your credit history. It includes information about whether you pay your obligations on time and how much you owe to creditors.
@@ -41,5 +54,6 @@ To get your free annual consumer reports, contact the centralized source:
 - Telephone: 1-877-322-8228
 - Mail: Annual Credit Report Request Service, P.O. Box 105281, Atlanta, GA 30348-5281
 For more information about consumer reports, go to the Web site of the Consumer Financial Protection Bureau: www.consumerfinance.gov/learnmore
+{% endif %}
 
 Summary for the demonstration. This is not the model form of Appendix H.

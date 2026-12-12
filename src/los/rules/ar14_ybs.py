@@ -7,8 +7,8 @@
 
 The three flags are independent. The outcome is `ybs` when one flag or more is true. Else it is `not_ybs`.
 
-YBS reporting covers agricultural credit only. When AR-01 is `consumer`, the outcome is `not_applicable` and
-the rule reads no farming fact. When AR-01 is `indeterminate`, the outcome is `indeterminate`.
+YBS scope depends on the obligors, lending authority and documented filing-year loan and record types.
+Regulation Z purpose alone does not decide YBS scope.
 
 Primary obligors are the application parties that sign the note with primary liability. A guarantor never
 counts, also when it signs. No primary obligor gives `indeterminate`.
@@ -21,7 +21,7 @@ Age is in whole years: the birthday on the transaction date counts as reached. E
 holds only the share of the party, so the rule adds the facts as they are. The loan transaction date is
 `expected_closing_date`, else the evaluation date. The booking snapshot freezes the result (103).
 
-Subject: a credit request. Reads: the AR-01 outcome and `expected_closing_date` of the credit request;
+Subject: a credit request. Reads: reporting scope evidence and `expected_closing_date` of the credit request;
 `role`, `liability` and `signs_note` of each `application_party` row; `party_kind`, `closely_held`, `date_of_birth` and
 `year_began_farming` of the parties; `relationship_type` and `material_influence` of the `party_relationship`
 rows of a closely held entity; `period_end` and `gross_cash_farm_income` of the newest `financial_statement`
@@ -43,37 +43,89 @@ OUTCOMES = (YBS, NOT_YBS, NOT_APPLICABLE, INDETERMINATE)
 CITES = ("FCA YBS reporting guidance", "12 CFR 614.4165")
 
 
-@rule("AR-14", subject="credit_request", depends_on=("AR-01", "AR-10"), version="2", outcomes=OUTCOMES)
+@rule("AR-14", subject="credit_request", depends_on=("AR-01", "AR-10"), version="3", outcomes=OUTCOMES)
 @implements("AR-14", "095", "096", "097", "098", "099", "100", "101", "102")
 def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
-    primary_purpose = ctx.outcome("AR-01", credit_request_id).outcome
-    if primary_purpose == "consumer":
+    try:
+        application_id = ctx.parent("credit_request", credit_request_id, "application")
+        transaction_date = _transaction_date(ctx, credit_request_id)
+        obligors = _primary_obligors(ctx, application_id)
+        if not obligors:
+            raise MissingFact("application", application_id, "primary_obligor")
+        scope, farmer_obligors = _scope(ctx, credit_request_id, obligors, transaction_date)
+    except MissingFact as error:
+        return Result(
+            INDETERMINATE,
+            details={"scope_status": "unresolved"},
+            rationale="The borrower or filing scope is not established for YBS reporting.",
+            cites=CITES,
+            missing_facts=(error.reference,),
+        )
+    if scope == "excluded":
         return Result(
             NOT_APPLICABLE,
-            rationale="The primary purpose (AR-01) is consumer. YBS reporting covers agricultural credit only.",
+            details={"scope_status": "excluded"},
+            rationale="The documented non-farmer rural-home record is outside the modeled YBS scope.",
             cites=CITES,
         )
-    if primary_purpose == INDETERMINATE:
+    try:
+        return _flags(ctx, obligors, farmer_obligors, transaction_date)
+    except MissingFact as error:
         return Result(
             INDETERMINATE,
-            rationale="The primary purpose (AR-01) is not decided, so the YBS flags cannot be set.",
+            details={"scope_status": "included"},
+            rationale="The YBS scope is included, but a flag input is missing.",
             cites=CITES,
-            missing_facts=(f"determination:AR-01:{credit_request_id}",),
+            missing_facts=(error.reference,),
         )
 
-    application_id = ctx.parent("credit_request", credit_request_id, "application")
-    transaction_date = _transaction_date(ctx, credit_request_id)
 
-    obligors = _primary_obligors(ctx, application_id)
-    if not obligors:
-        return Result(
-            INDETERMINATE,
-            rationale="No party signs the note with primary liability, so the YBS flags cannot be set.",
-            cites=CITES,
-            missing_facts=(f"application:{application_id}:primary_obligor",),
-        )
+def _scope(ctx: RuleContext, credit_request_id: str, obligors: list[str], on: date) -> tuple[str, list[str]]:
+    authority = ctx.fact("credit_request", credit_request_id, "fca_lending_authority")
+    basis = ctx.fact("credit_request", credit_request_id, "ybs_reporting_basis")
+    key = ("credit_request", credit_request_id, "ybs_reporting_basis")
+    if not isinstance(basis, dict) or type(basis.get("filing_year")) is not int or basis["filing_year"] != on.year:
+        raise MissingFact(*key)
+    if basis.get("lending_title") not in ("title_i", "title_ii") or basis.get("record_type") != "loan":
+        raise MissingFact(*key)
+    if not isinstance(basis.get("supporting_document"), str) or not basis["supporting_document"].strip():
+        raise MissingFact(*key)
+    farmers = []
+    for party_id in obligors:
+        ctx.fact("party", party_id, "party_kind")
+        if _is_farmer(ctx, party_id):
+            farmers.append(party_id)
+    if (
+        authority == "rural_home_613_3030"
+        and basis.get("loan_type") == "rural_home"
+        and basis.get("filing_treatment") == "excluded"
+        and not farmers
+    ):
+        return "excluded", []
+    if (
+        authority == "producer"
+        and basis.get("loan_type") in ("real_estate_mortgage", "production_intermediate_term", "processing_marketing")
+        and basis.get("filing_treatment") == "included"
+        and farmers
+    ):
+        return "included", farmers
+    raise MissingFact(*key)
 
-    tested = _individuals_to_test(ctx, obligors, transaction_date)
+
+def _is_farmer(ctx: RuleContext, party_id: str) -> bool:
+    owns = ctx.fact("party", party_id, "owns_agricultural_land", default=None)
+    produces = ctx.fact("party", party_id, "produces_agricultural_products", default=None)
+    if owns == "Y" or produces == "Y":
+        return True
+    if owns != "N":
+        raise MissingFact("party", party_id, "owns_agricultural_land")
+    if produces != "N":
+        raise MissingFact("party", party_id, "produces_agricultural_products")
+    return False
+
+
+def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], transaction_date: date) -> Result:
+    tested = _individuals_to_test(ctx, farmer_obligors, transaction_date)
     ages = [_age(ctx.fact("party", party_id, "date_of_birth"), transaction_date) for party_id in tested]
     years_farming = [transaction_date.year - ctx.fact("party", party_id, "year_began_farming") for party_id in tested]
     young = bool(ages) and min(ages) <= ctx.param("ybs_young_max_age")
@@ -82,12 +134,13 @@ def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
     # Do not deduct receipts without a common source ID (f02-review-rules-fca-shared-farm-income).
     aggregate = sum((_gross_cash_farm_income(ctx, party_id) for party_id in obligors), Decimal(0))
     income_limit = ctx.param("ybs_small_max_income")
-    small = aggregate < income_limit
+    small = bool(tested) and aggregate < income_limit
 
     outcome = YBS if (young or beginning or small) else NOT_YBS
     return Result(
         outcome,
         details={
+            "scope_status": "included",
             "young": young,
             "beginning": beginning,
             "small": small,
@@ -107,7 +160,11 @@ def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
 
 def _transaction_date(ctx: RuleContext, credit_request_id: str) -> date:
     expected = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
-    return expected if expected is not None else ctx.as_of
+    if expected is None:
+        return ctx.as_of
+    if type(expected) is not date:
+        raise MissingFact("credit_request", credit_request_id, "expected_closing_date")
+    return expected
 
 
 def _primary_obligors(ctx: RuleContext, application_id: str) -> list[str]:
@@ -147,7 +204,10 @@ def _individuals_to_test(ctx: RuleContext, obligors: list[str], on: date) -> lis
 def _influential_owners(ctx: RuleContext, entity_id: str, on: date) -> list[str]:
     """Return the individuals that own the entity and have material influence on it."""
     owners: list[str] = []
-    for relationship_id in ctx.children("party", entity_id, "party_relationship"):
+    relationships = ctx.children("party", entity_id, "party_relationship")
+    if not relationships:
+        raise MissingFact("party", entity_id, "child:party_relationship")
+    for relationship_id in relationships:
         if not is_effective(ctx, relationship_id, on):
             continue
         if ctx.fact("party_relationship", relationship_id, "relationship_type") != "owns":
@@ -159,7 +219,7 @@ def _influential_owners(ctx: RuleContext, entity_id: str, on: date) -> list[str]
             continue
         owner_id = ctx.parent("party_relationship", relationship_id, "from_party")
         # Only one level of look-through: an owner that is an entity adds nobody (more restrictive reading).
-        if ctx.fact("party", owner_id, "party_kind") == "individual":
+        if ctx.fact("party", owner_id, "party_kind") == "individual" and _is_farmer(ctx, owner_id):
             owners.append(owner_id)
     return owners
 

@@ -1,4 +1,5 @@
 {# Shared macros for the decision and closing screens. #}
+{% from "authority.html" import official_citation %}
 
 {# The list that shows the code of each blocker. The closing screens use it until step `t06` moves to `gate_list`. #}
 {% macro blockers(list, empty="No blocker. The gate passes now.") %}
@@ -15,8 +16,9 @@
 <ul class="blockers">
   {% for b in list %}
   <li>{{ b.text }}
+    {% if b.next_step %}<span>{{ b.next_step.text }}</span>{% endif %}
     {% if b.spec_id %}<span class="rule">Rule: {{ b.rule_name }} (<a href="/trace/{{ b.spec_id }}">{{ b.spec_id }}</a>).</span>{% endif %}
-    {% if b.citation %}<span class="citation">Citation: {{ b.citation }}.</span>{% endif %}
+    {% if b.citation %}<span class="citation">Citation: {{ official_citation(b.citation) }}.</span>{% endif %}
   </li>
   {% endfor %}
 </ul>
@@ -53,6 +55,20 @@
 <select id="reason_{{ rank }}" name="reason_{{ rank }}">
   <option value="">No reason</option>
   {% for code, label in options %}<option value="{{ code }}" {{ "selected" if posted.get("reason_" ~ rank) == code }}>{{ label }}</option>{% endfor %}
+</select>
+{% endfor %}
+{% endmacro %}
+
+{% macro dti_reliance_fields(calculations, id_prefix="") %}
+{% for item in calculations %}
+{% set field = "dti__" ~ item.request_id %}
+<label for="{{ id_prefix ~ field }}">Debt-to-income used for {{ ("credit_request:" ~ item.request_id) | name }}</label>
+<select id="{{ id_prefix ~ field }}" name="{{ field }}">
+  <option value="">Select if known</option>
+  <option value="not_used" {{ "selected" if posted.get(field) == "not_used" }}>Debt-to-income was not used</option>
+  {% if item.status == "complete" %}
+  <option value="{{ item.calculation_id }}" {{ "selected" if posted.get(field) == item.calculation_id | string }}>Used {{ item.dti_percent }}%</option>
+  {% endif %}
 </select>
 {% endfor %}
 {% endmacro %}

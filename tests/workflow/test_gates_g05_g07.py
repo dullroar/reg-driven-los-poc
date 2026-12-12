@@ -1,15 +1,15 @@
 """The gates G-05 to G-07: each condition of the specification gives one blocker code."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
 from los.deadlines.conditions import condition_state
-from los.notices import content
-from los.notices.send import send_notice
+from los.services.disclosures import send_credit_score_disclosure
+from los.services.score_notice_basis import record_basis
 from los.workflow import closing  # noqa: F401  (registers G-05 to G-07)
 from los.workflow.events import record_event
 from los.workflow.gates import GATES, check
@@ -133,6 +133,7 @@ def test_g05_requires_territory_evidence_when_outside_territory(grt):
 
 def _consumer_home_loan_with_a_used_score(rt):
     """The pricing used a score, and AR-18 gives the credit score disclosure exception."""
+    _fact(rt, "party", "P1", "party_kind", "individual")
     _row(rt, "pricing_terms", "PT1", credit_request_id=REQUEST)
     _row(rt, "credit_report", "RPT1", party_id="P1")
     _row(rt, "credit_score", "SC1", credit_report_id="RPT1")
@@ -154,6 +155,14 @@ def _consumer_home_loan_with_a_used_score(rt):
     ):
         _fact(rt, "credit_score", "SC1", attribute, value)
     _determine(rt, "AR-18", REQUEST, "score_disclosure_exception", credit_report_ids=["RPT1"])
+    record_basis(
+        rt,
+        APP,
+        REQUEST,
+        "P1",
+        {"route": "d", "report_id": "RPT1", "score_id": "SC1", "provider": "Sample Bureau"},
+        by="setup",
+    )
     record_event(rt, APP, "determinations_changed", by="setup")
 
 
@@ -162,18 +171,16 @@ def test_g05_waits_for_the_credit_score_disclosure(grt):
     _consumer_home_loan_with_a_used_score(grt)
     record_event(grt, APP, "EV-11", by="setup", payload={"decision": "approve"})
     assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
-    data = content.n13_data(grt, APP)
-    send_notice(grt, APP, "N-13", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    send_credit_score_disclosure(grt, APP, method="us_mail", by="u1")
     assert _g05(grt).passed
 
 
 @pytest.mark.spec("G-05", "DL-30")
-def test_g05_does_not_count_a_disclosure_before_the_approval_was_communicated(grt):
+def test_g05_counts_a_combined_disclosure_before_approval_was_communicated(grt):
     _consumer_home_loan_with_a_used_score(grt)
-    data = content.n13_data(grt, APP)
-    send_notice(grt, APP, "N-13", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    send_credit_score_disclosure(grt, APP, method="us_mail", by="u1")
     record_event(grt, APP, "EV-11", by="setup", payload={"decision": "approve"})
-    assert _codes(_g05(grt)) == ["DL-30_NOT_MET"]
+    assert _g05(grt).passed
 
 
 @pytest.mark.spec("G-05", "DL-30")
@@ -262,9 +269,26 @@ def test_g05_two_applicants_need_the_joint_intent_evidence(grt):
     _row(grt, "party", "P2")
     _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
     _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    _fact(grt, "application", APP, "received_at", datetime(2027, 1, 5, 15, tzinfo=UTC))
     assert _codes(_g05(grt)) == ["G05_JOINT_INTENT_EVIDENCE_MISSING"]
-    _fact(grt, "application", APP, "joint_intent_evidence", {"how": "signed statement", "when": "2027-01-05"})
+    _file_signed_joint_intent(grt)
     assert _g05(grt).passed
+
+
+def _file_signed_joint_intent(rt):
+    _fact(
+        rt,
+        "application",
+        APP,
+        "joint_intent_evidence",
+        {
+            "method": "signed_joint_application_form",
+            "date": "2027-01-05",
+            "applicant_party_ids": ["P1", "P2"],
+            "reference": "Joint application form DOC-1",
+        },
+        source="document",
+    )
 
 
 @pytest.mark.spec("G-05")
@@ -281,7 +305,8 @@ def test_g05_legal_entity_needs_signing_evidence_even_without_entity_type(grt):
     _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
     _fact(grt, "application_party", "AP2", "role", "co_applicant")
     _fact(grt, "party", "P2", "party_kind", "legal_entity")
-    _fact(grt, "application", APP, "joint_intent_evidence", "Signed by both applicants")
+    _fact(grt, "application", APP, "received_at", datetime(2027, 1, 5, 15, tzinfo=UTC))
+    _file_signed_joint_intent(grt)
     assert _codes(_g05(grt)) == ["G05_SIGNING_AUTHORITY_MISSING"]
 
 
@@ -294,6 +319,7 @@ def test_g05_the_executed_terms_must_equal_the_approved_terms(grt):
 @pytest.mark.spec("G-05", "201")
 def test_g05_missing_executed_terms_block(grt):
     _row(grt, "credit_request", "CR2", application_id=APP)
+    _determine(grt, "AR-18", "CR2", "not_applicable", reason="no_consumer_report_used_in_pricing")
     record_terms(grt, "CR2", "approved", TERMS, by="u-appr")
     assert _codes(_g05(grt)) == ["G05_TERMS_MISSING"]
 
@@ -346,6 +372,8 @@ def test_g06_a_designated_loan_needs_the_flood_policy_in_force(consummated):
     for event_type in ("flood_determination_completed", "flood_insurance_in_force", "notice_sent:N-05"):
         record_event(consummated, APP, event_type, by="setup")
     _flood_policy(consummated, "FLOOD", "250000.00", expiry=date(2027, 2, 28))
+    _flood_policy(consummated, "HAZARD", "250000.00")
+    _fact(consummated, "insurance_policy", "HAZARD", "coverage_type", "hazard")
     assert "G06_FLOOD_POLICY_NOT_IN_FORCE" in _codes(_g06(consummated))
     _fact(consummated, "insurance_policy", "FLOOD", "expiry_date", date(2027, 3, 1))
     assert _g06(consummated).passed
@@ -355,7 +383,26 @@ def test_g06_a_designated_loan_needs_the_flood_policy_in_force(consummated):
 
 
 def _designate(rt, **details):
-    values = {"notice_required": False, "escrow_required": False, "required_coverage": "250000.00", **details}
+    rt.conn.execute(
+        "INSERT OR IGNORE INTO structure (id, collateral_id, created_at, created_by)"
+        " VALUES ('FLOOD-B1', ?, ?, 'setup')",
+        (COLLATERAL, rt.clock.now().isoformat()),
+    )
+    values = {
+        "notice_required": False,
+        "escrow_required": False,
+        "required_coverage": "250000.00",
+        "buildings": [
+            {
+                "building_id": "FLOOD-B1",
+                "structure_id": "FLOOD-B1",
+                "collateral_id": COLLATERAL,
+                "status": "designated_loan",
+                "cap": "250000.00",
+            }
+        ],
+        **details,
+    }
     _determine(rt, "AR-16", LINK, "designated_loan", **values)
 
 
@@ -488,6 +535,7 @@ def test_g06_the_user_who_last_changed_the_payee_can_not_release(consummated):
 
 
 def _ready_to_book(rt):
+    _determine(rt, "AR-14", REQUEST, "not_ybs", scope_status="included", young=False, beginning=False, small=False)
     record_terms(rt, REQUEST, "booked", TERMS, by="u-closer")
     _fact(rt, "loan", LOAN, "gl_account_map", {"loan": "1100"})
     _fact(rt, "loan", LOAN, "call_report_category", "RC-C 4")
@@ -552,3 +600,326 @@ def test_g07_blocks_when_a_snapshot_exists(grt):
         (LOAN,),
     )
     assert _codes(_g07(grt)) == ["G07_SNAPSHOT_EXISTS"]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_copy_waiver_is_date_and_evidence_specific(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, tzinfo=UTC), payload=payload)
+
+    version = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=version.event_id,
+        recipient_party_id="P1",
+        method="electronic",
+        received_at="2027-03-09",
+        receipt_evidence="receipt",
+    )
+    event("appraisal_copy_waiver", 9, applicant_party_id="P1", form="written", affirmative=True, evidence="signed")
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    event("appraisal_copy_waiver", 2, applicant_party_id="other", form="written", affirmative=True, evidence="signed")
+    event("appraisal_copy_waiver", 2, applicant_party_id="P1", form="written", affirmative=True, evidence="")
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    event("appraisal_copy_waiver", 2, applicant_party_id="P1", form="written", affirmative=True, evidence="signed")
+    assert valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 8))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_copy_clerical_revision_and_mail_presumption(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(
+            grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, 12, tzinfo=UTC), payload=payload
+        )
+
+    old = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        1,
+        valuation_id="V1",
+        version_event_id=old.event_id,
+        recipient_party_id="P1",
+        method="us_mail",
+    )
+    new = event("EV-08", 8, valuation_id="V1")
+    event(
+        "appraisal_copy_waiver",
+        9,
+        applicant_party_id="P1",
+        form="oral",
+        affirmative=True,
+        evidence="recorded",
+        version_event_id=new.event_id,
+    )
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=new.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+        prior_version_event_id=old.event_id,
+        revision_description="Corrected typo",
+        no_value_calculation_method_impact=True,
+    )
+    assert valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 8))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14", "DL-16")
+def test_valuation_waiver_does_not_remove_hpml_wait(grt):
+    from datetime import datetime
+
+    _determine(grt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
+    _determine(grt, "AR-05", REQUEST, "hpml", appraisal_required=True, escrow_required=False)
+    record_event(grt, APP, "determinations_changed", by="setup")
+    version = record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 1, 12, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_waiver",
+        by="setup",
+        occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC),
+        payload={"applicant_party_id": "P1", "form": "written", "affirmative": True, "evidence": "signed"},
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 3, 9, 12, tzinfo=UTC),
+        payload={
+            "valuation_id": "V1",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P1",
+            "method": "in_person",
+        },
+    )
+    codes = _codes(check(grt, "G-05", APP, consummation_date=date(2027, 3, 10)))
+    assert "DL-14_NOT_MET" not in codes
+    assert "DL-16_NOT_MET" in codes
+
+
+@pytest.mark.spec("G-05", "DL-14")
+@pytest.mark.parametrize("prior_method,impact", [("electronic", True), ("in_person", False)])
+def test_valuation_late_waiver_needs_timely_prior_receipt_and_clerical_change(grt, prior_method, impact):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(
+            grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, 12, tzinfo=UTC), payload=payload
+        )
+
+    old = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        1,
+        valuation_id="V1",
+        version_event_id=old.event_id,
+        recipient_party_id="P1",
+        method=prior_method,
+    )
+    new = event("EV-08", 8, valuation_id="V1")
+    event(
+        "appraisal_copy_waiver",
+        9,
+        applicant_party_id="P1",
+        form="oral",
+        affirmative=True,
+        evidence="recorded",
+        version_event_id=new.event_id,
+    )
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=new.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+        prior_version_event_id=old.event_id,
+        revision_description="Revision",
+        no_value_calculation_method_impact=impact,
+    )
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_late_waiver_must_name_clerical_version(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    def event(kind, day, **payload):
+        return record_event(
+            grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, 12, tzinfo=UTC), payload=payload
+        )
+
+    old = event("EV-08", 1, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        1,
+        valuation_id="V1",
+        version_event_id=old.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+    )
+    new = event("EV-08", 8, valuation_id="V1")
+    event(
+        "appraisal_copy_delivered",
+        9,
+        valuation_id="V1",
+        version_event_id=new.event_id,
+        recipient_party_id="P1",
+        method="in_person",
+        prior_version_event_id=old.event_id,
+        revision_description="Typo",
+        no_value_calculation_method_impact=True,
+    )
+    event("appraisal_copy_waiver", 9, applicant_party_id="P1", form="written", affirmative=True, evidence="signed")
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+    event(
+        "appraisal_copy_waiver",
+        9,
+        applicant_party_id="P1",
+        form="written",
+        affirmative=True,
+        evidence="signed",
+        version_event_id=new.event_id,
+    )
+    assert valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_primary_overrides_designated_secondary(grt):
+    from datetime import datetime
+
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    _row(grt, "party", "P2")
+    _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
+    _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    _fact(grt, "application", APP, "notice_recipient_party_id", "P2")
+    version = record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 1, 12, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_waiver",
+        by="setup",
+        occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC),
+        payload={"applicant_party_id": "P2", "form": "written", "affirmative": True, "evidence": "signed"},
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 3, 9, 12, tzinfo=UTC),
+        payload={
+            "valuation_id": "V1",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P2",
+            "method": "in_person",
+        },
+    )
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 10))[0]
+
+
+@pytest.mark.spec("G-05", "DL-14")
+def test_valuation_wait_blocker_uses_receipt_and_waiver_can_clear_it(grt):
+    from datetime import datetime
+
+    _determine(grt, "AR-07", REQUEST, "required", appraisal_copies_required=True)
+    record_event(grt, APP, "determinations_changed", by="setup")
+    version = record_event(
+        grt, APP, "EV-08", by="setup", occurred_at=datetime(2027, 3, 1, 12, tzinfo=UTC), payload={"valuation_id": "V1"}
+    )
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 3, 5, 12, tzinfo=UTC),
+        payload={
+            "valuation_id": "V1",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P1",
+            "method": "us_mail",
+        },
+    )
+    result = check(grt, "G-05", APP, consummation_date=date(2027, 3, 10))
+    waits = [b for b in result.blockers if b.code == "G05_BEFORE_EARLIEST_CONSUMMATION_DATE"]
+    assert len(waits) == 1 and "2027-03-15" in waits[0].text
+    assert "DL-14_NOT_MET" not in _codes(result)
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_waiver",
+        by="setup",
+        occurred_at=datetime(2027, 3, 2, 12, tzinfo=UTC),
+        payload={"applicant_party_id": "P1", "form": "written", "affirmative": True, "evidence": "signed"},
+    )
+    assert "G05_BEFORE_EARLIEST_CONSUMMATION_DATE" not in _codes(
+        check(grt, "G-05", APP, consummation_date=date(2027, 3, 10))
+    )
+
+
+@pytest.mark.spec("G-07", "AR-14")
+def test_ybs_g07_unresolved_blocks_even_with_stale_loan_flags(grt):
+    _ready_to_book(grt)
+    _determine(grt, "AR-14", REQUEST, "indeterminate", young=True, beginning=False, small=True)
+    result = _g07(grt)
+    assert not result.passed
+    assert any("YBS" in item.text or "AR-14" in item.text for item in result.blockers)
+
+
+@pytest.mark.spec("G-07", "AR-14")
+def test_ybs_g07_unresolved_scope_cannot_be_overridden_by_a_generic_decision(grt):
+    _ready_to_book(grt)
+    _determine(grt, "AR-14", REQUEST, "indeterminate", young=True, beginning=False, small=True)
+    row = grt.conn.execute(
+        "SELECT determination_id FROM determination WHERE rule_id = 'AR-14' AND subject_id = ? "
+        "AND superseded_at IS NULL",
+        (REQUEST,),
+    ).fetchone()
+    grt.conn.execute(
+        "INSERT INTO determination_override (determination_id, outcome, reason, requested_by, approved_by, authority, "
+        "approved_at) VALUES (?, 'not_applicable', 'Review', 'requester', 'approver', 'policy', '2027-03-01')",
+        (row[0],),
+    )
+    result = _g07(grt)
+    assert not result.passed
+    assert any("YBS" in item.text or "AR-14" in item.text for item in result.blockers)
+
+
+@pytest.mark.spec("G-05", "AR-14")
+def test_ybs_g05_unresolved_actual_scope_not_cured_by_override(grt):
+    _determine(grt, "AR-14", REQUEST, "indeterminate", scope_status="unresolved")
+    row = grt.conn.execute(
+        "SELECT determination_id FROM determination WHERE rule_id = 'AR-14' AND subject_id = ? "
+        "AND superseded_at IS NULL",
+        (REQUEST,),
+    ).fetchone()
+    grt.conn.execute(
+        "INSERT INTO determination_override (determination_id, outcome, reason, requested_by, approved_by, authority, "
+        "approved_at) VALUES (?, 'not_applicable', 'Review', 'requester', 'approver', 'policy', '2027-03-01')",
+        (row[0],),
+    )
+    result = _g05(grt)
+    assert any(item.code == "G05_INDETERMINATE_DETERMINATION" and item.spec_id == "AR-14" for item in result.blockers)

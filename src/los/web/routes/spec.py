@@ -6,7 +6,7 @@ import re
 
 from fastapi import APIRouter, Request
 
-from los.web.deps import UserDep, operate, render
+from los.web.deps import UserDep, helpers_for, official_citation_parts, operate, render
 from los.web.markdown import to_html
 from los.web.routes.compliance import _data
 
@@ -35,6 +35,11 @@ NAV = [
 _HEADING_TAG = re.compile(r"<h([1-6])>")
 
 
+def _spec_html(request: Request, markdown: str) -> str:
+    with helpers_for(request):
+        return to_html(markdown, resolve=official_citation_parts)
+
+
 def _with_anchors(html: str, headings: list[dict]) -> str:
     """Put the anchor of each heading on its tag, in order. The renderer makes one tag for each heading."""
     anchors = iter(item["anchor"] for item in headings)
@@ -52,7 +57,7 @@ async def spec_page(request: Request, _user: UserDep):
     return render(
         request,
         "spec/document.html",
-        html=_with_anchors(to_html(data["markdown"]), data["headings"]),
+        html=_with_anchors(_spec_html(request, data["markdown"]), data["headings"]),
         headings=data["headings"],
     )
 
@@ -66,7 +71,7 @@ async def trace_page(request: Request, _user: UserDep):
 @router.get("/trace/{spec_id}")
 async def trace_item_page(request: Request, spec_id: str, _user: UserDep):
     data = _data(operate(request, "spec.trace_item", path={"spec_id": spec_id}))
-    return render(request, "spec/trace_item.html", d=data, text_html=to_html(data["text"]))
+    return render(request, "spec/trace_item.html", d=data, text_html=_spec_html(request, data["text"]))
 
 
 @router.get("/decisions")

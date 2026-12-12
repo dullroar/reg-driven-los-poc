@@ -13,9 +13,11 @@ from __future__ import annotations
 import calendar
 from datetime import date, timedelta
 
-from los.calendars import CD, DEADLINE, WAITING, add_days, reg_b_business_days
+from los.calendars import BD_G, CD, DEADLINE, WAITING, add_days, reg_b_business_days
 from los.db.connection import transaction
-from los.deadlines.engine import Computed, DeadlineRule, deadline, event_day, load_rules, parse_day
+from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
+from los.deadlines.fca_notice_evidence import latest_actual_receipt, valid_actual_receipt
+from los.deadlines.valuation_evidence import eligible_valuation_applicants
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of, on_event, register_event_type
@@ -62,34 +64,61 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
     """30 CD after the request, when the request comes within 60 CD after the notification."""
     requested = event_day(trigger)
     notices = [e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.occurred_at <= trigger.occurred_at]
-    sends = [e for e in notices if not e.payload.get("received_at")]
-    if not notices:
-        return None
-    notified = event_day(sends[-1]) if sends else _receipt_day(notices[-1])
+    if "notice_event_id" in trigger.payload:
+        linked = next((e for e in notices if e.event_id == trigger.payload["notice_event_id"]), None)
+        if linked is None:
+            return None
+        notified = _receipt_day(linked) if linked.payload.get("received_at") else event_day(linked)
+    else:
+        # Old tracked requests may predate an explicit notice linkage. An unrelated completion never matches them.
+        sends = [e for e in notices if not e.payload.get("received_at")]
+        if not notices:
+            return None
+        notified = event_day(sends[-1]) if sends else _receipt_day(notices[-1])
     if not notified <= requested <= add_days(notified, REQUEST_WINDOW_DAYS, CD, rt.calendars):
         return None
     return Computed(add_days(requested, REASONS_DAYS, CD, rt.calendars), "statement of reasons due")
 
 
-def _has_waiver(rt: Runtime, application_id: str) -> bool:
-    return bool(events_of(rt, application_id, APPRAISAL_COPY_WAIVER))
-
-
 @deadline("DL-14")
 @implements("DL-14")
 def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """The copy is due promptly on completion: the completion date. No consummation date is known here."""
-    return Computed(event_day(trigger), "appraisal copy due promptly")
+    """Apply the institutional prompt-copy target effective on completion."""
+    completed = event_day(trigger)
+    found = rt.params.get("valuation_copy_prompt_days", completed)
+    days = int(found[0]) if found is not None else 0
+    return Computed(add_days(completed, days, CD, rt.calendars), "institution prompt-copy target, not a legal deadline")
 
 
 @deadline("DL-14 waiting")
 @implements("DL-14")
 def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
-    """Consummation not before 3 REG-B business days after the copy is delivered, unless DL-14a is on file."""
-    if _has_waiver(rt, application_id):
+    """Consummation not before 3 REG-B business days after the copy is delivered."""
+    received = copy_receipt_day(rt, trigger, hpml=False)
+    if received is None:
         return None
-    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+    due = reg_b_business_days(received, APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
     return Computed(due, "DL-14 waiting")
+
+
+@deadline("DL-14b")
+@implements("DL-14b")
+def appraisal_no_closing_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """The 30-day no-closing period applies only when an applicant gave a documented waiver."""
+    for waiver in events_of(rt, application_id, APPRAISAL_COPY_WAIVER):
+        p = waiver.payload
+        if not (
+            waiver.event_id < trigger.event_id
+            and waiver.occurred_at <= trigger.occurred_at
+            and p.get("affirmative") is True
+            and p.get("form") in ("oral", "written")
+            and str(p.get("evidence") or "").strip()
+            and p.get("applicant_party_id")
+        ):
+            continue
+        if p["applicant_party_id"] in eligible_valuation_applicants(rt, application_id):
+            return Computed(add_days(event_day(trigger), 30, CD, rt.calendars))
+    return None
 
 
 @deadline("DL-15")
@@ -113,27 +142,19 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
 @deadline("DL-16")
 @implements("DL-16")
 def hpml_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """The HPML copy is due promptly on completion: the completion date."""
-    return Computed(event_day(trigger), "HPML appraisal copy due promptly")
+    """Track the appraisal receipt timing duty before consummation."""
+    return Computed(None, "HPML appraisal copy receipt timing before consummation")
 
 
 @deadline("DL-16 waiting")
 @implements("DL-16")
-def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """Consummation not before 3 REG-B business days after the HPML copy is delivered. No waiver counts."""
-    due = reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Consummation not before 3 general business days after receipt. No waiver counts."""
+    received = copy_receipt_day(rt, trigger)
+    if received is None:
+        return None
+    due = add_days(received, APPRAISAL_COPY_WAIT, BD_G, rt.calendars)
     return Computed(due, "DL-16 waiting")
-
-
-@on_event(APPRAISAL_COPY_WAIVER)
-def _waiver_on_file(rt: Runtime, event: Event) -> None:
-    """A waiver (DL-14a) closes the open DL-14 waiting rows."""
-    with transaction(rt.conn):
-        rt.conn.execute(
-            "UPDATE deadline SET status = 'waived' WHERE application_id = ? AND deadline_rule_id = 'DL-14 waiting'"
-            " AND status = 'open' AND class = 'M'",
-            (event.application_id,),
-        )
 
 
 @deadline("DL-18")
@@ -167,18 +188,21 @@ def review_window_end(rt: Runtime, event: Event) -> date:
 @implements("DL-19")
 def review_request_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """30 CD after the applicant receives the notice. A send is not evidence of receipt."""
-    if not trigger.payload.get("received_at"):
-        return None  # f03-review-deadlines-review-receipt
+    if not valid_actual_receipt(rt, application_id, trigger):
+        return None
+    row = rt.conn.execute(
+        "SELECT recipient_party_id FROM communication WHERE communication_id = ?",
+        (trigger.payload.get("communication_id"),),
+    ).fetchone()
+    first = latest_actual_receipt(rt, application_id, party_id=row["recipient_party_id"]) if row else None
+    if first is None or first.payload.get("communication_id") != trigger.payload.get("communication_id"):
+        return None
     return Computed(review_window_end(rt, trigger), "request for review window")
 
 
 def latest_review_receipt(rt: Runtime, application_id: str) -> Event | None:
-    """Return the latest EV-11 with evidence of receipt."""
-    return max(
-        (e for e in events_of(rt, application_id, NOTICE_DELIVERED) if e.payload.get("received_at")),
-        key=lambda e: (_receipt_day(e), e.event_id),
-        default=None,
-    )
+    """Return the designated applicant's latest verified actual receipt."""
+    return latest_actual_receipt(rt, application_id)
 
 
 @implements("DL-19")
@@ -216,9 +240,11 @@ def committee_decision_due(rt: Runtime, application_id: str, rule: DeadlineRule,
 
 @deadline("DL-31")
 @implements("DL-31")
-def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
+def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """30 CD after the end of the calendar quarter of the final action."""
-    action = event_day(trigger)
+    action = parse_day(trigger.payload.get("final_action_on"))
+    if action is None:
+        return None
     month = (action.month - 1) // 3 * 3 + 3
     quarter_end = date(action.year, month, calendar.monthrange(action.year, month)[1])
     return Computed(add_days(quarter_end, REGISTER_DAYS, CD, rt.calendars), "register row")
@@ -227,8 +253,11 @@ def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigg
 @deadline("DL-32")
 @implements("DL-32")
 def annual_register_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """March 1 of the year after the reporting year."""
-    return Computed(date(event_day(trigger).year + 1, 3, 1), "annual register submission")
+    """March 1, or the next Monday when March 1 falls on a weekend."""
+    due = date(event_day(trigger).year + 1, 3, 1)
+    if due.weekday() >= 5:
+        due += timedelta(days=7 - due.weekday())
+    return Computed(due, "annual register submission")
 
 
 @implements("DL-R1")

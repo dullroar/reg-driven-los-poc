@@ -19,6 +19,13 @@
   <input type="date" id="date" name="date" required>
   <label for="time">Time</label>
   <input type="time" id="time" name="time" value="09:00">
+  <label for="fold">When the local time occurs twice</label>
+  <select id="fold" name="fold">
+    <option value="">Choose only for a repeated time</option>
+    <option value="0">First occurrence</option>
+    <option value="1">Second occurrence</option>
+  </select>
+  <p class="help">The date and time use the institution time zone. A repeated time needs an occurrence.</p>
   <button type="submit">Set the clock</button>
 </form>
 <form method="post" action="/admin/clock" class="stack">
@@ -43,7 +50,7 @@
 {% if summary %}
 <dl class="facts" id="daily-summary">
   <dt>Day</dt><dd>{{ summary.today | date }}</dd>
-  <dt>Missed legal deadlines</dt><dd>{{ summary.missed_legal }}</dd>
+  <dt>Missed legal deadlines</dt><dd>{{ summary.missed_legal }}{% if summary.missed_legal_applications %}<ul>{% for app in summary.missed_legal_applications %}<li><a href="/applications/{{ app.id }}">{{ app.name }}</a></li>{% endfor %}</ul>{% endif %}</dd>
   <dt>Missed internal warnings</dt><dd>{{ summary.missed_warnings }}</dd>
   <dt>Closed as incomplete</dt><dd>{{ summary.closed_incomplete | join(", ") or "0" }}</dd>
   <dt>Counteroffers expired</dt><dd>{{ summary.counteroffers_expired | join(", ") or "0" }}</dd>

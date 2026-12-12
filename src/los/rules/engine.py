@@ -9,28 +9,108 @@ holds. A rule is pure, so the engine writes the derived facts that a result sets
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from graphlib import CycleError, TopologicalSorter
 
 import los.rules  # noqa: F401 - the import registers the rule modules in RULES
 from los.errors import FactError
 from los.facts import Fact
 from los.rules import determinations
-from los.rules.ar16_flood import DESIGNATED_LOAN, latest_determination_id
 from los.rules.base import INDETERMINATE, RULES, Result, RuleContext, evaluate
+from los.rules.flood_escrow_projection import current_escrow_forms, escrow_join, link_escrow
+from los.rules.respa_transaction import SCOPE_INPUTS as _RESPA_TRANSACTION_INPUTS
 from los.rules.sources import DatabaseSource
 from los.runtime import Runtime, on_startup
+from los.services.facts import application_of
 from los.spec import implements
 from los.types import UNKNOWN
-from los.workflow.events import record_event
+from los.workflow.events import Event, on_event, record_event
 from los.workflow.tasks import RESOLVE_KIND as TASK_KIND
 from los.workflow.tasks import close_tasks, open_task
 
 CHANGED_EVENT = "determinations_changed"
 FACT_CHANGED_EVENT = "EV-19"
 
+# A first optional fact has no version ID in an earlier result. When recorded, it can replace a
+# legacy collateral fallback or change the amount and building identity for all links of a request.
+_FLOOD_SCOPE_INPUTS = {
+    ("collateral", "association_paid_flood_policy"),
+    ("credit_request", "flood_escrow_payment_status"),
+    ("credit_request", "flood_escrow_transaction_date"),
+    ("credit_request", "home_equity_line"),
+    ("credit_request", "outstanding_principal_balance"),
+    ("insurance_policy", "building_allocations"),
+    ("insurance_policy", "building_coverage"),
+    ("insurance_policy", "coverage_type"),
+    ("insurance_policy", "effective_date"),
+    ("insurance_policy", "expiry_date"),
+    ("insurance_policy", "flood_escrow_association_provider"),
+    ("insurance_policy", "flood_escrow_common_expense"),
+    ("insurance_policy", "policy_kind"),
+    ("insurance_policy", "private_policy_basis"),
+    ("structure", "flood_detached_personal_use"),
+    ("structure", "physical_building_id"),
+    ("structure", "residential_units"),
+    ("structure", "structure_kind"),
+    ("flood_determination", "structure_id"),
+}
+
+# A first exemption claim has no prior version ID. Positive cash-rental evidence can decide the exemption
+# while a missing sale-of-real-estate fact is still the first reported dependency.
+_APPRAISAL_SCOPE_INPUTS = {
+    ("collateral_link", "appraisal_exemption_claimed"),
+    ("repayment_source", "depends_on_cash_rental_of_real_estate"),
+}
+
+# First values on an attested linked property can also invalidate its scope.
+_RESPA_PROPERTY_INPUTS = {
+    ("collateral", "collateral_type"),
+    ("collateral", "state"),
+    ("collateral", "has_structure"),
+    ("collateral", "residential_units"),
+    ("collateral", "cooperative_unit"),
+    ("collateral", "attached_to_real_property"),
+    ("collateral_link", "lien_position"),
+}
+_RESPA_ATTESTATIONS = {
+    ("credit_request", "respa_property_basis"),
+    ("credit_request", "respa_transaction_basis"),
+    ("credit_request", "respa_lender_basis"),
+}
+
 # An application that a run is working on, for each runtime: a fact that the run itself derives does
 # not start a second run inside the first.
 _RUNNING: set[tuple[int, str]] = set()
+
+# A new structure's initial facts are one intake action, not separate building identities.
+_INITIAL_STRUCTURES: set[tuple[int, str]] = set()
+
+
+@contextmanager
+def initial_structure_facts(rt: Runtime, structure_id: str) -> Iterator[None]:
+    """Defer assessment until the caller has written the new structure's complete initial facts."""
+    key = (id(rt), structure_id)
+    _INITIAL_STRUCTURES.add(key)
+    try:
+        yield
+    finally:
+        _INITIAL_STRUCTURES.discard(key)
+
+
+_GUARANTEE_WRITES: set[tuple[int, str]] = set()
+
+
+@contextmanager
+def guarantee_facts(rt: Runtime, enhancement_id: str) -> Iterator[None]:
+    """Defer rule assessment until the complete guarantee revision is recorded."""
+    key = (id(rt), enhancement_id)
+    _GUARANTEE_WRITES.add(key)
+    try:
+        yield
+    finally:
+        _GUARANTEE_WRITES.discard(key)
+
 
 # A change of one determination: (rule ID, subject ID, old outcome or None, new outcome).
 Change = tuple[str, str, str | None, str]
@@ -152,7 +232,39 @@ def _describe_missing(rt: Runtime, path: str) -> str:
 
 def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, result: Result) -> None:
     ref = f"{rule_id}:{subject_id}"
+    if rule_id == "AR-01" and result.details.get("analysis_stale") is True:
+        changes = result.details.get("allocation_changes") or {}
+        labels = {"amount": "amount", "purpose_class": "purpose category", "use_of_proceeds": "use of proceeds"}
+        fields = sorted({labels.get(item.get("attribute"), "allocation fact") for item in changes.get("fields", [])})
+        if changes.get("added"):
+            fields.append("added allocation")
+        if changes.get("removed"):
+            fields.append("removed allocation")
+        if changes.get("provenance_missing"):
+            fields.append("prior allocation evidence is unavailable")
+        description = ", ".join(fields) if fields else "allocation source versions"
+        close_tasks(rt, application_id, TASK_KIND, ref, reason="A purpose review is required.")
+        prefix = "Purpose analysis needs review" if changes.get("provenance_missing") else "Purpose allocation changed"
+        open_task(
+            rt,
+            application_id,
+            "review_purpose_analysis",
+            f"{prefix} ({description}). Confirm or replace the analysis for credit request {subject_id}.",
+            spec_id="AR-01",
+            ref=ref,
+        )
+        return
+    if rule_id == "AR-01" and result.details.get("analysis_status") == "current":
+        close_tasks(
+            rt, application_id, "review_purpose_analysis", ref, reason="The purpose analysis was confirmed or replaced."
+        )
     if result.outcome == INDETERMINATE:
+        if rule_id == "AR-18":
+            from los.deadlines.score_closure import score_task_ended
+
+            if score_task_ended(rt, application_id, subject_id):
+                close_tasks(rt, application_id, TASK_KIND, ref, reason="The request no longer needs a pricing notice.")
+                return
         missing = "; ".join(_describe_missing(rt, path) for path in result.missing_facts) or "unknown"
         subject = _describe(rt, RULES[rule_id].subject, subject_id)
         open_task(
@@ -167,54 +279,115 @@ def _sync_task(rt: Runtime, application_id: str, rule_id: str, subject_id: str, 
         close_tasks(rt, application_id, TASK_KIND, ref, reason=f"{rule_id} has the outcome {result.outcome}.")
 
 
-@implements("AR-16", "164")
-def _record_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
-    """Write `escrow_required` on the latest flood determination of the collateral of the link.
+@on_event("EV-11")
+@on_event("EV-12")
+@on_event("committee_decision_made")
+def _sync_score_tasks_after_action(rt: Runtime, event: Event) -> None:
+    """A send, withdrawal or reversal can change the work even when AR-18 did not change."""
+    from los.deadlines.ended_duties import lifecycle
+    from los.deadlines.score_closure import score_task_ended
 
-    All the links of the collateral count. One designated loan that needs escrow gives `true`. Else one
-    `indeterminate` result gives `Unknown`, never `false`. Else the value is `false`.
-    """
-    links = _ids(
-        rt,
-        "SELECT id FROM collateral_link WHERE collateral_id ="
-        " (SELECT collateral_id FROM collateral_link WHERE id = ?) ORDER BY id",
-        collateral_link_id,
+    application_id = event.application_id
+    state = lifecycle(rt, application_id)
+    reversal = state.epoch is not None and state.epoch.event_id == event.event_id
+    if not reversal and state.terminal not in ("denied", "withdrawn"):
+        return
+    for request_id in subjects(rt, application_id, "credit_request"):
+        if score_task_ended(rt, application_id, request_id, state):
+            close_tasks(
+                rt,
+                application_id,
+                TASK_KIND,
+                f"AR-18:{request_id}",
+                reason="The request no longer needs a pricing notice.",
+            )
+        elif reversal:
+            current = determinations.current(rt.conn, "AR-18", request_id)
+            outcome = determinations.effective_outcome(rt.conn, "AR-18", request_id)
+            if current is not None and outcome == INDETERMINATE:
+                _sync_task(
+                    rt, application_id, "AR-18", request_id, Result(INDETERMINATE, missing_facts=current.missing_facts)
+                )
+
+
+def _write_escrow_fact(rt: Runtime, form: str, attribute: str, value: object, by: str) -> None:
+    previous = rt.store.get("flood_determination", form, attribute)
+    if previous is not None and previous.value == value:
+        return
+    rt.store.set(
+        "flood_determination",
+        form,
+        attribute,
+        value,
+        source="system_derived",
+        verification_status="derived",
+        collected_by=by,
+        change_reason="The AR-16 result changed.",
     )
-    results = [found for link in links if (found := determinations.current(rt.conn, "AR-16", link))]
-    value: bool | str = False
-    if any(r.outcome == DESIGNATED_LOAN and r.details.get("escrow_required") is True for r in results):
-        value = True
-    elif any(r.outcome == INDETERMINATE for r in results):
-        value = UNKNOWN
-    forms = _ids(
-        rt,
-        "SELECT id FROM flood_determination WHERE collateral_id ="
-        " (SELECT collateral_id FROM collateral_link WHERE id = ?) ORDER BY id",
-        collateral_link_id,
-    )
-    on_file = {form: rt.store.get("flood_determination", form, "escrow_required") for form in forms}
-    dates = [(form, rt.store.get("flood_determination", form, "determination_date")) for form in forms]
-    latest = latest_determination_id([(form, fact.value if fact else None) for form, fact in dates])
-    for form, old in on_file.items():
-        # When the answer is open, no older form may keep a decided value.
-        if form != latest and not (value == UNKNOWN and old is not None):
+
+
+@implements("AR-16", "164")
+def refresh_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
+    """Project each current form from every related link's original scoped result."""
+    row = rt.conn.execute("SELECT collateral_id FROM collateral_link WHERE id = ?", (collateral_link_id,)).fetchone()
+    if row is None:
+        return
+    collateral_id = row["collateral_id"]
+    links = rt.conn.execute(
+        "SELECT id, credit_request_id FROM collateral_link WHERE collateral_id = ? ORDER BY id", (collateral_id,)
+    ).fetchall()
+    results = [
+        (item, link_escrow(item, link["credit_request_id"], collateral_id))
+        for link in links
+        if (item := determinations.current(rt.conn, "AR-16", link["id"])) is not None
+    ]
+    # A missing result for a link is different from a completed result of no duty.
+    missing_link = len(links) != len(results)
+    forms = _ids(rt, "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY id", collateral_id)
+    _, latest_forms = current_escrow_forms(rt, collateral_id)
+    current_forms = latest_forms or set()
+    open_scope = missing_link or any(projection.required == UNKNOWN for _, projection in results)
+    for form in forms:
+        if form not in current_forms:
+            # Do not reuse an earlier decided fact when the current form is unresolved.
+            if open_scope and rt.store.get("flood_determination", form, "escrow_required") is not None:
+                _write_escrow_fact(rt, form, "escrow_required", UNKNOWN, by)
             continue
-        if old is not None and old.value == value:
-            continue
-        rt.store.set(
-            "flood_determination",
-            form,
-            "escrow_required",
-            value,
-            source="system_derived",
-            verification_status="derived",
-            collected_by=by,
-            change_reason="The AR-16 result changed.",
-        )
+        entries: dict[str, dict] = {}
+        states: list[bool | str] = [UNKNOWN] if missing_link else []
+        for item, projection in results:
+            scoped = [p for p in projection.policy_results if p.get("determination_id") == form]
+            if scoped:
+                for entry in scoped:
+                    entries[_dump(entry)] = entry
+                    reported = entry.get("escrow_required")
+                    states.append(reported if isinstance(reported, bool) else UNKNOWN)
+                continue
+            buildings = item.details.get("local_buildings") or ()
+            belongs = [building for building in buildings if building.get("determination_id") == form]
+            if belongs:
+                if all(building.get("status") in {"exempt", "not_in_sfha", "in_sfha_no_nfip"} for building in belongs):
+                    states.append(False)
+                else:
+                    states.append(projection.required)
+            elif projection.required == UNKNOWN:
+                states.append(UNKNOWN)
+            elif not buildings and len(current_forms) == 1:
+                states.append(projection.required)  # persisted one-building result before scoped projections
+        value = escrow_join(states or [UNKNOWN])
+        evidence = [entries[key] for key in sorted(entries)]
+        bases = {tuple(p.get("exception_bases", ())) or ("none",) for p in evidence}
+        uniform = next(iter(bases)) if len(bases) == 1 else ()
+        code = uniform[0] if len(uniform) == 1 and value != UNKNOWN else UNKNOWN
+        if not evidence and value is False:
+            code = "none"
+        _write_escrow_fact(rt, form, "escrow_required", value, by)
+        _write_escrow_fact(rt, form, "escrow_exception_basis", code, by)
+        _write_escrow_fact(rt, form, "escrow_exception_bases", evidence, by)
 
 
 # Rule ID -> the function that writes the derived facts of a new determination: (runtime, subject ID, user).
-_FACT_WRITERS = {"AR-16": _record_flood_escrow}
+_FACT_WRITERS = {"AR-16": refresh_flood_escrow}
 
 
 def run_rules(rt: Runtime, application_id: str, *, by: str = "system") -> list[Change]:
@@ -314,14 +487,59 @@ def _reliant(rt: Runtime, key: str) -> dict[str, list[determinations.Determinati
 @implements("F-4", "030")
 def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     """Run the rules again for each application that relied on the fact. Record EV-19 for a changed value."""
+    if old is None and new.entity == "structure" and (id(rt), new.entity_id) in _INITIAL_STRUCTURES:
+        return
+    if new.entity == "credit_enhancement" and (id(rt), new.entity_id) in _GUARANTEE_WRITES:
+        return
     key = _fact_key(new)
-    for application_id, relied in _reliant(rt, key).items():
+    applications = _reliant(rt, key)
+    facet = (new.entity, new.attribute)
+    if (
+        facet in _FLOOD_SCOPE_INPUTS
+        or new.entity == "structure"
+        or facet in _APPRAISAL_SCOPE_INPUTS
+        or facet in _RESPA_ATTESTATIONS
+        or (new.entity == "purpose_allocation" and new.attribute in {"amount", "purpose_class", "use_of_proceeds"})
+    ):
+        for application_id in application_of(rt, new.entity, new.entity_id):
+            applications.setdefault(application_id, [])
+    if (
+        new.entity == "credit_request"
+        and new.attribute in {"credit_form", "requested_amount", "term_months", "payment_frequency"}
+    ) or facet == ("party", "party_kind"):
+        for application_id in application_of(rt, new.entity, new.entity_id):
+            if any(
+                determinations.current(rt.conn, "AR-21", request) is not None
+                for request in subjects(rt, application_id, "credit_request")
+            ):
+                applications.setdefault(application_id, [])
+    if facet in _RESPA_PROPERTY_INPUTS:
+        for application_id in application_of(rt, new.entity, new.entity_id):
+            if any(
+                determinations.current(rt.conn, "AR-21", request) is not None
+                for request in subjects(rt, application_id, "credit_request")
+            ):
+                applications.setdefault(application_id, [])
+            if any(
+                rt.store.get("credit_request", request, "respa_property_basis") is not None
+                for request in subjects(rt, application_id, "credit_request")
+            ):
+                # A first material property fact can invalidate an attestation
+                # even though it supplied no version to the previous result.
+                applications.setdefault(application_id, [])
+    if new.entity == "credit_request" and new.attribute in _RESPA_TRANSACTION_INPUTS:
+        recorded = rt.store.get("credit_request", new.entity_id, "respa_transaction_basis")
+        snapshot = recorded.value.get("scope_snapshot") if recorded and isinstance(recorded.value, dict) else None
+        if isinstance(snapshot, dict) and _fact_key(new) in snapshot:
+            for application_id in application_of(rt, new.entity, new.entity_id):
+                applications.setdefault(application_id, [])
+    for application_id, relied in applications.items():
         guard = (id(rt), application_id)
         if guard in _RUNNING:
             continue
         _RUNNING.add(guard)
         try:
-            if old is not None:
+            if old is not None and relied:
                 record_event(
                     rt,
                     application_id,
@@ -337,7 +555,11 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
                         ],
                     },
                 )
-            run_rules(rt, application_id)
+            changes = run_rules(rt, application_id)
+            if new.entity == "structure" and not changes:
+                from los.deadlines.engine import sync
+
+                sync(rt, application_id)
         finally:
             _RUNNING.discard(guard)
 

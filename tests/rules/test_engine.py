@@ -99,6 +99,42 @@ def test_a_second_run_with_no_change_writes_nothing(app_rt):
     assert len(events_of(app_rt, APP)) == events
 
 
+@pytest.mark.spec("AR-16", "160")
+def test_first_observed_flood_principal_recomputes_all_request_links(app_rt):
+    _set(app_rt, "credit_request", CR, "note_amount", "300000.00")
+    _set(app_rt, "credit_request", CR, "term_months", 60)
+    for index in (1, 2):
+        collateral, structure, form = f"COL{index}", f"B{index}", f"FD{index}"
+        _key(app_rt, "collateral", collateral)
+        _key(app_rt, "collateral_link", f"L{index}", credit_request_id=CR, collateral_id=collateral)
+        _key(app_rt, "structure", structure, collateral_id=collateral)
+        _key(app_rt, "flood_determination", form, collateral_id=collateral)
+        _set(app_rt, "collateral", collateral, "collateral_type", "farm_real_estate")
+        _set(app_rt, "collateral", collateral, "has_structure", "Y")
+        _set(app_rt, "collateral", collateral, "residential_units", 0)
+        _set(app_rt, "structure", structure, "residential_use", "N")
+        _set(app_rt, "structure", structure, "detached_from_primary_residence", "Y" if index == 1 else "N")
+        _set(app_rt, "structure", structure, "insurable_value", "100000.00")
+        _set(app_rt, "flood_determination", form, "in_sfha", "Y")
+        _set(app_rt, "flood_determination", form, "community_participates", "Y")
+    run_rules(app_rt, APP)
+
+    def coverage_of_both():
+        return [determinations.current(app_rt.conn, "AR-16", link).details for link in ("L1", "L2")]
+
+    assert {row["required_coverage"] for row in coverage_of_both()} == {"200000.00"}
+    fact = _set(app_rt, "credit_request", CR, "outstanding_principal_balance", "150000.00")
+    assert {row["required_coverage"] for row in coverage_of_both()} == {"150000.00"}
+    assert {row["balance_basis"] for row in coverage_of_both()} == {"outstanding_principal_balance"}
+    for link in ("L1", "L2"):
+        current = determinations.current(app_rt.conn, "AR-16", link)
+        assert current.facts_read[f"credit_request:{CR}:outstanding_principal_balance"] == str(fact.fact_id)
+
+    _set(app_rt, "structure", "B1", "flood_detached_personal_use", "Y")
+    assert _outcome(app_rt, "AR-16", "L1") == "exempt"
+    assert determinations.current(app_rt.conn, "AR-16", "L2").details["required_coverage"] == "100000.00"
+
+
 def test_the_first_run_records_one_event_with_the_changes(app_rt):
     changes = run_rules(app_rt, APP)
     (event,) = events_of(app_rt, APP, "determinations_changed")
@@ -146,12 +182,19 @@ def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(
     run_rules(app_rt, APP)
     assert len([t for t in tasks_of(app_rt, APP) if t.ref == f"AR-01:{CR}"]) == 1
 
+    versions = {}
+    for allocation_id in ("PA1", "PA2"):
+        current = app_rt.store.current("purpose_allocation", allocation_id)
+        versions[allocation_id] = {
+            field: str(current[field].fact_id) if field in current else None
+            for field in ("amount", "purpose_class", "use_of_proceeds")
+        }
     _set(
         app_rt,
         "credit_request",
         CR,
         "primary_purpose_analysis",
-        {"conclusion": "agricultural", "reasons": "r", "analyst_user_id": "u1"},
+        {"conclusion": "agricultural", "reasons": "r", "analyst_user_id": "u1", "allocation_versions": versions},
     )
     assert _outcome(app_rt, "AR-01") == "agricultural"
     assert all(t.ref != f"AR-01:{CR}" for t in tasks_of(app_rt, APP))
@@ -162,11 +205,32 @@ def test_the_first_value_of_a_fact_that_was_missing_runs_the_rules_without_ev19(
     assert events_of(app_rt, APP, "EV-19") == []
 
 
+def _prepare_ybs_scope(rt):
+    _set(rt, "application_party", "AP1", "signs_note", True)
+    _set(rt, "application_party", "AP1", "liability", "primary")
+    _set(rt, "party", "P1", "owns_agricultural_land", "N")
+    _set(rt, "party", "P1", "produces_agricultural_products", "Y")
+    _set(rt, "credit_request", CR, "fca_lending_authority", "producer")
+    _set(
+        rt,
+        "credit_request",
+        CR,
+        "ybs_reporting_basis",
+        {
+            "filing_year": 2027,
+            "lending_title": "title_i",
+            "loan_type": "real_estate_mortgage",
+            "record_type": "loan",
+            "filing_treatment": "included",
+            "supporting_document": "DEMO-YBS-2027",
+        },
+    )
+
+
 @pytest.mark.spec("AR-14", "DT-1")
-def test_the_task_names_the_party_and_the_attribute_and_closes_for_a_consumer_loan(app_rt):
+def test_the_task_names_the_party_and_closes_for_documented_nonfarmer_rural_home(app_rt):
     _set(app_rt, "party", "P1", "legal_name", "Pat Example")
-    _set(app_rt, "application_party", "AP1", "signs_note", True)
-    _set(app_rt, "application_party", "AP1", "liability", "primary")
+    _prepare_ybs_scope(app_rt)
     run_rules(app_rt, APP)
     (task,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
     label = app_rt.catalog.attribute("party", "date_of_birth").label
@@ -175,16 +239,35 @@ def test_the_task_names_the_party_and_the_attribute_and_closes_for_a_consumer_lo
     assert task.fact_paths == ("party:P1:date_of_birth",)
 
     _set(app_rt, "purpose_allocation", "PA1", "purpose_class", "personal_family_household", reason="corrected")
-
+    assert _outcome(app_rt, "AR-14") == "indeterminate"
+    assert [t.task_id for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"] == [task.task_id]
+    _set(app_rt, "party", "P1", "produces_agricultural_products", "N", reason="Corrected borrower evidence.")
+    _set(app_rt, "credit_request", CR, "fca_lending_authority", "rural_home_613_3030", reason="Corrected authority.")
+    _set(
+        app_rt,
+        "credit_request",
+        CR,
+        "ybs_reporting_basis",
+        {
+            "filing_year": 2027,
+            "lending_title": "title_i",
+            "loan_type": "rural_home",
+            "record_type": "loan",
+            "filing_treatment": "excluded",
+            "supporting_document": "DEMO-RURAL-2027",
+        },
+        reason="Corrected filing scope.",
+    )
     assert _outcome(app_rt, "AR-14") == "not_applicable"
     assert all(t.ref != f"AR-14:{CR}" for t in tasks_of(app_rt, APP))
+    (done,) = [t for t in tasks_of(app_rt, APP, None) if t.task_id == task.task_id]
+    assert done.status == "done"
 
 
 @pytest.mark.spec("DT-1")
 def test_an_open_task_names_the_fact_that_is_missing_now(app_rt):
     _set(app_rt, "party", "P1", "legal_name", "Pat Example")
-    _set(app_rt, "application_party", "AP1", "signs_note", True)
-    _set(app_rt, "application_party", "AP1", "liability", "primary")
+    _prepare_ybs_scope(app_rt)
     run_rules(app_rt, APP)
     (first,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
     label = app_rt.catalog.attribute("party", "date_of_birth").label
@@ -193,8 +276,12 @@ def test_an_open_task_names_the_fact_that_is_missing_now(app_rt):
     _set(app_rt, "party", "P1", "date_of_birth", date(1980, 1, 1))
     run_rules(app_rt, APP)
 
-    found = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
-    assert all(f"{label} of Pat Example" not in t.title for t in found)
+    (found,) = [t for t in tasks_of(app_rt, APP) if t.ref == f"AR-14:{CR}"]
+    assert found.task_id == first.task_id
+    assert f"{label} of Pat Example" not in found.title
+    assert found.fact_paths == ("party:P1:year_began_farming",)
+    began_label = app_rt.catalog.attribute("party", "year_began_farming").label
+    assert f"{began_label} of Pat Example" in found.title
 
 
 def _flood_link(rt, link_id, request_id):
@@ -212,6 +299,7 @@ def _escrow(rt, form):
 @pytest.mark.spec("AR-16", "DT-1")
 def test_an_indeterminate_flood_result_records_unknown_on_each_decided_form(app_rt):
     _key(app_rt, "collateral", "COL1")
+    _key(app_rt, "structure", "B1", collateral_id="COL1")
     _set(app_rt, "collateral", "COL1", "has_structure", "Y")
     _flood_link(app_rt, "L1", CR)
     _key(app_rt, "flood_determination", "FD1", collateral_id="COL1")

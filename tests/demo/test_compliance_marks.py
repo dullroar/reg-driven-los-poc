@@ -76,6 +76,16 @@ def test_the_flood_loan_cannot_close(portfolio):
     assert (item["effective_outcome"], item["override"]["approved"]) == ("designated_loan", False)
 
 
+def test_atr_demo_booked_home_has_a_conclusion_and_portfolio_qm(portfolio):
+    db, saved = portfolio
+    loan = saved["08-booked-home"]
+    assessment = call(db, "underwriting.preview_atr", user="u-uw1", path={"credit_request_id": loan["request"]})
+    assert assessment["conclusion"] == "can_repay"
+    assert assessment["details"]["qm_status"] == "qualified"
+    assert assessment["details"]["presumption"] == "safe_harbor"
+    assert assessment["details"]["dti"]["dti_percent"] == "29.80"
+
+
 def test_the_near_deadline_is_due_in_two_days(portfolio):
     rows = of_application(portfolio, "deadlines.list", "14-deadline-near")["legal"]
     (row,) = [item for item in rows if item["deadline_rule_id"] == "DL-01"]
@@ -143,3 +153,20 @@ def test_the_dashboard_shows_each_of_the_four_marks(portfolio):
 
 def test_truth_in_lending_does_not_apply_to_a_farm_loan(portfolio):
     assert status_of(portfolio, "15-missing-fact", "reg_z_trid")["mark"] == "not_applicable"
+
+
+@pytest.mark.spec("041")
+@pytest.mark.operation("reports.classification")
+def test_portfolio_classification_reconciles_independent_booked_amounts(portfolio):
+    """The fictional booked farm and home carry 315,000 and 186,000 respectively."""
+    db, _ = portfolio
+    report = call(db, "reports.classification")
+    assert report["classes"] == {
+        "farm_operation": "315000.00",
+        "processing_marketing": "0.00",
+        "other_identified": "0.00",
+    }
+    assert report["unclassified"] == "186000.00"
+    assert report["total"] == "501000.00"
+    assert report["missing_principal"] == []
+    assert report["reconciled"] is True

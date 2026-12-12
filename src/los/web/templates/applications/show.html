@@ -10,6 +10,21 @@
 <p>Status: <span class="status status-{{ app.status }}">{{ app.status | label("AppStatus") }}</span>
   · Channel: {{ app.channel | label("application.channel") }}
   · Received: {{ app.received_at | datetime }}</p>
+<p>Office: {{ app.originating_office_name or "Not recorded" }}</p>
+{% if open and can("organizations.assign") %}
+<form method="post" action="/applications/{{ aid }}/organization" class="inline-form">
+  <label for="office">Originating office</label>
+  <select id="office" name="office" required>
+    <option value="">Select an office</option>
+    {% for organization in organizations %}
+    <option value="{{ organization.institution_id }}|{{ organization.office_id }}"{% if organization.office_id == app.originating_office_id %} selected{% endif %}>{{ organization.institution_name }} — {{ organization.office_name }}</option>
+    {% endfor %}
+  </select>
+  <label for="office_reason">Reason for change</label>
+  <input id="office_reason" name="change_reason" type="text">
+  <button type="submit">Record office</button>
+</form>
+{% endif %}
 <p class="panel-links"><a href="/applications/{{ aid }}/compliance-file">Compliance file</a>
   · <a href="/e/application/{{ aid }}">Record of the application</a></p>
 
@@ -73,6 +88,8 @@
     </tbody>
   </table>
   {% else %}<p>No party yet.</p>{% endif %}
+  <p>Current notice recipient: {% for p in app.parties if p.party_id == app.notice_recipient_party_id %}{{ p.legal_name | or_not_recorded }}{% else %}Not recorded{% endfor %}</p>
+  {% if contacts %}<h3>Contact data</h3><ul>{% for p in app.parties %}{% if p.party_id in contacts %}<li>{{ p.legal_name | or_not_recorded }}: {{ structured(contacts[p.party_id].contact_points, known) }}{% for address in contacts[p.party_id].addresses %}; {{ address.line1 | or_not_recorded }}, {{ address.city | or_not_recorded }}, {{ address.state | or_not_recorded }} {{ address.postal_code | or_not_recorded }}{% endfor %}</li>{% endif %}{% endfor %}</ul>{% endif %}
   {% if open and app.parties and can("applications.add_party") %}
   <form method="post" action="/applications/{{ aid }}/notice-recipient" class="inline-form">
     <label for="notice_recipient">Notice recipient of the application</label>
@@ -109,6 +126,13 @@
     <p>Note rate: {{ cr.pricing.note_rate | rate }} · Rate type: {{ cr.pricing.rate_type | label("pricing_terms.rate_type") }}
       {% if cr.pricing.apr %}· APR: {{ cr.pricing.apr | rate }}{% endif %}
       {% if cr.pricing.eir %}· EIR: {{ cr.pricing.eir | rate }}{% endif %}</p>
+    {% if cr.pricing.eir_status == "current" %}
+    <p class="help">Includes the share of costs for the planned closing.</p>
+    {% elif cr.pricing.eir_status == "review" %}
+    <p class="help">Review shared closing costs before using the effective interest rate.</p>
+    {% elif cr.pricing.eir_status == "not_available" %}
+    <p class="help">The effective interest rate is not available for this planned closing.</p>
+    {% endif %}
     {% else %}<p>Not priced yet.</p>{% endif %}
     {% if open and can("applications.price") %}
     <p><a href="/applications/{{ aid }}/credit-requests/{{ cr.credit_request_id }}/pricing">{{ "Change the pricing" if cr.pricing else "Set the pricing" }}</a></p>
@@ -124,6 +148,20 @@
   {% else %}<p>No open task.</p>{% endif %}
 </section>
 
+<section aria-label="Recorded items">
+<h2>Charged fees</h2><ul>{% for f in items.fees %}<li>{{ f.fee_type | label("fee.fee_type") }}: {{ f.amount | money }}</li>{% else %}<li>No charged fee.</li>{% endfor %}</ul>
+<h2>Recorded documents</h2><ul>{% for d in items.documents %}<li>{{ d.document_type | label("document.document_type") }}: {{ d.source | or_not_recorded }}</li>{% else %}<li>No recorded document.</li>{% endfor %}</ul>
+<h2>Documents asked for</h2><ul>{% for v in items.verification_requests %}<li>{{ ("credit_request:" ~ v.credit_request_id) | name | plain }}: {{ v.document_type | label("document.document_type") }}</li>{% else %}<li>No document asked for.</li>{% endfor %}</ul>
+<h2>Insurance policies</h2><ul>{% for p in items.policies %}<li>{{ p.carrier | or_not_recorded }}: {{ p.policy_number | or_not_recorded }} · {{ p.building_coverage | money }}</li>{% else %}<li>No insurance policy.</li>{% endfor %}</ul>
+<h2>Booked classification</h2>
+<ul>
+{% for loan in items.loans %}
+  <li>{{ loan.accounting_classification | or_not_recorded | replace("_", " ") }} · {{ loan.call_report_category | or_not_recorded | replace("_", " ") }} · {{ loan.cecl_segment | or_not_recorded | replace("_", " ") }}</li>
+{% else %}
+  <li>No booked loan.</li>
+{% endfor %}
+</ul>
+</section>
 {% if open and can("documents.record") %}
 <section aria-label="Documents">
   <h2>Documents and verification</h2>

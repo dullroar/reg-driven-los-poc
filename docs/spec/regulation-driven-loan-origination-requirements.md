@@ -15,12 +15,16 @@ Not every requirement applies to every loan. Determining which requirements appl
 ## Contents
 
 - [What changed in this version](#what-changed-in-this-version)
-- [Part I: Requirements inventory](#part-i-requirements-inventory) (sections A–H, requirements 001–225)
+- [Part I: Requirements inventory](#part-i-requirements-inventory) (requirements 001–232 and 240–247)
 - [Part II: Specification](#part-ii-specification) (sections 0–12)
 - [Part III: Questions for counsel and compliance](#part-iii-questions-for-counsel-and-compliance)
 - [Scope limitations](#scope-limitations)
 
 ## What changed in this version
+
+**Revision 4 (2026-12-09, with later source and implementation reviews).** It adds requirements 226–232 and 240–247, rules AR-20 to AR-22, deadlines DL-35 to DL-41, notices N-14 to N-20, event EV-20 and acceptance cases AT-23 to AT-94. It corrects the consumer, FCA, flood and HMDA readings, and specifies credit structure, RESPA, MLA, TRID and ability to repay. The proof of concept supports bounded cases. Deferred issues and `docs/spec/deferred.csv` retain the unresolved questions and implementation gaps. See `CHANGELOG.md` for the sources and dispositions.
+
+### Earlier changes
 
 **Added:** Part II (the specification) and Part III (questions for counsel and compliance).
 
@@ -69,7 +73,7 @@ Not every requirement applies to every loan. Determining which requirements appl
 - Section 3.9: a second user can refuse an override request.
 - Sections 3.11 and 4: the scored path, `decision_basis`, `credit_narrative`, `credit_reports_used`, and a `DenialReason` code for each key factor.
 - Section 4: what the HMDA register file does when a value is absent; the register must keep each field of the Filing Instructions Guide.
-- Section 5: AR-14 is `not_applicable` for a consumer loan. AR-17 reads the record of the decision and the flags together.
+- Section 5: AR-14 scope is corrected in revision 4 below. AR-17 reads the record of the decision and the flags together.
 - Section 7.2: one row for each duty that starts from a state; the status of rows at consummation; stop evidence for DL-14b and for DL-16 when the loan does not close; the DL-30 timing of the score disclosure; the days that "promptly" permits for DL-14; the status of rows after a denial or a withdrawal.
 - Section 7.3: G-05 adds DL-33 and DL-34. G-07 asks for YBS flags only when AR-14 applies.
 - Section 7.4: the full map of acts and roles, read-only access for an audit, and what an appraiser can read. The act that refuses an override. Choosing the relied-on valuation is part of the duty to order it.
@@ -81,11 +85,11 @@ Not every requirement applies to every loan. Determining which requirements appl
 
 ## Proven by a reference implementation
 
-This repository is a proof of concept. It builds Part II as software: the data model, the rules, the deadlines, the gates, the notices and the control tests. It builds the Part I requirements that Part II names. It defers the rest. The deferred IDs and the reason for each are in `docs/spec/deferred.csv`. The answers to the institution questions in Part III are working assumptions of the proof of concept. They are marked "adopted for the proof of concept; counsel to confirm". No lawyer has reviewed them or the specification.
+This repository is a proof of concept. It implements bounded parts of Part II as software. A trace marker or catalog row does not prove every branch, calculation or delivery. Issue files record narrower implementation and evidence limits. It defers the Part I requirements listed below. The deferred IDs and the reason for each are in `docs/spec/deferred.csv`. The answers to the institution questions in Part III are working assumptions of the proof of concept. They are marked "adopted for the proof of concept; counsel to confirm". No lawyer has reviewed them or the specification.
 
 ## Part I: Requirements inventory
 
-Requirements 001–225, grouped by how widely each is reused. Part II refers to these by number.
+Requirements 001–232 and 240–247, grouped by how widely each is reused. IDs 233–239 are not assigned. Part II refers to these by number.
 
 ### A. Foundational requirements — highest priority
 
@@ -381,6 +385,21 @@ Sources: [IRC §§ 1471–1474 and IRS withholding guidance](https://www.irs.gov
 
 **Important distinction:** FATCA primarily concerns financial-account reporting and withholding on qualifying payments. It does not independently impose a universal set of borrower-data collection requirements on ordinary domestic loan originations. Its applicability may arise through borrower equity, patronage distributions, funding relationships or other payment arrangements.
 
+#### Military Lending Act (240–247)
+
+| ID | Requirement | Authority |
+| --- | --- | --- |
+| 240 | Assess consumer credit and each obligated consumer at the transaction, with recorded evidence and an unknown outcome. | 32 CFR 232.3(e)–(g) |
+| 241 | Preserve the source, date, method and outcome of each covered-borrower check, and assess any claimed safe harbor independently. | 32 CFR 232.5 |
+| 242 | Calculate MAPR on the prescribed charges; a covered extension must not exceed 36 percent. | 32 CFR 232.4 |
+| 243 | Assess each applicable prohibited term from actual terms and evidence. | 32 CFR 232.8 |
+| 244 | Provide required written and oral disclosures at or before obligation. | 32 CFR 232.6 |
+| 245 | Preserve request, consumer, actor, source and delivery lineage; distinguish simulated evidence. | 32 CFR 232.5, 232.6 |
+| 246 | Apply coverage and unresolved evidence to offer and closing gates. | 32 CFR 232.4, 232.6, 232.8 |
+| 247 | Surface applicable MLA duties and evidence gaps in the compliance file. | 32 CFR 232.4–.8 |
+
+SCRA is outside this MLA scope.
+
 ### F. Financial accounting, capital and internal controls
 
 CECL and ICFR differ from the consumer compliance regimes in that they do not prescribe a universal loan application form. Instead, they drive data, accounting, reconciliation and control requirements.
@@ -448,6 +467,18 @@ Sources: [FCA Parts 615, 621 and 628](https://www.fca.gov/laws-and-regulations/f
 | 223 | Retained exposure and recourse obligations | Applicable transaction |
 | 224 | Related borrower and concentration classifications | Underwriting/reporting |
 | 225 | Accounts and exposures reporting data | Applicable reporting cycle |
+
+#### RESPA — settlement and origination (12 CFR Part 1024)
+
+| ID | Required data or process | Required by |
+|---|---|---|
+| 226 | Request-scoped federally related mortgage loan coverage and independently evidenced exemptions | §§ 1024.2, 1024.5 |
+| 227 | Written homeownership counseling list and its source and provision evidence | § 1024.20 |
+| 228 | Special information booklet and separate GFE/HUD-1 paths when applicable | §§ 1024.6–.8, .10 |
+| 229 | Affiliated-business referral and disclosure evidence | § 1024.15 |
+| 230 | Permitted and prohibited settlement-service conduct; disclosure preparation charges | §§ 1024.12, .14, .16 |
+| 231 | Escrow analysis and limits | § 1024.17(c), (d) |
+| 232 | Initial escrow account statement | § 1024.17(g) |
 
 ### G. What business functionality has fallen out of the regulations?
 
@@ -698,8 +729,15 @@ An attribute of type `Id` that is named like the key of its entity (`party_id`, 
 | `application_number` | Text | A unique number that a person can read. The system sets it. A user cannot record or change it. It does not change, it is never used again, and it holds no applicant-identifying data. It does not replace `application_id`. The institution sets the form **[P]** | D | 001 |
 | `assigned_officer_user_id` | Id | The loan officer of the application. The user must have the role `loan_officer`. A change needs a reason (F-2). Only the act of assignment writes it. An assignment gives no approval authority (IC-1) | E | 028 |
 | `assigned_csr_user_id` | Id | The customer service representative of the application, with the same rules and the role `customer_service_rep`. A choice of the institution **[P: adopted for the proof of concept; counsel to confirm]** | E | 028 |
+| `originating_institution_id`, `originating_office_id` | Id, Id | Record both with source and effective history. An office belongs to its recorded institution. It identifies local responsibility, not the actual mortgage loan originator. **[P: demo working choice; counsel to confirm]** | E | 028 |
 
-The originating institution and the branch of requirement 028 are not specified here. They stay open.
+The institution and office are local reference data. The originating association is material where § 614.4470(a) requires a territory or prior-approval assessment. That rule does not require this office code. Current assignment can change without rewriting who acted on the application at an earlier time. The local office requirement in G-03 is an offer control, not a condition of accepting an application or giving an adverse-action notice. **[P: demo working choice; counsel to confirm]**
+
+The optional `LOAN_OFFICER_ORIGINATOR_PROFILE` keeps the officer's assigned identifier with its source and effective history. `MORTGAGE_ORIGINATOR_INVOLVEMENT` records an actual individual's involvement for one credit request: `originator_user_id`, `nmlsr_identifier` (an effective assigned ID, not an invented value), and `reporting_basis` (the role, period, sources, and basis for the primary-responsibility selection or a supported absence). Neither the current officer profile nor the current application assignment proves who acted at an earlier time. Preserve the selected originator and the source effective on the action date in the applicable register snapshot. Demo evidence uses clearly marked fictional actors and identifiers and attests to no registration. **[P: demo working choice; counsel to confirm]**
+
+For a covered HMDA record, report the NMLSR ID when assigned even if it was not required for that transaction. If several originators acted, identify the one with primary responsibility as of the action date under a reasonable policy. Use `NA` for documented absence of both an assignment and a requirement, subject to the specified older purchased-loan exceptions. Unknown is not `NA`. An `Exempt` value requires established partial-exemption eligibility and election. Follow the applicable data-year FIG rules. **[V]** [Regulation C § 1003.4(a)(34) and interpretation](https://www.consumerfinance.gov/rules-policy/regulations/1003/interp-4/#4-a-34-Interp).
+
+Regulation G applies to covered lenders and qualifying employees. The definition of a mortgage loan originator requires both taking a residential mortgage application and offering or negotiating residential mortgage terms for compensation or gain, subject to the definition's exclusions. Purely clerical work is not sufficient. The de minimis exception is limited to an employee who has never been registered or licensed and acted as originator on no more than five qualifying loans in the preceding 12 months. Regulation Z § 1026.36(g) separately provides for applicable names and assigned IDs on its specified documents. These rules do not assign IDs to all officers. **[V]** [Regulation G §§ 1007.101–.103](https://www.consumerfinance.gov/rules-policy/regulations/1007/101/), [Regulation Z § 1026.36(g)](https://www.consumerfinance.gov/rules-policy/regulations/1026/36/#g).
 
 Mark an application complete (added in revision 3). Before a user can mark an application complete, the system requires at least one party and at least one credit request on the application. It refuses the mark when one is missing, and it says which one. **[P: owner decision 2026-12-08; counsel to confirm]** The system does not check any other content of a complete application. The institution decides by its procedures what it regularly obtains and considers. A checklist of that information, which the institution gives and the system checks, is a later step. This specification does not set it yet.
 
@@ -713,7 +751,9 @@ Mark an application complete (added in revision 3). Before a user can mark an ap
 | `signing_authority_evidence` | Id | Entities: resolution, operating agreement, trust instrument | E | 055 |
 | `required_by_creditor` | Bool | With reason. Guards against requiring a spouse's signature improperly | E | 055 |
 
-#### 3.4 Credit request and purpose allocation (008–011, 024, 031, 032, 047, 048)
+#### 3.4 Credit request and purpose allocation (008–011, 024, 031, 032, 047, 048, 226–232)
+
+RESPA assessment records are scoped to one credit request and preserve source, date, actor and versions. Absence is unknown, not a negative answer. `respa_lender_basis` records the lender or funding limb and support; `respa_property_basis` records lien, qualifying residential property, units or unit interest, and prospective construction or placement and its timing; `respa_transaction_basis` records transaction-specific construction, bridge, assumption, conversion, transfer, funding and assistance facts and evidence. Each is a Record, not an unchecked conclusion. A `respa_referral` belongs to the request and records the recipient, provider, time, relationship and estimated charge evidence. A disclosure or list act retains exact request, recipient, source/version, method, time and immutable content. **[P: owner decision 2026-12-09; counsel to confirm]**
 
 | Attribute | Type | Rule or values | Cl | Req |
 |---|---|---|---|---|
@@ -729,6 +769,11 @@ Mark an application complete (added in revision 3). Before a user can mark an ap
 | `advance_structure` | Code | `single`, `multiple_advance`, `revolving`, `construction_draws` | M | 137, 187 |
 | `unconditionally_cancellable` | Bool | For CECL off-balance-sheet treatment | M | 188 |
 | `existing_borrower_new_note` | Bool | Triggers a new EIR disclosure for existing borrowers | M | 071 |
+| `industry_class`, `commodity_class`, `business_activity_class` | Code | Separate local classification fields. The classification basis records source and effective date. Missing evidence stays missing. **[P: demo working choice; counsel to confirm]** | E | 041 |
+
+The demo uses the fictional lists of section 4. A business or agricultural offer needs a supported business activity class. This does not require commodity or industry at intake. For the demo portfolio report, group original booked principal once per loan by its request's supported activity class and show unclassified amounts separately. The sum reconciles to the included booked loans. This is an origination measure, not a reconstruction of current exposure or the Call Report. **[P: demo working choice; counsel to confirm]**
+
+Section 614.4362 requires policies and measures for significant and reasonably foreseeable concentrations, including those in industry sectors. Section 620.5(a)(8) separately governs annual concentration disclosure. Neither cited section prescribes the demo lists. The applicable specialized reporting dictionaries and mappings are not verified **[U]**. [FCA § 614.4362](https://www.ecfr.gov/current/title-12/section-614.4362), [FCA § 620.5](https://www.ecfr.gov/current/title-12/section-620.5).
 
 `PURPOSE_ALLOCATION` (one or more per request; amounts must sum to the requested amount):
 
@@ -760,7 +805,8 @@ Section H is why this is a table and not a field. The primary purpose (AR-01) is
 | `attached_to_real_property` | Tri | Separates TRID (real property) from chattel-dwelling loans | M | 034 |
 | `occupancy` | Code | `principal_residence`, `second_residence`, `investment`, `not_a_dwelling`, per occupying applicant | M | 014 |
 | `income_producing` | Tri | With current cash flow facts. HVCRE exclusion test | M | 142 |
-| `agricultural_land` | Tri | As defined in § 619.9025 | M | 140 |
+| `agricultural_land` | Tri | As defined in § 619.9025; an FCA HVCRE input | M | 140 |
+| `hmda_primary_agricultural_use` | Tri | Primary agricultural use of the real property containing the securing dwelling for AR-08. A versioned collateral fact with effective date, source and supporting evidence under F-1. Unknown is distinct from false | M | 080 |
 | `owner_party_ids[]` | Id | Collateral owners who are not borrowers still need notices and signatures | M | 005 |
 | `seller_acquisition_date`, `seller_acquisition_price`, `contract_date`, `contract_price` | Date, Money | Purchase transactions on a principal dwelling. HPML second-appraisal test | M | 133, 134 |
 
@@ -832,7 +878,9 @@ Request for a credit report (added in revision 3). **[U]**
 
 Record of use (added in revision 3). A credit decision holds the reports and scores that it used (`credit_reports_used`, 3.11). The pricing terms hold the report and the score that set them (3.7). The reading of section 5 (AR-17) says how the rules read these records.
 
-#### 3.7 Pricing, fees and borrower stock (025, 026, 049–052, 091–093)
+`HVCRE_RECLASSIFICATION` (150) belongs to the credit request and financed property. It records the actual substantial-completion finding and its evidence, property-generated cash flow and its supporting analysis, the applicable version of the permanent-financing criterion, the result of that test, and the authorized decision and its time. The evidence identifies the property, version and relevant dates or period. The original decision and any booked result stay in history. The choice of authorized role and supporting records is institution policy, not a federally prescribed document type, test period or numerical ratio. No second reviewer is required by this specification just from the federal test. **[P: demo working choice; counsel to confirm]**
+
+#### 3.7 Pricing, fees, borrower stock and credit enhancements (025–027, 049–052, 091–093)
 
 `PRICING_TERMS` (versioned; each version records what changed and why):
 
@@ -862,11 +910,13 @@ Record of use (added in revision 3). A credit decision holds the reports and sco
 | `origination_charge_for_eir` | Bool | Any one-time charge paid to the lender for making the loan, including points (§ 617.7115). See the table below | D | 093 |
 | `tolerance_bucket` | Code | `zero`, `ten_percent_aggregate`, `no_limit` | D | 077 |
 | `consumer_may_shop`, `on_provider_list` | Bool, Bool | Feed the bucket | M | 077 |
+| `disclosure_section` | Text | Loan Estimate section for the fee | M | 057 |
+| `tolerance_evidence` | Record | Required-service status, list delivery, provider choice, payee relationship and estimate basis | E | 077 |
 | `estimate_history[]` | Record | Each disclosed amount with disclosure id and changed-circumstance id | E | 068, 077 |
 | `imposed_at` | Timestamp | Must not precede intent to proceed, except a bona fide credit report fee | M | 058 |
 | `accounting_treatment` | Code | `deferred_net`, `recognized_at_origination`, `pass_through` | M | 185, 208 |
 
-Derivation of the two fee flags. **[U]** The table is a working assumption of the proof of concept. It is keyed by `paid_by` and `paid_to_category`, not by `fee_type`. The cases of § 1026.4 (for example a charge that all applicants pay, a bona fide fee, a real estate charge) are not covered one by one.
+Current implementation derivation of the two fee flags (to be replaced by the planned § 1026.4 classification in section 8). **[U]** The table is a working assumption of the proof of concept. It is keyed by `paid_by` and `paid_to_category`, not by `fee_type`. The cases of § 1026.4 (for example a charge that all applicants pay, a bona fide fee, a real estate charge) are not covered one by one.
 
 | Fee | `finance_charge` | `origination_charge_for_eir` |
 |---|---|---|
@@ -885,6 +935,8 @@ A creditor fee that is not a finance charge is shown as one. This is the more re
 | `funding_method` | Code | `cash`, `added_to_loan` | M | 092 |
 | `included_in_eir` | Bool | True when purchased in connection with this loan (§ 617.7110) | D | 093 |
 | `at_risk_disclosure_id` | Communication | Statement that stock is at risk and retired only at board discretion | M | 092 |
+
+`CREDIT_ENHANCEMENT` (027) belongs to a credit request. It records the provider or guarantor, protected obligor and identified obligation, kind of support, covered amount or percentage and its base, applicable conditions, effective and end dates, and supporting agreement. If both amount and percentage are recorded, they must agree for the identified exposure and terms. An aggregate balance alone does not identify the protected obligation. Record the actual liability, not the full loan by default. Keep changes, ends and supporting versions. Separately document why a guarantee is requested. A signature needed only to reach collateral is not itself a guarantee record or personal liability. Unknown terms cannot establish exclusions or give credit for protection. These evidence and consistency controls are **[P: demo working choice; counsel to confirm]**. Capital recognition of enhancements stays outside scope (OI-11).
 
 #### 3.8 Monitoring information (108, 109, 121–127)
 
@@ -967,14 +1019,20 @@ Refusal of an override (added in revision 3). A second user, who is not the user
 | `authority_basis` | Ref | Delegation row that authorized the approver at this exposure and risk level | M | 199 |
 | `adverse_reasons[]` | Code(DenialReason) | Specific, principal reasons actually relied on, ranked. Not "internal standards" or "failed to score" | M | 023 |
 | `counteroffer_terms`, `counteroffer_expires_at` | Record, Date | | M | 063 |
-| `risk_rating`, `pd_rating`, `lgd_rating` | Code | With the analysis document. The grade scale is set by the institution **[P]**. The proof of concept has the grades 1 to 5 in each set (section 4). The decision step accepts the grades 1 to 14 of a PD scale; the sets must be widened, or 1 to 5 must be defined as a map to that scale, before real use | M | 042, 043 |
+| `risk_rating` | Code | Decision grade on the 14-grade PD scale, with supporting analysis. Grade 1 is strongest and 14 weakest. Delegation uses the same ordering. **[P: owner decision 2026-12-09; counsel to confirm]** | M | 042, 043 |
+| `pd_rating` | Code | Explicit PD grade 1 through 14, with the assessed borrower and evidence identified. It cannot identify a borrower by position alone. **[P: owner decision 2026-12-09; counsel to confirm]** | M | 042, 043 |
+| `lgd_rating` | Code | Legacy numeric 1 through 5 only. Keep the as-recorded value, with no conversion into a facility tier. **[U]** | M | 042, 043 |
 | `reasons_reviewed_by` | Record | List of user IDs who reviewed the adverse reasons against the file. G-04 needs one user who is not in `decided_by` | E | 023 |
 | `underwriting_standard_results[]` | Record | Standard, measured value, threshold, met | M | 039 |
 | `exceptions[]` | Record | Standard not met, compensating factors, approver | M | 046 |
 | `conditions[]` | Record | Condition, due stage, satisfied at, evidence | E | 201 |
 | `decision_basis` | Code | `scored`, `judgmental`. See the scored path below | M | 042 |
-| `credit_narrative` | Text | The text of the analyst that supports the decision. It does not replace the analysis document of `risk_rating` | M | 042 |
+| `credit_narrative` | Text | The text of the analyst that supports the decision. Record the author identity in provenance (`collected_by`) with an allowed source kind, not `system_derived`. It does not replace the analysis document of `risk_rating` | M | 042 |
 | `credit_reports_used` | Record | The credit reports and scores that the decision used | M | 173 |
+
+The decision grade and `delegation.weakest_risk_rating` use the same 1–14 order. A worse numerical grade fails that grade limit. Effective date, exposure, exception authority and separation checks still apply independently. The grade threshold is local policy, not a rule that federal law fixes at a particular grade (§ 614.4150(e)). **[P: owner decision 2026-12-09; counsel to confirm]**
+
+A scoped `CREDIT_RISK_ASSESSMENT` links one assessed borrower to one request, with the grade, assessment date, source and analysis. A facility LGD tier measures loss on that facility given default, not borrower PD. Actual asset classification is supported by evidence for the exposure. Record who made it and why, including the basis for any difference from the nominal demo map. Do not assign one borrower's assessment to a different borrower, infer an LGD from an old numeric grade, or treat a nominal map as an actual classification. Show missing evidence as review, not as a filed classification or numeric estimate. Split classifications of portions and exact System calibration are not modeled **[U]**. A payment guarantee and a collection guarantee can have different PD/LGD and classification effects. **[P: demo working choice; counsel to confirm]** [FCA risk-identification FAQ, questions 16–17](https://www.fca.gov/bank-oversight/guidance-faqs/risk-identification).
 
 Scored path (added in revision 3). An institution can use a scorecard for small requests. The limits, the score model and the use of a scorecard are institution policy **[P: adopted for the proof of concept; counsel to confirm]** (`docs/institution/decisions.md`, P-15).
 
@@ -1116,6 +1174,20 @@ The build found these attributes. A rule or a gate reads each one, and no table 
 
 Also added: `credit_decision.reasons_reviewed_by` (3.11), `insurance_policy.coverage_type` (3.12), and `disbursement.nominal`, `disbursement.released_at` and `loan.ybs_*` (3.13).
 
+#### 3.4 MLA request and per-consumer evidence (240–247)
+
+The following request-level records are versioned evidence, not blanket legal conclusions. Each relevant item carries its source, date, authenticated recorder and exact request and consumer identity where applicable. Record versions and prior decisions remain auditable. Collection and access remain subject to existing roles.
+
+| Attribute | Type | Obligation | Meaning |
+| --- | --- | --- | --- |
+| `mla_transaction_evidence` | Record | E | Consumer purpose, financing, secured-property identity, purchase allocations, applicable exclusion evidence and sources. |
+| `mla_consumer_checks` | Record | E | Per-consumer actual-status evidence and distinct source/method/result, check and response timestamps, initiation/application or offer/response links and maintained-record identity; mark simulation. |
+| `mla_mapr_evidence` | Record | E | Cash flows and itemized charges, inclusion/exclusion basis and source version; retain enough precision to compare to the cap. |
+| `mla_terms_evidence` | Record | E | Contract-specific facts for each prohibition and any applicable exception. |
+| `mla_disclosure_evidence` | Record | E | Per-recipient actual retainable written delivery and oral delivery or qualified toll-free provision; exact content, method, source and timestamps. |
+
+Fields within a record do not substitute for the underlying auditable evidence. Fictional-source checks are simulation, never a real DoD or bureau safe-harbor claim.
+
 ### 4. Code sets
 
 Codes are versioned. Where a regulator publishes codes, store the internal code and map to the external one; do not store only the external code. HMDA numeric codes below are **[U]** and must be checked against the current Filing Instructions Guide.
@@ -1148,11 +1220,33 @@ Sets for the `Code` attributes of section 3 that had no values (added in revisio
 | `stock_purchase.stock_class` **[P]** | `class_c_stock`, `participation_certificate`, `other` |
 | `monitoring_information.sex` | `female`, `male`, `not_provided`. This is not enough when HMDA applies: Regulation C Appendix B needs more detail (see 3.8) |
 | `flood_determination.flood_zone` | `a`, `ae`, `ah`, `ao`, `ar`, `a99`, `v`, `ve`, `x`, `d` |
-| `flood_determination.escrow_exception_basis` | `none`, `small_loan`, `small_lender`, `other` |
+| `flood_determination.escrow_exception_basis` | `none`, `business_agricultural`, `subordinate_senior_coverage`, `association_policy`, `home_equity_line`, `nonperforming`, `short_term`, `small_lender` |
 | `insurance_policy.policy_kind` | `nfip`, `private` |
-| `credit_decision.risk_rating`, `pd_rating`, `lgd_rating` **[P]** | Grades `1` to `5` for the proof of concept. The institution sets the real scale (3.11) |
+| `credit_decision.risk_rating` **[P]** | Grades 1 through 14. Same ordering for the decision and delegated grade limit (3.11). |
+| `credit_decision.pd_rating` **[P]** | Grades 1 through 14 for the assessed borrower. |
+| `credit_decision.lgd_rating` **[U]** | Historical grades 1 through 5. No conversion or new meanings. |
+| `credit_risk_assessment.facility_lgd_tier` **[P] [U]** | `tier_1`, `tier_2`, `tier_3`, `tier_4`, `tier_5`, `tier_6`. Local placeholders for six distinct tiers. No meaning, external code or breakpoints are assigned. |
+| `credit_risk_assessment.ucs_class` | `acceptable`, `special_mention`, `substandard`, `doubtful`, `loss`. Record the actual exposure class only with supporting analysis. |
+| `credit_enhancement.enhancement_type` **[P]** | `guarantee`, `insurance`, `other`. The kind alone does not prove the liability or an exclusion. |
+| `credit_enhancement.signature_basis` **[P]** | `needed_additional_party`, `permitted_business_relationship`, `voluntary`, `unknown`. Security-only actions remain separate. |
+| `credit_request.industry_class` **[P]** | `agriculture`, `local_business`, `other_identified`. Fictional list. |
+| `credit_request.commodity_class` **[P]** | `grain`, `livestock`, `other_identified`. Fictional list. |
+| `credit_request.business_activity_class` **[P]** | `farm_operation`, `processing_marketing`, `other_identified`. Fictional list. |
 | `document.document_type` | `application_form`, `identity_document`, `tax_return`, `financial_statement`, `appraisal_report`, `credit_report`, `flood_determination_form`, `title_evidence`, `note`, `notice`, `other`. DL-R3 also needs `preprinted_waiver_form`: a waiver that is a pre-printed form is refused. The reference data does not hold this value yet |
 | `party.farming_posture` | `full_time`, `part_time`, `essentially_other_than_farming` (§ 613.3005) |
+
+Nominal demonstration risk map **[P: owner decision 2026-12-09; counsel to confirm]**. It gives a starting class, not the actual asset classification or a nonaccrual or loss determination.
+
+| PD grade | Nominal Uniform Classification System class |
+|---|---|
+| 1–9 | Acceptable |
+| 10 | Special Mention (Other Assets Especially Mentioned) |
+| 11 | Substandard, viable |
+| 12 | Substandard, nonviable |
+| 13 | Doubtful |
+| 14 | Loss |
+
+The range and labels match a first-party institution disclosure, not a federally mandated grade-to-class table. FCA guidance names PD 10 as Special Mention and PD 12 as nonviable Substandard. It does not make PD 12 automatically nonaccrual. The basis, thresholds and exact tier labels in the underlying System guidance remain unverified **[U]**. [AgFirst 2025 annual report, printed p. 54](https://www.agfirst.com/sites/default/files/PDFs/financials/2025%20AgFirst%20Farm%20Credit%20Bank%20Annual%20Report.pdf#page=62), [FCA risk-identification FAQ, questions 22 and 24](https://www.fca.gov/bank-oversight/guidance-faqs/risk-identification).
 
 HMDA register file (added in revision 3). **[U]** This specification does not give the file layout, the codes or the full field list of the Filing Instructions Guide, and the internal codes do not cover all of them.
 
@@ -1188,6 +1282,8 @@ flowchart TD
     F --> AR17[AR-17 FCRA adverse action]
     F --> AR18[AR-18 Risk-based pricing]
     AR01 --> AR19[AR-19 HVCRE]
+    AR01 --> AR20[AR-20 RESPA]
+    AR04 -. integrated disclosure route only .-> AR20
 ```
 
 #### AR-01 Primary purpose (009) **[V for the exemption text; U for the commentary factors]**
@@ -1195,6 +1291,7 @@ flowchart TD
 - Inputs: purpose allocation rows; borrower kind.
 - Output: `agricultural`, `business_commercial` or `consumer`, plus the allocation shares.
 - Rule: the class holding the majority of proceeds, unless a documented analysis concludes otherwise. Where allocation is mixed, a named person records the primary-purpose conclusion and reasons.
+- An allocation change after an analysis makes that analysis stale. AR-01 is `indeterminate` until a named person affirms it for the current allocation or records a replacement. Open a task assigned to that person. Reassess downstream rules after the valid analysis. **[P: owner decision 2026-12-09; counsel to confirm]**
 - Cite: § 1026.3(a)(1); § 1003.3(c)(9)–(10).
 
 #### AR-02 Dwelling flags (014, 033)
@@ -1216,9 +1313,12 @@ Covered when all hold: AR-03 covered; `credit_form = closed_end`; secured by rea
 #### AR-05 HPML (128–136) **[V]**
 
 - HPML when: AR-03 covered; closed-end; secured by the consumer's principal dwelling; and `rate_spread` meets the threshold for lien position and size, with APOR taken as of `rate_set_date` and the conforming limit in effect on that date.
+- Report HPML status separately from the second-appraisal result. A covered purchase with missing seller acquisition or consumer contract facts has a `pending` second-appraisal result. A refinance or documented exception does not wait for seller facts. Pending does not satisfy G-05: before extending credit, obtain the extra appraisal if the creditor cannot demonstrate that it is not required. Escrow and the first appraisal use their own applicability and exemptions; neither waits for the flip facts. HPML status does not itself establish either duty. **[P: owner decision 2026-12-09; counsel to confirm]**
 - **Escrow (131):** required before consummation for a first-lien HPML, unless: cooperative shares; initial construction of a dwelling; bridge loan of 12 months or less; reverse mortgage; PACE; or the institution-level small-creditor exemption applies (§ 1026.35(b)(2)).
 - **Appraisal (135, 136):** written appraisal by a certified or licensed appraiser with an interior visit, before consummation, unless exempt under § 1026.35(c)(2): qualified mortgage; amount at or below the annual threshold; secured by a mobile home, boat or trailer; initial construction; bridge loan of 12 months or less for acquiring a principal dwelling; reverse mortgage; qualifying streamlined refinance; or the manufactured-home alternatives.
 - **Second appraisal (133, 134):** for an acquisition of the principal dwelling when the seller acquired it 90 or fewer days before the consumer's contract and the price is more than 10% higher, or 91–180 days and more than 20% higher. Different appraiser; no charge to the consumer for the second.
+
+AR-05 reads the supported AR-22 portfolio QM result for the QM appraisal exemption. An ATR exemption alone does not prove this exemption. A transaction exempt from ATR may independently meet applicable QM criteria; agency and ATR-exempt criteria not modeled here require review. Do not infer that such loans are ineligible for the exemption. Other appraisal exemptions remain separate.
 
 #### AR-06 Regulation B notice regime (060–063) **[V]**
 
@@ -1239,7 +1339,9 @@ An application can hold several credit requests. If any credit request has AR-01
 
 #### AR-08 HMDA (105–120) **[V for transaction tests; institution test per OI-01]**
 
-Reportable when the institution is a reporter for the credit form and the transaction is a closed-end mortgage loan or open-end line secured by a lien on a `dwelling_reg_c`, and none of these exclusions applies: unimproved land; temporary financing; under $500; primarily agricultural purpose; primarily business or commercial purpose unless home purchase, home improvement or refinancing; fiduciary capacity; the purchase-related exclusions; below-threshold volume for that credit form.
+Reportable when the institution is a reporter for the credit form and the transaction is a closed-end mortgage loan or open-end line secured by a lien on a `dwelling_reg_c`, and none of these exclusions applies: unimproved land; temporary financing; under $500; primarily agricultural purpose, including a securing dwelling on real property used primarily for agriculture; primarily business or commercial purpose unless home purchase, home improvement or refinancing; fiduciary capacity; the purchase-related exclusions; below-threshold volume for that credit form.
+
+The property-use test is independent of the use of proceeds. Record a reasonable basis for the primary use of the property. A farm address, a farmer or a dwelling alone does not establish it. Missing decisive evidence gives `indeterminate`. This exclusion does not decide Regulation B coverage (§ 1003.3(c)(9), comment 3(c)(9)-1).
 
 Output also sets `collect_demographics` (drives 3.8) and `hmda_business_purpose_flag`.
 
@@ -1247,7 +1349,7 @@ Output also sets `collect_demographics` (drives 3.8) and `hmda_business_purpose_
 
 Required when AR-03 is "exempt." The EIR is computed by discounted cash flow including principal and interest, the cost of stock or participation certificates required in connection with the loan, and loan origination charges (§ 617.7125). When several loans close together, stock and charges are allocated among them by a documented method **[P]**.
 
-Reading (revision 2). The pricing service reads the amounts recorded on each credit request. It does not infer a shared cost from an application ID or from equal amounts. A shared cost needs a record of the closing group, the costs that the group shares, and the per-loan share of each. The shares must sum to the original cost, and the working weights are the loan principals (OI-06). Requests on one application do not necessarily close together. The proof of concept does not record closing groups. **[U]**
+Reading (revision 2). The pricing service reads the amounts recorded on each credit request. It does not infer a shared cost from an application ID or from equal amounts. A shared cost needs a record of the closing group, the costs that the group shares, and the per-loan share of each. The shares must sum to the original cost, and the working weights are the loan principals (OI-06). Requests on one application do not necessarily close together. For each group, record the borrower, simultaneous closing, eligible shared stock costs and origination charges, the policy version, and each loan share. Allocate stock costs only among loans that need stock; allocate shared eligible charges pro rata by principal. Charges for one loan stay with it. Reconcile each cost to its shares and include only costs within § 617.7115. Rounding must preserve the total. **[P: owner decision 2026-12-09; counsel to confirm]**
 
 #### AR-10 Eligibility class (083–089) **[V]**
 
@@ -1293,6 +1395,8 @@ For each real estate-related transaction, with `transaction_value`:
 | Business loan of $1,000,000 or less, not dependent on sale or cash rental of real estate as the primary repayment source | Valuation suffices |
 | Lien taken in abundance of caution; lien not statutorily required and taken for other reasons; qualifying subsequent transaction; U.S. agency-guaranteed with conforming appraisal | Valuation suffices; exemption basis documented in the file |
 
+The business-loan category under § 614.4240(e) is independent of AR-01 and the Regulation Z purpose flag. Test the primary repayment source for the § 614.4260(c)(2) business-loan exemption only when that exemption is asserted. If the category is unclear, do not grant that exemption; record the classification question for counsel. A consumer home transaction that does not assert the exemption does not wait for this source to determine the evaluation type. Other exemptions and the separate documentation duty of § 614.4265(c) retain their own tests. **[P: owner decision 2026-12-09; counsel to confirm]**
+
 AR-05 can impose a stricter requirement on the same collateral; the stricter one wins. Where transaction value exceeds $250,000 and the real estate supports the principal repayment source, the income and debt-servicing capacity of the property must be documented (§ 614.4265(c)).
 
 #### AR-14 YBS (095–104) **[V for the small test and entity look-through; U for exact age and experience wording]**
@@ -1303,7 +1407,7 @@ Three independent flags per loan, evaluated at the loan transaction date and fro
 - **Young / beginning:** true if any qualifying individual meets the age or experience test. For a closely held entity borrower, look through to owners with `material_influence = true`. Entities that are not closely held never qualify.
 - **Small:** aggregate gross cash farm income of all primary obligors is under $350,000. Include only each party's share of income from operations it partly owns. If only the entity signs, use the entity's income. The attribute `gross_cash_farm_income` is derived from the agricultural income lines of the financial statement (3.6). The system derives it when the lines are recorded. A client cannot key it. A party with no agricultural income line has no value. Until a value exists, the outcome is `indeterminate` (DT-1). A person with authority may override it with the second-person approval of IC-2. **[U: the proof of concept uses this reading]**
 - Store the evidence and the date; never recompute history (103).
-- **Consumer loan (revision 3).** The rule runs for each credit request. AR-14 gives `not_applicable` when AR-01 is `consumer`, because YBS reporting covers agricultural credit only. Then booking assigns no YBS flags, G-07 does not ask for them, and the YBS report does not count the loan or list it as a loan with missing flags. An absent determination or `indeterminate` still blocks booking (DT-1). **[U]**
+- **YBS scope (revision 4).** Evaluate each credit request using borrower, lending authority, loan and record type, and the applicable filing-year instructions. AR-01 consumer purpose alone does not decide YBS scope. The demo rural-home loan to a verified non-farmer is `not_applicable`; no flags are assigned or counted for it. A possible eligible farmer loan or unknown classification is not excluded on consumer purpose alone; keep it `indeterminate` and block booking until resolved. Confirm classification and filing-year exclusions with counsel. **[U]** **[P: owner decision 2026-12-09; counsel to confirm]**
 - **Shared receipts (revision 2).** The same receipts can be in the income facts of an entity and of its owner when both sign. The rule sums the recorded shares and does not deduct income because of an ownership link alone. This is the more restrictive reading for the small flag. To count shared receipts once, each income line needs the ID of the operation that earned it, and a rule must reconcile them. **[U]**
 
 #### AR-15 Lending limit and attribution (044, 045) **[V]**
@@ -1313,29 +1417,35 @@ Three independent flags per loan, evaluated at the loan transaction date and fro
 - Block the commitment if `borrower_total` after the new commitment exceeds 15% of the lending limit base. A stricter internal hold limit is a **[P]** parameter.
 - "Makes a loan" includes entering a commitment, advancing new funds, substituting a borrower, or adding another person's liability (§ 614.4350(c)). Each of those re-runs this rule.
 
+Apply the signature rule separately from the exposure rule. If an individual applicant qualifies, do not require another person's signature on a credit instrument merely because of their relationship, subject to the specific exceptions in § 1002.7(d). If additional liability is actually necessary, the applicant may offer a spouse, but the creditor cannot require that spouse to be the additional party. A signature needed to make property available relies on an applicable-law basis and is not automatically a guarantee. For a qualifying business, the official commentary allows certain guarantees tied to the person's role or ownership. It does not automatically require the spouse of that guarantor. Joint applicants must have contemporaneous joint intent. **[V]** [Regulation B § 1002.7(d) and interpretation](https://www.consumerfinance.gov/rules-policy/regulations/1002/7/#d).
+
+Apply the liability basis only to the actual primary or secondary liability under § 614.4359(a)(1)(i). An abundance-of-caution exception needs documented support for the same credit on the same basic terms without that guarantee. It does not negate a separately established control or financial-interdependence basis. Interruption of receipts must affect ability to service debts for the gross-receipts test, and commingling must materially affect survival or repayment. Test exclusions under § 614.4358 independently, not on a product name or a government guarantee flag alone. **[V]** The demo must show unresolved evidence separately from an established exception. **[P: demo working choice; counsel to confirm]** [FCA § 614.4359](https://www.ecfr.gov/current/title-12/section-614.4359), [FCA § 614.4358](https://www.ecfr.gov/current/title-12/section-614.4358).
+
 #### AR-16 Flood (151–165) **[V]**
 
-Reading (revision 2). The structure records have no unit count or flood zone of their own. The proof of concept applies a separate limit and cap to each covered building on one collateral link. Non-residential structures use the non-residential limit. Residential structures use the unit count and the flood determination of their collateral. It does not allocate the loan-level cap among links. A structure needs its own unit count and flood determination, and the allocation of the loan-level cap across all covered structures (OI-05) is still to define. **[U]**
+Revision 4: determine the coverage for the loan across all covered buildings, not separately for each collateral link. Count a building once even if several links name it. The total minimum is the lesser of the outstanding principal and the sum, across unique covered buildings, of the lesser of each building’s applicable NFIP limit and insurable value. Allocate coverage to every required building and check each allocation against its applicable limit and insurable value. A positive amount alone does not prove adequacy. See interagency flood Q&A Amount 6 and 7. The building identity is a data rule, not a rule stated in the Q&A. Allocation evidence and policy require review **[U]**.
 
 1. If any collateral has a building or a mobile home on a permanent foundation, a completed SFHDF is required before the loan is made, increased, extended or renewed, wherever the property is.
 2. `designated_loan` = structure in an SFHA and the community participates in the NFIP.
 3. If designated and not exempt (state-owned property under approved self-insurance; original principal $5,000 or less with a term of one year or less; a non-residential detached structure that is part of a residential property), coverage must be in force for the term.
-4. `required_coverage` is at least the lesser of the outstanding principal balance of the loan and the maximum NFIP limit for the property type. FCA guidance on capping at insurable value is **[U]**; treat insurable value as a third "lesser of" term only after compliance confirms.
+4. `required_coverage` uses the loan-level formula and allocation above (interagency flood Q&A Amount 6 and 7).
 5. A private policy must be accepted if it meets the definition in § 614.4925; the compliance-aid statement in the policy is sufficient evidence.
 6. Notice of special flood hazards goes to the borrower when the structure is in an SFHA, whether or not insurance is available.
-7. Escrow of flood premiums is required for designated loans secured by residential improved real estate or a mobile home, unless: primarily business, commercial or agricultural purpose; subordinate lien with adequate senior coverage; association-paid policy; home equity line; nonperforming loan; or term of 12 months or less.
+7. Escrow of required flood insurance premiums and fees applies to designated loans secured by residential improved real estate or a mobile home, subject to the exceptions in § 614.4935(a)(2) and the small-lender exception in (c). Record a basis for each policy. A qualifying association policy can be excepted while a separate borrower policy required to make up inadequate coverage remains escrowed. Loss of an exception requires escrow as soon as reasonably practicable; apply the separate small-lender transition in (c)(2). Other multi-property combinations need review **[U]**. **[P: owner decision 2026-12-09; counsel to confirm]**
+
+For each collateral, join its links and required policies: `true` if any requires escrow; otherwise unknown if any is indeterminate; otherwise `false`. The loan result joins the collateral results in the same order. An approved override preserves the actual rule result and its history; it does not turn unknown into false. Record every applicable exception basis per policy, not a single loan-wide reason. **[P: owner decision 2026-12-09; counsel to confirm]**
 
 #### AR-17 FCRA adverse action (062, 171–173) **[U]**
 
-When adverse action is based in whole or part on a consumer report, the notice must identify the consumer reporting agency, state that the agency did not make the decision, give the right to a free report within 60 days and to dispute, and disclose the credit score used with its key factors, range, date and source (15 U.S.C. 1681m(a)).
+When adverse action is based in whole or part on a consumer report, the notice must identify the consumer reporting agency, state that the agency did not make the decision, give the right to a free report within 60 days and to dispute, and, if a credit score was used in taking the adverse action, disclose that score with its key factors, range, date and source (15 U.S.C. 1681m(a)). A report-based denial alone does not establish score use.
 
-Reading of report use (AR-17 and AR-18, revision 2). Section 3.6 puts `used_in_decision` and `used_in_pricing` on the report of a party. It does not tie the use to a decision or a credit request, and it does not say which scores of a report were used. The proof of concept includes each report with the relevant use flag, and AR-17 includes the scores on those reports. It adds no narrower filter, because a filter without a fact could omit required content. The target is to record decision use against the decision and pricing use against the version of the terms, with the report and the scores used for each act. Existing records without that evidence keep the flag reading. Revision 3: the proof of concept has these records (3.6). AR-17 reads each report that the latest decision names and each report of any party with `used_in_decision` true. It uses the record and the flags together. A report with a true flag that the latest decision does not name is thus in the notice of action. **[P: owner decision 2026-12-08; counsel to confirm]** AR-18 reads the report of the current pricing terms when it is a report of a borrower; if not, it reads the flags. A decision that names no report keeps the flag reading, so an `Unknown` flag gives `indeterminate`. A user says that a report was not used with the flag set to false. **[U]**
+Reading of report use (revision 4). AR-17 reads both reports named by the latest decision and reports with `used_in_decision` true, as the owner decided on 2026-12-08 **[P: owner decision 2026-12-08; counsel to confirm]**. Scope each report to the decision and recipient. AR-18 reads the report named by current pricing terms when it is a borrower report; otherwise it reads pricing-use flags. Keep decision use separate from pricing use. A report flag alone does not prove that a particular score was used. Missing score-use evidence is `indeterminate`; do not disclose an unproven score as used. The bounded implementation requires explicit score-use evidence; ambiguous older records remain in review (s07-score-evidence-limits).
 
 #### AR-18 Risk-based pricing (076, 174, 175) **[V in part]**
 
 When a consumer report is used in connection with credit primarily for personal, family or household purposes, and the terms granted are materially less favorable than the most favorable terms available to a substantial proportion of consumers, give a risk-based pricing notice (§ 1022.72(a)) **[V]**, or use the credit-score-disclosure exception for credit secured by 1–4 unit residential real property (§ 1022.74) **[U]**. Does not apply to business or agricultural credit.
 
-Choice between the two. **[P]** Adopted for the proof of concept; counsel to confirm: the institution uses the exception. The outcome is `score_disclosure_exception` whenever the facts prove that it is available: the collateral type can be residential real property, the unit count is 1 to 4, and `attached_to_real_property` is `Y`. A missing or `Unknown` fact gives `indeterminate`. If the institution does not use the exception, the outcome for residential real property credit must follow the terms test.
+Choice between the two. **[P]** Adopted for the proof of concept; counsel to confirm: the institution uses the exception. The outcome is `score_disclosure_exception` whenever the facts prove that it is available: the collateral type can be residential real property, the unit count is 1 to 4, and `attached_to_real_property` is `Y`. A missing or `Unknown` fact gives `indeterminate`. Choose the eligible score-disclosure route from the known coverage and election facts before generating the notice. This choice does not establish that the exception is satisfied. The exception also requires actual delivery of the applicable disclosure within its required time; collateral facts alone do not establish satisfaction. If the institution does not use the exception, the outcome for residential real property credit must follow the terms test.
 
 #### AR-19 HVCRE (137–150) **[V]**
 
@@ -1350,7 +1460,69 @@ HVCRE exposure when all hold:
    - acquisition, refinance or improvement of existing income-producing property whose cash flow supports debt service and expenses under permanent-financing criteria;
    - commercial real property project where LTV is within the Part 628 Appendix A limit, the borrower contributed at least 15% of "as completed" value (cash, unencumbered readily marketable assets, paid out-of-pocket development expenses, or contributed real property) before any non-nominal advance, and the contribution is contractually required to stay in the project until reclassification.
 
-Outcome sets `risk_weight = 150%`. Reclassification (150) requires substantial completion and sufficient cash flow; record both with evidence.
+An HVCRE exposure gets a 150% risk weight. Reclassification of an existing HVCRE exposure is permitted when both the development or construction of the financed real property is substantially complete and the cash flow it generates is sufficient under the institution's permanent-financing underwriting criteria for the property's debt service and expenses. One condition alone does not establish eligibility. Eligibility does not itself change the class. **[V]** [12 CFR 628.2 and 628.32(j), final rule](https://www.govinfo.gov/content/pkg/FR-2024-04-10/pdf/2024-07060.pdf).
+
+The authorized decision records EV-20 with both scoped findings and evidence. Run AR-19 again and keep the prior determination and any prior booked values. Missing, negative or out-of-scope evidence cannot support that decision. A valid change ends the HVCRE 150% basis. Assign the new weight only if the applicable post-reclassification exposure rule is supported. Do not assume a universal 100% weight or apply a preferential weight solely because a guarantee was recorded. Choices of authorized role and evidence controls are **[P: demo working choice; counsel to confirm]**. Modeling other capital treatments and uncovered exposure classes remains **[U]** (OI-11).
+
+#### AR-20 RESPA coverage (226) **[V in part]**
+
+Determine independently for each credit request whether its transaction is a federally related mortgage loan and is covered, exempt, or indeterminate. For an ordinary secured loan, establish the first or subordinate lien and the residential real property in a State as defined by Regulation X. Establish an eligible one-to-four-family structure or manufactured home, or documented construction or placement with the loan proceeds. An individual condominium or cooperative unit may qualify. A qualifying funded installment sale, land contract or contract for deed has a separate basis. Missing collateral evidence is not proof there is no lien.
+
+Record the supported federal connection separately. One basis is enough: federal regulation or insurance of the lender, federal making or assistance, specified intended secondary-market sale, a qualifying creditor above the annual residential real-estate loan volume threshold, a dealer or qualifying broker origination, or a qualifying reverse mortgage. The volume threshold is strictly more than $1 million. A broker's assignment and a reverse mortgage under the last two limbs must also have the specified qualifying funding party. The qualifying funded-contract route requires a source in the listed lender or funding categories. An unknown alternative alone does not establish that all bases fail. See the [definition in §1024.2](https://www.consumerfinance.gov/rules-policy/regulations/1024/2/).
+
+A conclusive exception may decide without irrelevant facts. Do not use acreage as an exclusion. Use current AR-01 primary-purpose evidence for §1024.5(b)(2), not AR-03's separate non-natural-person exemption. An entity applicant alone proves no business purpose. [§1024.5](https://www.consumerfinance.gov/rules-policy/regulations/1024/5/) and [§1026.3(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1026/3/).
+
+Assess each exception on its own evidence: bridge/swing financing; temporary construction with the permanent-financing, first-user title-transfer, and applicable two-year nonbuilder conditions; vacant property with the construction or placement, proceeds and settlement-relative timing exceptions; assumption with approval rights and actual required approval; conversion consistent with original terms and no new note; and bona fide secondary transfers, without treating table funding or first dealer assignment as automatically secondary. Unknown decisive facts produce `indeterminate`, not an inferred exemption. §§1024.5(b)(3)–(7). The short construction example in the reference is not an exemption if it finances transfer of title to the first user. The 10-acre and 30-acre examples have the same result given the same other facts; §1024.5(b)(1) is reserved.
+
+The §1024.5(d) integrated-disclosure or fully evidenced §1026.3(h) assistance route removes §§1024.6, .7, .8, .10 and .33(a), not the entire RESPA regime. Track the disclosure route separately from overall coverage. Do not infer §1026.3(h) from zero interest alone. GFE/HUD applicability outside those routes and the lender's exact assistance disclosure election require independent evidence **[U]**. The relationship between the lender GFE alternative in §1024.15 and an integrated Loan Estimate is not established. A Loan Estimate is not automatically an affiliated-business disclosure or a substitute for its delivery **[U]**.
+
+#### AR-21 — Military Lending Act coverage and assessment (240–247)
+
+For each request, decide consumer-credit scope, each obligated natural person's transaction-specific covered status, and separately whether an eligible and maintained §232.5 check satisfies a safe-harbor method and timing. Missing facts are indeterminate, not a negative status. The §232.5(b) safe-harbor path has an initiation/application or preceding-30-day branch, and a distinct firm-offer branch with a response within 60 days. DoD 2017 Q20 discusses checks during processing; retain exact event and timing proof rather than invent a blanket validity period. Retain exact source response and event links. Simulation cannot prove a real statutory safe harbor.
+
+Consumer credit for this purpose is primarily personal, family or household credit with a finance charge or with a written agreement for more than four installments. Resolve the creditor and its affiliates' transaction standard for credit to covered borrowers, or a qualifying assignee, separately. Determine covered status when the person becomes obligated or opens the account. A later change in military or dependent status does not erase the origination assessment. [32 CFR 232.3](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.3).
+
+The optional conclusive route uses documented Department database information obtained directly or indirectly, or the status indicator in a report from a nationwide consumer reporting agency or its qualifying reseller. The institution's own method is separate. Preserve the response, actor and matching consumer, request and timestamps. The product has no live Department or bureau connection. Do not obtain a historic Department result after obligation or account establishment. A response beyond the 60-day firm-offer window cannot reuse the first result and can serve as a new initiation or application. [32 CFR 232.5](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.5) and [DoD 2017 Q20](https://www.federalregister.gov/documents/2017/12/14/2017-26974/military-lending-act-limitations-on-terms-of-consumer-credit-extended-to-service-members-and).
+
+The dwelling exception applies to a transaction secured by an interest in a dwelling, including a 1–4 unit cooperative or manufactured home whether attached to real property. Vehicle or personal-property purchase exceptions require the financed purchase and security in the very property purchased; an unrelated cash-out component defeats that purchase-only exception. Preserve uncertainty around ancillary products **[U]**. The Reg Z exemption branch must preserve §1026.29's express exception and the separate transaction-not-subject-to-Reg-Z-disclosure clause; a generic Reg Z flag alone does not decide coverage. A negative qualifying §232.5(b) determination has its own transaction-scoped exception and recordkeeping; a simulation does not establish it.
+
+For covered extensions, compute MAPR using §232.4's charge set and applicable exclusions, not only Regulation Z finance charges. Apply an appropriate Regulation Z APR calculation method to supported cash flows; do not accept a displayed rounded rate as proof that the unrounded value is at most 36%. Unsupported cash-flow patterns require review **[P: owner decision 2026-12-09; counsel to confirm]**. Open-end cycles and no-balance participation fee treatment are distinct; do not represent an uncomputable rate as zero.
+
+Include applicable credit-insurance premiums and charges, debt cancellation and suspension fees, credit-related ancillary product fees, finance charges, application fees and participation fees. A named charge is not excluded just because Regulation Z excludes it. The application-fee exception requires the specified institution and short-term small-amount loan, and no more than one such fee per consumer in a rolling 12-month period. The separate reasonable bona fide fee route is for specified non-home-secured open-end credit cards, not a generic loan-fee exemption. It cannot exclude a periodic rate, credit insurance, debt cancellation or suspension, or a credit-related ancillary product. With no open-end balance, do not impose a charge unless it is a qualifying participation fee at most $100 annually or the separate bona fide card participation exception is established. [32 CFR 232.4](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.4).
+
+Assess each §232.8 term on concrete evidence, including legal-recourse waiver, mandatory arbitration and notice, account access, vehicle title, military allotment and prepayment. The same-creditor rollover and lender-class exceptions are conditional, not universal. Iowa ACA institutional characterization and application of its specific exceptions require counsel **[U]**.
+
+Keep each paragraph separate. The rollover rule covers the specified class of payday creditors and a same-creditor transaction, subject to the prior noncovered renewal or refinance exception and the bank, savings association and credit-union exclusion. Test waiver of legal recourse, mandatory arbitration or onerous dispute notice, and unreasonable notice before legal action separately. Where the MAPR complies, an otherwise lawful repayment EFT, salary direct deposit condition, or security interest in later deposits may meet the account-access exception. Vehicle-title security has its own bank, savings association or credit-union exclusion. Required allotment has a distinct military welfare or service relief society exception. Both a prohibition on prepayment and any penalty on prepayment are prohibited. [32 CFR 232.8](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.8).
+
+Actual written MAPR statement, applicable Regulation Z disclosures and payment obligation description, plus oral statement and payment description, are due before or at obligation or account establishment. The compliant toll-free provision is an oral method; it does not require a fabricated completed call. Match recipient, request and timing. Generated notice text alone proves no delivery.
+
+The MAPR statement describes possible costs and need not give a numeric rate or amount. The covered borrower must be able to keep the written statement and payment description. The toll-free method places the number on the creditor-directed application or the required written disclosure and supports provision when the borrower contacts the creditor. It does not replace the written duties. Regulation Z keeps its own disclosure rules. For a renewal or refinance, a new MLA disclosure is required only when the transaction requires new Regulation Z disclosures. [32 CFR 232.6](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.6).
+
+#### AR-22 Ability to repay and small-creditor portfolio QM **[V]**
+
+Owner decision D-12 puts ability to repay and the debt-to-income ratio in scope. **[P: owner decision 2026-12-09; counsel to confirm]** Apply § 1026.43 to consumer credit secured by a one-to-four-unit dwelling, including attached real property. Business, commercial and agricultural purpose credit is outside this rule. HELOCs and timeshares are excluded. Reverse mortgages, qualifying temporary or bridge loans, the qualifying construction phase, and the listed agency or nonprofit programs are exempt from paragraphs (c) through (f). A temporary loan can qualify with an initial term of 12 months or less, including a qualifying renewal. Apply the construction exemption to its eligible phase, not to the permanent phase. Resolve missing scope facts before an offer or consummation.
+
+For a covered transaction, an authorized underwriter makes and records a reasonable, good-faith ability-to-repay determination at or before consummation. Evidence, a ratio, or a QM result alone is not that conclusion. Consider: (1) current or reasonably expected income or assets relied on, excluding the securing dwelling; (2) current employment status if relying on employment income; (3) the covered payment; (4) a simultaneous loan known or reasonably expected to be made; (5) mortgage-related obligations; (6) current debt, alimony and child support; (7) monthly debt-to-income ratio or residual income; and (8) credit history. Include joint obligors, not guarantors. Consider known future changes. Verify information relied on using reasonably reliable consumer-specific third-party records. Verify relied-on income or assets. Employment can be verified orally if the information is recorded. A debt stated on the application but absent from the credit report need not be independently verified. A consumer may supply third-party records.
+
+For the general ATR payment use the greater of the fully indexed or introductory rate and substantially equal monthly fully amortizing payments. Apply the special balloon, interest-only and negative-amortization calculations in § 1026.43(c)(5). Include known simultaneous loans under (c)(6). Mortgage-related obligations include required taxes, insurance, association fees and assessments, ground rent and leasehold payments, whether or not escrowed. Convert nonmonthly obligations to monthly amounts.
+
+For requirement 038, total monthly debt is the covered payment, simultaneous-loan payments, mortgage-related obligations, current debt, alimony and child support. Total monthly income is current or reasonably expected income including income from assets. The ratio is total monthly debt divided by total monthly income; residual income is income less debt. Do not compute a valid ratio with missing or nonpositive income. The product shows both measures; no federal DTI maximum follows from § 1026.43(c) or (e)(5). For HMDA, report the ratio relied on in the credit decision where applicable. A withdrawal or incomplete file before decision reports not applicable even if a ratio was calculated. The filing code and format remain **[U]**.
+
+The intended portfolio subtype is § 1026.43(e)(5), subject to its actual conditions. **[P: owner decision 2026-12-09; counsel to confirm]** It requires substantially equal periodic payments without negative amortization, deferred principal or balloon; a term no longer than 30 years; points and fees within the table below; and underwriting at the maximum rate in the first five years using substantially equal amortizing payments under (e)(2)(iv), plus mortgage-related obligations. Consider and verify relied-on income or assets and current debt, alimony and child support; consider DTI or residual income and verify the inputs. Use that QM payment, not the general ATR payment, in its ratio. General QM's (e)(2)(vi) price test does not apply to this subtype. The note infers that employment and credit history are general ATR factors rather than separate (e)(5) factors **[U]**; apply them for covered general ATR. Do not infer a general ATR determination from this test.
+
+At consummation, the loan must not be subject to a forward acquisition commitment except to a person meeting the small-creditor test. The creditor and affiliates must have no more than 2,000 first-lien covered transactions sold, transferred or committed for acquisition in the applicable prior year; retained loans do not count. The creditor and affiliates that regularly extended first-lien covered transactions must have assets strictly below the applicable threshold. Use the preceding year or, for an application received before April 1, either of the two preceding years, for each applicable test. The 2026 asset threshold is $2,785,000,000; the 2025 threshold is $2,717,000,000. The 2027 asset threshold is unverified **[U]**: do not use an invented value. A 2027 consummation with application before April 1 can use the permitted 2026 lookback. A later transfer generally ends portfolio QM status unless a named § 1026.43(e)(5)(ii) exception applies; this does not claim servicing support.
+
+Points and fees are those known at or before consummation under § 1026.32(b)(1), including applicable finance charges, originator compensation, real estate charges, insurance and prepayment penalties, subject to its exclusions. Select the tier by note principal; apply a percentage to the distinct total loan amount under § 1026.32(b)(4). These are annual parameters, not the small-creditor asset threshold. The 2027 table was published at 91 FR 80837, effective January 1, 2027. The transaction event selecting the year's table remains unverified **[U]**. Require review for a transaction crossing years; do not silently select a year.
+
+| Tier | 2026 note principal | 2026 limit | 2027 note principal | 2027 limit |
+|---|---|---|---|---|
+| A | ≥ $137,958 | 3% of total loan amount | ≥ $143,215 | 3% of total loan amount |
+| B | $82,775 to < $137,958 | $4,139 | $85,929 to < $143,215 | $4,296 |
+| C | $27,592 to < $82,775 | 5% of total loan amount | $28,643 to < $85,929 | 5% of total loan amount |
+| D | $17,245 to < $27,592 | $1,380 | $17,902 to < $28,643 | $1,432 |
+| E | < $17,245 | 8% of total loan amount | < $17,902 | 8% of total loan amount |
+
+For this portfolio QM, compare APR with comparable APOR on the last rate-set date before consummation. A spread of at least 3.5 percentage points is a higher-priced covered transaction, including for a first lien. A qualifying QM below that threshold has a safe harbor; one at or above it has a rebuttable presumption. This test is separate from HPML under AR-05. A non-QM covered loan has no QM presumption and still needs the general ATR determination.
 
 ### 6. Workflow
 
@@ -1413,6 +1585,7 @@ stateDiagram-v2
 | EV-17 | Funds disbursed | | |
 | EV-18 | Loan booked | DL-31 (quarter of final action) | |
 | EV-19 | Fact changed after a determination relied on it | Re-evaluation task (F-4) | |
+| EV-20 | Authorized HVCRE reclassification | Rerun AR-19 for the facility using the two property-specific findings and their immutable evidence | Retain the actor, decision time, underwriting criterion, and prior determination. Eligibility alone does not record this event. **[P: demo working choice; counsel to confirm]** |
 
 Event types without an EV ID (added in revision 1). The triggers of section 7.2 that were written in words have these names. The final action of DL-31 is EV-10. An event may carry a payload; the payload keys are named here.
 
@@ -1427,7 +1600,9 @@ Event types without an EV ID (added in revision 1). The triggers of section 7.2 
 | `committee_meeting_scheduled` | DL-21 | `meeting_date` |
 | `committee_notice_sent` | DL-20. A separate act, recorded by `record_committee_notice_sent` | |
 | `committee_decision_made` | DL-21 (see 3.11) | |
-| `independent_evaluation_requested`, `evaluator_list_provided`, `evaluator_engaged` | DL-22, DL-23 | |
+| `independent_evaluation_requested`, `evaluator_list_provided`, `evaluator_list_received`, `evaluator_engaged`, `evaluation_contract_entered` | DL-22, DL-23 | Keep existing engagement evidence as history; selection alone does not prove contract. List receipt includes date and evidence; contract includes date and evidence |
+| `credit_report_received` | Credit report receipt | Report ID, receipt date and source |
+| `tolerance_refund_and_corrected_disclosure_completed`, `post_consummation_corrected_disclosure_delivered`, `statement_of_reasons_delivered`, `valuation_copies_delivered`, `register_row_recorded`, `annual_register_submitted` | DL-07a, DL-07b, DL-11, DL-14b and DL-16, DL-31, DL-32 respectively | Duty ID and relevant refund, disclosure, valuation, register row or filing year; date and evidence |
 | `revised_le_received` | DL-04 receipt wait | `received_at` (optional) |
 | `reporting_year_ended` | DL-32 | |
 | `territory_requirement_met` | DL-33 | A concurrence received, or a notice (N-11) with the time to object passed. The act that records the notice only sets `territory_notice_sent_on` |
@@ -1458,7 +1633,7 @@ A legal holiday that falls on a weekend is observed on the nearest weekday. The 
 |---|---|---|---|---|---|---|
 | DL-01 | Deliver or mail Loan Estimate | EV-03 | 3 BD-G | M | § 1026.19(e)(1)(iii)(A) **[V]** | 057 |
 | DL-02 | Earliest consummation after Loan Estimate | EV-05 | Not before the 7th BD-P after delivery or mailing | M | § 1026.19(e)(1)(iii)(B) **[V]** | 057 |
-| DL-03 | Provide written list of settlement providers when shopping is permitted | EV-03 | With the Loan Estimate timing **[U]** | M | § 1026.19(e)(1)(vi)(C) | 057 |
+| DL-03 | Deliver or mail written list of settlement providers when shopping is permitted | EV-03 | Within 3 BD-G of application and no later than 7 BD-P before consummation, as applicable | M | § 1026.19(e)(1)(iii), (vi)(C) **[V]** | 057 |
 | DL-04 | Revised Loan Estimate | EV-07 | 3 BD-G; and received at least 4 BD-P before consummation; none on or after the date the Closing Disclosure is provided | M | § 1026.19(e)(4) **[V]** | 068 |
 | DL-05 | Closing Disclosure received | EV-14 | Consummation not before the 3rd BD-P after receipt | M | § 1026.19(f)(1)(ii)(A) **[V]** | 069 |
 | DL-06 | Corrected Closing Disclosure, new waiting period | APR becomes inaccurate under § 1026.22; loan product changes; prepayment penalty added | New 3 BD-P after receipt of the corrected disclosure | M | § 1026.19(f)(2)(ii) **[V]** | 070 |
@@ -1491,9 +1666,20 @@ A legal holiday that falls on a weekend is observed on the nearest weekday. The 
 | DL-29 | Flood escrow notice | Escrow required or may become required | With the DL-27 notice | M | § 614.4935(b) **[V]** | 164 |
 | DL-30 | Risk-based pricing notice or score disclosure | AR-18 applies | Before consummation, and not before the approval decision is communicated | M | § 1022.73(c)(1) **[V]** | 076 |
 | DL-31 | Record on the loan/application register | Final action | 30 CD after the end of the calendar quarter | M | § 1003.4(f) **[V]** | 080 |
-| DL-32 | Annual register submission | Reporting year ends | March 1 | M | § 1003.5(a)(1)(i) **[V]** | 081 |
+| DL-32 | Annual register submission | Reporting year ends | March 1; next succeeding Monday if March 1 is Saturday or Sunday | M | § 1003.5(a)(1)(i), (iii) **[V]** | 081 |
 | DL-33 | Territory notice or concurrence | AR-12 outcome | Before the extension of credit | M | § 614.4070 **[V]** | 090 |
 | DL-34 | Lending limit check | Before any act that "makes a loan" | Before commitment | M | § 614.4353 **[V]** | 045 |
+| DL-35 | Written counseling list | Application or sufficient information for the request | Within 3 business days under §1024.2; HELOC election separately evidenced | M | §1024.20(a)–(c) | 227 |
+| DL-36 | X special information booklet, when applicable | Written purchase application received or prepared | Deliver or mail within 3 business days under §1024.2; apply the source's purchase, denial and HELOC conditions | M | §1024.6 | 228 |
+| DL-37 | X good faith estimate, when applicable | Application | Within 3 business days under §1024.2; applicability and alternatives independently assessed **[U]** | M | §1024.7 | 228 |
+| DL-38 | X HUD-1 settlement statement, when applicable | Settlement | At or before settlement; independently assess covered parties and exemptions **[U]** | M | §§1024.8, .10 | 228 |
+| DL-39 | Affiliated-business disclosure | Each supported referral; lender-required-use timing separately assessed | At or before referral, with statutory application/GFE alternatives only where proven **[U]** | M | §1024.15(b)(1) | 229 |
+| DL-41 | Written and oral MLA disclosures | Covered consumer and credit request, tracked before obligation or account establishment | At or before obligation or account establishment; each relevant recipient | M | 32 CFR 232.6 | 244 |
+| DL-40 | Initial escrow statement | Covered account established | At settlement or within 45 calendar days of settlement for account established as a loan condition; otherwise within 45 calendar days of establishment | M | §1024.17(g)(1) | 232 |
+
+For DL-35, an applicable early denial or withdrawal before the end of the applicable period may remove the duty; a later denial or withdrawal does not erase a missed or completed occurrence. Keep exact occurrence, request and actual event ordering. The other duties apply their own conditions; no application-wide generic close completes a sibling duty. A `BD-G` date is valid only where the institution's actual offices-open schedule is established; otherwise the legal due date needs review. E-SIGN conditions are separate for electronic delivery. **[P: owner decision 2026-12-09; counsel to confirm]**
+
+The DL-35 trigger is independent of the six Regulation Z application items used for the Loan Estimate. Record who received the application or sufficient information and when. For the lender-generated list method under §1024.20(a)(1)(ii), follow the Bureau's data instructions. Use the ten closest HUD-approved agencies, nearest first, from the applicant's current ZIP center by default. A more precise location or an applicant-selected location may be used, and the instructions address mailing addresses and missing ZIP codes. Include the prescribed available agency fields and information on where to find additional counseling. This method does not make fictional nearest-agency results or a generated document proof of provision. **[V: §1024.20(a); 80 FR 22091, 22092–93]**
 
 - **DL-R1 (O).** Each M deadline with a fixed day count gets an internal warning at a configurable lead, and an escalation on the due date. These are class O and must be labelled so; they are never reported as the legal deadline.
 - **DL-R2 (D).** `earliest_consummation_date` = the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16. Recomputed on every relevant event and shown on the closing task.
@@ -1503,21 +1689,22 @@ Readings that the engine uses (added in revision 1). Where the text left a choic
 
 - **Rule applies when no determination exists.** A deadline row that depends on a rule (for example `AR-04=covered`) applies while the rule has no determination, and while the outcome is `indeterminate` (DT-1). The row becomes `not_applicable` when a determination later says otherwise. One exception: DL-15 has no row until AR-05 has a determination of any outcome, because EV-03 comes before AR-05 can run. An `indeterminate` AR-05 outcome still gives the row.
 - **DL-04 has two rows.** `DL-04` is the revised Loan Estimate due in 3 BD-G (a function). `DL-04 receipt` is a `not_before` row that appears once the event `revised_le_received` is on file. With no `received_at` in its payload, receipt is presumed under CAL-2: 3 BD-P after the event day. DL-06 is also a `not_before` row computed by a function. DL-R2 reads all `not_before` rows.
-- **DL-14 and DL-16.** No consummation date is known when the copy is due. The copy row of DL-14 is due on the completion date plus `valuation_copy_prompt_days` (see "Promptly" below). The copy row of DL-16 is due on the completion date. The consummation wait is a separate `not_before` row (`DL-14 waiting`, `DL-16 waiting`): 3 Regulation B business days (the later of BD-G and BD-P) after the copy is delivered.
-- **Waiver of DL-14 (DL-14a).** A waiver on file sets the open `DL-14 waiting` row to `waived`. The system does not check the 3-day lead of the waiver: a late waiver is a matter for the compliance officer. DL-16 has no waiver. DL-R3 refuses a document of the type `preprinted_waiver_form` as the evidence.
+- **DL-14 and DL-16.** No consummation date is known when the copy is due. The institution policy target for the DL-14 copy is the completion date plus `valuation_copy_prompt_days` (see "Promptly" below); assess the legal promptness duty separately. Completion-day delivery for DL-16 is an internal control target, not the statutory deadline. Apply § 1026.35(c)(6) separately. The consummation wait is a separate `not_before` row (`DL-14 waiting`, `DL-16 waiting`): 3 Regulation B business days (the later of BD-G and BD-P) after the copy is delivered.
+- **Waiver of DL-14 (DL-14a).** Check that an affirmative waiver was obtained at least three business days before consummation or account opening. A later waiver applies only to a revised copy when the earlier copy was provided at least three business days before that event and the revision is only clerical: it changes neither the estimate nor its calculation or method. The revision must be received by consummation or opening. A waiver does not remove the copy duty. For an appraisal subject to § 1026.35(c), the independent HPML copy timing cannot be waived; an exemption from that paragraph does not remove Regulation B duties. Use the earlier of proven receipt and the mailing presumption for delivery. The demo checks these conditions for supported evidence. Authoring a later revised appraisal remains deferred (a16-valuation-revision-authoring).
+
 - **Clock of DL-19 (changed in revision 2).** The clock counts from `received_at`. A send alone does not start it: a mailed notice can arrive days later. An act that proves delivery to the applicant is recorded as a receipt event with its date and `receipt_basis`. There is no fallback to the send day. **[U: the proof of concept uses this reading]**
 - **Stop of DL-08 (revision 2).** The decision (EV-10) does not stop DL-08. A decision can exist with no notice. The send of EV-11 stops DL-08. The later receipt is a separate event.
-- **DL-20, DL-21, DL-22, DL-23.** The triggers are the events `committee_notice_sent`, `committee_meeting_scheduled`, `independent_evaluation_requested` and `evaluator_list_provided` (section 6.2). Revision 2 adds these readings. The schedule gives the due date of DL-20, and the send of the notice stops it. A scheduled meeting does not prove that the meeting took place. The proof for DL-21 is a `committee_decision_made` event or a recorded meeting event; the system does not extend the decision date without it. `evaluator_list_provided` records the provision of the list. It is not a receipt. A separate receipt event `evaluator_list_received` is needed to start DL-23; until the code builds it, the window of the applicant is not closed on a send date alone. **[U]**
+- **DL-20, DL-21, DL-22, DL-23.** The triggers are the events `committee_notice_sent`, `committee_meeting_scheduled`, `independent_evaluation_requested` and `evaluator_list_received` (section 6.2). Revision 2 adds these readings. The schedule gives the due date of DL-20, and the send of the notice stops it. A scheduled meeting does not prove that the meeting took place. The proof for DL-21 is a `committee_decision_made` event or a recorded meeting event; the system does not extend the decision date without it. `evaluator_list_provided` records the provision of the list. It is not a receipt. A separate receipt event `evaluator_list_received` is needed to start DL-23; the applicant has 30 days from receipt to enter a contract. A list send or a selection alone proves neither receipt nor contract. Record each separately; `evaluation_contract_entered` meets only the named duty with contract evidence. **[U]**
 - **DL-07b (revision 2).** The event `post_consummation_event_info` carries the optional payload date `settlement_event_on`: the date of the settlement event. The time at which the creditor learns of the event is the event date. The two are kept apart. With no `settlement_event_on`, the duty stays open if the information arrived on or after consummation. The system does not use the information date to decide that the settlement event was outside the 30-day window.
-- **DL-03 (revision 2).** The duty applies to a covered application unless a record rules out shopping. An empty fee list, or a fee list that is not complete at EV-03, is not such a record. The record that rules out shopping is a complete list of services, or a decision of the application, and it must exist by the Loan Estimate date. The timing is that of the Loan Estimate (3 BD-G).
-- **Clocks with no stop evidence (revision 2).** DL-07a, DL-07b, DL-11, DL-31 and DL-32 name outcomes (a refund with a corrected disclosure, a statement of reasons, the record on a register, the submission). Revision 3 gives stop evidence to DL-14b and to DL-16 when the loan does not close (see "Rows at consummation" below). The event catalog has no completion event for most of them. The system does not infer completion from an unrelated act. A clock with no defined stop evidence stays open. Each clock needs a completion event and an act that records it, matched to the refund, the valuation, the register row or the filing year. The proof of concept does not build these events. **[U]**
+- **DL-03 (revision 2).** The duty applies to a covered application unless a record rules out shopping. An empty fee list, or a fee list that is not complete at EV-03, is not such a record. The record that rules out shopping is a complete list of services, or a decision of the application, and it must exist by the Loan Estimate date. The list is separate from the Loan Estimate. Apply both limits in the DL-03 row as applicable. Delivery or mailing is the act; do not apply presumed receipt. This dated duty is not a new closing gate.
+- **Clocks with no stop evidence (revision 2).** DL-07a, DL-07b, DL-11, DL-31 and DL-32 name outcomes (a refund with a corrected disclosure, a statement of reasons, the record on a register, the submission). Revision 3 gives stop evidence to DL-14b and to DL-16 when the loan does not close (see "Rows at consummation" below). The acts record the matching completion events of section 6.2, with the duty identity and evidence. DL-07a needs both refund and corrected disclosure; DL-07b and DL-11 need delivery; DL-14b and DL-16 need each completed valuation copy; DL-31 needs the register row and DL-32 the filing-year submission. An unrelated act does not meet a duty. Without evidence, the clock stays open. **[U]**
 - **Risk-based pricing notice (DL-30, revision 2).** The notice is due before consummation and not before the approval is communicated. The proof of concept does not treat a credit decision record as proof of communication. The event that proves communication is the send of EV-11 for the approval. A `risk_based_pricing_notice_sent` event is accepted for DL-30 only after that event. The credit score disclosure has its own timing (see "Timing of the credit score disclosure" below). With more than one credit request on an application, each request has its own DL-30 row. G-05 checks DL-30 (7.3). **[U]**
 - **Timing of the credit score disclosure (DL-30, revision 3).** The timing above is that of § 1022.73(c)(1), for the risk-based pricing notice. The credit score disclosure of § 1022.74(d) has its own timing: it goes out at the time of the disclosure of section 609(g) of the FCRA, and in any event at or before consummation (§ 1022.74(d)(3)) **[V]**. For DL-30, the score disclosure counts when it goes out at that time and at or before consummation. It counts also when it goes out before the approval is communicated. A disclosure later than § 1022.74(d)(3) permits does not count. The risk-based pricing notice keeps the rule above: it does not count before the approval is communicated. **[P: owner decision 2026-12-08; counsel to confirm]**
-- **Promptly, for the copy of a valuation (DL-14, revision 3).** The word "promptly" in § 1002.14(a)(1) has no number of days in the regulation. The institution sets the number as the parameter `valuation_copy_prompt_days` (1.2). The default is 0, so the copy is due on the completion date. The days never move the copy later than 3 business days before consummation or account opening. A delivery after the completion date plus that number of days is `missed`, not `met`. The institution sets the number after a check of the official comments to § 1002.14(a)(1). **[P: owner decision 2026-12-08; counsel to confirm]**
+- **Promptly, for the copy of a valuation (DL-14, revision 3).** The word "promptly" in § 1002.14(a)(1) has no number of days in the regulation. The institution sets the number as the parameter `valuation_copy_prompt_days` (1.2). The default is 0, so the policy target is the completion date. The days never move the copy later than 3 business days before consummation or account opening. A delivery after that target produces a policy warning. It does not by itself establish a federal violation. Assess the legal promptness requirement separately from the policy target and the three-business-day requirement. The institution sets the number after a check of the official comments to § 1002.14(a)(1). **[P: owner decision 2026-12-08; counsel to confirm]**
 - **Rows after a denial or a withdrawal (revision 3).** A denial or a withdrawal means that no loan closes. A "before closing" duty that needs a closing is then `not_applicable`. **[P: owner decision 2026-12-08; counsel to confirm]** The rows are:
     - DL-24, the effective interest rate disclosure, which is due no later than loan closing (§ 617.7105 **[V]**). **[P: owner decision 2026-12-08; counsel to confirm]**
     - DL-25, the notice of the right to request an interest-rate review, which is due no later than loan closing (§ 617.7200 **[V]**).
-    - DL-30, when the adverse action notice under section 615(a) of the FCRA has been sent. A lender needs no risk-based pricing notice when it provides that notice (§ 1022.74(b)) **[V]**. Until that notice is sent, the DL-30 row keeps its status.
+    - DL-30, when the adverse action notice under section 615(a) of the FCRA has been sent. A lender needs no risk-based pricing notice when it provides that notice (§ 1022.74(b)) **[V]**. Until that notice is sent, the DL-30 row keeps its status. Withdrawal without a grant is a separate case; do not treat it as this adverse-action exception. Determine the duty from its own trigger and evidence.
 
   The duties that stay due after a denial or a withdrawal keep their rows and their dates. They are the notices and copies that do not need a closing:
     - The copies of the valuations (DL-14, DL-14b, and DL-16 when it applies), and the notice of the right to receive them (DL-13, DL-15) when it is not yet sent.
@@ -1525,18 +1712,30 @@ Readings that the engine uses (added in revision 1). Where the text left a choic
     - After a withdrawal: the applicant clocks that EV-12 stops end (6.2). The copies above stay due.
     - The register duties of the final action (DL-31, DL-32).
 
-  A due notice on a denied or withdrawn application shows on a work list. **[P: owner decision 2026-12-07; counsel to confirm]** A row that is `not_applicable` leaves the work list. This revision does not set the status of the other rows that wait for a closing or for the making of a loan (DL-17, DL-26 to DL-29, DL-33, DL-34): they keep their status. If a committee reverses a denial, the application goes back to underwriting and the rules run again; a `not_applicable` row can become `open` again (see "One row for a duty from a state"). **[U]**
+  A due notice on a denied or withdrawn application shows on a work list. **[P: owner decision 2026-12-07; counsel to confirm]** A row that is `not_applicable` leaves the work list. The seven duties below use their own triggers and history. If a committee reverses a denial, the application goes back to underwriting and the rules run again; a `not_applicable` row can become `open` again (see "One row for a duty from a state"). **[U]**
+- **Seven duties after final action.** **[P: owner decision 2026-12-09; counsel to confirm]** For denial or withdrawal with no resulting extension, the future duty is `not_applicable` only when its trigger no longer can occur. Keep an already `met` or `missed` occurrence and its evidence and date. A binding commitment, advance or existing loan is a separate fact; state change alone does not end its lending-limit duty. On reversal evaluate actual triggers, exemptions, elapsed dates and notice validity again. A new closing date does not reset every clock. If the transition is uncertain, keep the duty due **[U]**.
+
+  | Duty and trigger | Denial, no extension | Withdrawal, no extension | Reversal |
+  |---|---|---|---|
+  | DL-17: HPML escrow before consummation | Future duty not applicable | Future duty not applicable | Reassess HPML and escrow exceptions before consummation |
+  | DL-26: structure collateral before making, increasing, extending or renewing | Future duty not applicable | Future duty not applicable | Require a valid determination before the act. Reuse an existing form only when regulatory criteria are met, including no more than seven years old and no applicable revision |
+  | DL-27: SFHA notice reasonable time before transaction | Future duty not applicable | Future duty not applicable | Reassess notice validity and reasonable lead time; servicer notice follows borrower notice promptly |
+  | DL-28: designated loan insurance before making and for its term | Future duty not applicable | Future duty not applicable | Reassess coverage before making and for the term |
+  | DL-29: escrow required or may become required, with flood notice | Future duty not applicable | Future duty not applicable | Reassess each policy and exception; escrow payments follow loan payments |
+  | DL-33: territory requirement before extension of credit | Future duty not applicable | Future duty not applicable | Reassess concurrence or notice and objection period before extension |
+  | DL-34: lending limit before commitment | Future duty not applicable absent commitment or loan | Future duty not applicable absent commitment or loan | Reassess before commitment; preserve any duty on an existing binding commitment or loan |
+
 - **Flood notice (DL-27).** Due `flood_notice_lead_days` before `credit_request.expected_closing_date` (3.14). The date is the one in the latest event payload that carries it. With no date the row has no `due_at`. Rows DL-26 to DL-29 read AR-16 for each collateral link; a missing or `indeterminate` determination counts as applies. An application with no collateral link has no such row.
 - **Act that meets a condition.** The condition is met by the event that the condition names (for example `flood_determination_completed` for DL-26). A user with the role of the act records the plain event through the operation `deadlines.record_condition`, and the evidence of the act is a document or note on the event. The system does not check that the act was done. It does not record the waiver of a waiting period (DL-R3). **[U: the proof of concept uses this reading]**
-- **Condition state.** Whether a rule condition is met is read from the rule and its stop events, not from the rows. A later trigger event cannot reopen a met condition.
-- **Annual submission (DL-32).** The trigger is `reporting_year_ended`. The due date is March 1 of the next year.
+- **Condition state.** Whether a rule condition is met is read from the rule and its stop events, not from the rows. A new occurrence has its own identity and can open a new duty; a prior act meets only the duty it names.
+- **Annual submission (DL-32).** The trigger is `reporting_year_ended`. The due date is March 1 of the next year, or the next succeeding Monday when March 1 is Saturday or Sunday. Do not apply a general holiday roll. Quarterly recording under DL-31 has its own 30-calendar-day rule and no such extension in its text.
 - **Territory (DL-33).** The deadline waits for `territory_requirement_met`. A sent N-11 alone does not meet it.
-- **One row for a duty from a state (revision 3).** Some rules start from a state and not from an act (for example "AR-05 escrow required" or "Structure taken as collateral"). A new run of the rules does not make a new duty by itself. Such a rule has one row for each deadline rule, subject and class. A later run updates an `open` or `not_applicable` row; a `not_applicable` row can become `open` again. A `met` or `waived` row does not become `open` again only because the rules ran again. A `missed` row stays `missed` with its due date. A withdrawal (EV-12) after the first trigger ends only the applicant clocks that EV-12 stops. A rule that starts from an act (for example EV-07 or EV-08) keeps one row for each act. A change that makes a duty new (for example a new structure that becomes collateral) must open a new duty, and only an act tied to that duty can meet it. The proof of concept does not build this last point. **[U]**
+- **One row for a duty from a state (revision 3).** Some rules start from a state and not from an act (for example "AR-05 escrow required" or "Structure taken as collateral"). A new run of the rules does not make a new duty by itself. Such a rule has one row for each deadline rule, subject and class. A later run updates an `open` or `not_applicable` row; a `not_applicable` row can become `open` again. A `met` or `waived` row does not become `open` again only because the rules ran again. A `missed` row stays `missed` with its due date. A withdrawal (EV-12) after the first trigger ends only the applicant clocks that EV-12 stops. A rule that starts from an act (for example EV-07 or EV-08) keeps one row for each act. A change that makes a duty new (for example a new structure that becomes collateral) must open a new duty, and only an act tied to that duty can meet it. Keep the prior duty and its evidence. The new occurrence has its own subject and duty identity; an earlier act cannot meet it. When an AR-18 or terms change creates a new notice duty, it requires the matching new disclosure, not an earlier send. A cosmetic or equivalent terms revision alone does not create a new duty. **[U]**
 - **Rows at consummation (revision 3).** At EV-16:
     - A `not_before` row becomes `met` when consummation is on or after its date, and `missed` when it is before.
     - An open DL-30 row becomes `missed`.
     - An open DL-03 row with a due date before the consummation day becomes `missed`.
-    - A DL-14a row becomes `met` when the copy of each completed valuation went out by that day, and `missed` if not.
+    - Assess DL-14a against the valid waiver and receipt conditions above; sending alone does not establish receipt or a valid waiver.
 
   DL-14b, and DL-16 when the loan does not close, are met only when the copy of each completed valuation went out. A late set of copies is `missed`. With no completed valuation on file, the row stays `open`. **[U]**
 - **DL-03 is a dated duty (revision 3).** It is not a condition before closing. A list of conditions does not show it as one. Its legal deadline row stays visible with its status.
@@ -1558,7 +1757,14 @@ A gate is a hard stop. Passing it requires each listed item to be `met`, `not_ap
 
 Readings of the gates (added in revision 2).
 
+- **G-03 and G-05 MLA origination checks.** Before an offer, resolve applicable MLA scope, the MAPR limit and prohibited terms. The offer condition does not block a denial or its notice. At consummation, check against the actual obligation terms and require timely written and oral evidence for each covered recipient. Recognize the independently proven applicable oral route without imposing a waiting period that §232.6 does not prescribe. A generic override does not establish evidence of provision. **[P: owner decision 2026-12-09; counsel to confirm]**.
+
+- **G-03 and G-05 ATR.** Before an offer on a covered transaction, G-03 requires a recorded reasonable, good-faith conclusion that the consumer can repay, with supporting evidence. It does not block a denial or notice. G-05 requires that the conclusion and evidence still apply to the actual terms at or before consummation. Unresolved ATR scope or unsupported ability to repay blocks consummation. An unresolved QM classification does not by itself block a supported non-QM transaction. It cannot establish a QM appraisal exemption. **[P: owner decision 2026-12-09; counsel to confirm]**
+
 - **G-03 for a denial.** A failed condition can be the reason for a denial. If every condition applied to a denial, the system would block the denial and its notice. The conditions that apply to every credit decision, offer or denial, are: the workflow state allows a decision; the approver has authority (IC-1); the duties are separate (IC-2); and, for a denial, the adverse reasons are selected (G-04 then controls the notice). The conditions that apply only to a decision to offer credit are: application complete; AR-10, AR-11 and AR-12 resolved; AR-15 within limit; identity verified; underwriting standards met or exceptions approved (CD-1); valuation meets AR-13 and AR-05. An authorized denial is recorded with no exposure approved. **[U]**
+- **G-03 joint intent.** For an offer with two or more applicants, require evidence of joint intent at application. An application record that shows each applicant stated joint intent at application satisfies this condition. A joint financial statement or later note signatures do not prove it. Late capture of evidence of contemporaneous intent is distinct from a later statement of intent. An approved override is the only route past the demo G-03 exception for late intent evidence. It retains actor, reason and history; it does not establish the missing legal fact, represent legal compliance, cure a statutory defect or permit a prohibited signature. Do not block a denial or its notice on this offer condition. G-05 retains its independent check. **[P: owner decision 2026-12-09; counsel to confirm]**
+- **G-03 organization and activity.** For an offer, require the originating institution and an originating office of that institution. For a business or agricultural request require a supported local activity class. Name the missing or inconsistent item. These checks do not block intake, an authorized denial or its notice. A generic exception is not evidence of an office or classification. **[P: demo working choice; counsel to confirm]**
+- **G-08 final action.** Use recorded final action and its action date, with consistent workflow state. Refuse the lock and identify the application and disagreement when state and action conflict. Refuse when AR-08 is missing or indeterminate; otherwise require a validated row or documented exclusion. For withdrawal, the action date can be the date of express withdrawal receipt or the date on the written notification. Approved but not accepted has its own reasonable date rule; origination has its own filing-year rule. These lock refusals are policy. **[P: owner decision 2026-12-09; counsel to confirm]**
 - **G-05 and DL-30.** The list of G-05 includes DL-30. A DL-30 completion by a risk-based pricing notice is accepted only after the approval is communicated. A completion by a credit score disclosure follows the timing of § 1022.74(d)(3) (7.2).
 - **G-05, DL-33 and DL-34 (revision 3).** DL-33 is due before the extension of credit and DL-34 before commitment. G-05 checks both. When the state of a listed condition is `open`, G-05 blocks, also when an older row passes.
 - **G-06 and IC-2.** The authorizer and the releaser of one disbursement are always two different users. A compensating control cannot change that (section 10).
@@ -1630,7 +1836,7 @@ Each citation that the product shows links to an official public source of the t
 
 | Regime | Rules and deadlines | Regulator |
 |---|---|---|
-| `reg_z_trid` | AR-03, AR-04; DL-01 to DL-07b | To verify |
+| `reg_z_trid` | AR-03, AR-04, AR-22; DL-01 to DL-07b | To verify |
 | `hpml` | AR-05; DL-15 to DL-17 | To verify |
 | `ecoa` | AR-06, AR-07; DL-08 to DL-14b | Farm Credit Administration |
 | `hmda` | AR-08; DL-31, DL-32 | To verify |
@@ -1643,12 +1849,19 @@ Each citation that the product shows links to an official public source of the t
 | `lending_limit` | AR-15; DL-34 | Farm Credit Administration |
 | `ybs` | AR-14 | Farm Credit Administration |
 | `hvcre` | AR-19 | Farm Credit Administration |
+| `respa` | AR-20; DL-35 to DL-40 when independently applicable | To verify |
+
+For `respa`, evaluate each request and each applicable duty separately. Unknown coverage or evidence remains attention. A qualifying early denial or withdrawal affects only the applicable list occurrence under its source rule; a later missed or completed duty stays visible with its due date and evidence. Do not make one request green from another request’s disclosure. **[P: owner decision 2026-12-09; counsel to confirm]**
 
 AR-01 and AR-02 have no regime, because the other rules read them. The regulator of a Farm Credit Administration regime is a reading from the part of 12 CFR chapter VI that holds the rule, or from section 1.1. **[U]**
 
 Readings of the proof of concept **[U]**: the milestones are an offer of credit (G-03), the notice of adverse action (G-04), consummation (G-05), a released disbursement (G-06) and booking (G-07). An `indeterminate` outcome after consummation is `out_of_compliance`, because G-05 permits none. An open `not_before` row alone gives no `attention`. A clock with no stop evidence (7.2) can show as missed although a person did the act.
 
-The regime `fca_borrower_rights` applies to each application of the institution, because the institution is an Agricultural Credit Association and the borrower rights of 12 CFR part 617 apply to it. **[P: owner decision 2026-12-08; counsel to confirm]** Its mark is never `not_applicable` only because AR-09 says `not_required`: AR-09 controls DL-24 alone. Each of DL-18 to DL-25 applies by its own trigger in 7.2, under the text of part 617 in force. Where part 617 excludes a loan from a right (its definitions, § 617.7000), that row does not apply. **[U: check § 617.7000]** The mark reads the rows that apply, with the rules of the table above.
+Determine coverage for each Part 617 right independently. AR-09 and its EIR result do not decide Subpart D coverage. For covered decisions, § 617.7300 requires prompt written notice to all primary applicants; adverse decisions also require reasons and the review procedure. The 30-day review request period starts on receipt. The FCA examination manual excludes rural-home loans under § 613.3030 and farm-related service business loans under § 613.3020 from Subpart D decision notices. Do not extend that exclusion to all Part 617 rights or infer it from consumer purpose alone. Apply the limited waiver and secondary-market exceptions of §§ 617.7010 and 617.7015 separately. Missing coverage facts require attention **[U]**. A favorable review requires a new evaluation of closing duties; it does not prove closing.
+
+#### 7.5 MLA regime and gate evidence (240–247)
+
+Regime `mla` is assessed per request and consumer. Unknown scope or needed proof is attention, not not-applicable. G-03 checks covered credit's MAPR and prohibited terms before offer where applicable; G-05 checks them again and verifies recipient-specific written/oral evidence by obligation. A no-coverage finding needs positive evidence. Preserve other regime assessments and historical records.
 
 ### 8. Notices and disclosures
 
@@ -1669,15 +1882,15 @@ Each template lists the content the rule requires. Templates are versioned; the 
 | N-11 | Territory notice to other FCS institutions | Borrower, operations location, credit type | § 614.4070(b) **[V]** |
 
 - **N-R1.** N-01 is generated from the decision record. Reasons print in ranked order and may not be edited as free text.
-- **N-R2.** Where an application has several primary applicants, the original goes to the designated recipient and copies may go to the others (§ 617.7300) **[V]**. Each delivery is its own `COMMUNICATION`.
+- **N-R2.** For a covered decision under § 617.7300, send written notice to all primary applicants **[V]**. Each delivery is its own `COMMUNICATION`.
 - **N-R3.** Electronic delivery to a consumer requires recorded E-SIGN consent before the first electronic disclosure **[U]**. For this rule, a party is a consumer when it is a natural person: `party_kind` is `individual`, or `party_kind` is not on file. This is the more restrictive reading.
 
 Notices for risk-based pricing (added in revision 3). The table above does not list them, and they have no ID yet. The proof of concept calls them N-12 and N-13.
 
 - **Risk-based pricing notice** (AR-18, `notice_required`). Content: § 1022.73(a)(1), which includes the credit score data when a score set the terms. Form: § 1022.73(b); it can be oral, written or electronic. Timing: DL-30. **[V]**
 - **Credit score disclosure** (AR-18, `score_disclosure_exception`). Content: § 1022.74(d)(1)(ii), which includes the information of section 609(g) of the FCRA and the distribution of scores. Form: § 1022.74(d)(2); it is in writing, in a form that the consumer can keep. Timing: § 1022.74(d)(3); DL-30 counts the disclosure at that time, also before the approval is communicated (7.2). **[V for § 1022.74; U for the text of section 609(g)]**
-- A notice shows the score of the person who receives it. It is not copied to another person (N-R2 does not demand a copy). Each consumer of the transaction must get the notice that applies to that consumer, and DL-30 is met for a credit request only when each one has it. The proof of concept does not build this: it sends one notice for each application. **[U: check § 1022.75(c)]**
-- A report with no score needs the notice of § 1022.74(f). The proof of concept does not build it. **[U]**
+- Track each required disclosure by request, consumer and act. Keep scores private. Under § 1022.75(c), give score disclosures separately to each consumer; a score-free risk-based pricing notice may be joint only for consumers at the same address. DL-30 needs evidence for each required recipient. The demo tracks supported request and consumer evidence. Application-level borrower membership and ambiguous older records remain limits (s06-score-duty-basis, s07-score-evidence-limits).
+- A missing score alone does not establish the § 1022.74(f) exception. The creditor must regularly obtain scores and provide the applicable score disclosures, receive no score from its regular agency, obtain no score from another agency for the credit, and provide the prescribed notice. Apply the grant and timing conditions. Missing facts remain `indeterminate`.
 - A distribution of scores that is not real is only for a demonstration, and the notice must say that the bureau is fictional.
 
 Readings that the notice functions use (added in revision 1). **[U]** Counsel or compliance must read each wording against the regulation.
@@ -1685,13 +1898,197 @@ Readings that the notice functions use (added in revision 1). **[U]** Counsel or
 - **Notice N-01.** The creditor name and address come from the institution parameter `institution_address` (1.1). If it is not set, no N-01 is produced.
 - **Notice N-04.** The rights of each loan option are two fixed sentences (an explanation on request; the right to decline and choose another option) and the prepayment terms. For an external index the text says that the borrower can ask the institution for the index information and that written notice comes before the new rate takes effect. It gives no number of days. When `rate_type` is not `fixed`, the facts of an adjustable rate are needed; a missing fact stops the notice. Compare the wording with §§ 617.7120 and 617.7130.
 - **Notice N-06.** The text says that federal disaster relief "may be available" when the community takes part in the NFIP and "may not be available" when it does not. A missing or `Unknown` NFIP status stops the notice. Compare the wording with § 614.4955.
-- **Notice N-07.** The template follows the model clause of Subpart S Appendix A in substance only. It says that federal law requires an escrow of the premiums and fees for flood insurance, that they are collected with the loan payments and held in an escrow account, and that the duty to keep the insurance in force stays. The notice stops when AR-16 does not set `escrow_required`. **A person must compare the template with the model clause.**
-- **Notice N-08.** The proof of concept prints a summary sheet only, not the regulatory form. Its first line says: "Summary for the demonstration. This is not the regulatory form." It shows the loan amount, term, rate, APR (or "not yet recorded"), payment frequency, the fees with their tolerance buckets and total, and the dates. The layout of Forms H-24 and H-25, the cost tables, the comparisons and the other required statements of §§ 1026.37 and 1026.38 are not built.
+- **Notice N-07.** The template follows the model clause of Subpart S Appendix A in substance only. It explains that escrow may be required for flood insurance premiums and fees, that required escrow payments are collected with loan payments and held in an escrow account, and that the duty to keep the insurance in force stays. Provide N-07 with N-06 when escrow is required under § 614.4935(a)(1) or (c)(2), or may become required under (a)(3) during the loan term. A known current (a)(2) exception that can cease does not by itself stop the notice. Use conditional language: federal law may require escrow and, if the lender notifies the borrower that escrow is required, the borrower must pay the premiums and fees with loan payments. For genuinely unknown scope, keep DL-29 open and G-05 blocked pending the facts. **[P: owner decision 2026-12-09; counsel to confirm]** **A person must compare the template with the model clause.**
+- **Notice N-08.** The proof of concept supports structured content for bounded transactions and also retains older summary sheets. A summary is not a complete disclosure. Unsupported products and missing settlement evidence remain in review. Generated content alone does not establish delivery of compliant forms. The project does not reproduce the official form layouts. **[P: owner decision 2026-12-09; counsel to confirm]**
 - **Notice N-09.** The notice reads the event `committee_decision_made` (3.11). Its text is "Denial upheld" or "Denial reversed". For an upheld denial it prints the ranked reasons.
+
+| ID | RESPA document | Required content | Source |
+|---|---|---|---|
+| N-14 | Homeownership counseling list | Written list for the applicant location from the CFPB site or CFPB/HUD data obtained no earlier than 30 days before provision; one primary-liability applicant may receive it; actual source, recipient and provision evidence | §1024.20 |
+| N-15 | Special information booklet | Applicable official unaltered booklet and lawful provision | §1024.6 |
+| N-16 | Good faith estimate | Applicable estimate and required information | §1024.7 |
+| N-17 | HUD-1 settlement statement | Applicable settlement information | §§1024.8, .10 |
+| N-18 | Affiliated-business disclosure | Separate disclosure to each referred person, relationship or financial interest and estimated charge or range | §1024.15(b)(1) |
+| N-19 | Initial escrow account statement | Monthly payment and escrow share; itemized charges and dates; cushion and trial running balance | §1024.17(g)(1) |
+
+A simulated list, booklet or disclosure is labeled fictional and is not evidence of actual legal delivery or current HUD approval. Preserve a distinct actual-authority source and content/version, recipient and provision record. Do not allow a fictional list or a summary to complete a real legal duty. **[P: owner decision 2026-12-09; counsel to confirm]**
+
+For §1024.17, aggregate analysis precedes establishment; the cushion is no greater than one-sixth of estimated annual payments, subject to a lower contractual or state limit; monthly charges follow §1024.17(c). The initial statement and calculation are specified here and deferred to `t07-escrow-estimate`. Establishment of an account is a separate predicate; this section does not itself require one. §1024.12 prohibits the specified disclosure-preparation charges. A record of a referral, relationship and compensation can support review under §1024.14; it does not detect or determine a kickback. §1024.16 concerns a seller's required title insurer and is not a universal lender title-provider ban.
+
+| N-20 | Military Lending Act disclosures | Retainable MAPR statement, applicable Regulation Z disclosures and payment-obligation description; separately prove oral method and actual timing for each consumer | 32 CFR 232.6 |
+
+
+#### N-08 content and calculation evidence (050, 057, 068–070, 077–078, 119, 132)
+
+The product shall build the content below as structured data and print each applicable item. These inventories describe content, not the official layout or evidence of compliance. Line limits below come from the source note; the official form layout and its section letters were not verified **[U]**. Keep inapplicable items blank; omit the adjustable tables when they do not apply. The source notes and the source check identify the limits of the review. Most commentary on sections 37 and 38(j) and (k) was not checked; those readings are **[U]** and require review under `t01-trid-unverified`. **[P: owner decision 2026-12-09; counsel to confirm]**
+
+**Loan Estimate, § 1026.37.** Applicability and conditional details appear in each row.
+
+| Paragraph | Item | Data, calculation and applicability |
+|---|---|---|
+| (a)(1), (a)(2) | Form title, form purpose | Constants; "Loan Estimate". "Save this Loan Estimate to compare with your Closing Disclosure." |
+| (a)(3) | Creditor | Name and address |
+| (a)(4) | Date Issued | Date the creditor mails or delivers the form |
+| (a)(5) | Applicants | Name and mailing address of each consumer to whom the Loan Estimate will be delivered |
+| (a)(6) | Property | Address with zip code. If no address, the location with zip code; A zip code is always required (comment 37(a)(6)-1). List all properties that secure the loan |
+| (a)(7) | Sale Price, or Prop. Value | With a seller: contract sale price. Without a seller: estimated value; Use the creditor's own estimate or appraisal if it has one. If not, the consumer's estimate (comment 37(a)(7)-1) |
+| (a)(8) | Loan Term | Term to maturity in months; Whole years: "N years". More than 24 months and not whole years: "15 yr. 5 mo." for 185 months. Less than 24 months and not whole years: "16 mo.". 12 months: "1 year" (comment 37(a)(8)-1) |
+| (a)(9) | Purpose | Intended use; Test in order: "Purchase", "Refinance" (refinances an existing obligation secured by the same property), "Construction", "Home Equity Loan" |
+| (a)(10)(i) | Product | Rate type; "Adjustable Rate" if the rate may increase and the future rates are not known at consummation. "Step Rate" if the changes are known. If not, "Fixed Rate" |
+| (a)(10)(ii) to (iv) | Product feature and periods | Features, introductory period, first adjustment period; Show only the first feature that applies, before the product, in this order: Negative Amortization, Interest Only, Step Payment, Balloon Payment, Seasonal Payment. Examples (comment 37(a)(10)-1, -2): "5/3 Adjustable Rate", "0/3 Adjustable Rate", "5 Year Interest Only, Fixed Rate". A period of 31 months is "2.58". A period of 18 months is "18 mo." |
+| (a)(11) | Loan Type | Guarantee or insurance; "Conventional", "FHA", "VA", or "Other" with a short description |
+| (a)(12) | Loan ID # | Identifier; Unique for each transaction |
+| (a)(13) | Rate Lock | Locked yes or no. If yes: date, time, time zone when the lock ends; Also the date, time and time zone "at which estimated closing costs expire". After the consumer indicates intent to proceed, this expiry is blank on revised estimates (comment 37(a)(13)-4) |
+| (b)(1) | Loan Amount | "the face amount of the note"; Not rounded. Drop ".00" |
+| (b)(2) | Interest Rate | Rate at consummation; Adjustable rate, rate not known: "the fully-indexed rate", the index value plus the margin. Percentage rule |
+| (b)(3) | Principal & Interest | Initial periodic payment; Label starts with the unit-period ("Monthly"). Not rounded |
+| (b)(4) | Prepayment Penalty | Yes or no. A charge for early repayment of principal is a prepayment penalty, except for the specified bona fide third-party charge waived by the creditor under § 1026.37(b)(4). |
+| (b)(5) | Balloon Payment | Yes or no; "a payment that is more than two times a regular periodic payment." Includes loans with only one or two payments. A final payment that differs only by cent rounding is not a balloon (comment 37(b)(5)-1.iv) |
+| (b)(6) | "Can this amount increase after closing?" | Yes or no for (b)(1), (b)(2), (b)(3); If yes, the next two rows. Whole dollar. Percentage rule. A plain fixed rate loan answers no three times. The loan amount detail, (b)(6)(i), applies only to negative amortization |
+| (b)(6)(ii) | Interest rate detail | Adjustment frequency. Date of first adjustment. Maximum rate. First date at the maximum; Adjustable rate and step rate. Only the first frequency. Refers to the (j) table |
+| (b)(6)(iii) | Payment detail | Adjustment frequency. Due date of first adjusted payment. Maximum payment. Date it can first occur. End of an interest only period; Refers to the (i) table if a change is not caused by the rate |
+| (b)(7) | "Does the loan have these features?" | (i) Maximum prepayment penalty and when the penalty period ends. (ii) Maximum balloon payment and its due date; Whole dollar |
+| (b)(8) | Timing | Dates are year numbers; (b)(6)(ii): count from the date interest for the first scheduled payment begins to accrue. (b)(6)(iii), (b)(7)(ii): from the due date of the initial payment. (b)(7)(i): from consummation. A change at the start of month 61 is "year 6" (comment 37(b)(8)-1) |
+| (c)(1)(i) | Columns | The initial payment is the first column. A new column starts when: (A) the principal and interest payment may change, (B) a scheduled balloon payment occurs, (C) the creditor must automatically terminate mortgage insurance, (D) the anniversary after more than one payment change in one year. A plain fixed rate loan without mortgage insurance has one column |
+| (c)(1)(ii) | Limit | Not more than four columns. Later events merge into one range. A final balloon payment always has its own column |
+| (c)(1)(iii) | Ranges | Minimum and maximum of principal and interest and of the total. Required for adjustable rate columns after the first (comment 37(c)(1)(iii)(C)-1). Whole dollar |
+| (c)(2)(i) | Principal & Interest | Add "only interest" if applicable. Adjustable rate maximum: the rate rises as fast as the caps allow. Minimum: the rate falls as fast as allowed. With no floor, "the minimum interest rate is equal to the margin" (comment 37(c)(2)(i)-1) |
+| (c)(2)(ii) | Mortgage Insurance | Maximum premium, same unit-period. Whole dollar. "0" if not required. "-" after termination |
+| (c)(2)(iii) | Escrow | Amount paid into escrow. Whole dollar. "0" if no escrow account |
+| (c)(2)(iv) | Estimated Total Monthly Payment | Sum of (i) to (iii). Add exact principal and interest to the rounded other amounts, then round |
+| (c)(3) | Subheadings | Each column states its years, in whole years from the due date of the initial payment. A mid-year change starts in the next year (comment 37(c)(3)(ii)-1). A final balloon: "Final Payment" |
+| (c)(4) | Taxes, Insurance & Assessments | Monthly sum of the 1026.43(b)(8) charges, without mortgage insurance, "even if no escrow account" exists. Whole dollar. State which parts are included and whether each is in escrow |
+| (c)(5) | Basis | Property taxes: taxable assessed value after consummation, with known improvements. Insurance: replacement cost in the first year |
+| (d), (e) | Closing costs, cash to close and website | Closing costs and cash to close use the corresponding (g) and (h) totals; alternative cash to close applies only with the alternative table; include the specified website. |
+| (f)(1) | Origination Charges | Each amount the consumer pays "to each creditor and loan originator for originating and extending the credit". Points are the first line, as a percentage and a dollar amount: "____% of Loan Amount (Points)". Blank if no points; up to 13 lines |
+| (f)(2) | Services You Cannot Shop For | Required services from persons other than the creditor or mortgage broker, for which the consumer cannot shop; up to 13 lines |
+| (f)(3) | Services You Can Shop For | Required services from other persons, for which the consumer can shop under 1026.19(e)(1)(vi)(A); up to 14 lines |
+| (f)(4) | Total Loan Costs | Sum of the three subtotals. This is "D" |
+| (g)(1) | Taxes and Other Government Fees | Line 1 "Recording Fees and Other Taxes": recording fees and other government fees and taxes. Line 2 "Transfer Taxes": transfer taxes the consumer pays; up to 2 lines |
+| (g)(2) | Prepaids | "Homeowner's Insurance Premium ( ____ months)", "Mortgage Insurance Premium ( ____ months)", "Prepaid Interest ( ______ per day for ____ days @____ %)", "Property Taxes ( ____ months)". The rate is the (b)(2) rate; 4 named lines plus up to 3 others |
+| (g)(3) | Initial Escrow Payment at Closing | Homeowner's insurance, mortgage insurance, property taxes: amount per month, number of months, total; 3 named lines plus up to 5 others |
+| (g)(4) | Other | Other amounts the consumer is likely to pay at closing that the creditor knows. Separate insurance or warranty products end with "(optional)"; up to 5 lines |
+| (g)(5) | Total Other Costs | Sum of the (g)(1) to (g)(4) subtotals. This is "I" |
+| (g)(6) | Total Closing Costs | (i) "D + I". (ii) "Lender Credits" as a negative number, blank if none. Then the sum |
+| (h)(1)(i) | Total Closing Costs | The (g)(6) amount |
+| (h)(1)(ii) | Closing Costs Financed | Comment 37(h)(1)(ii)-1: loan amount minus the estimated total of payments to third parties not shown in (f) and (g). That total includes the sale price. Zero or negative result: $0. Positive result: a negative number, limited to the (g)(6) total |
+| (h)(1)(iii) | Down Payment/Funds from Borrower | Purchase: sale price minus (loan amount plus existing loans assumed). Refinance, and purchase where that sum exceeds the sale price: the (h)(1)(v) calculation |
+| (h)(1)(iv) | Deposit | Purchase: the earnest money, as a negative number. Other transactions: $0 |
+| (h)(1)(v) | Funds for Borrower | Result = total existing debt satisfied minus (loan amount plus existing loans assumed, "excluding any closing costs financed"). Positive: show it in (iii), $0 here. Negative: show it here as a negative number, $0 in (iii) |
+| (h)(1)(vi) | Seller Credits | Amount the seller pays toward loan costs and other costs, as a negative number |
+| (h)(1)(vii) | Adjustments and Other Credits | Adjustments that need more funds are positive. Credits from persons other than the creditor and seller are negative |
+| (h)(1)(viii) | Cash to Close | Sum of (i) to (vii). Positive: the consumer pays. Negative: the consumer receives |
+| (h)(2) | Alternative table (optional, no seller) | Loan Amount. Total Closing Costs with the opposite sign. Total Payoffs and Payments. Cash to Close = sum of the three, "from" or "to". Closing Costs Financed = Loan Amount plus Payoffs and Payments, only if greater than zero, limited to the (g)(6) total |
+| (i) | Adjustable Payment (AP) Table | Four yes or no questions (interest only, optional, step, seasonal payments) with periods. Then "First Change/Amount", "Subsequent Changes", "Maximum Payment". Whole dollar; Only if the principal and interest payment may change for a reason other than the rate, or the loan has seasonal payments. If not, "this table shall not appear" (comment 37(i)-1). Not for a plain fixed rate or plain adjustable rate loan |
+| (j) | Adjustable Interest Rate (AIR) Table | "Index + Margin" (adjustable rate) or "Interest Rate Adjustments" (step rate only). "Initial Interest Rate". "Minimum/Maximum Interest Rate". Change Frequency: "First Change" (month, counted from the date interest for the first payment begins to accrue), "Subsequent Changes". Limits on Interest Rate Changes: "First Change", "Subsequent Changes" (the greatest later limit). Percentage rule; Only if the rate may increase after consummation. Not permitted for a fixed rate loan (comment 37(j)-1) |
+| (k) | Contact information | Lender and mortgage broker: name, NMLS ID or license ID. Loan officer: name, NMLS ID or license ID, email, phone; All |
+| (l)(1) | In 5 Years | (i) Sum of principal, interest, mortgage insurance and loan costs scheduled through the end of the 60th month after the first payment due date. Loan costs are the (f) costs. (ii) Principal paid in the same period. Use unrounded components, then round to the whole dollar; All |
+| (l)(2) | Annual Percentage Rate (APR) | Percentage rule; calculate under Appendix J and § 1026.22; All |
+| (l)(3) | Total Interest Percentage (TIP) | Total interest over the life of the loan as a percentage of the credit extended. Include prepaid interest (comment 37(l)(3)-1). Percentage rule; All |
+| (m)(1) | Appraisal | Three statements about the appraisal and the copy; Transactions subject to 15 U.S.C. 1639h or 1691(e) |
+| (m)(2), (4), (6) | Assumption, Late Payment, Servicing | Whether a later buyer may assume the loan. The late charge (amount or percentage) and the number of days late. Whether the creditor intends to service the loan; All |
+| (m)(3) | Homeowner's Insurance | Statement; Creditor's option |
+| (m)(5) | Refinance | Required statement that refinancing depends on future finances, property value and market conditions and may not be available.; All |
+| (m)(7) | Liability after Foreclosure | Statement about loss of State law protections; Refinance purpose only. Not permitted on other loans (comment 37(m)(7)-1) |
+| (m)(8) | Construction loans | Statement that the creditor may issue a revised disclosure "any time prior to 60 days before consummation"; Optional. New construction |
+| (n) | Signature statement | With a signature line, confirm receipt and state that signature does not require acceptance. Without one, state that receipt or a signed application does not require acceptance.; All, one of the two |
+
+**Closing Disclosure, § 1026.38.** Actual terms and settlement costs govern. Estimates are used only where the actual amount is unknown. Each cost identifies the payer and timing.
+
+| Paragraph | Item | Data, calculation and applicability |
+|---|---|---|
+| (a)(1), (2) | Form title; purpose statement | Fixed text; Always |
+| (a)(3)(i), (ii) | Date Issued; Closing Date | Date the Closing Disclosure is delivered or mailed; date of consummation. Receipt and its presumption are separate from Date Issued; Always |
+| (a)(3)(iii) | Disbursement Date | Purchase: date the cash to close or cash to seller is expected to be paid. Other: date some or all of the loan amount is expected to be paid to the consumer or a third party other than a settlement agent; Always |
+| (a)(3)(iv) to (vi) | Settlement Agent; File #; Property | Agent name; agent file number; property address; Always |
+| (a)(3)(vii) | Sale Price, or Appraised Prop. Value | Contract sale price (seller). Appraised value (no seller). Label "Estimated Prop. Value" if no appraisal (comment 38(a)(3)(vii)-1); Always |
+| (a)(4) | Borrower; Seller; Lender | Names; mailing address of borrower and seller; Seller where applicable |
+| (a)(5)(i) to (v) | Loan Term; Purpose; Product; Loan Type; Loan ID # | As 1026.37(a)(8) to (12). Purpose: Purchase, Refinance, Construction, Home Equity Loan. Product: Adjustable Rate, Step Rate or Fixed Rate, preceded by the first applicable feature (Negative Amortization, Interest Only, Step Payment, Balloon Payment, Seasonal Payment). Loan Type: Conventional, FHA, VA, Other; Always |
+| (a)(5)(vi) | MIC # | Case number of any mortgage insurance policy; "if required by the creditor" |
+| (b) | Loan Terms | As 1026.37(b): loan amount, interest rate, periodic principal and interest, prepayment penalty (yes/no, maximum amount, year the penalty period ends), balloon payment (yes/no, maximum amount, due year); for the first three, "Can this amount increase after closing?" with details; Loan amount unrounded; no decimals if whole ((t)(4)(iii)). Rate: (t)(4)(ii). Principal and interest shows cents. Amounts under 1026.37(b)(6) and (7) round to the nearest dollar; Always |
+| (c) | Projected Payments | As 1026.37(c)(1) to (4), except (c)(4)(vi): up to four payment periods, each with principal and interest, mortgage insurance, escrow and total; then taxes, insurance and assessments; a reference to (l)(7); Escrow amount: from the Regulation X escrow analysis (12 CFR 1024.17) if the loan is subject to RESPA; otherwise that analysis or the 1026.37(c)(5) method. Rounding as on the LE; Always |
+| (d)(1) | Costs at Closing | Closing Costs with Loan Costs, Other Costs, Lender Credits; Cash to Close; Closing Costs = (f)(4) + (g)(5) + (h)(3). Cash to Close = (i)(9)(ii); Standard table |
+| (d)(2) | Cash to Close, alternative | Amount from (e)(5)(ii); from or to the consumer; Alternative table |
+| (e) | Alternative Calculating Cash to Close | Loan amount, total closing costs, costs paid before closing, total payoffs and payments, cash to close, and closing costs financed; use § 1026.38(e) and the comparison rules below; Alternative table |
+| (f)(1) | Origination Charges | Each charge in 1026.37(f)(1); points as a percentage of the loan amount and a dollar amount; creditor-paid compensation to a third-party loan originator, with the originator's name; Total = sum of items borrower-paid at or before closing; Always |
+| (f)(2) | Services Borrower Did Not Shop For | Each required service the consumer did not shop for; payee name; Total borrower-paid. Includes a shoppable service when the consumer chose a provider on the creditor's written list; Always |
+| (f)(3) | Services Borrower Did Shop For | Each required service the consumer shopped for; payee name; Total borrower-paid. Includes a shoppable service when the consumer chose a provider not on the list; Always |
+| (f)(5), (f)(4) | Loan Costs Subtotals; Total Loan Costs (Borrower-Paid) | (f)(5) = (f)(1) + (f)(2) + (f)(3), borrower-paid at or before closing. (f)(4) = sum of the borrower-paid amounts in (f)(5); Always |
+| (g)(1) | Taxes and Other Government Fees | Recording fees (deed and security instrument amounts shown separately); each transfer tax with the government entity; Total borrower-paid; Always |
+| (g)(2) | Prepaids | As 1026.37(g)(2): homeowner's insurance premium (months), mortgage insurance premium (months), prepaid interest (amount per day, days, rate), property taxes (months); payee; Prepaid interest uses the rate in (b). A negative result is disclosed as negative. Disclose $0.00 if none (comments 38(g)(2)-2 to -4); Always |
+| (g)(3) | Initial Escrow Payment at Closing | Itemize monthly charges, number of months and amounts; show aggregate adjustment last and total borrower-paid; Escrow account |
+| (g)(4) | Other | Other charges for services required or obtained in the real estate closing; payee; Title insurance items start with "Title -". Separate insurance, warranty, guarantee or event-coverage premiums end with "(optional)"; Always |
+| (g)(6), (g)(5) | Other Costs Subtotals; Total Other Costs (Borrower-Paid) | (g)(6) = (g)(1) to (g)(4), borrower-paid at or before closing. (g)(5) = sum of the borrower-paid amounts in (g)(6); Always |
+| (h)(2) | Closing Costs Subtotals | (f)(5) + (g)(6) for borrower-paid; also totals of the seller-paid and paid-by-others columns; Always |
+| (h)(3) | Lender Credits | General credit from the creditor; amount of any tolerance refund in it; "as a negative number", borrower-paid at closing. A credit for a specific charge goes in the paid-by-others column of that charge instead (comment 38(h)(3)-1); Always |
+| (h)(1) | Total Closing Costs (Borrower-Paid) | Borrower-paid (h)(2) + (h)(3); Always |
+| (h)(4) | Labels and order | LE label and LE order of each cost; Same terminology and sequence as the LE; Always |
+| (i) | Calculating Cash to Close | Total closing costs, costs paid before closing, financed closing costs, down payment, deposit, funds for borrower, seller credits, adjustments and cash to close; use § 1026.38(i) and the comparison rules below; Standard table |
+| (j) | Summary of borrower's transaction | (j)(1): amounts due from borrower (sale price, personal property, closing costs paid at closing, adjustments). (j)(2): amounts already paid (deposit, loan amount, loans assumed, seller credit, other credits, adjustments); Cash to Close = (j)(1)(i) minus (j)(2)(i). Positive: due from the consumer. Negative: due to the consumer (comment 38(j)(3)(iii)-2). Items marked "P.O.C." stay out of the totals; Standard table |
+| (k) | Summary of seller's transaction | Amounts due to and due from the seller; Cash = (k)(1)(i) minus (k)(2)(i); Seller |
+| (l)(1) to (6) | Assumption; Demand Feature; Late Payment; Negative Amortization; Partial Payments; Security Interest | Yes/no facts from the legal obligation; late charge and days; partial payment policy; property address with zip code; Always |
+| (l)(7) | Escrow Account | Whether an account exists; if it does, first-year escrowed and non-escrowed property costs, initial and monthly payments; otherwise first-year property costs, waiver fee and reason; include future statements; Always |
+| (m) | Adjustable Payment (AP) Table | As 1026.37(i); Dollar amounts round to the nearest dollar; Only if principal and interest may change for a reason other than a rate change, or the product is Seasonal Payment. Otherwise "this table is not permitted" (comment 38(m)-3) |
+| (n) | Adjustable Interest Rate (AIR) Table | As 1026.37(j): index and margin, initial rate, minimum and maximum rate, change frequency, limits on changes; Percentages: (t)(4)(ii); Only if the rate may change after consummation (comment 38(n)-3) |
+| (o) | Loan Calculations | Total of payments, finance charge, amount financed, APR and total interest percentage; apply § 1026.38(o); Always |
+| (p) | Other Disclosures | Appraisal; Contract Details; Liability after Foreclosure (State law); Refinance; Tax Deductions; Fixed statements; Appraisal only if 15 U.S.C. 1639h or 1691(e) applies |
+| (q), (r), (s) | Questions notice; Contact Information; signature statement | For lender, mortgage broker, real estate brokers and settlement agent: name, address, NMLS ID or State license ID, contact person, contact ID, email, phone; Each party that takes part |
+| (t) | Form and rounding | (t)(1): only the required information, in the form's order. (t)(3): form H-25 is mandatory for a federally related mortgage loan; otherwise "substantially similar"; See below; Always |
+
+Keep exact calculation evidence, the amounts printed under each applicable rounding rule, and the actual non-rounded estimate for later comparison as distinct values. Under § 1026.37(o)(4), sum rounded components when that rule calls for it; other totals use unrounded components before rounding, including the (l) amounts. The Closing Disclosure compares the actual non-rounded estimate with the final amount, even when its displayed Loan Estimate column is rounded. An equal amount is not a change; a one-cent difference is a change even if both display alike. Apply the standard and the alternative cash-to-close tables separately. Do not add a change narrative to a row that does not require one. **[V]**
+
+**Cash-to-close comparisons.** Use the most recent provided Loan Estimate. Print the Loan Estimate column to the nearest dollar and the final column to cents. Where a change statement is required, compare the actual non-rounded estimate, not the printed value. If equal, say no and add no change narrative. If different for a reason other than display rounding, say yes and give the applicable row statement below. The direction of a change to a negative amount is an author inference: comparing the size of the payment or credit is **[U]** (`t01-trid-unverified`).
+
+For the standard table (§ 1026.38(i)), the estimate column takes the corresponding § 1026.37(h)(1) row except as stated. The final column and change statement are:
+
+| Paragraph and row | Final amount | Statement when changed |
+|---|---|---|
+| (i)(1) Total Closing Costs | § 1026.38(h)(1), positive | Use the total-closing-cost statement below. |
+| (i)(2) Closing Costs Paid Before Closing | Borrower-paid before-closing part of (h)(2), negative; the estimate is zero | State that the consumer paid the amount before consummation. |
+| (i)(3) Closing Costs Financed | Loan amount less payments to third parties not otherwise in (f) or (g), including sale price, construction costs and debt payoffs. If the result is nonpositive, use zero. If positive, show it as negative, capped in absolute value at (h)(1). | State that the consumer included closing costs in the loan amount, increasing that amount. |
+| (i)(4) Down Payment/Funds from Borrower | For a simple purchase, sale price less loan amount and assumed loans. For other transactions use the split calculation below. | State whether the payment increased or decreased and refer to the details in (j)(1) or (j)(2). |
+| (i)(5) Deposit | (j)(2)(ii), negative | State whether it increased or decreased and refer to (j)(2)(ii). |
+| (i)(6) Funds for Borrower | Zero for a simple purchase; otherwise use the split calculation below. | State whether the amount increased or decreased. |
+| (i)(7) Seller Credits | (j)(2)(v), negative | Refer to (j)(2)(v), the seller-paid column, or both, as applicable. |
+| (i)(8) Adjustments and Other Credits | Add (j)(1)(iii) and (v) amounts not already used in (i)(4) or (i)(6), and (j)(1)(vi) through (x); subtract (j)(2)(vi) through (xi). | Refer to the details in (j)(1) and (j)(2). |
+| (i)(9) Cash to Close | Sum (i)(1) through (i)(8); it equals (j)(3)(iii). Show a negative result as negative. | No narrative is required. |
+
+For a refinance, a purchase with simultaneous subordinate financing or improvements, or a purchase where the loan plus assumed loans exceeds the price, calculate X as existing debt satisfied under (j)(1)(ii), (iii) and (v), less the loan amount plus assumed loans, excluding financed closing costs. If X is positive, put X in (i)(4) and zero in (i)(6); if negative, put zero in (i)(4) and X in (i)(6); if zero, both are zero. The note reads the exclusion as subtracting the absolute financed closing costs from the loan amount. That interpretation is **[U]** (`t01-trid-unverified`).
+
+For the alternative table (§ 1026.38(e)), use it only without a seller or for simultaneous subordinate financing, and use it when the Loan Estimate used § 1026.37(h)(2). It accompanies the alternative costs-at-closing and payoffs-and-payments tables. The estimate and final columns and change statements are:
+
+| Paragraph and row | Estimate and final amounts | Statement when changed |
+|---|---|---|
+| (e)(1) Loan Amount | Estimate: § 1026.37(b)(1). Final: § 1026.38(b) loan amount. | State whether the amount increased or decreased. |
+| (e)(2) Total Closing Costs | Estimate: § 1026.37(h)(2)(ii). Final: (h)(1) with its sign reversed. | Use the total-closing-cost statement below. |
+| (e)(3) Closing Costs Paid Before Closing | Estimate: zero. Final: borrower-paid before-closing part of (h)(2), positive. | State that the consumer paid the amount before consummation. |
+| (e)(4) Total Payoffs and Payments | Estimate: § 1026.37(h)(2)(iii). Final: payoffs-and-payments table total with its sign reversed. | Refer to the payoffs-and-payments table. |
+| (e)(5) Cash to Close | Estimate: § 1026.37(h)(2)(iv), with from or to. Final: sum (e)(1) through (e)(4), displayed positive with from or to the consumer. | No narrative is required. |
+| (e)(6) Closing Costs Financed | No estimate column. If (e)(1)(ii) plus (e)(4)(ii) is not positive, report no financed costs. Otherwise show the positive amount, capped at (h)(1) less borrower-paid costs before closing. | No narrative is required. |
+
+The note infers that a positive sum in (e)(5) is cash to the consumer and a negative sum is cash from the consumer. This sign reading is **[U]** (`t01-trid-unverified`).
+
+For a changed Total Closing Costs amount in either table, state that it changed and refer only to the affected loan-cost subtotal (f)(4), other-cost subtotal (g)(5), or both. When the increase exceeds the applicable limits, state the total excess. If a refund is given, refer to lender credits (h)(3) or the applicable principal reduction: (j)(1)(v) for the standard table or (t)(5)(vii)(B) for the alternative table. Sum the separate excess categories and exclude an estimated service not obtained. **[V]**
+
+For good faith, classify each charge from the service, payee and affiliate relationship, whether the service is required, shopping permission, list delivery, actual provider selection and the estimate basis. Apply the no-limit exceptions before the payee rule. An estimate must use the best information reasonably available. Missing list delivery can create both a ten-percent group charge and a separate DL-03 violation. Compare final consumer-paid or imposed amounts at consummation or settlement, whichever is later, to the applicable unrounded baseline. Test each zero-tolerance charge, and test the ten-percent group as an aggregate. Exclude from the group baseline services not obtained. Treat reduced lender credits as increased charges. **[V]** The reading that a decrease in one zero-tolerance charge cannot offset another increase and the treatment of both sides of an off-list service are **[U]**; see issue `t01-trid-unverified`.
+
+The original estimate is the baseline unless an authorized, timely revision applies. Record its reason, date and effect on each charge. A valid initial or corrected Closing Disclosure can establish a revised baseline. Only reset affected charges. A changed circumstance for the ten-percent group must meet the group threshold; qualifying changes can accumulate. Consumer requests, rate lock, expiry and qualifying construction delay also have their own conditions. A revised Loan Estimate is due within 3 BD-G of sufficient information, must be received at least 4 BD-P before consummation, and cannot be provided on or after the Closing Disclosure. **[V]**
+
+Sum positive zero-tolerance excesses, credit shortfalls and the amount by which the group exceeds 110% of its baseline. Separate estimated excess from any remaining cure after qualifying credit or reimbursement. EV-16 is actual consummation. DL-07a is met only with evidence of both a qualifying refund and delivery or mailing of a corrected disclosure showing it within 60 calendar days after consummation. **[V]**
+
+Compute APR with Appendix J actuarial cash flows, including odd periods, irregular payments and multiple advances. Use a linear factor for fractional unit periods. An odd first period or first or final payment alone does not make a transaction irregular for § 1026.22: its general accuracy tolerance is 1/8 percentage point; qualifying irregular transactions use 1/4 point. These are disclosure accuracy limits, not solver precision. Apply the additional mortgage accuracy rules where relevant. For an initial variable rate outside the later index formula, apply the actual initial period, then the indexed or formula rate and applicable cap. Classify finance charges under § 1026.4 from the facts; amount financed is principal plus other financed non-finance-charge amounts less prepaid finance charges. Total of payments and total interest percentage follow § 1026.38(o). **[V]** Construction estimates under Appendix D and the unread APR table figures remain **[U]**; see `t01-trid-unverified`.
+
+DL-06 starts a new wait when the disclosed APR becomes inaccurate under § 1026.22, the product changes, or a prepayment penalty is added. A fee change can make APR inaccurate. Apply the mortgage-specific accuracy rules as well as the general tolerance; do not restart solely because a numeric difference crosses a fixed threshold. Other pre-consummation inaccuracies need correction at or before consummation. **[V]**
+
+For escrow, estimate taxes on the assessed value after consummation and insurance on replacement cost as applicable. When Regulation X applies, use § 1024.17 aggregate analysis: schedule annual disbursements and payments, bring the lowest projected balance to zero, and add a cushion no greater than one-sixth of annual disbursements or a lower applicable limit. Dates determine the initial deposit. Show the aggregate adjustment on the Closing Disclosure, not the Loan Estimate. Tie this analysis to DL-17 and DL-40 when applicable. **[V]**
+
+For HMDA, use the corrected Closing Disclosure when the applicable reporting rule calls for it: total loan costs from § 1026.38(f)(4), borrower-paid origination charges from (f)(1), discount points from the points line, lender credits from (h)(3) as a positive magnitude, and interest rate from the applicable disclosed rate. The actual prepayment penalty term is in months, not the displayed ending year. Keep blank, not applicable and eligible partial-exemption values distinct. A denied application may have no applicable rate; an approved but not accepted application can have a rate without a Closing Disclosure. Do not infer the full exclusion rules from this mapping. **[V in part]**
 
 ### 9. Record retention (082)
 
 The period for a record is the longest that applies to it. A legal hold suspends disposal.
+
+The optional MLA safe-harbor method requires timely creation and subsequent maintenance of the transaction-specific information obtained. Section 232.5(b)(3) does not give a numeric retention term. Preserve the response and event links without assigning a disposal date from that provision. [32 CFR 232.5](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232/section-232.5).
 
 | Record | Minimum period | Runs from | Source |
 |---|---|---|---|
@@ -1701,6 +2098,7 @@ The period for a record is the longest that applies to it. A legal hold suspends
 | Any of the above under investigation or enforcement notice | Until final disposition | | § 1002.12(b)(4) **[V]** |
 | Evidence of compliance with Loan Estimate and Closing Disclosure rules | 3 years | Later of consummation, date disclosure was due, or date action was required | § 1026.25(c)(1)(i) **[V]** |
 | Closing Disclosure and related documents | 5 years | Consummation | § 1026.25(c)(1)(ii) **[V]** |
+| Ability-to-repay and QM compliance evidence | 3 years | Consummation | § 1026.25(c)(3) **[V]** |
 | Other Regulation Z compliance evidence | 2 years | Date disclosure was due or action was required | § 1026.25(a) **[V]** |
 | Annual loan/application register | 3 years | Submission | § 1003.5(a)(1)(i) **[V]** |
 | Standard Flood Hazard Determination Form | While the institution owns the loan | | § 614.4940(b) **[V]** |
@@ -1724,10 +2122,10 @@ Readings that the build uses (added in revision 1). Counsel sets the final perio
 
 | ID | Requirement | Test |
 |---|---|---|
-| IC-1 | Every decision references a delegation row valid for the approver, exposure, risk rating and exception status at the decision time | Query decisions without a matching delegation: zero rows. A seeded decision of the demonstration data has no decider and no delegation, so the query lists it. The proof of concept keeps that decision as known history; every decision that the system records has a delegation |
+| IC-1 | Every decision references a delegation row valid for the approver, exposure, risk rating and exception status at the decision time | Query decisions without a decider and matching delegation: zero rows, including seeded decisions. Load the decision event and record a decider and valid delegation for the seeded decision **[P: owner decision 2026-12-09; counsel to confirm]** |
 | IC-2 | Incompatible duties are enforced by the system: enter facts versus approve; order valuation versus decide; authorize versus release disbursement; change payee versus release | Attempt each pair with one user: blocked, or a compensating-control record is required. Exception: a compensating control never lets one user both authorize and release the same disbursement (G-06); that pair is always blocked |
 | IC-3 | Three-way term reconciliation: approved terms, executed documents, booked loan. Differences block G-05 or G-07 | Seed a one-basis-point rate difference: booking blocked |
-| IC-4 | Every attribute on a regulatory report traces to fact versions through a determination | Pick any register or YBS value: lineage resolves to source documents. Reading (revision 2): a direct copy of a fact shows the fact version, with no synthetic determination. A calculated field stores all its inputs. A locked register row keeps the fact, parameter and determination version IDs that built it; a lookup of current facts can give a different answer. The proof of concept does not yet store these IDs for the HMDA register; YBS reads the booking snapshot **[U]** |
+| IC-4 | Every attribute on a regulatory report traces to fact versions through a determination | Pick any register or YBS value: lineage resolves to source documents. Reading (revision 2): a direct copy of a fact shows the fact version, with no synthetic determination. A calculated field stores all its inputs. A locked register row keeps the fact, parameter and determination version IDs that built it; a lookup of current facts can give a different answer. YBS reads the booking snapshot. **[P: owner decision 2026-12-09; counsel to confirm]** |
 | IC-5 | Interfaces carry record counts and control totals; mismatches hold the batch | Drop one record in transit: batch held |
 | IC-6 | Overrides and exceptions are reported to the board at the frequency policy sets (§ 614.4150(e)) | Report reproduces from records |
 | IC-7 | Parameter changes (Section 1) are dual-approved, effective-dated and logged | Change a threshold: prior determinations keep their original parameter version |
@@ -1757,9 +2155,87 @@ Dates assume offices open Monday to Friday and no federal holiday in the window.
 | AT-17 | Committee meets 2027-06-01 | Schedules are computed | Meeting notice due by 2027-05-17; decision due by 2027-07-01 |
 | AT-18 | Construction loan of $450,000 for a commercial facility, made 2026 | AR-19 runs | Not HVCRE (under $500,000). At $2,000,000 with "as completed" value $4,000,000 and $500,000 contributed: HVCRE, 150%. With $600,000 contributed before first advance, LTV within limit and retention clause: excluded |
 | AT-19 | Final action on a reportable application on 2027-02-10 | Quarter closes | Register row due 2027-04-30 |
-| AT-20 | A purpose allocation is edited after AR-03 returned "exempt" so that consumer use is now primary | F-4 fires | AR-03 re-evaluates to "covered"; TRID, HPML and EIR determinations re-run; tasks raised; if EV-03 already occurred, DL-01 is computed from the original EV-03 time and shown as at risk or missed |
+| AT-20 | A purpose allocation with an existing analysis changes so that consumer use is now primary | F-4 fires | AR-01 is indeterminate and a named person gets a task. After valid affirmation or replacement, downstream rules rerun; an applicable DL-01 uses the original EV-03 time |
 | AT-21 | TRID loan; Loan Estimate not yet received by the consumer | A user tries to charge an appraisal fee | Blocked by G-01. A credit report fee is allowed |
 | AT-22 | An underwriter opens the decision screen | The application has monitoring information | None of it is visible or retrievable; the access attempt by a non-compliance role is logged |
+| AT-23 | HPML purchase, known spread, missing seller facts | AR-05 runs | HPML shown; second appraisal pending; escrow and first appraisal separately decided; G-05 blocked |
+| AT-24 | HPML exempt from § 1026.35(c), or a refinance | AR-05 runs | Appraisal exemption does not change HPML; refinance does not wait for seller facts; Regulation B remains separate |
+| AT-25 | Two applicants, only later statement of intent | Offer is attempted | G-03 blocks; approved exception preserves history but does not establish contemporaneous intent or cure a statutory defect |
+| AT-26 | Recorded denial in quarter conflicts with inquiry state; another final action has no AR-08 | Lock requested | Refuse and identify each conflict and missing determination |
+| AT-27 | Consumer home loan, no business exemption asserted, no repayment source | AR-13 runs | Evaluation type does not wait for that source; other independent requirements apply |
+| AT-28 | Existing purpose analysis followed by allocation edit | AR-01 runs | Indeterminate and named task until valid affirmation or replacement |
+| AT-29 | Denied application, no extension, with DL-28 missed before denial and no commitment | Deadlines run | Preserve missed history; future extension duties are not applicable; reversal reassesses triggers and dates |
+| AT-30 | Association policy excepted but inadequate; separate required borrower policy | AR-16 runs | Escrow the borrower policy; do not turn off the loan escrow result |
+| AT-31 | Current exception under § 614.4935(a)(2) may cease during the loan term | N-06 is provided | N-07 is due with N-06 using conditional language under § 614.4935(b) |
+| AT-32 | Consumer rural-home loan to verified non-farmer; another consumer loan to a possible eligible farmer | AR-14 runs | First is not applicable; second is not excluded by purpose and remains indeterminate until classified |
+| AT-33 | Seeded decision without a decider or matching delegation | IC-1 runs | Control fails; a valid decider and delegation are required |
+| AT-34 | List sent but no receipt; then receipt and selection but no contract | DL-23 runs | Send does not start the clock; receipt starts it; selection does not meet it; evidenced contract does |
+| AT-35 | Two simultaneous loans with principal weights 1:3 share eligible stock of 1,000 and charges of 500; a third loan closes separately | AR-09 runs | Record policy and group; shares reconcile to 1,000 and 500 and follow OI-06; third loan is not grouped |
+| AT-36 | A met DL-26 for one structure; a new structure becomes collateral | Duties run and prior act is presented | New duty opens and prior act does not meet it; an act naming the new duty can meet it |
+| AT-37 | A locked HMDA row was built from identified fact, parameter and determination versions | Current facts later change | Locked row retains the original version IDs |
+| AT-38 | Each of DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-31 and DL-32 has a matching duty | Matching completion act with evidence is recorded | Only that duty is met; DL-07a requires refund and corrected disclosure, and valuation duties require every completed copy |
+| AT-39 | Key-factor denial reason, analyst narrative and received credit report | Decision evidence is recorded | Reason has HMDA code and sample wording; narrative source is its author; report receipt event identifies the report |
+| AT-40 | Securing dwelling on real property with unknown primary agricultural use; FCA agricultural_land is true | AR-08 runs | The HMDA use fact remains unknown; the HVCRE fact does not establish it |
+| AT-41 | Qualifying individual and a required spouse guarantee. Separate examples with an applicant-offered additional party, a lawful security-only signature, and a qualifying business with a permitted officer guarantee. | Assess the signature basis | Refuse the impermissible requirement. Preserve the independently supported permitted actions. A security-only signature is not personal liability and a business guarantor does not make a spouse a required guarantor. |
+| AT-42 | A guarantees $500,000 of B's $2,000,000 exposure. Separate cases have documented same-terms underwriting, an independent control basis, or incomplete exception proof. | Evaluate A's lending limit | Attribute $500,000 when only the confirmed guarantee links the exposures. Without that basis, attribute only when a separate basis is established. Missing proof does not prove an exception. Evaluate a documented qualifying federal exclusion and a failed exclusion separately. |
+| AT-43 | A previously classified $2 million commercial HVCRE facility, with completion and property income evidence under dated permanent-financing criteria. Separate cases omit one finding, use another property's evidence or omit approval. | Run AR-19 before and after the authorized act | No reclassification on eligibility alone or insufficient evidence. Both proven findings and authorized action record EV-20 and retain the original 150% result. The new class ends that risk-weight basis. Compute the new weight only with a supported exposure rule. Verify the initial 2025-01-01 and $500,000 inclusive boundaries separately. |
+| AT-44 | The same request has an assigned officer and two actual originators. Evidence establishes a primary originator on the final action date. Separate cases omit the office or prove no ID assignment and no requirement. | Attempt an offer, then construct the covered register row | Missing or inconsistent office blocks only the offer. The row holds the primary originator's actual ID after reassignment. Documented lack of ID and obligation supports `NA`; missing proof does not. A purely clerical participant is not substituted. |
+| AT-45 | Booked principal of $100,000 and $200,000 in separate documented classes and $50,000 with no supported class. A new business request lacks activity. | Read the class report and attempt the new offer | Report $350,000 total with the two class amounts and $50,000 unclassified. Block the incomplete business offer by name, but not intake or authorized denial. Do not invent an industry or commodity. |
+| AT-46 | A scoped borrower and facility assessment, authority through grade 11, independent UCS evidence that differs from the nominal map, and no established LGD tier. | Record decision grades and review the evidence | Grades 9 to 14 give the stated nominal classes. Grade 11 is within the grade limit, grade 12 exceeds it, and grade 15 is not a value. Actual supported UCS remains distinct. LGD stays unknown and no numeric historical rating is translated. The scope, author and evidence remain traceable. |
+
+| AT-47 | Same consumer purchase with 10 and 30 acres; separate mixed-purpose entity applicant and stale purpose analysis | Run AR-20 | Acreage alone changes nothing; current purpose, not entity form, controls; stale material analysis is indeterminate. |
+| AT-48 | First-user title transfer financed by a 12-month construction loan; separate bridge, construction with unknown builder, and cooperative-unit cases | Run AR-20 | First-user exception is assessed even without conversion; bridge and cooperative unit use their own proof; unresolved facts do not become exemption. |
+| AT-49 | Integrated-disclosure loan and separately fully supported §1026.3(h) loan; third loan missing one assistance criterion | Assess coverage and routes | The first two retain other RESPA duties while named X provisions do not apply; the third does not obtain an assumed partial exemption. |
+| AT-50 | Monday sufficient information, correct recipient/source; Friday case; denial before vs after list deadline | Project DL-35 | Under a proven Monday–Friday open-office policy, Thursday and Wednesday due dates; early denial can excuse, later denial retains missed history; a fictional list cannot prove legal delivery. |
+| AT-51 | Two distinct referrals and persons; separate required-use and GFE-alternative evidence | Assess N-18/DL-39 | Each referral needs its own supported disclosure and timing; a Loan Estimate alone is not a substitute. |
+| AT-52 | $2,400 tax and $1,200 insurance annual disbursements, conditional escrow established at settlement | Assess §1024.17 and N-19 | Monthly estimated payments $300 before cushion; cushion no greater than $600 subject to lower limit; initial statement at settlement or within 45 calendar days; actual content and delivery need proof. |
+| AT-53 | Same collateral in two requests, one missing an actual lien or lender source; separate assumption, conversion, secondary transfer and vacant-build scenarios | Run AR-20 | Scope and timing evidence remain request-specific; unknown is review; no assumption or exemption is fabricated from a missing fact. |
+
+| AT-54 | Two consumers, one covered; unknown and later status change | Assess AR-21 | Scope and historical results remain request/person specific; unknown is review. |
+| AT-55 | Qualifying check 30 vs 31 days before application; firm offer response 60 vs 61 days; later processing | Assess check | Evaluate the actual timing route and retained source; no blanket validity period or fabricated safe harbor. |
+| AT-56 | Purchased car secured by itself, different car, and unrelated cash-out; secured cooperative | Assess AR-21 | Only supported same-property purchase exemption applies; covered dwelling exception does not depend on real-property attachment. |
+| AT-57 | Supported closed-end MAPR 36.000 vs 36.001 percent; unrounded 36.0004 displayed as 36.000 | Assess MAPR | Equality passes, higher values fail; display rounding does not create a pass. |
+| AT-58 | Arbitration, prepayment and account access; qualifying direct debit versus unauthorized access | Assess terms | Each restriction and exception has its own evidence; unknown is review. |
+| AT-59 | Written and oral before/equal/after obligation; compliant toll-free number, no call, distinct recipients | Assess N-20 | Retainable delivery and valid oral route must be timely and recipient-specific; toll-free route does not require a completed call. |
+| AT-60 | No-balance open-end cycle and participation fees $100/$100.01 annually | Assess applicable cycle rule | No synthetic zero MAPR; apply the statutory participation-fee test and its separate card exception. |
+
+| AT-61 | Zero-tolerance excesses $30, $25, $25, $15; group baseline $1,000 and actual $1,190 | Compute excess at settlement | Zero excess $95, group excess $90, total $185. DL-07a remains open until both qualifying refund and corrected disclosure delivery or mailing evidence exist. |
+| AT-62 | Group baseline $1,000 includes $100 for a service not obtained; actual $1,000 | Compare group | Baseline $900, limit $990, excess $10. A separate group at $1,100 against $1,000 has no excess; $1,100.01 has $0.01 excess. |
+| AT-63 | Two qualifying changed circumstances increase the group by 5% then 6%; separate unrelated fee | Assess timely revision | The combined 11% can authorize a group reset; the unrelated fee retains its baseline. |
+| AT-64 | Principal and interest $2,000.49; mortgage insurance $164.49; no escrow | Print projected payment | Insurance prints $164; add $2,000.49 and $164 and print total $2,164. Keep exact evidence and the non-rounded estimate separately. |
+| AT-65 | Non-rounded estimate $12,500.35; final $12,500.35, then $12,500.36 | Compare standard and alternative tables | Equal is NO; the one-cent difference is YES even if rounded displays match. Use only narratives required for each row. |
+| AT-66 | $5,000 advance, 24 monthly payments total: 23 of $230 and a final payment of $280 | Calculate APR | Appendix J example APR 10.50%; an odd final payment alone retains the 1/8 point accuracy tolerance. |
+| AT-67 | Advances of $20,000 on 1979-04-10, 1979-06-12 and 1979-09-18; 240 monthly payments of $612.36 from 1979-12-10 | Calculate Appendix J APR | 10.25%; use linear fractional-period factors. |
+| AT-68 | 30-year $100,000 loan with no prepaid finance charge, 9% for year one, annual adjustments and 12% for the remaining 29 years; second case has a two-point periodic cap | Calculate variable rate disclosures | Without cap APR 11.63% and finance charge $266,463.32; with cap APR 11.53% and finance charge $265,234.76. |
+| AT-69 | Appendix E schedule: $1,560 annual disbursements, $130 monthly, lowest trial balance -$780, one-sixth cushion | Calculate escrow | Base deposit $780, cushion $260 and aggregate deposit $1,040. A lower permitted cushion reduces the deposit. |
+| AT-70 | A fee change makes the disclosed APR inaccurate under § 1026.22; separate mortgage case remains accurate under a special rule | Assess DL-06 | First case requires corrected disclosure and new wait; second does not restart solely on the numerical difference. |
+| AT-71 | Written list applies; application on Monday, offices open Monday to Friday | Assess DL-03 | Delivery or mailing due Thursday and no later than seven specific business days before consummation as applicable; list is separate and is not a closing gate. |
+| AT-72 | Principal $2,500 and $40 prepaid finance charge paid at closing; separate $2,540 note includes that $40 | Compute amount financed | $2,460 for the first and $2,500 for the second; do not treat closing odd-days interest as a first payment. |
+
+| AT-73 | Purchase: price $300,000, loan $240,000, borrower closing costs $9,950 including $450 paid before closing, lender credit $250, deposit $10,000, seller credit $2,000 and borrower tax adjustment $300 | Calculate standard cash to close | Total costs $9,700, costs paid before closing -$450, down payment $60,000 and cash to close $57,550 from borrower. |
+| AT-74 | Refinance: loan $200,000, costs $6,000 including $400 paid before closing, payoffs $180,000 | Calculate alternative cash to close | Cash to close is $14,400 to the consumer and financed costs are $5,600. The alternative table uses positive amounts for money to the consumer. Other unchecked disclosure readings remain in `t01-trid-unverified`. |
+| AT-75 | Regular loan with disclosed APR 7.00%; actual APR 7.125%, then 7.15%; separate mortgage case with a $75 omitted finance charge | Assess accuracy and DL-06 | The first is within the 1/8-point boundary; the second is outside it subject to applicable mortgage rules. The $75 omission can leave the APR accurate under the mortgage finance-charge rule even outside 1/8 point. |
+
+| AT-76 | Estimated lender credits $750; actual credits $500. Separate case: $750 credit for an appraisal falls to $700 when its fee falls by $50 | Test credit shortfall | Increased charge and excess $250 in the first case; excess $50 in the second. Credit amounts and derived excess follow comment 19(e)(3)(i)-5. |
+| AT-77 | Shopping permitted for unaffiliated required service; consumer chooses a provider off the delivered written list. Separate cases: no list, and a creditor or affiliate provider. | Classify tolerance | Off-list consumer selection is no-limit subject to a bona fide estimate on the best information reasonably available. Missing list makes the unaffiliated charge a ten-percent group charge and separately violates DL-03; creditor or affiliate charge is zero-tolerance unless a no-limit exception applies. The inferred removal of both estimate and actual from the group is **[U]**. |
+| AT-78 | Recording fee $100 paid at consummation; actual recording fee $70 and $30 refunded after recording. Separate group estimate $1,000 includes $300 settlement agent; actual agent $380 and other group charges $700. | Determine consumer-paid amount and group excess | Recording charge paid is $70. The separate group actual is $1,080 against a $1,100 limit, so excess is zero. The combined amounts are derived from comments 19(e)(3)(i)-2 and 19(e)(3)(ii)-2.i. |
+| AT-79 | Affiliate appraisal estimated $200; qualifying changed circumstance increases it to $400, actual $400. Sufficient information arrives Monday, offices open Monday to Friday; the revised estimate is timely in one case and late in another. | Set baseline and compare | Timely authorized revision resets the affected baseline to $400 and excess is zero. Late revision does not reset it; baseline $200 and excess $200. The revised estimate is due Thursday, subject also to the receipt and Closing Disclosure cutoffs. |
+| AT-80 | Group title fee estimated $400, actual $500; a changed circumstance raises the whole group by only 5%, and a revision shows $500 | Determine baseline | The group threshold is not met; compare $500 with $400 within the original group aggregate. Do not treat this individual increase as a group excess by itself. |
+
+| AT-81 | Fixed $180,000, 30 years, 6.5%; annual tax $2,400 and insurance $1,200; monthly car $350, student debt $150, income $6,000; no simultaneous loan | Calculate ATR measures | P&I $1,137.72; obligations $300; debt $1,937.72; DTI 32.30%; residual $4,062.28. These do not decide ability. |
+| AT-82 | $200,000, 30 years, 6% for five years, then index 4.5% plus 3% | Calculate general ATR payment | Fully indexed rate 7.5%; payment $1,398, not $1,199. |
+| AT-83 | 2026 note $137,958, total loan amount $135,000, fees $4,100 | Test QM fees | Tier A limit $4,050; fails. At note $137,957, tier B limit $4,139; passes. |
+| AT-84 | Note $140,000; applicable year established as 2027 | Test QM fees | Tier B limit $4,296; use review if year selection is unresolved. |
+| AT-85 | First-lien portfolio QM, APOR 6.50%, APR 9.99% then 10.00% | Determine presumption | Spread 3.49 gives safe harbor; 3.50 gives rebuttable presumption. HPML is separate. |
+| AT-86 | Creditor assets $2.6 billion on 2024-12-31 and $2.9 billion on 2025-12-31; 2026 consummation; application March 15 then April 1 | Test assets | March uses permitted 2024 lookback and passes; April uses 2025 assets and fails. |
+| AT-87 | 2,000 then 2,001 qualifying transferred or committed first liens in applicable year | Test creditor count | 2,000 passes; 2,001 fails. Retained loans are excluded. |
+| AT-88 | Balloon, 31-year or interest-only portfolio loan | Test QM product | Each fails (e)(5); assess general ATR separately. |
+| AT-89 | Withdrawal before credit decision after DTI calculation | Map HMDA DTI | Not applicable. |
+| AT-90 | ATR-exempt transaction without an independently supported QM finding | Assess HPML appraisal exemption | ATR exemption alone does not establish QM exemption; review unmodeled criteria. |
+| AT-91 | Employment income relied on, oral verification documented; application debt absent from report | Verify ATR factors | Recorded oral verification is permitted; the stated debt need not be independently verified. Underwriter must still make the conclusion. |
+| AT-92 | $200,000 over 30 years. Initial rate 5% for three years. Annual adjustment cap: two percentage points. Lifetime maximum rate: 9%. | Determine portfolio QM payment | Maximum rate in the first five years after the first regular payment due date is 9%. Monthly principal and interest rounds to $1,609 over the full term, or $1,564 on the $188,218 balance over the remaining 312 months when the maximum rate first applies. Retain the actual calculation and add mortgage-related obligations. |
+| AT-93 | An otherwise eligible loan has a forward acquisition commitment at consummation to an investor that does not meet the small-creditor test. | Determine portfolio QM | The loan is not a portfolio QM under (e)(5). Assess general ATR independently. |
+| AT-94 | A construction phase starts with a 12-month term, renewable for another 12 months. A separate agricultural-purpose loan is secured by a farmhouse. | Determine ATR scope | The qualifying construction phase is exempt from (c) through (f). Determine scope again for permanent financing. The agricultural-purpose loan is out of scope. |
 
 ### 12. Traceability
 
@@ -1791,12 +2267,15 @@ Dates assume offices open Monday to Friday and no federal holiday in the window.
 | 183–197 | 3.13 | OI-11 | G-07 |
 | 198–215 | 3.11, 3.13, 10 | | G-03, G-06, G-07, IC-1 to IC-7 |
 | 216–225 | 3.13 | AR-19, OI-11 | G-07 |
+| 226–232 | 3.4, 5, 7.2, 7.5, 8 | AR-20 | DL-35 to DL-40; N-14 to N-19 |
 
 ## Part III: Questions for counsel and compliance
 
 Reading the regulations settles most of the design. It does not settle these. Each is a question only the institution's counsel or compliance officer can answer, either because the rule turns on the institution's own facts, because the rule hands the choice to the institution, or because this draft did not check the text.
 
 Until a question is answered, the specification uses the stated working assumption, chosen to be the more restrictive reading. The **Blocks** column says what cannot be built or signed off without the answer.
+
+Regulation X remains in force in the source note. Origination and the Military Lending Act are in scope for bounded demonstration paths **[P: owner decision 2026-12-09; counsel to confirm]**. Servicing remains outside this origination step: §1024.30(b) provides a qualified-lender exemption from §§1024.38–.41 subject to the stated exception; do not extend it to all RESPA provisions. Reverse-mortgage-only servicing disclosures and Regulation Z booklet duties are not new X deadlines in this step.
 
 ### Questions of legal interpretation
 
@@ -1805,17 +2284,17 @@ Until a question is answered, the specification uses the stated working assumpti
 | OI-01 | Is this institution a "financial institution" under Regulation C § 1003.2(g), and for which credit forms? It is not a bank, savings association or credit union, so the answer turns on the "for-profit mortgage-lending institution" test and the 25-loan and 200-line volume thresholds | Turns the entire HMDA branch on or off: requirements 105–120, rule AR-08, deadlines DL-31 and DL-32, gate G-08 | Build the HMDA data and register; switch on by configuration | HMDA go-live scope |
 | OI-04 | Which business-day definition governs the 3-business-day periods in Regulation B § 1002.14 and Regulation Z § 1026.35(c)? | Changes computed dates for appraisal notices and copies whenever a Saturday or an office closure falls in the window | Compute both ways and use the stricter date (CAL-3) | Sign-off of DL-13 to DL-16 |
 | OI-07 | What analysis establishes the "primary purpose" of a mixed-use loan (for example, a farm purchase that includes the family home), and who signs it? | Rule AR-01 feeds Regulation Z coverage, TRID, HPML, HMDA, the FCA disclosure and the Regulation B notice regime. One wrong answer misclassifies the loan under all of them | Majority of proceeds, with a named person recording the conclusion and reasons | Sign-off of AR-01 |
-| OI-08 | Which consumer loans, if any, will be made as qualified mortgages, and what ability-to-repay documentation does underwriting need under § 1026.43? | Not specified in this draft. Also decides whether the HPML appraisal exemption for qualified mortgages is available | Treat no loan as a qualified mortgage | Consumer mortgage underwriting design |
+| OI-08 | Confirm the institution underwriting policy, evidence and applicable QM criteria under § 1026.43. | ATR and QM require transaction-specific evidence; AR-05 reads the supported QM result. | Apply AR-22 and require review for unsupported criteria. | Consumer mortgage underwriting sign-off |
 | OI-12 | Is an approval for less than the amount requested an "adverse credit decision" carrying notice and review rights under § 617.7300, and a counteroffer under Regulation B? | Decides whether reduced approvals generate notice N-01 and open the 30-day review window | Yes, unless the applicant asked for the lower amount (WF-3) | Notice generation rules |
-| OI-05 | Is required flood coverage capped at the insurable value of the structure, and how is coverage allocated when one loan is secured by several structures? | § 614.4930(a) states the lesser of outstanding principal and the NFIP maximum. Agency guidance on insurable value was not checked | Use the two-term test in the regulation; do not cap at insurable value | Sign-off of AR-16 |
+| OI-05 | Is required flood coverage capped at the insurable value of the structure, and how is coverage allocated when one loan is secured by several structures? | The interagency Q&A addresses the cap and several buildings; allocation evidence and policy need review | Apply the loan-level cap and each building limit and insurable value | Sign-off of AR-16 |
 
 Working answers adopted for the proof of concept (revision 1). Each is the answer of `docs/institution/decisions.md`, which gives the basis and the sources. No lawyer made them: adopted for the proof of concept; counsel to confirm. The "Working assumption" column above stays as the default of this specification. The question stays open.
 
 - Answer to OI-01: the institution reports closed-end loans under HMDA. It does not report open-end lines.
 - Answer to OI-04: the general business day (Monday to Friday, without observed federal holidays and office closures). Saturday does not count. This is the BD-G of section 7.1.
-- Answer to OI-05: required flood coverage is capped at insurable value. With several buildings, compute each, add, and cap the total at the loan balance. This is not the default of the table.
+- Answer to OI-05: required flood coverage is capped at insurable value. With several buildings, compute each, add, and cap the total at the loan balance. Count each building once across links and assess each allocation.
 - Answer to OI-07: record the four factors of Regulation Z comment 3(a)-3, the written statement of purpose and the homestead share of value.
-- Answer to OI-08: the loans are held in portfolio as small-creditor portfolio qualified mortgages (§ 1026.43(e)(5)).
+- Answer to OI-08: the institution intends to hold qualifying consumer loans as small-creditor portfolio qualified mortgages. Assess each transaction under AR-22; use documented non-QM ATR where applicable. **[P: owner decision 2026-12-09; counsel to confirm]**
 - Answer to OI-12: yes on both: a reduced approval is an adverse credit decision and a counteroffer. One combined notice.
 
 ### Facts about the institution
@@ -1857,14 +2336,14 @@ Working answers adopted for the proof of concept (revision 1). Counsel and the c
 | ID | Item | What to do |
 |---|---|---|
 | OI-09 | Everything marked **[U]** in Part II: FCRA adverse action content (15 U.S.C. 1681m), the credit-score-disclosure exception in § 1022.74, HMDA numeric code values, the annually adjusted thresholds (conforming loan limit, HPML appraisal exemption amount, NFIP coverage limits), Loan Estimate and Closing Disclosure content, E-SIGN consent, the lending limit base definition in § 614.4351, and the exact wording of the YBS age and experience tests | Compliance confirms each against the current source before the related rule is signed off |
-| OI-10 | Regimes this document set aside: OFAC screening, SAFE Act registration (the source of the NMLSR identifier in requirement 114), RESPA servicing and escrow rules, the Military Lending Act and SCRA, state law | Counsel confirms which apply. The data model leaves room; data and gates will be added, not redesigned |
+| OI-10 | Regimes this document set aside: OFAC screening, full SAFE Act registration and ongoing compliance, RESPA servicing (except the specified origination-related provisions), SCRA and state law | Counsel confirms which apply. Recording an assigned NMLSR identifier for a supported use (114) is not registration or external registry verification. |
 | OI-11 | CECL (requirements 183–197) and Call Report (216–225) data dictionaries | Listed as attributes only. Needs the funding bank's and FCA's reporting specifications |
 
-Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Also: the HMDA numeric codes are not mapped to the Filing Instructions Guide (the register keeps internal codes), and the APR calculation covers regular periods only (one advance at the start, no odd first or last period). Both need work before a real filing or a construction loan.
+Working answers adopted for the proof of concept (revision 1) for OI-09, OI-10 and OI-11: the proof of concept builds the text of this specification as it is, with the annual figures of `docs/institution/decisions.md`. It builds none of the set-aside regimes (OI-10) and no CECL or Call Report report (OI-11). No research was done for these three. Later work adds bounded FIG mappings and irregular-period APR calculations. It does not cover every filing edit or cash-flow pattern. Unsupported cases remain in review. A draft register is not ready to file solely because it has mapped values.
 
 Working answer added in revision 3 (`plans/archive/role-pilot/reference/decisions.md`, D-8; adopted for the proof of concept; counsel to confirm). The questions stay open.
 
-- Answer to OI-10: the build for a pilot also leaves out OFAC screening, SAFE Act and NMLS registration, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law.
+- Historical answer to OI-10 (superseded in scope by owner decision D-17): the earlier pilot left out OFAC screening, SAFE Act and NMLS registration, RESPA, the Military Lending Act, the Servicemembers Civil Relief Act and state law. D-17 brings RESPA origination and the Military Lending Act into planned scope; it does not claim they are built.
 - Answer to OI-11: it builds no CECL data, no Call Report and no loan servicing or general ledger function.
 
 Working answer added on 2026-12-08 (owner decision, `docs/spec/issues/e05-hmda-lar-file.md`; adopted for the proof of concept; counsel to confirm). The question stays open.
@@ -1875,7 +2354,7 @@ Working answer added on 2026-12-08 (owner decision, `docs/spec/issues/e05-hmda-l
 
 I have deliberately not included state-specific lending laws, institution-specific policies, historical MRAs, funding-bank reporting specifications, or every other potentially applicable federal regime. I also have not exhaustively decomposed the FCA accounts-and-exposures data dictionary or the HMDA Filing Instructions Guide.
 
-**Out of scope for a first release (added in revision 2).** A first release can leave out the groups below. `docs/spec/deferred.csv` lists each ID with a reason. A reader can tell a gap from a choice: these are choices.
+**Historical first-release scope (revision 2).** The table records the earlier scope choice. Later work builds bounded parts of several listed requirements, including 027, 028, 038, 041, 114, 119, 132 and 150. It does not establish all branches. The current list of deferred Part I IDs and reasons is `docs/spec/deferred.csv`. Issue files record narrower gaps within requirements that have some implementation.
 
 | Group | Part I IDs | What a real system needs |
 |---|---|---|
@@ -1891,7 +2370,7 @@ The ordering is architectural judgment, not a regulator-prescribed priority. The
 
 ---
 
-**The result: 225 requirements spanning 15 major business capabilities, derived almost entirely from externally imposed obligations, and now carried through to 13 data entities with typed attributes, 19 applicability rules, 38 computable deadlines, 8 gates, 11 notice templates, a retention schedule and 22 acceptance tests. Each traces to a numbered requirement and to the paragraph that imposes it.**
+**The result: 240 numbered requirements (001–232 and 240–247), 22 applicability rules, 45 named deadline IDs, 8 gates and 94 acceptance cases. The catalog has 38 entities. Notices N-01 to N-20 include two score notice descriptions outside the main notice table. The specification includes a retention schedule. Trace markers do not establish that every branch is implemented or legally verified.**
 
 It still isn't exhaustive. The consumer-compliance, borrower-rights, eligibility, lending-limit, flood and HVCRE branches are specified from the regulation text. FCRA is partly checked. CECL, Call Report and FATCA remain at inventory level, and Part III lists what a lawyer has to decide. But it is a logical data model, a rules catalogue, a workflow design and a regression test suite a team could start building against.
 
