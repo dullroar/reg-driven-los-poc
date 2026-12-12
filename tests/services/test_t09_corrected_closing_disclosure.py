@@ -46,3 +46,11 @@ def test_corrected_closing_disclosure_fee_only_wait_uses_actual_apr_impact():
     assert result["actual_apr"] == actual
     with pytest.raises(ValueError, match="request"):
         corrected_wait_decision(previous, {**current, "credit_request_id": "other"})
+
+
+def test_corrected_closing_disclosure_product_or_added_penalty_needs_wait_even_with_changed_schedule():
+    previous = {"credit_request_id": "r", "product": "Fixed Rate", "prepayment_penalty": False}
+    actual = {"credit_request_id": "r", "product": "5/1 Adjustable Rate", "prepayment_penalty": False}
+    assert corrected_wait_decision(previous, actual)["new_wait_required"]
+    actual.update(product="Fixed Rate", prepayment_penalty=True)
+    assert corrected_wait_decision(previous, actual)["new_wait_required"]

@@ -15,6 +15,14 @@ def corrected_wait_decision(previous, actual):
     if not previous.get("credit_request_id") or previous.get("credit_request_id") != actual.get("credit_request_id"):
         raise ValueError("The disclosures must belong to the same request.")
     try:
+        old_product, new_product = previous["product"], actual["product"]
+        old_penalty, new_penalty = previous["prepayment_penalty"], actual["prepayment_penalty"]
+        if not isinstance(old_product, str) or not old_product or not isinstance(new_product, str) or not new_product:
+            raise ValueError("The products need documented evidence.")
+        if type(old_penalty) is not bool or type(new_penalty) is not bool:
+            raise ValueError("The prepayment penalty needs documented evidence.")
+        if old_product != new_product or (not old_penalty and new_penalty):
+            return {"new_wait_required": True, "actual_apr": None, "corresponding_apr": None}
         if any(previous[key] != actual[key] for key in ("loan_amount", "settlement_on", "payments")):
             raise ValueError("A changed payment schedule needs review.")
         old_charge, new_charge = Decimal(previous["finance_charge"]), Decimal(actual["finance_charge"])
