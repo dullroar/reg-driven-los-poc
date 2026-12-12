@@ -53,10 +53,10 @@ evidence: gate passed 2026-12-12 (driver-verified)
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
 - On December 12, 2026, the owner approved two assertion updates. The retention table has 14 rules, including the new ATR and QM rule. The booked-home Regulation Z compliance file has determinations for AR-03, AR-04 and AR-22. Both focused tests and `python3 scripts/check_context.py` passed.
+- On December 12, 2026, the driver ran the gate above on `0ef666e`. The 25 focused tests passed, and the trace check found AR-22. Lint and format passed. The full suite passed 4,919 tests and 23 subtests. The catalog, parameters, rule reads, issues, API parity and generated documents passed. All 56 HTTP cases passed with 2,661 API calls. The driver merged the step at `0d497ad`.
 
 ## Resume notes
 
 - Use the ability-to-repay row of the [primary source check](../records/t-source-audit.md). Missing required evidence is indeterminate. A factor that does not apply or qualifies for a documented verification alternative is not missing evidence.
 - On December 11, 2026 local time, the first driver gate on `5d5ce69` passed 25 selected tests and trace AR-22. The full suite reported 51 failures and 10 setup errors. The log is preserved in the driver runtime at `logs/gate-t12-atr-qm-attempt-1-5d5ce69.out`.
 - Repairs through `c151343` documented ability to repay in legacy covered offer fixtures, registered AR-22 in Regulation Z reporting, and rendered evidence in screen terminology. All 56 HTTP cases passed (2,661 API calls). The targeted rerun passed 57 of 60 first-gate cases. Both remaining screen cases then passed their targeted rerun.
-- Run the unchanged full gate after the approved [retention table test](../../../tests/test_retention.py) and [booked-home Regulation Z compliance file test](../../../tests/reports/test_compliance_file.py) updates.
