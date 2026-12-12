@@ -1,5 +1,5 @@
 regime_id,label,short_label,regulator,citation,rules,deadlines,sort_order
-reg_z_trid,Truth in Lending and TRID (Regulation Z),Reg Z,to verify,"12 CFR 1026.3; 12 CFR 1026.19",AR-03 AR-04,DL-01 DL-02 DL-03 DL-04 DL-05 DL-06 DL-07a DL-07b,1
+reg_z_trid,Truth in Lending and TRID (Regulation Z),Reg Z,to verify,"12 CFR 1026.3; 12 CFR 1026.19; 12 CFR 1026.43",AR-03 AR-04 AR-22,DL-01 DL-02 DL-03 DL-04 DL-05 DL-06 DL-07a DL-07b,1
 hpml,Higher-priced mortgage loan,HPML,to verify,12 CFR 1026.35,AR-05,DL-15 DL-16 DL-17,2
 ecoa,Equal credit opportunity (Regulation B),Reg B,Farm Credit Administration,"12 CFR 1002.7; 12 CFR 1002.9; 12 CFR 1002.13; 12 CFR 1002.14",AR-06 AR-07 G-03,DL-08 DL-09 DL-09a DL-10 DL-11 DL-12 DL-13 DL-14 DL-14a DL-14b,3
 hmda,Home mortgage disclosure (Regulation C),HMDA,to verify,"12 CFR 1003.3; 12 CFR 1003.4; 12 CFR 1003.5",AR-08,DL-31 DL-32,4

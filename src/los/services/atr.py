@@ -19,7 +19,7 @@ from los.workflow.events import events_of, record_event, register_event_type
 ATTRIBUTE = "atr_evidence"
 SCOPE_ATTRIBUTE = "atr_scope_evidence"
 REVIEW_EVENT = "atr_conclusion_recorded"
-register_event_type(REVIEW_EVENT, "The underwriter recorded a documented ability-to-repay conclusion.")
+register_event_type(REVIEW_EVENT, "The Credit Analyst recorded a documented ability-to-repay conclusion.")
 _INCOME_KINDS = {"wages", "self_employment", "assets", "benefits", "other_nonemployment"}
 _DEBT_KINDS = {"current_debt", "simultaneous_loan", "mortgage_obligations"}
 _EXCLUSIONS = (
@@ -220,7 +220,7 @@ def _review_documents(review, calculation, qm):
 def record(rt, request, review, *, by):
     """Save the signed assessment only after checking its terms and linked documents."""
     if not by:
-        raise FactError("Identify the underwriter recording the assessment.")
+        raise FactError("Identify the Credit Analyst who records the assessment.")
     with transaction(rt.conn):
         application = _request(rt, request)
         ctx = _context(rt)
@@ -228,7 +228,7 @@ def record(rt, request, review, *, by):
             raise FactError("Establish that the request is covered before recording an ATR conclusion.")
         conclusion, rationale = review.get("conclusion"), review.get("rationale")
         if conclusion not in ("can_repay", "cannot_repay") or not _nonempty(rationale):
-            raise FactError("Record the underwriter’s conclusion and reasons after considering the evidence.")
+            raise FactError("Record the Credit Analyst’s conclusion and reasons after considering the evidence.")
         docs = _linked_document_ids(rt, application, rt.clock.now())
         document = review.get("document_id")
         if not isinstance(document, str) or document not in docs:
@@ -241,7 +241,7 @@ def record(rt, request, review, *, by):
             raise FactError("Select a current calculation with verified income, the covered payment and debts.")
         normalized = normalize_proposed_terms({request: review.get("terms")})
         if normalized is None:
-            raise FactError("Provide the complete terms reviewed by the underwriter.")
+            raise FactError("Provide the complete terms that the Credit Analyst reviewed.")
         _check_loan_basis(ctx, request, normalized[request], calculation["payment_basis"])
         factors = _check_factors(ctx, request, review, calculation, docs)
         qm = _qm_evidence(ctx, application, request, review, normalized[request], calculation, docs)

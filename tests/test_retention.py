@@ -12,6 +12,7 @@ from los.retention import (
     disposal_date,
     disposal_report,
     load_rules,
+    record_of,
     retention_class_for,
     set_retention_class,
 )
@@ -59,6 +60,21 @@ def test_every_row_of_the_table_is_in_the_csv(rt):
     assert len(rules) == 13
     assert rules["credit_review_file"].period_value == "retention_policy_years_after_payoff"
     assert rules["origination_snapshot"].mark == "P"
+
+
+@pytest.mark.spec("AR-22", "082")
+def test_atr_review_document_is_retained_three_years_from_consumation(rt):
+    from los.services.atr import REVIEW_EVENT
+
+    make(rt)
+    rt.conn.execute("INSERT INTO document (id, created_at, created_by) VALUES ('D1', ?, 'u1')", (NOW,))
+    record_event(rt, APP, REVIEW_EVENT, by="u1", evidence=("D1",), occurred_at=at(2027, 3, 1))
+    evidence = record_of(rt, "D1")
+    assert evidence.application_id == APP
+    assert "regz_atr_evidence" in evidence.classes
+    assert disposal_date(rt, evidence) is None
+    record_event(rt, APP, "EV-16", by="u1", occurred_at=at(2027, 3, 8))
+    assert disposal_date(rt, evidence) == date(2030, 3, 8)
 
 
 @pytest.mark.spec("RR-1")

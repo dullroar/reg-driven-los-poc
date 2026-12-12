@@ -21,10 +21,10 @@ def blockers(rt, application, gate_id, *, proposed_terms=None, at=None, decision
             reason = "Document whether the ability-to-repay rule applies"
         elif fact is None:
             code = "ATR_EVIDENCE_INCOMPLETE"
-            reason = "Verify the ability-to-repay factors and record the underwriter’s conclusion"
+            reason = "Verify the ability-to-repay factors and record the Credit Analyst’s conclusion"
         elif fact.value.get("conclusion") != "can_repay":
             code = "ATR_CONCLUSION_UNSUPPORTED"
-            reason = "The recorded underwriter conclusion does not support ability to repay"
+            reason = "The Credit Analyst’s conclusion shows an ability-to-repay concern"
         else:
             if closing:
                 proposed = normalize_proposed_terms({request: current_terms(rt, request, "executed")})

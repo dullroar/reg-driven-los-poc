@@ -18,6 +18,8 @@ The underwriter selects a current DTI evidence version, identifies the borrowers
 
 The portfolio test applies the published 2026 and 2027 points-and-fees tiers to documented points and fees and the separate total loan amount. It reads the latest comparable APR and APOR and supports fixed-rate and documented regular monthly ARM calculations using the full principal and term. The rule leaves cross-year tier selection and a missing asset limit in review. A documented qualifying prior-year asset measure can support an eligible application received before April 1.
 
+Add AR-22 to the Regulation Z regime list when the specification next changes. The Regulation Z mark uses the supported ATR conclusion for covered credit. A borrower can qualify for a supported non-QM offer while portfolio status needs review.
+
 ## Proposed change
 
 The documentary records show what an authorized staff member reviewed. The proof of concept holds document references and source versions. The lender remains responsible for authenticating documents, reproducing their contents, and checking that the points-and-fees classification, assets and count cover the right amounts and affiliates. Step rates and contract schedules without a supported capped monthly rate path require review for portfolio qualification.

@@ -330,6 +330,10 @@ class _Application:
                     problems.append(self.reason(ATTENTION, *args))
                 continue
             for subject_id in found:
+                if rule_id == "AR-22":
+                    reg_z = determinations.current(conn, "AR-03", subject_id)
+                    if reg_z is not None and reg_z.outcome == "exempt_business_or_agricultural_purpose":
+                        continue
                 current = determinations.current(conn, rule_id, subject_id)
                 if current is None:
                     text = f"{rule_id} has no determination."
@@ -338,7 +342,7 @@ class _Application:
                 citation = "; ".join(current.cites) or regime.citation
                 outcome = (
                     current.outcome
-                    if rule_id in {"AR-20", "AR-21"}
+                    if rule_id in {"AR-20", "AR-21", "AR-22"}
                     else str(determinations.effective_outcome(conn, rule_id, subject_id))
                 )
                 value = self.outcomes.get((rule_id, outcome), APPLIES_UNKNOWN)
@@ -375,6 +379,32 @@ class _Application:
                             citation,
                         )
                     )
+                if rule_id == "AR-22" and current.details.get("scope") == "covered":
+                    reviewed = current.details.get("general_atr_complete") is True
+                    if reviewed and current.details.get("repayment_conclusion") == "can_repay":
+                        applies = True
+                        decided.append(
+                            self.reason(
+                                IN_COMPLIANCE,
+                                rule_id,
+                                entity,
+                                subject_id,
+                                "The Credit Analyst recorded a supported ability-to-repay conclusion.",
+                                citation,
+                            )
+                        )
+                    else:
+                        problems.append(
+                            self.reason(
+                                ATTENTION,
+                                rule_id,
+                                entity,
+                                subject_id,
+                                "Review the Credit Analyst’s ability-to-repay conclusion and its evidence.",
+                                citation,
+                            )
+                        )
+                    continue
                 if regime.regime_id == "collateral_evaluation" and rule_id == "AR-13":
                     duty = current.details.get("income_capacity_documentation_required", "not_recorded")
                     if duty is None or duty is True:

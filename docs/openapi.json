@@ -16494,7 +16494,7 @@
         ]
       },
       "post": {
-        "description": "Record the underwriter\u2019s ability-to-repay conclusion.\n\nRoles: Credit Analyst.\n\nRecord the current calculation ID, reviewed loan terms, supporting records and underwriter conclusion.\n\nEvidence includes the application document ID, conclusion, rationale, review of income and expected changes,\nand the records for employment, simultaneous loans, mortgage obligations, debt and support, and credit history.\nThe optional portfolio QM evidence uses separate qualification criteria. A calculation never signs a conclusion.",
+        "description": "Record the Credit Analyst\u2019s ability-to-repay conclusion.\n\nRoles: Credit Analyst.\n\nRecord the current calculation ID, reviewed loan terms, supporting records and underwriter conclusion.\n\nEvidence includes the application document ID, conclusion, rationale, review of income and expected changes,\nand the records for employment, simultaneous loans, mortgage obligations, debt and support, and credit history.\nThe optional portfolio QM evidence uses separate qualification criteria. A calculation never signs a conclusion.",
         "operationId": "underwriting.record_atr",
         "parameters": [
           {
@@ -16610,7 +16610,7 @@
             "X-LOS-User": []
           }
         ],
-        "summary": "Record the underwriter\u2019s ability-to-repay conclusion",
+        "summary": "Record the Credit Analyst\u2019s ability-to-repay conclusion",
         "tags": [
           "underwriting"
         ],

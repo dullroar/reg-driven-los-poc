@@ -24,7 +24,7 @@ def preview(call: Call) -> dict:
     "underwriting.record_atr",
     "POST",
     "/credit-requests/{credit_request_id}/atr",
-    summary="Record the underwriter’s ability-to-repay conclusion",
+    summary="Record the Credit Analyst’s ability-to-repay conclusion",
     roles=("underwriter",),
     body={"evidence": "Object"},
 )

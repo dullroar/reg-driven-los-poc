@@ -90,7 +90,7 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
         return result("not_applicable", "The primary purpose is not consumer credit.")
     links = ctx.children("credit_request", request_id, "collateral_link")
     if not links:
-        return result("not_applicable", "The request has no linked collateral.")
+        return result("not_applicable", "The credit request has no linked collateral.")
     dwelling, unknown = False, False
     for link in links:
         collateral = ctx.parent("collateral_link", link, "collateral")
@@ -298,7 +298,13 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
     missing = [name for name in required if factors.get(name) not in ("verified", "not_applicable")]
     if calculated["status"] != "complete":
         missing.append("verified income, debts and covered payment")
-    details.update(factors=factors, missing=missing, general_atr_complete=not missing, dti=calculated)
+    details.update(
+        factors=factors,
+        missing=missing,
+        general_atr_complete=not missing,
+        repayment_conclusion=evidence.get("conclusion"),
+        dti=calculated,
+    )
     status, presumption, qm_dti = _qm(ctx, evidence.get("qm", {}), dti)
     details.update(qm_status=status, presumption=presumption, qm_dti=qm_dti)
     outcome = (

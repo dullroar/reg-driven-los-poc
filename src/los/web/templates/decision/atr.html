@@ -14,7 +14,7 @@
   <h3>{{ ("credit_request:" ~ item.request_id) | name }}</h3>
   {% if item.details.scope == "covered" %}
   <dl class="facts">
-    <dt>Underwriter’s conclusion</dt>
+    <dt>Credit Analyst’s conclusion</dt>
     <dd>
       {% if item.conclusion == "can_repay" %}Ability to repay supported
       {% elif item.conclusion == "cannot_repay" %}Ability to repay unsupported

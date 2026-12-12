@@ -33,6 +33,7 @@ HOME = {
     ("AR-17", APP): "not_required",
     ("AR-18", CR): "score_disclosure_exception",
     ("AR-19", CR): "not_hvcre",
+    ("AR-22", CR): "non_qm",
     ("G-03", APP): "not_joint",
 }
 
@@ -48,11 +49,23 @@ def _determine(rt, rule_id, subject_id, outcome):
         "UPDATE determination SET superseded_at = 'x' WHERE rule_id = ? AND subject_id = ? AND superseded_at IS NULL",
         (rule_id, subject_id),
     )
+    details = (
+        {"scope": "covered", "general_atr_complete": True, "repayment_conclusion": "can_repay"}
+        if rule_id == "AR-22" and outcome == "non_qm"
+        else {}
+    )
     cursor = rt.conn.execute(
         "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, missing_facts,"
         " facts_read, params_read, outcomes_read, rationale, cites, evaluated_at)"
         " VALUES (?, '1', 'x', ?, ?, ?, '[]', '{}', '{}', '{}', '', ?, ?)",
-        (rule_id, subject_id, outcome, json.dumps({}), json.dumps([f"cite of {rule_id}"]), rt.clock.now().isoformat()),
+        (
+            rule_id,
+            subject_id,
+            outcome,
+            json.dumps(details),
+            json.dumps([f"cite of {rule_id}"]),
+            rt.clock.now().isoformat(),
+        ),
     )
     return cursor.lastrowid
 
