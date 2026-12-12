@@ -188,6 +188,7 @@ def current_dated_wait_snapshot(rt, request_id, settlement, charges, *, as_of):
         for item in charges:
             if item.get("kind") == "prepaid_interest":
                 continue
+            validate_dated_apr_charge_allocation(item)
             amount = rt.store.get("fee", item["fee_id"], "amount")
             if amount is None or amount.value != Decimal(item["amount"]):
                 raise ValueError("Recalculate the dated APR from the final fee amounts.")
@@ -245,3 +246,15 @@ def previous_closing_disclosure(rows, events, request_id, as_of):
         return row, snapshot
     except (TypeError, KeyError, AttributeError) as exc:
         raise ValueError("Earlier Closing Disclosure evidence needs review.") from exc
+
+
+def validate_dated_apr_charge_allocation(item):
+    """Refuse payer changes not represented in the current T06 calculation."""
+    try:
+        paid = item["paid"]
+        if paid["borrower_at"] + paid["borrower_before"] != item["amount"] or any(
+            paid[key] != 0 for key in ("seller_at", "seller_before", "others")
+        ):
+            raise ValueError("The fee payer allocation needs a reconciled dated APR calculation.")
+    except (KeyError, TypeError) as exc:
+        raise ValueError("The fee payer allocation needs a reconciled dated APR calculation.") from exc

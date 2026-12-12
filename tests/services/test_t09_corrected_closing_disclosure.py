@@ -216,3 +216,19 @@ def test_corrected_closing_disclosure_uses_mortgage_tolerance_for_fee_only_apr_i
     }
     new = {**common, "finance_charge": "275", "prepaid_finance_charge": "75", "irregular": False}
     assert corrected_wait_decision(old, new)["new_wait_required"] is False
+
+
+def test_corrected_closing_disclosure_rejects_unreconciled_payer_allocation_for_apr():
+    from los.notices.corrected_closing_disclosure import validate_dated_apr_charge_allocation
+
+    paid = {
+        "borrower_at": D("50"),
+        "borrower_before": D("0"),
+        "seller_at": D("50"),
+        "seller_before": D("0"),
+        "others": D("0"),
+    }
+    with pytest.raises(ValueError, match="payer"):
+        validate_dated_apr_charge_allocation({"fee_id": "fee", "amount": D("100"), "paid": paid})
+    paid.update(borrower_at=D("100"), seller_at=D("0"))
+    validate_dated_apr_charge_allocation({"fee_id": "fee", "amount": D("100"), "paid": paid})
