@@ -54,3 +54,61 @@ def test_corrected_closing_disclosure_product_or_added_penalty_needs_wait_even_w
     assert corrected_wait_decision(previous, actual)["new_wait_required"]
     actual.update(product="Fixed Rate", prepayment_penalty=True)
     assert corrected_wait_decision(previous, actual)["new_wait_required"]
+
+
+def test_corrected_closing_disclosure_snapshot_reconciles_executed_and_t06():
+    from los.notices.corrected_closing_disclosure import verified_dated_wait_snapshot
+
+    payments = [(date(2027 + ((i + 3) // 12), ((i + 3) % 12) + 1, 1), D("100")) for i in range(12)]
+    apr, _ = dated_aprs_for_prepaid_charges(
+        settlement_on=date(2027, 3, 1),
+        principal=D("1000"),
+        payments=payments,
+        actual_prepaid_charge=D("0"),
+        disclosed_prepaid_charge=D("0"),
+    )
+    settlement = {
+        "loan_amount": "1000",
+        "closing_date": "2027-03-01",
+        "disbursement_date": "2027-03-01",
+        "product": "Fixed Rate",
+        "prepayment_penalty": False,
+    }
+    projection = {
+        "loan_amount": D("1000"),
+        "interest_rate": D("7"),
+        "principal_and_interest": D("100"),
+        "scheduled_payments": [
+            {"principal_and_interest": amount, "mortgage_insurance": D("0")} for _, amount in payments
+        ],
+    }
+    executed = {
+        "amount": D("1000"),
+        "rate": D("7"),
+        "payment_amount": D("100"),
+        "payment_frequency": "monthly",
+        "first_payment_date": payments[0][0],
+        "maturity_date": payments[-1][0],
+    }
+    schedule = {
+        "finance_start": "2027-03-01",
+        "prepaid_finance_charges": "0",
+        "advances": [{"date": "2027-03-01", "gross": "1000", "net": "1000"}],
+        "payments": [{"date": day.isoformat(), "amount": str(amount)} for day, amount in payments],
+    }
+    calc = {"finance_charge": "200", "amount_financed": "1000"}
+    result = verified_dated_wait_snapshot(
+        "r", settlement, projection, executed, schedule, calc, apr.quantize(D(".001"), rounding=ROUND_HALF_UP)
+    )
+    assert result["credit_request_id"] == "r"
+    assert result["finance_charge"] == "200"
+    with pytest.raises(ValueError, match="executed"):
+        verified_dated_wait_snapshot(
+            "r",
+            settlement,
+            projection,
+            {**executed, "amount": D("999")},
+            schedule,
+            calc,
+            apr.quantize(D(".001"), rounding=ROUND_HALF_UP),
+        )
