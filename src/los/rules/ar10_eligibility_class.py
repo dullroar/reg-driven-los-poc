@@ -87,7 +87,7 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
             cites=CITES,
         )
 
-    pm_path = _processing_marketing_path(ctx, party_id)
+    pm_path = _processing_marketing_path(ctx, party_id) if party_kind != "individual" else None
     if pm_path is not None:
         return Result(
             PROCESSING_MARKETING,
@@ -171,19 +171,20 @@ def _processing_marketing_path(ctx: RuleContext, party_id: str) -> str | None:
         return None
 
     missing: list[str] = []
-    if direct == YES:
-        return PATH_PM_DIRECT
-    if direct != NO:
+    if direct not in (YES, NO):
         missing.append("pm_direct_extension_of_eligible_operation")
 
     if ownership is None:
         missing.append("pm_eligible_ownership_pct")
     else:
-        if ownership > _share(ctx.param("pm_majority_ownership_pct")):
-            return PATH_PM_MAJORITY
-        if control == YES:
-            return PATH_PM_MINORITY_CONTROL
-        if control != NO:
+        majority = ownership > _share(ctx.param("pm_majority_ownership_pct"))
+        controlled = not majority and control == YES
+        if majority or controlled:
+            if throughput is None:
+                missing.append("pm_throughput_supplied_pct")
+            elif throughput > 0:
+                return PATH_PM_MAJORITY if majority else PATH_PM_MINORITY_CONTROL
+        if not majority and control != YES and control != NO:
             missing.append("pm_eligible_voting_or_management_control")
         if ownership >= _share(ctx.param("pm_minority_ownership_pct")):
             if throughput is None:
@@ -194,9 +195,49 @@ def _processing_marketing_path(ctx: RuleContext, party_id: str) -> str | None:
                 if representation != NO:
                     missing.append("pm_board_or_management_representation")
 
+    if direct == YES:
+        proof = ctx.fact("party", party_id, "pm_direct_extension_assessment", default=None)
+        status = _direct_extension_status(proof)
+        if status == "established":
+            return PATH_PM_DIRECT
+        if status == "unknown":
+            missing.append("pm_direct_extension_assessment")
     if missing:
         raise MissingFact("party", party_id, missing[0])
     return None
+
+
+def _direct_extension_status(proof: object) -> str:
+    """Assess the documented path-5 conclusions and the two independent share tests."""
+    if not isinstance(proof, dict):
+        return "unknown"
+    keys = (
+        "created_for_borrower_and_would_not_exist_without",
+        "supports_borrower_through_value_added",
+        "functionally_integrated",
+        "regular_receipt",
+    )
+    if any(proof.get(key) is False for key in keys):
+        return "failed"
+    identity = ("reference", "eligible_borrower_id", "borrower_operation_id")
+    if any(not isinstance(proof.get(key), str) or not proof[key].strip() for key in identity):
+        return "unknown"
+    if any(proof.get(key) is not True for key in keys):
+        return "unknown"
+    shares = []
+    for key in ("borrower_share_of_operation_throughput", "operation_share_of_borrower_output"):
+        value = proof.get(key)
+        try:
+            share = Decimal(str(value)) if value is not None and not isinstance(value, bool) else None
+            if share is not None and (not share.is_finite() or not 0 <= share <= 1):
+                share = None
+        except (ValueError, ArithmeticError):
+            share = None
+        shares.append(share)
+    throughput, output = shares
+    if (throughput is not None and throughput >= Decimal("0.20")) or (output is not None and output >= Decimal("0.50")):
+        return "established"
+    return "unknown" if None in shares else "failed"
 
 
 def _farm_related_service_scope(ctx: RuleContext, party_id: str) -> str | None:

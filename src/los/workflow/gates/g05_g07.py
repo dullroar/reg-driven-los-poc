@@ -729,6 +729,9 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
                     "DL-17",
                 )
             )
+    from los.workflow.gates.g01_g04 import ar11_scope_blockers
+
+    blockers.extend(ar11_scope_blockers(rt, application_id, "G05"))
     for credit_request_id in ids:
         blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))

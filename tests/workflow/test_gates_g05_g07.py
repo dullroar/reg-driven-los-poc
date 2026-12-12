@@ -923,3 +923,27 @@ def test_ybs_g05_unresolved_actual_scope_not_cured_by_override(grt):
     )
     result = _g05(grt)
     assert any(item.code == "G05_INDETERMINATE_DETERMINATION" and item.spec_id == "AR-14" for item in result.blockers)
+
+
+@pytest.mark.spec("G-05", "AR-11")
+def test_g05_holds_processing_scope_that_changed_after_offer(grt):
+    from tests.rules.test_ar11 import context, run
+
+    case = (("agricultural", "processing_marketing", "100000.00"),)
+    failed = run(context(allocations=case, processing_throughput="N"))
+    _determine(grt, "AR-11", APP, failed.outcome, **failed.details)
+    assert "G05_AR11_OUTSIDE_SCOPE" in _codes(_g05(grt))
+    valid = run(context(allocations=case, processing_throughput="Y"))
+    _determine(grt, "AR-11", APP, valid.outcome, **valid.details)
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "AR-11")
+def test_g05_reads_changed_processing_fact_without_rerunning_rule(grt):
+    _row(grt, "purpose_allocation", "PA-PM", credit_request_id=REQUEST)
+    _fact(grt, "purpose_allocation", "PA-PM", "use_of_proceeds", "processing_marketing")
+    _fact(grt, "purpose_allocation", "PA-PM", "borrower_regularly_produces_throughput", "Y")
+    _determine(grt, "AR-11", APP, "full_time", purpose_allocation_ids_outside_scope=[])
+    assert _g05(grt).passed
+    _fact(grt, "purpose_allocation", "PA-PM", "borrower_regularly_produces_throughput", "N")
+    assert "G05_AR11_OUTSIDE_SCOPE" in _codes(_g05(grt))

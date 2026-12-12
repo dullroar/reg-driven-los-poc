@@ -1,6 +1,6 @@
 ---
 id: 07-elig
-status: pending
+status: done
 depends_on: [06-ecoa]
 touches:
   - src/los/rules/ar10_eligibility_class.py
@@ -18,9 +18,9 @@ touches:
   - plans/compliance-audit-transfer/records/elig.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar10.py tests/rules/test_ar11.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/elig.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T23:41:25Z"
+evidence: "python3 scripts/dev.py test tests/rules/test_ar10.py tests/rules/test_ar11.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/elig.md passed on 2026-12-12. 82 rule tests and 137 issue files passed. The related API and workflow tests passed 112 outside the sandbox. See records/elig.md."
 ---
 
 # ELIG

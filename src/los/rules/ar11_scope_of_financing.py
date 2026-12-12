@@ -206,11 +206,17 @@ def _principal_applicant(ctx: RuleContext, application_id: str) -> str:
 
 def _allocations_outside_scope(ctx: RuleContext, application_id: str, posture: str) -> list[tuple[str, str]]:
     """Return (allocation ID, use of proceeds) for each allocation that the posture does not permit."""
-    if posture == FULL_TIME:
-        return []
     outside = []
     for credit_request_id in ctx.children("application", application_id, "credit_request"):
         for allocation_id in ctx.children("credit_request", credit_request_id, "purpose_allocation"):
+            use = ctx.fact("purpose_allocation", allocation_id, "use_of_proceeds", default=None)
+            if use == "processing_marketing":
+                produces = ctx.fact("purpose_allocation", allocation_id, "borrower_regularly_produces_throughput")
+                if produces != "Y":
+                    outside.append((allocation_id, use))
+                    continue
+            if posture == FULL_TIME:
+                continue
             purpose_class = ctx.fact("purpose_allocation", allocation_id, "purpose_class")
             if posture == PART_TIME:
                 # Personal, family and household uses are the mortgage and family needs of a part-time farmer.
