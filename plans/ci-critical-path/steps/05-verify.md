@@ -1,14 +1,14 @@
 ---
 id: 05-verify
-status: pending
+status: done
 depends_on: [04-merge-check]
 touches:
   - plans/ci-critical-path/records/verification.md
 lane: none
 gate: python3 scripts/check_ci.py && python3 scripts/dev.py check && python3 scripts/check_context.py && test -s plans/ci-critical-path/records/verification.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T22:08:00Z"
+evidence: "python3 scripts/check_ci.py && python3 scripts/dev.py check && python3 scripts/check_context.py && test -s plans/ci-critical-path/records/verification.md passed on 2026-12-12. The three four-shard pairs missed both thresholds. The retained workflow, the exact-head merge guard and all four experimental failure probes were verified on GitHub. See records/verification.md."
 ---
 
 # Verify
@@ -26,3 +26,10 @@ In the scratch workflow, show that a shard failure, missing artifact, cancelled 
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+## Outcome
+
+The [verification record](../records/verification.md) contains all three
+pairs, the two-shard pilot, worker calibration and four fault probes. Commit
+`1adff05` restores the landed workflow and keeps the merge guard. The full
+local step gate and the hosted checks passed on the retained code.
