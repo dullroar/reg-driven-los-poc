@@ -1,0 +1,76 @@
+"""Versioned evidence and calculation for a request's ATR debt-to-income ratio."""
+
+from los.calc.dti import calculate
+from los.db.connection import transaction
+from los.errors import FactError
+from los.runtime import Runtime
+
+ATTRIBUTE = "dti_evidence"
+
+
+def _scope(rt, application_id, credit_request_id):
+    row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id = ?", (credit_request_id,)).fetchone()
+    if row is None or row["application_id"] != application_id:
+        raise FactError("The credit request does not belong to the application.")
+
+
+def _versions(rt, request_id):
+    rows = rt.conn.execute(
+        "SELECT fact_id, entity, entity_id, attribute FROM fact WHERE superseded_at IS NULL AND "
+        "((entity = 'credit_request' AND entity_id = ? AND attribute != ?) OR "
+        "(entity = 'pricing_terms' AND entity_id IN (SELECT id FROM pricing_terms WHERE credit_request_id = ?))) "
+        "ORDER BY entity, entity_id, attribute",
+        (request_id, ATTRIBUTE, request_id),
+    )
+    return [dict(row) for row in rows]
+
+
+def record(rt: Runtime, application_id: str, credit_request_id: str, evidence: dict, *, by: str):
+    """Record an evidence version, including the request and pricing fact versions on file."""
+    _scope(rt, application_id, credit_request_id)
+    if not isinstance(evidence, dict) or not by:
+        raise FactError("The calculation needs an evidence object and a named recorder.")
+    if not isinstance(evidence.get("loan"), dict) or any(
+        not isinstance(evidence.get(k), list) for k in ("income", "debts")
+    ):
+        raise FactError("Provide loan, income and debts evidence.")
+    if any(not isinstance(item, dict) for k in ("income", "debts") for item in evidence[k]):
+        raise FactError("Each income and debt item must be an object.")
+    try:
+        calculate(evidence)
+    except (TypeError, ValueError, ArithmeticError) as exc:
+        raise FactError(f"Invalid DTI evidence: {exc}") from None
+    with transaction(rt.conn):
+        rt.store.set(
+            "credit_request",
+            credit_request_id,
+            ATTRIBUTE,
+            {"evidence": evidence, "source_versions": _versions(rt, credit_request_id)},
+            source="staff_observed",
+            collected_by=by,
+            change_reason="DTI evidence updated",
+        )
+    return preview(rt, application_id, credit_request_id)
+
+
+def preview(rt: Runtime, application_id: str, credit_request_id: str):
+    """Return the current input version, calculation and source freshness."""
+    _scope(rt, application_id, credit_request_id)
+    fact = rt.store.get("credit_request", credit_request_id, ATTRIBUTE)
+    if fact is None:
+        return {"calculation_id": None, "input_version": None, "status": "missing"}
+    value = fact.value
+    versions = _versions(rt, credit_request_id)
+    stale = versions != value["source_versions"]
+    result = calculate(value["evidence"])
+    if stale:
+        result["status"] = "stale"
+        result["exclusions"].append("Request or pricing facts changed after the evidence was recorded.")
+    return {
+        "calculation_id": fact.fact_id,
+        "input_version": fact.fact_id,
+        **result,
+        "payment_basis": value["evidence"]["loan"],
+        "source_versions": value["source_versions"],
+        "stale": stale,
+    }
