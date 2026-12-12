@@ -1,15 +1,15 @@
 ---
 id: 06-verify
-status: pending
+status: done
 depends_on: [05-common-gate]
 touches:
   - plans/test-gate-performance/records/verification.md
   - tests/operations/test_registry.py
 lane: none
 gate: python3 scripts/dev.py check && LOS_TEST_PROCESSES=1 python3 scripts/dev.py check && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/check_api_parity.py --docs && python3 test-cases/run.py && python3 scripts/check_context.py && test -s plans/test-gate-performance/records/verification.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T18:48:00Z"
+evidence: Exact gate clauses exited 0 on corrected candidate 0809096 on 2026-12-12. Three-run median 255.19 s vs 1465.70 s. 4,961 tests and 23 subtests passed in both modes. System 68 of 68 passed. All 14 added cases passed in isolation. See records/verification.md.
 ---
 
 # Verify
