@@ -7,7 +7,12 @@ def test_hmda_cost_fields_use_stored_actual_values():
     snapshot = {
         "closing_disclosure": {
             "costs": {"loan_costs": "1250.30", "general_lender_credits": "-150.00", "discount_points": "125.50"},
-            "loan": {"interest_rate": "6.125", "term_months": 360, "prepayment_penalty_months": 30},
+            "loan": {
+                "interest_rate": "6.125",
+                "term_months": 360,
+                "prepayment_penalty": True,
+                "prepayment_penalty_months": 30,
+            },
         },
         "settlement_charges": [{"section": "f1", "paid": {"borrower_at": "250.20", "borrower_before": "10.00"}}],
     }
@@ -20,6 +25,8 @@ def test_hmda_cost_fields_use_stored_actual_values():
         "6.125",
         "30",
     ]
+    snapshot["closing_disclosure"]["settlement"] = {"prepayment_penalty": False}
+    assert disclosure_cells(snapshot)["79"][1]
 
 
 def test_hmda_cost_fields_keep_zero_blank_and_review_distinct():

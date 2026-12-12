@@ -7,7 +7,7 @@ from los.spec import implements
 
 def _amount(value):
     try:
-        if isinstance(value, bool) or value is None:
+        if isinstance(value, (bool, float)) or value is None:
             return None
         result = Decimal(str(value))
         return result if result.is_finite() and result >= 0 else None
@@ -69,9 +69,18 @@ def disclosure_cells(snapshot):
     result["77"] = _cell(credit, "lender credits", blank_zero=True)
     result["78"] = _cell(loan.get("interest_rate"), "interest rate")
     months = loan.get("prepayment_penalty_months")
-    if months is None and (loan.get("prepayment_penalty") is False or settlement.get("prepayment_penalty") is False):
+    penalty_facts = {
+        values["prepayment_penalty"] for values in (loan, settlement) if type(values.get("prepayment_penalty")) is bool
+    }
+    if months is None and penalty_facts == {False}:
         result["79"] = ["NA", ""]
-    elif type(months) is int and months > 0 and type(loan.get("term_months")) is int and months <= loan["term_months"]:
+    elif (
+        penalty_facts == {True}
+        and type(months) is int
+        and months > 0
+        and type(loan.get("term_months")) is int
+        and months <= loan["term_months"]
+    ):
         result["79"] = [str(months), ""]
     else:
         result["79"] = ["", "The prepayment penalty term needs review."]
@@ -154,7 +163,7 @@ def select_disclosure(rt, application_id, request_id, cutoff):
     }
 
 
-def apply_cost_fields(rt, row, cutoff, *, evidence=None):
+def apply_cost_fields(rt, row, cutoff, *, evidence=None, disclosure_not_required=False):
     """Apply action and applicability rules, then use a verified disclosure."""
     action = row.get("action_taken_external")
     cells = row.setdefault("fig_values", {})
@@ -181,6 +190,12 @@ def apply_cost_fields(rt, row, cutoff, *, evidence=None):
             cells["79"] = ["NA", ""]
     if action == "6":
         cells["79"] = ["NA", ""]
+    if action in {"2", "8"}:
+        from los.reports.hmda_fig_term_values import approved_rate_cell
+
+        rate = approved_rate_cell(rt, row["application_id"], row["credit_request_id"], row.get("action_date"), evidence)
+        if rate is not None:
+            cells["78"] = rate
     if action in {"2", "3", "4", "5", "7", "8"} and not (reverse == "1" or business is True):
         from datetime import date, datetime
         from zoneinfo import ZoneInfo
@@ -217,8 +232,12 @@ def apply_cost_fields(rt, row, cutoff, *, evidence=None):
     if snapshot is None:
         from los.reports.hmda_fig_format import _NEEDS_LATER_SOURCE
 
+        no_cd_required = disclosure_not_required and source is not None
         for number in targets:
-            if number in (73, 75, 76, 77) and excluded:
+            if number in (73, 75, 76, 77) and (excluded or no_cd_required):
+                cells[str(number)] = ["NA", ""]
+                continue
+            if number == 78 and no_cd_required:
                 continue
             if number == 79 and (reverse == "1" or business is True or business == "true"):
                 continue

@@ -11,7 +11,7 @@ The HMDA register reports the applicable disclosure amounts and loan terms for e
 
 ## The problem
 
-A historical summary does not establish a complete delivered Closing Disclosure. An absent local disclosure does not prove that no applicable disclosure exists outside the system. The register keeps these cases for review. It also keeps an approved but not accepted rate for review when the applicable approved rate version is not established. The source for a non-TRID originated rate needs a separate applicability decision. An unknown prepayment penalty term also needs review.
+A historical summary does not establish a complete delivered Closing Disclosure. An absent local disclosure leaves the costs for review unless a documented coverage decision makes them inapplicable. An approved but not accepted rate needs a term version tied to the approval decision. A non-TRID originated rate uses a separately documented coverage result and executed term. An unknown prepayment penalty term needs review.
 
 The supported structured purchase disclosure records the ATR scope, borrower-paid loan costs and origination charges, discount points, general lender credits, interest rate, and penalty term. Other loan types need a structured disclosure and source evidence for their applicable amounts. A valid partial exemption needs separate institution evidence.
 
@@ -21,4 +21,4 @@ The register uses a verified original communication for the request and reportin
 
 ## Proposed change
 
-Add documented applicability and versioned approved-term evidence for other transactions. Add structured disclosure content for the other loan types before reporting their cost values.
+Add the missing applicability and term evidence for other transactions. Add structured disclosure content for the other loan types before reporting their cost values.

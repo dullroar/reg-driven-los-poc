@@ -5,10 +5,64 @@ version. An executed term-set rate is usable only when its version is unique.
 See Regulation C sections 1003.4(a)(21), (22), (25), and (27).
 """
 
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.reports.hmda_register_evidence import Evidence
+from los.workflow.events import events_of
+
+
+def approved_rate_cell(rt, application_id, request_id, action_date, evidence=None):
+    """Read a term version written by the request's approval decision."""
+    if not isinstance(action_date, str):
+        return None
+    zone = ZoneInfo(INSTITUTION_ZONE)
+    try:
+        as_of = date.fromisoformat(action_date)
+    except ValueError:
+        return None
+    decisions = [
+        event
+        for event in events_of(rt, application_id, "EV-10")
+        if event.payload.get("state") == "approved"
+        and isinstance(event.payload.get("approved_request_ids"), list)
+        and request_id in event.payload["approved_request_ids"]
+        and event.occurred_at.astimezone(zone).date() <= as_of
+        and event.recorded_at <= rt.clock.now()
+    ]
+    if not decisions:
+        return None
+    latest = max(event.occurred_at for event in decisions)
+    matches = [event for event in decisions if event.occurred_at == latest]
+    if len(matches) != 1:
+        return None
+    (decision,) = matches
+    rows = rt.conn.execute(
+        "SELECT term_set_id, rate, recorded_at FROM term_set"
+        " WHERE credit_request_id = ? AND stage = 'approved' AND recorded_by = ?",
+        (request_id, decision.recorded_by),
+    )
+    try:
+        versions = [
+            row
+            for row in rows
+            if decision.occurred_at <= datetime.fromisoformat(row["recorded_at"]) <= decision.recorded_at
+        ]
+        if len(versions) != 1:
+            return None
+        (version,) = versions
+        rate = Decimal(str(version["rate"]))
+        if not rate.is_finite() or rate < 0:
+            return None
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if evidence is not None:
+        evidence.add("fig:78", "record", decision.event_id, name="approval_event")
+        evidence.add("fig:78", "record", version["term_set_id"], name="term_set")
+    return [format(rate, "f"), ""]
 
 
 def term_cells(
