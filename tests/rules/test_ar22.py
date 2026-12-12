@@ -27,3 +27,21 @@ def test_atr_presumption_and_transfer():
     assert portfolio_transfer(date(2026, 1, 1), date(2026, 7, 1), small_creditor=True) is True
     assert portfolio_transfer(date(2026, 1, 1), date(2026, 7, 1), small_creditor=False) is False
     assert portfolio_transfer(date(2026, 1, 1), date(2029, 1, 1), small_creditor=False) is True
+
+
+def test_atr_scope_consumer_dwelling_and_known_non_dwelling():
+    from los.rules.ar22_ability_to_repay import assess_coverage
+    from los.rules.base import RuleContext
+
+    def scope(kind, purpose='consumer'):
+        return assess_coverage(RuleContext.for_test(
+            facts={('collateral', 'C'): {'collateral_type': kind}},
+            children={('credit_request', 'R', 'collateral_link'): ['L']},
+            parents={('collateral_link', 'L', 'collateral'): 'C'},
+            outcomes={('AR-01', 'R'): purpose},
+        ), 'R').details['scope']
+
+    assert scope('dwelling_1_4') == 'covered'
+    assert scope('equipment') == 'not_applicable'
+    assert scope('farm_real_estate') == 'unresolved'
+    assert scope('dwelling_1_4', 'business_commercial') == 'not_applicable'
