@@ -9,8 +9,9 @@ from los.calc.closing_disclosure_wait import dated_aprs_for_prepaid_charges, nee
 def corrected_wait_decision(previous, actual):
     """Compare one disclosed CD with one actual same-schedule fee change.
 
-    Evidence authority and chronology are checked by the caller. Changes to
-    the payment schedule require a separate calculation and are not inferred.
+    Evidence authority and chronology are checked by the caller. A change in
+    schedule is calculated from the actual dated cash flows. A mortgage-specific
+    corresponding rate needs reconciled prepaid finance-charge evidence.
     """
     if not previous.get("credit_request_id") or previous.get("credit_request_id") != actual.get("credit_request_id"):
         raise ValueError("The disclosures must belong to the same request.")
@@ -23,29 +24,22 @@ def corrected_wait_decision(previous, actual):
             raise ValueError("The prepayment penalty needs documented evidence.")
         if old_product != new_product or (not old_penalty and new_penalty):
             return {"new_wait_required": True, "actual_apr": None, "corresponding_apr": None}
-        old_payments = [(date.fromisoformat(day), Decimal(amount)) for day, amount in previous["payments"]]
-        actual_payments = [(date.fromisoformat(day), Decimal(amount)) for day, amount in actual["payments"]]
-        if (
-            Decimal(previous["loan_amount"]) != Decimal(actual["loan_amount"])
-            or previous["settlement_on"] != actual["settlement_on"]
-            or old_payments != actual_payments
-        ):
-            raise ValueError("A changed payment schedule needs review.")
         old_charge, new_charge = Decimal(previous["finance_charge"]), Decimal(actual["finance_charge"])
         old_prepaid, new_prepaid = (
             Decimal(previous["prepaid_finance_charge"]),
             Decimal(actual["prepaid_finance_charge"]),
         )
-        if new_charge - old_charge != new_prepaid - old_prepaid:
-            raise ValueError("The finance charge change needs supported allocation evidence.")
-        payments = actual_payments
-        actual_apr, corresponding = dated_aprs_for_prepaid_charges(
-            settlement_on=date.fromisoformat(actual["settlement_on"]),
-            principal=Decimal(actual["loan_amount"]),
-            payments=payments,
-            actual_prepaid_charge=new_prepaid,
-            disclosed_prepaid_charge=old_prepaid,
-        )
+        payments = [(date.fromisoformat(day), Decimal(amount)) for day, amount in actual["payments"]]
+        args = {
+            "settlement_on": date.fromisoformat(actual["settlement_on"]),
+            "principal": Decimal(actual["loan_amount"]),
+            "payments": payments,
+            "actual_prepaid_charge": new_prepaid,
+        }
+        actual_apr, _ = dated_aprs_for_prepaid_charges(**args, disclosed_prepaid_charge=new_prepaid)
+        corresponding = None
+        if new_charge - old_charge == new_prepaid - old_prepaid:
+            _, corresponding = dated_aprs_for_prepaid_charges(**args, disclosed_prepaid_charge=old_prepaid)
         wait = needs_corrected_wait(
             disclosed_apr=Decimal(previous["apr"]),
             actual_apr=actual_apr,

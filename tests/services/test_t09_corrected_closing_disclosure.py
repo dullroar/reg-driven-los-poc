@@ -232,3 +232,61 @@ def test_corrected_closing_disclosure_rejects_unreconciled_payer_allocation_for_
         validate_dated_apr_charge_allocation({"fee_id": "fee", "amount": D("100"), "paid": paid})
     paid.update(borrower_at=D("100"), seller_at=D("0"))
     validate_dated_apr_charge_allocation({"fee_id": "fee", "amount": D("100"), "paid": paid})
+
+
+def test_corrected_closing_disclosure_changed_rate_uses_actual_dated_schedule():
+    payments = [(date(2027 + ((i + 3) // 12), ((i + 3) % 12) + 1, 1), D("100")) for i in range(12)]
+    prior_rate, _ = dated_aprs_for_prepaid_charges(
+        settlement_on=date(2027, 3, 1),
+        principal=D("1000"),
+        payments=payments,
+        actual_prepaid_charge=D("0"),
+        disclosed_prepaid_charge=D("0"),
+    )
+    common = {
+        "credit_request_id": "r",
+        "product": "Fixed Rate",
+        "prepayment_penalty": False,
+        "loan_amount": "1000",
+        "settlement_on": "2027-03-01",
+        "prepaid_finance_charge": "0",
+        "irregular": False,
+    }
+    old = {
+        **common,
+        "apr": str(prior_rate.quantize(D(".001"), rounding=ROUND_HALF_UP)),
+        "finance_charge": "200",
+        "payments": [(day.isoformat(), str(amount)) for day, amount in payments],
+    }
+
+    def changed(amount, finance):
+        return {**common, "finance_charge": finance, "payments": [(day.isoformat(), amount) for day, _ in payments]}
+
+    assert not corrected_wait_decision(old, changed("100.01", "200.12"))["new_wait_required"]
+    assert corrected_wait_decision(old, changed("120", "440"))["new_wait_required"]
+    with pytest.raises(ValueError, match="correspond"):
+        corrected_wait_decision(old, changed("101", "212"))
+
+
+def test_corrected_closing_disclosure_changed_settlement_date_uses_actual_dates():
+    payments = [(date(2027 + ((i + 3) // 12), ((i + 3) % 12) + 1, 1), D("100")) for i in range(12)]
+    prior_rate, _ = dated_aprs_for_prepaid_charges(
+        settlement_on=date(2027, 3, 1),
+        principal=D("1000"),
+        payments=payments,
+        actual_prepaid_charge=D("0"),
+        disclosed_prepaid_charge=D("0"),
+    )
+    common = {
+        "credit_request_id": "r",
+        "product": "Fixed Rate",
+        "prepayment_penalty": False,
+        "loan_amount": "1000",
+        "prepaid_finance_charge": "0",
+        "finance_charge": "200",
+        "irregular": False,
+        "payments": [(day.isoformat(), str(amount)) for day, amount in payments],
+    }
+    old = {**common, "apr": str(prior_rate.quantize(D(".001"), rounding=ROUND_HALF_UP)), "settlement_on": "2027-03-01"}
+    new = {**common, "settlement_on": "2027-03-15"}
+    assert corrected_wait_decision(old, new)["new_wait_required"]
