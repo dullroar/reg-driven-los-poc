@@ -57,7 +57,7 @@ def record(*classes):
 @pytest.mark.spec("082")
 def test_every_row_of_the_table_is_in_the_csv(rt):
     rules = load_rules(rt)
-    assert len(rules) == 13
+    assert len(rules) == 14
     assert rules["credit_review_file"].period_value == "retention_policy_years_after_payoff"
     assert rules["origination_snapshot"].mark == "P"
 
