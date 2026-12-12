@@ -2,7 +2,7 @@
 id: a03-prior-flood-proof
 spec_ids: [DL-26, DL-27, DL-28, DL-29]
 kind: gap
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -32,3 +32,7 @@ applicable map update check, the transaction and the lender, and for the
 borrower notice and receipt. Define how staff verify reuse for each kind of
 transaction. Review against 42 USC 4104b(e), the interagency SFHDF Q&A 4,
 and 12 CFR 614.4955.
+
+## Resolution
+
+Deferred. The checked SFHDF note supports the stated reuse conditions, but the current record cannot prove them for each transaction. Keep the new occurrence open when scoped proof is missing. Counsel must confirm the separate notice and receipt evidence before a reuse workflow is specified.

@@ -2,7 +2,7 @@
 id: t06-finance-charge-evidence-limits
 spec_ids: [050]
 kind: gap
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -20,3 +20,7 @@ The partial implementation marks legacy decisions unverified. A new evidence-bas
 ## Proposed change to the specification
 
 Define the required evidence, payer allocations and supported special exclusions for each fee type. Require review when the facts do not support a decision.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

@@ -1,6 +1,6 @@
 ---
 id: z01-spec-revision
-status: pending
+status: done
 depends_on: [t14-checkpoint]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check && python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && test -s plans/demo-correctness/records/owner-to-decide.md
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T10:36:04Z"
+evidence: gate passed 2026-12-12 (driver-verified)
 ---
 
 # Close revision 4 of the specification from the issue files of the run
@@ -54,6 +54,9 @@ The code steps wrote issue files where the specification was wrong, silent or un
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- On December 12, 2026, the [revision review checks](../records/z01-review.md) found no open issue. The [owner and counsel record](../records/owner-to-decide.md) lists 42 deferred items. Three prior deferrals had direct implementation evidence and were applied. The strict traces passed for 218 coverage IDs and 240 numbered requirements, with 27 requirements deferred.
+- The [code and evidence follow-ups](../records/code-defects.md) record the unsupported paths that need a later change. The publication step needs the exact reviewed revision and the deferred issue record.
+
 ## Resume notes
 
-(none)
+- Run the full gate and scope check on the candidate commit.

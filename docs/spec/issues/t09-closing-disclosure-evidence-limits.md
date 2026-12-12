@@ -2,7 +2,7 @@
 id: t09-closing-disclosure-evidence-limits
 spec_ids: [N-08, DL-06]
 kind: gap
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -23,3 +23,7 @@ The two home purchases use executed fixed-rate terms, dated loan calculations, d
 ## Proposed change
 
 Add the executed note and settlement inputs for the remaining products and fee allocations before enabling structured content for those transactions. Use the form required by § 1026.38(t) for delivery outside the demonstration.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

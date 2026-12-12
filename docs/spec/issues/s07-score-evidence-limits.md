@@ -2,7 +2,7 @@
 id: s07-score-evidence-limits
 spec_ids: [AR-17, AR-18, DL-30, N-01, N-12, N-13]
 kind: unclear
-status: open
+status: deferred
 ---
 ## What the specification says
 
@@ -19,3 +19,7 @@ It requires explicit score-use evidence. A scored decision records the scores ac
 ## Proposed change to the specification
 
 Describe the evidentiary boundaries and the separate delivery rules. Specify how compliance can record missing evidence for a decision already on file without changing the decision, and how future report records can link to a request. Confirm a real score-comparison source before using these disclosures outside the demonstration.
+
+## Resolution
+
+Deferred. Require explicit score-use evidence and retain unclear historical records for review. The owner must decide how to add historical evidence without changing the decision and how to link reports to requests; counsel must review a real comparison source.

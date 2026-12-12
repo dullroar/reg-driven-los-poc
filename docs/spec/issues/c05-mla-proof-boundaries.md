@@ -23,3 +23,7 @@ Complete source authentication and exact transaction/account timestamps; revisit
 The preliminary unsecured personal-credit path supports a documented monthly written agreement with more than four installments and current matching terms. A finance-charge-only path remains review until current, scoped pricing or contract evidence proves the charge. Unsupported payment schedules also remain review.
 
 The mixed tractor and cash path verifies the current allocation and lien from recorded facts. The documentary source is staff-attested, not independently authenticated. An ordinary cash advance secured by one already-owned motor vehicle is supported when exact ownership, title, lien and current written terms are documented. Other secured structures remain review. C06 must assess any prohibited security separately.
+
+## Resolution
+
+Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.

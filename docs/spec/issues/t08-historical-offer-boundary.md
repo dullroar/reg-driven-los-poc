@@ -2,7 +2,7 @@
 id: t08-historical-offer-boundary
 spec_ids: [N-08]
 kind: unclear
-status: open
+status: deferred
 ---
 
 ## What the specification says
@@ -29,3 +29,7 @@ the intent must identify the request before it removes the offer expiry.
 
 Confirm the evidence and review process for a historical notice that lacks
 original offer terms, and for an intent event on a multi-request application.
+
+## Resolution
+
+Deferred. Keep the working limits and evidence review described above. The owner and counsel must resolve the proposed change before extending the supported path. A recorded or simulated result alone does not prove the missing evidence.

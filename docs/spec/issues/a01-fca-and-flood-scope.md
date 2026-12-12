@@ -19,3 +19,7 @@ Do not grant an uncertain business exemption. Preserve each required policy basi
 ## Proposed change to the specification
 
 Counsel should resolve classification, documentation and multi-property cases and verify effective text for each case date.
+
+## Resolution
+
+Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.

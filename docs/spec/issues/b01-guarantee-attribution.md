@@ -23,3 +23,5 @@ B02 implements documented applicable terms and writes explicit liability, indepe
 ## Resolution
 
 Deferred pending the B02 implementation and exact test review. Preserve the existing gate and do not call the former executable assumption evidence of the revised specification.
+
+B02 later added scoped guarantee liability and evidence checks. Independent verification, overlap and interdependence limits remain in `b02-guarantee-verification-limits`. The earlier full-exposure implementation statement above is historical; do not use it to describe every current guarantee path.

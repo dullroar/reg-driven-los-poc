@@ -19,3 +19,7 @@ Keep a duty open without matching evidence. A prior act cannot meet a new duty. 
 ## Proposed change to the specification
 
 Confirm the evidence and occurrence rules for each duty. Steps a12 and a14 implement the specified controls.
+
+## Resolution
+
+Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.

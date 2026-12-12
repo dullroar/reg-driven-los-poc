@@ -23,3 +23,7 @@ The demo records scoped staff reviews and previews the modeled disclosure. Unsup
 ## Proposed change
 
 Add independently verifiable source and delivery evidence, supported pricing schedules and open-end cycle data before relying on those paths. Validate disclosure content and institution-specific exceptions with counsel. Do not infer a statutory safe harbor from staff or simulated evidence.
+
+## Resolution
+
+Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.

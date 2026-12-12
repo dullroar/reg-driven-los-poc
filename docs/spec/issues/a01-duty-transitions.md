@@ -19,3 +19,7 @@ Keep an uncertain duty due. Preserve met and missed history and reassess actual 
 ## Proposed change to the specification
 
 Owner and counsel should decide uncertain transitions and notice validity for each duty and case.
+
+## Resolution
+
+Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.

@@ -19,3 +19,7 @@ The verified non-farm rural-home demo case is not applicable. Unknown or possibl
 ## Proposed change to the specification
 
 The owner and counsel should confirm classifications and the instructions for each filing year.
+
+## Resolution
+
+Deferred. Keep the working reading and limits above. The owner and counsel must resolve the proposed change before extending the supported path.
