@@ -120,3 +120,34 @@ def test_atr_qm_product_count_and_underwriting_payment():
     assert _qm(ctx, {**qm, "transferred_counts_by_year": {"2025": 2001}}, dti)[0] == "non_qm"
     assert _qm(ctx, {**qm, "forward_commitment": True, "acquirer_small_creditor": False}, dti)[0] == "non_qm"
     assert _qm(ctx, {**qm, "consummation_date": "2027-01-01"}, dti)[0] == "unresolved"
+
+
+def test_atr_transfer_exceptions_and_asset_strict_boundary():
+    close = date(2026, 1, 1)
+    early = date(2026, 7, 1)
+    assert portfolio_transfer(close, early, regulatory_action=True)
+    assert portfolio_transfer(close, early, merger=True)
+    assert asset_test(date(2026, 4, 1), close, {2025: "2785000000"}) is False
+    assert asset_test(date(2027, 3, 31), date(2027, 6, 1), {2025: "2784999999"}) is True
+    assert asset_test(date(2027, 4, 1), date(2027, 6, 1), {2025: "1"}) is None
+
+
+def test_atr_points_and_fees_all_tier_boundaries():
+    for year, bounds, expected in (
+        (2026, (137958, 82775, 27592, 17245), ("4139", "1380")),
+        (2027, (143215, 85929, 28643, 17902), ("4296", "1432")),
+    ):
+        a, b, c, d = bounds
+        for principal, tier in (
+            (a, "A"),
+            (a - 1, "B"),
+            (b, "B"),
+            (b - 1, "C"),
+            (c, "C"),
+            (c - 1, "D"),
+            (d, "D"),
+            (d - 1, "E"),
+        ):
+            assert points_and_fees(year, principal, "10000", "0")["tier"] == tier
+        assert points_and_fees(year, b, "10000", expected[0])["passes"]
+        assert points_and_fees(year, d, "10000", expected[1])["passes"]
