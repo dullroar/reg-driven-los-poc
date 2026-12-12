@@ -1,0 +1,79 @@
+name: comparison worker calibration
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'scratch/ci-critical-path-comparison'
+    name: probe (${{ matrix.processes }} processes)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        processes: [2, 4]
+    env:
+      LOS_TEST_PROCESSES: ${{ matrix.processes }}
+      PYTEST_ADDOPTS: -v --durations=0 --durations-min=0 -ra
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.7"
+      - name: Record runner and inputs
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-baseline"
+          {
+            printf 'checked-out SHA: '; git rev-parse HEAD
+            printf 'lock SHA-256: '; sha256sum uv.lock
+            printf 'processes: %s\n' "$LOS_TEST_PROCESSES"
+            printf 'nproc: '; nproc
+            for file in /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu/cpu.cfs_quota_us /sys/fs/cgroup/cpu/cpu.cfs_period_us; do
+              if [ -r "$file" ]; then printf '%s: ' "$file"; cat "$file"; fi
+            done
+          } | tee "$RUNNER_TEMP/ci-baseline/inputs.log"
+      - name: Install the locked dependencies
+        shell: bash
+        run: |
+          set -o pipefail
+          { time python3 scripts/dev.py sync; } 2>&1 | tee "$RUNNER_TEMP/ci-baseline/sync.log"
+      - name: Lint and tests
+        shell: bash
+        run: |
+          set -o pipefail
+          { time python3 scripts/dev.py check; } 2>&1 | tee "$RUNNER_TEMP/ci-baseline/check.log"
+      - name: Remaining checks and smoke run
+        shell: bash
+        run: |
+          set -eo pipefail
+          run_check() {
+            local name="$1"
+            shift
+            printf '\n=== %s ===\n' "$name"
+            time "$@"
+          }
+          {
+            run_check spec python3 scripts/spec_sync.py check
+            run_check catalog python3 scripts/check_catalog.py
+            run_check parameters python3 scripts/check_parameters.py
+            run_check rule_reads python3 scripts/check_rule_reads.py
+            run_check issues python3 scripts/check_issues.py
+            run_check coverage python3 scripts/trace.py coverage --strict
+            run_check requirements python3 scripts/trace.py reqs --strict
+            run_check api_parity python3 scripts/check_api_parity.py
+            run_check api_docs python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check
+            run_check data_dictionary python3 scripts/gen_data_dictionary.py --check
+            run_check job_aids python3 scripts/dev.py run -- python tools/capture_screens.py --check
+            run_check init_db python3 scripts/dev.py los init-db --db var/ci.sqlite3
+            run_check load python3 scripts/dev.py los load --db var/ci.sqlite3
+          } 2>&1 | tee "$RUNNER_TEMP/ci-baseline/remaining.log"
+      - name: Upload probe logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: calibration-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.processes }}
+          path: ${{ runner.temp }}/ci-baseline/
+          if-no-files-found: warn
+          retention-days: 14

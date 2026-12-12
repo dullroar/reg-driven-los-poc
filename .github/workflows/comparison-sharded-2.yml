@@ -1,0 +1,104 @@
+name: comparison sharded 2
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.layout.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.7"
+      - run: python3 scripts/dev.py sync
+      - id: layout
+        run: |
+          groups=4
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
+          export GROUPS_COUNT=$groups
+          python3 -c 'import json, os; print("matrix=" + json.dumps(list(range(int(os.environ["GROUPS_COUNT"]))), separators=(",", ":")))' >> "$GITHUB_OUTPUT"
+      - name: Prepare the full inventory
+        run: python3 scripts/ci_test_shards.py prepare --groups "${{ steps.layout.outputs.groups }}" --dir "$RUNNER_TEMP/ci-evidence" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      - name: Run the catalog
+        run: python3 scripts/ci_test_shards.py run --group catalog --dir "$RUNNER_TEMP/ci-evidence" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: inventory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ci-evidence/manifest.json
+            ${{ runner.temp }}/ci-evidence/catalog.json
+          if-no-files-found: error
+  controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.7"
+      - run: python3 scripts/dev.py sync
+      - run: python3 scripts/dev.py lint
+      - run: python3 scripts/spec_sync.py check
+      - run: python3 scripts/check_catalog.py
+      - run: python3 scripts/check_parameters.py
+      - run: python3 scripts/check_rule_reads.py
+      - run: python3 scripts/check_issues.py
+      - run: python3 scripts/trace.py coverage --strict
+      - run: python3 scripts/trace.py reqs --strict
+      - run: python3 scripts/check_api_parity.py
+      - run: python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check
+      - run: python3 scripts/gen_data_dictionary.py --check
+      - run: python3 scripts/dev.py run -- python tools/capture_screens.py --check
+      - run: python3 scripts/dev.py los init-db --db var/ci.sqlite3
+      - run: python3 scripts/dev.py los load --db var/ci.sqlite3
+  shard:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.7"
+      - run: python3 scripts/dev.py sync
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: inventory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence
+      - name: Record runner capacity
+        run: |
+          echo "Available CPUs: $(nproc)"
+          echo "Runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          echo "Requested pytest workers: 4"
+      - name: Run shard
+        run: python3 scripts/ci_test_shards.py run --group "${{ matrix.group }}" --workers 4 --dir "$RUNNER_TEMP/ci-evidence" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
+          path: ${{ runner.temp }}/ci-evidence/shard-${{ matrix.group }}.json
+          if-no-files-found: error
+  test:
+    name: comparison sharded 2
+    needs: [prepare, controls, shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful jobs
+        run: test "${{ needs.prepare.result }}" = success && test "${{ needs.controls.result }}" = success && test "${{ needs.shard.result }}" = success
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: inventory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: shard-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/ci-evidence
+          merge-multiple: true
+      - name: Verify the full inventory
+        run: python3 scripts/ci_test_shards.py verify --dir "$RUNNER_TEMP/ci-evidence" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
