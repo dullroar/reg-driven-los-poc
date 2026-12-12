@@ -50,6 +50,7 @@ def context(
     extra_pricing=None,
     purposes=("refinance_debt",),
     ar03="covered",
+    ar22=None,
     principal_dwelling=True,
     params=None,
     drop=(),
@@ -88,6 +89,8 @@ def context(
     outcomes = {("AR-02", "C1"): dwelling_flags}
     if ar03 is not None:
         outcomes[("AR-03", "CR1")] = ar03
+    if ar22 is not None:
+        outcomes[("AR-22", "CR1")] = ar22
     return RuleContext.for_test(
         facts=facts,
         children={
@@ -280,7 +283,7 @@ def test_a_subordinate_lien_hpml_requires_no_escrow():
 @pytest.mark.parametrize(
     ("overrides", "exemption"),
     [
-        ({"credit_request": {"qualified_mortgage": True}}, "qualified_mortgage"),
+        ({"ar22": Result("qualified_mortgage", details={"qm_status": "qualified"})}, "qualified_mortgage"),
         ({"credit_request": {"requested_amount": Decimal("35500.00")}}, "small_loan"),
         (
             {"collateral": {"collateral_type": "manufactured_home", "attached_to_real_property": "N"}},
@@ -349,11 +352,21 @@ def test_no_second_appraisal_when_the_credit_is_not_a_purchase():
 
 
 def test_no_second_appraisal_when_no_appraisal_is_required():
-    ctx = context(purposes=("purchase_dwelling",), credit_request={"qualified_mortgage": True})
+    ctx = context(
+        purposes=("purchase_dwelling",), ar22=Result("qualified_mortgage", details={"qm_status": "qualified"})
+    )
     result = run(ctx)
     assert result.outcome == "hpml"
     assert result.details["appraisal_required"] is False
     assert result.details["second_appraisal_required"] is False
+
+
+@pytest.mark.spec("AT-90")
+def test_atr_exclusion_and_legacy_qm_flag_do_not_supply_qm_appraisal_exemption():
+    ctx = context(credit_request={"qualified_mortgage": True}, ar22=Result("not_applicable"))
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is True
 
 
 def test_an_absent_seller_fact_keeps_hpml_second_appraisal_pending():

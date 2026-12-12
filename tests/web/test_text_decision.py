@@ -7,6 +7,7 @@ import pytest
 
 from tests.api.conftest import Api
 from tests.api.test_decisions import APP, PARTY, REQUEST, TERMS, prepare, runtime, set_fact, set_status
+from tests.api.test_t12_atr import record_atr_for_offer
 from tests.organization_support import INSTITUTION, OFFICE, assign_office_api
 from tests.web.conftest import sign_in
 from tests.web.screen_text import screen_problems, visible_text
@@ -73,13 +74,14 @@ def deny(db_path, client) -> None:
 
 def counteroffer(db_path, client) -> None:
     set_status(db_path, "underwriting")
-    prepare(db_path, g03=True)
     office = client.post(
         f"/api/v1/applications/{APP}/organization",
         json={"originating_institution_id": INSTITUTION, "originating_office_id": OFFICE},
         headers={"X-LOS-User": "u-officer"},
     )
     assert office.status_code == 200, office.text
+    record_atr_for_offer(Api(client, db_path), TERMS)
+    prepare(db_path, g03=True)
     body = {
         "decision": "counteroffer",
         "risk_rating": 5,

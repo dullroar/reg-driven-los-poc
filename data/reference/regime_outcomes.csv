@@ -82,3 +82,7 @@ AR-20,indeterminate,Unknown
 AR-21,covered,Y
 AR-21,not_covered,N
 AR-21,indeterminate,Unknown
+AR-22,qualified_mortgage,Y
+AR-22,non_qm,Y
+AR-22,not_applicable,N
+AR-22,indeterminate,Unknown

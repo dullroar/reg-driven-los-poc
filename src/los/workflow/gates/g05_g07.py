@@ -296,6 +296,9 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
             if row["rule_id"] == "G-03":
                 # Joint intent at closing is assessed from current facts below, not an offer exception.
                 continue
+            if row["rule_id"] == "AR-22":
+                # The closing ATR check below uses the executed terms and the time of the obligation.
+                continue
             outcome = determinations.effective_outcome(rt.conn, row["rule_id"], subject)
             current = determinations.current(rt.conn, "AR-14", subject) if row["rule_id"] == "AR-14" else None
             actual_ybs_unknown = (
@@ -332,6 +335,17 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
         if actual is None or actual.outcome != "hpml":
             continue
         details = actual.details
+        if details.get("appraisal_exemption") == "qualified_mortgage":
+            from los.services.atr import supports_qm_appraisal_exemption
+
+            if not supports_qm_appraisal_exemption(rt, request_id, closing):
+                blockers.append(
+                    Blocker(
+                        "G05_HPML_DUTY_UNVERIFIED",
+                        f"Review the HPML appraisal exemption for '{request_id}' using the current closing evidence.",
+                        "AR-05",
+                    )
+                )
         for key, label in (("escrow_required", "escrow"), ("appraisal_required", "first appraisal")):
             if key in details and (details[key] is None or str(details[key]).lower() == "unknown"):
                 blockers.append(
@@ -617,6 +631,9 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
     mla_when = obligation_time(
         rt, application_id, requested_day=consummation_date, candidate=context.get("consummation_at")
     )
+    from los.workflow.gates.atr import blockers as atr_blockers
+
+    blockers.extend(atr_blockers(rt, application_id, "G-05", at=mla_when))
     mla_scopes = active_scopes(rt, application_id)
     for request in covered_requests(rt, application_id):
         if not any(scope[0] == request for scope in mla_scopes):

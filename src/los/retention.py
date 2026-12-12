@@ -401,6 +401,13 @@ def record_of(rt: Runtime, record_id: str, *, application_id: str | None = None)
     fact = rt.store.get("document", record_id, "retention_class")
     hold = rt.store.get("document", record_id, "legal_hold")
     classes = tuple(c for c in str(fact.value).split(",") if c) if fact is not None else ()
+    atr_use = rt.conn.execute(
+        "SELECT 1 FROM event WHERE event_type='atr_conclusion_recorded' "
+        "AND EXISTS (SELECT 1 FROM json_each(event.evidence_document_ids) WHERE value=?) LIMIT 1",
+        (record_id,),
+    ).fetchone()
+    if atr_use is not None and "regz_atr_evidence" not in classes:
+        classes = (*classes, "regz_atr_evidence")
     return Record(
         record_id,
         "document",

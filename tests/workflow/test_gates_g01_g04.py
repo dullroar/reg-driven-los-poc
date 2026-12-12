@@ -249,6 +249,7 @@ def full(grt):
     _fact(grt, "party", PARTY, "identity_verification", {"method": "id", "result": "verified"})
     _fact(grt, "party", PARTY, "alert_status", "none")
     _row(grt, "collateral", "C1")
+    _fact(grt, "collateral", "C1", "residential_units", 0)
     _row(grt, "collateral_link", LINK, credit_request_id=REQUEST, collateral_id="C1")
     _determine(grt, "AR-13", LINK, "appraisal_certified", interior_visit_required=True)
     _row(grt, "valuation", "V1", collateral_id="C1")

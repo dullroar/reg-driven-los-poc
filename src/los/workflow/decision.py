@@ -599,6 +599,9 @@ def record_decision(
         terms_by_request = _approved_terms(rt, request_ids, {**approved, **counter})
 
     dti_used = _dti_used(rt, application_id, request_ids, dti_reliance, proposal)
+    from los.services.atr import act_evidence
+
+    atr_evidence = act_evidence(rt, request_ids) if state != "denied" else {}
 
     # (6) the credit_decision entity and its facts
     decision_id = new_id()
@@ -692,6 +695,7 @@ def record_decision(
             "affected_request_ids": sorted(request_ids),
             "primary_applicant_ids": required_notice_recipients(rt, application_id),
             **({"dti_reliance": dti_used} if dti_used else {}),
+            **({"atr_evidence": atr_evidence} if atr_evidence else {}),
             **({"joint_intent_demo_override_id": joint_exception_id} if joint_exception_id is not None else {}),
         },
     )

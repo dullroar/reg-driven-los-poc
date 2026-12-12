@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
-from harness import ADMIN, APPR1, APPRAISER, APPRAISER_PARTY, CLOSER, FAUTH, FREL, OFFICER, Case
+from harness import ADMIN, APPR1, APPRAISER, APPRAISER_PARTY, CLOSER, FAUTH, FREL, OFFICER, UW1, Case
 
 
 def set_clock(c: Case, when: str):
@@ -826,3 +826,77 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
         "price the credit request",
     )
     return ids
+
+
+def record_atr_review(c: Case, app: str, request: str, parties: list[str], terms: dict, term_months: str):
+    """Record documented synthetic income and a separate underwriter conclusion."""
+    document = c.ok(
+        c.api.post(
+            "/documents",
+            {"document_type": "other", "source": "Synthetic underwriting records", "application_id": app},
+            OFFICER,
+        ),
+        "link the underwriting evidence document",
+    )["document_id"]
+    rate = str(Decimal(terms["rate"]) / 100)
+    evidence = {
+        "loan": {
+            "type": "amortizing",
+            "principal": terms["amount"],
+            "term_months": int(term_months),
+            "introductory_rate": rate,
+            "fully_indexed_rate": rate,
+            "source": "note terms",
+            "verification": "verified",
+        },
+        "income": [
+            {
+                "description": "synthetic wages",
+                "amount": "6000",
+                "months": 1,
+                "source": "payroll",
+                "verification": "verified",
+                "supporting_document_id": document,
+                "kind": "wages",
+                "party_id": party,
+            }
+            for party in parties
+        ],
+        "debts": [
+            {
+                "description": "synthetic property tax and required insurance",
+                "amount": "300",
+                "months": 1,
+                "source": "property cost records",
+                "verification": "verified",
+                "supporting_document_id": document,
+                "kind": "mortgage_obligations",
+            }
+        ],
+        "income_complete": True,
+        "debt_complete": True,
+    }
+    calculation = c.ok(
+        c.api.post(f"/credit-requests/{request}/dti", {"evidence": evidence}, UW1),
+        "record the verified DTI evidence",
+    )
+    review = {
+        "document_id": document,
+        "calculation_id": calculation["calculation_id"],
+        "terms": terms,
+        "conclusion": "can_repay",
+        "rationale": "Reviewed income, obligations and remaining income.",
+        "income_review": {"document_id": document, "future_changes_considered": True},
+        "employment": [
+            {"party_id": party, "method": "oral", "notes": "Verified current employment with payroll."}
+            for party in parties
+        ],
+        "simultaneous_loan": {"document_id": document, "included": False},
+        "mortgage_obligations": {"document_id": document, "included": True},
+        "current_debt": [{"party_id": party, "document_id": document} for party in parties],
+        "credit_history": [{"party_id": party, "document_id": document} for party in parties],
+    }
+    return c.ok(
+        c.api.post(f"/credit-requests/{request}/atr", {"evidence": review}, UW1),
+        "record the underwriter ability-to-repay conclusion",
+    )

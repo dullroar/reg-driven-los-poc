@@ -1,6 +1,6 @@
 ---
 id: t12-atr-qm
-status: pending
+status: done
 depends_on: [t11-dti]
 touches:
   - src/los
@@ -20,9 +20,9 @@ lane: none
 gate: python3 scripts/dev.py test tests/rules tests/workflow tests/api -k 'atr or qualified_mortgage or points_and_fees' && python3 scripts/trace.py require AR-22 && python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T08:43:12Z"
+evidence: gate passed 2026-12-12 (driver-verified)
 ---
 
 # Decide ability to repay and the qualified mortgage status
@@ -52,6 +52,11 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- On December 12, 2026, the owner approved two assertion updates. The retention table has 14 rules, including the new ATR and QM rule. The booked-home Regulation Z compliance file has determinations for AR-03, AR-04 and AR-22. Both focused tests and `python3 scripts/check_context.py` passed.
+
 ## Resume notes
 
 - Use the ability-to-repay row of the [primary source check](../records/t-source-audit.md). Missing required evidence is indeterminate. A factor that does not apply or qualifies for a documented verification alternative is not missing evidence.
+- On December 11, 2026 local time, the first driver gate on `5d5ce69` passed 25 selected tests and trace AR-22. The full suite reported 51 failures and 10 setup errors. The log is preserved in the driver runtime at `logs/gate-t12-atr-qm-attempt-1-5d5ce69.out`.
+- Repairs through `c151343` documented ability to repay in legacy covered offer fixtures, registered AR-22 in Regulation Z reporting, and rendered evidence in screen terminology. All 56 HTTP cases passed (2,661 API calls). The targeted rerun passed 57 of 60 first-gate cases. Both remaining screen cases then passed their targeted rerun.
+- Run the unchanged full gate after the approved [retention table test](../../../tests/test_retention.py) and [booked-home Regulation Z compliance file test](../../../tests/reports/test_compliance_file.py) updates.

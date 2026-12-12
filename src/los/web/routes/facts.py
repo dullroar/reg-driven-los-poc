@@ -178,7 +178,18 @@ def shown(value: Any, attribute: dict, known: dict[str, str]) -> str:
     value = _decoded(value)
     if value is None or value == "":
         return "Not recorded"
-    if attribute.get("attribute") in RESPA_EVIDENCE_FIELDS and isinstance(value, dict):
+    name = attribute.get("attribute")
+    if name in {"atr_evidence", "atr_scope_evidence", "dti_evidence"} and isinstance(value, dict):
+        if name == "dti_evidence":
+            return "See the decision page for the reviewed income, payments, and debts."
+        if name == "atr_scope_evidence":
+            return say(value.get("rationale"), known) or "Scope review recorded."
+        conclusion = {
+            "can_repay": "The Credit Analyst found that the consumer can repay.",
+            "cannot_repay": "The Credit Analyst found an ability-to-repay concern.",
+        }.get(value.get("conclusion"), "The Credit Analyst recorded a review.")
+        return " ".join(filter(None, (conclusion, say(value.get("rationale"), known))))
+    if name in RESPA_EVIDENCE_FIELDS and isinstance(value, dict):
         # The lineage table already shows the credit request, staff member,
         # document and exact read versions. Give the material attestation in
         # words without repeating the technical IDs and index of versions.

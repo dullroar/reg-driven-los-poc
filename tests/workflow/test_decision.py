@@ -320,6 +320,7 @@ def test_decider_entered_the_income_is_refused_then_allowed_with_a_compensating_
 
 def test_decider_ordered_the_valuation_is_refused(drt):
     _row(drt, "collateral", "COL1")
+    _fact(drt, "collateral", "COL1", "collateral_type", "equipment", by="setup")
     _row(drt, "collateral_link", "CL1", credit_request_id=REQUEST, collateral_id="COL1")
     _determine(drt, "AR-13", "CL1", "not_real_estate")  # G-03 reads one AR-13 outcome for each link
     _row(drt, "valuation", "V1", collateral_id="COL1")

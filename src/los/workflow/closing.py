@@ -96,13 +96,16 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
     if consummation_date > rt.clock.today():
         raise WorkflowError("Consummation cannot be recorded for a future date.")
     when = _at(rt, consummation_date)
-    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
+    from los.services.atr import act_evidence
     from los.services.tolerance import preview as tolerance_preview
 
     loan_ids: list[str] = []
     with transaction(rt.conn):
+        _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
+        requests = request_ids(rt, application_id)
+        atr_evidence = act_evidence(rt, requests, at=when)
         tolerance_results = {}
-        for request in request_ids(rt, application_id):
+        for request in requests:
             result = tolerance_preview(rt, application_id, request, at=when, require_final=True)
             tolerance_results[request] = (
                 {
@@ -121,7 +124,11 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
             CONSUMMATION_EVENT,
             by=by,
             occurred_at=when,
-            payload={"consummation_date": consummation_date.isoformat(), "tolerance_results": tolerance_results},
+            payload={
+                "consummation_date": consummation_date.isoformat(),
+                "tolerance_results": tolerance_results,
+                **({"atr_evidence": atr_evidence} if atr_evidence else {}),
+            },
         )
         for request, result in tolerance_results.items():
             if result is not None and Decimal(result["refund"]) > 0:
@@ -138,7 +145,7 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
                         "refund": result["refund"],
                     },
                 )
-        for credit_request_id in request_ids(rt, application_id):
+        for credit_request_id in requests:
             loan_id = new_id()
             rt.conn.execute(
                 "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES (?, ?, ?, ?)",
