@@ -79,6 +79,8 @@ jobs:
       - run: python3 scripts/dev.py run -- python tools/capture_screens.py --check
       - run: python3 scripts/dev.py los init-db --db var/ci.sqlite3
       - run: python3 scripts/dev.py los load --db var/ci.sqlite3
+      - name: Inject controls failure
+        run: "false"
   shard:
     needs: prepare
     runs-on: ubuntu-latest
@@ -108,9 +110,6 @@ jobs:
           name: shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
           path: ${{ runner.temp }}/ci-evidence/shard-${{ matrix.group }}.json
           if-no-files-found: error
-      - name: Inject shard failure after upload
-        if: ${{ matrix.group == 0 }}
-        run: "false"
   test:
     name: test
     needs: [prepare, controls, shard]
