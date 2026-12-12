@@ -13,6 +13,7 @@ The unit, rule and acceptance tests in `tests/` test parts of the product. This 
 | `cases.py` | The test cases. Each case has an ID from the catalog below. |
 | `cycle4_*.py` | The demo-correctness checkpoint cases and their shared-cost fixture. |
 | `cycle6_consumer.py` | The Regulation X and Military Lending Act checkpoint cases. |
+| `cycle8_trid_atr.py` | The TRID and ability-to-repay checkpoint cases. |
 | `flows.py` | Steps that many cases share: take an application, clear a gate, fund and book a loan. |
 | `data.py` | The synthetic personas: people, businesses, properties and loan terms. |
 | `harness.py` | The HTTP client, the demonstration users and the record of checks. Standard library only. |
@@ -196,6 +197,16 @@ The five cases use the ordinary API and the original 47 cases are unchanged.
 | CC-02 | Agricultural operating credit | The same request's documented agricultural purpose establishes the Regulation X exemption. |
 | CC-03 | Covered borrower and MAPR above 36 percent | Exact tractor plus unrelated cash allocations and a fictional documented active-duty order establish the modeled coverage. The offer at 36.01 percent is refused for the MAPR cap. No statutory safe harbor is claimed. |
 | CC-04 | Covered member on a dwelling-secured loan | The exact positive dwelling lien excludes this request from the MLA even with retained active-duty evidence. |
+
+### TRID and ability-to-repay checkpoint cases
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| CT-01 | Tolerance refund | A $100 estimated fee becomes $250. Actual consummation locks a $150 cure. The recorded refund and corrected disclosure meet DL-07a. |
+| CT-02 | Odd final payment | The dated $5,000 advance and 24 monthly payments give an APR of 10.50 percent to two decimal places. |
+| CT-03 | Corrected Closing Disclosure | An added prepayment penalty requires a new wait. Receipt on March 2 makes DL-06 due March 5. |
+| CT-04 | Debt-to-income ratio | Verified income and recorded debt give a 35.00 percent ratio. The calculation remains available on the request. |
+| CT-05 | Ability to repay and portfolio QM | A balloon loan is non-QM. Verified evidence supports a separate analyst conclusion that the borrower can repay. |
 
 ## Entry and exit criteria
 

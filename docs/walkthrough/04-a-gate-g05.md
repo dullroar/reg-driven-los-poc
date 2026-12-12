@@ -115,6 +115,18 @@ Source: `src/los/workflow/gates/g05_g07.py`
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
+    if condition_state(rt, application_id, "DL-17") != "not_applicable" and not any(
+        blocker.code == "DL-17_NOT_MET" for blocker in blockers
+    ):
+        escrow_rule = next((rule for rule in _rules(rt) if rule.spec_id == "DL-17"), None)
+        if escrow_rule is not None and not stop_events(rt, application_id, escrow_rule, as_of=mla_when):
+            blockers.append(
+                Blocker(
+                    "DL-17_NOT_MET",
+                    "Each applicable request needs an established escrow account before consummation.",
+                    "DL-17",
+                )
+            )
     for credit_request_id in ids:
         blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
@@ -151,7 +163,7 @@ def condition_blocker(rt: Runtime, application_id: str, deadline_rule_id: str) -
 
 5. **WF-1 and EV-16: the act that the gate stops** (sections 6.1 and 6.2).
 
-   The state diagram of section 6.1 says: "ClosingPrep --> Consummated : all closing gates pass". The function `consummate` is the only code that writes EV-16 (consummation). It checks the state, computes the timestamp it would write for EV-16, and passes that same timestamp to G-05 through `check`. The helper `_refuse` raises a `ControlError` when the result has blockers. This happens before the transaction starts, so the act writes no event, no loan and no new status. Only when the gate passes does the function write EV-16 and move the application to `consummated` (WF-1).
+   The state diagram of section 6.1 says: "ClosingPrep --> Consummated : all closing gates pass". The function `consummate` is the only code that writes EV-16 (consummation). It checks the state, computes the timestamp it would write for EV-16, and passes that same timestamp to G-05 through `check`. The helper `_refuse` raises a `ControlError` when the result has blockers. The check runs inside the transaction before the act writes an event, a loan or a new status. A refusal rolls back the transaction. Only when the gate passes does the function write EV-16 and move the application to `consummated` (WF-1).
 
 Source: `src/los/workflow/closing.py`
 
@@ -171,7 +183,12 @@ def consummate(rt: Runtime, application_id: str, *, by: str, consummation_date: 
     if consummation_date > rt.clock.today():
         raise WorkflowError("Consummation cannot be recorded for a future date.")
     when = _at(rt, consummation_date)
-    _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
+    from los.services.atr import act_evidence
+    from los.services.tolerance import preview as tolerance_preview
+
+    loan_ids: list[str] = []
+    with transaction(rt.conn):
+        _refuse("G-05", check(rt, "G-05", application_id, consummation_date=consummation_date, consummation_at=when))
 ```
 
 6. **G-05 in the tests** (section 7.3).

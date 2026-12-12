@@ -56,13 +56,16 @@ def test_atr_reference_payments_and_monthly_obligations():
     assert maximum_qm_rate([1, 60, 72], ["6", "8", "10"]) == Decimal("0.08")
 
 
-@pytest.mark.spec("AR-22")
+@pytest.mark.spec("AR-22", "AT-83")
 def test_atr_points_and_fees_tiers():
-    assert points_and_fees(2026, "137958", "135000", "4100")["passes"] is False
-    assert points_and_fees(2026, "137957", "135000", "4100")["passes"] is True
+    first = points_and_fees(2026, "137958", "135000", "4100")
+    second = points_and_fees(2026, "137957", "135000", "4100")
+    assert first["limit"] == Decimal("4050") and first["passes"] is False
+    assert second["limit"] == Decimal("4139") and second["passes"] is True
     assert points_and_fees(2027, "140000", "135000", "4296")["limit"] == Decimal("4296")
 
 
+@pytest.mark.spec("AT-86")
 def test_atr_asset_lookback():
     assets = {2024: "2600000000", 2025: "2900000000"}
     assert asset_test(date(2026, 3, 15), date(2026, 6, 1), assets) is True
@@ -71,6 +74,7 @@ def test_atr_asset_lookback():
     assert asset_test(date(2027, 4, 1), date(2027, 6, 1), {}) is None
 
 
+@pytest.mark.spec("AT-85")
 def test_atr_presumption_and_transfer():
     assert qm_presumption("9.99", "6.50") == "safe_harbor"
     assert qm_presumption("10.00", "6.50") == "rebuttable_presumption"

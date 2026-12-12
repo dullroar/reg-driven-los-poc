@@ -17,12 +17,16 @@ def test_tolerance_official_refund_components():
     assert result.refund == D("185")
 
 
+@pytest.mark.spec("AT-62")
 def test_tolerance_unobtained_and_unknown_service():
     charges = [
         Charge("pest", "ten_percent_aggregate", D("100"), D("0"), obtained=False),
         Charge("other", "ten_percent_aggregate", D("900"), D("1000"), obtained=True),
     ]
     assert calculate_tolerance(charges, estimated_credits=D("0"), actual_credits=D("0")).refund == D("10")
+    for final, excess in (("1100", "0"), ("1100.01", "0.01")):
+        group = Charge("group", "ten_percent_aggregate", D("1000"), D(final), obtained=True)
+        assert calculate_tolerance([group], estimated_credits=D("0"), actual_credits=D("0")).refund == D(excess)
     charges[0] = Charge("pest", "ten_percent_aggregate", D("100"), D("0"))
     assert calculate_tolerance(charges, estimated_credits=D("0"), actual_credits=D("0")) is None
 
@@ -66,13 +70,14 @@ def test_tolerance_rejects_duplicate_charge_identifiers():
         calculate_tolerance([charge, charge], estimated_credits=D("0"), actual_credits=D("0"))
 
 
+@pytest.mark.spec("AT-63")
 def test_tolerance_revision_group_five_plus_six_timing():
     from datetime import date
 
     from los.calc.tolerance_revision import Revision, revised_baseline
     from los.calendars import Calendars
 
-    base = {"title": ("ten_percent_aggregate", D("1000"))}
+    base = {"title": ("ten_percent_aggregate", D("1000")), "unrelated": ("zero", D("100"))}
     revisions = [
         Revision(
             "changed_settlement",
@@ -97,6 +102,7 @@ def test_tolerance_revision_group_five_plus_six_timing():
     ]
     result = revised_baseline(base, revisions, consummation=date(2027, 3, 19), first_cd=None, calendars=Calendars())
     assert result["title"] == D("1110")
+    assert result["unrelated"] == D("100")
     late = [
         revisions[0],
         Revision(
@@ -166,7 +172,7 @@ def test_tolerance_consumer_requested_group_revision_does_not_need_threshold():
     from los.calc.tolerance_revision import Revision, revised_baseline
     from los.calendars import Calendars
 
-    base = {"title": ("ten_percent_aggregate", D("1000"))}
+    base = {"title": ("ten_percent_aggregate", D("1000")), "unrelated": ("zero", D("100"))}
     revision = Revision(
         "consumer_requested",
         date(2027, 3, 8),

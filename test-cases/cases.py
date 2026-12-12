@@ -97,7 +97,7 @@ def record_activity_for_offer(c: Case, request: str, source: str):
 
 
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
-def hp01(c: Case):
+def hp01(c: Case, checkpoint=None):
     p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p, include_repayment_source=False)
@@ -180,6 +180,8 @@ def hp01(c: Case):
         c.api.post(f"/applications/{app}/notices/N-03/send", {**notice, "valuation_id": ids["valuation"]}, OFFICER),
         "send the appraisal copy N-03",
     )
+    if checkpoint:
+        checkpoint("before_estimate", c, ids, p)
     record_purchase_disclosure_evidence(c, ids, p)
     le_sent = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the Loan Estimate")
     c.expect(len(le_sent["communication_ids"]) >= 1, "the Loan Estimate is stored as a communication", le_sent)
@@ -264,6 +266,8 @@ def hp01(c: Case):
         c.api.post(f"/credit-requests/{request}/executed-terms", {"terms": p["terms"]}, CLOSER),
         "record the executed terms",
     )
+    if checkpoint:
+        checkpoint("before_cd", c, ids, p)
     cd = c.ok(c.api.post(f"/applications/{app}/notices/N-08-CD/send", notice, OFFICER), "send the Closing Disclosure")
     c.ok(
         c.api.post(
@@ -273,11 +277,17 @@ def hp01(c: Case):
         ),
         "record the receipt of the Closing Disclosure",
     )
+    if checkpoint and checkpoint("after_cd", c, ids, p):
+        return
     record_respa_home_evidence(c, ids)
     record_respa_counseling_provision(c, ids)
     seen = clear_closing_gate(c, app, ids, notice)
     c.note(f"G-05 blockers cleared, in order: {seen}")
+    if checkpoint:
+        checkpoint("before_closing", c, ids, p)
     loan = fund_and_book(c, app, ids, p)
+    if checkpoint:
+        checkpoint("after_closing", c, ids, p)
     snap = c.ok(c.api.get(f"/loans/{loan}/snapshot", OFFICER), "read the origination snapshot")
     c.expect(
         snap["content"]["terms"][request]["booked"]["rate"] == "6.375",

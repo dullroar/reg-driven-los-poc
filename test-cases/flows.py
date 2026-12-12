@@ -320,7 +320,7 @@ def record_purchase_disclosure_evidence(c: Case, ids: dict, p: dict, *, flood_es
             "settlement_on": closing.isoformat(),
             "scheduled_accrual_on": accrual.isoformat(),
         },
-        "fee_allocations": [],
+        "fee_allocations": ids.get("disclosure_fee_allocations", []),
         "specific_credits": [],
         "schedule": schedule,
     }
@@ -828,7 +828,7 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
     return ids
 
 
-def record_atr_review(c: Case, app: str, request: str, parties: list[str], terms: dict, term_months: str):
+def record_atr_review(c: Case, app: str, request: str, parties: list[str], terms: dict, term_months: str, *, qm=None):
     """Record documented synthetic income and a separate underwriter conclusion."""
     document = c.ok(
         c.api.post(
@@ -896,6 +896,8 @@ def record_atr_review(c: Case, app: str, request: str, parties: list[str], terms
         "current_debt": [{"party_id": party, "document_id": document} for party in parties],
         "credit_history": [{"party_id": party, "document_id": document} for party in parties],
     }
+    if qm is not None:
+        review["qm"] = {**qm, "document_id": document}
     return c.ok(
         c.api.post(f"/credit-requests/{request}/atr", {"evidence": review}, UW1),
         "record the underwriter ability-to-repay conclusion",

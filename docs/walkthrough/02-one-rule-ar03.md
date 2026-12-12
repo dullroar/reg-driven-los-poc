@@ -173,7 +173,7 @@ def _fact(request: Request, key: str, fact_id: Any, known: dict[str, str]) -> di
         return {**item, "value": "Not shown"}
     found = next((row["value"] for row in outcome.data["items"] if str(row["fact_id"]) == str(fact_id)), None)
     item["history"] = f"/e/{entity}/{entity_id}/{name}/history"
-    if name.startswith("respa_"):
+    if attribute.get("type") == "Record":
         from los.web.routes.facts import shown
 
         return {**item, "value": shown(found, attribute, known)}
