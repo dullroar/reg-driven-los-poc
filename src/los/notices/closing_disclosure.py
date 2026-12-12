@@ -107,6 +107,7 @@ def purchase_settlement_comparison(rt, application_id, request_id, *, as_of):
         **result,
         "loan_estimate_communication_id": sent["communication_id"],
         "settlement_evidence_event_id": evidence.event_id,
+        "settlement_charges": allocation["lines"],
         "specific_lender_credits": Decimal(data["specific_lender_credits"]),
         "general_lender_credits": allocation["general_lender_credits"],
     }

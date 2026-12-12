@@ -23,3 +23,18 @@ DATES
 Consummation: {{ consummation_date }}
 First payment: {{ first_payment_date }}
 Maturity: {{ maturity_date }}
+{% if cash_to_close_comparison is defined %}
+
+DOCUMENTED SETTLEMENT
+Closing date: {{ settlement.closing_date }}
+Disbursement date: {{ settlement.disbursement_date }}
+Settlement agent: {{ settlement.settlement_agent }}
+Settlement file: {{ settlement.settlement_file_number }}
+
+CALCULATING CASH TO CLOSE
+Loan Estimate | Final | Did this change?
+{% for row in cash_to_close_comparison %}
+{{ row.label }}: {{ row.estimate_display }} | {{ row.final_display }}{% if row.changed is sameas true %} | Yes{% elif row.changed is sameas false %} | No{% endif %}
+{% if row.description and row.changed %}{{ row.description }}
+{% endif %}{% endfor %}
+{% endif %}

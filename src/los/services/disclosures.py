@@ -217,7 +217,17 @@ def send_closing_disclosure(
 ) -> list[str]:
     """Send the Closing Disclosure summary (N-08-CD)."""
     data = content.n08_cd_data(rt, application_id, credit_request_id, as_of=sent_at)
-    return _send(rt, application_id, "N-08-CD", data, by=by, method=method, sent_at=sent_at)
+    return send_notice(
+        rt,
+        application_id,
+        "N-08-CD",
+        recipient_party_ids=recipients_of(rt, application_id),
+        method=method,
+        by=by,
+        data=data,
+        sent_at=sent_at,
+        event_details={"credit_request_id": data["credit_request_id"]},
+    )
 
 
 @implements("069")

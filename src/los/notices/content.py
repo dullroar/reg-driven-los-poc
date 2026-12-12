@@ -456,6 +456,25 @@ def n08_cd_data(
         if found is not None:
             consummated = found.isoformat()
     data["consummation_date"] = consummated
+    from los.operations.closing_disclosure_evidence import EVIDENCE
+
+    when = as_of or rt.clock.now()
+    if any(
+        event.payload.get("credit_request_id") == request_id and event.occurred_at <= when and event.recorded_at <= when
+        for event in events_of(rt, application_id, EVIDENCE)
+    ):
+        from los.notices.closing_disclosure import purchase_settlement_comparison
+
+        comparison = purchase_settlement_comparison(rt, application_id, request_id, as_of=when)
+        data.update(comparison)
+        data["loan_amount"] = Decimal(comparison["settlement"]["loan_amount"])
+        if "settlement_charges" in comparison:
+            actual = {line["fee_id"]: line["amount"] for line in comparison["settlement_charges"]}
+            for fee, charge in zip(data["fees"], data["tolerance_charges"], strict=True):
+                if charge["fee_id"] not in actual:
+                    raise FactError("Closing Disclosure: the final charge inventory needs review.")
+                fee["amount"] = charge["amount"] = actual[charge["fee_id"]]
+            data["fees_total"] = sum((fee["amount"] for fee in data["fees"]), Decimal(0))
     return data
 
 
