@@ -158,14 +158,14 @@ def test_to_json():
 def test_discovery_runs_once_and_live_registration_remains(seeded_rt, monkeypatch):
     from los.operations import registry
 
-    real_scan = registry.pkgutil.iter_modules
+    real_scan = registry._scan_modules
     scans = []
 
-    def scan(path):
+    def scan():
         scans.append(1)
-        return real_scan(path)
+        return real_scan()
 
-    monkeypatch.setattr(registry.pkgutil, "iter_modules", scan)
+    monkeypatch.setattr(registry, "_scan_modules", scan)
     monkeypatch.setattr(registry, "_MODULES_LOADED", False)
     all_operations()
     all_operations()
