@@ -12,7 +12,7 @@ touches:
   - tests/api/test_openapi.py
   - tests/api/test_catalog.py
   - tests/tools/test_dev.py
-  - plans/test-gate-performance/records/assertion-map.md
+  - plans/archive/test-gate-performance/records/assertion-map.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict
 claimed_by: codex gpt-6.1-terra
