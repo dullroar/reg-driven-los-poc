@@ -1,14 +1,14 @@
 ---
 id: 01-inventory
-status: pending
+status: done
 depends_on: []
 touches:
   - plans/compliance-audit-transfer/records/inventory.md
 lane: none
 gate: test -s plans/compliance-audit-transfer/records/inventory.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T22:57:45Z"
+evidence: "test -s plans/compliance-audit-transfer/records/inventory.md passed on 2026-12-12. Compared all 346 numbered finding headings across the 19 pinned reports. Preflight and context checks passed. See records/inventory.md."
 ---
 
 # Inventory
