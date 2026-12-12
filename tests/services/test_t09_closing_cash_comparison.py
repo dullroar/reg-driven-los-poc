@@ -4,7 +4,11 @@ from decimal import Decimal
 
 import pytest
 
-from los.calc.closing_cash_comparison import compare_cash_to_close
+from los.calc.closing_cash_comparison import (
+    compare_cash_to_close,
+    final_alternative_cash_to_close,
+    final_purchase_cash_to_close,
+)
 
 
 def amounts(**values):
@@ -106,3 +110,40 @@ def test_closing_disclosure_cash_to_close_rejects_unknown_estimate_and_conflicti
         compare_cash_to_close(
             {key: value for key, value in estimate.items() if key != "deposit"}, estimate, final, alternative=False
         )
+
+
+@pytest.mark.spec("N-08")
+def test_closing_disclosure_final_purchase_and_alternative_payments_before_closing():
+    purchase = final_purchase_cash_to_close(
+        **amounts(
+            closing_costs="12500.35",
+            borrower_paid_before="20.00",
+            loan_amount="80000",
+            sale_price="100000",
+            assumed_loans="0",
+            third_party_payments="100000",
+            deposit="1000",
+            seller_credits="0",
+            other_adjustments="0",
+        )
+    )
+    assert purchase["closing_costs_paid_before"] == Decimal("-20.00")
+    assert purchase["cash_to_close"] == Decimal("31480.35")
+    alternative = final_alternative_cash_to_close(
+        **amounts(loan_amount="150000", closing_costs="5100", payoffs="120000", borrower_paid_before="200")
+    )
+    assert alternative["closing_costs_paid_before"] == Decimal("200")
+    assert alternative["cash_to_close"] == Decimal("25100")
+    assert alternative["closing_costs_financed"] == Decimal("4900")
+
+
+@pytest.mark.spec("N-08")
+def test_closing_disclosure_alternative_cash_to_close_copies_delivered_estimate_direction():
+    estimate = amounts(loan_amount="1000", closing_costs="-1000.20", payoffs="0", cash_to_close="-0.20")
+    displayed = {**estimate, **amounts(closing_costs="-1000", cash_to_close="0")}
+    final = {**estimate, **amounts(closing_costs_paid_before="0")}
+    total = compare_cash_to_close(estimate, displayed, final, alternative=True)[-2]
+    assert total["estimate_display"] == "0"
+    assert total["estimate_direction"] == "to the borrower"
+    assert total["final_display"] == "0.20"
+    assert total["final_direction"] == "from the borrower"

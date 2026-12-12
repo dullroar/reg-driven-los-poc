@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal
 
+from los.calc.loan_estimate import alternative_cash_to_close, purchase_cash_to_close
 from los.spec import implements
 
 _ZERO = Decimal(0)
@@ -38,6 +39,65 @@ def _show(value: Decimal, unit: Decimal) -> str:
 
 def _direction(value: Decimal) -> str:
     return "from the borrower" if value < 0 else "to the borrower"
+
+
+def _paid_before(amount: Decimal) -> Decimal:
+    if not amount.is_finite() or amount < 0:
+        raise ValueError("The amount paid before closing must be nonnegative and finite.")
+    return amount
+
+
+def _alternative_financed(
+    loan_amount: Decimal, payoffs: Decimal, closing_costs: Decimal, paid_before: Decimal
+) -> Decimal:
+    available = max(_ZERO, loan_amount + payoffs)
+    payable = max(_ZERO, -closing_costs - paid_before)
+    return min(available, payable)
+
+
+@implements("N-08")
+def final_purchase_cash_to_close(
+    *,
+    closing_costs: Decimal,
+    borrower_paid_before: Decimal,
+    loan_amount: Decimal,
+    sale_price: Decimal,
+    assumed_loans: Decimal,
+    third_party_payments: Decimal,
+    deposit: Decimal,
+    seller_credits: Decimal,
+    other_adjustments: Decimal,
+) -> dict[str, Decimal]:
+    """Calculate the final column for a simple purchase with borrower funds due."""
+    paid_before = _paid_before(borrower_paid_before)
+    rows = purchase_cash_to_close(
+        closing_costs=closing_costs,
+        loan_amount=loan_amount,
+        sale_price=sale_price,
+        assumed_loans=assumed_loans,
+        third_party_payments=third_party_payments,
+        deposit=deposit,
+        seller_credits=seller_credits,
+        other_adjustments=other_adjustments,
+    )
+    rows["closing_costs_paid_before"] = -paid_before
+    rows["cash_to_close"] -= paid_before
+    return rows
+
+
+@implements("N-08")
+def final_alternative_cash_to_close(
+    *, loan_amount: Decimal, closing_costs: Decimal, payoffs: Decimal, borrower_paid_before: Decimal
+) -> dict[str, Decimal]:
+    """Calculate the final column of the alternative table using actual payoffs."""
+    paid_before = _paid_before(borrower_paid_before)
+    rows = alternative_cash_to_close(loan_amount, closing_costs, payoffs)
+    rows["closing_costs_paid_before"] = paid_before
+    rows["cash_to_close"] += paid_before
+    rows["closing_costs_financed"] = _alternative_financed(
+        rows["loan_amount"], rows["payoffs"], rows["closing_costs"], paid_before
+    )
+    return rows
 
 
 def _references(headings: tuple[str, ...], description: str) -> str:
@@ -139,13 +199,13 @@ def compare_cash_to_close(
             "description": description,
         }
         if total and alternative:
-            row["estimate_direction"] = _direction(prior)
+            row["estimate_direction"] = _direction(shown[key])
             row["final_direction"] = _direction(latest)
         rows.append(row)
     if alternative:
-        available = max(_ZERO, actual["loan_amount"] + actual["payoffs"])
-        payable = max(_ZERO, -actual["closing_costs"] - actual[before])
-        financed = min(available, payable)
+        financed = _alternative_financed(
+            actual["loan_amount"], actual["payoffs"], actual["closing_costs"], actual[before]
+        )
         rows.append(
             {
                 "key": "closing_costs_financed",
