@@ -104,11 +104,13 @@ jobs:
       - name: Run shard
         run: python3 scripts/ci_test_shards.py run --group "${{ matrix.group }}" --workers 4 --dir "$RUNNER_TEMP/ci-evidence" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ matrix.group != 0 }}
         with:
           name: shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
           path: ${{ runner.temp }}/ci-evidence/shard-${{ matrix.group }}.json
           if-no-files-found: error
+      - name: Inject shard failure after upload
+        if: ${{ matrix.group == 0 }}
+        run: "false"
   test:
     name: test
     needs: [prepare, controls, shard]
