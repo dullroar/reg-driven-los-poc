@@ -8,7 +8,7 @@ Usage:
   python3 scripts/dev.py test [PYTEST ARGS]   run pytest (all tests, or the paths and options given)
   python3 scripts/dev.py lint                 ruff check and ruff format --check (changes nothing)
   python3 scripts/dev.py fmt                  ruff format and ruff check --fix (changes files)
-  python3 scripts/dev.py check                lint, then all tests in parallel
+  python3 scripts/dev.py check                lint, then catalog tests and all remaining tests
   python3 scripts/dev.py los [ARGS]           run the `los` command of this project
   python3 scripts/dev.py run -- CMD [ARGS]    run any command in the project environment
 
@@ -74,7 +74,11 @@ def main(argv: list[str]) -> int:
     if task == "check":
         processes = os.environ.get("LOS_TEST_PROCESSES", "auto")
         parallel = [] if processes == "1" else ["-n", processes]
-        return lint() or uv_run(["pytest", *parallel])
+        return (
+            lint()
+            or uv_run(["pytest", "tests/test_catalog.py"])
+            or uv_run(["pytest", *parallel, "--ignore=tests/test_catalog.py"])
+        )
     if task == "los":
         return uv_run(["los", *rest])
     if task == "run":

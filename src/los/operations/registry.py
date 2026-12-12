@@ -12,6 +12,7 @@ import importlib
 import json
 import pkgutil
 import sqlite3
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -102,6 +103,8 @@ class Operation:
 
 # The registry. A test can add an operation and remove it again.
 REGISTRY: dict[str, Operation] = {}
+_MODULES_LOADED = False
+_MODULES_LOCK = threading.RLock()
 
 
 def operation(
@@ -129,6 +132,17 @@ def operation(
 
 
 def _load_modules() -> None:
+    global _MODULES_LOADED
+    if _MODULES_LOADED:
+        return
+    with _MODULES_LOCK:
+        if _MODULES_LOADED:
+            return
+        _scan_modules()
+        _MODULES_LOADED = True
+
+
+def _scan_modules() -> None:
     from los import operations
 
     for info in pkgutil.iter_modules(operations.__path__):

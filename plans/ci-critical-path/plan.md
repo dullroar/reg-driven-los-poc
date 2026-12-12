@@ -4,7 +4,7 @@ gist: "Read me when: you need to cut the Actions test wall time while keeping th
 
 # Shorten the Actions test workflow
 
-Split the full pytest suite across a small set of hosted runners. Keep a single aggregate `test` result. Run no more workers in a runner than its CPU and fixture behavior can support. Measure the end-to-end change before adopting the split. Apply the measured application and fixture improvements from the [test-gate performance plan](../test-gate-performance/plan.md) independently. Use the same post-fix tree for both sides of a CI comparison when those improvements land first.
+Split the full pytest suite across a small set of hosted runners. Keep a single aggregate `test` result. Run no more workers in a runner than its CPU and fixture behavior can support. Measure the end-to-end change before adopting the split. Apply the measured application and fixture improvements from the [test-gate performance plan](../archive/test-gate-performance/plan.md) independently. Use the same post-fix tree for both sides of a CI comparison when those improvements land first.
 
 ## What the runs show
 

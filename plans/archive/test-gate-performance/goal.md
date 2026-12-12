@@ -2,7 +2,7 @@
 
 ## Ralph loop prompt
 
-> Read `AGENTS.md`, this goal, and `plans/test-gate-performance/plan.md`.
+> Read `AGENTS.md`, this goal, and `plans/archive/test-gate-performance/plan.md`.
 > Read the assigned step. Use its branch and worktree and stay within `touches`.
 > Run its gate and record the command, date and result in `evidence`. Keep raw
 > profiles outside Git. Record remaining work or a concrete blocker before stopping.

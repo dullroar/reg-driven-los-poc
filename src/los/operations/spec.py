@@ -11,10 +11,13 @@ check of the web application calls `installation_problem`.
 from __future__ import annotations
 
 import csv
+import hashlib
 import importlib.util
 import re
+import threading
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 from los.operations.registry import Call, NotFound, operation
 from los.operations.spec_text import SPEC_FILE, load_spec_text, section_text
@@ -31,6 +34,8 @@ NOTICE = (
     "A counsel must review them before any real use."
 )
 _HEADING = re.compile(r"^(#+)\s+(.*?)\s*$")
+_TRACE_LOCK = threading.Lock()
+_TRACE_CACHE: tuple[tuple, ModuleType, Any] | None = None
 
 
 class SpecificationFilesMissing(RuntimeError):
@@ -43,7 +48,8 @@ def _trace_module() -> ModuleType:
         raise SpecificationFilesMissing(MISSING)
     spec = importlib.util.spec_from_file_location("los_trace_script", TRACE_SCRIPT)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # A timestamp-based bytecode cache can miss a same-second script replacement.
+    exec(compile(TRACE_SCRIPT.read_bytes(), str(TRACE_SCRIPT), "exec", dont_inherit=True), module.__dict__)
     return module
 
 
@@ -53,6 +59,53 @@ def _trace_or_not_found() -> ModuleType:
         return _trace_module()
     except SpecificationFilesMissing as error:
         raise NotFound(str(error)) from error
+
+
+def _trace_signature() -> tuple:
+    """Identify all inputs that Trace reads, including file membership and permissions."""
+    paths = [TRACE_SCRIPT, SPEC_FILE, DEFERRED_FILE]
+    for folder, suffix in ((ROOT / "src", "*.py"), (ROOT / "tests", "*.py"), (ROOT / "data" / "reference", "*.csv")):
+        if folder.exists():
+            paths.extend(folder.rglob(suffix))
+    signature = []
+    for path in sorted(set(paths)):
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            signature.append((str(path), None))
+        else:
+            digest = hashlib.sha256(path.read_bytes()).digest() if path.is_file() else None
+            signature.append(
+                (
+                    str(path),
+                    stat.st_dev,
+                    stat.st_ino,
+                    stat.st_mode,
+                    stat.st_uid,
+                    stat.st_gid,
+                    stat.st_size,
+                    stat.st_mtime_ns,
+                    stat.st_ctime_ns,
+                    digest,
+                )
+            )
+    return tuple(signature)
+
+
+def _cached_trace():
+    """Reuse one trace only while its inputs match. Serialize builds and validate after each build."""
+    global _TRACE_CACHE
+    with _TRACE_LOCK:
+        for _ in range(3):
+            signature = _trace_signature()
+            if _TRACE_CACHE is not None and _TRACE_CACHE[0] == signature:
+                return _TRACE_CACHE[1:]
+            trace = _trace_or_not_found()
+            tracer = trace.Trace()
+            if signature == _trace_signature():
+                _TRACE_CACHE = (signature, trace, tracer)
+                return trace, tracer
+        raise RuntimeError("the trace inputs changed during each build")
 
 
 def installation_problem() -> str | None:
@@ -113,8 +166,7 @@ def spec_trace(call: Call) -> dict:
     """Result: `{"items": [{"spec_id", "kind", "title", "state", "code": [file], "tests": [file]}]}`. `state` is
     `done`, `deferred: <reason>` or `missing: <what>`. Open issues and events are not listed. 404 when the
     repository files are not in this installation."""
-    trace = _trace_or_not_found()
-    tracer = trace.Trace()
+    trace, tracer = _cached_trace()
     items = []
     for spec_id, title in tracer.ids.items():
         kind = trace.kind_of(spec_id)
@@ -182,8 +234,7 @@ def spec_trace_item(call: Call) -> dict:
     [{"file", "markers": [...]}]}`. `text` of a marker is the lines around the marker. 404 for an ID that the
     specification does not define."""
     spec_id = call.path["spec_id"]
-    trace = _trace_or_not_found()
-    tracer = trace.Trace()
+    trace, tracer = _cached_trace()
     if spec_id not in tracer.ids:
         raise NotFound(f"the specification has no ID {spec_id}")
     data = _data_rows(spec_id, trace)
@@ -201,7 +252,7 @@ def spec_trace_item(call: Call) -> dict:
         "kind": trace.kind_of(spec_id),
         "title": tracer.ids[spec_id],
         "state": _state(trace, tracer, spec_id),
-        "text": _spec_lines(spec_id, load_spec_text()),
+        "text": _spec_lines(spec_id, SPEC_FILE.read_text(encoding="utf-8")),
         "code": code,
         "data": data,
         "tests": tests,

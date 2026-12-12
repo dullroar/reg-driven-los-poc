@@ -17,6 +17,7 @@ from los.db.schema import init_db
 from los.facts import FactStore
 from los.operations import all_operations
 from los.params import load_parameters
+from tests.conftest import copy_database
 
 REFERENCE_DIR = Path(__file__).resolve().parents[2] / "data" / "reference"
 SEED_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "seed"
@@ -43,11 +44,9 @@ class Api:
         return {"X-LOS-User": user} if user else {}
 
 
-@pytest.fixture
-def db_path(tmp_path) -> Path:
-    """A temporary database with the reference files, the parameters and the seed, and the clock fixed."""
+def _initialize_template(path: Path) -> None:
+    """Build the same seeded database used by the clients."""
     all_operations()  # imports every module that registers a reference loader or an event type
-    path = tmp_path / "los.sqlite3"
     catalog = load_catalog(REFERENCE_DIR)
     conn = connect(path)
     try:
@@ -58,6 +57,21 @@ def db_path(tmp_path) -> Path:
         conn.execute("INSERT INTO app_setting (key, value) VALUES ('demo_now', ?)", (NOW.isoformat(),))
     finally:
         conn.close()
+
+
+@pytest.fixture(scope="session")
+def _database_template(tmp_path_factory) -> Path:
+    """Build one private template in each test process."""
+    path = tmp_path_factory.mktemp("database-template") / "los.sqlite3"
+    _initialize_template(path)
+    return path
+
+
+@pytest.fixture
+def db_path(tmp_path, _database_template) -> Path:
+    """Give each test an independent copy of the seeded database."""
+    path = tmp_path / "los.sqlite3"
+    copy_database(_database_template, path)
     return path
 
 

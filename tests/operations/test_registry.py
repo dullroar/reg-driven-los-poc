@@ -153,3 +153,30 @@ def test_to_json():
     assert to_json(Box(Decimal("2.00"), date(2027, 1, 2))) == {"amount": "2.00", "day": "2027-01-02"}
     assert to_json({"b", "a"}) == ["a", "b"]
     assert to_json(frozenset({3, 1})) == [1, 3]
+
+
+def test_discovery_runs_once_and_live_registration_remains(seeded_rt, monkeypatch):
+    from los.operations import registry
+
+    real_scan = registry._scan_modules
+    scans = []
+
+    def scan():
+        scans.append(1)
+        return real_scan()
+
+    monkeypatch.setattr(registry, "_scan_modules", scan)
+    monkeypatch.setattr(registry, "_MODULES_LOADED", False)
+    all_operations()
+    all_operations()
+
+    @operation("t.dynamic", "GET", "/t/dynamic", summary="dynamic", public=True)
+    def dynamic(call):
+        return {"value": 1}
+
+    try:
+        assert call(seeded_rt, None, "t.dynamic").data == {"value": 1}
+        assert call(seeded_rt, None, "t.absent").status == 404
+        assert len(scans) == 1
+    finally:
+        del REGISTRY["t.dynamic"]

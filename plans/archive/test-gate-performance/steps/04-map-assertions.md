@@ -1,14 +1,14 @@
 ---
 id: 04-map-assertions
-status: pending
+status: done
 depends_on: [03-fixtures]
 touches:
-  - plans/test-gate-performance/records/assertion-map.md
+  - plans/archive/test-gate-performance/records/assertion-map.md
 lane: none
-gate: test -s plans/test-gate-performance/records/assertion-map.md && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+gate: test -s plans/archive/test-gate-performance/records/assertion-map.md && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T18:09:00Z"
+evidence: Gate passed on 2026-12-12. Strict coverage 218 done, requirements 213 done and 27 deferred. All 4,947 baseline IDs retained; the 4,954 current IDs split into 26 and 4,928 without overlap. See records/assertion-map.md.
 ---
 
 # Map assertions
