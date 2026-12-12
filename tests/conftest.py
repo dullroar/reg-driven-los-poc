@@ -18,6 +18,19 @@ REFERENCE_DIR = Path(__file__).resolve().parents[1] / "data" / "reference"
 SEED_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "seed"
 
 
+def copy_database(source: Path, destination: Path) -> None:
+    """Copy a database with SQLite, leaving both connections closed."""
+    source_conn = connect(source)
+    try:
+        destination_conn = connect(destination)
+        try:
+            source_conn.backup(destination_conn)
+        finally:
+            destination_conn.close()
+    finally:
+        source_conn.close()
+
+
 @pytest.fixture(scope="session")
 def catalog():
     """The real catalog, loaded from `data/reference/`."""

@@ -50,7 +50,8 @@ def test_startup_hook_runs_once_for_each_open(db_file, clock):
         runtime.STARTUP.remove(hook)
 
 
-def test_rt_fixtures(rt, seeded_rt):
+def test_rt_fixtures(conn, rt, seeded_rt):
+    assert rt.conn is conn
     assert rt.params is not None
     assert seeded_rt is rt
 
@@ -70,3 +71,38 @@ def test_discover_names_a_broken_module(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(tmp_path))
     with pytest.raises(RuntimeError, match=r"los\.bad"):
         discover()
+
+
+@pytest.mark.parametrize("fixture_module", ["tests.api.conftest", "tests.web.conftest"])
+def test_seeded_fixture_templates_and_copies_are_isolated(tmp_path, fixture_module):
+    """A changed copy cannot change a later copy or an independent template."""
+    from importlib import import_module
+
+    from tests.conftest import copy_database
+
+    module = import_module(fixture_module)
+    first_template = tmp_path / "first-template.sqlite3"
+    second_template = tmp_path / "second-template.sqlite3"
+    module._initialize_template(first_template)
+    module._initialize_template(second_template)
+    first_copy = tmp_path / "first-copy.sqlite3"
+    later_copy = tmp_path / "later-copy.sqlite3"
+    other_copy = tmp_path / "other-copy.sqlite3"
+    copy_database(first_template, first_copy)
+    changed = connect(first_copy)
+    try:
+        assert changed.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert changed.execute("SELECT count(*) FROM app_user").fetchone()[0] > 0
+        now = changed.execute("SELECT value FROM app_setting WHERE key = 'demo_now'").fetchone()[0]
+        assert now == module.NOW.isoformat()
+        changed.execute("INSERT INTO app_setting (key, value) VALUES ('isolation_probe', 'changed')")
+    finally:
+        changed.close()
+    copy_database(first_template, later_copy)
+    copy_database(second_template, other_copy)
+    for path in (first_template, second_template, later_copy, other_copy):
+        conn = connect(path)
+        try:
+            assert conn.execute("SELECT value FROM app_setting WHERE key = 'isolation_probe'").fetchone() is None
+        finally:
+            conn.close()

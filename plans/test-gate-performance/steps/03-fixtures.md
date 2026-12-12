@@ -1,6 +1,6 @@
 ---
 id: 03-fixtures
-status: pending
+status: done
 depends_on: [02-root-cause]
 touches:
   - tests/conftest.py
@@ -10,9 +10,9 @@ touches:
   - plans/test-gate-performance/records/fixtures.md
 lane: none
 gate: python3 scripts/dev.py test tests/test_runtime.py tests/api tests/web && test -s plans/test-gate-performance/records/fixtures.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T17:54:00Z"
+evidence: Both gate conditions verified on 2026-12-12. Runtime, API and web pytest reported 1,790 passed. The record passed test -s. The detached wrapper did not retain its composite exit code. Worker-path checks passed. See records/fixtures.md.
 ---
 
 # Fixtures
