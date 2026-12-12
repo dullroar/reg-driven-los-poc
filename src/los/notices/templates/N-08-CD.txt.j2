@@ -1,4 +1,4 @@
-{# version: 2 #}
+{# version: 3 #}
 {{ summary_line }}
 
 CLOSING DISCLOSURE (SUMMARY SHEET)
@@ -11,6 +11,11 @@ Term: {{ term_months }} months
 Interest rate: {{ note_rate }} percent
 APR: {{ apr }}
 Payments: {{ payment_frequency }}
+{% if cd_wait_evidence is defined %}
+Product: {{ cd_wait_evidence.product }}
+Prepayment penalty: {{ 'Yes' if cd_wait_evidence.prepayment_penalty else 'No' }}
+Finance charge: {{ cd_wait_evidence.finance_charge }}
+{% endif %}
 
 FEES AND TOLERANCE BUCKETS
 {% for fee in fees %}
@@ -33,10 +38,31 @@ Disbursement date: {{ settlement.disbursement_date }}
 Settlement agent: {{ settlement.settlement_agent }}
 Settlement file: {{ settlement.settlement_file_number }}
 
+{% if settlement_charges is defined %}
+SETTLEMENT COSTS BY PAYER
+Cost | Borrower at closing | Borrower before closing | Seller at closing | Seller before closing | Paid by others
+{% for section, label in [
+  ('f1', 'Origination Charges'), ('f2', 'Services Borrower Did Not Shop For'),
+  ('f3', 'Services Borrower Did Shop For'), ('g1', 'Taxes and Other Government Fees'),
+  ('g2', 'Prepaids'), ('g3', 'Initial Escrow Payment at Closing'), ('g4', 'Other')
+] %}
+{% set lines = settlement_charges | selectattr('section', 'equalto', section) | list %}
+{% if lines %}
+{{ label }}
+{% for cost in lines %}
+{{ cost.label }} | {{ cost.paid.borrower_at }} | {{ cost.paid.borrower_before }} | {{ cost.paid.seller_at }} | {{ cost.paid.seller_before }} | {{ cost.paid.others }}{% if cost.others_name is defined %} ({{ cost.others_name }}){% endif +%}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if general_lender_credits %}
+Lender Credits: {{ -general_lender_credits }}
+{% endif %}
+
+{% endif %}
 CALCULATING CASH TO CLOSE
 Loan Estimate | Final | Did this change?
 {% for row in cash_to_close_comparison %}
-{{ row.label }}: {{ row.estimate_display }} | {{ row.final_display }}{% if row.changed is sameas true %} | Yes{% elif row.changed is sameas false %} | No{% endif %}
+{{ row.label }}: {{ row.estimate_display if row.estimate_display is not none else '' }}{% if row.estimate_direction is defined %} {{ row.estimate_direction }}{% endif %} | {{ row.final_display }}{% if row.final_direction is defined %} {{ row.final_direction }}{% endif %}{% if row.changed is sameas true %} | Yes{% elif row.changed is sameas false %} | No{% endif +%}
 {% if row.description and row.changed %}{{ row.description }}
 {% endif %}{% endfor %}
 {% endif %}

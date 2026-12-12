@@ -176,6 +176,32 @@ def test_loan_estimate_portfolio_stores_dated_prepaid_interest_and_escrow(portfo
         assert "Aggregate Adjustment" not in communication["content"]
 
 
+@pytest.mark.spec("N-08")
+@pytest.mark.parametrize(
+    ("case", "prepaid", "closing_date"),
+    [("07-closing", "962.01", "2027-03-05"), ("08-booked-home", "974.59", "2027-03-02")],
+)
+def test_closing_disclosure_portfolio_records_the_actual_settlement_and_comparison(
+    portfolio, case, prepaid, closing_date
+):
+    db, _, saved = portfolio
+    values = saved[case]
+    communication = call(db, "notices.communication", path={"communication_id": values["closing_disclosure"]})
+    snapshot = communication["data_snapshot"]
+    assert snapshot["credit_request_id"] == values["request"]
+    assert snapshot["loan_estimate_communication_id"] == values["estimate"]
+    assert snapshot["settlement_evidence_event_id"] == values["cd_settlement"]
+    assert snapshot["settlement"]["closing_date"] == closing_date
+    assert snapshot["cd_wait_evidence"]["product"] == "Fixed Rate"
+    assert snapshot["cd_wait_evidence"]["prepayment_penalty"] is False
+    assert snapshot["cd_wait_evidence"]["prepaid_finance_charge"] == prepaid
+    assert f"Prepaid Interest | {prepaid} | 0.00 | 0.00 | 0.00 | 0.00" in communication["content"].splitlines()
+    closing_costs = snapshot["cash_to_close_comparison"][0]
+    assert closing_costs["key"] == "closing_costs"
+    assert closing_costs["estimate_exact"] == closing_costs["final"] == prepaid
+    assert closing_costs["changed"] is False
+
+
 def test_the_booked_home_demonstrates_a_fictional_originator_profile_and_figure_position(portfolio):
     db, _, saved = portfolio
     profiles = call(db, "originators.profiles", path={"user_id": "u-officer"})["items"]
