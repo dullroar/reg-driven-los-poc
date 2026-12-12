@@ -5,7 +5,7 @@ depends_on: [v01-retest]
 touches:
   - plans/demo-correctness/records
 lane: none
-gate: test -s plans/demo-correctness/records/container-audit.md && grep -q '^open-defects.0$' plans/demo-correctness/records/container-audit.md
+gate: test -s plans/demo-correctness/records/container-audit.md && grep -Fxq 'open-defects: 0' plans/demo-correctness/records/container-audit.md
 agent: operator
 claimed_by: ""
 claimed_at: ""
@@ -41,4 +41,4 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- 2026-12-12. The original gate used a single wildcard for the colon and space in the required `open-defects: 0` line. The audit passed all eight walks, but the gate rejected the required record format. It now checks that literal line and still requires a nonempty audit record.
