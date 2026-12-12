@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from los.calc.closing_cost_allocations import closing_cost_allocations
+from los.calc.closing_cost_allocations import closing_cost_allocations, closing_cost_references
 
 
 def allocation(
@@ -105,3 +105,45 @@ def test_closing_disclosure_rejects_negative_charges_outside_documented_prepaid_
         closing_cost_allocations([row], general_lender_credits="0")
     with pytest.raises(ValueError, match="whole cents"):
         closing_cost_allocations([allocation(amount="169.005")], general_lender_credits="0")
+
+
+@pytest.mark.spec("N-08")
+def test_closing_disclosure_attributes_change_to_the_exact_other_costs_section():
+    estimate = {
+        "alternative_cash_table": False,
+        "cash_to_close": {"closing_costs": "19.99"},
+        "costs": {section: {"exact_total": "0"} for section in ("f1", "f2", "f3", "g1", "g2", "g3", "g4")},
+        "prepaid_interest": {"amount": "19.99"},
+    }
+    actual = {
+        "borrower_closing_costs": Decimal("20.00"),
+        "general_lender_credits": Decimal("0.00"),
+        "totals": {
+            "loan_costs": {"borrower_at": Decimal(0), "borrower_before": Decimal(0)},
+            "other_costs": {"borrower_at": Decimal("20.00"), "borrower_before": Decimal(0)},
+        },
+    }
+    assert closing_cost_references(estimate, actual, specific_lender_credits=Decimal(0)) == ("Total Other Costs",)
+    estimate["cash_to_close"]["closing_costs"] = "5.00"
+    with pytest.raises(ValueError, match="do not match its exact total"):
+        closing_cost_references(estimate, actual, specific_lender_credits=Decimal(0))
+
+
+@pytest.mark.spec("N-08")
+def test_closing_disclosure_attributes_a_general_credit_only_change():
+    estimate = {
+        "alternative_cash_table": True,
+        "cash_to_close": {"closing_costs": "-15.00"},
+        "costs": {section: {"exact_total": "0"} for section in ("f1", "f2", "f3", "g1", "g2", "g3", "g4")},
+        "initial_escrow": {"exact_total": "20.00"},
+        "general_lender_credits": "5.00",
+    }
+    actual = {
+        "borrower_closing_costs": Decimal("16.00"),
+        "general_lender_credits": Decimal("4.00"),
+        "totals": {
+            "loan_costs": {"borrower_at": Decimal(0), "borrower_before": Decimal(0)},
+            "other_costs": {"borrower_at": Decimal("20.00"), "borrower_before": Decimal(0)},
+        },
+    }
+    assert closing_cost_references(estimate, actual, specific_lender_credits=Decimal(0)) == ("Lender Credits",)

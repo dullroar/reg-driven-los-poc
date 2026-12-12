@@ -81,3 +81,46 @@ def closing_cost_allocations(charges: list[dict], *, general_lender_credits: obj
         "borrower_paid_before": paid_before,
         "borrower_closing_costs": totals["closing_costs"]["borrower_at"] + paid_before - general,
     }
+
+
+@implements("N-08")
+def closing_cost_references(estimate: dict, allocation: dict, *, specific_lender_credits: Decimal) -> tuple[str, ...]:
+    """Identify actual cost changes using the amounts saved with the delivered estimate."""
+    alternative = estimate["alternative_cash_table"]
+    if type(alternative) is not bool:
+        raise ValueError("The delivered Loan Estimate needs its cash-to-close table type.")
+    estimated_total = _money(estimate["cash_to_close"]["closing_costs"], "estimated closing costs")
+    if alternative:
+        estimated_total = -estimated_total
+    if estimated_total == allocation["borrower_closing_costs"]:
+        return ()
+
+    def estimate_sections(sections: tuple[str, ...]) -> Decimal:
+        return sum(_money(estimate["costs"][section]["exact_total"], f"estimated {section}") for section in sections)
+
+    loan_costs = estimate_sections(_LOAN_SECTIONS)
+    other_costs = estimate_sections(_OTHER_SECTIONS)
+    for key, amount in (("prepaid_interest", "amount"), ("initial_escrow", "exact_total")):
+        if key in estimate:
+            other_costs += _money(estimate[key][amount], f"estimated {key.replace('_', ' ')}")
+    estimated_credits = sum(
+        _money(estimate.get(key, 0), key.replace("_", " "))
+        for key in ("specific_lender_credits", "general_lender_credits")
+    )
+    if loan_costs + other_costs - estimated_credits != estimated_total:
+        raise ValueError("The delivered Loan Estimate cost sections do not match its exact total.")
+
+    def borrower_costs(group: str) -> Decimal:
+        totals = allocation["totals"][group]
+        return totals["borrower_at"] + totals["borrower_before"]
+
+    references = []
+    if loan_costs != borrower_costs("loan_costs"):
+        references.append("Total Loan Costs")
+    if other_costs != borrower_costs("other_costs"):
+        references.append("Total Other Costs")
+    if estimated_credits != allocation["general_lender_credits"] + specific_lender_credits:
+        references.append("Lender Credits")
+    if not references:
+        raise ValueError("The changed total closing costs need reconciled section amounts.")
+    return tuple(references)
