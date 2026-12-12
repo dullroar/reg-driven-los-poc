@@ -146,11 +146,16 @@ def test_corrected_closing_disclosure_selects_verified_prior_notice():
     event = SimpleNamespace(
         event_id=1,
         occurred_at=sent,
+        recorded_at=sent,
         payload={"communication_ids": ["cd1"], "credit_request_id": "r", "method": "in_person"},
     )
     found, snapshot = previous_closing_disclosure([row], [event], "r", datetime(2027, 3, 2, tzinfo=UTC))
     assert found["communication_id"] == "cd1"
     assert snapshot["cd_wait_evidence"]["credit_request_id"] == "r"
+    event.recorded_at = datetime(2027, 3, 3, tzinfo=UTC)
+    with pytest.raises(ValueError, match="evidence"):
+        previous_closing_disclosure([row], [event], "r", datetime(2027, 3, 2, tzinfo=UTC))
+    event.recorded_at = sent
     row["content"] = "changed"
     with pytest.raises(ValueError, match="evidence"):
         previous_closing_disclosure([row], [event], "r", datetime(2027, 3, 2, tzinfo=UTC))

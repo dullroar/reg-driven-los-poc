@@ -222,6 +222,7 @@ def previous_closing_disclosure(rows, events, request_id, as_of):
                 for event in events
                 if row["communication_id"] in event.payload.get("communication_ids", [])
                 and event.occurred_at == sent
+                and event.recorded_at <= as_of
                 and event.payload.get("credit_request_id") == request_id
                 and event.payload.get("method") == row["method"]
             ]
