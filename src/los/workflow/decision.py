@@ -453,6 +453,62 @@ def _atomic_decision(function):
     return wrapped
 
 
+def _dti_used(rt, application_id, requests, declaration, proposal):
+    """Capture the ratio attached to this decision and its evidence version."""
+    if declaration is None:
+        return {}
+    if not isinstance(declaration, Mapping) or not declaration.keys() <= set(requests):
+        raise FactError("Identify the application's credit requests for debt-to-income reliance.", field="dti_reliance")
+    from los.services.dti import preview
+
+    used = {}
+    for request, calculation_id in declaration.items():
+        if calculation_id is None:
+            used[request] = {"used": False}
+            continue
+        calculation = preview(rt, application_id, request)
+        if (
+            type(calculation_id) is not int
+            or calculation.get("status") != "complete"
+            or calculation.get("calculation_id") != calculation_id
+        ):
+            raise FactError("Select a current completed debt-to-income calculation.", field="dti_reliance")
+        terms = (proposal or {}).get(request)
+        if terms is not None:
+            basis = calculation["payment_basis"]
+            try:
+                first = date.fromisoformat(terms["first_payment_date"])
+                maturity = date.fromisoformat(terms["maturity_date"])
+                months = (maturity.year - first.year) * 12 + maturity.month - first.month + 1
+                matches = (
+                    Decimal(basis["principal"]) == Decimal(terms["amount"])
+                    and Decimal(basis["introductory_rate"]) * 100 == Decimal(terms["rate"])
+                    and int(basis["term_months"]) == months
+                    and terms["payment_frequency"] == "monthly"
+                )
+            except (InvalidOperation, KeyError, TypeError, ValueError):
+                matches = False
+            if not matches:
+                raise FactError("Recalculate debt-to-income for the proposed loan terms.", field="dti_reliance")
+        used[request] = {
+            "used": True,
+            "calculation_id": calculation_id,
+            "percent": str(calculation["dti_percent"]),
+        }
+    return used
+
+
+def decision_dti_reliance(rt, application_id, decision_id):
+    """Read only the reliance captured with this immutable decision event."""
+    matches = [
+        event
+        for event in events_of(rt, application_id, DECISION_EVENT)
+        if event.payload.get("decision_id") == decision_id
+    ]
+    value = matches[0].payload.get("dti_reliance") if len(matches) == 1 else None
+    return value if isinstance(value, dict) else {}
+
+
 @implements("CD-1", "IC-1", "199")
 @_atomic_decision
 def record_decision(
@@ -474,6 +530,7 @@ def record_decision(
     decision_basis: str = "judgmental",
     credit_narrative: str | None = None,
     narrative_author: str | None = None,
+    dti_reliance: Mapping[str, int | None] | None = None,
 ) -> str:
     """Record a credit decision. Return the `decision_id`. Every check runs before the first write.
 
@@ -506,14 +563,10 @@ def record_decision(
     reports_used = _reports_used(rt, application_id, credit_report_ids, credit_score_ids_by_report)
 
     # (1) the decision gate
-    gate_result = _gate_result(
-        rt,
-        application_id,
-        decision,
-        proposed_decision_terms(
-            rt, application_id, decision, approved_terms, counteroffer_terms, applicant_requested_lower_amount
-        ),
+    proposal = proposed_decision_terms(
+        rt, application_id, decision, approved_terms, counteroffer_terms, applicant_requested_lower_amount
     )
+    gate_result = _gate_result(rt, application_id, decision, proposal)
     if gate_result is not None and not getattr(gate_result, "passed", True):
         raise _GateControlError(gate_result)
     joint_exception_id = None
@@ -544,6 +597,8 @@ def record_decision(
     terms_by_request: dict[str, dict[str, Any]] = {}
     if state == "approved":
         terms_by_request = _approved_terms(rt, request_ids, {**approved, **counter})
+
+    dti_used = _dti_used(rt, application_id, request_ids, dti_reliance, proposal)
 
     # (6) the credit_decision entity and its facts
     decision_id = new_id()
@@ -636,6 +691,7 @@ def record_decision(
             "approved_request_ids": sorted(terms_by_request),
             "affected_request_ids": sorted(request_ids),
             "primary_applicant_ids": required_notice_recipients(rt, application_id),
+            **({"dti_reliance": dti_used} if dti_used else {}),
             **({"joint_intent_demo_override_id": joint_exception_id} if joint_exception_id is not None else {}),
         },
     )

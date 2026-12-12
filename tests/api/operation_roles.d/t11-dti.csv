@@ -1,0 +1,3 @@
+method,operation,roles
+GET,underwriting.preview_dti,underwriter approver examiner
+POST,underwriting.record_dti,underwriter approver

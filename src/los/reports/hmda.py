@@ -564,6 +564,11 @@ def build_row(
             rt, credit_request_id, link_id, collateral_id, fact_value, evidence=evidence
         )
         row["fig_values"].update(property_values)
+        affordable_units = property_values.get("92", ["", ""])[0]
+        if affordable_units.isdecimal():
+            row["fig_values"]["80"] = ["NA", ""]
+            if evidence is not None:
+                evidence.include("fig:80", "fig:92")
     from los.reports.hmda_cost_fields import apply_cost_fields
 
     if isinstance(action_date, date):

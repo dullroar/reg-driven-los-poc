@@ -49,6 +49,7 @@ def fixture(year=2027):
         77: "NA",
         78: "NA",
         79: "NA",
+        80: "NA",
         95: "NA",
     }.items():
         lar[pos - 1] = value
@@ -191,3 +192,20 @@ def test_hmda_fig_cost_quality_editions_and_points_limit(year, equal_is_finding)
     result = validate(ts, lar, year)
     assert any(f["edit"] == "Q616" and f["fields"] == [10, 76] for f in result["findings"])
     assert not any(f["edit"] == "Q615" for f in result["findings"])
+
+
+@pytest.mark.parametrize("year", [2026, 2027])
+def test_hmda_dti_edits_preserve_relied_on_denial_and_check_nonapplicability(year):
+    ts, lar = fixture(year)
+    lar[79] = "35.125"
+    outcome = validate(ts, lar, year)
+    assert {"V679", "V680"} <= set(outcome["ran"])
+    assert not any(item["edit"] in {"V679", "V680"} for item in outcome["findings"])
+    lar[91] = "3"
+    assert any(item["edit"] == "V679" for item in validate(ts, lar, year)["findings"])
+    lar[91] = "NA"
+    for pos, value in {19: "4", 33: "7", 51: "4", 25: "5", 41: "8", 52: "5"}.items():
+        lar[pos - 1] = value
+    assert any(item["edit"] == "V680" for item in validate(ts, lar, year)["findings"])
+    lar[79] = "NA"
+    assert not any(item["edit"] in {"V679", "V680"} for item in validate(ts, lar, year)["findings"])

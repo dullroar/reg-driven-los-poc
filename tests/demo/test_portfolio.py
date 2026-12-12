@@ -276,6 +276,21 @@ def test_the_booked_home_demonstrates_a_fictional_originator_profile_and_figure_
     assert len(exported) == 110 and exported[94] == "2726218"
 
 
+@pytest.mark.spec("038")
+def test_dti_portfolio_carries_the_booked_home_decision_ratio_into_hmda(portfolio):
+    db, _, saved = portfolio
+    values = saved["08-booked-home"]
+    decision = call(db, "decisions.get", path={"application_id": values["app"]})
+    assert decision["dti_reliance"][values["request"]] == {
+        "used": True,
+        "calculation_id": values["dti_version"],
+        "percent": "29.80",
+    }
+    register = call(db, "hmda.quarter", path={"quarter": "2027Q1"})
+    (row,) = [item for item in register["rows"] if item["credit_request_id"] == values["request"]]
+    assert row["fig_values"]["80"] == ["29.80", ""]
+
+
 @pytest.mark.spec("AR-20")
 def test_respa_demonstrates_covered_home_and_exempt_farm_without_legal_delivery_claim(portfolio):
     db, apps, saved = portfolio
