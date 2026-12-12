@@ -232,8 +232,17 @@ def test_a_counteroffer_notice_starts_dl10_and_acceptance_approves_the_terms(drt
     decision_id = counteroffer(drt)
     assert status_of(drt, APP) == "counter_offered"
     review_reasons(drt, decision_id)
-    service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
-    assert [d.status for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"] == ["open"]
+    ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    (send,) = [e for e in events_of(drt, APP, "EV-11") if e.payload.get("decision_id") == decision_id]
+    (trigger,) = events_of(drt, APP, "counteroffer_notified")
+    (deadline,) = [d for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"]
+    assert send.payload["communication_ids"] == trigger.payload["communication_ids"] == ids
+    assert trigger.payload["decision_id"] == decision_id
+    assert (deadline.status, deadline.trigger_event_id, deadline.satisfied_by_event_id) == (
+        "met",
+        trigger.event_id,
+        send.event_id,
+    )
     service.accept_counteroffer(drt, APP, by=APPROVER)
     assert status_of(drt, APP) == "approved"
     assert [d.status for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"] == ["met"]
@@ -246,8 +255,17 @@ def test_a_counteroffer_notice_starts_dl10_and_acceptance_approves_the_terms(drt
 def test_a_reduced_approval_counteroffer_can_be_accepted(drt):
     decision_id = counteroffer(drt, "approve_reduced")
     review_reasons(drt, decision_id)
-    service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
-    assert [d.status for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"] == ["open"]
+    ids = service.send_notice_of_action(drt, APP, decision_id, by=APPROVER, method=METHOD)
+    (send,) = [e for e in events_of(drt, APP, "EV-11") if e.payload.get("decision_id") == decision_id]
+    (trigger,) = events_of(drt, APP, "counteroffer_notified")
+    (deadline,) = [d for d in deadlines_of(drt, APP) if d.deadline_rule_id == "DL-10"]
+    assert send.payload["communication_ids"] == trigger.payload["communication_ids"] == ids
+    assert trigger.payload["decision_id"] == decision_id
+    assert (deadline.status, deadline.trigger_event_id, deadline.satisfied_by_event_id) == (
+        "met",
+        trigger.event_id,
+        send.event_id,
+    )
     assert service.accept_counteroffer(drt, APP, by=APPROVER).payload["decision_id"] == decision_id
     assert status_of(drt, APP) == "approved"
 
