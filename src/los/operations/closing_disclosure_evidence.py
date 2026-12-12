@@ -176,7 +176,13 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
         )
         required = common | extra
         actual_term_fields = {"product", "prepayment_penalty"}
-        supporting_fields = {"purchase_profile", "refund_paid", "penalty_terms", "discount_points_fee_id"}
+        supporting_fields = {
+            "purchase_profile",
+            "refund_paid",
+            "penalty_terms",
+            "discount_points_fee_id",
+            "atr_subject",
+        }
         supplied_terms = set(settlement) & actual_term_fields
         if (
             settlement.get("table") not in ("purchase", "alternative")
@@ -228,6 +234,8 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
 
             if escrow_items and ESCROW_DEPOSIT_ID in fee_ids:
                 raise ValueError("The initial escrow deposit needs its reserved settlement identity.")
+            if "atr_subject" in settlement and type(settlement["atr_subject"]) is not bool:
+                raise ValueError("Document whether § 1026.43(c) applies to this loan for HMDA reporting.")
             profile = fixed_purchase_profile(settlement)
             purchase_escrow(rt, app, request, profile, allocation, as_of=rt.clock.now())
             term = rt.store.get("credit_request", request, "term_months")
@@ -235,8 +243,10 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
                 raise ValueError("Loan Term: record the term of the executed note.")
             purchase_penalty_terms(settlement, term.value)
             purchase_discount_points(rt, settlement, allocation["lines"])
-        elif set(settlement) & {"penalty_terms", "discount_points_fee_id"}:
-            raise ValueError("The points and penalty detail requires the actual purchase profile.")
+        elif set(settlement) & {"penalty_terms", "discount_points_fee_id", "atr_subject"}:
+            raise ValueError(
+                "The points, penalty and HMDA applicability details require the documented purchase profile."
+            )
         elif escrow_items:
             raise ValueError("The initial escrow deposit needs the actual purchase and escrow evidence.")
         prepaid = verified_settlement_prepaid(rt, request, settlement)
