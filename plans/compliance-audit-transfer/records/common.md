@@ -55,3 +55,13 @@ The two focused evidence regressions fail at baseline `59e9ac0` and pass
 with this change. The exact step gate passed outside the sandbox on
 2026-12-12: 331 tests passed and 130 issue files had no problems.
 The sandbox API test stalled at its AnyIO worker boundary.
+
+## Dashboard presentation follow-up
+
+The full suite exposed four failures in `tests/web/test_text_dashboard.py`:
+the dashboard showed raw fact references from the preserved rationale. All
+four failed in the scratch checkout before this change. The dashboard now
+uses the compliance-file text formatter on displayed reasons. The stored
+reason and operation output do not change. The four dashboard cases and the
+focused compliance-file screen tests passed together: 11 tests. The unchanged
+common gate passed again after the presentation change.

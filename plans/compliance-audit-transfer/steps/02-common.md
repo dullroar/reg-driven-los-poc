@@ -19,7 +19,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/reports/test_regimes.py tests/reports/test_compliance_file.py tests/deadlines && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/common.md
 claimed_by: codex gpt-6.1-terra
 claimed_at: "2026-12-12T23:00Z"
-evidence: "python3 scripts/dev.py test tests/reports/test_regimes.py tests/reports/test_compliance_file.py tests/deadlines && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/common.md passed on 2026-12-12 outside the sandbox. 331 tests passed and 130 issue files passed. Two regressions exposed missing evidence at baseline. See records/common.md."
+evidence: "python3 scripts/dev.py test tests/reports/test_regimes.py tests/reports/test_compliance_file.py tests/deadlines && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/common.md passed on 2026-12-12 outside the sandbox. 331 tests passed and 130 issue files passed. Two regressions exposed missing evidence at baseline. The dashboard and compliance file screen checks passed 11 tests after the presentation repair. See records/common.md."
 ---
 
 # Common
