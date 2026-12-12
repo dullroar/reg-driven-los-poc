@@ -16,8 +16,9 @@ def test_provider_list_note_only_does_not_satisfy_duty(api):
 
 
 @pytest.mark.operation("deadlines.record_condition", "deadlines.list")
-@pytest.mark.spec("DL-03")
-def test_provider_list_delivery_before_receipt_and_short_closing_interval(api):
+@pytest.mark.spec("DL-03", "AT-71")
+@pytest.mark.parametrize(("closing_day", "status"), [(8, "missed"), (9, "met")])
+def test_provider_list_delivery_before_receipt_and_short_closing_interval(api, closing_day, status):
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
@@ -25,6 +26,10 @@ def test_provider_list_delivery_before_receipt_and_short_closing_interval(api):
     from los.workflow.events import record_event
 
     prepare(api)
+    deadlines = api.get(f"{APP}/deadlines", OFFICER).json()
+    provider_duty = next(row for row in deadlines["legal"] if row["deadline_rule_id"] == "DL-03")
+    assert provider_duty["due_at"] == "2027-03-04"
+    assert all(row["deadline_rule_id"] != "DL-03" for row in deadlines["conditions"])
     proof = {
         "credit_request_id": "s01-cr-1",
         "providers": [{"service": "Title search", "name": "Example Settlement Services", "contact": "555-0100"}],
@@ -44,10 +49,10 @@ def test_provider_list_delivery_before_receipt_and_short_closing_interval(api):
             "s01-app-1",
             "EV-16",
             by=OFFICER,
-            occurred_at=datetime(2027, 3, 4, 12, tzinfo=ZoneInfo("America/Chicago")),
+            occurred_at=datetime(2027, 3, closing_day, 12, tzinfo=ZoneInfo("America/Chicago")),
         )
     legal = api.get(f"{APP}/deadlines", OFFICER).json()["legal"]
-    assert next(row for row in legal if row["deadline_rule_id"] == "DL-03")["status"] == "missed"
+    assert next(row for row in legal if row["deadline_rule_id"] == "DL-03")["status"] == status
 
 
 @pytest.mark.operation("deadlines.record_condition")

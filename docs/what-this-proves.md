@@ -12,18 +12,18 @@ RESPA and the Military Lending Act are modeled for origination. A documented mor
 
 ## 2. The proof
 
-Run each command from the root of the repository. The trace and system test figures are from checkpoint C on 2026-12-10. The [cycle 6 summary](../test-cases/results/cycle-6-summary.md) records the evidence and its limits.
+Run each command from the root of the repository. The figures are from checkpoint T on 2026-12-12. The [cycle 8 summary](../test-cases/results/cycle-8-summary.md) records the evidence and its limits.
 
 | What | Number | Command |
 | --- | --- | --- |
-| Requirements | 240, with 207 built and 33 deferred | `python3 scripts/trace.py reqs --strict` |
-| Rule and acceptance identifiers tracked by strict coverage | 180 done, 3 deferred | `python3 scripts/trace.py coverage --strict` |
-| Applicability rules, deadlines, notices in the specification | 21, 45, 18 | `python3 scripts/trace.py ids` |
-| Notice templates | 20 | `rg -c '^N-' data/reference/notices.csv` |
-| Operations of the API | 190 | `python3 scripts/dev.py los api list` |
-| Automated tests | 4,466 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
-| System test cases that pass | 56 of 56, with 2,600 API calls | `python3 test-cases/run.py` |
-| Applications after the system test | 82, including 5 booked and 9 denied | A, below |
+| Requirements | 240, with 213 built and 27 deferred | `python3 scripts/trace.py reqs --strict` |
+| Rule and acceptance identifiers tracked by strict coverage | 218 done | `python3 scripts/trace.py coverage --strict` |
+| Applicability rules, deadlines, notices in the specification | 22, 45, 18 | `python3 scripts/trace.py ids` |
+| Notice templates | 21 | `rg -c '^N-' data/reference/notices.csv` |
+| Operations of the API | 211 | `python3 scripts/dev.py los api list` |
+| Automated tests | 4,947 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
+| System test cases that pass | 61 of 61, with 2,935 API calls | `python3 test-cases/run.py` |
+| Applications after the system test | 87, including 6 booked and 9 denied | A, below |
 | Applications after loading the demonstration | 29 total, including 19 added by the demonstration | B, below |
 | Job aids that a browser walk can run again | 7, plus the sample walk | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 

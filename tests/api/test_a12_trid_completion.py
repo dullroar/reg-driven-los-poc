@@ -159,7 +159,7 @@ def deadline_row(api, rule, trigger):
     [("2027-05-18T10:00:00-05:00", "CD-ON", "met"), ("2027-05-19T10:00:00-05:00", "CD-LATE", "missed")],
 )
 @pytest.mark.operation("trid.tolerance_cure")
-@pytest.mark.spec("AT-38")
+@pytest.mark.spec("AT-38", "AT-61")
 def test_completion_dl07a_uses_later_actual_refund_and_corrected_cd(api, trid_completion_setup, refund, cd, status):
     body = {
         "credit_request_id": CR,
@@ -170,6 +170,21 @@ def test_completion_dl07a_uses_later_actual_refund_and_corrected_cd(api, trid_co
         "refund_evidence_document_id": "DOC-REFUND",
         "corrected_cd_communication_id": cd,
     }
+    open_duty = deadline_row(api, "DL-07a", trid_completion_setup["close"])
+    assert open_duty["satisfied_by_event_id"] is None
+    assert (
+        api.post(
+            f"/applications/{APP}/trid/tolerance-cure", {**body, "refund_evidence_document_id": "missing"}, OFFICER
+        ).status_code
+        == 422
+    )
+    assert (
+        api.post(
+            f"/applications/{APP}/trid/tolerance-cure", {**body, "corrected_cd_communication_id": "missing"}, OFFICER
+        ).status_code
+        == 422
+    )
+    assert deadline_row(api, "DL-07a", trid_completion_setup["close"]) == open_duty
     response = api.post(f"/applications/{APP}/trid/tolerance-cure", body, OFFICER)
     assert response.status_code == 200, response.text
     row = deadline_row(api, "DL-07a", trid_completion_setup["close"])

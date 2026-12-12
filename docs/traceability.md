@@ -424,37 +424,37 @@
 | AT-58 | Arbitration, prepayment and account access; qualifying direct debit versus unauthorized ac | done | - | tests/test_c06_acceptance_trace_draft.py |
 | AT-59 | Written and oral before/equal/after obligation; compliant toll-free number, no call, disti | done | - | tests/test_c06_acceptance_trace_draft.py |
 | AT-60 | No-balance open-end cycle and participation fees $100/$100.01 annually | done | - | tests/test_c06_acceptance_trace_draft.py |
-| AT-61 | Zero-tolerance excesses $30, $25, $25, $15; group baseline $1,000 and actual $1,190 | missing: test | - | - |
+| AT-61 | Zero-tolerance excesses $30, $25, $25, $15; group baseline $1,000 and actual $1,190 | done | - | tests/api/test_a12_trid_completion.py, tests/calc/test_t04_tolerance.py |
 | AT-62 | Group baseline $1,000 includes $100 for a service not obtained; actual $1,000 | done | - | tests/calc/test_t04_tolerance.py |
 | AT-63 | Two qualifying changed circumstances increase the group by 5% then 6%; separate unrelated  | done | - | tests/calc/test_t04_tolerance.py |
 | AT-64 | Principal and interest $2,000.49; mortgage insurance $164.49; no escrow | done | - | tests/calc/test_t06_loan_calculations.py |
-| AT-65 | Non-rounded estimate $12,500.35; final $12,500.35, then $12,500.36 | missing: test | - | - |
+| AT-65 | Non-rounded estimate $12,500.35; final $12,500.35, then $12,500.36 | done | - | tests/services/test_t09_closing_cash_comparison.py |
 | AT-66 | $5,000 advance, 24 monthly payments total: 23 of $230 and a final payment of $280 | done | - | tests/calc/test_t05_appendix_j.py |
 | AT-67 | Advances of $20,000 on 1979-04-10, 1979-06-12 and 1979-09-18; 240 monthly payments of $612 | done | - | tests/calc/test_t05_appendix_j.py |
-| AT-68 | 30-year $100,000 loan with no prepaid finance charge, 9% for year one, annual adjustments  | missing: test | - | - |
+| AT-68 | 30-year $100,000 loan with no prepaid finance charge, 9% for year one, annual adjustments  | done | - | tests/calc/test_t06_loan_calculations.py |
 | AT-69 | Appendix E schedule: $1,560 annual disbursements, $130 monthly, lowest trial balance -$780 | done | - | tests/calc/test_t07_escrow.py |
-| AT-70 | A fee change makes the disclosed APR inaccurate under § 1026.22; separate mortgage case re | missing: test | - | - |
-| AT-71 | Written list applies; application on Monday, offices open Monday to Friday | missing: test | - | - |
-| AT-72 | Principal $2,500 and $40 prepaid finance charge paid at closing; separate $2,540 note incl | missing: test | - | - |
-| AT-73 | Purchase: price $300,000, loan $240,000, borrower closing costs $9,950 including $450 paid | missing: test | - | - |
-| AT-74 | Refinance: loan $200,000, costs $6,000 including $400 paid before closing, payoffs $180,00 | missing: test | - | - |
-| AT-75 | Regular loan with disclosed APR 7.00%; actual APR 7.125%, then 7.15%; separate mortgage ca | missing: test | - | - |
-| AT-76 | Estimated lender credits $750; actual credits $500. Separate case: $750 credit for an appr | missing: test | - | - |
-| AT-77 | Shopping permitted for unaffiliated required service; consumer chooses a provider off the  | missing: test | - | - |
-| AT-78 | Recording fee $100 paid at consummation; actual recording fee $70 and $30 refunded after r | missing: test | - | - |
-| AT-79 | Affiliate appraisal estimated $200; qualifying changed circumstance increases it to $400,  | missing: test | - | - |
-| AT-80 | Group title fee estimated $400, actual $500; a changed circumstance raises the whole group | missing: test | - | - |
+| AT-70 | A fee change makes the disclosed APR inaccurate under § 1026.22; separate mortgage case re | done | - | tests/services/test_t09_corrected_closing_disclosure_end_to_end.py |
+| AT-71 | Written list applies; application on Monday, offices open Monday to Friday | done | - | tests/api/test_t03_provider_list.py |
+| AT-72 | Principal $2,500 and $40 prepaid finance charge paid at closing; separate $2,540 note incl | done | - | tests/calc/test_t06_loan_calculations.py |
+| AT-73 | Purchase: price $300,000, loan $240,000, borrower closing costs $9,950 including $450 paid | done | - | tests/services/test_t09_closing_cash_comparison.py |
+| AT-74 | Refinance: loan $200,000, costs $6,000 including $400 paid before closing, payoffs $180,00 | done | - | tests/services/test_t09_closing_cash_comparison.py |
+| AT-75 | Regular loan with disclosed APR 7.00%; actual APR 7.125%, then 7.15%; separate mortgage ca | done | - | tests/services/test_t09_corrected_wait.py |
+| AT-76 | Estimated lender credits $750; actual credits $500. Separate case: $750 credit for an appr | done | - | tests/calc/test_t04_tolerance.py |
+| AT-77 | Shopping permitted for unaffiliated required service; consumer chooses a provider off the  | done | - | tests/workflow/test_t03_fee_model.py |
+| AT-78 | Recording fee $100 paid at consummation; actual recording fee $70 and $30 refunded after r | done | - | tests/calc/test_t04_tolerance.py |
+| AT-79 | Affiliate appraisal estimated $200; qualifying changed circumstance increases it to $400,  | done | - | tests/calc/test_t04_tolerance.py |
+| AT-80 | Group title fee estimated $400, actual $500; a changed circumstance raises the whole group | done | - | tests/calc/test_t04_tolerance.py |
 | AT-81 | Fixed $180,000, 30 years, 6.5%; annual tax $2,400 and insurance $1,200; monthly car $350,  | done | - | tests/rules/test_ar22.py |
 | AT-82 | $200,000, 30 years, 6% for five years, then index 4.5% plus 3% | done | - | tests/rules/test_ar22.py |
 | AT-83 | 2026 note $137,958, total loan amount $135,000, fees $4,100 | done | - | tests/rules/test_ar22.py |
-| AT-84 | Note $140,000; applicable year established as 2027 | missing: test | - | - |
+| AT-84 | Note $140,000; applicable year established as 2027 | done | - | tests/rules/test_ar22.py |
 | AT-85 | First-lien portfolio QM, APOR 6.50%, APR 9.99% then 10.00% | done | - | tests/rules/test_ar22.py |
 | AT-86 | Creditor assets $2.6 billion on 2024-12-31 and $2.9 billion on 2025-12-31; 2026 consummati | done | - | tests/rules/test_ar22.py |
-| AT-87 | 2,000 then 2,001 qualifying transferred or committed first liens in applicable year | missing: test | - | - |
-| AT-88 | Balloon, 31-year or interest-only portfolio loan | missing: test | - | - |
-| AT-89 | Withdrawal before credit decision after DTI calculation | missing: test | - | - |
+| AT-87 | 2,000 then 2,001 qualifying transferred or committed first liens in applicable year | done | - | tests/rules/test_ar22.py |
+| AT-88 | Balloon, 31-year or interest-only portfolio loan | done | - | tests/rules/test_ar22.py |
+| AT-89 | Withdrawal before credit decision after DTI calculation | done | - | tests/api/test_t11_dti_reliance.py |
 | AT-90 | ATR-exempt transaction without an independently supported QM finding | done | - | tests/rules/test_ar05.py |
 | AT-91 | Employment income relied on, oral verification documented; application debt absent from re | done | - | tests/api/test_t12_atr.py |
 | AT-92 | $200,000 over 30 years. Initial rate 5% for three years. Annual adjustment cap: two percen | done | - | tests/rules/test_ar22.py |
-| AT-93 | An otherwise eligible loan has a forward acquisition commitment at consummation to an inve | missing: test | - | - |
-| AT-94 | A construction phase starts with a 12-month term, renewable for another 12 months. A separ | missing: test | - | - |
+| AT-93 | An otherwise eligible loan has a forward acquisition commitment at consummation to an inve | done | - | tests/rules/test_ar22.py |
+| AT-94 | A construction phase starts with a 12-month term, renewable for another 12 months. A separ | done | - | tests/rules/test_ar22.py |

@@ -56,7 +56,7 @@ def test_atr_reference_payments_and_monthly_obligations():
     assert maximum_qm_rate([1, 60, 72], ["6", "8", "10"]) == Decimal("0.08")
 
 
-@pytest.mark.spec("AR-22", "AT-83")
+@pytest.mark.spec("AR-22", "AT-83", "AT-84")
 def test_atr_points_and_fees_tiers():
     first = points_and_fees(2026, "137958", "135000", "4100")
     second = points_and_fees(2026, "137957", "135000", "4100")
@@ -104,6 +104,7 @@ def test_atr_scope_consumer_dwelling_and_known_non_dwelling():
     assert scope("dwelling_1_4", "business_commercial") == "not_applicable"
 
 
+@pytest.mark.spec("AT-84", "AT-87", "AT-88", "AT-93")
 def test_atr_qm_product_count_and_underwriting_payment():
     from los.rules.ar22_ability_to_repay import _qm
     from los.rules.base import RuleContext
@@ -209,22 +210,26 @@ def test_atr_points_and_fees_all_tier_boundaries():
         assert points_and_fees(year, d, "10000", expected[1])["passes"]
 
 
+@pytest.mark.spec("AT-94")
 def test_atr_documented_scope_exemption_and_permanent_phase(monkeypatch):
     from los.rules import atr_evidence_scope
     from los.rules.ar22_ability_to_repay import assess_coverage
     from los.rules.base import RuleContext
 
-    def assessment(exclusion, valid, **request):
+    def assessment(exclusion, valid, purpose="consumer", evidence_note="Fictional scope review", **request):
         monkeypatch.setattr(atr_evidence_scope, "current_scope", lambda *_: valid)
         return assess_coverage(
             RuleContext.for_test(
                 facts={
                     ("collateral", "C"): {"collateral_type": "dwelling_1_4"},
-                    ("credit_request", "R"): {"atr_scope_evidence": {"exclusion": exclusion}, **request},
+                    ("credit_request", "R"): {
+                        "atr_scope_evidence": {"exclusion": exclusion, "rationale": evidence_note},
+                        **request,
+                    },
                 },
                 children={("credit_request", "R", "collateral_link"): ["L"]},
                 parents={("collateral_link", "L", "collateral"): "C"},
-                outcomes={("AR-01", "R"): "consumer"},
+                outcomes={("AR-01", "R"): purpose},
             ),
             "R",
         ).details["scope"]
@@ -235,11 +240,24 @@ def test_atr_documented_scope_exemption_and_permanent_phase(monkeypatch):
         assessment("construction_permanent_phase", True, initial_construction_of_dwelling=True, term_months=12)
         == "covered"
     )
-    assert assessment("none", True, initial_construction_of_dwelling=True, term_months=12) == "not_applicable"
+    assert (
+        assessment(
+            "none",
+            True,
+            initial_construction_of_dwelling=True,
+            term_months=12,
+            evidence_note="Initial 12-month construction phase, renewable for another 12 months.",
+        )
+        == "not_applicable"
+    )
+    assert assessment("none", True, initial_construction_of_dwelling=True, term_months=13) == "covered"
+    assert assessment("none", True, purpose="business_commercial") == "not_applicable"
     assert assessment("unknown", True) == "unresolved"
 
 
-def test_atr_general_evidence_stays_separate_from_non_qm(monkeypatch):
+@pytest.mark.spec("AT-88", "AT-93")
+@pytest.mark.parametrize("non_qm_reason", ["balloon", "term", "interest_only", "forward_commitment"])
+def test_atr_general_evidence_stays_separate_from_non_qm(monkeypatch, non_qm_reason):
     from los.rules import atr_evidence_scope
     from los.rules.ar22_ability_to_repay import ability_to_repay
     from los.rules.base import RuleContext
@@ -250,7 +268,7 @@ def test_atr_general_evidence_stays_separate_from_non_qm(monkeypatch):
             "loan": {
                 "type": "amortizing",
                 "principal": "180000",
-                "term_months": 360,
+                "term_months": 372 if non_qm_reason == "term" else 360,
                 "introductory_rate": "0.065",
                 "fully_indexed_rate": "0.065",
                 "source": "note",
@@ -273,16 +291,18 @@ def test_atr_general_evidence_stays_separate_from_non_qm(monkeypatch):
             "application_date": "2026-04-01",
             "consummation_date": "2026-06-01",
             "negative_amortization": False,
-            "interest_only": False,
-            "balloon": True,
+            "interest_only": non_qm_reason == "interest_only",
+            "balloon": non_qm_reason == "balloon",
             "substantially_equal": True,
-            "forward_commitment": False,
-            "term_months": 360,
+            "forward_commitment": non_qm_reason == "forward_commitment",
+            "acquirer_small_creditor": False,
+            "term_months": 372 if non_qm_reason == "term" else 360,
         },
     }
 
     def assess():
         ctx = RuleContext.for_test(
+            params={"qm_portfolio_max_term_months": 360},
             facts={
                 ("collateral", "C"): {"collateral_type": "dwelling_1_4"},
                 ("credit_request", "R"): {"atr_evidence": evidence},
