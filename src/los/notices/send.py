@@ -303,10 +303,13 @@ def send_notice(
     return ids
 
 
-def request_consummated_before(rt: Runtime, application_id: str, request_id: str, when: datetime) -> bool:
+def request_consummated_before(
+    rt: Runtime, application_id: str, request_id: str, when: datetime, *, known_at: datetime | None = None
+) -> bool:
     """Establish consummation for this request without borrowing a sibling's event."""
+    knowledge_time = known_at or when
     for event in events_of(rt, application_id, "EV-16"):
-        if event.occurred_at > when or event.recorded_at > when:
+        if event.occurred_at > when or event.recorded_at > knowledge_time:
             continue
         results = event.payload.get("tolerance_results")
         if isinstance(results, dict):
@@ -392,7 +395,7 @@ def _corrected_cd_receipt(rt: Runtime, communication_id: str, comm, received_at:
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise FactError("The corrected Closing Disclosure needs matching send evidence.") from exc
     if correction["new_wait_required"] and not request_consummated_before(
-        rt, comm["application_id"], request, received_at
+        rt, comm["application_id"], request, received_at, known_at=rt.clock.now()
     ):
         return {"credit_request_id": request, "previous_communication_id": previous_id}
     return None
