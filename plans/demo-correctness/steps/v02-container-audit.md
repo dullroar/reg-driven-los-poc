@@ -1,15 +1,15 @@
 ---
 id: v02-container-audit
-status: pending
+status: done
 depends_on: [v01-retest]
 touches:
   - plans/demo-correctness/records
 lane: none
 gate: test -s plans/demo-correctness/records/container-audit.md && grep -Fxq 'open-defects: 0' plans/demo-correctness/records/container-audit.md
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-12T13:45:14Z"
+evidence: gate passed 2026-12-12 (operator step, driver-verified)
 ---
 
 # Audit the container image (operator)
