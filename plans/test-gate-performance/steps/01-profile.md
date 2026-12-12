@@ -1,14 +1,14 @@
 ---
 id: 01-profile
-status: pending
+status: done
 depends_on: []
 touches:
   - plans/test-gate-performance/records/baseline.md
 lane: none
 gate: test -s plans/test-gate-performance/records/baseline.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T15:50:00Z"
+evidence: "test -s plans/test-gate-performance/records/baseline.md passed on 2026-12-12. Median 24:25.70 across three full runs. See records/baseline.md."
 ---
 
 # Profile
