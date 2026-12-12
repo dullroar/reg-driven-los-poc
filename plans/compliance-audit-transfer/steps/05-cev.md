@@ -5,6 +5,7 @@ depends_on: [04-brr]
 touches:
   - src/los/rules/ar13_collateral_evaluation_type.py
   - src/los/services/valuation.py
+  - src/los/workflow/gates/g01_g04.py
   - src/los/operations/valuation*.py
   - tests/rules/test_ar13.py
   - tests/services/test_valuation.py
@@ -34,3 +35,6 @@ Record the gate command, result and date in `evidence`.
 
 The collateral-link assessment adds a catalog fact. Include the generated
 data dictionary that documents the fact.
+
+For AR-13, include the G-03 check that reads the valuation the decision
+relies on. An explicit non-appraisal kind cannot meet an appraisal duty.
