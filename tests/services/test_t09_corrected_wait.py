@@ -80,3 +80,12 @@ def test_corrected_rejects_inconsistent_corresponding_rate_evidence():
         decision(actual_finance_charge=D("10075"), apr_from_disclosed_finance_charge=D("7.3"))
     with pytest.raises(ValueError, match="corresponding"):
         decision(actual_finance_charge=D("10000"), apr_from_disclosed_finance_charge=D("7"))
+
+
+def test_corrected_rounding_of_corresponding_apr_remains_accurate():
+    assert not decision(
+        disclosed_apr=D("7.123"),
+        actual_apr=D("7.4"),
+        actual_finance_charge=D("10075"),
+        apr_from_disclosed_finance_charge=D("7.1234"),
+    )

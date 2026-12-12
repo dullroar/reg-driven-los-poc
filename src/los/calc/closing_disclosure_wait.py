@@ -4,7 +4,7 @@ Rates are percentage points. The corresponding rate must be calculated from the
 actual payment schedule and disclosed finance charge, not inferred from a fee.
 """
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from los.calc.apr import apr_within_general_tolerance
 
@@ -46,7 +46,7 @@ def needs_corrected_wait(
         or (disclosed_finance_charge == actual_finance_charge and corresponding != actual_apr)
     ):
         raise ValueError("the APR corresponding to the disclosed finance charge is inconsistent")
-    if disclosed_apr == corresponding:
+    if disclosed_apr == corresponding.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP):
         return False
     if disclosed_finance_charge < actual_finance_charge:
         return not (corresponding < disclosed_apr < actual_apr)
