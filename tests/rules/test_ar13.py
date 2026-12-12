@@ -324,7 +324,15 @@ def test_a_rank_1_source_that_depends_on_rental_blocks_the_exemption_even_when_r
 
 
 def test_an_abundance_of_caution_claim_with_the_flag_needs_only_a_valuation():
-    link = {"appraisal_exemption_claimed": "abundance_of_caution", "taken_in_abundance_of_caution": True}
+    link = {
+        "appraisal_exemption_claimed": "abundance_of_caution",
+        "taken_in_abundance_of_caution": True,
+        "abundance_of_caution_assessment": {
+            "reference": "Synthetic review",
+            "five_factors_support_without_property": True,
+            "decision_based_on_other_support": True,
+        },
+    }
     result = run(context(link_facts=link))
     assert result.outcome == "valuation"
     assert result.details["exemption_basis"] == "abundance_of_caution"
@@ -474,3 +482,27 @@ def test_no_transaction_value_and_no_loan_amount_is_indeterminate():
     result = run(context(value=None))
     assert result.outcome == "indeterminate"
     assert result.missing_facts
+
+
+def test_abundance_claim_needs_independent_support_assessment():
+    link = {"appraisal_exemption_claimed": "abundance_of_caution", "taken_in_abundance_of_caution": True}
+    result = run(context(link_facts=link))
+    assert result.outcome == "appraisal_licensed_or_certified"
+    assert "collateral_link:CL1:abundance_of_caution_assessment" in result.missing_facts
+    assert "independent support assessment needs review" in result.rationale
+
+
+@pytest.mark.parametrize("key", ["five_factors_support_without_property", "decision_based_on_other_support"])
+def test_abundance_claim_does_not_apply_when_assessment_is_negative(key):
+    assessment = {
+        "reference": "Synthetic review",
+        "five_factors_support_without_property": True,
+        "decision_based_on_other_support": True,
+    }
+    assessment[key] = False
+    link = {
+        "appraisal_exemption_claimed": "abundance_of_caution",
+        "taken_in_abundance_of_caution": True,
+        "abundance_of_caution_assessment": assessment,
+    }
+    assert run(context(link_facts=link)).outcome == "appraisal_licensed_or_certified"

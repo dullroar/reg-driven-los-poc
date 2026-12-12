@@ -51,6 +51,15 @@ def has_other_role(rt: Runtime, collateral_id: str, party_id: str) -> bool:
     if owners is not None and party_id in (owners.value or []):
         return True
     for application_id in application_of(rt, "collateral", collateral_id):
+        decisions = rt.conn.execute(
+            "SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)
+        ).fetchall()
+        for decision in decisions:
+            deciders = rt.store.get("credit_decision", decision[0], "decided_by")
+            for user_id in deciders.value if deciders is not None and isinstance(deciders.value, list) else ():
+                user = rt.conn.execute("SELECT party_id FROM app_user WHERE user_id = ?", (user_id,)).fetchone()
+                if user is not None and user[0] == party_id:
+                    return True
         links = rt.conn.execute(
             "SELECT id FROM application_party WHERE application_id = ? AND party_id = ?", (application_id, party_id)
         ).fetchall()
@@ -64,7 +73,8 @@ def has_other_role(rt: Runtime, collateral_id: str, party_id: str) -> bool:
 def _check_independent(rt: Runtime, collateral_id: str, party_id: str) -> None:
     if has_other_role(rt, collateral_id, party_id):
         raise FactError(
-            "This party has a part in the application or owns the property. Select an independent evaluator"
+            "This party has a part in the application or credit decision, or owns the property. "
+            "Select an independent evaluator"
             f" ({INDEPENDENCE_CITATION}).",
             spec_ids=("053",),
         )

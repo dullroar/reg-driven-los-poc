@@ -178,6 +178,7 @@ The link between a credit request and a collateral, with the lien position.
 
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
+| `abundance_of_caution_assessment` | Abundance of caution assessment | Record | - | Legal requirement | 046 | The documented five-factor assessment and actual credit basis without this property. |
 | `appraisal_exemption_claimed` | Appraisal exemption claimed | Code | `valuation.appraisal_exemption_basis` | Legal requirement | 046 | The exemption of 12 CFR 614.4260(c) that the institution claims for this lien. The basis must be in the file. |
 | `income_capacity_basis` | Property income documentation basis | Record | - | Legal requirement | 053 | Document integral_to_primary_repayment, supports_primary_repayment, rental_market_appeal, integral_to_agricultural_or_aquatic_operation, and a supporting document identifier. |
 | `lien_position` | Lien position | Int | - | Legal requirement | 015 | 1 is first. Confirm it at closing from the title evidence. |

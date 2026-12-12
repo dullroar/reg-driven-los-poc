@@ -1,6 +1,6 @@
 ---
 id: 05-cev
-status: pending
+status: done
 depends_on: [04-brr]
 touches:
   - src/los/rules/ar13_collateral_evaluation_type.py
@@ -16,9 +16,9 @@ touches:
   - plans/compliance-audit-transfer/records/cev.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar13.py tests/services/test_valuation.py tests/api/test_valuations.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/cev.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T23:22:00Z"
+evidence: "python3 scripts/dev.py test tests/rules/test_ar13.py tests/services/test_valuation.py tests/api/test_valuations.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/cev.md passed on 2026-12-12 outside the sandbox. 85 gate tests, 43 related G-03 tests, and 135 issue files passed. Catalog, dictionary, and rule-read checks passed. See records/cev.md."
 ---
 
 # CEV

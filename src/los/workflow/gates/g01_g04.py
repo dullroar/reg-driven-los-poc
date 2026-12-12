@@ -249,6 +249,15 @@ def _valuation_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
         allowed = {"appraisal_certified": CERTIFIED_ONLY, "appraisal_licensed_or_certified": LICENSED_OR_CERTIFIED}
         credentials = allowed.get(str(outcome))
         for valuation_id in valuations:
+            kind = _fact(rt, "valuation", valuation_id, "valuation_kind")
+            if credentials is not None and kind is not None and kind != "appraisal":
+                blockers.append(
+                    Blocker(
+                        "G03_APPRAISAL_KIND",
+                        f"The valuation '{valuation_id}' must be an appraisal for this collateral (AR-13).",
+                        "AR-13",
+                    )
+                )
             credential = _fact(rt, "valuation", valuation_id, "credential")
             if credentials is not None and credential not in credentials:
                 blockers.append(

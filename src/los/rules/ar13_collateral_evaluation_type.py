@@ -134,6 +134,8 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
         outcome = APPRAISAL_LICENSED_OR_CERTIFIED
 
     text = _requirement_text(outcome, value, licensed, certified, exemption_basis, raised_by_hpml)
+    if exemption_reason:
+        text += " " + exemption_reason
     extras = []
     if hpml_applies and not raised_by_hpml:
         extras.append("an interior visit (HPML rule)")
@@ -241,7 +243,24 @@ def _exemption_basis(
         return BUSINESS_LOAN, "", ()
     if claim == ABUNDANCE_OF_CAUTION:
         taken = ctx.fact("collateral_link", collateral_link_id, "taken_in_abundance_of_caution", default=False)
-        return (ABUNDANCE_OF_CAUTION if taken is True else ""), "", ()
+        if taken is not True:
+            return "", "", ()
+        proof = ctx.fact("collateral_link", collateral_link_id, "abundance_of_caution_assessment", default=None)
+        keys = ("five_factors_support_without_property", "decision_based_on_other_support")
+        if isinstance(proof, dict) and any(proof.get(key) is False for key in keys):
+            return "", "The independent support assessment does not establish the exemption.", ()
+        if (
+            not isinstance(proof, dict)
+            or not isinstance(proof.get("reference"), str)
+            or not proof["reference"].strip()
+            or any(proof.get(key) is not True for key in keys)
+        ):
+            return (
+                "",
+                "The independent support assessment needs review.",
+                (f"collateral_link:{collateral_link_id}:abundance_of_caution_assessment",),
+            )
+        return ABUNDANCE_OF_CAUTION, "", ()
     if claim == LIEN_NOT_REQUIRED:
         return (
             (claim if ctx.fact("collateral_link", collateral_link_id, "statutorily_required_lien") is False else ""),
