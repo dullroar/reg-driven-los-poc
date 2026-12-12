@@ -6,24 +6,24 @@ import pytest
 from los.rules.ar22_ability_to_repay import asset_test, points_and_fees, portfolio_transfer, qm_presumption
 
 
-@pytest.mark.spec('AR-22')
+@pytest.mark.spec("AR-22")
 def test_atr_points_and_fees_tiers():
-    assert points_and_fees(2026, '137958', '135000', '4100')['passes'] is False
-    assert points_and_fees(2026, '137957', '135000', '4100')['passes'] is True
-    assert points_and_fees(2027, '140000', '135000', '4296')['limit'] == Decimal('4296')
+    assert points_and_fees(2026, "137958", "135000", "4100")["passes"] is False
+    assert points_and_fees(2026, "137957", "135000", "4100")["passes"] is True
+    assert points_and_fees(2027, "140000", "135000", "4296")["limit"] == Decimal("4296")
 
 
 def test_atr_asset_lookback():
-    assets = {2024: '2600000000', 2025: '2900000000'}
+    assets = {2024: "2600000000", 2025: "2900000000"}
     assert asset_test(date(2026, 3, 15), date(2026, 6, 1), assets) is True
     assert asset_test(date(2026, 4, 1), date(2026, 6, 1), assets) is False
-    assert asset_test(date(2027, 3, 1), date(2027, 6, 1), {2025: '2700000000'}) is True
+    assert asset_test(date(2027, 3, 1), date(2027, 6, 1), {2025: "2700000000"}) is True
     assert asset_test(date(2027, 4, 1), date(2027, 6, 1), {}) is None
 
 
 def test_atr_presumption_and_transfer():
-    assert qm_presumption('9.99', '6.50') == 'safe_harbor'
-    assert qm_presumption('10.00', '6.50') == 'rebuttable_presumption'
+    assert qm_presumption("9.99", "6.50") == "safe_harbor"
+    assert qm_presumption("10.00", "6.50") == "rebuttable_presumption"
     assert portfolio_transfer(date(2026, 1, 1), date(2026, 7, 1), small_creditor=True) is True
     assert portfolio_transfer(date(2026, 1, 1), date(2026, 7, 1), small_creditor=False) is False
     assert portfolio_transfer(date(2026, 1, 1), date(2029, 1, 1), small_creditor=False) is True
@@ -33,51 +33,90 @@ def test_atr_scope_consumer_dwelling_and_known_non_dwelling():
     from los.rules.ar22_ability_to_repay import assess_coverage
     from los.rules.base import RuleContext
 
-    def scope(kind, purpose='consumer'):
-        return assess_coverage(RuleContext.for_test(
-            facts={('collateral', 'C'): {'collateral_type': kind}},
-            children={('credit_request', 'R', 'collateral_link'): ['L']},
-            parents={('collateral_link', 'L', 'collateral'): 'C'},
-            outcomes={('AR-01', 'R'): purpose},
-        ), 'R').details['scope']
+    def scope(kind, purpose="consumer"):
+        return assess_coverage(
+            RuleContext.for_test(
+                facts={("collateral", "C"): {"collateral_type": kind}},
+                children={("credit_request", "R", "collateral_link"): ["L"]},
+                parents={("collateral_link", "L", "collateral"): "C"},
+                outcomes={("AR-01", "R"): purpose},
+            ),
+            "R",
+        ).details["scope"]
 
-    assert scope('dwelling_1_4') == 'covered'
-    assert scope('equipment') == 'not_applicable'
-    assert scope('farm_real_estate') == 'unresolved'
-    assert scope('dwelling_1_4', 'business_commercial') == 'not_applicable'
+    assert scope("dwelling_1_4") == "covered"
+    assert scope("equipment") == "not_applicable"
+    assert scope("farm_real_estate") == "unresolved"
+    assert scope("dwelling_1_4", "business_commercial") == "not_applicable"
 
 
 def test_atr_qm_product_count_and_underwriting_payment():
     from los.rules.ar22_ability_to_repay import _qm
     from los.rules.base import RuleContext
 
-    params = dict(zip((f'qm_points_fees_tier_{name}' for name in
-                       ('a_min', 'b_min', 'c_min', 'd_min', 'b_limit', 'd_limit')),
-                      map(Decimal, ('137958', '82775', '27592', '17245', '4139', '1380'))))
-    params.update(qm_points_fees_tier_a_pct=Decimal('3'), qm_points_fees_tier_c_pct=Decimal('5'),
-                  qm_points_fees_tier_e_pct=Decimal('8'), qm_small_creditor_asset_threshold=Decimal('2785000000'),
-                  qm_small_creditor_transfer_count_max=2000)
+    params = dict(
+        zip(
+            (f"qm_points_fees_tier_{name}" for name in ("a_min", "b_min", "c_min", "d_min", "b_limit", "d_limit")),
+            map(Decimal, ("137958", "82775", "27592", "17245", "4139", "1380")),
+            strict=True,
+        )
+    )
+    params.update(
+        qm_points_fees_tier_a_pct=Decimal("3"),
+        qm_points_fees_tier_c_pct=Decimal("5"),
+        qm_points_fees_tier_e_pct=Decimal("8"),
+        qm_small_creditor_asset_threshold=Decimal("2785000000"),
+        qm_small_creditor_transfer_count_max=2000,
+    )
     ctx = RuleContext.for_test(params=params)
-    dti = {'loan': {'type': 'amortizing', 'principal': '200000', 'term_months': 360,
-                    'introductory_rate': '0.05', 'fully_indexed_rate': '0.075',
-                    'source': 'terms', 'verification': 'verified'},
-           'income': [{'description': 'income', 'amount': '6000', 'months': 1,
-                       'source': 'payroll', 'verification': 'verified'}],
-           'debts': [], 'income_complete': True, 'debt_complete': True}
-    qm = {'application_date': '2026-04-01', 'consummation_date': '2026-06-01',
-          'negative_amortization': False, 'interest_only': False, 'balloon': False,
-          'substantially_equal': True, 'forward_commitment': False, 'term_months': 360,
-          'note_amount': '200000', 'total_loan_amount': '200000', 'points_and_fees': '5000',
-          'assets_by_year': {'2025': '2000000000'}, 'transferred_counts_by_year': {'2025': 2000},
-          'five_year_max_rate': '0.09', 'apr': '9.99', 'apor': '6.50'}
+    dti = {
+        "loan": {
+            "type": "amortizing",
+            "principal": "200000",
+            "term_months": 360,
+            "introductory_rate": "0.05",
+            "fully_indexed_rate": "0.075",
+            "source": "terms",
+            "verification": "verified",
+        },
+        "income": [
+            {"description": "income", "amount": "6000", "months": 1, "source": "payroll", "verification": "verified"}
+        ],
+        "debts": [],
+        "income_complete": True,
+        "debt_complete": True,
+    }
+    qm = {
+        "application_date": "2026-04-01",
+        "consummation_date": "2026-06-01",
+        "negative_amortization": False,
+        "interest_only": False,
+        "balloon": False,
+        "substantially_equal": True,
+        "forward_commitment": False,
+        "term_months": 360,
+        "note_amount": "200000",
+        "total_loan_amount": "200000",
+        "points_and_fees": "5000",
+        "assets_by_year": {"2025": "2000000000"},
+        "transferred_counts_by_year": {"2025": 2000},
+        "five_year_max_rate": "0.09",
+        "apr": "9.99",
+        "apor": "6.50",
+    }
     status, presumption, result = _qm(ctx, qm, dti)
-    assert status == 'qualified'
-    assert presumption == 'safe_harbor'
-    assert result['covered_payment'] == Decimal('1609.25')
-    assert result['covered_payment'] != Decimal('1398.43')
-    for key, bad in (('balloon', True), ('interest_only', True), ('negative_amortization', True),
-                     ('substantially_equal', False), ('term_months', 372)):
-        assert _qm(ctx, {**qm, key: bad}, dti)[0] == 'non_qm'
-    assert _qm(ctx, {**qm, 'transferred_counts_by_year': {'2025': 2001}}, dti)[0] == 'non_qm'
-    assert _qm(ctx, {**qm, 'forward_commitment': True, 'acquirer_small_creditor': False}, dti)[0] == 'non_qm'
-    assert _qm(ctx, {**qm, 'consummation_date': '2027-01-01'}, dti)[0] == 'unresolved'
+    assert status == "qualified"
+    assert presumption == "safe_harbor"
+    assert result["covered_payment"] == Decimal("1609.25")
+    assert result["covered_payment"] != Decimal("1398.43")
+    for key, bad in (
+        ("balloon", True),
+        ("interest_only", True),
+        ("negative_amortization", True),
+        ("substantially_equal", False),
+        ("term_months", 372),
+    ):
+        assert _qm(ctx, {**qm, key: bad}, dti)[0] == "non_qm"
+    assert _qm(ctx, {**qm, "transferred_counts_by_year": {"2025": 2001}}, dti)[0] == "non_qm"
+    assert _qm(ctx, {**qm, "forward_commitment": True, "acquirer_small_creditor": False}, dti)[0] == "non_qm"
+    assert _qm(ctx, {**qm, "consummation_date": "2027-01-01"}, dti)[0] == "unresolved"
