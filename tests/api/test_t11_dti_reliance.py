@@ -8,10 +8,28 @@ from los.reports.hmda_register_evidence import Evidence
 from los.runtime import close_runtime
 from los.web.app import create_app
 from tests.api.conftest import REFERENCE_DIR
-from tests.api.test_decisions import APP, REQUEST, UW1, prepare, runtime, set_fact, set_status
+from tests.api.test_decisions import APP, OFFICER, REQUEST, UW1, prepare, runtime, set_fact, set_status
 from tests.api.test_t11_dti import linked_evidence
 from tests.web.conftest import sign_in
 from tests.web.screen_text import visible_text
+
+
+@pytest.mark.spec("AT-89")
+def test_dti_is_not_reported_when_an_application_is_withdrawn_before_decision(api, db_path):
+    result = api.post(f"/credit-requests/{REQUEST}/dti", {"evidence": linked_evidence(api)}, UW1)
+    assert result.status_code == 200, result.text
+    assert result.json()["dti_percent"] == "35.00"
+    withdrawal = api.post(f"/applications/{APP}/withdraw", {}, OFFICER)
+    assert withdrawal.status_code == 200, withdrawal.text
+    assert withdrawal.json()["status"] == "withdrawn"
+
+    rt = runtime(db_path)
+    try:
+        slots = hmda_fig_rows.applicant_slots(rt, APP, hmda.fact_value)
+        cells = hmda_fig_rows.fig_values(rt, APP, slots, "4", hmda.fact_value, credit_request_id=REQUEST)
+        assert cells["80"] == ["NA", ""]
+    finally:
+        close_runtime(rt)
 
 
 @pytest.mark.spec("038", "080")

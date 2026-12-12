@@ -159,6 +159,7 @@ def sync(rt: Runtime, application_id: str) -> None:
     a new duty started. Such a rule has one row for each subject. The latest event updates that row.
     """
     import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
+    from los.deadlines.escrow_statement import sync_escrow_statements
     from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
     from los.deadlines.flood_duties import building_scopes, register_duties
     from los.deadlines.mla_disclosure_occurrence_private import sync_mla
@@ -175,6 +176,9 @@ def sync(rt: Runtime, application_id: str) -> None:
         scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
         _retire_replaced_triggers(rt, application_id)
         for rule in rules:
+            if rule.spec_id == "DL-40":
+                sync_escrow_statements(rt, application_id, now)
+                continue
             if rule.spec_id == "DL-41":
                 continue
             if rule.spec_id == "DL-35":
@@ -190,6 +194,44 @@ def sync(rt: Runtime, application_id: str) -> None:
             if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
                 continue
             triggers = events_of(rt, application_id, rule.trigger)
+            if rule.spec_id == "DL-07a":
+                from los.workflow.closing import TOLERANCE_OCCURRENCE
+
+                # Complete computations have request-scoped children. Unknown or
+                # legacy computations retain the historical review occurrence.
+                triggers = [
+                    event
+                    for event in triggers
+                    if not (
+                        isinstance(event.payload.get("tolerance_results"), dict)
+                        and event.payload["tolerance_results"]
+                        and all(result is not None for result in event.payload["tolerance_results"].values())
+                    )
+                ]
+                closes = {event.event_id: event for event in events_of(rt, application_id, "EV-16")}
+                for child in events_of(rt, application_id, TOLERANCE_OCCURRENCE):
+                    close = closes.get(child.payload.get("consummation_event_id"))
+                    request = child.payload.get("credit_request_id")
+                    results = close.payload.get("tolerance_results") if close else None
+                    result = results.get(request) if isinstance(results, dict) else None
+                    if (
+                        close is not None
+                        and close.event_id < child.event_id
+                        and close.occurred_at == child.occurred_at
+                        and isinstance(request, str)
+                        and child.payload.get("subject_id") == request
+                        and rt.conn.execute(
+                            "SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?",
+                            (request, application_id),
+                        ).fetchone()
+                        and isinstance(result, dict)
+                        and result.get("refund") == child.payload.get("refund")
+                    ):
+                        try:
+                            if Decimal(str(result["refund"])) > 0:
+                                triggers.append(child)
+                        except (InvalidOperation, ValueError, TypeError):
+                            pass
             if rule.spec_id == "DL-19":
                 # Original sends also record a named receipt. Only copies add a distinct clock here.
                 triggers.extend(

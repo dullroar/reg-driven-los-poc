@@ -12,18 +12,18 @@ RESPA and the Military Lending Act are modeled for origination. A documented mor
 
 ## 2. The proof
 
-Run each command from the root of the repository. The trace and system test figures are from checkpoint C on 2026-12-10. The [cycle 6 summary](../test-cases/results/cycle-6-summary.md) records the evidence and its limits.
+Run each command from the root of the repository. The figures are from checkpoint T on 2026-12-12. The [cycle 8 summary](../test-cases/results/cycle-8-summary.md) records the evidence and its limits.
 
 | What | Number | Command |
 | --- | --- | --- |
-| Requirements | 240, with 207 built and 33 deferred | `python3 scripts/trace.py reqs --strict` |
-| Rule and acceptance identifiers tracked by strict coverage | 180 done, 3 deferred | `python3 scripts/trace.py coverage --strict` |
-| Applicability rules, deadlines, notices in the specification | 21, 45, 18 | `python3 scripts/trace.py ids` |
-| Notice templates | 20 | `rg -c '^N-' data/reference/notices.csv` |
-| Operations of the API | 190 | `python3 scripts/dev.py los api list` |
-| Automated tests | 4,466 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
-| System test cases that pass | 56 of 56, with 2,600 API calls | `python3 test-cases/run.py` |
-| Applications after the system test | 82, including 5 booked and 9 denied | A, below |
+| Requirements | 240, with 213 built and 27 deferred | `python3 scripts/trace.py reqs --strict` |
+| Rule and acceptance identifiers tracked by strict coverage | 218 done | `python3 scripts/trace.py coverage --strict` |
+| Applicability rules, deadlines, notices in the specification | 22, 45, 18 | `python3 scripts/trace.py ids` |
+| Notice templates | 21 | `rg -c '^N-' data/reference/notices.csv` |
+| Operations of the API | 211 | `python3 scripts/dev.py los api list` |
+| Automated tests | 4,947 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
+| System test cases that pass | 61 of 61, with 2,935 API calls | `python3 test-cases/run.py` |
+| Applications after the system test | 87, including 6 booked and 9 denied | A, below |
 | Applications after loading the demonstration | 29 total, including 19 added by the demonstration | B, below |
 | Job aids that a browser walk can run again | 7, plus the sample walk | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 
@@ -55,10 +55,10 @@ Each role has a [job aid](./job-aids/README.md) that a browser tool can run on a
 
 - **No lawyer reviewed it.** No lawyer and no compliance officer reviewed the specification, the code or the working answers of the institution.
 - **Questions are open.** The owner decided the four older system-test questions. Other issues remain in the [issue folder](./spec/issues/), including later valuation-revision authoring and creation of the annual HMDA reporting-year event.
-- **Parts are not built.** `docs/spec/deferred.csv` lists 33 requirements with reasons, among them HMDA fields, CECL and Call Report items. The booked-principal report is not current exposure. The demo ratings are not a calibrated loss scale.
+- **Parts are not built.** `docs/spec/deferred.csv` lists 27 requirements with reasons, among them HMDA fields, CECL and Call Report items. The booked-principal report is not current exposure. The demo ratings are not a calibrated loss scale.
 - **Regimes still set aside.** The product does not screen OFAC, verify SAFE Act registration or licensing, apply the Servicemembers Civil Relief Act, or determine state-law obligations. The lender identification fields do not verify NMLS registration.
 - **The origination models have boundaries.** RESPA servicing is outside the proof. The MLA evidence records do not authenticate documents or prove an actual Department or nationwide-bureau check. The supported closed-end payment and fee evidence differs from a complete open-end servicing calculation.
-- **Some output is partial.** The Loan Estimate and the Closing Disclosure are summary sheets, not the official forms. The HMDA register data file can show gaps and pending edits. It is not a filing or platform validation.
+- **Some output is partial.** The Loan Estimate and the Closing Disclosure provide modeled disclosure content. They do not use the layout of the official forms. Some conditional content needs more evidence, as the open issues explain. The HMDA register data file can show gaps and pending edits. It is not a filing or platform validation.
 - **No real connection.** There is no link to a credit bureau, flood vendor, document store, signature service or general ledger. The credit bureau is a fictional simulator.
 - **No authentication.** A person chooses a user and gives no password. Tax IDs are not encrypted. Do not open the product to a network or enter real data.
 - **No load test, security test or test by real staff.** A tool and software agents followed the job aids.

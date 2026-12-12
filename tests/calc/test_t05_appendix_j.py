@@ -82,7 +82,7 @@ def test_official_single_advance(advance, payments, w, expected):
     assert result.quantize(D(".01"), ROUND_HALF_UP) == D(expected)
 
 
-@pytest.mark.spec("050")
+@pytest.mark.spec("050", "AT-67")
 def test_official_construction():
     advances = [(D("20000"), 0, D(0)), (D("20000"), 2, F(2, 30)), (D("20000"), 5, F(8, 30))]
     assert appendix_j_rate(advances, flows("612.36", 240, 8), D(12), (D(0), D(1))).quantize(
@@ -113,7 +113,7 @@ def test_general_accuracy_limits_require_classification():
     assert not apr_within_general_tolerance(D("7"), D("7.251"), irregular=True)
 
 
-@pytest.mark.spec("050")
+@pytest.mark.spec("050", "AT-67")
 @pytest.mark.parametrize(
     "start,end,kind,size,whole,fraction",
     [
@@ -216,11 +216,12 @@ def test_end_of_month_payment_calendar_counts_full_months():
     assert select_appendix_j_unit(start, [start], payments) == ("month", 1)
 
 
-@pytest.mark.spec("050")
+@pytest.mark.spec("050", "AT-66")
 def test_odd_final_payment_alone_uses_regular_accuracy_limit():
     from los.calc.apr import apr_within_general_tolerance
 
     actual = appendix_j_rate([(D("5000"), 0, D(0))], flows("230", 24, 1, last="280"), D(12), (D(0), D(1)))
+    assert actual.quantize(D(".01"), ROUND_HALF_UP) == D("10.50")
     from decimal import localcontext
 
     with localcontext() as ctx:

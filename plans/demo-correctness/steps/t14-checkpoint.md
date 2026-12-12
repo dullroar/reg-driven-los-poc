@@ -1,6 +1,6 @@
 ---
 id: t14-checkpoint
-status: pending
+status: done
 depends_on: [t13-disclosure-screens]
 touches:
   - src/los
@@ -31,9 +31,9 @@ lane: none
 gate: python3 scripts/dev.py check && python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_issues.py && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 test-cases/run.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_context.py && test -s test-cases/results/cycle-8-summary.md
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T10:15:59Z"
+evidence: gate passed 2026-12-12 (driver-verified)
 ---
 
 # Checkpoint T: make the documents, the walks and the system test current after TRID and ability to repay
@@ -59,8 +59,9 @@ evidence: ""
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- On December 12, 2026, the [cycle 8 run](../../../test-cases/results/cycle-8-run.md) passed all 61 HTTP cases with 2,935 calls. The five new cases passed both alone and in that run.
+- All eight browser walks passed and the image reference check passed. The strict traces found 218 completed coverage IDs and 213 built requirements, with 27 deferred. The focused acceptance selection passed 97 tests. See the [check record](../records/t14-progress.md).
+
 ## Resume notes
 
-- The December 12, 2026 precheck on the disclosure-screen candidate found 28 acceptance IDs without test markers. `python3 scripts/trace.py coverage --strict` reported 190 of 218 done. `python3 scripts/trace.py reqs --strict` passed with 213 built and 27 deferred.
-- Compare each missing ID with its full acceptance row in specification section 11. Some examples already have tests in `tests/calc/test_t04_tolerance.py`, `tests/calc/test_t05_appendix_j.py`, `tests/calc/test_t06_loan_calculations.py`, `tests/services/test_t08_loan_estimate_calculations.py`, `tests/services/test_t09_closing_cash_comparison.py`, and `tests/rules/test_ar22.py`. Use a marker where the test proves the example. Add an assertion or a case where evidence is missing.
-- The reader check found 57 stale lines in `docs/traceability.md`. The walkthrough check found stale excerpts in chapters 02, 03 and 04. Run both checks again after the acceptance tests and document updates.
+- Run the full gate and scope check on the candidate commit.

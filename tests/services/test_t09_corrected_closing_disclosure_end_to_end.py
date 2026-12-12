@@ -20,6 +20,7 @@ from los.services import disclosures, pricing
 from los.workflow.events import events_of
 
 
+@pytest.mark.spec("AT-70")
 @pytest.mark.parametrize(("fee", "new_wait", "points"), [("20000.00", True, False), ("100.00", False, True)])
 def test_corrected_closing_disclosure_fee_only_end_to_end(tmp_path, fee, new_wait, points):
     db = tmp_path / "los.sqlite3"

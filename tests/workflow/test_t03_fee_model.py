@@ -5,7 +5,7 @@ import pytest
 from los.workflow.fees import classify_fee
 
 
-@pytest.mark.spec("057", "077")
+@pytest.mark.spec("057", "077", "AT-77")
 @pytest.mark.parametrize(
     ("facts", "section", "bucket"),
     [

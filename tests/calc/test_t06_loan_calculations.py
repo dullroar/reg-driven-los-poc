@@ -56,6 +56,25 @@ def test_amount_financed_total_of_payments_and_total_interest():
     assert result.total_interest_percentage == D("7.8")
 
 
+@pytest.mark.spec("AT-72")
+@pytest.mark.parametrize(("principal", "financed"), [("2500", "2460"), ("2540", "2500")])
+def test_amount_financed_deducts_prepaid_charge_for_cash_and_financed_fees(principal, financed):
+    result = loan_calculations(
+        principal=D(principal),
+        financed_non_finance=D("0"),
+        prepaid_finance=D("40"),
+        scheduled_principal=D(principal),
+        scheduled_interest=D("200"),
+        mortgage_insurance=D("0"),
+        borrower_loan_costs=D("0"),
+        specific_credits=D("0"),
+        prepaid_interest=D("40"),
+    )
+    assert result.amount_financed == D(financed)
+    assert result.finance_charge == D("240")
+    assert result.total_of_payments == D(principal) + D("240")
+
+
 @pytest.mark.spec("050")
 def test_finance_charge_comparable_cash_and_unpaid_fee_components():
     partial = classify_finance_charge(
@@ -84,7 +103,7 @@ def test_finance_charge_comparable_cash_and_unpaid_fee_components():
     assert result.amount_financed == D("2460")
 
 
-@pytest.mark.spec("050")
+@pytest.mark.spec("050", "AT-64")
 def test_projected_payment_prints_rounded_lines_without_losing_exact_evidence():
     from los.calc.loan_calculations import projected_payment
 
@@ -93,6 +112,10 @@ def test_projected_payment_prints_rounded_lines_without_losing_exact_evidence():
     assert projection.mortgage_insurance == D("163.80")
     assert projection.exact_total == D("2164.29")
     assert projection.display_total == D("2164")
+    official = projected_payment(D("2000.49"), D("164.49"))
+    assert official.mortgage_insurance == D("164.49")
+    assert official.exact_total == D("2164.98")
+    assert official.display_total == D("2164")
 
 
 @pytest.mark.spec("050")
@@ -114,7 +137,7 @@ def test_projected_fixed_and_adjustable_rate_paths():
         payment_path(D("1200"), 24, [RatePeriod(1, D("0")), RatePeriod(13, D("12"))])
 
 
-@pytest.mark.spec("050")
+@pytest.mark.spec("050", "AT-68")
 @pytest.mark.parametrize(
     ("payments", "expected_charge", "expected_apr"),
     [

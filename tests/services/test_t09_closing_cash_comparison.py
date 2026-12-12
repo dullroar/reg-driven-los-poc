@@ -147,3 +147,61 @@ def test_closing_disclosure_alternative_cash_to_close_copies_delivered_estimate_
     assert total["estimate_direction"] == "to the borrower"
     assert total["final_display"] == "0.20"
     assert total["final_direction"] == "from the borrower"
+
+
+@pytest.mark.spec("AT-65")
+@pytest.mark.parametrize("alternative", [False, True])
+@pytest.mark.parametrize(("change", "expected"), [("0.00", False), ("0.01", True)])
+def test_closing_disclosure_cost_comparison_keeps_cents_in_both_tables(alternative, change, expected):
+    if alternative:
+        estimate = amounts(loan_amount="200000", closing_costs="-12500.35", payoffs="-180000", cash_to_close="7499.65")
+        difference = -Decimal(change)
+    else:
+        estimate = standard_estimate()
+        difference = Decimal(change)
+    displayed = {key: value.quantize(Decimal(1)) for key, value in estimate.items()}
+    final = {
+        **estimate,
+        "closing_costs": estimate["closing_costs"] + difference,
+        "closing_costs_paid_before": Decimal(0),
+        "cash_to_close": estimate["cash_to_close"] + difference,
+    }
+    rows = compare_cash_to_close(
+        estimate, displayed, final, alternative=alternative, cost_references=("Total Loan Costs",)
+    )
+    closing = next(row for row in rows if row["key"] == "closing_costs")
+    total = next(row for row in rows if row["key"] == "cash_to_close")
+    assert closing["changed"] is expected
+    assert closing["description"] == ("See Total Loan Costs." if expected else "No change.")
+    assert total["changed"] is None and total["description"] is None
+
+
+@pytest.mark.spec("AT-73")
+def test_closing_disclosure_purchase_cash_to_close_with_lender_and_seller_credits():
+    result = final_purchase_cash_to_close(
+        **amounts(
+            closing_costs="9700",
+            borrower_paid_before="450",
+            loan_amount="240000",
+            sale_price="300000",
+            assumed_loans="0",
+            third_party_payments="300000",
+            deposit="10000",
+            seller_credits="2000",
+            other_adjustments="300",
+        )
+    )
+    assert result["closing_costs"] == Decimal("9950") - Decimal("250")
+    assert result["closing_costs_paid_before"] == Decimal("-450")
+    assert result["down_payment"] == Decimal("60000")
+    assert result["cash_to_close"] == Decimal("57550")
+
+
+@pytest.mark.spec("AT-74")
+def test_closing_disclosure_alternative_cash_to_close_for_refinance_paid_to_borrower():
+    result = final_alternative_cash_to_close(
+        **amounts(loan_amount="200000", closing_costs="6000", payoffs="180000", borrower_paid_before="400")
+    )
+    assert result["closing_costs_paid_before"] == Decimal("400")
+    assert result["cash_to_close"] == Decimal("14400")
+    assert result["closing_costs_financed"] == Decimal("5600")

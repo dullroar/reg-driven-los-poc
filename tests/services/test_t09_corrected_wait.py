@@ -31,9 +31,11 @@ def test_corrected_apr_general_boundary_and_irregular_transaction():
     assert decision(actual_apr=D("7.250001"), irregular=True)
 
 
+@pytest.mark.spec("AT-75")
 def test_corrected_fee_change_can_require_wait_but_mortgage_tolerance_can_preserve_accuracy():
-    assert decision()
-    assert not decision(actual_finance_charge=D("10075"))
+    assert not decision(actual_apr=D("7.125"))
+    assert decision(actual_apr=D("7.15"))
+    assert not decision(actual_apr=D("7.15"), actual_finance_charge=D("10075"))
     assert not decision(actual_finance_charge=D("10075"), disclosed_apr=D("7.05"))
     assert decision(actual_finance_charge=D("10075"), disclosed_apr=D("6.99"))
 
