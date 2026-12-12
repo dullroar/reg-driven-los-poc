@@ -1,6 +1,6 @@
 ---
 id: 05-common-gate
-status: pending
+status: done
 depends_on: [04-map-assertions]
 touches:
   - scripts/dev.py
@@ -15,9 +15,9 @@ touches:
   - plans/test-gate-performance/records/assertion-map.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T18:12:00Z"
+evidence: Exact gate exited 0 on 2026-12-12. Catalog 26 passed, remainder 4,935 passed and 23 subtests; strict coverage 218 done, requirements 213 done and 27 deferred. See records/assertion-map.md for collection, timings, and failure.
 ---
 
 # Common gate

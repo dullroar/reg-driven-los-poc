@@ -144,3 +144,39 @@ test -s plans/test-gate-performance/records/assertion-map.md && python3 scripts/
 Coverage reported 218 of 218 done. Requirements reported 213 done and 27
 deferred of 240. `python3 scripts/check_context.py` also passed. The step
 front matter is unchanged; the driver records its own gate evidence there.
+
+## Step 05 verification
+
+On 2026-12-12 the catalog stage was kept. The exact step gate passed with
+exit 0 on the candidate checkout. It ran lint, 26 catalog tests, 4,935
+remaining tests and 23 subtests, then both strict trace checks. Coverage
+reported 218 of 218 done; requirements reported 213 done and 27 deferred of
+240. The catalog module and its assertions did not change.
+
+Ordinary full collection had 4,961 unique node IDs. The catalog stage had 26
+and the remainder had 4,935. Their intersection, missing IDs, extra IDs and
+full-collection duplicate counts were zero. The remainder included all seven
+new runner test cases. The runner tests also check lint first, exact stage
+order and one invocation each, exit 1 and exit 5 from the first stage, serial
+and parallel settings, and direct test argument forwarding.
+
+With offline locked dependencies, ten workers, the warm host cache and the
+same candidate tests, the first pair took 188.70 seconds unsplit and 253.48
+seconds split. A reverse-order pair took 235.99 seconds split and 260.08
+seconds unsplit. In that second pair, split used 793.11 seconds user CPU and
+58.29 seconds system CPU; unsplit used 792.89 and 56.86 seconds respectively.
+The direction changed between pairs. These results do not establish speed
+equivalence or a repeatable slowdown in isolation. The final step measures
+three full checks against the landed baseline. No worker distribution setting
+changed. Empty pytest startup took 0.17 seconds and returned the expected exit
+5; the real catalog stage took 0.46 seconds and passed.
+
+A disposable checkout with a required catalog parent removed failed the split
+check in 0.59 seconds with exit 1, before the remainder started. A comparable
+unsplit check with `-n 10 -x` exited 2 after 30.71 seconds, with test failures
+and errors. In a separate verbose unsplit run, the first visible failure was
+at 25.22 seconds and the process exited 2. The catalog was restored and its
+tests passed in the disposable checkout. The active checkout was not mutated.
+An initial sandboxed unsplit run was interrupted after its workers waited
+without progress; it is not a timing result. Raw logs and collection lists
+are in the external plan work directory under `step05/`.
