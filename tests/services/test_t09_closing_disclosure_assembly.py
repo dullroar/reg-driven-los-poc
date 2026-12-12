@@ -1,5 +1,6 @@
 """A supported fixed purchase uses documented final transaction amounts."""
 
+from datetime import UTC
 from decimal import Decimal as D
 
 import pytest
@@ -63,3 +64,31 @@ def test_closing_disclosure_assembly_uses_actual_purchase_and_exact_estimate():
 def test_closing_disclosure_assembly_refuses_alternative_or_missing_actual_values():
     with pytest.raises(ValueError, match="purchase"):
         assemble_closing_disclosure({"alternative_cash_table": True}, {"table": "purchase"}, {})
+
+
+def test_closing_disclosure_evidence_selection_is_request_scoped_and_as_of(monkeypatch):
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from los.notices.closing_disclosure import settlement_evidence
+
+    instant = datetime(2027, 3, 10, tzinfo=UTC)
+    doc_exists = SimpleNamespace(fetchone=lambda: (1,))
+    rt = SimpleNamespace(
+        conn=SimpleNamespace(execute=lambda *args: doc_exists), clock=SimpleNamespace(now=lambda: instant)
+    )
+
+    def event(identifier, request, occurred, recorded):
+        return SimpleNamespace(
+            event_id=identifier,
+            payload={"credit_request_id": request},
+            occurred_at=occurred,
+            recorded_at=recorded,
+            evidence_document_ids=("DOC",),
+        )
+
+    before = datetime(2027, 3, 9, tzinfo=UTC)
+    after = datetime(2027, 3, 11, tzinfo=UTC)
+    rows = [event(1, "one", before, before), event(2, "two", instant, instant), event(3, "one", before, after)]
+    monkeypatch.setattr("los.workflow.events.events_of", lambda *args: rows)
+    assert settlement_evidence(rt, "app", "one", as_of=instant).event_id == 1
