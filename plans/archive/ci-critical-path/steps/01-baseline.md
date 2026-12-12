@@ -3,9 +3,9 @@ id: 01-baseline
 status: done
 depends_on: []
 touches:
-  - plans/ci-critical-path/records/baseline.md
+  - plans/archive/ci-critical-path/records/baseline.md
 lane: none
-gate: test -s plans/ci-critical-path/records/baseline.md && python3 scripts/check_ci.py
+gate: test -s plans/archive/ci-critical-path/records/baseline.md && python3 scripts/check_ci.py
 claimed_by: codex gpt-6.1-terra
 claimed_at: "2026-12-12T21:37:00Z"
 evidence: "test -s plans/ci-critical-path/records/baseline.md && python3 scripts/check_ci.py passed on 2026-12-12. Existing same-tree hosted PR and main jobs passed. Local collection found 4,961 unique IDs in 435 modules. See records/baseline.md."

@@ -6,9 +6,9 @@ touches:
   - scripts/ci_test_shards.py
   - scripts/AGENTS.md
   - tests/tools/test_ci_test_shards.py
-  - plans/ci-critical-path/records/partition.md
+  - plans/archive/ci-critical-path/records/partition.md
 lane: none
-gate: python3 scripts/dev.py test tests/tools/test_ci_test_shards.py && test -s plans/ci-critical-path/records/partition.md
+gate: python3 scripts/dev.py test tests/tools/test_ci_test_shards.py && test -s plans/archive/ci-critical-path/records/partition.md
 claimed_by: codex gpt-6.1-terra
 claimed_at: "2026-12-12T21:52:00Z"
 evidence: "python3 scripts/dev.py test tests/tools/test_ci_test_shards.py && test -s plans/ci-critical-path/records/partition.md passed on 2026-12-12. Five tests passed. Both prepared layouts matched 4,966 unique IDs from ordinary collection. See records/partition.md."

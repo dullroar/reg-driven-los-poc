@@ -47,7 +47,7 @@ sharding the landed suite. The archived candidate used the same `src`, `tests`,
 `pyproject.toml`, `uv.lock` and `scripts/dev.py` as the landed commit. Its
 three local ten-worker checks had a 255.19 second median; a serial check took
 894.33 seconds. These are local host measurements, not hosted comparisons.
-See [archived verification](../../archive/test-gate-performance/records/verification.md).
+See [archived verification](../../test-gate-performance/records/verification.md).
 
 ## Inventory and timing source
 

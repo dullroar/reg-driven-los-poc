@@ -3,9 +3,9 @@ id: 05-verify
 status: done
 depends_on: [04-merge-check]
 touches:
-  - plans/ci-critical-path/records/verification.md
+  - plans/archive/ci-critical-path/records/verification.md
 lane: none
-gate: python3 scripts/check_ci.py && python3 scripts/dev.py check && python3 scripts/check_context.py && test -s plans/ci-critical-path/records/verification.md
+gate: python3 scripts/check_ci.py && python3 scripts/dev.py check && python3 scripts/check_context.py && test -s plans/archive/ci-critical-path/records/verification.md
 claimed_by: codex gpt-6.1-terra
 claimed_at: "2026-12-12T22:08:00Z"
 evidence: "python3 scripts/check_ci.py && python3 scripts/dev.py check && python3 scripts/check_context.py && test -s plans/ci-critical-path/records/verification.md passed on 2026-12-12. The three four-shard pairs missed both thresholds. The retained workflow, the exact-head merge guard and all four experimental failure probes were verified on GitHub. See records/verification.md."
