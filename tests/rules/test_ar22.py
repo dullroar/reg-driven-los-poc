@@ -245,3 +245,12 @@ def test_atr_general_evidence_stays_separate_from_non_qm(monkeypatch):
     assert result.outcome == "indeterminate"
     assert result.details["general_atr_complete"] is False
     assert result.details["qm_status"] == "non_qm"
+
+
+def test_atr_unsecured_without_purpose_is_outside_scope():
+    from los.rules.ar22_ability_to_repay import assess_coverage
+    from los.rules.base import RuleContext
+
+    result = assess_coverage(RuleContext.for_test(), "R")
+    assert result.outcome == "not_applicable"
+    assert result.details["scope"] == "not_applicable"

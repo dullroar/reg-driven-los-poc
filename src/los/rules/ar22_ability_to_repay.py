@@ -88,8 +88,6 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
 
     if purpose in ("agricultural", "business_commercial"):
         return result("not_applicable", "The primary purpose is not consumer credit.")
-    if purpose != "consumer":
-        return result("unresolved", "The primary purpose is unresolved.")
     links = ctx.children("credit_request", request_id, "collateral_link")
     if not links:
         return result("not_applicable", "The request has no linked collateral.")
@@ -100,9 +98,10 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
         units = ctx.fact("collateral", collateral, "residential_units", default=None)
         structures = ctx.children("collateral", collateral, "structure")
         for structure in structures:
+            structure_kind = ctx.fact("structure", structure, "structure_kind", default=None)
             use = ctx.fact("structure", structure, "residential_use", default=None)
             count = ctx.fact("structure", structure, "residential_units", default=None)
-            if use == "Y" and type(count) is int and 1 <= count <= 4:
+            if structure_kind == "building" and use == "Y" and type(count) is int and 1 <= count <= 4:
                 dwelling = True
         if kind in ("dwelling_1_4", "manufactured_home") and (units is None or type(units) is int and 1 <= units <= 4):
             dwelling = True
@@ -131,6 +130,8 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
             "unresolved" if unknown else "not_applicable",
             "Dwelling security is unresolved." if unknown else "No linked collateral is a dwelling.",
         )
+    if purpose != "consumer":
+        return result("unresolved", "The primary purpose is unresolved.")
     scope_evidence = ctx.fact("credit_request", request_id, "atr_scope_evidence", default=None)
     permanent_phase = False
     if scope_evidence is not None:
@@ -150,9 +151,11 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
             permanent_phase = True
         elif exclusion not in (None, "none"):
             return result("unresolved", "The documented scope assessment is unsupported.")
-    for flag in ("home_equity_line", "reverse_mortgage"):
-        if ctx.fact("credit_request", request_id, flag, default=False) is True:
-            return result("not_applicable", "The transaction is exempt from ATR.")
+    if (
+        ctx.fact("credit_request", request_id, "home_equity_line", default=False) is True
+        or ctx.fact("credit_request", request_id, "reverse_mortgage", default=False) is True
+    ):
+        return result("not_applicable", "The transaction is exempt from ATR.")
     bridge = ctx.fact("credit_request", request_id, "bridge_loan", default=False)
     construction = ctx.fact("credit_request", request_id, "initial_construction_of_dwelling", default=False)
     if bridge is True or (construction is True and not permanent_phase):
@@ -186,10 +189,28 @@ def _qm(ctx, qm, dti):
         if app.year != closing.year:
             raise ValueError("Points and fees year requires review")
         annual = RuleContext(ctx._source, closing)
-        names = ("a_min", "b_min", "c_min", "d_min", "b_limit", "d_limit")
-        tier_values = tuple(number(annual.param("qm_points_fees_tier_" + name)) for name in names)
+        tier_values = tuple(
+            map(
+                number,
+                (
+                    annual.param("qm_points_fees_tier_a_min"),
+                    annual.param("qm_points_fees_tier_b_min"),
+                    annual.param("qm_points_fees_tier_c_min"),
+                    annual.param("qm_points_fees_tier_d_min"),
+                    annual.param("qm_points_fees_tier_b_limit"),
+                    annual.param("qm_points_fees_tier_d_limit"),
+                ),
+            )
+        )
         ctx.params_read.update(annual.params_read)
-        percentages = tuple(number(annual.param(f"qm_points_fees_tier_{name}_pct")) / 100 for name in ("a", "c", "e"))
+        percentages = tuple(
+            number(value) / 100
+            for value in (
+                annual.param("qm_points_fees_tier_a_pct"),
+                annual.param("qm_points_fees_tier_c_pct"),
+                annual.param("qm_points_fees_tier_e_pct"),
+            )
+        )
         ctx.params_read.update(annual.params_read)
         if not points_and_fees(
             closing.year,
