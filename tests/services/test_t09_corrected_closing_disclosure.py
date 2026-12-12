@@ -188,3 +188,31 @@ def test_corrected_closing_disclosure_send_records_computed_decision(monkeypatch
     assert disclosures.send_closing_disclosure(rt, "app", by="u1", method="in_person") == ["new"]
     assert captured["data"]["correction"] == {"previous_communication_id": "earlier", "new_wait_required": True}
     assert captured["event_details"]["correction"] == captured["data"]["correction"]
+
+
+def test_corrected_closing_disclosure_uses_mortgage_tolerance_for_fee_only_apr_impact():
+    payments = [(date(2027 + ((i + 3) // 12), ((i + 3) % 12) + 1, 1), D("100")) for i in range(12)]
+    actual, corresponding = dated_aprs_for_prepaid_charges(
+        settlement_on=date(2027, 3, 1),
+        principal=D("1000"),
+        payments=payments,
+        actual_prepaid_charge=D("75"),
+        disclosed_prepaid_charge=D("0"),
+    )
+    assert actual - corresponding > D("0.125")
+    common = {
+        "credit_request_id": "r",
+        "product": "Fixed Rate",
+        "prepayment_penalty": False,
+        "loan_amount": "1000",
+        "settlement_on": "2027-03-01",
+        "payments": [(day.isoformat(), str(amount)) for day, amount in payments],
+    }
+    old = {
+        **common,
+        "apr": str(corresponding.quantize(D(".001"), rounding=ROUND_HALF_UP)),
+        "finance_charge": "200",
+        "prepaid_finance_charge": "0",
+    }
+    new = {**common, "finance_charge": "275", "prepaid_finance_charge": "75", "irregular": False}
+    assert corrected_wait_decision(old, new)["new_wait_required"] is False
