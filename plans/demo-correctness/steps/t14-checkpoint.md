@@ -61,7 +61,8 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 - On December 12, 2026, the [cycle 8 run](../../../test-cases/results/cycle-8-run.md) passed all 61 HTTP cases with 2,935 calls. The five new cases passed both alone and in that run.
 - All eight browser walks passed and the image reference check passed. The strict traces found 218 completed coverage IDs and 213 built requirements, with 27 deferred. The focused acceptance selection passed 97 tests. See the [check record](../records/t14-progress.md).
+- On December 12, 2026, the driver ran the full gate on `98b5f32`. All 4,947 tests, 23 subtests, 61 HTTP cases, 2,935 HTTP calls and eight browser walks passed. The strict traces and the catalog, parameter, rule, issue, parity, document, image reference, term, context and scope checks passed. The driver merged the step at `601656d`.
 
 ## Resume notes
 
-- Run the full gate and scope check on the candidate commit.
+(none)

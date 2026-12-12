@@ -12,4 +12,4 @@ On 2026-12-12, the [cycle 8 run](./cycle-8-run.md) passed 61 of 61 cases with 2,
 
 No check failed in this run. The test uses the HTTP API and does not read the database or import product code. The corrected disclosure and refund evidence attest fictional acts. The test does not send money or deliver a document outside the product. The Closing Disclosure case tests the added-penalty path to a new wait; it does not test every APR correction path. The disclosures contain modeled content, not the layout of the official forms. The run is automated evidence, not a test by staff or a legal review.
 
-The strict acceptance trace still has 20 missing rows. This run does not complete the T14 checkpoint or replace its full gate.
+The [checkpoint record](../../plans/demo-correctness/steps/t14-checkpoint.md) gives the strict trace results and the result of the full gate.
