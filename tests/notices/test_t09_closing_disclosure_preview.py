@@ -109,3 +109,14 @@ def test_closing_disclosure_date_issued_uses_actual_send_date(app_rt):
         "SELECT data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
     ).fetchone()
     assert json.loads(row["data_snapshot"])["date_issued"] == "2027-03-01"
+
+
+def test_closing_disclosure_correction_refuses_without_actual_wait_evidence(app_rt):
+    import pytest
+
+    from los.errors import FactError
+    from los.services.disclosures import send_closing_disclosure
+
+    send_closing_disclosure(app_rt, APP, by="u1", method="in_person")
+    with pytest.raises(FactError, match="corrected.*evidence"):
+        send_closing_disclosure(app_rt, APP, by="u1", method="in_person")
