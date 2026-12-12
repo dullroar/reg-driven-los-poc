@@ -1,0 +1,83 @@
+"""Reconcile Closing Disclosure costs by payer and payment time."""
+
+from decimal import Decimal, InvalidOperation
+
+from los.spec import implements
+
+_CENTS = Decimal("0.01")
+_COLUMNS = ("borrower_at", "borrower_before", "seller_at", "seller_before", "others")
+_LOAN_SECTIONS = ("f1", "f2", "f3")
+_OTHER_SECTIONS = ("g1", "g2", "g3", "g4")
+_FIELDS = {"fee_id", "section", "label", "amount", "paid"}
+
+
+def _money(value: object, label: str) -> Decimal:
+    try:
+        if not isinstance(value, (Decimal, str, int)) or isinstance(value, bool):
+            raise ValueError
+        amount = Decimal(value)
+        if not amount.is_finite() or amount != amount.quantize(_CENTS):
+            raise ValueError
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError(f"Enter {label} in exact whole cents.") from exc
+    return amount.quantize(_CENTS)
+
+
+@implements("N-08")
+def closing_cost_allocations(charges: list[dict], *, general_lender_credits: object) -> dict:
+    """Keep the actual charge totals and the five paid columns for a documented inventory."""
+    if not isinstance(charges, list):
+        raise ValueError("Enter the documented closing cost inventory.")
+    general = _money(general_lender_credits, "general lender credits")
+    if general < 0:
+        raise ValueError("General lender credits must be a nonnegative amount.")
+    totals = {
+        group: dict.fromkeys(_COLUMNS, Decimal("0.00")) for group in ("loan_costs", "other_costs", "closing_costs")
+    }
+    lines = []
+    seen = set()
+    for row in charges:
+        if not isinstance(row, dict) or not _FIELDS <= row.keys() <= _FIELDS | {"kind", "others_name"}:
+            raise ValueError("Each closing cost needs an identity, section, label, amount and payer allocation.")
+        fee = row["fee_id"]
+        if not isinstance(fee, str) or not fee.strip() or fee in seen:
+            raise ValueError("Each closing cost needs a unique fee identity.")
+        seen.add(fee)
+        section, label = row["section"], row["label"]
+        if section not in (*_LOAN_SECTIONS, *_OTHER_SECTIONS) or not isinstance(label, str) or not label.strip():
+            raise ValueError(f"Identify the disclosure section and label for closing cost {fee}.")
+        kind = row.get("kind")
+        if kind is not None and (kind != "prepaid_interest" or section != "g2"):
+            raise ValueError(f"Identify the supported cost kind for closing cost {fee}.")
+        paid = row["paid"]
+        if not isinstance(paid, dict) or set(paid) != set(_COLUMNS):
+            raise ValueError(f"Establish each payer and payment time for closing cost {fee}.")
+        amounts = {column: _money(paid[column], f"{fee} allocation for {column}") for column in _COLUMNS}
+        if any(value < 0 for value in amounts.values()) and (
+            kind != "prepaid_interest" or any(amounts[column] != 0 for column in _COLUMNS[1:])
+        ):
+            raise ValueError(f"Closing cost {fee} has an unsupported negative payer allocation.")
+        amount = _money(row["amount"], f"the amount of {fee}")
+        if amount != sum(amounts.values()):
+            raise ValueError(f"Closing cost {fee} does not match its allocations.")
+        others_name = row.get("others_name", "")
+        if amounts["others"] and (not isinstance(others_name, str) or not others_name.strip()):
+            raise ValueError(f"Identify the other paying party for closing cost {fee}.")
+        group = "loan_costs" if section in _LOAN_SECTIONS else "other_costs"
+        for column, value in amounts.items():
+            totals[group][column] += value
+            totals["closing_costs"][column] += value
+        line = {"fee_id": fee, "section": section, "label": label, "amount": amount, "paid": amounts}
+        if others_name:
+            line["others_name"] = others_name
+        if kind:
+            line["kind"] = kind
+        lines.append(line)
+    paid_before = totals["closing_costs"]["borrower_before"]
+    return {
+        "lines": lines,
+        "totals": totals,
+        "general_lender_credits": general,
+        "borrower_paid_before": paid_before,
+        "borrower_closing_costs": totals["closing_costs"]["borrower_at"] + paid_before - general,
+    }
