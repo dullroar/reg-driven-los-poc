@@ -5,6 +5,10 @@
 <p><a href="/applications/{{ application_id }}">Back to the application</a></p>
 <p>Each document has the disclosure content. It does not have the official layout.</p>
 <p><a href="/applications/{{ application_id }}/notices/N-08-LE/preview?credit_request_id={{ credit_request_id | urlencode }}">Preview the Loan Estimate</a></p>
+{% if sent_disclosures %}
+<h2>Sent disclosures for this credit request</h2>
+<ul>{% for item in sent_disclosures %}<li><a href="/communications/{{ item.communication_id }}">Open sent {{ item.title }}</a> — {{ item.recipient_name | or_not_recorded }} — {{ item.sent_at | datetime }}</li>{% endfor %}</ul>
+{% endif %}
 <section aria-label="Tolerance result">
   <h2>Closing-cost tolerance</h2>
   {% if tolerance.status == "computed" %}

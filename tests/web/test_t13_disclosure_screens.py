@@ -71,3 +71,44 @@ def test_closing_disclosure_preview_shows_cash_to_close_comparison(client, monke
     assert "Cash to close comparison" in page.text
     assert all(amount in page.text for amount in ("1,200.00", "1,350.00", "150.00"))
     assert "/applications/s01-app-1/disclosures/s01-cr-1" in page.text
+
+
+def test_disclosure_page_lists_only_sent_copies_for_the_selected_request(client, monkeypatch):
+    sign_in(client, "u-closer")
+    original = notices.operate
+
+    def operate(request, name, **kwargs):
+        if name == "trid.tolerance_preview":
+            return Outcome(200, {"status": "review", "basis": "consummation", "result": None})
+        if name == "notices.applicable":
+            return Outcome(
+                200,
+                {
+                    "items": [],
+                    "sent": [
+                        {
+                            "notice_id": "N-08-CD",
+                            "communication_id": "same",
+                            "recipient_name": "Person",
+                            "sent_at": None,
+                        },
+                        {
+                            "notice_id": "N-08-CD",
+                            "communication_id": "other",
+                            "recipient_name": "Person",
+                            "sent_at": None,
+                        },
+                    ],
+                },
+            )
+        if name == "notices.communication":
+            identifier = kwargs["path"]["communication_id"]
+            return Outcome(
+                200, {"data_snapshot": {"credit_request_id": "s01-cr-1" if identifier == "same" else "other"}}
+            )
+        return original(request, name, **kwargs)
+
+    monkeypatch.setattr(notices, "operate", operate)
+    page = client.get("/applications/s01-app-1/disclosures/s01-cr-1")
+    assert "/communications/same" in page.text
+    assert "/communications/other" not in page.text

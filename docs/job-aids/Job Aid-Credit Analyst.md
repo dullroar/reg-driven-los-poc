@@ -160,7 +160,8 @@ Last, see the rule of two duties.
 18. Click **Open the decision screen**.
 19. Select **Approve** in **Decision**.
 20. Enter `3` in **Risk rating**.
-21. Click **Record the decision**.
+21. Enter `1010.67` in **Payment amount**.
+22. Click **Record the decision**.
 
 Result: the screen says that you did both duties of "order valuation vs decide".
 The decision is not recorded.

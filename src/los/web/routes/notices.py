@@ -149,12 +149,22 @@ def _disclosure_page(request: Request, application_id: str, credit_request_id: s
     outcome = operate(request, "trid.tolerance_preview", path=path)
     if not outcome.ok:
         raise _fail(outcome)
+    listing = operate(request, "notices.applicable", path={"application_id": application_id})
+    sent = []
+    if listing.ok:
+        for item in listing.data["sent"]:
+            if item["notice_id"] not in DISCLOSURES:
+                continue
+            copy = operate(request, "notices.communication", path={"communication_id": item["communication_id"]})
+            if copy.ok and copy.data["data_snapshot"].get("credit_request_id") == credit_request_id:
+                sent.append({**item, "title": DISCLOSURES[item["notice_id"]]})
     return render(
         request,
         "notices/disclosure.html",
         application_id=application_id,
         credit_request_id=credit_request_id,
         tolerance=outcome.data,
+        sent_disclosures=sent,
         methods=METHODS,
         error=error,
         status_code=status_code,
