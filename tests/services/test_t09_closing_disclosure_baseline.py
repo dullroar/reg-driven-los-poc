@@ -1,0 +1,59 @@
+"""Select the delivered LE for the same request, with its exact amounts."""
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
+
+from los.errors import FactError
+from los.notices.closing_baseline import select_closing_disclosure_baseline
+
+NOW = datetime(2027, 3, 10, tzinfo=UTC)
+
+
+def disclosure(identifier, request, amount, sent="2027-03-09T00:00:00+00:00"):
+    text = f"notice {identifier}"
+    return dict(
+        communication_id=identifier,
+        sent_at=sent,
+        method="in_person",
+        content=text,
+        content_sha256=hashlib.sha256(text.encode()).hexdigest(),
+        data_snapshot=json.dumps(
+            {
+                "credit_request_id": request,
+                "cash_to_close": {"closing_costs": amount},
+                "cash_to_close_display": {"closing_costs": "100"},
+            }
+        ),
+    )
+
+
+def event(row):
+    return SimpleNamespace(
+        occurred_at=datetime.fromisoformat(row["sent_at"]), payload={"communication_ids": [row["communication_id"]]}
+    )
+
+
+def test_closing_disclosure_baseline_selects_latest_request_and_exact_value():
+    a = disclosure("a", "one", "100.49")
+    b = disclosure("b", "two", "999")
+    c = disclosure("c", "one", "100.50", "2027-03-10T00:00:00+00:00")
+    row, data = select_closing_disclosure_baseline([a, b, c], [event(a), event(b), event(c)], "one", NOW)
+    assert row["communication_id"] == "c"
+    assert data["cash_to_close"]["closing_costs"] == "100.50"
+
+
+def test_closing_disclosure_baseline_rejects_unscoped_or_unverified_history():
+    a = disclosure("a", "one", "100.49")
+    unscoped = disclosure("u", None, "20")
+    with pytest.raises(FactError, match="scope"):
+        select_closing_disclosure_baseline([a, unscoped], [event(a), event(unscoped)], "one", NOW)
+    a["content"] = "altered"
+    with pytest.raises(FactError, match="evidence"):
+        select_closing_disclosure_baseline([a], [event(a)], "one", NOW)
+    a = disclosure("a", "one", "100.49")
+    with pytest.raises(FactError, match="evidence"):
+        select_closing_disclosure_baseline([a], [], "one", NOW)
