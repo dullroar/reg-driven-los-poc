@@ -49,6 +49,11 @@ evidence: gate passed 2026-12-12 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- 2026-12-11 local time: The driver ran the full gate above on `bee8d3e` and merged it at `0098065`. The first attempt passed 78 selected tests, 4,868 full-suite tests, 23 subtests, all 56 HTTP cases (2,638 API calls), and the static checks. The front matter records the driver date in UTC.
+- The two sent home purchase disclosures retain the executed terms, exact settlement figures, delivered estimate identity, and displayed comparison amounts. The escrow correction test uses a documented $290 monthly payment, $1,740 initial deposit and −$265 aggregate adjustment without a new wait.
+- The dated APR tests prove that a $100 fee change stays within tolerance and a $20,000 fee change starts DL-06 on receipt. The tests also cover the mortgage finance-charge tolerance, actual schedule changes and the post-consummation boundary. A paid tolerance refund needs its own evidence, separate from the calculated cure.
+- For T10, read the stored structured disclosure and its settlement charge allocations. Leave historical summary rows and transactions without enough actual evidence subject to the HMDA guide's applicability and review rules. The [scope issue](../../../docs/spec/issues/t09-closing-disclosure-evidence-limits.md) records the conditional content that still needs evidence.
+
 ## Resume notes
 
 - Use the Closing Disclosure row of the [primary source check](../records/t-source-audit.md). The APR redisclosure test is actual inaccuracy under § 1026.22, including the mortgage rules. A fee change alone can cause it.
