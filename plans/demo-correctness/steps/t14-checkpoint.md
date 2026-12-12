@@ -61,4 +61,6 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 
 ## Resume notes
 
-(none)
+- The December 12, 2026 precheck on the disclosure-screen candidate found 28 acceptance IDs without test markers. `python3 scripts/trace.py coverage --strict` reported 190 of 218 done. `python3 scripts/trace.py reqs --strict` passed with 213 built and 27 deferred.
+- Compare each missing ID with its full acceptance row in specification section 11. Some examples already have tests in `tests/calc/test_t04_tolerance.py`, `tests/calc/test_t05_appendix_j.py`, `tests/calc/test_t06_loan_calculations.py`, `tests/services/test_t08_loan_estimate_calculations.py`, `tests/services/test_t09_closing_cash_comparison.py`, and `tests/rules/test_ar22.py`. Use a marker where the test proves the example. Add an assertion or a case where evidence is missing.
+- The reader check found 57 stale lines in `docs/traceability.md`. The walkthrough check found stale excerpts in chapters 02, 03 and 04. Run both checks again after the acceptance tests and document updates.
