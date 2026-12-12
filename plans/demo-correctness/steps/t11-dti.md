@@ -50,6 +50,11 @@ evidence: gate passed 2026-12-12 (driver-verified)
 
 Run the gate. Record the command, date and result in `evidence`. Write the decisions that later steps need below this line. If work stops, record the next action below.
 
+- On December 11, 2026 local time, the driver ran the full gate above on `cd0bfbf` and merged it at `d1f0ded`. The second attempt passed 13 selected tests, trace 038, 4,895 suite tests, 23 subtests, all 56 HTTP cases (2,640 API calls), and the static checks. The front matter uses UTC.
+- The first full gate on `b2faaba` logged 20 failures. The HMDA DTI projection did a second decision lookup that broke denial-reason and score fixtures. The two DTI operations also needed role declarations. Reusing the already scoped decision evidence and declaring the operation roles passed 50 targeted checks before the full retry. The original log is preserved in the driver runtime at `logs/gate-t11-dti-attempt-1-b2faaba.out`.
+- The booked-home decision records its exact calculation ID and relies on 29.80% DTI. The underwriting page shows verified components, excluded unverified income, and residual income. The register uses that immutable decision's ratio. An unrelated RESPA fact change leaves the calculation current, while a changed loan amount makes it stale.
+- T12 can reuse the DTI calculation and source versions as evidence. It also needs supporting records for the remaining factors and an authorized person's recorded conclusion, with a fresh check against offer and executed terms. See the [implementation limits](../../../docs/spec/issues/t11-dti-evidence-limits.md).
+
 ## Resume notes
 
 (none)
