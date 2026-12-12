@@ -95,3 +95,17 @@ def test_closing_disclosure_preview_attaches_verified_wait_evidence(app_rt, monk
     )
     data = content.n08_cd_data(app_rt, APP)
     assert data["cd_wait_evidence"]["credit_request_id"] == "CR1"
+
+
+def test_closing_disclosure_date_issued_uses_actual_send_date(app_rt):
+    import json
+    from datetime import UTC, datetime
+
+    from los.services.disclosures import send_closing_disclosure
+
+    sent = datetime(2027, 3, 2, 2, tzinfo=UTC)
+    identifier = send_closing_disclosure(app_rt, APP, by="u1", method="in_person", sent_at=sent)[0]
+    row = app_rt.conn.execute(
+        "SELECT data_snapshot FROM communication WHERE communication_id = ?", (identifier,)
+    ).fetchone()
+    assert json.loads(row["data_snapshot"])["date_issued"] == "2027-03-01"

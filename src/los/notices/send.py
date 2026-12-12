@@ -246,7 +246,7 @@ def send_notice(
         raise FactError("Recipient-specific notice data must name exactly the notice recipients.")
     now = rt.clock.now()
     when = _aware(sent_at if sent_at is not None else now, "The send time")
-    if notice_id == "N-08-LE":
+    if notice_id in {"N-08-LE", "N-08-CD"}:
         issued = when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
         data = {**data, "date_issued": issued}
         if data_by_recipient is not None:
