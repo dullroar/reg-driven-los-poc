@@ -1,6 +1,6 @@
 ---
 id: 02-common
-status: pending
+status: done
 depends_on: [01-inventory]
 touches:
   - src/los/reports/regimes.py
@@ -16,9 +16,9 @@ touches:
   - plans/compliance-audit-transfer/records/common.md
 lane: none
 gate: python3 scripts/dev.py test tests/reports/test_regimes.py tests/reports/test_compliance_file.py tests/deadlines && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/common.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T23:00Z"
+evidence: "python3 scripts/dev.py test tests/reports/test_regimes.py tests/reports/test_compliance_file.py tests/deadlines && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/common.md passed on 2026-12-12 outside the sandbox. 331 tests passed and 130 issue files passed. Two regressions exposed missing evidence at baseline. See records/common.md."
 ---
 
 # Common

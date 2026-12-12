@@ -440,7 +440,7 @@ class _Application:
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                     continue
                 if outcome == INDETERMINATE or value == APPLIES_UNKNOWN:
-                    text = f"{rule_id} cannot decide. A fact is missing."
+                    text = current.rationale or f"{rule_id} cannot decide. A fact is missing."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                     continue
                 result = f"The outcome of {rule_id} is: {_words(outcome)}."

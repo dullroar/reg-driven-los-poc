@@ -178,6 +178,7 @@ def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) ->
                         "outcome": current.outcome,
                         "effective_outcome": determinations.effective_outcome(rt.conn, rule_id, subject_id),
                         "rationale": current.rationale,
+                        "missing_facts": list(current.missing_facts),
                         "citations": list(current.cites),
                         "evaluated_at": current.evaluated_at,
                     }
@@ -232,17 +233,40 @@ def _deadlines(rt: Runtime, application_id: str, regime: regimes.Regime) -> list
     events = {event.event_id: event for event in events_of(rt, application_id)}
     definitions = dict(rt.conn.execute("SELECT event_type, definition FROM event_type").fetchall())
     found = []
+    requests = set(subjects(rt, application_id, "credit_request"))
+    parties = set(_ids(rt, "SELECT party_id FROM application_party WHERE application_id = ?", application_id))
     for item in deadlines_of(rt, application_id):
         if item.cls != regimes.LEGAL or item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
             continue
         rule = rules.get(item.deadline_rule_id)
         met = events.get(item.satisfied_by_event_id)
+        trigger = events.get(item.trigger_event_id)
+        candidates = [
+            entity
+            for entity, matches in (
+                ("application", item.subject_id == application_id),
+                ("credit_request", item.subject_id in requests),
+                ("party", item.subject_id in parties),
+            )
+            if matches
+        ]
+        entity = candidates[0] if len(candidates) == 1 else None
         row = {
             "deadline_rule_id": item.deadline_rule_id,
             "title": rule.title if rule else item.deadline_rule_id,
             "citation": rule.cite if rule and rule.cite else regime.citation,
             "due_at": item.due_at,
             "status": item.status,
+            "subject_id": item.subject_id,
+            "subject_ref": _subject_ref(rt, entity, item.subject_id) if entity else None,
+            "note": item.note,
+            "trigger": None
+            if trigger is None
+            else {
+                "event_id": trigger.event_id,
+                "event_type": trigger.event_type,
+                "occurred_at": trigger.occurred_at,
+            },
             "met_by": None
             if met is None
             else {

@@ -268,3 +268,69 @@ def test_missed_valuation_policy_target_does_not_mark_ecoa_out_of_compliance(hom
     target = next(d for d in deadlines_of(home, APP) if d.deadline_rule_id == "DL-14" and d.cls == "O")
     assert target.status == "missed"
     assert marks(home)["ecoa"].mark == regimes.IN_COMPLIANCE
+
+
+def test_indeterminate_reason_preserves_recorded_fact_and_missing_evidence(home):
+    determination_id = _determine(home, "AR-05", CR, "indeterminate")
+    home.conn.execute(
+        "UPDATE determination SET rationale = ?, missing_facts = ? WHERE determination_id = ?",
+        (
+            "The recorded appraisal was late; coverage is unknown.",
+            json.dumps(["credit_request:CR1:coverage"]),
+            determination_id,
+        ),
+    )
+    reason = next(r for r in marks(home)["hpml"].reasons if r.rule == "AR-05")
+    assert reason.mark == regimes.ATTENTION
+    assert "recorded appraisal was late" in reason.text
+    from los.reports.compliance_file import _determinations
+
+    hpml = next(r for r in regimes.load_regimes(home.reference_dir) if r.regime_id == "hpml")
+    rows, _ = _determinations(home, APP, hpml)
+    assert rows[0]["missing_facts"] == ["credit_request:CR1:coverage"]
+
+
+def test_compliance_deadline_preserves_scoped_and_unresolved_subjects(home):
+    from los.reports.compliance_file import _deadlines
+
+    _deadline(home, "DL-27", "open", "2027-03-05", subject_id=CR)
+    _deadline(home, "DL-28", "open", "2027-03-06", subject_id="unknown-scope")
+    flood = next(r for r in regimes.load_regimes(home.reference_dir) if r.regime_id == "flood")
+    rows = _deadlines(home, APP, flood)
+    scoped = next(r for r in rows if r["subject_id"] == CR)
+    unknown = next(r for r in rows if r["subject_id"] == "unknown-scope")
+    assert scoped["subject_ref"] == "credit_request:CR1"
+    assert scoped["trigger"]["event_type"] == "state_changed"
+    assert unknown["subject_ref"] is None
+
+
+def test_missing_dated_authority_is_visible_without_a_false_pass(home):
+    determination_id = _determine(home, "AR-05", CR, "indeterminate")
+    home.conn.execute(
+        "UPDATE determination SET rationale = ?, missing_facts = ? WHERE determination_id = ?",
+        (
+            "No current threshold authority is on file.",
+            json.dumps(["parameter:hpml_threshold:value"]),
+            determination_id,
+        ),
+    )
+    found = marks(home)["hpml"]
+    assert found.mark == regimes.ATTENTION
+    assert "No current threshold authority" in found.reasons[0].text
+
+
+def test_expired_threshold_makes_real_hpml_rule_indeterminate(home):
+    from los.rules.base import evaluate
+    from tests.rules.test_ar05 import context
+
+    home.conn.execute(
+        "UPDATE parameter SET effective_to = '2027-02-28' WHERE parameter = 'hpml_spread_first_lien_conforming'"
+    )
+    ctx = context()
+    source_param = ctx._source.param
+    ctx._source.param = lambda name, as_of: (
+        home.params.get(name, as_of) if name == "hpml_spread_first_lien_conforming" else source_param(name, as_of)
+    )
+    result = evaluate("AR-05", ctx, CR)
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("parameter:hpml_spread_first_lien_conforming:value",)
