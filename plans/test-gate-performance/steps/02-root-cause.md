@@ -1,6 +1,6 @@
 ---
 id: 02-root-cause
-status: pending
+status: done
 depends_on: [01-profile]
 touches:
   - src/los/catalog.py
@@ -19,9 +19,9 @@ touches:
   - plans/test-gate-performance/records/root-cause.md
 lane: none
 gate: python3 scripts/dev.py test tests/test_catalog.py tests/test_params.py tests/test_runtime.py tests/db && test -s plans/test-gate-performance/records/root-cause.md && python3 scripts/dev.py test tests/api/test_spec_ops.py tests/operations/test_registry.py tests/web/test_spec_pages.py tests/web/test_healthz.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T17:39:00Z"
+evidence: Amended gate passed on 2026-12-12 on the step candidate. 93 + 43 tests passed. Strict coverage 218 done, requirements 213 done and 27 deferred. See records/root-cause.md for commands and profiles.
 ---
 
 # Root cause
