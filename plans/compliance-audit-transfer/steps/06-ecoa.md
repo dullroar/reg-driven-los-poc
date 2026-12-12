@@ -6,6 +6,7 @@ touches:
   - src/los/rules/ar06_reg_b_notice_regime.py
   - src/los/rules/ar_joint_intent.py
   - src/los/deadlines/notice_clocks.py
+  - src/los/deadlines/engine.py
   - src/los/deadlines/ended_duties.py
   - src/los/notices/**
   - tests/deadlines/**
@@ -32,3 +33,6 @@ Capture the smallest prior LOS case that shows the gap. Fix it at the existing r
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+Include the deadline engine where it matches an action or notice to the
+ECOA clock that it satisfies.
