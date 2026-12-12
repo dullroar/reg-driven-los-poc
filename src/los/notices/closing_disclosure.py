@@ -75,9 +75,9 @@ def settlement_evidence(rt, application_id, request_id, *, as_of=None):
 def purchase_settlement_comparison(rt, application_id, request_id, *, as_of):
     """Join a documented purchase to the exact delivered request-scoped estimate.
 
-    Cost changes need separate section attribution and remain in review here.
+    Attribute changed costs only when their exact sections reconcile.
     """
-    from los.calc.closing_cost_allocations import closing_cost_allocations
+    from los.calc.closing_cost_allocations import closing_cost_allocations, closing_cost_references
     from los.errors import FactError
     from los.notices.closing_baseline import select_closing_disclosure_baseline
     from los.workflow.events import events_of
@@ -91,12 +91,14 @@ def purchase_settlement_comparison(rt, application_id, request_id, *, as_of):
     data = evidence.payload
     try:
         allocation = closing_cost_allocations(data["charges"], general_lender_credits=data["general_lender_credits"])
-        if allocation["borrower_closing_costs"] != Decimal(estimate["cash_to_close"]["closing_costs"]):
-            raise FactError("Changes in closing cost sections need review before comparison.")
+        references = closing_cost_references(
+            estimate, allocation, specific_lender_credits=Decimal(data["specific_lender_credits"])
+        )
         result = assemble_closing_disclosure(
             estimate,
             data["settlement"],
             allocation,
+            cost_references=references,
             seller_credit_references=("Seller Credits",),
         )
     except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
