@@ -1,17 +1,17 @@
 ---
 id: 04-merge-check
-status: pending
+status: done
 depends_on: [03-workflow]
 touches:
   - scripts/prit-04-merge.sh
   - scripts/prit-lib.sh
   - tests/tools/test_prit_ci.py
-  - plans/ci-critical-path/records/merge-check.md
+  - plans/archive/ci-critical-path/records/merge-check.md
 lane: none
-gate: bash -n scripts/prit-04-merge.sh && bash -n scripts/prit-lib.sh && python3 scripts/dev.py test tests/tools/test_prit_ci.py && test -s plans/ci-critical-path/records/merge-check.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+gate: bash -n scripts/prit-04-merge.sh && bash -n scripts/prit-lib.sh && python3 scripts/dev.py test tests/tools/test_prit_ci.py && test -s plans/archive/ci-critical-path/records/merge-check.md
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T22:02:00Z"
+evidence: "bash -n scripts/prit-04-merge.sh && bash -n scripts/prit-lib.sh && python3 scripts/dev.py test tests/tools/test_prit_ci.py && test -s plans/ci-critical-path/records/merge-check.md passed on 2026-12-12. The 26 mocked GitHub cases passed. See records/merge-check.md."
 ---
 
 # Merge check

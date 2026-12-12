@@ -2,7 +2,7 @@
 
 ## Ralph loop prompt
 
-> Read `AGENTS.md`, this goal and `plans/ci-critical-path/plan.md`.
+> Read `AGENTS.md`, this goal and `plans/archive/ci-critical-path/plan.md`.
 > Use the assigned step worktree and stay within `touches`. Record the gate
 > command, date and result in `evidence`. Keep raw run outputs outside Git.
 > Preserve each command, check and release safeguard that the plan names.

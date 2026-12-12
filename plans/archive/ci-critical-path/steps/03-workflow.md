@@ -1,17 +1,17 @@
 ---
 id: 03-workflow
-status: pending
+status: done
 depends_on: [02-partition]
 touches:
   - .github/workflows/test.yml
   - scripts/check_ci.py
   - tests/tools/test_check_docs.py
-  - plans/ci-critical-path/records/workflow.md
+  - plans/archive/ci-critical-path/records/workflow.md
 lane: none
-gate: python3 scripts/check_ci.py && python3 scripts/dev.py test tests/tools/test_check_docs.py && test -s plans/ci-critical-path/records/workflow.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+gate: python3 scripts/check_ci.py && python3 scripts/dev.py test tests/tools/test_check_docs.py && test -s plans/archive/ci-critical-path/records/workflow.md
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T21:59:00Z"
+evidence: "python3 scripts/check_ci.py && python3 scripts/dev.py test tests/tools/test_check_docs.py && test -s plans/ci-critical-path/records/workflow.md passed on 2026-12-12. The 26 focused tests passed and YAML validation confirmed the dependencies. See records/workflow.md."
 ---
 
 # Workflow
