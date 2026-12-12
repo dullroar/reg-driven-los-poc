@@ -54,7 +54,21 @@ def test_closing_disclosure_preview_joins_only_its_documented_request(app_rt, mo
     }
     monkeypatch.setattr(
         "los.notices.closing_disclosure.purchase_settlement_comparison",
-        lambda rt, app, request, as_of: {"cash_to_close_comparison": [row], "settlement": {"loan_amount": "400000"}},
+        lambda rt, app, request, as_of, tolerance: {
+            "cash_to_close_comparison": [row],
+            "settlement": {"loan_amount": "400000"},
+        },
     )
     data = content.n08_cd_data(app_rt, APP)
     assert data["cash_to_close_comparison"] == [row]
+
+
+def test_closing_disclosure_summary_distinguishes_excess_refund_and_previous_cure(app_rt, monkeypatch):
+    from los.calc.tolerance import ToleranceResult
+
+    result = ToleranceResult(Decimal("60"), Decimal("30"), Decimal("10"), Decimal("75"))
+    monkeypatch.setattr("los.services.tolerance.preview", lambda *args, **kwargs: result)
+    data = content.n08_cd_data(app_rt, APP)
+    assert data["tolerance_excess"] == "100"
+    assert data["tolerance_refund"] == "75"
+    assert data["tolerance_already_cured"] == "25"

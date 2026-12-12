@@ -7,7 +7,9 @@ from los.spec import implements
 
 
 @implements("N-08")
-def assemble_closing_disclosure(estimate, settlement, allocation, *, cost_references=(), seller_credit_references=()):
+def assemble_closing_disclosure(
+    estimate, settlement, allocation, *, cost_references=(), seller_credit_references=(), tolerance_excess=None
+):
     """Compare a documented fixed purchase with its exact delivered estimate.
 
     This partial data builder does not establish the complete CD content, the
@@ -40,6 +42,7 @@ def assemble_closing_disclosure(estimate, settlement, allocation, *, cost_refere
             alternative=False,
             cost_references=cost_references,
             seller_credit_references=seller_credit_references,
+            tolerance_excess=tolerance_excess,
         )
     except (KeyError, TypeError, InvalidOperation) as exc:
         raise ValueError("The final purchase and exact estimate need complete evidence.") from exc
@@ -72,7 +75,7 @@ def settlement_evidence(rt, application_id, request_id, *, as_of=None):
     return max(records, key=lambda event: (event.occurred_at, event.event_id))
 
 
-def purchase_settlement_comparison(rt, application_id, request_id, *, as_of):
+def purchase_settlement_comparison(rt, application_id, request_id, *, as_of, tolerance=None):
     """Join a documented purchase to the exact delivered request-scoped estimate.
 
     Attribute changed costs only when their exact sections reconcile.
@@ -100,6 +103,7 @@ def purchase_settlement_comparison(rt, application_id, request_id, *, as_of):
             allocation,
             cost_references=references,
             seller_credit_references=("Seller Credits",),
+            tolerance_excess=tolerance.total_excess if tolerance is not None else None,
         )
     except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
         raise FactError("The settlement comparison needs complete exact evidence.") from exc

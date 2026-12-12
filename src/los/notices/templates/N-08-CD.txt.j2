@@ -17,6 +17,8 @@ FEES AND TOLERANCE BUCKETS
 - {{ fee.fee_type }}: {{ fee.amount }} (tolerance bucket: {{ fee.bucket }})
 {% endfor %}
 Total fees: {{ fees_total }}
+Tolerance excess: {{ tolerance_excess }}
+Excess already cured: {{ tolerance_already_cured }}
 Tolerance refund: {{ tolerance_refund }} ({{ tolerance_basis }})
 
 DATES

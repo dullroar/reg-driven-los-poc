@@ -445,6 +445,10 @@ def n08_cd_data(
 
     tolerance = preview(rt, application_id, request_id, at=as_of)
     data["tolerance_refund"] = str(tolerance.refund) if tolerance is not None else "review needed"
+    data["tolerance_excess"] = str(tolerance.total_excess) if tolerance is not None else "review needed"
+    data["tolerance_already_cured"] = (
+        str(tolerance.total_excess - tolerance.refund) if tolerance is not None else "review needed"
+    )
     data["tolerance_basis"] = (
         "locked at consummation"
         if events_of(rt, application_id, "EV-16")
@@ -465,7 +469,7 @@ def n08_cd_data(
     ):
         from los.notices.closing_disclosure import purchase_settlement_comparison
 
-        comparison = purchase_settlement_comparison(rt, application_id, request_id, as_of=when)
+        comparison = purchase_settlement_comparison(rt, application_id, request_id, as_of=when, tolerance=tolerance)
         data.update(comparison)
         data["loan_amount"] = Decimal(comparison["settlement"]["loan_amount"])
         if "settlement_charges" in comparison:
