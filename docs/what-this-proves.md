@@ -12,7 +12,7 @@ RESPA and the Military Lending Act are modeled for origination. A documented mor
 
 ## 2. The proof
 
-Run each command from the root of the repository. The test and HTTP figures are from checkpoint T on 2026-12-12. The commands reproduce them with the same inputs. The [cycle 8 summary](../test-cases/results/cycle-8-summary.md) records the evidence and its limits.
+Run each command from the root of the repository. The commands reproduce the measurements with the same inputs. The [cycle 9 summary](../test-cases/results/cycle-9-summary.md) records the final system test on 2026-12-12 and its evidence limits.
 
 | What | Number | Command |
 | --- | --- | --- |
@@ -22,8 +22,8 @@ Run each command from the root of the repository. The test and HTTP figures are 
 | Notice templates | 21 | `rg -c '^N-' data/reference/notices.csv` |
 | Operations of the API | 211 | `python3 scripts/dev.py los api list` |
 | Automated tests | 4,947 collected, before subtests | `python3 scripts/dev.py test --collect-only -q`, then `python3 scripts/dev.py check` |
-| System test cases that pass | 61 of 61, with 2,935 API calls | `python3 test-cases/run.py` |
-| Applications after the system test | 87, including 6 booked and 9 denied | A, below |
+| System test cases that pass | 68 of 68, with 3,326 API calls | `python3 test-cases/run.py` |
+| Applications after the system test | 97, including 6 booked and 12 denied | A, below |
 | Applications after loading the demonstration | 29 total, including 19 added by the demonstration | B, below |
 | Job aids that a browser walk can run again | 7, plus the sample walk | `python3 scripts/dev.py run -- python tools/capture_screens.py --all` |
 

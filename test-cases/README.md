@@ -175,6 +175,7 @@ These cases cover the eight findings and owner decisions D-2 to D-10 for the fir
 | DC-D08 | Flood escrow exceptions | An exempt association policy does not end escrow for a required borrower policy. Missing evidence of the exemption leaves review open. |
 | DC-D09 | Older follow-ups | YBS includes an eligible consumer producer. Real report receipt and scoped reasons-request and delivery acts leave their own evidence. Controlled acceptance tests also exercise seed authority and locked source versions. |
 | DC-D10 | Shared closing costs and recurring duties | Allocated charges reconcile and spare the separate closing. Another physical building opens exactly one distinct duty that cannot use the first building's proof. |
+| DC-R13 | Override refusal | The requester cannot refuse the request. A second authorized user can refuse it. The reason, reviewer and time remain in history, the original outcome remains effective, and later approval is refused. |
 
 ### Credit structure checkpoint cases
 

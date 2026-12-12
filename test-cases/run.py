@@ -31,6 +31,7 @@ import cycle5_hvcre  # noqa: E402, F401
 import cycle5_rating  # noqa: E402, F401
 import cycle6_consumer  # noqa: E402, F401
 import cycle8_trid_atr  # noqa: E402, F401
+import cycle9_scores  # noqa: E402, F401
 from cases import CASES  # noqa: E402
 from harness import Api, Case, CaseResult  # noqa: E402
 

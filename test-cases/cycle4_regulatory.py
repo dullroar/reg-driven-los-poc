@@ -92,6 +92,20 @@ def finding_6(c: Case):
     done = c.ok(c.api.post(path, {}, OFFICER), "mark application complete")
     c.expect(done["status"] == "underwriting", "one party plus one request permits underwriting", done)
 
+    only_request = c.ok(c.api.post("/applications", {"channel": "in_person"}, OFFICER), "open a second application")[
+        "application_id"
+    ]
+    c.ok(
+        c.api.post(f"/applications/{only_request}/credit-requests", body, OFFICER),
+        "record a request without an applicant",
+    )
+    refused = c.api.post(f"/applications/{only_request}/complete", {}, OFFICER)
+    c.expect(
+        refused.status == 409 and "party" in refused.error.get("message", ""),
+        "completion identifies the missing party",
+        refused.body,
+    )
+
 
 @case("DC-D02", "HPML status is independent of second-appraisal facts")
 def decision_2(c: Case):
@@ -456,6 +470,19 @@ def _gate_codes(c, ids):
     return {item["code"] for item in result["blockers"]}
 
 
+def _prompt_copy_target(c, ids, status):
+    found = c.ok(c.api.get(f"/applications/{ids['app']}/deadlines", OFFICER), "read prompt-copy targets")
+    rows = [row for row in found["internal_warnings"] if row["deadline_rule_id"] == "DL-14"]
+    c.expect(
+        len(rows) == 1
+        and rows[0]["status"] == status
+        and rows[0]["due_at"] == "2027-03-01"
+        and "institution prompt-copy target" in rows[0]["note"],
+        f"the same-day institutional copy target is {status}",
+        rows,
+    )
+
+
 @case("DC-F02", "Valuation copy waivers and HPML timing remain independent")
 def finding_2(c: Case):
     set_clock(c, "2027-03-01")
@@ -480,6 +507,7 @@ def finding_2(c: Case):
         "record untimely waiver",
     )
     _copy(c, late, late_version, "2027-03-09T09:00:00-06:00")
+    _prompt_copy_target(c, late, "missed")
     late_gate = c.ok(
         c.api.get(f"/applications/{late['app']}/gates/G-05?consummation_date=2027-03-10", OFFICER),
         "check late-waiver closing",
@@ -498,6 +526,7 @@ def finding_2(c: Case):
     ordinary = build_consumer_home(c, ordinary_person)
     old = _version(c, ordinary)
     _copy(c, ordinary, old, "2027-03-01T09:00:00-06:00")
+    _prompt_copy_target(c, ordinary, "met")
     set_clock(c, "2027-03-08")
     # A separately recorded revision with no change to value or method.
     revision = c.api.post(
