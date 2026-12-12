@@ -1,0 +1,126 @@
+{% set cd = closing_disclosure %}
+{% set contract = cd.contract %}
+{% set calculations = cd.loan_calculations %}
+
+Summaries of Transactions
+Borrower's Transaction
+Due from Borrower at Closing: {{ cd.borrower_transaction.debit_total }}
+{% for label, amount in cd.borrower_transaction.debits.items() %}
+{{ label }}: {{ amount }}
+{% endfor %}
+Paid Already by or on Behalf of Borrower at Closing: {{ cd.borrower_transaction.credit_total }}
+{% for label, amount in cd.borrower_transaction.credits.items() %}
+{{ label }}: {{ amount }}
+{% endfor %}
+Cash to Close: {{ cd.borrower_transaction.cash | abs }} {{ 'to' if cd.borrower_transaction.cash < 0 else 'from' }} the borrower
+
+Seller's Transaction
+Due to Seller at Closing: {{ cd.seller_transaction.credit_total }}
+{% for label, amount in cd.seller_transaction.credits.items() %}
+{{ label }}: {{ amount }}
+{% endfor %}
+Due from Seller at Closing: {{ cd.seller_transaction.debit_total }}
+{% for label, amount in cd.seller_transaction.debits.items() %}
+{{ label }}: {{ amount }}
+{% endfor %}
+{% if cd.seller_transaction.cash >= 0 %}
+Cash to Seller: {{ cd.seller_transaction.cash }}
+{% else %}
+Cash from Seller: {{ -cd.seller_transaction.cash }}
+{% endif %}
+
+Additional Information About This Loan
+Loan Disclosures
+Assumption: {% if contract.assumable %}The lender may allow assumption of this loan on its original terms under certain conditions.{% else %}The lender will not allow assumption of this loan on its original terms.{% endif +%}
+Demand Feature: {{ 'Yes. Your lender may require early repayment. Review your note.' if contract.demand_feature else 'No' }}
+Late Payment: After {{ contract.late_days }} days, {% if contract.late_charge_unit == 'percent' %}{{ contract.late_charge | int if contract.late_charge == contract.late_charge | int else contract.late_charge }}% of the overdue principal and interest.{% else %}${{ contract.late_charge }}.{% endif +%}
+Negative Amortization: No
+Partial Payments: {% if contract.partial_payments == 'accept' %}The lender may accept partial payments and apply them to your loan.{% elif contract.partial_payments == 'hold' %}The lender may hold partial payments until you pay the rest of the amount due.{% else %}The lender does not accept partial payments.{% endif +%}
+If this loan is sold, the new lender may have a different partial payment policy.
+Security Interest
+{% for property in cd.parties.properties %}
+{{ property.line1 | default(property.line | default(property.location | default(''))) }}, {{ property.city | default('') }}, {{ property.state }} {{ property.postal_code }}
+{% endfor %}
+You may lose this property if you do not make your payments or meet your other obligations.
+
+{% if cd.escrow.exists %}
+Escrow Account: Yes
+Your escrow account will pay the property costs listed as escrowed.
+Escrowed Property Costs over Year 1: {{ cd.escrow.annual_escrowed_costs }}
+Non-Escrowed Property Costs over Year 1: {{ cd.escrow.annual_non_escrowed_costs }}
+Initial Escrow Payment: {{ cd.escrow.initial }}
+Monthly Escrow Payment: {{ cd.escrow.monthly }}
+See your initial escrow statement for the amounts and dates. Your escrow costs may change. Your loan agreement describes your responsibilities for costs outside escrow.
+{% else %}
+Escrow Account: No
+{% if cd.escrow.reason == 'waived' %}
+You declined an escrow account.
+{% else %}
+Your lender does not offer an escrow account for this loan.
+{% endif %}
+You will pay your property costs directly. Contact your lender about whether an escrow account can be added.
+Estimated Property Costs over Year 1: {{ cd.escrow.annual_costs }}
+Escrow Waiver Fee: {{ cd.escrow.waiver_fee }}
+Your property costs may change. If you fail to pay them, your state or local government may impose fines or place a tax lien on your property. Your lender may add the amounts to your balance, establish an escrow account, or buy insurance for you at a higher cost or with less coverage.
+{% endif %}
+
+Loan Calculations
+Total of Payments: {{ calculations.total_of_payments }}
+Finance Charge: {{ calculations.finance_charge }}
+Amount Financed: {{ calculations.amount_financed }}
+Annual Percentage Rate (APR): {{ calculations.apr }}%
+Total Interest Percentage (TIP): {{ calculations.total_interest_percentage }}%
+
+Other Disclosures
+{% if contract.appraisal_applies %}
+Appraisal
+If the property was appraised for your loan, you are entitled to a copy at no additional charge at least three days before closing. Contact your lender if you have not received it.
+{% endif %}
+Contract Details
+See your note and security instrument for information about late payments, default, early repayment, and payment before the due date.
+Liability after Foreclosure
+{% if contract.foreclosure_protection %}
+State law may protect you from liability for an unpaid balance after foreclosure. Refinancing or taking on additional debt may affect that protection.
+{% else %}
+State law does not protect you from liability for an unpaid balance after foreclosure.
+{% endif %}
+Refinance
+Refinancing depends on your future financial situation, the value of the property, and market conditions. You may be unable to refinance.
+Tax Deductions
+If this loan exceeds the property's fair market value, interest on the excess may be ineligible for a federal income tax deduction. Consult a tax adviser.
+{% if not contract.signature_line %}
+Acceptance
+Receiving this form does not require you to accept this loan.
+{% endif %}
+
+Questions?
+Use the contact information below for questions about your loan. You can also visit https://www.consumerfinance.gov/owning-a-home/closing-disclosure/ for information or to make a complaint.
+
+Contact Information
+{% for role, label in [('lender', 'Lender'), ('mortgage_broker', 'Mortgage Broker'), ('buyer_real_estate_broker', 'Real Estate Broker (Buyer)'), ('seller_real_estate_broker', 'Real Estate Broker (Seller)'), ('settlement_agent', 'Settlement Agent')] %}
+{% if role in cd.contacts %}
+{% set contact = cd.contacts[role] %}
+{{ label }}: {{ contact.name }}
+Address: {{ contact.address }}
+{% if contact.nmls_id is defined %}
+NMLS ID: {{ contact.nmls_id }}
+{% endif %}
+{% if contact.license_id is defined %}
+State License ID: {{ contact.license_id }}
+{% endif %}
+Contact: {{ contact.contact }}
+{% if contact.contact_nmls_id is defined %}
+Contact NMLS ID: {{ contact.contact_nmls_id }}
+{% endif %}
+{% if contact.contact_license_id is defined %}
+Contact State License ID: {{ contact.contact_license_id }}
+{% endif %}
+Email: {{ contact.email }}
+Phone: {{ contact.phone }}
+{% endif %}
+{% endfor %}
+{% if contract.signature_line %}
+Confirm Receipt
+Signing confirms receipt of this form. You do not have to accept this loan because you signed or received this form.
+Applicant signature: _____________________  Date: _______________
+{% endif %}

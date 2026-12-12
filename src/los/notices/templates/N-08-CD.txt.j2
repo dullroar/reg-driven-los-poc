@@ -1,4 +1,7 @@
-{# version: 2 #}
+{# version: 4 #}
+{% if closing_disclosure is defined %}
+{% include '_closing-purchase.txt.j2' %}
+{% else %}
 {{ summary_line }}
 
 CLOSING DISCLOSURE (SUMMARY SHEET)
@@ -11,15 +14,97 @@ Term: {{ term_months }} months
 Interest rate: {{ note_rate }} percent
 APR: {{ apr }}
 Payments: {{ payment_frequency }}
+{% if cd_wait_evidence is defined %}
+Product: {{ cd_wait_evidence.product }}
+Prepayment penalty: {{ 'Yes' if cd_wait_evidence.prepayment_penalty else 'No' }}
+Finance charge: {{ cd_wait_evidence.finance_charge }}
+{% endif %}
 
 FEES AND TOLERANCE BUCKETS
 {% for fee in fees %}
 - {{ fee.fee_type }}: {{ fee.amount }} (tolerance bucket: {{ fee.bucket }})
 {% endfor %}
 Total fees: {{ fees_total }}
+Tolerance excess: {{ tolerance_excess }}
+Excess already cured: {{ tolerance_already_cured }}
 Tolerance refund: {{ tolerance_refund }} ({{ tolerance_basis }})
 
 DATES
 Consummation: {{ consummation_date }}
 First payment: {{ first_payment_date }}
 Maturity: {{ maturity_date }}
+{% if cash_to_close_comparison is defined %}
+
+DOCUMENTED SETTLEMENT
+Closing date: {{ settlement.closing_date }}
+Disbursement date: {{ settlement.disbursement_date }}
+Settlement agent: {{ settlement.settlement_agent }}
+Settlement file: {{ settlement.settlement_file_number }}
+{% endif %}
+{% endif %}
+{% if cash_to_close_comparison is defined %}
+
+{% if settlement_charges is defined %}
+{% if closing_disclosure is not defined %}
+SETTLEMENT COSTS BY PAYER
+{% endif %}
+Cost | Borrower at closing | Borrower before closing | Seller at closing | Seller before closing | Paid by others
+{% for section, label in [
+  ('f1', 'Origination Charges'), ('f2', 'Services Borrower Did Not Shop For'),
+  ('f3', 'Services Borrower Did Shop For'), ('g1', 'Taxes and Other Government Fees'),
+  ('g2', 'Prepaids'), ('g3', 'Initial Escrow Payment at Closing'), ('g4', 'Other')
+] %}
+{% set lines = settlement_charges | selectattr('section', 'equalto', section) | list %}
+{% if section == 'g3' and closing_disclosure is defined and closing_disclosure.escrow.exists %}
+{{ label }}
+{% for collection in closing_disclosure.escrow.collections %}
+{{ collection.name }}: {{ collection.monthly }} per month for {{ collection.months }} months | {{ collection.amount }}
+{% endfor %}
+Aggregate Adjustment | {{ closing_disclosure.escrow.aggregate_adjustment }}
+Initial Escrow Payment | {{ closing_disclosure.escrow.initial }}
+{% elif lines %}
+{{ label }}
+{% for cost in lines %}
+{{ cost.label }} | {{ cost.paid.borrower_at }} | {{ cost.paid.borrower_before }} | {{ cost.paid.seller_at }} | {{ cost.paid.seller_before }} | {{ cost.paid.others }}{% if cost.others_name is defined %} ({{ cost.others_name }}){% endif +%}
+{% endfor %}
+{% elif section == 'g2' and closing_disclosure is defined %}
+{{ label }}
+Prepaid Interest | 0.00 | 0.00 | 0.00 | 0.00 | 0.00
+{% endif %}
+{% if section == 'g2' and closing_disclosure is defined and closing_disclosure.prepaid_interest %}
+{% set prepaid = closing_disclosure.prepaid_interest %}
+Prepaid Interest: {{ prepaid.daily_display }} per day for {{ prepaid.days }} days, {{ prepaid.settlement_on }} to {{ prepaid.scheduled_accrual_on }} at {{ prepaid.rate }}%
+{% endif %}
+{% endfor %}
+{% if closing_disclosure is defined %}
+{% for key, label in [('loan_costs', 'Loan Costs Subtotals'), ('other_costs', 'Other Costs Subtotals'), ('closing_costs', 'Closing Costs Subtotals')] %}
+{% set paid = closing_disclosure.costs.payer_subtotals[key] %}
+{{ label }} | {{ paid.borrower_at }} | {{ paid.borrower_before }} | {{ paid.seller_at }} | {{ paid.seller_before }} | {{ paid.others }}
+{% endfor %}
+Total Loan Costs (Borrower-Paid): {{ closing_disclosure.costs.loan_costs }}
+Total Other Costs (Borrower-Paid): {{ closing_disclosure.costs.other_costs }}
+Total Closing Costs (Borrower-Paid): {{ closing_disclosure.costs.closing_costs }}
+{% endif %}
+{% if general_lender_credits %}
+Lender Credits: {{ -general_lender_credits }}
+{% endif %}
+{% if refund_paid is defined %}
+Tolerance refund paid: {{ refund_paid.amount }} (included in Lender Credits)
+{% endif %}
+{% if closing_disclosure is defined and tolerance_excess != '0' and tolerance_excess != '0.00' and tolerance_excess != 'review needed' %}
+Tolerance excess: {{ tolerance_excess }}
+Amount already cured at calculation: {{ tolerance_already_cured }}
+Cure due at calculation: {{ tolerance_refund }} ({{ tolerance_basis }})
+{% endif %}
+
+{% endif %}
+CALCULATING CASH TO CLOSE
+Loan Estimate | Final | Did this change?
+{% for row in cash_to_close_comparison %}
+{{ row.label }}: {{ row.estimate_display if row.estimate_display is not none else '' }}{% if row.estimate_direction is defined %} {{ row.estimate_direction }}{% endif %} | {{ row.final_display }}{% if row.final_direction is defined %} {{ row.final_direction }}{% endif %}{% if row.changed is sameas true %} | Yes{% elif row.changed is sameas false %} | No{% endif +%}
+{% if row.description and row.changed %}{{ row.description }}
+{% endif %}{% endfor %}
+{% endif %}
+{% if closing_disclosure is defined %}
+{% include '_closing-purchase-end.txt.j2' %}
+{% endif %}

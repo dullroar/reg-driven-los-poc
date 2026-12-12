@@ -27,7 +27,7 @@ from los.notices.render import render
 from los.runtime import Runtime, on_startup
 from los.spec import implements
 from los.types import new_id
-from los.workflow.events import REGISTERED_TYPES, record_event, register_event_type
+from los.workflow.events import REGISTERED_TYPES, events_of, record_event, register_event_type
 
 METHODS = ("in_person", "us_mail", "courier", "electronic", "oral")
 BASES = ("actual", "presumed")
@@ -228,7 +228,7 @@ def send_notice(
     """
     if method not in METHODS:
         raise FactError(f"'{method}' is not a delivery method. The methods are: {', '.join(METHODS)}.")
-    if notice_id in {"N-01", "N-06", "N-07", "N-09", "N-08-LE"} and method == "oral":
+    if notice_id in {"N-01", "N-06", "N-07", "N-09", "N-08-LE", "N-08-CD"} and method == "oral":
         raise ControlError(f"{notice_id} requires written delivery.", spec_ids=(notice_id,))
     if not by:
         raise FactError("Say who sent the notice (by).")
@@ -246,7 +246,7 @@ def send_notice(
         raise FactError("Recipient-specific notice data must name exactly the notice recipients.")
     now = rt.clock.now()
     when = _aware(sent_at if sent_at is not None else now, "The send time")
-    if notice_id == "N-08-LE":
+    if notice_id in {"N-08-LE", "N-08-CD"}:
         issued = when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
         data = {**data, "date_issued": issued}
         if data_by_recipient is not None:
@@ -303,6 +303,104 @@ def send_notice(
     return ids
 
 
+def request_consummated_before(
+    rt: Runtime, application_id: str, request_id: str, when: datetime, *, known_at: datetime | None = None
+) -> bool:
+    """Establish consummation for this request without borrowing a sibling's event."""
+    knowledge_time = known_at or when
+    for event in events_of(rt, application_id, "EV-16"):
+        if event.occurred_at > when or event.recorded_at > knowledge_time:
+            continue
+        results = event.payload.get("tolerance_results")
+        if isinstance(results, dict):
+            if request_id in results:
+                return True
+            continue
+        scope = event.payload.get("credit_request_id") or event.payload.get("subject_id")
+        if scope == request_id:
+            return True
+        requests = {
+            row["id"]
+            for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,))
+        }
+        if scope in requests:
+            continue
+        if scope is not None and scope != application_id:
+            raise FactError("The consummation event has invalid credit request scope.")
+        if requests != {request_id}:
+            raise FactError("The consummation event needs credit request scope.")
+        return True
+    return False
+
+
+def _corrected_cd_receipt(rt: Runtime, communication_id: str, comm, received_at: datetime) -> dict | None:
+    """Verify the recorded correction decision against the send and earlier disclosure."""
+    sends = events_of(rt, comm["application_id"], "notice_sent:N-08-CD")
+
+    def matching(identifier):
+        return [
+            event
+            for event in sends
+            if isinstance(event.payload.get("communication_ids"), list)
+            and identifier in event.payload["communication_ids"]
+        ]
+
+    def snapshot_of(row):
+        stored = json.loads(row["data_snapshot"])
+        if not isinstance(stored, dict):
+            raise ValueError("invalid snapshot")
+        return stored
+
+    def verified_send(row, candidates, request):
+        sent_at = datetime.fromisoformat(row["sent_at"])
+        content_hash = hashlib.sha256(row["content"].encode()).hexdigest()
+        if (
+            len(candidates) != 1
+            or candidates[0].occurred_at != sent_at
+            or candidates[0].payload.get("method") != row["method"]
+            or candidates[0].payload.get("credit_request_id") != request
+            or row["content_sha256"] != content_hash
+        ):
+            raise ValueError("invalid send evidence")
+        return candidates[0]
+
+    try:
+        current_snapshot = snapshot_of(comm)
+        correction = current_snapshot.get("correction")
+        candidates = matching(communication_id)
+        if correction is None and all(event.payload.get("correction") is None for event in candidates):
+            return None
+        request = current_snapshot.get("credit_request_id")
+        if not isinstance(request, str) or not request or not isinstance(correction, dict):
+            raise ValueError("missing correction request")
+        previous_id = correction.get("previous_communication_id")
+        if not isinstance(previous_id, str) or not previous_id or type(correction.get("new_wait_required")) is not bool:
+            raise ValueError("missing correction decision")
+        current = verified_send(comm, candidates, request)
+        if current.payload.get("correction") != correction:
+            raise ValueError("the correction decision does not match")
+        earlier = rt.conn.execute(
+            "SELECT * FROM communication WHERE communication_id = ? AND application_id = ?"
+            " AND template_id = 'N-08-CD' AND is_copy = 0",
+            (previous_id, comm["application_id"]),
+        ).fetchone()
+        if earlier is None or snapshot_of(earlier).get("credit_request_id") != request:
+            raise ValueError("missing earlier disclosure")
+        previous = verified_send(earlier, matching(previous_id), request)
+        if (previous.occurred_at, previous.event_id) >= (current.occurred_at, current.event_id):
+            raise ValueError("invalid disclosure order")
+        zone = ZoneInfo(INSTITUTION_ZONE)
+        if received_at.astimezone(zone).date() < current.occurred_at.astimezone(zone).date():
+            raise ValueError("receipt is before the correction was sent")
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise FactError("The corrected Closing Disclosure needs matching send evidence.") from exc
+    if correction["new_wait_required"] and not request_consummated_before(
+        rt, comm["application_id"], request, received_at, known_at=rt.clock.now()
+    ):
+        return {"credit_request_id": request, "previous_communication_id": previous_id}
+    return None
+
+
 def record_receipt(
     rt: Runtime, communication_id: str, received_at: datetime, basis: str, *, by: str, note: str = ""
 ) -> None:
@@ -313,8 +411,8 @@ def record_receipt(
         raise FactError("Say who recorded the receipt (by).")
     _aware(received_at, "The receipt time")
     comm = rt.conn.execute(
-        "SELECT application_id, template_id, received_at, sent_at, method, is_copy FROM communication"
-        " WHERE communication_id = ?",
+        "SELECT application_id, template_id, received_at, sent_at, method, is_copy,"
+        " content, content_sha256, data_snapshot FROM communication WHERE communication_id = ?",
         (communication_id,),
     ).fetchone()
     if comm is None:
@@ -339,14 +437,33 @@ def record_receipt(
         **({"receipt_note": note} if note else {}),
     }
     with transaction(rt.conn):
-        rt.conn.execute(
-            "UPDATE communication SET received_at = ?, receipt_basis = ? WHERE communication_id = ?",
+        corrected = (
+            _corrected_cd_receipt(rt, communication_id, comm, received_at)
+            if notice_id == "N-08-CD" and not comm["is_copy"]
+            else None
+        )
+        updated = rt.conn.execute(
+            "UPDATE communication SET received_at = ?, receipt_basis = ?"
+            " WHERE communication_id = ? AND received_at IS NULL",
             (received_at.isoformat(), basis, communication_id),
         )
+        if updated.rowcount != 1:
+            raise ControlError("The receipt of this communication is recorded already.")
         record_event(
             rt, comm["application_id"], row["event_on_receipt"], by=by, occurred_at=received_at, payload=payload
         )
         if notice_id == "N-01" and not comm["is_copy"]:
             record_event(
                 rt, comm["application_id"], RECEIPT_EVENT_OF_N01, by=by, occurred_at=received_at, payload=payload
+            )
+        if corrected is not None:
+            from los.deadlines.trid import CORRECTED_CD_RECEIVED
+
+            record_event(
+                rt,
+                comm["application_id"],
+                CORRECTED_CD_RECEIVED,
+                by=by,
+                occurred_at=received_at,
+                payload={**payload, **corrected},
             )

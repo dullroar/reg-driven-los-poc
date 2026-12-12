@@ -215,9 +215,64 @@ def send_closing_disclosure(
     credit_request_id: str | None = None,
     sent_at: datetime | None = None,
 ) -> list[str]:
-    """Send the Closing Disclosure summary (N-08-CD)."""
-    data = content.n08_cd_data(rt, application_id, credit_request_id, as_of=sent_at)
-    return _send(rt, application_id, "N-08-CD", data, by=by, method=method, sent_at=sent_at)
+    """Send the supported Closing Disclosure or the existing demonstration summary."""
+    when = sent_at or rt.clock.now()
+    data = content.n08_cd_data(rt, application_id, credit_request_id, as_of=when)
+    from los.notices.send import request_consummated_before
+
+    details = {"credit_request_id": data["credit_request_id"]}
+    post_consummation = request_consummated_before(rt, application_id, data["credit_request_id"], when)
+    if post_consummation:
+        data["post_consummation"] = True
+        details["post_consummation"] = True
+    if not post_consummation and "cd_wait_evidence" not in data:
+        history = rt.conn.execute(
+            "SELECT data_snapshot, sent_at FROM communication "
+            "WHERE application_id = ? AND template_id = 'N-08-CD' AND is_copy = 0",
+            (application_id,),
+        ).fetchall()
+        for row in history:
+            try:
+                if datetime.fromisoformat(row["sent_at"]) > when:
+                    continue
+                scope = json.loads(row["data_snapshot"]).get("credit_request_id")
+            except (TypeError, ValueError, AttributeError) as exc:
+                raise FactError("The corrected Closing Disclosure history needs review.") from exc
+            if scope in (None, data["credit_request_id"]):
+                raise FactError("The corrected Closing Disclosure needs documented actual wait evidence.")
+    if not post_consummation and "cd_wait_evidence" in data:
+        from los.notices.corrected_closing_disclosure import corrected_wait_decision, previous_closing_disclosure
+
+        rows = rt.conn.execute(
+            "SELECT * FROM communication WHERE application_id = ? AND template_id = 'N-08-CD' AND is_copy = 0",
+            (application_id,),
+        ).fetchall()
+        try:
+            prior = previous_closing_disclosure(
+                rows, events_of(rt, application_id, "notice_sent:N-08-CD"), data["credit_request_id"], when
+            )
+            if prior is not None:
+                previous, snapshot = prior
+                decision = corrected_wait_decision(snapshot["cd_wait_evidence"], data["cd_wait_evidence"])
+                correction = {
+                    "previous_communication_id": previous["communication_id"],
+                    "new_wait_required": decision["new_wait_required"],
+                }
+                data["correction"] = correction
+                details["correction"] = correction
+        except (KeyError, TypeError, ValueError) as exc:
+            raise FactError(f"The corrected Closing Disclosure needs review: {exc}") from exc
+    return send_notice(
+        rt,
+        application_id,
+        "N-08-CD",
+        recipient_party_ids=recipients_of(rt, application_id),
+        method=method,
+        by=by,
+        data=data,
+        sent_at=when,
+        event_details=details,
+    )
 
 
 @implements("069")
