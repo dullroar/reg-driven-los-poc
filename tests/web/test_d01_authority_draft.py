@@ -34,14 +34,16 @@ def test_authority_approval_stop_uses_actual_offered_amount(client, db_path):
     from tests.api.conftest import Api
     from tests.api.test_decisions import APP, TERMS
     from tests.api.test_scorecard import ready_for_offer
+    from tests.api.test_t12_atr import record_atr_for_offer
     from tests.organization_support import assign_office_api
 
     set_status(db_path, "underwriting")
-    ready_for_offer(db_path)
     set_fact(db_path, "credit_request", REQUEST, "requested_amount", "300000.00", "applicant_stated")
     assign_office_api(Api(client, db_path), APP)
     sign_in(client, UW1)
     terms = {**TERMS, "amount": "2000000.00"}
+    record_atr_for_offer(Api(client, db_path), terms)
+    ready_for_offer(db_path)
     response = client.post(
         PAGE,
         data={
