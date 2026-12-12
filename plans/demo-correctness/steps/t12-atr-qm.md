@@ -55,3 +55,6 @@ Run the gate. Record the command, date and result in `evidence`. Write the decis
 ## Resume notes
 
 - Use the ability-to-repay row of the [primary source check](../records/t-source-audit.md). Missing required evidence is indeterminate. A factor that does not apply or qualifies for a documented verification alternative is not missing evidence.
+- On December 11, 2026 local time, the first driver gate on `5d5ce69` passed 25 selected tests and trace AR-22. The full suite reported 51 failures and 10 setup errors. The log is preserved in the driver runtime at `logs/gate-t12-atr-qm-attempt-1-5d5ce69.out`.
+- Repairs through `c151343` documented ability to repay in legacy covered offer fixtures, registered AR-22 in Regulation Z reporting, and rendered evidence in screen terminology. All 56 HTTP cases passed (2,661 API calls). The targeted rerun passed 57 of 60 first-gate cases. Both remaining screen cases then passed their targeted rerun.
+- The second gate awaits approval for two exact protected assertions. Update the [retention table test](../../../tests/test_retention.py) from 13 rows to 14 for the already specified ATR and QM evidence rule. Include AR-22 alongside AR-03 and AR-04 in the [booked-home Regulation Z compliance file test](../../../tests/reports/test_compliance_file.py). Run both tests before the unchanged full gate after approval.
