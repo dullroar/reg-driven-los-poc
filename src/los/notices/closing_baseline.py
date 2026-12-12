@@ -26,7 +26,12 @@ def select_closing_disclosure_baseline(rows, events, request_id, as_of):
             matches = [
                 e
                 for e in events
-                if row["communication_id"] in e.payload.get("communication_ids", []) and e.occurred_at == sent
+                if isinstance(e.payload.get("communication_ids"), list)
+                and row["communication_id"] in e.payload["communication_ids"]
+                and e.occurred_at == sent
+                and e.recorded_at <= as_of
+                and e.payload.get("notice_id") == "N-08-LE"
+                and e.payload.get("method") == row["method"]
             ]
             if (
                 row["method"] not in {"in_person", "us_mail", "courier", "electronic"}

@@ -438,7 +438,7 @@ def n08_le_data(
 def n08_cd_data(
     rt: Runtime, application_id: str, credit_request_id: str | None = None, *, as_of: datetime | None = None
 ) -> dict[str, Any]:
-    """Build the data of the Closing Disclosure summary sheet: terms, fees with tolerance buckets and dates."""
+    """Build structured content when actual settlement evidence supports it."""
     data = _summary(rt, application_id, credit_request_id)
     request_id = data.pop("request_id")
     from los.services.tolerance import preview
@@ -467,9 +467,9 @@ def n08_cd_data(
         event.payload.get("credit_request_id") == request_id and event.occurred_at <= when and event.recorded_at <= when
         for event in events_of(rt, application_id, EVIDENCE)
     ):
-        from los.notices.closing_disclosure import purchase_settlement_comparison
+        from los.notices.closing_disclosure import settlement_comparison
 
-        comparison = purchase_settlement_comparison(rt, application_id, request_id, as_of=when, tolerance=tolerance)
+        comparison = settlement_comparison(rt, application_id, request_id, as_of=when, tolerance=tolerance)
         data.update(comparison)
         data["loan_amount"] = Decimal(comparison["settlement"]["loan_amount"])
         if "settlement_charges" in comparison:
@@ -485,6 +485,8 @@ def n08_cd_data(
             data["cd_wait_evidence"] = current_dated_wait_snapshot(
                 rt, request_id, comparison["settlement"], comparison["settlement_charges"], as_of=when
             )
+            if "closing_disclosure" in data:
+                data["closing_disclosure"]["loan_calculations"] = data["cd_wait_evidence"]["loan_calculations"]
     return data
 
 

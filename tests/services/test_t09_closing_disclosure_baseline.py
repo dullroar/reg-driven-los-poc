@@ -32,8 +32,11 @@ def disclosure(identifier, request, amount, sent="2027-03-09T00:00:00+00:00"):
 
 
 def event(row):
+    sent = datetime.fromisoformat(row["sent_at"])
     return SimpleNamespace(
-        occurred_at=datetime.fromisoformat(row["sent_at"]), payload={"communication_ids": [row["communication_id"]]}
+        occurred_at=sent,
+        recorded_at=sent,
+        payload={"communication_ids": [row["communication_id"]], "notice_id": "N-08-LE", "method": row["method"]},
     )
 
 
@@ -64,3 +67,16 @@ def test_closing_disclosure_baseline_refuses_ambiguous_same_time_deliveries():
     second = disclosure("b", "one", "200")
     with pytest.raises(FactError, match="order"):
         select_closing_disclosure_baseline([first, second], [event(first), event(second)], "one", NOW)
+
+
+@pytest.mark.spec("N-08")
+def test_closing_disclosure_baseline_requires_verification_by_the_as_of_time():
+    row = disclosure("a", "one", "100.49")
+    sent = event(row)
+    sent.recorded_at = datetime(2027, 3, 11, tzinfo=UTC)
+    with pytest.raises(FactError, match="evidence"):
+        select_closing_disclosure_baseline([row], [sent], "one", NOW)
+    sent.recorded_at = sent.occurred_at
+    sent.payload["method"] = "us_mail"
+    with pytest.raises(FactError, match="evidence"):
+        select_closing_disclosure_baseline([row], [sent], "one", NOW)

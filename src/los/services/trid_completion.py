@@ -172,6 +172,17 @@ def tolerance_cure(
             reflects_refund = False
         if not reflects_refund:
             raise FactError("The corrected disclosure does not show this refund.")
+        if "refund_paid" in snapshot:
+            shown = snapshot["refund_paid"]
+            try:
+                matches = (
+                    shown["document_id"] == refund_document
+                    and datetime.fromisoformat(shown["occurred_at"]) == refund_at
+                )
+            except (KeyError, TypeError, ValueError):
+                matches = False
+            if not matches:
+                raise FactError("The refund must match the evidence recorded with the corrected disclosure.")
         payload = {
             **_scope(row),
             "credit_request_id": request,

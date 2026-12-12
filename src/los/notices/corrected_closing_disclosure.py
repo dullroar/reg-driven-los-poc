@@ -180,7 +180,7 @@ def current_dated_wait_snapshot(rt, request_id, settlement, charges, *, as_of):
             if source is None or datetime.fromisoformat(source["collected_at"]) > as_of:
                 raise ValueError("Calculation inputs must be available at the send time.")
         for item in charges:
-            if item.get("kind") == "prepaid_interest":
+            if item.get("kind") in ("prepaid_interest", "initial_escrow"):
                 continue
             validate_dated_apr_charge_allocation(item)
             amount = rt.store.get("fee", item["fee_id"], "amount")

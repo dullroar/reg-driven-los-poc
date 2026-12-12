@@ -47,7 +47,7 @@ def closing_cost_allocations(charges: list[dict], *, general_lender_credits: obj
         if section not in (*_LOAN_SECTIONS, *_OTHER_SECTIONS) or not isinstance(label, str) or not label.strip():
             raise ValueError(f"Identify the disclosure section and label for closing cost {fee}.")
         kind = row.get("kind")
-        if kind is not None and (kind != "prepaid_interest" or section != "g2"):
+        if kind is not None and (kind, section) not in {("prepaid_interest", "g2"), ("initial_escrow", "g3")}:
             raise ValueError(f"Identify the supported cost kind for closing cost {fee}.")
         paid = row["paid"]
         if not isinstance(paid, dict) or set(paid) != set(_COLUMNS):

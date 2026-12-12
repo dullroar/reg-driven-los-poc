@@ -202,6 +202,66 @@ def test_closing_disclosure_portfolio_records_the_actual_settlement_and_comparis
     assert closing_costs["changed"] is False
 
 
+@pytest.mark.spec("N-08")
+def test_closing_disclosure_portfolio_contains_documented_fixed_purchase_content(portfolio):
+    db, _, saved = portfolio
+    case = saved["07-closing"]
+    communication = call(db, "notices.communication", path={"communication_id": case["closing_disclosure"]})
+    snapshot = communication["data_snapshot"]
+    document = snapshot["closing_disclosure"]
+    assert document["settlement"]["sale_price"] == "243000.00"
+    assert document["loan"]["principal_and_interest"] == "1272.70"
+    assert document["projected_payments"]["total_payment"] == "1273"
+    assert document["escrow"]["annual_costs"] == "3480.00"
+    assert document["costs"]["closing_costs"] == "962.01"
+    assert document["borrower_transaction"]["cash"] == "39962.01"
+    assert document["seller_transaction"]["cash"] == "243000.00"
+    assert document["loan_calculations"]["amount_financed"] == "203037.99"
+    assert document["loan_calculations"]["apr"] == snapshot["cd_wait_evidence"]["apr"]
+    lines = communication["content"].splitlines()
+    assert (
+        lines[0] == "This document has the content of the Closing Disclosure, not the page layout of the official form."
+    )
+    for line in (
+        "Closing Disclosure",
+        "Date Issued: 2027-02-26",
+        "Closing Date: 2027-03-05",
+        "Disbursement Date: 2027-03-05",
+        "File #: DEMO-CD-07",
+        "Sale Price: 243000.00",
+        "Seller: Taylor Mercer",
+        "Purpose: Purchase",
+        "Product: Fixed Rate",
+        "Loan Type: Conventional",
+        "Monthly Principal & Interest: 1272.70",
+        "Prepayment Penalty: No",
+        "Balloon Payment: No",
+        "Projected Payments",
+        "Costs at Closing",
+        "Summaries of Transactions",
+        "Cash to Close: 39962.01 from the borrower",
+        "Cash to Seller: 243000.00",
+        "Additional Information About This Loan",
+        "Assumption: The lender will not allow assumption of this loan on its original terms.",
+        "Demand Feature: No",
+        "Late Payment: After 15 days, 5% of the overdue principal and interest.",
+        "Negative Amortization: No",
+        "Partial Payments: The lender does not accept partial payments.",
+        "Escrow Account: No",
+        "Estimated Property Costs over Year 1: 3480.00",
+        "Loan Calculations",
+        "Other Disclosures",
+        "Appraisal",
+        "Contract Details",
+        "Liability after Foreclosure",
+        "Refinance",
+        "Tax Deductions",
+        "Contact Information",
+        "Settlement Agent: Fictional County Title Services",
+    ):
+        assert line in lines
+
+
 def test_the_booked_home_demonstrates_a_fictional_originator_profile_and_figure_position(portfolio):
     db, _, saved = portfolio
     profiles = call(db, "originators.profiles", path={"user_id": "u-officer"})["items"]

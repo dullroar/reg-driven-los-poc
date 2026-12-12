@@ -61,9 +61,38 @@ def test_closing_disclosure_assembly_uses_actual_purchase_and_exact_estimate():
     assert document["settlement"]["loan_amount"] == "80000"
 
 
-def test_closing_disclosure_assembly_refuses_alternative_or_missing_actual_values():
-    with pytest.raises(ValueError, match="purchase"):
+def test_closing_disclosure_assembly_refuses_mismatched_tables():
+    with pytest.raises(ValueError, match="same cash-to-close table"):
         assemble_closing_disclosure({"alternative_cash_table": True}, {"table": "purchase"}, {})
+
+
+@pytest.mark.spec("N-08")
+def test_closing_disclosure_assembly_uses_actual_payoffs_for_the_alternative_table():
+    estimate = {
+        "alternative_cash_table": True,
+        "cash_to_close": {
+            "loan_amount": "200000",
+            "closing_costs": "-6000",
+            "payoffs": "-180000.50",
+            "cash_to_close": "13999.50",
+        },
+        "cash_to_close_display": {
+            "loan_amount": "200000",
+            "closing_costs": "-6000",
+            "payoffs": "-180001",
+            "cash_to_close": "13999",
+        },
+    }
+    settlement = {"table": "alternative", "loan_amount": "200000", "payoffs": "180000.49"}
+    allocation = {"borrower_closing_costs": D("6000"), "borrower_paid_before": D("400")}
+    result = assemble_closing_disclosure(estimate, settlement, allocation)
+    rows = {row["key"]: row for row in result["cash_to_close_comparison"]}
+    assert rows["payoffs"]["estimate_exact"] == D("-180000.50")
+    assert rows["payoffs"]["final"] == D("-180000.49")
+    assert rows["payoffs"]["changed"] is True
+    assert rows["cash_to_close"]["final"] == D("14399.51")
+    assert rows["cash_to_close"]["final_direction"] == "to the borrower"
+    assert rows["closing_costs_financed"]["final"] == D("5600")
 
 
 def test_closing_disclosure_evidence_selection_is_request_scoped_and_as_of(monkeypatch):
@@ -98,7 +127,7 @@ def test_closing_disclosure_purchase_data_joins_exact_baseline_to_documented_set
     from datetime import UTC, datetime
     from types import SimpleNamespace
 
-    from los.notices.closing_disclosure import purchase_settlement_comparison
+    from los.notices.closing_disclosure import settlement_comparison
 
     instant = datetime(2027, 3, 10, tzinfo=UTC)
     estimate = {
@@ -154,7 +183,32 @@ def test_closing_disclosure_purchase_data_joins_exact_baseline_to_documented_set
     )
     monkeypatch.setattr("los.workflow.events.events_of", lambda *args: [])
     rt = SimpleNamespace(conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchall=lambda: [])))
-    result = purchase_settlement_comparison(rt, "app", "request", as_of=instant)
+    result = settlement_comparison(rt, "app", "request", as_of=instant)
     assert result["loan_estimate_communication_id"] == "LE1"
     assert result["settlement_evidence_event_id"] == 12
     assert result["cash_to_close_comparison"][-1]["final"] == D("15000")
+
+
+@pytest.mark.spec("N-08", "DL-07a")
+def test_closing_disclosure_paid_refund_matches_locked_cure_and_lender_credit(monkeypatch):
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from los.operations.closing_disclosure_evidence import verified_settlement_refund
+
+    paid = datetime(2027, 3, 10, tzinfo=UTC)
+    closed = datetime(2027, 3, 9, tzinfo=UTC)
+    row = SimpleNamespace(
+        occurred_at=closed, recorded_at=closed, payload={"tolerance_results": {"request": {"refund": "75"}}}
+    )
+    monkeypatch.setattr("los.operations.closing_disclosure_evidence.events_of", lambda *args: [row])
+    db = SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchone=lambda: ("paid-document",)))
+    rt = SimpleNamespace(conn=db)
+    evidence = {"amount": "75", "occurred_at": paid.isoformat(), "document_id": "paid-document"}
+    assert verified_settlement_refund(rt, "app", "request", evidence, D("80"), as_of=paid)["amount"] == "75.00"
+    with pytest.raises(ValueError, match="general lender credit"):
+        verified_settlement_refund(rt, "app", "request", evidence, D("74"), as_of=paid)
+    with pytest.raises(ValueError, match="locked tolerance cure"):
+        verified_settlement_refund(rt, "app", "other-request", evidence, D("80"), as_of=paid)
+    with pytest.raises(ValueError, match="locked tolerance cure"):
+        verified_settlement_refund(rt, "app", "request", {**evidence, "amount": "74"}, D("80"), as_of=paid)

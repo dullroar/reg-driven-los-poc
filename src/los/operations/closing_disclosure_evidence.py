@@ -1,7 +1,7 @@
 """Record documented request-scoped actual settlement evidence."""
 
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from los.calc.closing_cost_allocations import closing_cost_allocations
@@ -9,7 +9,7 @@ from los.calc.loan_estimate import prepaid_interest_line
 from los.errors import FactError
 from los.operations.registry import Call, operation
 from los.spec import implements
-from los.workflow.events import record_event, register_event_type
+from los.workflow.events import events_of, record_event, register_event_type
 from los.workflow.terms import current_terms
 
 EVIDENCE = "closing_disclosure_settlement_evidence_recorded"
@@ -75,6 +75,37 @@ def verified_settlement_prepaid(rt, request: str, settlement: dict) -> dict | No
         raise ValueError(f"Prepaid Interest: {exc}") from exc
 
 
+def verified_settlement_refund(rt, app, request, refund, general_credit, *, as_of):
+    """Check a paid tolerance refund shown in the general lender credit."""
+    if not isinstance(refund, dict) or set(refund) != {"amount", "occurred_at", "document_id"}:
+        raise ValueError("Document the refund amount, payment time and supporting document.")
+    if not isinstance(refund["amount"], str):
+        raise ValueError("Document the refund in exact cents.")
+    amount = Decimal(refund["amount"])
+    paid = datetime.fromisoformat(refund["occurred_at"])
+    document = refund["document_id"]
+    if (
+        not amount.is_finite()
+        or amount <= 0
+        or amount != amount.quantize(Decimal("0.01"))
+        or amount > general_credit
+        or paid.tzinfo is None
+        or paid > as_of
+        or rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (document,)).fetchone() is None
+    ):
+        raise ValueError("The paid refund needs evidence and must be part of the general lender credit.")
+    decisions = [
+        event.payload["tolerance_results"][request]
+        for event in events_of(rt, app, "EV-16")
+        if event.occurred_at <= paid
+        and event.recorded_at <= as_of
+        and request in event.payload.get("tolerance_results", {})
+    ]
+    if len(decisions) != 1 or not decisions[0] or Decimal(decisions[0]["refund"]) != amount:
+        raise ValueError("The paid refund must equal the request's locked tolerance cure.")
+    return {"amount": format(amount, ".2f"), "occurred_at": paid.isoformat(), "document_id": document}
+
+
 @operation(
     "trid.record_closing_disclosure_evidence",
     "POST",
@@ -109,7 +140,8 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
             raise ValueError("Specific lender credits need a nonnegative exact amount.")
         fee_ids = {row["id"] for row in rt.conn.execute("SELECT id FROM fee WHERE credit_request_id = ?", (request,))}
         prepaid_items = [line for line in allocation["lines"] if line.get("kind") == "prepaid_interest"]
-        ordinary_items = [line for line in allocation["lines"] if line.get("kind") != "prepaid_interest"]
+        ordinary_items = [line for line in allocation["lines"] if "kind" not in line]
+        escrow_items = [line for line in allocation["lines"] if line.get("kind") == "initial_escrow"]
         if {line["fee_id"] for line in ordinary_items} != fee_ids:
             raise ValueError("The settlement charge inventory must match this request.")
         if prepaid_items and (
@@ -147,7 +179,7 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
         supplied_terms = set(settlement) & actual_term_fields
         if (
             settlement.get("table") not in ("purchase", "alternative")
-            or not required <= set(settlement) <= required | actual_term_fields
+            or not required <= set(settlement) <= required | actual_term_fields | {"purchase_profile", "refund_paid"}
             or (supplied_terms and supplied_terms != actual_term_fields)
         ):
             raise ValueError("Settlement needs one complete supported table.")
@@ -185,6 +217,16 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
             rate_type = rt.store.get("pricing_terms", _pricing_terms(rt, request), "rate_type")
             if rate_type is None or rate_type.value != required_rate_type:
                 raise ValueError("The actual product must match the priced rate type.")
+        if "purchase_profile" in settlement:
+            from los.notices.closing_purchase import fixed_purchase_profile
+            from los.notices.closing_purchase_escrow import ESCROW_DEPOSIT_ID, purchase_escrow
+
+            if escrow_items and ESCROW_DEPOSIT_ID in fee_ids:
+                raise ValueError("The initial escrow deposit needs its reserved settlement identity.")
+            profile = fixed_purchase_profile(settlement)
+            purchase_escrow(rt, app, request, profile, allocation, as_of=rt.clock.now())
+        elif escrow_items:
+            raise ValueError("The initial escrow deposit needs the actual purchase and escrow evidence.")
         prepaid = verified_settlement_prepaid(rt, request, settlement)
         if bool(prepaid_items) != (prepaid is not None):
             raise ValueError("Itemize Prepaid Interest only when the dated pricing evidence establishes the amount.")
@@ -192,6 +234,14 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
             item = prepaid_items[0]
             if item["amount"] != prepaid["amount"] or item["paid"]["borrower_at"] != item["amount"]:
                 raise ValueError("Prepaid Interest must match the priced amount paid by the borrower at closing.")
+        evidence_documents = [document]
+        if "refund_paid" in settlement:
+            refund = verified_settlement_refund(
+                rt, app, request, settlement["refund_paid"], allocation["general_lender_credits"], as_of=rt.clock.now()
+            )
+            settlement = {**settlement, "refund_paid": refund}
+            if refund["document_id"] != document:
+                evidence_documents.append(refund["document_id"])
     except (ValueError, TypeError, InvalidOperation, AttributeError, KeyError) as exc:
         raise FactError(str(exc)) from exc
     event = record_event(
@@ -206,6 +256,6 @@ def record_closing_disclosure_evidence(call: Call) -> dict:
             "specific_lender_credits": str(specific),
             "settlement": settlement,
         },
-        evidence=(document,),
+        evidence=evidence_documents,
     )
     return {"event_id": event.event_id}
