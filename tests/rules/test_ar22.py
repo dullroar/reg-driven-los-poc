@@ -254,3 +254,27 @@ def test_atr_unsecured_without_purpose_is_outside_scope():
     result = assess_coverage(RuleContext.for_test(), "R")
     assert result.outcome == "not_applicable"
     assert result.details["scope"] == "not_applicable"
+
+
+def test_atr_no_structure_and_conflicting_dwelling_evidence():
+    from los.rules.ar22_ability_to_repay import assess_coverage
+    from los.rules.base import RuleContext
+
+    def assess(kind, has_structure, structure=False):
+        facts = {("collateral", "C"): {"collateral_type": kind, "has_structure": has_structure}}
+        children = {("credit_request", "R", "collateral_link"): ["L"]}
+        if structure:
+            children[("collateral", "C", "structure")] = ["S"]
+            facts[("structure", "S")] = {"structure_kind": "building", "residential_use": "Y", "residential_units": 1}
+        ctx = RuleContext.for_test(
+            facts=facts,
+            children=children,
+            parents={("collateral_link", "L", "collateral"): "C"},
+            outcomes={("AR-01", "R"): "consumer"},
+        )
+        return assess_coverage(ctx, "R").details["scope"]
+
+    assert assess("farm_real_estate", "N") == "not_applicable"
+    assert assess("farm_real_estate", None) == "unresolved"
+    assert assess("dwelling_1_4", "N") == "unresolved"
+    assert assess("farm_real_estate", "N", structure=True) == "unresolved"

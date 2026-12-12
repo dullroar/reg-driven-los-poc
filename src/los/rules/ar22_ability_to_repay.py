@@ -96,13 +96,24 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
         collateral = ctx.parent("collateral_link", link, "collateral")
         kind = ctx.fact("collateral", collateral, "collateral_type", default=None)
         units = ctx.fact("collateral", collateral, "residential_units", default=None)
+        has_structure = ctx.fact("collateral", collateral, "has_structure", default=None)
         structures = ctx.children("collateral", collateral, "structure")
+        residential_building = False
+        dwelling_building = False
         for structure in structures:
             structure_kind = ctx.fact("structure", structure, "structure_kind", default=None)
             use = ctx.fact("structure", structure, "residential_use", default=None)
             count = ctx.fact("structure", structure, "residential_units", default=None)
-            if structure_kind == "building" and use == "Y" and type(count) is int and 1 <= count <= 4:
-                dwelling = True
+            if structure_kind == "building" and use == "Y":
+                residential_building = True
+                if type(count) is int and 1 <= count <= 4:
+                    dwelling_building = True
+        if has_structure == "N":
+            if kind in ("dwelling_1_4", "manufactured_home") or residential_building:
+                unknown = True
+            continue
+        if dwelling_building:
+            dwelling = True
         if kind in ("dwelling_1_4", "manufactured_home") and (units is None or type(units) is int and 1 <= units <= 4):
             dwelling = True
         elif (
