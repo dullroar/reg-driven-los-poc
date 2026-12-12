@@ -112,3 +112,67 @@ def test_corrected_closing_disclosure_snapshot_reconciles_executed_and_t06():
             calc,
             apr.quantize(D(".001"), rounding=ROUND_HALF_UP),
         )
+
+
+def test_corrected_closing_disclosure_selects_verified_prior_notice():
+    import hashlib
+    import json
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from los.notices.corrected_closing_disclosure import previous_closing_disclosure
+
+    sent = datetime(2027, 3, 1, tzinfo=UTC)
+    row = {
+        "communication_id": "cd1",
+        "sent_at": sent.isoformat(),
+        "method": "in_person",
+        "content": "stored",
+        "content_sha256": hashlib.sha256(b"stored").hexdigest(),
+        "data_snapshot": json.dumps({"credit_request_id": "r", "cd_wait_evidence": {"credit_request_id": "r"}}),
+    }
+    event = SimpleNamespace(
+        event_id=1,
+        occurred_at=sent,
+        payload={"communication_ids": ["cd1"], "credit_request_id": "r", "method": "in_person"},
+    )
+    found, snapshot = previous_closing_disclosure([row], [event], "r", datetime(2027, 3, 2, tzinfo=UTC))
+    assert found["communication_id"] == "cd1"
+    assert snapshot["cd_wait_evidence"]["credit_request_id"] == "r"
+    row["content"] = "changed"
+    with pytest.raises(ValueError, match="evidence"):
+        previous_closing_disclosure([row], [event], "r", datetime(2027, 3, 2, tzinfo=UTC))
+
+
+def test_corrected_closing_disclosure_send_records_computed_decision(monkeypatch):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from los.services import disclosures
+
+    when = datetime(2027, 3, 2, tzinfo=UTC)
+    result = {"credit_request_id": "r", "cd_wait_evidence": {"credit_request_id": "r"}}
+    monkeypatch.setattr(disclosures.content, "n08_cd_data", lambda *args, **kwargs: result)
+    monkeypatch.setattr(disclosures, "recipients_of", lambda *args: ["p"])
+    monkeypatch.setattr(disclosures, "events_of", lambda *args: [])
+    monkeypatch.setattr(
+        "los.notices.corrected_closing_disclosure.previous_closing_disclosure",
+        lambda *args: ({"communication_id": "earlier"}, {"cd_wait_evidence": {"credit_request_id": "r"}}),
+    )
+    monkeypatch.setattr(
+        "los.notices.corrected_closing_disclosure.corrected_wait_decision", lambda *args: {"new_wait_required": True}
+    )
+    captured = {}
+
+    def send(*args, **kwargs):
+        captured.update(kwargs)
+        return ["new"]
+
+    monkeypatch.setattr(disclosures, "send_notice", send)
+    rt = SimpleNamespace(
+        conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchall=lambda: [])),
+        clock=SimpleNamespace(now=lambda: when),
+    )
+    assert disclosures.send_closing_disclosure(rt, "app", by="u1", method="in_person") == ["new"]
+    assert captured["data"]["correction"] == {"previous_communication_id": "earlier", "new_wait_required": True}
+    assert captured["event_details"]["correction"] == captured["data"]["correction"]

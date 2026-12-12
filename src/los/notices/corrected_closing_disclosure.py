@@ -130,3 +130,97 @@ def verified_dated_wait_snapshot(request_id, settlement, projection, executed, s
         "apr": str(disclosed_apr),
         "irregular": len({amount for _, amount in payments[1:-1]}) > 1,
     }
+
+
+def current_dated_wait_snapshot(rt, request_id, settlement, charges, *, as_of):
+    """Capture only current, dated and executed calculation facts available by send time."""
+    from datetime import datetime
+
+    from los.errors import FactError
+    from los.notices.content import _pricing_terms
+    from los.notices.loan_estimate import terms_and_projection
+    from los.workflow.terms import current_terms
+
+    try:
+        terms_id = _pricing_terms(rt, request_id)
+        projection = terms_and_projection(rt, request_id)
+        executed = current_terms(rt, request_id, "executed")
+        row = rt.conn.execute(
+            "SELECT recorded_at FROM term_set WHERE credit_request_id = ? AND stage = 'executed' "
+            "ORDER BY term_set_id DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        if executed is None or row is None or datetime.fromisoformat(row["recorded_at"]) > as_of:
+            raise ValueError("Current executed terms must be available at the send time.")
+        facts = {
+            name: rt.store.get("pricing_terms", terms_id, name)
+            for name in ("loan_calculation_result", "apr_schedule", "apr", "rate_type")
+        }
+        if any(fact is None or datetime.fromisoformat(fact.collected_at) > as_of for fact in facts.values()):
+            raise ValueError("Current dated calculation facts must be available at the send time.")
+        if facts["rate_type"].value != "fixed":
+            raise ValueError("Only a fixed-rate actual disclosure is supported.")
+        for identifier in projection["calculation_input_fact_ids"]:
+            source = rt.conn.execute("SELECT collected_at FROM fact WHERE fact_id = ?", (identifier,)).fetchone()
+            if source is None or datetime.fromisoformat(source["collected_at"]) > as_of:
+                raise ValueError("Calculation inputs must be available at the send time.")
+        for item in charges:
+            if item.get("kind") == "prepaid_interest":
+                continue
+            amount = rt.store.get("fee", item["fee_id"], "amount")
+            if amount is None or amount.value != Decimal(item["amount"]):
+                raise ValueError("Recalculate the dated APR from the final fee amounts.")
+        return verified_dated_wait_snapshot(
+            request_id,
+            settlement,
+            projection,
+            executed,
+            facts["apr_schedule"].value,
+            facts["loan_calculation_result"].value,
+            facts["apr"].value,
+        )
+    except (KeyError, TypeError, ValueError, AttributeError, InvalidOperation) as exc:
+        raise FactError(f"The Closing Disclosure dated calculation needs review: {exc}") from exc
+
+
+def previous_closing_disclosure(rows, events, request_id, as_of):
+    """Find the latest verified sent original CD for this request, if one exists."""
+    import hashlib
+    import json
+    from datetime import datetime
+
+    candidates = []
+    try:
+        for row in rows:
+            sent = datetime.fromisoformat(row["sent_at"])
+            if sent > as_of:
+                continue
+            snapshot = json.loads(row["data_snapshot"])
+            scope = snapshot.get("credit_request_id")
+            if not scope:
+                raise ValueError("Earlier Closing Disclosure scope needs review.")
+            if scope != request_id:
+                continue
+            matches = [
+                event
+                for event in events
+                if row["communication_id"] in event.payload.get("communication_ids", [])
+                and event.occurred_at == sent
+                and event.payload.get("credit_request_id") == request_id
+                and event.payload.get("method") == row["method"]
+            ]
+            if (
+                len(matches) != 1
+                or row["method"] not in {"in_person", "us_mail", "courier", "electronic"}
+                or hashlib.sha256(row["content"].encode()).hexdigest() != row["content_sha256"]
+                or not isinstance(snapshot.get("cd_wait_evidence"), dict)
+                or snapshot["cd_wait_evidence"].get("credit_request_id") != request_id
+            ):
+                raise ValueError("Earlier Closing Disclosure evidence needs review.")
+            candidates.append((sent, matches[0].event_id, row, snapshot))
+        if not candidates:
+            return None
+        _, _, row, snapshot = max(candidates, key=lambda item: (item[0], item[1]))
+        return row, snapshot
+    except (TypeError, KeyError, AttributeError) as exc:
+        raise ValueError("Earlier Closing Disclosure evidence needs review.") from exc

@@ -72,3 +72,26 @@ def test_closing_disclosure_summary_distinguishes_excess_refund_and_previous_cur
     assert data["tolerance_excess"] == "100"
     assert data["tolerance_refund"] == "75"
     assert data["tolerance_already_cured"] == "25"
+
+
+def test_closing_disclosure_preview_attaches_verified_wait_evidence(app_rt, monkeypatch):
+    from los.operations.closing_disclosure_evidence import EVIDENCE
+    from los.workflow.events import record_event
+
+    baseline = content.n08_cd_data(app_rt, APP)
+    record_event(app_rt, APP, EVIDENCE, by="u1", payload={"credit_request_id": "CR1"})
+    monkeypatch.setattr(
+        "los.notices.closing_disclosure.purchase_settlement_comparison",
+        lambda *args, **kwargs: {
+            "settlement": {"loan_amount": "400000", "product": "Fixed Rate", "prepayment_penalty": False},
+            "settlement_charges": [
+                {"fee_id": item["fee_id"], "amount": item["amount"]} for item in baseline["tolerance_charges"]
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        "los.notices.corrected_closing_disclosure.current_dated_wait_snapshot",
+        lambda *args, **kwargs: {"credit_request_id": "CR1", "apr": "7.0"},
+    )
+    data = content.n08_cd_data(app_rt, APP)
+    assert data["cd_wait_evidence"]["credit_request_id"] == "CR1"

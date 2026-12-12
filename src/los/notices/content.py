@@ -479,6 +479,12 @@ def n08_cd_data(
                     raise FactError("Closing Disclosure: the final charge inventory needs review.")
                 fee["amount"] = charge["amount"] = actual[charge["fee_id"]]
             data["fees_total"] = sum((fee["amount"] for fee in data["fees"]), Decimal(0))
+        if "product" in comparison["settlement"]:
+            from los.notices.corrected_closing_disclosure import current_dated_wait_snapshot
+
+            data["cd_wait_evidence"] = current_dated_wait_snapshot(
+                rt, request_id, comparison["settlement"], comparison["settlement_charges"], as_of=when
+            )
     return data
 
 
