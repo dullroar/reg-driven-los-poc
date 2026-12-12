@@ -11,6 +11,7 @@ touches:
   - tests/workflow/test_gates_g01_g04.py
   - docs/spec/issues/**
   - data/reference/**
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/elig.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar10.py tests/rules/test_ar11.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/elig.md
@@ -33,3 +34,6 @@ Record the gate command, result and date in `evidence`.
 
 AR-11 identifies recorded allocations outside the permitted financing scope.
 Include the decision gate and its regression so the offer reads that result.
+
+The processing-purpose check adds a catalog fact. Include the generated
+data dictionary entry for that evidence.
