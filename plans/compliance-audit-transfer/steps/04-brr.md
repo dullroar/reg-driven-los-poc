@@ -7,6 +7,7 @@ touches:
   - src/los/deadlines/fca_*
   - src/los/deadlines/notice_clocks.py
   - src/los/deadlines/conditions.py
+  - src/los/deadlines/engine.py
   - src/los/services/review.py
   - src/los/notices/**
   - tests/*/test_*fca*
@@ -38,3 +39,7 @@ Record the gate command, result and date in `evidence`.
 The dated differential-rate setting can be missing. Include the DL-25
 condition and its focused tests to verify that the closing control retains
 that unresolved evidence.
+
+The deadline engine supplies completion events to the closing condition.
+Include its event filter so a recorded oral notice cannot count as written
+delivery. Earlier events with no delivery method need separate review.
