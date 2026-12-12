@@ -53,3 +53,23 @@ def test_corrected_overstated_finance_charge_and_penalty_changes():
 def test_corrected_rejects_missing_corresponding_rate():
     with pytest.raises(ValueError, match="corresponding"):
         decision(actual_finance_charge=D("10075"), apr_from_disclosed_finance_charge=None)
+
+
+def test_corrected_fee_only_uses_actual_schedule_to_calculate_both_rates():
+    from los.calc.closing_disclosure_wait import aprs_for_prepaid_charges
+
+    actual, corresponding = aprs_for_prepaid_charges(
+        principal=D("1000"),
+        payments=[D("100")] * 12,
+        actual_prepaid_charge=D("150"),
+        disclosed_prepaid_charge=D("0"),
+        periods_per_year=12,
+    )
+    assert actual > corresponding
+    assert decision(
+        disclosed_apr=corresponding,
+        actual_apr=actual,
+        disclosed_finance_charge=D("200"),
+        actual_finance_charge=D("350"),
+        apr_from_disclosed_finance_charge=corresponding,
+    )
