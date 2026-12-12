@@ -82,6 +82,9 @@ jobs:
   shard:
     needs: prepare
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-fault-${{ github.run_id }}-${{ matrix.group }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +104,9 @@ jobs:
           echo "Available CPUs: $(nproc)"
           echo "Runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
           echo "Requested pytest workers: 4"
+      - name: Hold group zero for the cancellation probe
+        if: ${{ matrix.group == 0 }}
+        run: sleep 90
       - name: Run shard
         run: python3 scripts/ci_test_shards.py run --group "${{ matrix.group }}" --workers 4 --dir "$RUNNER_TEMP/ci-evidence" --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -108,6 +114,19 @@ jobs:
           name: shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
           path: ${{ runner.temp }}/ci-evidence/shard-${{ matrix.group }}.json
           if-no-files-found: error
+  fault-wait:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 35
+  fault-cancel:
+    needs: fault-wait
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-fault-${{ github.run_id }}-0
+      cancel-in-progress: true
+    steps:
+      - run: echo "Cancellation probe acquired group zero"
   test:
     name: test
     needs: [prepare, controls, shard]
