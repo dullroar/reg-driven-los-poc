@@ -2,8 +2,8 @@ spec_id,title,trigger,stops_on,applies_when,method,days,calendar,obligation_clas
 DL-08,Notify applicant of action taken (regime A),EV-04,EV-11,AR-06=regime_a,days_after,30,CD,M,§ 1002.9(a)(1)(i),061
 DL-08 regime b,Notify applicant of action taken (regime B),EV-04,EV-11,AR-06=regime_b,days_after,30,CD,M,§ 1002.9(a)(1)(i),061
 DL-09,Incomplete application: notify of action or of incompleteness,EV-01,EV-04 EV-11 notice_of_incompleteness_sent notice_sent:N-02,,days_after,30,CD,M,§ 1002.9(c)(1),060
-DL-09a,Period for applicant to supply missing items,notice_of_incompleteness_sent,EV-04,,days_after,incomplete_cure_days,CD,M,§ 1002.9(c)(2),060
-DL-09a,Period for applicant to supply missing items,notice_sent:N-02,EV-04,,days_after,incomplete_cure_days,CD,M,§ 1002.9(c)(2),060
+DL-09a,Period for applicant to supply missing items,notice_of_incompleteness_sent,EV-04,,function,,,M,§ 1002.9(c)(2),060
+DL-09a,Period for applicant to supply missing items,notice_sent:N-02,EV-04,,function,,,M,§ 1002.9(c)(2),060
 DL-10,Adverse action notice if counteroffer not accepted or used,counteroffer_notified,counteroffer_accepted EV-11,,days_after,90,CD,M,§ 1002.9(a)(1)(iv),063
 DL-11,Statement of reasons on request,statement_of_reasons_requested,statement_of_reasons_delivered,,function,,,M,§ 1002.9(a)(2)(ii),062
 DL-12,Regime C: notify of action,EV-10,EV-11,AR-06=regime_c,days_after,regime_c_notice_days,CD,M,§ 1002.9(a)(3)(ii),061

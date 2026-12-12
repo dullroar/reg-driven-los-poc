@@ -197,3 +197,98 @@ def test_joint_late_capture_of_application_day_proof_allows_offer(api, db_path):
     events = api.get(f"/applications/{APP}/events", OFFICER).json()["items"]
     decision = next(event for event in events if event["event_type"] == "EV-10")
     assert "joint_intent_demo_override_id" not in decision["payload"]
+
+
+def test_combined_counteroffer_notice_resolves_its_notice_clock(api, db_path):
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from los.deadlines.engine import deadlines_of
+    from los.deadlines.notice_clocks import combined_counteroffer_notice
+    from los.runtime import close_runtime
+    from los.workflow.events import events_of
+    from tests.api.test_decisions import runtime
+    from tests.api.test_t12_atr import record_atr_for_offer
+
+    ready_joint_offer(api, db_path)
+    record_atr_for_offer(api, TERMS)
+    restore_joint_prerequisites(api, db_path)
+    offered = api.post(
+        f"/applications/{APP}/decision",
+        {
+            "decision": "counteroffer",
+            "risk_rating": 7,
+            "reasons": ["repayment_capacity"],
+            "counteroffer_terms": {REQUEST: TERMS},
+            "counteroffer_expires_at": "2027-03-31",
+        },
+        UW1,
+    )
+    assert offered.status_code == 200, offered.text
+    decision_id = offered.json()["decision_id"]
+    confirmed = api.post(f"/decisions/{decision_id}/confirm-reasons", {}, UW2)
+    assert confirmed.status_code == 200, confirmed.text
+    notice = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
+    assert notice.status_code == 200, notice.text
+    rt = runtime(db_path)
+    try:
+        (row,) = [r for r in deadlines_of(rt, APP) if r.deadline_rule_id == "DL-10" and r.cls == "M"]
+        assert row.status == "met"
+        (trigger,) = events_of(rt, APP, "counteroffer_notified")
+        later = replace(trigger, occurred_at=trigger.occurred_at + timedelta(seconds=2))
+        assert combined_counteroffer_notice(rt, APP, later) is not None
+        wrong = replace(trigger, payload={**trigger.payload, "communication_ids": ["unrelated"]})
+        assert combined_counteroffer_notice(rt, APP, wrong) is None
+    finally:
+        close_runtime(rt)
+
+    retry = api.post(f"/decisions/{decision_id}/notice", {"method": "us_mail"}, COMP)
+    assert retry.status_code == 200, retry.text
+    rt = runtime(db_path)
+    try:
+        triggers = events_of(rt, APP, "counteroffer_notified")
+        assert len(triggers) == 2
+        assert combined_counteroffer_notice(rt, APP, triggers[1]) is not None
+    finally:
+        close_runtime(rt)
+
+
+def test_unanswered_incompleteness_cure_is_not_a_lender_violation(api, db_path):
+    from los.reports.regimes import regime_statuses
+    from los.runtime import close_runtime
+    from tests.api.test_decisions import runtime
+    from tests.api.test_notices_fees import daily, make_incomplete, rows_of, send
+
+    make_incomplete(api, ["Tax return"])
+    assert send(api, "N-02").status_code == 200
+    assert daily(api, "2027-04-01") == [APP]
+    assert any(row.status == "missed" for row in rows_of(api, "DL-09a"))
+    rt = runtime(db_path)
+    try:
+        ecoa = next(row for row in regime_statuses(rt, APP) if row.regime_id == "ecoa")
+        assert not any(reason.rule == "DL-09a" and reason.mark == "out_of_compliance" for reason in ecoa.reasons)
+    finally:
+        close_runtime(rt)
+
+
+def test_deficient_legacy_notice_window_does_not_close_incomplete_application(api):
+    from los.notices import content
+    from los.notices.send import send_notice
+    from los.operations import open_session
+    from los.workflow.events import events_of
+    from tests.api.test_notices_fees import daily, make_incomplete
+
+    make_incomplete(api, ["Tax return"])
+    with open_session(api.db) as rt:
+        data = content.n02_data(rt, APP)
+        data["items_needed"] = []
+        send_notice(rt, APP, "N-02", recipient_party_ids=["s01-party-1"], method="us_mail", by=OFFICER, data=data)
+        event = events_of(rt, APP, "notice_sent:N-02")[-1]
+        rt.conn.execute(
+            "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status, "
+            "satisfied_by_event_id, class, note, created_at) VALUES "
+            "(?, 'DL-09a', ?, ?, '2027-03-31', 'open', NULL, 'M', '', ?)",
+            (APP, event.event_id, APP, rt.clock.now().isoformat()),
+        )
+    assert daily(api, "2027-04-01") == []
+    assert api.get(f"/applications/{APP}", OFFICER).json()["status"] == "incomplete"

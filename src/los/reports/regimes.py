@@ -234,6 +234,8 @@ class _Application:
             if regime.regime_id == "fca_borrower_rights" and item.deadline_rule_id in {"DL-19", "DL-23"}:
                 # These are applicant action windows, not lender completion duties.
                 continue
+            if regime.regime_id == "ecoa" and item.deadline_rule_id == "DL-09a":
+                continue  # The cure window is for the applicant, not a lender completion duty.
             rule = self.rules.get(item.deadline_rule_id)
             title = rule.title if rule else item.deadline_rule_id
             due = item.due_at.isoformat() if item.due_at else ""

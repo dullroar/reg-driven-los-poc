@@ -1,6 +1,6 @@
 ---
 id: 06-ecoa
-status: pending
+status: done
 depends_on: [05-cev]
 touches:
   - src/los/rules/ar06_reg_b_notice_regime.py
@@ -19,9 +19,9 @@ touches:
   - plans/compliance-audit-transfer/records/ecoa.md
 lane: none
 gate: python3 scripts/dev.py test tests/deadlines tests/notices tests/api/test_joint_intent_offer.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/ecoa.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T23:28:56Z"
+evidence: "python3 scripts/dev.py test tests/deadlines tests/notices tests/api/test_joint_intent_offer.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/ecoa.md passed on 2026-12-12 outside the sandbox. 469 gate tests, 86 independently rerun related tests, and 136 issue files passed. The regressions cover linked notices, cure closure and connected counteroffer clocks. See records/ecoa.md."
 ---
 
 # ECOA

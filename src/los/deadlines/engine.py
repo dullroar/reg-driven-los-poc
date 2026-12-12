@@ -709,6 +709,15 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule, *, as_of: 
         stops = [e for e in stops if copy_receipt_day(rt, e) is not None]
     if rule.spec_id in ("DL-09", "DL-08", "DL-08 regime b", "DL-12", "DL-18"):
         stops = [e for e in stops if e.event_type != "EV-11" or not e.payload.get("received_at")]
+    if rule.spec_id == "DL-09":
+        from los.deadlines.notice_clocks import incomplete_notice_proved
+
+        stops = [
+            e
+            for e in stops
+            if e.event_type not in ("notice_sent:N-02", "notice_of_incompleteness_sent")
+            or incomplete_notice_proved(rt, application_id, e)[0]
+        ]
     if rule.spec_id == "DL-10":
         stops = [
             e
@@ -850,6 +859,12 @@ def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: E
             if required and set(required) <= sends.keys()
             else None
         )
+    if rule.spec_id == "DL-10":
+        from los.deadlines.notice_clocks import combined_counteroffer_notice
+
+        combined = combined_counteroffer_notice(rt, application_id, trigger)
+        if combined is not None:
+            return combined
     whole_file = rule.method == NOT_BEFORE or rule.spec_id in (*ALL_COPIES_RULES, WAIVER_OF_TIMING)
     for event in stop_events(rt, application_id, rule):
         if whole_file:
@@ -876,6 +891,14 @@ def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: E
             rule.spec_id == "DL-10"
             and event.event_type == "counteroffer_accepted"
             and (event.payload.get("decision_id") != trigger.payload.get("decision_id"))
+        ):
+            continue
+        if (
+            rule.spec_id == "DL-10"
+            and event.event_type == "EV-11"
+            and trigger.payload.get("decision_id")
+            and event.payload.get("decision_id")
+            and trigger.payload["decision_id"] != event.payload["decision_id"]
         ):
             continue
         if rule.trigger == STATE_TRIGGER or event_order(event) > event_order(trigger):
@@ -948,7 +971,7 @@ def _sync_one(
         else None
     )
     refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
-    can_invalidate = rule.spec_id == "DL-04" or rule.spec_id in ALL_COPIES_RULES
+    can_invalidate = rule.spec_id in ("DL-04", "DL-09", "DL-10") or rule.spec_id in ALL_COPIES_RULES
     if rule.spec_id == "DL-25" and existing is not None and existing["status"] == "met":
         oral_completion = any(
             event.event_id == existing["satisfied_by_event_id"] and event.payload.get("method") == "oral"

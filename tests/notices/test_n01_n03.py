@@ -310,3 +310,95 @@ def test_n01_send_records_ev11_and_receipt_records_ev11_with_received_at(app_rt)
     assert receipts[0].occurred_at == received
     (named,) = events_of(app_rt, APP, "notice_received:N-01")
     assert named.payload["received_at"] == received.isoformat()
+
+
+def test_n02_low_level_send_refuses_oral_delivery(app_rt):
+    transition(app_rt, APP, "received", by="u1")
+    intake.mark_incomplete(app_rt, APP, ["Tax return"], by="u1")
+    data = content.n02_data(app_rt, APP)
+    with pytest.raises(ControlError, match="written"):
+        send_notice(app_rt, APP, "N-02", recipient_party_ids=["P1"], method="oral", by="u1", data=data)
+    assert not events_of(app_rt, APP, "notice_sent:N-02")
+
+
+def test_counteroffer_with_no_reasons_is_not_combined_adverse_action_proof(app_rt):
+    from los.deadlines.notice_clocks import combined_counteroffer_notice
+    from los.workflow.events import record_event
+
+    put(app_rt, "credit_decision", DECISION, "decision", "counteroffer")
+    record_event(app_rt, APP, "EV-10", by="u1", payload={"decision_id": DECISION, "decision": "counteroffer"})
+    data = notice_of_action_data(app_rt, APP, DECISION)
+    data["reasons"] = []
+    ids = send_notice(
+        app_rt,
+        APP,
+        "N-01",
+        recipient_party_ids=["P1"],
+        method="us_mail",
+        by="u1",
+        data=data,
+        event_details={"decision_id": DECISION, "decision": "counteroffer"},
+    )
+    trigger = record_event(
+        app_rt, APP, "counteroffer_notified", by="u1", payload={"decision_id": DECISION, "communication_ids": ids}
+    )
+    assert combined_counteroffer_notice(app_rt, APP, trigger) is None
+
+
+def test_deficient_incompleteness_notice_does_not_satisfy_receipt_clock(app_rt):
+    from los.deadlines.engine import deadlines_of
+    from los.workflow.events import record_event
+
+    record_event(app_rt, APP, "EV-01", by="u1")
+    transition(app_rt, APP, "received", by="u1")
+    intake.mark_incomplete(app_rt, APP, ["Tax return"], by="u1")
+    data = content.n02_data(app_rt, APP)
+    data["items_needed"] = []
+    send_notice(app_rt, APP, "N-02", recipient_party_ids=["P1"], method="us_mail", by="u1", data=data)
+    (row,) = [r for r in deadlines_of(app_rt, APP) if r.deadline_rule_id == "DL-09" and r.cls == "M"]
+    assert row.status == "open"
+    assert not [r for r in deadlines_of(app_rt, APP) if r.deadline_rule_id == "DL-09a" and r.cls == "M"]
+
+
+def test_incompleteness_window_uses_the_sent_notice_date_and_period(app_rt):
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from los.deadlines.notice_clocks import incompleteness_cure_due
+    from los.services.disclosures import send_incompleteness_notice
+
+    transition(app_rt, APP, "received", by="u1")
+    intake.mark_incomplete(app_rt, APP, ["Tax return"], by="u1")
+    send_incompleteness_notice(app_rt, APP, by="u1", method="us_mail")
+    (event,) = events_of(app_rt, APP, "notice_sent:N-02")
+    app_rt.conn.execute("UPDATE parameter SET value = '10' WHERE parameter = 'incomplete_cure_days'")
+    later = replace(event, occurred_at=event.occurred_at + timedelta(days=1))
+    assert incompleteness_cure_due(app_rt, APP, None, later).due_at == date(2027, 3, 31)
+
+
+def test_unbound_oral_incompleteness_event_does_not_satisfy_or_start_window(app_rt):
+    from los.deadlines.engine import deadlines_of
+    from los.workflow.events import record_event
+
+    record_event(app_rt, APP, "EV-01", by="u1")
+    record_event(app_rt, APP, "notice_of_incompleteness_sent", by="u1", payload={"method": "oral"})
+    rows = deadlines_of(app_rt, APP)
+    assert next(r for r in rows if r.deadline_rule_id == "DL-09" and r.cls == "M").status == "open"
+    assert not [r for r in rows if r.deadline_rule_id == "DL-09a" and r.cls == "M"]
+
+
+def test_prior_incompleteness_notice_cannot_satisfy_a_new_cycle(app_rt):
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from los.deadlines.notice_clocks import incomplete_notice_proved
+    from los.services.disclosures import send_incompleteness_notice
+
+    transition(app_rt, APP, "received", by="u1")
+    intake.mark_incomplete(app_rt, APP, ["Tax return"], by="u1")
+    send_incompleteness_notice(app_rt, APP, by="u1", method="us_mail")
+    old = events_of(app_rt, APP, "notice_sent:N-02")[-1]
+    intake.items_supplied(app_rt, APP, by="u1")
+    intake.mark_incomplete(app_rt, APP, ["Tax return"], by="u1")
+    later = replace(old, event_id=old.event_id + 1000, occurred_at=old.occurred_at + timedelta(seconds=1))
+    assert incomplete_notice_proved(app_rt, APP, later) == (False, None)
