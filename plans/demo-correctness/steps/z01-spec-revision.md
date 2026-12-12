@@ -1,6 +1,6 @@
 ---
 id: z01-spec-revision
-status: pending
+status: done
 depends_on: [t14-checkpoint]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -17,9 +17,9 @@ lane: none
 gate: python3 scripts/check_catalog.py && python3 scripts/check_parameters.py && python3 scripts/check_issues.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_context.py && python3 scripts/dev.py check && python3 scripts/check_issues.py --closed && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && test -s plans/demo-correctness/records/owner-to-decide.md
 agent: codex
 fallback: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T10:36:04Z"
+evidence: gate passed 2026-12-12 (driver-verified)
 ---
 
 # Close revision 4 of the specification from the issue files of the run
