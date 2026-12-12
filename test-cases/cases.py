@@ -21,6 +21,7 @@ from flows import (
     outcomes,
     purchase_disclosure_persona,
     record,
+    record_atr_review,
     record_purchase_disclosure_evidence,
     record_respa_counseling_provision,
     record_respa_home_evidence,
@@ -230,6 +231,7 @@ def hp01(c: Case):
         ),
         "record the lending limit check",
     )
+    record_atr_review(c, app, request, ids["parties"], p["terms"], p["request"]["term_months"])
     gate = c.ok(c.api.get(f"/applications/{app}/gates/G-03", OFFICER), "check gate G-03")
     c.need(gate["passed"], "gate G-03 (decision) passes", gate)
     c.ok(
@@ -1137,6 +1139,7 @@ def ec13(c: Case):
         "intent to proceed",
     )
     to_underwriting(c, app)
+    record_atr_review(c, app, request, ids["parties"], p["terms"], p["request"]["term_months"])
     gate = c.ok(c.api.get(f"/applications/{app}/gates/G-03", OFFICER), "check gate G-03")
     if not gate["passed"]:
         c.note(f"G-03 blockers: {[b['code'] for b in gate['blockers']]}")
@@ -1744,6 +1747,7 @@ def rc04(c: Case):
     intent = {"method": "in_person", "who": "Anna K. Sorensen"}
     c.ok(c.api.post(f"/applications/{app}/intent-to-proceed", intent, OFFICER), "record the intent to proceed")
     to_underwriting(c, app)
+    record_atr_review(c, app, request, ids["parties"], p["terms"], p["request"]["term_months"])
     standards = [{"standard": "ltv", "measured": "85.00", "threshold": "86", "met": True}]
     c.ok(
         c.api.post(f"/applications/{app}/underwriting/standards", {"standards": standards}, UW1),

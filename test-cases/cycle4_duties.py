@@ -3,7 +3,15 @@
 import json
 
 from cases import case, deny, record_ybs_scope, to_underwriting
-from flows import assign_originating_office, build_consumer_home, child, determinations, record, set_clock
+from flows import (
+    assign_originating_office,
+    build_consumer_home,
+    child,
+    determinations,
+    record,
+    record_atr_review,
+    set_clock,
+)
 from harness import OFFICER
 
 import data as d
@@ -337,6 +345,10 @@ def score_notice_scope(c):
     )
     c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, "u-uw1"), "rely on appraisal")
     to_underwriting(c, app)
+    for reviewed_request in (request, second_request):
+        record_atr_review(
+            c, app, reviewed_request, ids["parties"], d.LINDQVIST["terms"], d.LINDQVIST["request"]["term_months"]
+        )
     approved = c.ok(
         c.api.post(
             f"/applications/{app}/decision",
@@ -661,6 +673,7 @@ def joint_demo_exception(c):
     )
     c.ok(c.api.post(f"/valuations/{ids['valuation']}/rely-on", {}, "u-uw1"), "rely on appraisal")
     to_underwriting(c, app)
+    record_atr_review(c, app, request, ids["parties"], d.LINDQVIST["terms"], d.LINDQVIST["request"]["term_months"])
     result = c.ok(
         c.api.post(
             f"/applications/{app}/decision",
