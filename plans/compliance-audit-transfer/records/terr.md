@@ -73,3 +73,7 @@ AR-12 is version 2 because a future date no longer reports a completed file.
 Prior determinations remain in history. G-05 rechecks a persisted application
 classification against the current facts, including older AR-12 versions. The
 original G-03 board-policy completion oracle remains in place.
+
+The fresh-database synthetic HTTP checkpoint on accepted revision `c4a480c6`
+passed all 68 cases with 3,341 API calls on 2026-12-12. It ran offline on a
+loopback server outside the sandbox.
