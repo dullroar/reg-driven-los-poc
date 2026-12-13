@@ -11,7 +11,7 @@ touches:
   - src/los/services/trid_completion.py
   - src/los/operations/trid_completion.py
   - tests/deadlines/test_trid.py
-  - tests/calc/test_tolerance_revision.py
+  - tests/calc/test_t04_tolerance.py
   - tests/workflow/test_t04*.py
   - tests/api/test_*trid*.py
   - docs/spec/issues/**
