@@ -33,3 +33,9 @@ Source: [ELIG audit](https://github.com/dullroar/compliance_poc/blob/04769ee018c
 The source preserves the title III and similar-entity boundaries, requires processing borrower and entity facts, distinguishes a missed legal deadline from a predeadline gap, treats aquatic needs as agricultural for its rule, and retains counsel review of the preferred part-time and rural-home readings. Its F07, F08 and F23 shared-file items are sibling work, not blanket waivers.
 
 The zero or absent owner throughput and the explicit processing-purpose tests failed at the prior implementation. Path-5 missing and negative assessments also failed in a baseline probe. The G-03 and G-05 outside-scope, stale-evidence and legacy cases failed before the gate changes. The catalog-backed API regression passed outside the restricted sandbox; its API client stalled in the sandbox. The exact gate and additional checks are recorded by the driver. An indeterminate fact or a safety hold is not a legal violation finding.
+
+The full-suite checkpoint found two party-entry screen text failures. The
+assessment help text now asks staff to record the supporting evidence without
+using the prohibited term. The stored `reference` key is unchanged. The
+party-entry screen text tests passed outside the sandbox: three selected tests,
+including both affected URLs, on 2026-12-12.

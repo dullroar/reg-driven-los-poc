@@ -742,7 +742,7 @@ A person or an entity. One row for each real-world party across all applications
 | `party_id` | Party ID | Id | - | Election | 003 | One ID for each real-world person or entity across all applications. |
 | `party_kind` | Party kind | Code | `party.party_kind` | Legal requirement | 004 | Say if the party is an individual or a legal entity. |
 | `pm_board_or_management_representation` | Board or management representation | Tri | - | Legal requirement | 088 | Processing or marketing operation: eligible borrowers hold board or management representation. |
-| `pm_direct_extension_assessment` | Direct extension assessment | Record | - | Legal requirement | 088 | Document reference and borrower and operation IDs plus creation and dependency value added functional integration regular receipt and each throughput share under 12 CFR 613.3010(a)(5). |
+| `pm_direct_extension_assessment` | Direct extension assessment | Record | - | Legal requirement | 088 | Record the supporting evidence and the borrower and operation. Include the integration and throughput conclusions under 12 CFR 613.3010(a)(5). |
 | `pm_direct_extension_of_eligible_operation` | Direct extension of an eligible operation | Tri | - | Legal requirement | 088 | Processing or marketing operation that is a direct extension of an eligible borrower's operation. |
 | `pm_eligible_ownership_pct` | Ownership by eligible borrowers | Ratio | - | Legal requirement | 088 | Processing or marketing operation: the share that eligible borrowers own. |
 | `pm_eligible_voting_or_management_control` | Eligible borrowers hold control | Tri | - | Legal requirement | 088 | Processing or marketing operation: eligible borrowers hold voting or management control. |
