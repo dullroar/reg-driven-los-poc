@@ -28,6 +28,8 @@ touches:
   - tests/workflow/test_gates_g05_g07.py
   # Keep both existing synthetic APR/HPML cases and supply the required written prior-sale evidence.
   - test-cases/cases.py
+  # Record genuine synthetic source review for the existing HPML demonstration mark.
+  - data/demo/portfolio/16-hpml.json
   - docs/spec/issues/**
   - data/reference/**
   # Generated API and reference documents for the typed prior-sale review.
