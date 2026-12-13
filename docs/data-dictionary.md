@@ -106,6 +106,7 @@ One request for credit, from first contact to a final state.
 | `territory_board_policy_basis` | Board policy basis | Text | - | Legal requirement | 090 | The board policy and the conditions of 12 CFR 614.4070(c) that permit credit wholly outside the territory. |
 | `territory_concurrence_received_on` | Territory concurrence received on | Date | - | Legal requirement | 090 | The date on which the other Farm Credit institutions concurred. |
 | `territory_notice_sent_on` | Territory notice sent on | Date | - | Legal requirement | 090 | The date of the notice to the other Farm Credit institutions. |
+| `territory_review` | Territory review | Record | - | Legal requirement | 090, AR-12 | Record application_id, credit_request_id, borrower_party_id, credit_form, product_id, counties, institution_ids, institutions_complete, reviewed_by and reviewed_at. For concurrence, include concurrences keyed by institution with offset timestamps. Wholly outside also needs no_significant_volume_shift, loan_designated and monitoring_arranged. Link an application document. |
 | `trid_application_at` | TRID application time | Timestamp | - | Derived | 056 | The receipt time of the last of the six elements (EV-03). It is empty until all six exist. |
 
 ### Entity `application_party`

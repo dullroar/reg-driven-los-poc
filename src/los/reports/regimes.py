@@ -131,6 +131,7 @@ class _Finding:
 
     rule: str
     text: str
+    review_only: bool = False
 
 
 def _from_blockers(milestone: str, blockers: tuple[Blocker, ...]) -> list[_Finding]:
@@ -139,7 +140,12 @@ def _from_blockers(milestone: str, blockers: tuple[Blocker, ...]) -> list[_Findi
     for blocker in blockers:
         rule_id = BLOCKER_RULES.get(blocker.code, blocker.spec_id)
         if rule_id.startswith(("AR-", "DL-")):
-            found.append(_Finding(rule_id, f"The application {milestone}, but a condition is not met. {blocker.text}"))
+            review_only = blocker.code in {"G03_AR12_NO_RECORD", "G05_TERRITORY_REVIEW", "DL-33_NOT_MET"}
+            found.append(
+                _Finding(
+                    rule_id, f"The application {milestone}, but a condition is not met. {blocker.text}", review_only
+                )
+            )
     return found
 
 
@@ -265,7 +271,12 @@ class _Application:
                             citation,
                         )
                     )
-            if item.status == "missed":
+            if item.status == "missed" and item.deadline_rule_id == "DL-33":
+                mark = ATTENTION
+                text = (
+                    "Territory completion evidence needs review; a missing record does not prove when an act occurred."
+                )
+            elif item.status == "missed":
                 mark = OUT_OF_COMPLIANCE
                 text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
             elif (
@@ -307,7 +318,14 @@ class _Application:
             citation = rule.cite if rule and rule.cite else regime.citation
             application_id = self.application_id
             found.append(
-                self.reason(OUT_OF_COMPLIANCE, finding.rule, "application", application_id, finding.text, citation)
+                self.reason(
+                    ATTENTION if finding.review_only else OUT_OF_COMPLIANCE,
+                    finding.rule,
+                    "application",
+                    application_id,
+                    finding.text,
+                    citation,
+                )
             )
         return found
 

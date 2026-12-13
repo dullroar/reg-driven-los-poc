@@ -245,6 +245,19 @@ def test_a_decision_to_offer_credit_over_the_limit_is_out_of_compliance(home):
     assert "AR-15" in {reason.rule for reason in found.reasons}
 
 
+def test_territory_missing_file_evidence_is_review_before_and_after_closing(home):
+    _determine(home, "AR-12", APP, "notice_required")
+    home.conn.execute(
+        "UPDATE determination SET details = ? WHERE rule_id = 'AR-12' AND superseded_at IS NULL",
+        (json.dumps({"operations_counties": ["17031"], "record_on_file": False}),),
+    )
+    _row(home, "credit_decision", "D1", application_id=APP)
+    home.store.set("credit_decision", "D1", "decision", "approve", source="applicant_stated", collected_by="setup")
+    assert marks(home)["territory"].mark == regimes.ATTENTION
+    record_event(home, APP, "EV-16", by="setup", payload={})
+    assert marks(home)["territory"].mark == regimes.ATTENTION
+
+
 def test_the_marks_write_nothing(home):
     _deadline(home, "DL-08", "missed", "2027-02-01")
     record_event(home, APP, "EV-16", by="setup", payload={})

@@ -23,6 +23,7 @@ what a missing record blocks.
 """
 
 from collections.abc import Container
+from datetime import date
 
 from los.rules.base import INDETERMINATE, Result, RuleContext, rule
 from los.spec import implements
@@ -37,7 +38,7 @@ PRINCIPAL_ROLES = ("applicant", "borrower")
 CITES = ("12 CFR 614.4070(a)", "12 CFR 614.4070(b)", "12 CFR 614.4070(c)")
 
 
-@rule("AR-12", subject="application", depends_on=(), outcomes=OUTCOMES)
+@rule("AR-12", subject="application", depends_on=(), version="2", outcomes=OUTCOMES)
 @implements("AR-12", "090")
 def territory(ctx: RuleContext, application_id: str) -> Result:
     party_id = _principal_applicant(ctx, application_id)
@@ -96,7 +97,9 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
         return _no_address(party_id)
 
     if headquarters in chartered:
-        on_file = ctx.fact("application", application_id, "territory_notice_sent_on", default=None) is not None
+        on_file = _occurred(
+            ctx.fact("application", application_id, "territory_notice_sent_on", default=None), ctx.as_of
+        )
         return Result(
             NOTICE_REQUIRED,
             details=_details(headquarters, operations_counties, outside_counties, on_file),
@@ -106,7 +109,9 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
             cites=CITES,
         )
 
-    on_file = ctx.fact("application", application_id, "territory_concurrence_received_on", default=None) is not None
+    on_file = _occurred(
+        ctx.fact("application", application_id, "territory_concurrence_received_on", default=None), ctx.as_of
+    )
     return Result(
         CONCURRENCE_REQUIRED,
         details=_details(headquarters, operations_counties, outside_counties, on_file),
@@ -174,6 +179,10 @@ def _known_headquarters(ctx: RuleContext, party_id: str, by_type: dict[str, list
 
 def _text_on_file(value: object) -> bool:
     return value is not None and str(value).strip() != ""
+
+
+def _occurred(value: object, as_of: date) -> bool:
+    return isinstance(value, date) and value <= as_of
 
 
 def _details(headquarters: str, operations: list[str], outside: list[str], record_on_file: bool) -> dict:

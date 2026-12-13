@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+application,territory_review,Record,,M,AR-12 090,5 AR-12,Territory review,"Record application_id, credit_request_id, borrower_party_id, credit_form, product_id, counties, institution_ids, institutions_complete, reviewed_by and reviewed_at. For concurrence, include concurrences keyed by institution with offset timestamps. Wholly outside also needs no_significant_volume_shift, loan_designated and monitoring_arranged. Link an application document."

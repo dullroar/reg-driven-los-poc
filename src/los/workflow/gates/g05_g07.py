@@ -113,6 +113,206 @@ def _day(value: Any, default: date) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value))
 
 
+def _territory_cutoff(rt: Runtime, application_id: str, closing_day: date, candidate: Any) -> datetime | None:
+    """Resolve the proposed or visible actual closing instant."""
+    actual = [
+        event
+        for event in events_of(rt, application_id, "EV-16")
+        if event.occurred_at <= rt.clock.now() and event.recorded_at <= rt.clock.now()
+    ]
+    try:
+        proposed = (
+            candidate if isinstance(candidate, datetime) else datetime.fromisoformat(candidate) if candidate else None
+        )
+        if proposed is not None and (
+            proposed.tzinfo is None or proposed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() != closing_day
+        ):
+            proposed = None
+    except (TypeError, ValueError):
+        proposed = None
+    if candidate is not None and proposed is None:
+        return None
+    fallback = (
+        rt.clock.now()
+        if closing_day >= rt.clock.today()
+        else datetime.combine(closing_day, datetime.min.time(), tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    )
+    cutoff = min((event.occurred_at for event in actual), default=proposed or fallback)
+    cutoff = min(cutoff, rt.clock.now())
+    return cutoff
+
+
+def _territory_notices_proved(
+    rt: Runtime, application_id: str, request_id: str, institutions: list[str], cutoff: datetime, closing_day: date
+) -> bool:
+    """Check each identified recipient against the retained N-11 content and time."""
+    import json
+
+    from los.errors import FactError
+    from los.notices.content import n11_data
+
+    try:
+        expected = n11_data(rt, application_id, request_id)
+    except (FactError, ControlError):
+        expected = None
+    sent = rt.conn.execute(
+        "SELECT recipient_party_id, sent_at, data_snapshot FROM communication "
+        "WHERE application_id = ? AND template_id = 'N-11'",
+        (application_id,),
+    )
+    proved = set()
+    for row in sent:
+        try:
+            when = datetime.fromisoformat(row["sent_at"])
+            snapshot = json.loads(row["data_snapshot"])
+            if (
+                isinstance(snapshot, dict)
+                and expected is not None
+                and all(snapshot.get(k) == v for k, v in expected.items())
+                and when.tzinfo is not None
+                and when < cutoff
+                and when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing_day
+            ):
+                proved.add(row["recipient_party_id"])
+        except (TypeError, ValueError):
+            continue
+    return set(institutions) <= proved
+
+
+def _territory_review_blocker(
+    rt: Runtime, application_id: str, closing_day: date, candidate: Any = None
+) -> Blocker | None:
+    """Require scoped evidence in addition to the generic DL-33 event."""
+    current = determinations.current(rt.conn, "AR-12", application_id)
+    if current is None:
+        return None
+    if current.subject_entity == "application":
+        from los.rules.base import RuleContext, evaluate
+        from los.rules.sources import DatabaseSource
+
+        fresh = evaluate(
+            "AR-12", RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today()), application_id
+        )
+        if fresh.outcome != current.outcome or fresh.details.get("operations_counties") != current.details.get(
+            "operations_counties"
+        ):
+            return Blocker(
+                "G05_TERRITORY_REVIEW", "Review the current territory classification before closing.", "AR-12"
+            )
+    if current.outcome not in {"notice_required", "concurrence_required", "board_policy_required"}:
+        return None
+    fact = rt.store.get("application", application_id, "territory_review")
+    review = fact.value if fact and isinstance(fact.value, dict) else {}
+    counties = current.details.get("operations_counties")
+    institutions = review.get("institution_ids")
+    links = rt.conn.execute(
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+    )
+    link_rows = links.fetchall()
+    linked = {
+        row["party_id"]
+        for row in link_rows
+        if (role := rt.store.get("application_party", row["id"], "role"))
+        and role.value == "territory_notice_institution"
+    }
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    request_id = requests[0]["id"] if len(requests) == 1 else None
+    principal = rt.store.get("application", application_id, "notice_recipient_party_id")
+    borrower = (
+        principal.value
+        if principal
+        else next(
+            (
+                row["party_id"]
+                for row in link_rows
+                if (role := rt.store.get("application_party", row["id"], "role"))
+                and role.value in {"applicant", "borrower"}
+            ),
+            None,
+        )
+    )
+    form = rt.store.get("credit_request", request_id, "credit_form") if request_id else None
+    product = rt.store.get("credit_request", request_id, "product_id") if request_id else None
+    valid = (
+        fact is not None
+        and fact.supporting_document_id is not None
+        and any(
+            event.payload.get("document_id") == fact.supporting_document_id
+            for event in events_of(rt, application_id, "application_document_recorded")
+            if event.occurred_at <= rt.clock.now() and event.recorded_at <= rt.clock.now()
+        )
+        and review.get("application_id") == application_id
+        and request_id is not None
+        and review.get("credit_request_id") == request_id
+        and borrower is not None
+        and review.get("borrower_party_id") == borrower
+        and form is not None
+        and review.get("credit_form") == form.value
+        and product is not None
+        and review.get("product_id") == product.value
+        and isinstance(counties, list)
+        and bool(counties)
+        and isinstance(review.get("counties"), list)
+        and all(isinstance(c, str) for c in review["counties"])
+        and set(review["counties"]) == set(counties)
+        and isinstance(institutions, list)
+        and bool(institutions)
+        and all(isinstance(item, str) and item for item in institutions)
+        and len(set(institutions)) == len(institutions)
+        and set(institutions) == linked
+        and review.get("institutions_complete") is True
+        and isinstance(review.get("reviewed_by"), str)
+        and review["reviewed_by"] == fact.collected_by
+    )
+    if valid:
+        import json
+
+        user = rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (review["reviewed_by"],)).fetchone()
+        valid = user is not None and "compliance" in json.loads(user["roles"])
+    if valid:
+        try:
+            reviewed = datetime.fromisoformat(review["reviewed_at"])
+            collected = datetime.fromisoformat(fact.collected_at)
+            valid = (
+                reviewed.tzinfo is not None
+                and reviewed <= collected <= rt.clock.now()
+                and reviewed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing_day
+            )
+        except (KeyError, TypeError, ValueError):
+            valid = False
+    cutoff = _territory_cutoff(rt, application_id, closing_day, candidate)
+    if cutoff is None:
+        return Blocker("G05_TERRITORY_REVIEW", "Review the proposed closing time and territory evidence.", "AR-12")
+    if valid:
+        valid = reviewed < cutoff
+    if valid and current.outcome == "notice_required":
+        valid = _territory_notices_proved(rt, application_id, request_id, institutions, cutoff, closing_day)
+    elif valid:
+        concurrence = review.get("concurrences")
+        valid = isinstance(concurrence, dict) and set(concurrence) == set(institutions)
+        if valid:
+            try:
+                times = [datetime.fromisoformat(concurrence[item]) for item in institutions]
+                valid = all(
+                    t.tzinfo is not None
+                    and t < cutoff
+                    and t.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing_day
+                    for t in times
+                )
+            except (TypeError, ValueError):
+                valid = False
+        if current.outcome == "board_policy_required":
+            valid = (
+                valid
+                and review.get("no_significant_volume_shift") is True
+                and review.get("loan_designated") is True
+                and review.get("monitoring_arranged") is True
+            )
+    if valid:
+        return None
+    return Blocker("G05_TERRITORY_REVIEW", "Review the scoped territory evidence before closing.", "AR-12")
+
+
 # -- insurance (G-05 and G-06) --------------------------------------------------------------------
 
 
@@ -835,6 +1035,9 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
+    territory = _territory_review_blocker(rt, application_id, consummation_date, context.get("consummation_at"))
+    if territory is not None:
+        blockers.append(territory)
     if condition_state(rt, application_id, "DL-17") != "not_applicable" and not any(
         blocker.code == "DL-17_NOT_MET" for blocker in blockers
     ):
