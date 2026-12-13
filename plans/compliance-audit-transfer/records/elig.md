@@ -39,3 +39,15 @@ assessment help text now asks staff to record the supporting evidence without
 using the prohibited term. The stored `reference` key is unchanged. The
 party-entry screen text tests passed outside the sandbox: three selected tests,
 including both affected URLs, on 2026-12-12.
+
+## Rule version provenance
+
+AR-10 and AR-11 changed in this transfer. Both registered versions are 2, up
+from the implicit version 1 at `e0c2306`. A rule run stores a new determination and
+supersedes the earlier current determination, even when its result is unchanged.
+Previously approved overrides stay with the earlier determination. Relying on
+an override for the new determination requires a new review. Origination snapshots retain
+their recorded determination ID and version.
+
+The unchanged step gate passed on 2026-12-12 with 82 tests and 139 issue files
+after updating the version. Another 100 closing, gate and engine tests passed.

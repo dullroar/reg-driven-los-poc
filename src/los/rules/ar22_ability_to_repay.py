@@ -278,6 +278,7 @@ def _qm(ctx, qm, dti):
     "AR-22",
     subject="credit_request",
     depends_on=("AR-01",),
+    version="2",
     outcomes=("not_applicable", "indeterminate", "qualified_mortgage", "non_qm"),
 )
 @implements("AR-22")

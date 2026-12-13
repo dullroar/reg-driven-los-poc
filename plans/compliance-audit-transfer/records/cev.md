@@ -114,3 +114,15 @@ The full suite at `081c4cf` passed on 2026-12-12.
 `LOS_TEST_PROCESSES=6 python3 scripts/dev.py check` passed 26 catalog
 tests, 4,982 other tests, and 23 subtests. The synthetic HTTP system test
 passed all 68 cases with 3,326 API calls.
+
+## Rule version provenance
+
+AR-13 changed in this transfer. Its registered version is 2, up from the
+implicit version 1 at `e0c2306`. A rule run stores a new determination and
+supersedes the earlier current determination, even when its result is unchanged.
+Previously approved overrides stay with the earlier determination. Relying on
+an override for the new determination requires a new review. Origination snapshots retain
+their recorded determination ID and version.
+
+The unchanged step gate passed on 2026-12-12 with 85 tests and 139 issue files
+after updating the version. Another 100 closing, gate and engine tests passed.

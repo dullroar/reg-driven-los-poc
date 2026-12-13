@@ -33,3 +33,15 @@ The source reversed its demonstration annual amounts, chose a review outcome for
 The F15 saved-assessment test returned HTTP 200 at baseline when it expected rejection. After the guard, `python3 scripts/dev.py test tests/api/test_t12_atr.py` passed eight tests outside the sandbox on 2026-12-12. The sandbox stalled at the AnyIO worker boundary. `python3 scripts/dev.py lint`, `python3 scripts/check_issues.py`, and `python3 scripts/check_context.py` passed. This record does not claim the unresolved probes are fixed.
 
 The saved-evidence tests preserve the original fact source, reviewer, as-of date and linked document. They first prove both gates pass with matching executed terms. After a synthetic legacy change they require `ATR_EVIDENCE_INCOMPLETE` and the specific rule rationale. In a scratch copy with both read-time guards removed, both corrected tests failed because `general_atr_complete` remained true.
+
+## Rule version provenance
+
+AR-22 changed in this transfer. Its registered version is 2, up from the
+implicit version 1 at `e0c2306`. A rule run stores a new determination and
+supersedes the earlier current determination, even when its result is unchanged.
+Previously approved overrides stay with the earlier determination. Relying on
+an override for the new determination requires a new review. Origination snapshots retain
+their recorded determination ID and version.
+
+The unchanged step gate passed on 2026-12-12 with 8 tests and 139 issue files
+after updating the version. Another 100 closing, gate and engine tests passed.
