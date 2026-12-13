@@ -225,3 +225,15 @@ def test_an_open_review_gives_keep(rt):
 def test_a_communication_class_comes_from_notices_csv(rt):
     make(rt, "regime_b")
     assert retention_class_for(rt, "N-02", {"application_id": APP}) == ["ecoa_business"]
+
+
+@pytest.mark.spec("RR-1", "082")
+def test_seller_assurance_is_retained_while_the_loan_is_owned(rt):
+    make(rt)
+    classes = retention_class_for(rt, "flood_seller_assurance", {"application_id": APP})
+    assert "flood_notice_receipt" in classes
+    record_event(rt, APP, "EV-16", by="u1", occurred_at=at(2027, 3, 20))
+    assert disposal_date(rt, record(*classes)) is None
+    record_event(rt, APP, "loan_ownership_ended", by="u1", occurred_at=at(2030, 1, 10))
+    # The ECOA clock can independently require a longer period.
+    assert disposal_date(rt, record(*classes)) is None or disposal_date(rt, record(*classes)) >= date(2030, 1, 10)

@@ -29,7 +29,7 @@ limit of the year of `ctx.as_of`.
 """
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
@@ -128,13 +128,16 @@ def _detached_non_residential(ctx: RuleContext, structure_id: str) -> bool:
     return ctx.fact("structure", structure_id, "flood_detached_personal_use", default=None) == "Y"
 
 
-def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str, loan_amount: Decimal) -> str:
+def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str) -> str:
     """Return the name of the first exemption that applies (12 CFR 614.4932), or an empty text."""
     if ctx.fact("collateral", collateral_id, "state_owned_self_insured", default=False) is True:
         return "state_owned_self_insured"
-    if loan_amount <= ctx.param("flood_small_loan_amount"):
+    if _loan_amount(ctx, credit_request_id) <= ctx.param("flood_small_loan_amount"):
         term_months = ctx.fact("credit_request", credit_request_id, "term_months")
         if term_months <= ctx.param("flood_small_loan_term_months"):
+            original = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
+            if original is None:
+                raise MissingFact("credit_request", credit_request_id, "note_amount")
             return "small_loan"
     return ""
 
@@ -165,6 +168,34 @@ def _coverage_balance(ctx: RuleContext, request_id: str) -> tuple[Decimal, str]:
                 raise MissingFact("credit_request", request_id, name)
             return amount, name
     raise MissingFact("credit_request", request_id, "outstanding_principal_balance")
+
+
+def contents_scope(ctx: RuleContext, request_id: str, buildings: list[dict[str, Any]]) -> dict[str, str] | None:
+    """Read one explicitly pledged contents category and its documented maximum."""
+    record = ctx.fact("credit_request", request_id, "flood_contents_collateral", default=None)
+    if record is None:
+        return None  # Legacy files do not infer a pledge from a policy amount.
+    missing = MissingFact("credit_request", request_id, "flood_contents_collateral")
+    if not isinstance(record, dict) or type(record.get("pledged")) is not bool:
+        raise missing
+    if record["pledged"] is False:
+        if any(record.get(key) not in (None, "") for key in ("building_id", "nfip_limit", "insurable_value")):
+            raise missing
+        return None
+    building = record.get("building_id")
+    reference = record.get("reference")
+    if not isinstance(reference, str) or not reference.strip() or not isinstance(building, str):
+        raise missing
+    if building not in {item["building_id"] for item in buildings if item["status"] == DESIGNATED_LOAN}:
+        raise missing
+    try:
+        values = [Decimal(str(record[key])) for key in ("nfip_limit", "insurable_value")]
+        if any(not item.is_finite() or item <= 0 or item != item.quantize(CENT) for item in values):
+            raise missing
+        cap = min(values).quantize(CENT)
+    except (KeyError, InvalidOperation, TypeError, ValueError):
+        raise missing from None
+    return {"building_id": building, "cap": str(cap)}
 
 
 def _structure_form(ctx: RuleContext, collateral_id: str, structure_id: str, single: bool) -> str | None:
@@ -237,7 +268,13 @@ def _request_buildings(
                 elif ctx.fact("flood_determination", form, "community_participates") == "N":
                     status = IN_SFHA_NO_NFIP
                 else:
-                    exemption = _exemption(ctx, collateral_id, request_id, _loan_amount(ctx, request_id))
+                    try:
+                        exemption = _exemption(ctx, collateral_id, request_id)
+                    except MissingFact:
+                        if _detached_non_residential(ctx, structure_id):
+                            exemption = "detached_non_residential_structure"
+                        else:
+                            raise
                     if not exemption and _detached_non_residential(ctx, structure_id):
                         exemption = "detached_non_residential_structure"
                     if exemption:
@@ -283,7 +320,7 @@ def _request_buildings(
     return [found[key] for key in sorted(found)], local
 
 
-@rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES, version="2")
+@rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES, version="3")
 @implements("AR-16", "151", "156", "157", "159", "160", "164")
 def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     collateral_id = ctx.parent("collateral_link", collateral_link_id, "collateral")
@@ -366,6 +403,7 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
         )
     try:
         balance, balance_basis = _coverage_balance(ctx, request_id)
+        contents = contents_scope(ctx, request_id, buildings)
     except MissingFact as missing:
         return Result(
             INDETERMINATE,
@@ -381,6 +419,8 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
             missing_facts=(missing.reference,),
         )
     total = sum((Decimal(item["cap"]) for item in buildings if item["status"] == DESIGNATED_LOAN), Decimal(0))
+    if contents:
+        total += Decimal(contents["cap"])
     required_text = str(min(balance, total).quantize(CENT))
     limit_key = ",".join(sorted({item["nfip_limit_key"] for item in designated}))
     escrow = assess_escrow(ctx, request_id, collateral_link_id, collateral_id, local, buildings, Decimal(required_text))
@@ -405,6 +445,8 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
         nfip_limit_key=limit_key,
         flood_determination_id=designated[0]["determination_id"],
     )
+    if contents:
+        details["contents"] = contents
     if escrow.missing:
         return Result(
             INDETERMINATE,

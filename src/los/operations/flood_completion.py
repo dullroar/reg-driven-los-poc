@@ -42,3 +42,39 @@ def complete(call: Call) -> dict:
         by=call.user["user_id"],
     )
     return {"ok": True, "event_id": event.event_id}
+
+
+@operation(
+    "flood.record_seller_assurance",
+    "POST",
+    "/applications/{application_id}/flood-seller-assurances",
+    summary="Record a retained seller or lessor flood notice assurance",
+    roles=("loan_officer", "compliance"),
+    body={
+        "deadline_id": "Int",
+        "recipient_party_id": "Id",
+        "transaction_kind": "Text",
+        "seller_name": "Text",
+        "notice_given_on": "Date",
+        "assurance_received_on": "Date",
+        "transaction_on": "Date",
+        "document_id": "Id",
+        "satisfactory": "Bool",
+    },
+)
+def seller_assurance(call: Call) -> dict:
+    event = flood_completion.record_seller_assurance(
+        call.rt,
+        _application(call),
+        call.body["deadline_id"],
+        call.body["recipient_party_id"],
+        call.body["transaction_kind"],
+        call.body["seller_name"],
+        call.body["notice_given_on"],
+        call.body["assurance_received_on"],
+        call.body["transaction_on"],
+        call.body["document_id"],
+        call.body["satisfactory"],
+        by=call.user["user_id"],
+    )
+    return {"ok": True, "event_id": event.event_id}

@@ -315,3 +315,30 @@ def test_escrow_current_loan_exception_gets_conditional_notice(facts, purpose):
     assert result["escrow_required"] is False
     assert result["escrow_notice_required"] is True
     assert result["escrow_notice_conditional"] is True
+
+
+def test_pledged_contents_cannot_create_an_unproved_borrower_escrow_layer():
+    record = {
+        "pledged": True,
+        "building_id": "S1",
+        "nfip_limit": "100000",
+        "insurable_value": "100000",
+        "reference": "evidence",
+    }
+    ctx = escrow_context(request={"note_amount": Decimal("200000"), "flood_contents_collateral": record})
+    ctx._source._facts[("structure", "S1")]["insurable_value"] = Decimal("150000")
+    ctx._source._children[("collateral", "C1", "insurance_policy")] = ["GROUP"]
+    ctx._source._facts[("insurance_policy", "GROUP")] = {
+        "policy_kind": "nfip",
+        "building_coverage": Decimal("150000"),
+        "building_allocations": {"S1": "150000"},
+        "contents_coverage": Decimal("50000"),
+        "flood_contents_building_id": "S1",
+        "effective_date": date(2027, 1, 1),
+        "expiry_date": date(2028, 1, 1),
+        "flood_escrow_association_provider": "Y",
+        "flood_escrow_common_expense": "Y",
+    }
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert result.details["escrow_required"] == "Unknown"

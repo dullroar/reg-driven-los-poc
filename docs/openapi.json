@@ -8614,6 +8614,186 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/flood-seller-assurances": {
+      "post": {
+        "description": "Record a retained seller or lessor flood notice assurance.\n\nRoles: Loan Officer, Compliance Specialist.",
+        "operationId": "flood.record_seller_assurance",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "assurance_received_on": "2027-03-01",
+                "deadline_id": 12,
+                "document_id": "example-id",
+                "notice_given_on": "2027-03-01",
+                "recipient_party_id": "example-id",
+                "satisfactory": true,
+                "seller_name": "Example text",
+                "transaction_kind": "Example text",
+                "transaction_on": "2027-03-01"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "assurance_received_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "deadline_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "notice_given_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "recipient_party_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "satisfactory": {
+                    "description": "`true` or `false`.",
+                    "type": "boolean"
+                  },
+                  "seller_name": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "transaction_kind": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "transaction_on": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "deadline_id",
+                  "recipient_party_id",
+                  "transaction_kind",
+                  "seller_name",
+                  "notice_given_on",
+                  "assurance_received_on",
+                  "transaction_on",
+                  "document_id",
+                  "satisfactory"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record a retained seller or lessor flood notice assurance",
+        "tags": [
+          "flood"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "loan_officer",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/gates/{gate_id}": {
       "get": {
         "description": "The result of one gate now: passed and the blockers.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"application_id\", \"gate_id\", \"passed\", \"blockers\"}`. `blockers` is a list of `{\"code\", \"text\",\n\"spec_id\", \"next_step\"}`. A next step suggests a review or authorized operation; it does not perform or authorize\nthe act. It changes nothing. The query gives the values that the gate reads: G-01 needs `credit_request_id`\nand `fee_type`; G-02 takes `credit_request_id`; G-03 takes `decision`; G-04 needs `decision_id`; G-05 takes\n`consummation_date` (default today); G-06 needs `disbursement_id` (the releaser is the user of the call); G-07\nneeds `loan_id`. 404 for an unknown application or gate. 400 `bad_request` for a missing or bad value.",

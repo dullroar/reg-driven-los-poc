@@ -325,6 +325,7 @@ One request for a credit facility inside an application.
 | `fca_lending_authority` | FCA lending authority | Code | `credit_request.fca_lending_authority` | Legal requirement | DL-18 | The documented lending authority for the loan. |
 | `fiduciary_capacity` | Fiduciary capacity | Bool | - | Legal requirement | - | The institution acts as a fiduciary (for example a trustee); excluded from HMDA. |
 | `first_payment_date` | First payment date | Date | - | Legal requirement | 024 | The date of the first payment. |
+| `flood_contents_collateral` | Flood contents collateral | Record | - | Election | 159 | The pledged contents and their building with documented insurance limits. |
 | `flood_escrow_payment_status` | Flood escrow payment status | Record | - | Legal requirement | AR-16 | Evidence of days past due prior nonperforming status permanent modification and full cure. |
 | `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
@@ -590,8 +591,10 @@ A flood insurance policy on a collateral.
 | `deductible` | Deductible | Money | - | Legal requirement | 161 | The deductible of the policy. |
 | `effective_date` | Effective date | Date | - | Legal requirement | 161 | The first day of the cover. |
 | `expiry_date` | Expiry date | Date | - | Legal requirement | 161 | The last day of the cover. |
+| `flood_contents_building_id` | Contents building | Text | - | Election | 159 | The building that contains the pledged contents covered by this policy. |
 | `flood_escrow_association_provider` | Policy provided by association | Tri | - | Legal requirement | AR-16 | Whether a qualifying association cooperative or other applicable group provides this policy. |
 | `flood_escrow_common_expense` | Policy premium is a common expense | Tri | - | Legal requirement | AR-16 | Whether the qualifying group pays this policy premium as a common expense. |
+| `flood_private_acceptance` | Private flood policy review | Record | - | Election | 162 | The documented staff decision and the policy facts reviewed for this private coverage. |
 | `mortgagee_clause` | Mortgagee clause | Text | - | Legal requirement | 161 | The mortgagee clause of the policy. |
 | `policy_kind` | Policy kind | Code | `insurance_policy.policy_kind` | Legal requirement | 161 | NFIP or private. |
 | `policy_number` | Policy number | Text | - | Legal requirement | 161 | The number of the policy. |
@@ -2103,6 +2106,7 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `notice` | Notice | - | - |
 | `other` | Other | - | - |
 | `preprinted_waiver_form` | Pre-printed waiver form | - | - |
+| `flood_seller_assurance` | Seller or lessor flood notice assurance | - | - |
 
 ### Code set `fact_source`
 

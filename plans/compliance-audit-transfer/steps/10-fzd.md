@@ -1,6 +1,6 @@
 ---
 id: 10-fzd
-status: pending
+status: done
 depends_on: [09-fcra]
 touches:
   - src/los/rules/ar16_flood.py
@@ -31,9 +31,9 @@ touches:
   - plans/compliance-audit-transfer/records/fzd.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar16.py tests/rules/test_ar16_escrow.py tests/api/test_a14_flood_completion.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/fzd.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T00:09:14Z"
+evidence: "python3 scripts/dev.py test tests/rules/test_ar16.py tests/rules/test_ar16_escrow.py tests/api/test_a14_flood_completion.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/fzd.md passed On 2026-12-12 the unchanged flood gate passed independently outside the sandbox, with 116 tests and 140 issue files. Another 111 related tests and 16 screen tests passed. API parity, catalog, data dictionary, rule reads, lint and context passed. All 20 findings have dispositions. See records/fzd.md."
 ---
 
 # FZD

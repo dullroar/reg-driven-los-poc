@@ -309,7 +309,14 @@ def assess_escrow(
                 continue
             group = _association_policy(ctx, policy, association_claim not in (False, None))
             matches.append((policy, min(amount, Decimal(building["cap"])), group))
-        if not matches:
+        contents = ctx.fact("credit_request", request_id, "flood_contents_collateral", default=None)
+        group_contents_unknown = (
+            isinstance(contents, dict) and contents.get("pledged") is True and any(item[2] is True for item in matches)
+        )
+        if group_contents_unknown:
+            # The group policy may include contents, but this projection only allocates building amounts.
+            matches.append((None, Decimal(0), UNKNOWN))
+        elif not matches:
             matches = [(None, Decimal(0), False)]
         elif len(all_required) == 1 and sum(item[1] for item in matches) < required_total:
             matches.append((None, Decimal(0), False))
@@ -335,7 +342,7 @@ def assess_escrow(
                 other = total - amount
                 if len(all_required) > 1 and len({item[2] for item in matches if item[0] is not None}) > 1:
                     required = UNKNOWN
-                if group_complete and group is not True:
+                if group_complete and not group_contents_unknown and group is not True:
                     continue  # the qualifying group policies supply the complete required layer
                 if total > required_total and group_total < required_total and other >= required_total:
                     required = UNKNOWN  # the record does not identify which excess layer is required

@@ -276,3 +276,148 @@ def test_flood_other_live_loan_on_same_building_requires_review(consummated, gat
     _row(consummated, "collateral_link", "OTHER-L", credit_request_id="OTHER-R", collateral_id=COLLATERAL)
     _row(consummated, "loan", "OTHER-LOAN", credit_request_id="OTHER-R")
     assert any("another live loan or commitment shares" in blocker.text for blocker in _flood_short(consummated, gate))
+
+
+@pytest.mark.spec("AR-16", "G-05", "G-06")
+@pytest.mark.parametrize("gate", ["G-05", "G-06"])
+def test_flood_combines_pledged_building_and_contents_once(consummated, gate):
+    _designate(consummated)
+    evidence = {
+        "pledged": True,
+        "building_id": "B1",
+        "nfip_limit": "100000",
+        "insurable_value": "100000",
+        "reference": "contents evidence",
+    }
+    _fact(consummated, "credit_request", REQUEST, "flood_contents_collateral", evidence)
+    _determine(
+        consummated,
+        "AR-16",
+        LINK,
+        "designated_loan",
+        required_coverage="200000.00",
+        buildings=[_building("B1", cap="250000.00")],
+        contents={"building_id": "B1", "cap": "100000.00"},
+    )
+    _policy(consummated, "P1", "150000.00", {"B1": "150000.00"})
+    _fact(consummated, "insurance_policy", "P1", "contents_coverage", Decimal("50000"))
+    _fact(consummated, "insurance_policy", "P1", "flood_contents_building_id", "B1")
+    assert _flood_short(consummated, gate) == []
+    _fact(consummated, "insurance_policy", "P1", "contents_coverage", Decimal("0"))
+    assert _flood_short(consummated, gate)
+    _fact(consummated, "insurance_policy", "P1", "contents_coverage", Decimal("49999"))
+    assert _flood_short(consummated, gate)
+    _fact(consummated, "insurance_policy", "P1", "contents_coverage", Decimal("50000"))
+    _fact(consummated, "insurance_policy", "P1", "flood_contents_building_id", "other-building")
+    assert _flood_short(consummated, gate)
+
+
+@pytest.mark.spec("AR-16", "G-05", "G-06")
+@pytest.mark.parametrize("gate", ["G-05", "G-06"])
+def test_flood_unmatched_or_changed_contents_does_not_complete_coverage(consummated, gate):
+    _designate(consummated)
+    record = {
+        "pledged": True,
+        "building_id": "B1",
+        "nfip_limit": "100000",
+        "insurable_value": "100000",
+        "reference": "evidence",
+    }
+    _fact(consummated, "credit_request", REQUEST, "flood_contents_collateral", record)
+    _determine(
+        consummated,
+        "AR-16",
+        LINK,
+        "designated_loan",
+        required_coverage="200000.00",
+        buildings=[_building("B1", cap="250000.00")],
+        contents={"building_id": "B1", "cap": "100000.00"},
+    )
+    _policy(consummated, "P1", "200000.00", {"B1": "200000.00"})
+    assert _flood_short(consummated, gate)  # Building insurance alone does not cover pledged contents.
+    _fact(consummated, "insurance_policy", "P1", "contents_coverage", Decimal("50000"))
+    _fact(consummated, "insurance_policy", "P1", "flood_contents_building_id", "B1")
+    assert not _flood_short(consummated, gate)
+    _fact(consummated, "credit_request", REQUEST, "flood_contents_collateral", {**record, "insurable_value": "80000"})
+    assert _flood_short(consummated, gate)  # The determination captured the previous cap.
+
+
+@pytest.mark.spec("AR-16", "G-05", "G-06", "162")
+@pytest.mark.parametrize("gate", ["G-05", "G-06"])
+def test_flood_private_policy_needs_documented_staff_acceptance(consummated, gate):
+    _designate(consummated)
+    _policy(consummated, "P1", "150000.00", {"B1": "50000", "B2": "50000", "B3": "50000"})
+    _fact(consummated, "insurance_policy", "P1", "policy_kind", "private")
+    _fact(consummated, "insurance_policy", "P1", "private_policy_basis", "mandatory_acceptance_reviewed")
+    assert _flood_short(consummated, gate)
+    names = (
+        "policy_kind",
+        "private_policy_basis",
+        "building_coverage",
+        "building_allocations",
+        "effective_date",
+        "expiry_date",
+        "coverage_type",
+        "contents_coverage",
+        "flood_contents_building_id",
+        "carrier",
+        "policy_number",
+    )
+    versions = {
+        name: fact.fact_id if (fact := consummated.store.get("insurance_policy", "P1", name)) else None
+        for name in names
+    }
+    assessment = {
+        "policy_id": "P1",
+        "basis": "mandatory_acceptance_reviewed",
+        "reference": "review-1",
+        "reviewed_by": "reviewer",
+        "accepted": True,
+        "fact_versions": versions,
+    }
+    _fact(consummated, "insurance_policy", "P1", "flood_private_acceptance", assessment)
+    assert not _flood_short(consummated, gate)
+    _fact(consummated, "insurance_policy", "P1", "building_coverage", Decimal("160000"))
+    assert _flood_short(consummated, gate)
+
+
+@pytest.mark.spec("AR-16", "G-05", "G-06")
+@pytest.mark.parametrize("gate", ["G-05", "G-06"])
+def test_contents_only_policy_with_zero_building_coverage_can_contribute(consummated, gate):
+    _designate(consummated)
+    evidence = {
+        "pledged": True,
+        "building_id": "B1",
+        "nfip_limit": "100000",
+        "insurable_value": "100000",
+        "reference": "evidence",
+    }
+    _fact(consummated, "credit_request", REQUEST, "flood_contents_collateral", evidence)
+    _determine(
+        consummated,
+        "AR-16",
+        LINK,
+        "designated_loan",
+        required_coverage="200000.00",
+        buildings=[_building("B1", cap="250000.00")],
+        contents={"building_id": "B1", "cap": "100000.00"},
+    )
+    _policy(consummated, "BUILDING", "150000.00", {"B1": "150000.00"})
+    _policy(consummated, "CONTENTS", "0.00", {"B1": "0.00"})
+    _fact(consummated, "insurance_policy", "CONTENTS", "contents_coverage", Decimal("50000"))
+    _fact(consummated, "insurance_policy", "CONTENTS", "flood_contents_building_id", "B1")
+    assert not _flood_short(consummated, gate)
+
+
+def test_unrelated_private_policy_does_not_block_designated_building(consummated):
+    _designate(consummated)
+    _policy(consummated, "P1", "150000", {"B1": "50000", "B2": "50000", "B3": "50000"})
+    _row(consummated, "collateral", "OTHER-C")
+    _row(consummated, "collateral_link", "OTHER-L", credit_request_id=REQUEST, collateral_id="OTHER-C")
+    _determine(consummated, "AR-16", "OTHER-L", "not_in_sfha")
+    _row(consummated, "insurance_policy", "OTHER-P", collateral_id="OTHER-C")
+    _fact(consummated, "insurance_policy", "OTHER-P", "policy_kind", "private")
+    _fact(consummated, "insurance_policy", "OTHER-P", "building_coverage", Decimal("100"))
+    _fact(consummated, "insurance_policy", "OTHER-P", "effective_date", date(2027, 1, 1))
+    _fact(consummated, "insurance_policy", "OTHER-P", "expiry_date", date(2028, 1, 1))
+    assert not _flood_short(consummated, "G-05")

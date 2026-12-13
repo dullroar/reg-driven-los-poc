@@ -180,6 +180,7 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
     collateral_by_link = {link["id"]: link["collateral_id"] for link in links}
     buildings: dict[str, dict[str, Any]] = {}
     required: set[Decimal] = set()
+    recorded_contents: list[Any] = []
     for link in links:
         current = determinations.current(rt.conn, "AR-16", link["id"])
         outcome = determinations.effective_outcome(rt.conn, "AR-16", link["id"])
@@ -191,6 +192,7 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
             if total is None or not isinstance(entries, list) or not entries:
                 return blocked("the loan minimum or building details are not decided.")
             required.add(total)
+            recorded_contents.append(current.details.get("contents"))
         elif not entries:
             continue
         if not isinstance(entries, list):
@@ -228,11 +230,24 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
     designated = {key: value for key, value in buildings.items() if value["status"] == DESIGNATED}
     if not designated:
         return blocked("no designated building is identified.")
+    from los.rules.ar16_flood import contents_scope
+    from los.rules.base import MissingFact, RuleContext
+    from los.rules.sources import DatabaseSource
+
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), day)
+    scope_buildings = [{"building_id": key, "status": value["status"]} for key, value in buildings.items()]
+    try:
+        contents = contents_scope(ctx, request_id, scope_buildings)
+    except MissingFact:
+        return blocked("the pledged contents and their coverage limit need review.")
+    if any(item != contents for item in recorded_contents):
+        return blocked("the pledged contents changed after the flood determination.")
+    contents_coverage = Decimal("0")
     if _other_live_flood_exposure(rt, request_id, designated):
         return blocked("another live loan or commitment shares a covered building; review the combined exposure.")
     coverage = dict.fromkeys(designated, Decimal("0"))
     policies = {policy for link in links for policy in _policies_of(rt, link["collateral_id"])}
-    identities: dict[tuple[str, str], tuple[Decimal, Any]] = {}
+    identities: dict[tuple[str, str], tuple[Decimal, Any, Decimal]] = {}
     for policy in sorted(policies):
         if not _active_policy(rt, policy, "flood", day):
             continue
@@ -241,6 +256,48 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
         eligible = [key for key, value in designated.items() if collateral in value["collaterals"]]
         if not eligible and not (isinstance(allocation, dict) and set(allocation) & designated.keys()):
             continue
+        kind = fact_value(rt, "insurance_policy", policy, "policy_kind")
+        if kind not in (None, "nfip", "private"):
+            return blocked("the flood policy kind needs review.")
+        if kind == "private":
+            basis = fact_value(rt, "insurance_policy", policy, "private_policy_basis")
+            assessment = fact_value(rt, "insurance_policy", policy, "flood_private_acceptance")
+            names = (
+                "policy_kind",
+                "private_policy_basis",
+                "building_coverage",
+                "building_allocations",
+                "effective_date",
+                "expiry_date",
+                "coverage_type",
+                "contents_coverage",
+                "flood_contents_building_id",
+                "carrier",
+                "policy_number",
+            )
+            versions = {
+                name: fact.fact_id if (fact := rt.store.get("insurance_policy", policy, name)) else None
+                for name in names
+            }
+            if (
+                not isinstance(assessment, dict)
+                or assessment.get("policy_id") != policy
+                or assessment.get("basis") != basis
+                or basis
+                not in {
+                    "compliance_aid_statement",
+                    "mandatory_acceptance_reviewed",
+                    "discretionary_acceptance",
+                    "mutual_aid",
+                }
+                or assessment.get("accepted") is not True
+                or not isinstance(assessment.get("reference"), str)
+                or not assessment["reference"].strip()
+                or not isinstance(assessment.get("reviewed_by"), str)
+                or not assessment["reviewed_by"].strip()
+                or assessment.get("fact_versions") != versions
+            ):
+                return blocked("the private flood policy needs a current documented staff acceptance review.")
         limit = _flood_money(fact_value(rt, "insurance_policy", policy, "building_coverage"))
         if limit is None:
             return blocked("an active flood policy has no valid building coverage amount.")
@@ -256,22 +313,35 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
                 return blocked("the building allocation exceeds the policy limit.")
         else:
             return blocked("the building allocation is missing or malformed.")
+        contents_limit = Decimal("0")
+        if contents:
+            target = fact_value(rt, "insurance_policy", policy, "flood_contents_building_id")
+            raw_contents = fact_value(rt, "insurance_policy", policy, "contents_coverage")
+            if target == contents["building_id"] and collateral in designated[target]["collaterals"]:
+                contents_limit = _flood_money(raw_contents)
+                if contents_limit is None:
+                    return blocked("the pledged contents coverage amount needs review.")
         carrier = fact_value(rt, "insurance_policy", policy, "carrier")
         number = fact_value(rt, "insurance_policy", policy, "policy_number")
         if carrier and number:
             identity = (str(carrier).strip().casefold(), str(number).strip().casefold())
             previous = identities.get(identity)
             if previous is not None:
-                if previous != (limit, allocations):
+                if previous != (limit, allocations, contents_limit):
                     return blocked("duplicate policy identity has conflicting coverage.")
                 continue
-            identities[identity] = (limit, allocations)
+            identities[identity] = (limit, allocations, contents_limit)
+        contents_coverage += contents_limit
         for building_id, amount in allocations.items():
             if building_id in coverage:
                 coverage[building_id] += amount
     credited = sum((min(coverage[key], value["cap"]) for key, value in designated.items()), Decimal("0"))
+    if contents:
+        if contents_coverage <= 0:
+            return blocked("the pledged contents have no scoped coverage.")
+        credited += min(contents_coverage, Decimal(contents["cap"]))
     if any(value <= 0 for value in coverage.values()) or credited < minimum:
-        return blocked(f"required building coverage is {minimum:.2f}; supported coverage is {credited:.2f}.")
+        return blocked(f"required coverage is {minimum:.2f}; supported coverage is {credited:.2f}.")
     return []
 
 
@@ -709,6 +779,10 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
                 "DL-R2",
             )
         )
+    from los.deadlines.flood_sibling_evidence import seller_assurance_timing_blocked
+
+    if seller_assurance_timing_blocked(rt, application_id, consummation_date):
+        blockers.append(Blocker("DL-27_NOT_MET", "Review the seller or lessor notice timing before closing.", "DL-27"))
     for rule_id in CONDITION_RULES:
         if rule_id in ("DL-14", "DL-16") or (
             rule_id == "DL-24" and grouped_eir is not None and not all(grouped_eir.values())

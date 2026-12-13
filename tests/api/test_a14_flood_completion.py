@@ -214,3 +214,79 @@ def test_recur_reversal_refuses_old_form_or_new_upload_of_old_determination(api,
     post(api, f"{APP}/determinations/run", {})
     completed = post(api, URL, body(fresh["deadline_id"], fresh_form, fresh_document))["event_id"]
     assert rows(api)[fresh["deadline_id"]]["satisfied_by_event_id"] == completed
+
+
+@pytest.mark.operation("flood.record_seller_assurance")
+@pytest.mark.spec("DL-27", "073")
+def test_seller_assurance_is_scoped_and_checks_proposed_closing(api):
+    from pathlib import Path
+    from shutil import copytree
+
+    from los.db.loader import load_seed
+    from los.operations import open_session
+    from los.rules.engine import run_rules
+
+    seed = api.db.parent / "flood-seed"
+    copytree(Path.cwd() / "data" / "seed" / "s06-flood-home", seed / "s06-flood-home")
+    app = "/applications/s06-app-1"
+    with open_session(api.db) as rt:
+        load_seed(rt.conn, rt.catalog, rt.store, seed)
+        run_rules(rt, "s06-app-1", by=USER)
+    document = post(api, "/documents", {"document_type": "flood_seller_assurance", "source": "sample assurance"})[
+        "document_id"
+    ]
+    legal = api.get(f"{app}/deadlines", USER).json()["legal"]
+    duty = next(item for item in legal if item["deadline_rule_id"] == "DL-27" and item["status"] == "open")
+    endpoint = f"{app}/flood-seller-assurances"
+    payload = {
+        "deadline_id": duty["deadline_id"],
+        "recipient_party_id": "s06-party-1",
+        "transaction_kind": "sale",
+        "seller_name": "Sample Seller",
+        "notice_given_on": "2027-03-01",
+        "assurance_received_on": "2027-03-01",
+        "transaction_on": "2027-03-11",
+        "document_id": document,
+        "satisfactory": True,
+    }
+    assert api.post(endpoint, payload, "u-csr").status_code == 403
+    assert api.post(endpoint, {**payload, "recipient_party_id": "not-this-borrower"}, USER).status_code != 200
+    assert api.post(endpoint, {**payload, "satisfactory": False}, USER).status_code != 200
+    other_doc = post(api, "/documents", {"document_type": "flood_seller_assurance", "source": "other case"})[
+        "document_id"
+    ]
+    with open_session(api.db) as rt:
+        from los.workflow.events import record_event
+
+        record_event(rt, "s01-app-1", "EV-01", by=USER, evidence=[other_doc])
+    assert api.post(endpoint, {**payload, "document_id": other_doc}, USER).status_code != 200
+    recorded = post(api, endpoint, payload)
+    assert recorded["event_id"]
+    for day, held in (("2027-03-05", True), ("2027-03-11", False), ("2027-03-12", True)):
+        response = api.get(f"{app}/gates/G-05", USER, consummation_date=day)
+        assert response.status_code == 200, response.text
+        codes = {item["code"] for item in response.json()["blockers"]}
+        assert ("DL-27_NOT_MET" in codes) is held
+    assert post(api, endpoint, payload)["event_id"] == recorded["event_id"]
+    sent = post(
+        api,
+        f"{app}/notices/N-06/send",
+        {"recipient_party_id": "s06-party-1", "method": "us_mail", "credit_request_id": "s06-cr-1"},
+    )
+    communication = sent["communication_ids"][0]
+    post(
+        api,
+        f"/communications/{communication}/receipt",
+        {"received_on": "2027-03-01", "evidence": "actual", "receipt_note": "Signed receipt"},
+    )
+    response = api.get(f"{app}/gates/G-05", USER, consummation_date="2027-03-12")
+    assert "DL-27_NOT_MET" not in {item["code"] for item in response.json()["blockers"]}
+    assert api.post(f"{APP}/flood-seller-assurances", payload, USER).status_code != 200
+    stale = api.post(
+        "/entities/flood_determination/s06-fd-1/facts",
+        {"values": {"flood_zone": "a"}, "source": "document", "change_reason": "Correct flood zone"},
+        USER,
+    )
+    assert stale.status_code == 200, stale.text
+    response = api.get(f"{app}/gates/G-05", USER, consummation_date="2027-03-11")
+    assert "DL-27_NOT_MET" in {item["code"] for item in response.json()["blockers"]}
