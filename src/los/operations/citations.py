@@ -84,6 +84,7 @@ FCA_SECTIONS = frozenset(
 _CITATION = re.compile(
     r"(?<![\w./])(?:(?P<mla_part>32\s+CFR\s+part\s+232)(?![\w.])|"
     r"(?P<mla>(?:(?:32\s+CFR\s+(?:§+\s*)?)|(?:§+\s*))(?P<mla_section>232\.(?:3|4|5|6|8))(?![\w.]))|"
+    r"(?P<hvcre_appendix>12\s+CFR\s+628\s+Appendix\s+A\s+Table\s+A)|"
     r"(?P<appendix>Reg(?:ulation)?\s+B\s+Appendix\s+A|Reg(?:ulation)?\s+C\s+Appendix\s+B)|"
     r"(?P<comment>Regulation\s+Z\s+comment\s+3\(a\)-3)|(?P<prefix>12\s+CFR\s+|§{1,2}\s*)?"
     r"(?P<section>(?:1002|1003|1022|1024|1026|613|614|617|628)\.\d+)"
@@ -126,6 +127,9 @@ def resolve_citation(citation: str) -> list[dict[str, Any]]:
             ):
                 continue
             target = f"{MLA}#page={MLA_PAGES[match.group('mla_section')]}"
+            previous_section, previous_paragraphs = "", []
+        elif match.group("hvcre_appendix"):
+            target = "https://www.govinfo.gov/content/pkg/FR-2026-01-26/html/2026-01368.htm"
             previous_section, previous_paragraphs = "", []
         elif match.group("appendix"):
             appendix = match.group("appendix").upper()

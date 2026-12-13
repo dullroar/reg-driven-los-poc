@@ -18,9 +18,11 @@ import pytest
 import los.deadlines.conditions  # noqa: F401 - the imports register the deadline functions that the events use
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
+import los.operations.documents  # noqa: F401 - registers the document event
 from los.rules import determinations
 from los.rules.engine import run_rules
-from los.services.facts import record_facts
+from los.services.facts import create_row, record_facts
+from los.workflow.events import record_event
 
 pytestmark = pytest.mark.spec("AT-18")
 
@@ -99,6 +101,52 @@ def test_600000_contributed_before_first_advance_is_excluded(seeded_rt):
             "ltv_within_supervisory_limit": "Y",
             "capital_retention_required_by_contract": "Y",
         },
+    )
+
+    valuation = create_row(seeded_rt, "valuation", parents={"collateral_id": "s08-col-site"}, by=UNDERWRITER)
+    _set(
+        seeded_rt,
+        "valuation",
+        valuation,
+        {
+            "valuation_kind": "appraisal",
+            "value_basis": "as_completed",
+            "relied_on_for_decision": True,
+            "credential": "state_certified",
+            "completed_at": seeded_rt.clock.now(),
+            "value": Decimal("4000000.00"),
+        },
+    )
+    document = create_row(seeded_rt, "document", by=UNDERWRITER)
+    record_event(
+        seeded_rt, APPLICATION, "application_document_recorded", by=UNDERWRITER, payload={"document_id": document}
+    )
+    day = seeded_rt.clock.today().isoformat()
+    evidence = {
+        "application_id": APPLICATION,
+        "credit_request_id": CREDIT_REQUEST,
+        "collateral_id": "s08-col-site",
+        "valuation_id": valuation,
+        "appraisal_for_extension": True,
+        "project_category": "commercial_construction",
+        "lien_basis": "all_senior_and_subject_liens",
+        "loan_amount": "2000000",
+        "total_liens": "2000000",
+        "appraised_value": "4000000",
+        "as_of_date": day,
+        "attested_by": UNDERWRITER,
+        "document_id": document,
+    }
+    record_facts(
+        seeded_rt,
+        "credit_request",
+        CREDIT_REQUEST,
+        {"hvcre_capital_evidence": evidence},
+        by=UNDERWRITER,
+        source="document",
+        as_of_date=day,
+        supporting_document_id=document,
+        change_reason="AT-18: documented project review",
     )
 
     outcome, current = _run_ar19(seeded_rt)

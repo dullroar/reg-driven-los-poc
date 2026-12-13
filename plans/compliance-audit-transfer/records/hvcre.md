@@ -27,3 +27,5 @@ Source owner decisions: F01 differs as explained above; F03 has no equivalent co
 All evidence is synthetic; no external provider or real borrower data was used.
 
 Verification on 2026-12-12: exact step gate passed (89 rule/API tests, issue check, nonempty record); adjacent workflow and reclassification rule checks also passed. Rule-read, lint, dictionary, whitespace and context checks passed. API-backed tests ran offline outside the sandbox because its transport stalls.
+
+Checkpoint repair: AT-18 now creates a synthetic application-linked review and a relied-on as-completed appraisal before its unchanged capital-exclusion assertions. The citation resolver links the Appendix A Table A citation to the corrected 91 FR 3027 source. The catalog descriptions use the screen term “credit request” and retain their stored field keys. The original HVCRE step gate passed (89 tests); the acceptance, citation, and credit-request screen regressions were rerun with offline data.
