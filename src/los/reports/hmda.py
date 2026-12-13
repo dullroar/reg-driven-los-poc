@@ -542,9 +542,15 @@ def build_row(
     if row["action_taken_external"] in {"1", "2", "8"}:
         if evidence is not None:
             evidence.include("fig:59", "action_taken")
-        row["fig_values"]["59"] = (
-            ["NA", ""] if reverse is True else _fig_rate_spread(rt, credit_request_id, spreads, evidence)
-        )
+        if reverse is True:
+            row["fig_values"]["59"] = ["NA", ""]
+        else:
+            spread = _fig_rate_spread(rt, credit_request_id, spreads, evidence)
+            row["fig_values"]["59"] = (
+                spread
+                if reverse is False or spread[0] == "NA"
+                else ["", "The reverse mortgage status is not established for this rate spread."]
+            )
     if isinstance(reverse, bool):
         row["fig_values"]["108"] = ["1" if reverse else "2", ""]
     form = (

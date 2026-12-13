@@ -70,6 +70,10 @@ def property_cells(
         if units < 5:
             result["92"] = ["NA", ""]
 
+    county = get("county_fips", 17)
+    if isinstance(county, str) and re.fullmatch(r"[0-9]{5}", county):
+        result["17"] = [county, ""]
+
     address = get("address", 13, 14, 15, 16)
     state = get("state", 13, 14, 15, 16)
     if isinstance(address, dict):

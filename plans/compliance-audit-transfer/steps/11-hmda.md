@@ -1,6 +1,6 @@
 ---
 id: 11-hmda
-status: pending
+status: done
 depends_on: [10-fzd]
 touches:
   - src/los/rules/ar08_hmda.py
@@ -15,9 +15,9 @@ touches:
   - plans/compliance-audit-transfer/records/hmda.md
 lane: none
 gate: python3 scripts/dev.py test tests/reports/test_hmda_fig_validation.py tests/reports/test_hmda_lar.py tests/api/test_hmda_lock_decisions.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hmda.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T00:26:33Z"
+evidence: "python3 scripts/dev.py test tests/reports/test_hmda_fig_validation.py tests/reports/test_hmda_lar.py tests/api/test_hmda_lock_decisions.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hmda.md passed On 2026-12-12 the unchanged HMDA gate passed independently outside the sandbox, with 70 tests and 141 issue files. Another 123 adjacent HMDA, filing, monitoring and lineage tests passed. Lint, context and rule reads passed. All 20 source findings have dispositions. See records/hmda.md."
 ---
 
 # HMDA

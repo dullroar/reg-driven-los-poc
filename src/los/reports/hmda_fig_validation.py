@@ -5,6 +5,7 @@ This is not a filing certification. Edits not executed remain explicit.
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from collections.abc import Mapping
@@ -32,6 +33,7 @@ _IMPLEMENTED = {
     "V608",
     "V609",
     "V610",
+    "V654",
     "V618",
     "V619",
     "V661",
@@ -163,6 +165,11 @@ def validate_fig(
     """Validate a subset of edits; line numbers are one-based, field positions one-based."""
     index = Path(reference_dir) / _INDEX_FILE
     published = json.loads(index.read_text(encoding="utf-8"))[str(guide.year)]
+    state_path = Path(reference_dir) / "hmda_state_fips_2020.csv"
+    state_prefixes = {}
+    if state_path.is_file():
+        with state_path.open(newline="", encoding="utf-8") as handle:
+            state_prefixes = {row["state"]: row["state_fips"] for row in csv.DictReader(handle)}
     findings: list[dict] = []
     exemption = exempt_fields_by_line or {}
 
@@ -191,6 +198,8 @@ def validate_fig(
     if guide.year == 2027 and registered_lei and re.fullmatch(r"[A-Za-z0-9]{20}", registered_lei):
         ran.add("S303")
     pending = set(published) - ran
+    if state_prefixes:
+        ran.add("V716-prefix")
     not_run = [
         {
             "edit": e,
@@ -198,10 +207,15 @@ def validate_fig(
             if e == "S303"
             else "Duplicate transaction identity is not established."
             if e == "S305"
+            else "The state prefix is checked separately; county existence is not verified."
+            if e == "V716"
             else "This published edit is not implemented.",
         }
         for e in sorted(pending)
     ]
+
+    if not state_prefixes:
+        not_run.append({"edit": "V716-prefix", "reason": "The pinned state FIPS table is not available."})
 
     def check(ok: bool, edit: str, line: int, fields: list[int], reason: str) -> None:
         if not ok:
@@ -323,6 +337,26 @@ def validate_fig(
             line,
             [68, 69, 70, 71, 72],
             "Other denial reason and code 9 must occur together.",
+        )
+
+        state, county = v(15), v(17)
+        if state in state_prefixes and re.fullmatch(r"[0-9]{5}", county):
+            check(
+                county[:2] == state_prefixes[state],
+                "V716-prefix",
+                line,
+                [15, 17],
+                "The county FIPS state prefix conflicts with the reported state; county existence is not verified.",
+            )
+
+        income, affordable_units = v(57), v(92)
+        check(
+            (income == "NA" or bool(re.fullmatch(r"-?[0-9]+", income)))
+            and (not re.fullmatch(r"[0-9]+", affordable_units) or income == "NA"),
+            "V654",
+            line,
+            [57, 92],
+            "Income must be a signed integer or NA; a numeric affordable-unit count requires NA.",
         )
 
         costs, fees = v(73), v(74)

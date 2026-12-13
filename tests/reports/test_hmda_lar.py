@@ -163,6 +163,7 @@ def test_a_text_that_is_not_a_year_is_refused(hrt):  # noqa: F811
 
 @pytest.mark.spec("080")
 def test_a_draft_file_has_the_word_draft_and_the_layout_of_the_guide(hrt):  # noqa: F811
+    _fact(hrt, "credit_request", CR, "reverse_mortgage", False)
     found = make(hrt, draft=True)
     assert (found["draft"], found["file_name"]) == (True, "hmda-lar-2027-DRAFT.txt")
     sheet, line = fields_of(found["content"])
@@ -197,6 +198,7 @@ def test_a_draft_file_has_the_word_draft_and_the_layout_of_the_guide(hrt):  # no
         63: "9999",
         66: "10",
         68: "10",
+        108: "2",
         110: "2",
     }
     assert {number: text for number, text in enumerate(line, 1) if text} == wanted
@@ -304,6 +306,7 @@ def test_two_applicants_fill_distinct_columns_even_when_coapplicant_sorts_first(
 
 @pytest.mark.spec("080")
 def test_fig_reportability_uses_reg_z_spread_evidence_not_hpml(hrt):  # noqa: F811
+    _fact(hrt, "credit_request", CR, "reverse_mortgage", False)
     _determine(hrt, "AR-05", CR, "not_hpml")
     row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
     assert row["rate_spread"] is None  # The existing G-08 row retains its separate HPML meaning.
@@ -415,3 +418,88 @@ def test_the_file_of_the_booked_home_loan_follows_the_layout(tmp_path):
                 assert text in codes, number
 
     run(db_path, check)
+
+
+def test_locked_export_preserves_negative_income_in_thousands(hrt):  # noqa: F811
+    from decimal import Decimal
+
+    _fact(hrt, "financial_statement", "FS1", "income_relied_on", Decimal("-12500.00"))
+    lock_the_year(hrt)
+    found = make(hrt, draft=True)
+    lines = fields_of(found["content"])
+    assert lines[1][56] == "-13"
+    assert 57 not in gap_numbers(found)
+
+
+def test_selected_collateral_county_survives_locked_fig_export(hrt):  # noqa: F811
+    import json
+
+    from tests.reports.test_reports import COL
+
+    _fact(hrt, "collateral", COL, "county_fips", "19153")
+    fact_id = hrt.store.get("collateral", COL, "county_fips").fact_id
+    lock_the_year(hrt)
+    stored = hrt.conn.execute(
+        "SELECT sources FROM hmda_register_lineage WHERE credit_request_id = ? AND quarter = ?", (CR, "2027Q1")
+    ).fetchone()
+    assert any(source["kind"] == "fact" and source["id"] == fact_id for source in json.loads(stored[0])["fig:17"])
+    _fact(hrt, "collateral", COL, "county_fips", "17017")
+    found = make(hrt, draft=True)
+    assert fields_of(found["content"])[1][16] == "19153"
+
+
+def test_uli_letter_suffix_is_rejected_by_register_and_fig_export(hrt):  # noqa: F811
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    invalid = row["uli"][:-2] + "AB"
+    row["uli"] = invalid
+    assert not hmda.check_uli(invalid)
+    assert "uli has a wrong check digit" in hmda.validate_row(row)
+    content, gaps = hmda._render(hrt, load_guide(hrt.reference_dir, YEAR), [row], withheld=False)
+    assert fields_of(content)[1][2] == ""
+    assert any(gap["field_number"] == 3 and gap["record"] == 2 for gap in gaps)
+
+
+def test_reverse_mortgage_unknown_is_not_false_or_automatic_na(hrt):  # noqa: F811
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    assert "108" not in row["fig_values"]
+    assert row["fig_values"]["59"][0] == ""
+    assert "reverse" in row["fig_values"]["59"][1].lower()
+    _fact(hrt, "credit_request", CR, "reverse_mortgage", False)
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    assert row["fig_values"]["108"] == ["2", ""]
+    assert row["fig_values"]["59"][0] not in {"", "NA"}
+    _fact(hrt, "credit_request", CR, "reverse_mortgage", True)
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    assert row["fig_values"]["108"] == ["1", ""]
+    assert row["fig_values"]["59"] == ["NA", ""]
+
+
+def test_locked_reverse_scope_does_not_change_after_live_fact_edit(hrt):  # noqa: F811
+    _fact(hrt, "credit_request", CR, "reverse_mortgage", True)
+    lock_the_year(hrt)
+    before = fields_of(make(hrt, draft=True)["content"])[1]
+    assert (before[58], before[107]) == ("NA", "1")
+    _fact(hrt, "credit_request", CR, "reverse_mortgage", False)
+    after = fields_of(make(hrt, draft=True)["content"])[1]
+    assert (after[58], after[107]) == ("NA", "1")
+
+
+def test_locked_export_reports_state_county_conflict_with_unchanged_transmittal(hrt):  # noqa: F811
+    from tests.reports.test_reports import COL
+
+    _fact(hrt, "collateral", COL, "address", {"state": "IA", "city": "Ames", "line1": "1 Main", "postal_code": "50010"})
+    _fact(hrt, "collateral", COL, "county_fips", "17017")
+    lock_the_year(hrt)
+    found = make(hrt, draft=True)
+    sheet, row = fields_of(found["content"])
+    assert sheet[0] == "1" and sheet[14] == LEI
+    assert (row[14], row[16]) == ("IA", "17017")
+    assert any(item["edit"] == "V716-prefix" for item in found["validation"]["findings"])
+    assert any(item["edit"] == "V716" for item in found["validation"]["not_run"])
+
+
+def test_unknown_reverse_keeps_independent_reg_z_exemption_na(hrt):  # noqa: F811
+    _determine(hrt, "AR-03", CR, "exempt_business_or_agricultural_purpose")
+    row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
+    assert "108" not in row["fig_values"]
+    assert row["fig_values"]["59"] == ["NA", ""]

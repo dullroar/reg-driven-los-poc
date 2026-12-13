@@ -36,6 +36,7 @@ def fixture(year=2027):
         4: f"{year}0101",
         11: "3",
         12: f"{year}0201",
+        57: "NA",
         62: "8888",
         63: "9999",
         64: "9",
@@ -209,3 +210,59 @@ def test_hmda_dti_edits_preserve_relied_on_denial_and_check_nonapplicability(yea
     assert any(item["edit"] == "V680" for item in validate(ts, lar, year)["findings"])
     lar[79] = "NA"
     assert not any(item["edit"] in {"V679", "V680"} for item in validate(ts, lar, year)["findings"])
+
+
+@pytest.mark.parametrize("income", ["-13", "0", "42", "NA"])
+def test_v654_accepts_signed_integer_income_and_na(income):
+    ts, lar = fixture()
+    lar[56] = income
+    lar[91] = "NA"
+    result = validate(ts, lar)
+    assert "V654" in result["ran"]
+    assert not any(item["edit"] == "V654" for item in result["findings"])
+
+
+@pytest.mark.parametrize("income", ["-1.5", "+2", "abc", ""])
+def test_v654_rejects_noninteger_income(income):
+    ts, lar = fixture()
+    lar[56], lar[91] = income, "NA"
+    result = validate(ts, lar)
+    assert any(item["edit"] == "V654" for item in result["findings"])
+
+
+def test_v654_requires_na_for_affordable_multifamily_units():
+    ts, lar = fixture()
+    lar[56], lar[91] = "-13", "3"
+    assert any(item["edit"] == "V654" for item in validate(ts, lar)["findings"])
+
+
+def test_state_county_prefix_conflict_is_visible_without_claiming_full_v716():
+    ts, lar = fixture()
+    lar[14], lar[16] = "IA", "17017"
+    result = validate(ts, lar)
+    assert any(item["edit"] == "V716-prefix" for item in result["findings"])
+    assert "V716" not in result["ran"]
+    assert any(item["edit"] == "V716" for item in result["not_run"])
+    lar[16] = "19153"
+    assert not any(item["edit"] == "V716-prefix" for item in validate(ts, lar)["findings"])
+    lar[14], lar[16] = "NA", "17017"
+    assert not any(item["edit"] == "V716-prefix" for item in validate(ts, lar)["findings"])
+
+
+def test_missing_state_reference_reports_partial_check_not_run(tmp_path):
+    import shutil
+
+    shutil.copy(REFERENCE / "hmda_fig_published_edits.json", tmp_path)
+    ts, lar = fixture()
+    text = "|".join(ts) + "\n" + "|".join(lar) + "\n"
+    result = validate_fig(text, load_guide(REFERENCE, 2027), reference_dir=tmp_path)
+    assert any(item["edit"] == "V716-prefix" for item in result["not_run"])
+    assert any(item["edit"] == "V716" for item in result["not_run"])
+
+
+def test_signed_income_does_not_allow_negative_other_numeric_fields():
+    from los.reports.hmda_fig_format import _check_cell
+
+    guide = load_guide(REFERENCE, 2027)
+    units = next(field for field in guide.fields[2] if field.number == 91)
+    assert _check_cell(2, units, ("-3", ""))[0] == ""
