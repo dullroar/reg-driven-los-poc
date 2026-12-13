@@ -30,3 +30,8 @@ Source: [FZD audit](https://github.com/dullroar/compliance_poc/blob/04769ee018c0
 The source changes its previous two-amount reading to one combined minimum, defaults absent HELOC and nonperforming facts to no exception, adds the FEMA identity duty and an own-servicer NFIP shortcut, sets 2019-07-01 as the private-rule boundary, treats absent written sufficiency or FCA determination as a failed acceptance condition, and adopts a 10-day policy review threshold. The issue records the narrower LOS implementations and preserves these differences. Its FZD-F18 sample work is a shared sibling task, not a waiver.
 
 AR-16 is version 3 because exemption and combined coverage calculations changed. Baseline regressions exposed the small-loan fallback, missing contents total, bare private basis, and false association escrow layer. The seller action is a new evidence path; the normal receipt path is retained. The exact step gate and focused workflow and API checks are recorded by the driver. No test treats a safety hold or an unknown fact as a proved violation.
+
+The full check at `c7003bc` passed on 2026-12-12 with lint and formatting,
+26 catalog tests, 5,082 other tests and 23 subtests. All 68 synthetic HTTP
+cases passed across 3,328 API calls. Both checks ran outside the sandbox
+using the offline dependency cache.
