@@ -10,11 +10,20 @@ touches:
   # Record and recheck the shared E-SIGN evidence for electronic appraisal copies.
   - src/los/services/disclosures.py
   - src/los/deadlines/engine.py
+  # Record written prior-sale diligence in the existing valuation workflow and reserve the attestation for it.
+  - src/los/operations/valuations.py
+  - src/los/services/valuation.py
+  - src/los/services/facts.py
   - tests/rules/test_ar05*.py
   - tests/api/test_hpml_pending_appraisal.py
+  - tests/api/operation_roles.d/s05-valuation.csv
   - tests/workflow/test_hpml_closing_evidence.py
   - docs/spec/issues/**
   - data/reference/**
+  # Generated API and reference documents for the typed prior-sale review.
+  - docs/api.md
+  - docs/openapi.json
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/hpml.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_hpml_pending_appraisal.py tests/workflow/test_hpml_closing_evidence.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hpml.md
