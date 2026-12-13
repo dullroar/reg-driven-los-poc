@@ -271,10 +271,12 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
         if not isinstance(closing, date) or closing < rate_set_date:
             try:
                 year = max(rate_set_date.year, ctx.as_of.year)
-                current = ctx.param(f"hpml_appraisal_exemption.{year}.amount")  # check_rule_reads: ignore
+                current = ctx.param(  # check_rule_reads: ignore (annual table)
+                    f"hpml_appraisal_exemption.{year}.amount"
+                )
                 try:
-                    following = ctx.param(
-                        f"hpml_appraisal_exemption.{year + 1}.amount"  # check_rule_reads: ignore
+                    following = ctx.param(  # check_rule_reads: ignore (annual table)
+                        f"hpml_appraisal_exemption.{year + 1}.amount"
                     )
                 except MissingFact:
                     following = current
