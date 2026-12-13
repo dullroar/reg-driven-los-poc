@@ -98,7 +98,10 @@ The YBS timing sentence contained wording prohibited by the existing screen styl
 check, and the web directory test still expected the old unverified YBS recipient.
 The timing sentence now points to the same annual instructions, and the web test
 checks the funding bank while retaining the separate HMDA and other receiver
-assertions. The earlier synthetic system checkpoint passed 68 cases and 3,341
-assertions, and the demo proof passed 29 cases. The independent full recheck is
-pending. The seven affected web cases pass after the repair. The unchanged YBS
-gate passes 67 tests and the issue check; lint, context and whitespace pass.
+assertions. All seven affected web cases and the 67-test YBS gate passed after
+the repair. The earlier synthetic system run at `8ef6c77c` passed all 68 cases
+across 3,341 API calls, and the demo prepared 29 files. On 2026-12-12 the
+independent full recheck on the corrected scratch tree `1b0cef63` passed lint
+and formatting, 26 catalog tests, 5,203 other tests and 23 subtests. This
+checkpoint's repair landed as `20698056`. Tests used synthetic data and local
+transport outside the sandbox.
