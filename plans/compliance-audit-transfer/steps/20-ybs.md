@@ -9,6 +9,8 @@ touches:
   - src/los/reports/ybs.py
   - tests/rules/test_ar14.py
   - tests/api/test_b04_classification_report.py
+  # Verify the sourced YBS receiver in the existing reporting directory API.
+  - tests/api/test_reports.py
   - tests/reports/test_b04_classification_report.py
   - docs/spec/issues/**
   - data/reference/**
