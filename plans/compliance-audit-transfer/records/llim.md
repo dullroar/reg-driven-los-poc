@@ -115,3 +115,7 @@ The exact step gate passed 46 tests and the issue check; the adjacent guarantee,
 relationship and G-01–G-04 checks passed 87 tests. Lint, context and whitespace
 checks passed. The separate rule-read check reports the unchanged dynamic
 parameter call in `ar05_hpml.py:276` from HEAD, outside this step.
+
+The synthetic HTTP run at `d4b7b30a` passed all 68 cases on 2026-12-12
+across 3,341 API calls. It ran against a local-only API outside the sandbox
+with the offline dependency cache.
