@@ -48,3 +48,11 @@ Source: sibling audit and follow-up at `04769ee018c048758029502b0461c92fd1ddcf46
 On 2026-12-12 the examiner API baseline failed because it had no audit evidence output. A synthetic retained-record regression then demonstrated a locked HMDA value of 1.500 and an AR-05 value of 1.250 with the same request and exact fact ID. It also exercises an exact match, a 0.001 difference between AR-05 and its own source, a locked row with two candidate source versions, a register build preceding its purported source fact, missing facts, a check not run, duplicate and unresolved citation strings, and the examiner print view. The multi-version case is not called a conflict. The separately booked-loan API test creates the file through public writers, confirms the scoped EV-16 and loan fact match, and verifies that a synthetic changed loan fact produces a conflict. An unscoped legacy EV-16 stays not run. Missing checks remain visible. No restricted monitoring value appears in the examiner view.
 
 The unchanged gate and adjacent examiner, citation and locked-lineage checks passed together: 62 tests outside the sandbox with the scoped consummation addition. The final examiner API and print wording checks passed separately (7 tests). The public-writer booked-loan check passed separately after its new assertion. Issues (151), context, API parity and docs, generated OpenAPI, rule reads, lint and whitespace checks passed. The sandbox stalls at the AnyIO worker boundary. The full suite and other cross-regime comparisons remain for integration.
+
+The first joined suite passed 5,205 tests and 23 subtests and found two failures
+in the protected examiner screen text check. The display now uses the existing
+loan-name resolver, readable empty-state labels and the term “credit request.”
+The protected assertions remain intact. Outside-sandbox verification on
+2026-12-12 passed the two original screen checks and eight adjacent examiner
+API and browser tests independently. The worker also passed the 43-test joined
+auditor selection.

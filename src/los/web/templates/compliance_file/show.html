@@ -78,7 +78,7 @@
       <td>{{ audit_labels.get(item.check, item.check | replace("_", " ")) }}</td>
       <td>{{ item.status | capitalize }}</td>
       <td>{{ ("credit_request:" ~ item.credit_request_id) | name }}</td>
-      <td>{% if item.event %}Consummation event {{ item.event.event_id }}: {{ item.event.value | datetime }} (recorded {{ item.event.recorded_at | datetime }}). Loan {{ item.loan.loan_id }}: {{ item.loan.value | datetime }} (fact {{ item.loan.fact_id }}, recorded {{ item.loan.recorded_at | datetime }}).
+      <td>{% if item.event %}Consummation event {{ item.event.event_id }}: {{ item.event.value | datetime }} (recorded {{ item.event.recorded_at | datetime }}). Loan {{ ("loan:" ~ item.loan.loan_id) | name }}: {{ item.loan.value | datetime }} (fact {{ item.loan.fact_id }}, recorded {{ item.loan.recorded_at | datetime }}).
         {% else %}Source {{ item.source.value }} (fact {{ item.fact_id }}, {{ item.source.recorded_at | datetime }}).
         AR-05 {{ item.hpml.value }} (<a href="/lineage/{{ item.hpml.determination_id }}">determination lineage</a>, {{ item.hpml.recorded_at | datetime }}).
         {% if item.hmda %}HMDA {{ item.hmda.value }} ({{ item.hmda.quarter }}, built {{ item.hmda.recorded_at | datetime }}, locked {{ item.hmda.locked_at | datetime }}).{% endif %}{% endif %}
@@ -88,10 +88,10 @@
   </table>
   {% else %}<p>No comparable evidence is on record.</p>{% endif %}
   <details open><summary>Checks not run ({{ head.audit.not_run | length }})</summary>
-    <ul>{% for item in head.audit.not_run %}<li>{{ audit_labels.get(item.check, item.check | replace("_", " ")) }}{% if item.rule_id %}: {{ item.rule_id }}{% endif %}{% if item.subject_ref %}, {{ item.subject_ref | name }}{% elif item.credit_request_id %}, {{ ("credit_request:" ~ item.credit_request_id) | name }}{% endif %}{% if item.quarter %}, {{ item.quarter }}{% endif %}: {{ item.reason }}</li>{% else %}<li>None recorded.</li>{% endfor %}</ul>
+    <ul>{% for item in head.audit.not_run %}<li>{{ audit_labels.get(item.check, item.check | replace("_", " ")) }}{% if item.rule_id %}: {{ item.rule_id }}{% endif %}{% if item.subject_ref %}, {{ item.subject_ref | name }}{% elif item.credit_request_id %}, {{ ("credit_request:" ~ item.credit_request_id) | name }}{% endif %}{% if item.quarter %}, {{ item.quarter }}{% endif %}: {{ item.reason }}</li>{% else %}<li>No checks are recorded.</li>{% endfor %}</ul>
   </details>
   <details open><summary>Missing evidence ({{ head.audit.missing_evidence | length }})</summary>
-    <ul>{% for item in head.audit.missing_evidence %}<li>{{ item.rule_id }}, {{ item.subject_ref | name }}: <a href="/lineage/{{ item.determination_id }}">Review determination evidence</a>.</li>{% else %}<li>None recorded.</li>{% endfor %}</ul>
+    <ul>{% for item in head.audit.missing_evidence %}<li>{{ item.rule_id }}, {{ item.subject_ref | name }}: <a href="/lineage/{{ item.determination_id }}">Review determination evidence</a>.</li>{% else %}<li>No missing evidence is recorded.</li>{% endfor %}</ul>
   </details>
   <details open><summary>Citations for review ({{ head.audit.citation_review.unresolved | length }} unresolved; {{ head.audit.citation_review.duplicates | length }} duplicated)</summary>
     <p>An unresolved citation was not linked by the resolver. This does not mean it is invalid.</p>

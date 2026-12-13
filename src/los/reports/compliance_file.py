@@ -470,7 +470,7 @@ def _spread_audit(rt: Runtime, application_id: str, recorded: dict) -> tuple[lis
                 {
                     "check": "hpml_hmda_rate_spread",
                     "credit_request_id": request,
-                    "reason": "No locked HMDA register row exists for this request.",
+                    "reason": "No locked HMDA register row exists for this credit request.",
                 }
             )
         for entry in rows:
@@ -540,7 +540,7 @@ def _consummation_audit(rt: Runtime, application_id: str) -> tuple[list[dict], l
                 {
                     "check": "consummation_event_loan_time",
                     "credit_request_id": request,
-                    "reason": "One request-scoped consummation event and one loan are required.",
+                    "reason": "One consummation event scoped to the credit request and one loan are required.",
                 }
             )
             continue
