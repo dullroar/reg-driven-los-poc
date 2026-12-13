@@ -9,6 +9,8 @@ touches:
   - src/los/deadlines/escrow_*.py
   - src/los/operations/respa*.py
   - src/los/operations/escrow.py
+  # Resolve the statutory authority for a voluntary escrow statement in the existing citation operation.
+  - src/los/operations/citations.py
   - src/los/workflow/respa_fee_guard.py
   - tests/*/test_*respa*.py
   - tests/*/test_*escrow*.py
