@@ -367,7 +367,14 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
             )
         )
 
-    blockers.extend(determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"]))
+    found = determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"])
+    ar15 = determinations.current(rt.conn, "AR-15", application_id)
+    if ar15 is not None and {"included_guarantees", "recorded_exposure"} <= ar15.details.keys():
+        found = [
+            Blocker(item.code, ar15.rationale, item.spec_id) if item.code == "AR-15_INDETERMINATE" else item
+            for item in found
+        ]
+    blockers.extend(found)
 
     def outcome(rule_id: str) -> str | None:
         return determinations.effective_outcome(rt.conn, rule_id, application_id)

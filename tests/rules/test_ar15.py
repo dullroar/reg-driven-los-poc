@@ -329,3 +329,87 @@ def test_the_note_amount_comes_before_the_requested_amount():
     result = run(context({"A": "27500000.00"}, requests=(request,)))
     assert result.outcome == "within_limit"
     assert amount(result, "new_commitment") == Decimal("2500000.00")
+
+
+def test_included_guarantee_cannot_exceed_recorded_provider_exposure():
+    from tests.rules.test_b02_guarantee_attribution import guarantee_case
+
+    basis = {
+        "obligation_id": "O1",
+        "outstanding_amount": "20000000",
+        "as_of": "2027-03-01",
+        "provider_exposure_fact_id": "test:party:A:existing_exposure",
+        "already_in_provider_exposure": True,
+    }
+    result = guarantee_case(amount="15000000", basis=basis)
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ()
+    assert "15000000" in result.rationale and "10000000" in result.rationale
+
+
+def included_guarantee_context(provider="10000000.00", amounts=("6000000", "6000000"), *, duplicate=False):
+    ctx = context({"A": provider, "B": "20000000"}, requests=("1000000",))
+    source = ctx._source
+    source._children[("party", "A", "credit_enhancement")] = [f"G{i}" for i in range(len(amounts))]
+    for i, amount in enumerate(amounts):
+        guarantee = f"G{i}"
+        request = "B-REQUEST" if duplicate else f"B-REQUEST-{i}"
+        source._parents[("credit_enhancement", guarantee, "credit_request")] = request
+        source._facts[("credit_enhancement", guarantee)] = {
+            "provider_party_id": "A",
+            "protected_party_id": "B",
+            "enhancement_type": "guarantee",
+            "effective_date": date(2026, 1, 1),
+            "covered_amount": Decimal(amount),
+            "coverage_base": {
+                "obligation_id": request,
+                "outstanding_amount": "20000000",
+                "as_of": "2027-03-01",
+                "provider_exposure_fact_id": "test:party:A:existing_exposure",
+                "already_in_provider_exposure": True,
+            },
+        }
+    return ctx
+
+
+def test_distinct_included_guarantees_cannot_exceed_exposure_in_aggregate():
+    result = run(included_guarantee_context())
+    assert result.outcome == "indeterminate"
+    assert "12000000" in result.rationale and "10000000" in result.rationale
+
+
+def test_duplicate_included_guarantee_scope_is_not_counted_twice():
+    result = run(included_guarantee_context(duplicate=True))
+    assert result.outcome == "within_limit"
+    assert Decimal(result.details["borrower_total"]) == Decimal("11000000")
+
+
+def test_conflict_does_not_hide_proven_exposure_over_limit():
+    result = run(included_guarantee_context(provider="31000000.00", amounts=("16000000", "16000000")))
+    assert result.outcome == "over_limit"
+    assert "31000000" in result.rationale and "32000000" in result.rationale
+
+
+def test_valid_same_terms_exception_is_not_an_included_exposure_conflict():
+    ctx = included_guarantee_context(amounts=("15000000",))
+    ctx._source._facts[("credit_enhancement", "G0")]["same_terms_evidence"] = {
+        "decision_reference": "D1",
+        "terms_reference": "T1",
+        "document_id": "DOC1",
+        "assessed_without_guarantee": True,
+        "same_basic_terms": True,
+        "as_of": "2027-03-01",
+        "protected_exposure_fact_id": "test:party:B:existing_exposure",
+    }
+    result = run(ctx)
+    assert result.outcome == "within_limit"
+    assert Decimal(result.details["borrower_total"]) == Decimal("11000000")
+
+
+@pytest.mark.parametrize("parties", [(("B", "borrower"), ("A", "borrower")), (("A", "borrower"), ("B", "borrower"))])
+def test_known_borrower_over_limit_is_not_hidden_by_other_missing_borrower(parties):
+    result = run(context({"A": "31000000"}, parties=parties, requests=("1000000",)))
+    assert result.outcome == "over_limit"
+    assert result.details["total_is_lower_bound"] is True
+    assert "31000000" in result.rationale
+    assert result.missing_facts == ("party:B:existing_exposure",)

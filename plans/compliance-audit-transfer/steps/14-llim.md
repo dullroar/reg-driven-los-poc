@@ -1,6 +1,6 @@
 ---
 id: 14-llim
-status: pending
+status: done
 depends_on: [13-hvcre]
 touches:
   - src/los/rules/ar15_lending_limit.py
@@ -15,9 +15,9 @@ touches:
   - plans/compliance-audit-transfer/records/llim.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar15.py tests/api/test_b02_guarantees.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/llim.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T01:14:58Z"
+evidence: "python3 scripts/dev.py test tests/rules/test_ar15.py tests/api/test_b02_guarantees.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/llim.md passed On 2026-12-12 the unchanged lending-limit gate passed independently outside the sandbox with 46 tests and 144 issue files. Another 87 guarantee, relationship and offer-gate tests passed. Lint, context, rule reads and whitespace passed. All 18 findings have dispositions. See records/llim.md."
 ---
 
 # LLIM

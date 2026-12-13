@@ -180,3 +180,57 @@ def test_guarantee_scope_and_generic_child_guard(api):
         "u-officer",
     )
     assert response.status_code == 400
+
+
+@pytest.mark.operation("guarantees.record", "determinations.run", "determinations.get", "gates.check")
+def test_included_guarantee_conflict_is_visible_and_blocks_provider_decision(api):
+    from tests.api.test_relationships import determination
+
+    provider_app = new_application(api)
+    provider = borrower(
+        api, provider_app, {"party_kind": "individual", "legal_name": "Provider", "existing_exposure": "10000000"}
+    )
+    credit_request(api, provider_app, "1000000")
+    protected_app = new_application(api)
+    protected = borrower(
+        api, protected_app, {"party_kind": "individual", "legal_name": "Protected", "existing_exposure": "20000000"}
+    )
+    request = credit_request(api, protected_app, "20000000")
+    exposure = ok(api.get(f"/entities/party/{provider}/facts", "u-officer"))["facts"]["existing_exposure"]
+    doc = ok(api.post("/documents", {"document_type": "tax_return", "source": "applicant"}, "u-officer"))["document_id"]
+    body = {
+        "credit_request_id": request,
+        "provider_party_id": provider,
+        "protected_party_id": protected,
+        "values": {
+            "covered_amount": "15000000",
+            "effective_date": "2026-01-01",
+            "document_id": doc,
+            "signature_basis": "voluntary",
+            "coverage_base": {
+                "obligation_id": request,
+                "outstanding_amount": "20000000",
+                "as_of": "2027-03-01",
+                "provider_exposure_fact_id": exposure["fact_id"],
+                "already_in_provider_exposure": True,
+            },
+            "signature_evidence": {
+                "document_id": doc,
+                "applicant_qualifies": True,
+                "additional_liability_needed": False,
+                "applicant_selected_provider": True,
+                "creditor_required": False,
+                "business_role": None,
+                "relationship": "none",
+            },
+        },
+    }
+    ok(api.post(f"/applications/{protected_app}/guarantees", body, "u-officer"))
+    ok(api.post(f"/applications/{provider_app}/determinations/run", {}, "u-officer"))
+    result = determination(api, provider_app, "AR-15")
+    assert result["outcome"] == "indeterminate"
+    assert "15000000" in result["rationale"] and "10000000" in result["rationale"]
+    gate = ok(api.get(f"/applications/{provider_app}/gates/G-03", "u-officer"))
+    blocker = next(item for item in gate["blockers"] if item["code"] == "AR-15_INDETERMINATE")
+    assert "15000000" in blocker["text"] and "10000000" in blocker["text"]
+    assert "Review the conflict" in blocker["text"]
