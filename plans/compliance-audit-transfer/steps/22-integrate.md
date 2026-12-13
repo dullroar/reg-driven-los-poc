@@ -1,6 +1,6 @@
 ---
 id: 22-integrate
-status: pending
+status: done
 depends_on: [21-auditor]
 touches:
   - docs/spec/regulation-driven-loan-origination-requirements.md
@@ -28,9 +28,9 @@ touches:
   - plans/compliance-audit-transfer/records/verification.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/check_api_parity.py --docs && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/check_context.py && python3 scripts/spec_sync.py check && test -s plans/compliance-audit-transfer/records/verification.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T02:50:13Z"
+evidence: "python3 scripts/dev.py check && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/check_api_parity.py --docs && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/check_context.py && python3 scripts/spec_sync.py check && test -s plans/compliance-audit-transfer/records/verification.md passed On 2026-12-12 America/Denver the unchanged postpublication gate exited 0. Lint and format, 26 catalog tests, 5,207 other tests and 23 subtests passed. Strict traces cleared 218 IDs and accounted for 240 requirements. All 214 operations had API test coverage and all 151 issue files passed. All 70 synthetic HTTP cases passed across 3,483 API calls. Context, gist digest and record checks passed. Operator-authorized gist version c9c16411b627 was verified online against the frozen digest. See records/verification.md."
 ---
 
 # Integrate
