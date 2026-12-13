@@ -92,3 +92,13 @@ the funding FCB or ACB as the recipient of annual association data; the bank
 aggregates and reports to FCA. The filing date follows annual instructions, and
 this LOS report is a booked-loan subset, not a complete filing. The approved API
 catalog test correction keeps the separate HMDA receiver unresolved.
+
+The full checkpoint passed 5,196 tests and 23 subtests, with seven web failures.
+The YBS timing sentence contained wording prohibited by the existing screen style
+check, and the web directory test still expected the old unverified YBS recipient.
+The timing sentence now points to the same annual instructions, and the web test
+checks the funding bank while retaining the separate HMDA and other receiver
+assertions. The earlier synthetic system checkpoint passed 68 cases and 3,341
+assertions, and the demo proof passed 29 cases. The independent full recheck is
+pending. The seven affected web cases pass after the repair. The unchanged YBS
+gate passes 67 tests and the issue check; lint, context and whitespace pass.
