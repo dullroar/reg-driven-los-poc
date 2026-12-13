@@ -20,6 +20,11 @@ def test_escrow_statement_deadline_uses_actual_settlement(rt, establish_escrow):
     rt.conn.execute(
         "INSERT INTO document (id, created_at, created_by) VALUES ('settlement', ?, 'u')", (now.isoformat(),)
     )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at) "
+        "VALUES ('AR-20', '1', 'credit_request', 'r', 'covered', '{}', ?)",
+        (now.isoformat(),),
+    )
     account = establish_escrow(rt, "a", "r", "u")
     rt.clock.set(now + timedelta(days=2))
     record_settlement(
@@ -122,6 +127,11 @@ def test_escrow_later_optional_account_has_own_first_payment(rt, establish_escro
         "INSERT INTO document (id, created_at, created_by) VALUES ('settlement', ?, 'u')", (now.isoformat(),)
     )
     rt.store.set("credit_request", "r", "first_payment_date", date(2026, 4, 1), source="seed", collected_by="u")
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, evaluated_at) "
+        "VALUES ('AR-20', '1', 'credit_request', 'r', 'covered', '{}', ?)",
+        (now.isoformat(),),
+    )
     account = establish_escrow(rt, "a", "r", "u", loan_condition=False)
     record_settlement(
         Call(

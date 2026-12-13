@@ -141,11 +141,13 @@ def evaluate(rt, app, request, trigger):
 
 
 @implements("DL-36", "DL-37", "DL-38", "228")
-def sync(rt, app, now):
+def sync(rt, app, now, *, recheck=False, rule_filter=None):
     triggers = events_of(rt, app, OPENED)
     if not triggers:
         return
     for trigger in triggers:
+        if rule_filter is not None and trigger.payload.get("rule") != rule_filter:
+            continue
         request = trigger.payload.get("credit_request_id")
         if not rt.conn.execute(
             "SELECT 1 FROM credit_request WHERE id=? AND application_id=?", (request, app)
@@ -157,9 +159,16 @@ def sync(rt, app, now):
             "AND trigger_event_id=? AND class='M'",
             (app, trigger.payload["rule"], trigger.event_id),
         ).fetchone()
+        if recheck and (existing is None or existing["status"] != "open"):
+            continue
         if existing and existing["status"] == "met" and result.status != "met":
             continue
-        status = "open" if result.status == "review" else result.status
+        status = "open" if result.status == "review" or (recheck and result.status == "missed") else result.status
+        due = result.due.isoformat() if result.due else None
+        note = "Review documentary evidence." if status == "open" else ""
+        if result.status == "review" and due:
+            note += f" Calendar review date: {due}."
+            due = None
         rt.conn.execute(
             "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
             " satisfied_by_event_id, class, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'M', ?, ?)"
@@ -171,14 +180,17 @@ def sync(rt, app, now):
                 trigger.payload["rule"],
                 trigger.event_id,
                 request,
-                result.due.isoformat() if result.due else None,
+                due,
                 status,
                 result.evidence_id if status == "met" else None,
-                "Review documentary evidence." if status == "open" else "",
+                note,
                 now,
             ),
         )
         sync_task(rt, app, trigger.payload["rule"], trigger.event_id, status, TITLES[trigger.payload["rule"]])
+
+    if recheck:
+        return
 
     # A proved reversal needs fresh review, not reuse of the withdrawn occurrence.
     # Limit this draft to the single-request case because the existing unique key

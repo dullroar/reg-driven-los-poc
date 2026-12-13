@@ -11,6 +11,7 @@ CFPB = "https://www.consumerfinance.gov/rules-policy/regulations"
 FCA = "https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/xhtml/CFR-2025-title12-vol7.html"
 FCRA = "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681m.htm"
 USCODE_SECTIONS = {
+    "12:2609": "https://www.govinfo.gov/content/pkg/USCODE-2024-title12/html/USCODE-2024-title12-chap27-sec2609.htm",
     "15:1681m": FCRA,
     "15:1681g": "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681g.htm",
     "10:987": "https://www.govinfo.gov/content/pkg/USCODE-2024-title10/html/USCODE-2024-title10-subtitleA-partII-chap49-sec987.htm",
@@ -89,7 +90,7 @@ _CITATION = re.compile(
     r"(?P<comment>Regulation\s+Z\s+comment\s+3\(a\)-3)|(?P<prefix>12\s+CFR\s+|§{1,2}\s*)?"
     r"(?P<section>(?:1002|1003|1022|1024|1026|613|614|617|628)\.\d+)"
     r"(?P<paragraph>(?:\([A-Za-z0-9]+\))*)|(?P<short>\([A-Za-z0-9]+\))|(?P<abbrev>\d{3,4})(?![\w.])|"
-    r"(?P<statute>(?P<title>5|10|15)\s+U\.?S\.?C\.?\s*§?\s*(?P<usc>1681m|1681g|6103|987)(?:\([a-z0-9]+\))*)|"
+    r"(?P<statute>(?P<title>5|10|12|15)\s+U\.?S\.?C\.?\s*§?\s*(?P<usc>1681m|1681g|6103|2609|987)(?:\([a-z0-9]+\))*)|"
     r"(?P<part>12\s+CFR\s+part\s+(?:1024|613|617|628))|(?P<guidance>FCA YBS reporting guidance))",
     re.IGNORECASE,
 )

@@ -68,3 +68,33 @@ def test_respa_historical_met_and_current_x_scope_review_are_distinct(api):
     mark = respa(api)
     assert mark["mark"] == "attention"
     assert any(r["rule"] == "DL-37" and r["subject_id"] == REQUEST for r in mark["reasons"])
+
+
+def test_respa_required_use_review_stays_open_after_daily_job(api):
+    attest_home(api, APP, REQUEST, "s01-cl-1", "s01-col-1", OFFICER, "2027-02-22")
+    referral = api.post(
+        PATH,
+        {
+            "credit_request_id": REQUEST,
+            "recipient_party_id": PERSON,
+            "provider_party_id": "inst-party-appraiser",
+            "referral_at": "2027-03-01T08:00:00-06:00",
+            "source_document_id": document(api, "Synthetic referral"),
+            "relationship_evidence": "Synthetic interest",
+            "required_use": True,
+            "referrer_type": "lender",
+        },
+        OFFICER,
+    )
+    assert referral.status_code == 200, referral.text
+    import sqlite3
+
+    with sqlite3.connect(api.db) as conn:
+        conn.execute(
+            "UPDATE deadline SET due_at='2027-03-01' WHERE deadline_rule_id='DL-39' AND application_id=?", (APP,)
+        )
+    assert api.post("/jobs/daily", {"today": "2027-03-02"}, "u-admin").status_code == 200
+    rows = api.get(f"/applications/{APP}/deadlines", OFFICER).json()["legal"]
+    row = next(item for item in rows if item["deadline_rule_id"] == "DL-39")
+    assert row["status"] == "open"
+    assert "timing alternative" in row["note"]

@@ -100,7 +100,7 @@ def _valid_provision(rt, trigger, provided):
 
 
 @implements("DL-35", "227")
-def sync_counseling(rt, application_id, now):
+def sync_counseling(rt, application_id, now, *, recheck=False):
     """Project ordinary §1024.20 timing without using the Regulation Z trigger."""
     triggers = events_of(rt, application_id, OPENED)
     if not triggers:
@@ -140,6 +140,8 @@ def sync_counseling(rt, application_id, now):
             "AND trigger_event_id=? AND class='M'",
             (application_id, trigger.event_id),
         ).fetchone()
+        if recheck and (existing is None or existing["status"] != "open"):
+            continue
         if existing is not None and existing["status"] == "met":
             continue  # Keep evidence of a prior timely act even after a later disposition.
         due, proof = _due(rt, trigger), None
@@ -166,21 +168,44 @@ def sync_counseling(rt, application_id, now):
             status, note = "not_applicable", "The applicant withdrew or the lender denied before the last business day."
         elif terminal is not None and _day(terminal) == due:
             status, note = "open", "Verify whether the disposition was before the end of the period."
-        elif rt.clock.today() > due:
+        elif not recheck and rt.clock.today() > due:
             status, note = "missed", "No timely qualifying provision is on record."
         else:
             status, note = "open", "Written counseling list provision is due."
+        # The daily job marks every open row with an expired due date. Do not give
+        # it an operative deadline while coverage or same-day disposition is unresolved.
+        effective_due = due
+        if (
+            actual is None
+            or actual.outcome != "covered"
+            or (terminal is not None and due is not None and _day(terminal) == due and status == "open")
+        ):
+            effective_due = None
+            if due is not None and status == "open":
+                note += f" Calendar review date: {due.isoformat()}."
         rt.conn.execute(
             "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status,"
             " satisfied_by_event_id, class, note, created_at) VALUES (?, 'DL-35', ?, ?, ?, ?, ?, 'M', ?, ?)"
             " ON CONFLICT (application_id, deadline_rule_id, trigger_event_id, class) DO UPDATE SET"
             " due_at=excluded.due_at, status=excluded.status, satisfied_by_event_id=excluded.satisfied_by_event_id,"
             " note=excluded.note",
-            (application_id, trigger.event_id, request, due.isoformat() if due else None, status, proof, note, now),
+            (
+                application_id,
+                trigger.event_id,
+                request,
+                effective_due.isoformat() if effective_due else None,
+                status,
+                proof,
+                note,
+                now,
+            ),
         )
         sync_task(
             rt, application_id, "DL-35", trigger.event_id, status, "Provide the written homeownership counseling list."
         )
+
+    if recheck:
+        return
 
     # Do not reuse or rewrite the historical ended occurrence after an actual reversal.
     # This prototype is limited to one request because reversal event keys are not subject-scoped.

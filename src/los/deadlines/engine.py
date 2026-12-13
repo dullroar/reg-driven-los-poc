@@ -1117,6 +1117,30 @@ def mark_missed(rt: Runtime, today: date) -> int:
     count = 0
     with transaction(rt.conn):
         _retire_replaced_triggers(rt)
+        from los.deadlines.escrow_statement import sync_escrow_statements
+        from los.deadlines.respa_counseling import sync_counseling
+        from los.deadlines.respa_referral_projection import sync_referrals
+        from los.deadlines.respa_x_projection import sync as sync_respa_x
+
+        refreshers = {
+            "DL-35": sync_counseling,
+            "DL-39": sync_referrals,
+            "DL-40": sync_escrow_statements,
+        }
+        candidates = rt.conn.execute(
+            "SELECT DISTINCT application_id, deadline_rule_id FROM deadline "
+            "WHERE status='open' AND (due_at < ? OR (deadline_rule_id='DL-40' AND due_at IS NULL)) "
+            "AND deadline_rule_id IN ('DL-35', 'DL-36', 'DL-37', 'DL-38', 'DL-39', 'DL-40')",
+            (today.isoformat(),),
+        ).fetchall()
+        for candidate in candidates:
+            rule_id = candidate["deadline_rule_id"]
+            if rule_id in {"DL-36", "DL-37", "DL-38"}:
+                sync_respa_x(
+                    rt, candidate["application_id"], rt.clock.now().isoformat(), recheck=True, rule_filter=rule_id
+                )
+            else:
+                refreshers[rule_id](rt, candidate["application_id"], rt.clock.now().isoformat(), recheck=True)
         for row in rt.conn.execute(
             "SELECT deadline_id, deadline_rule_id FROM deadline WHERE status = 'open' AND due_at IS NOT NULL"
             " AND due_at < ?",
