@@ -7,6 +7,8 @@ touches:
   - src/los/rules/respa_*.py
   - src/los/deadlines/respa_*.py
   - src/los/deadlines/escrow_*.py
+  # Refresh previously stored RESPA review rows before the shared daily overdue check.
+  - src/los/deadlines/engine.py
   - src/los/operations/respa*.py
   - src/los/operations/escrow.py
   # Resolve the statutory authority for a voluntary escrow statement in the existing citation operation.
