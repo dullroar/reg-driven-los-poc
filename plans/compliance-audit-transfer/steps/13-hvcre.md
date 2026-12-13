@@ -11,6 +11,8 @@ touches:
   - tests/api/test_b05_hvcre_reclassification.py
   - docs/spec/issues/**
   - data/reference/**
+  # Generated reference for the bounded Appendix A project evidence.
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/hvcre.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar19.py tests/api/test_b05_hvcre_reclassification.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hvcre.md
