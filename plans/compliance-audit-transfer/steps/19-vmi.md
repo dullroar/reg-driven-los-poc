@@ -7,11 +7,15 @@ touches:
   - src/los/monitoring.py
   - src/los/operations/monitoring.py
   - src/los/reports/hmda_fig_monitoring.py
+  # Freeze the restricted per-party collection context and its fact ID with the register row.
+  - src/los/reports/hmda.py
   - tests/test_monitoring.py
   - tests/api/test_monitoring.py
   - tests/reports/test_hmda_fig_monitoring.py
+  - tests/reports/test_hmda_lar.py
   - docs/spec/issues/**
   - data/reference/**
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/vmi.md
 lane: none
 gate: python3 scripts/dev.py test tests/test_monitoring.py tests/api/test_monitoring.py tests/reports/test_hmda_fig_monitoring.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/vmi.md
