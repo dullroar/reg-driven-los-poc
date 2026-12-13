@@ -629,6 +629,40 @@ def ec02(c: Case):
         },
         source="document",
     )
+    unsupported = determinations(c, app).get("AR-05", {})
+    detail = c.ok(
+        c.api.get(f"/determinations/{unsupported['determination_id']}", OFFICER), "read unreviewed HPML details"
+    )
+    c.expect(
+        detail["details"].get("second_appraisal_status") == "pending",
+        "seller facts remain pending without written evidence and review",
+        detail["details"],
+    )
+    documents = []
+    for source in ("Fictional prior sale record", "Fictional purchase contract"):
+        document = c.ok(
+            c.api.post("/documents", {"document_type": "other", "source": source, "application_id": app}, OFFICER),
+            f"record {source.lower()}",
+        )
+        documents.append(document["document_id"])
+    c.ok(
+        c.api.post(
+            f"/credit-requests/{request}/hpml-prior-sale-review",
+            {
+                "evidence": {
+                    "collateral_id": ids["collateral"],
+                    "sale_document_id": documents[0],
+                    "contract_document_id": documents[1],
+                    "rationale": "Reviewed the fictional prior sale record and purchase contract.",
+                    "written_sources_reviewed": True,
+                    "conflicting_information": False,
+                    "sale_price_is_actual": True,
+                }
+            },
+            UW1,
+        ),
+        "review the prior sale and contract evidence",
+    )
     resolved = determinations(c, app).get("AR-05", {})
     detail = c.ok(c.api.get(f"/determinations/{resolved['determination_id']}", OFFICER), "read resolved HPML details")
     c.expect(resolved.get("outcome") == "hpml", "APR 8.050 gives HPML", resolved)
