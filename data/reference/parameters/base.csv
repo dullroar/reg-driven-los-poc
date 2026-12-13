@@ -69,3 +69,8 @@ hmda_contact_postal_abbreviation,institution,Unknown,Text,,2026-01-01,,P,Not rec
 hmda_contact_zip,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
 hmda_federal_agency,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
 hmda_tax_id,institution,Unknown,Text,,2026-01-01,,P,Not recorded; institution must supply supported reporting data,P-0
+hvcre_ltv_raw_land_pct,regulatory,65,Decimal,percent,2026-03-01,,V,12 CFR 628 Appendix A Table A (91 FR 3027),
+hvcre_ltv_land_development_pct,regulatory,75,Decimal,percent,2026-03-01,,V,12 CFR 628 Appendix A Table A (91 FR 3027),
+hvcre_ltv_commercial_construction_pct,regulatory,80,Decimal,percent,2026-03-01,,V,12 CFR 628 Appendix A Table A (91 FR 3027),
+hvcre_ltv_residential_construction_pct,regulatory,85,Decimal,percent,2026-03-01,,V,12 CFR 628 Appendix A Table A (91 FR 3027),
+hvcre_ltv_improved_property_pct,regulatory,85,Decimal,percent,2026-03-01,,V,12 CFR 628 Appendix A Table A (91 FR 3027),

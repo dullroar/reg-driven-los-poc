@@ -135,6 +135,10 @@ class RuleContext:
         lookup = getattr(self._source, "documented_request_fact", None)
         return bool(version is not None and lookup and lookup(request_id, attribute, version, value))
 
+    def request_document_linked(self, request_id: str, document_id: str, attribute: str) -> bool:
+        lookup = getattr(self._source, "request_document_linked", None)
+        return bool(lookup and lookup(request_id, document_id, attribute, self.as_of))
+
     def raw_outcome(self, rule_id: str, subject_id: str) -> Result:
         """Read the current factual rule outcome without an override."""
         lookup = getattr(self._source, "raw_outcome", self._source.outcome)

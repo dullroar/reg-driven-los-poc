@@ -905,6 +905,19 @@ def _capital_blockers(rt: Runtime, disbursement_id: str, credit_request_id: str)
     if found:
         return found
     current = determinations.current(rt.conn, "AR-19", credit_request_id)
+    if (
+        current is not None
+        and current.rule_version == "1"
+        and current.outcome == "not_hvcre"
+        and current.details.get("exclusion") in {"contributed_capital", "agricultural_land"}
+    ):
+        return [
+            Blocker(
+                "G06_AR19_REEVALUATION_REQUIRED",
+                "Re-evaluate the legacy HVCRE exclusion using current evidence before releasing funds.",
+                "AR-19",
+            )
+        ]
     named = (
         determinations.effective_outcome(rt.conn, "AR-19", credit_request_id) == "not_hvcre"
         and current is not None

@@ -5,7 +5,7 @@ closing on 2027-03-01, as-completed value 4000000.00, 500000.00 contributed (12.
 Each test changes one thing and says which row of the rule it proves.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -23,6 +23,7 @@ PARAMS = {
     "hvcre_contributed_capital_pct": Decimal("15"),
     "hvcre_risk_weight_pct": Decimal("150"),
     "hvcre_dwelling_share_min_pct": Decimal("50"),
+    "hvcre_ltv_commercial_construction_pct": Decimal("80"),
 }
 
 CREDIT_REQUEST = {
@@ -36,6 +37,21 @@ CREDIT_REQUEST = {
     "borrower_contributed_capital": Decimal("500000.00"),
     "contribution_before_first_advance": "Y",
     "capital_retention_required_by_contract": "Y",
+    "hvcre_capital_evidence": {
+        "application_id": "APP1",
+        "credit_request_id": "CR1",
+        "collateral_id": "C1",
+        "valuation_id": "V1",
+        "appraisal_for_extension": True,
+        "project_category": "commercial_construction",
+        "lien_basis": "all_senior_and_subject_liens",
+        "total_liens": "2000000",
+        "loan_amount": "2000000",
+        "appraised_value": "4000000",
+        "as_of_date": "2027-03-01",
+        "attested_by": "officer",
+        "document_id": "D1",
+    },
 }
 
 COLLATERAL = {
@@ -95,10 +111,19 @@ def context(
         allocation_ids.append(f"PA{number}")
         parents[("purpose_allocation", f"PA{number}", "credit_request")] = "CR1"
         facts[("purpose_allocation", f"PA{number}")] = {"use_of_proceeds": use}
-    return RuleContext.for_test(
+    facts[("valuation", "V1")] = {
+        "valuation_kind": "appraisal",
+        "value_basis": "as_completed",
+        "relied_on_for_decision": True,
+        "credential": "state_certified",
+        "completed_at": datetime(2027, 2, 1, tzinfo=UTC),
+        "value": Decimal("4000000.00"),
+    }
+    ctx = RuleContext.for_test(
         as_of=as_of,
         facts=facts,
         children={
+            ("collateral", "C1", "valuation"): ["V1"],
             ("credit_request", "CR1", "collateral_link"): links,
             ("credit_request", "CR1", "repayment_source"): source_ids,
             ("credit_request", "CR1", "purpose_allocation"): allocation_ids,
@@ -107,6 +132,9 @@ def context(
         params={**PARAMS, **(params or {})},
         outcomes={("AR-01", "CR1"): purpose} if purpose else {},
     )
+    ctx._source.documented_request_fact = lambda request, attribute, version, value: bool(value.get("document_id"))
+    ctx._source.request_document_linked = lambda request, document, attribute, as_of: document == "D1"
+    return ctx
 
 
 def run(**changes):
@@ -121,7 +149,7 @@ def as_percent(text):
 
 def assert_excluded(result, exclusion):
     assert result.outcome == "not_hvcre"
-    assert set(result.details) == DETAIL_KEYS
+    assert set(result.details) >= DETAIL_KEYS
     assert result.details["exclusion"] == exclusion
     assert not result.details["risk_weight_pct"]
 
@@ -134,6 +162,15 @@ ONE_TO_FOUR_FAMILY = {
 }
 AGRICULTURAL_LAND = {
     "purpose": "agricultural",
+    "credit_request": {
+        "hvcre_agricultural_evidence": {
+            "credit_request_id": "CR1",
+            "collateral_id": "C1",
+            "bona_fide_farmer": True,
+            "agricultural_or_aquatic_needs": True,
+            "document_id": "D1",
+        }
+    },
     "collaterals": [{"collateral_type": "farm_real_estate", "agricultural_land": "Y"}],
     "uses": ("purchase_real_estate",),
 }
@@ -418,9 +455,7 @@ def test_land_development_with_dwelling_construction_gets_the_one_to_four_family
 
 def test_an_agricultural_land_purchase_is_excluded():
     result = run(
-        purpose="agricultural",
-        collaterals=[{"collateral_type": "farm_real_estate", "agricultural_land": "Y"}],
-        uses=("purchase_real_estate", "livestock"),
+        **{**AGRICULTURAL_LAND, "uses": ("purchase_real_estate", "livestock")},
     )
     assert_excluded(result, "agricultural_land")
 
@@ -529,3 +564,82 @@ def test_an_absent_loan_amount_is_indeterminate_and_names_a_credit_request_fact(
     assert result.outcome == "indeterminate"
     assert len(result.missing_facts) == 1
     assert result.missing_facts[0].startswith("credit_request:CR1:")
+
+
+@pytest.mark.parametrize("missing", ["adc_for_income_producing_property", "repayment"])
+@pytest.mark.parametrize(
+    "case,exclusion",
+    [
+        (ONE_TO_FOUR_FAMILY, "one_to_four_family"),
+        (EXISTING_INCOME_PRODUCING, "existing_income_producing"),
+        (CONTRIBUTED_CAPITAL, "contributed_capital"),
+    ],
+)
+def test_known_exclusion_decides_with_missing_definition_fact(case, exclusion, missing):
+    changes = {**case, "credit_request": dict(case.get("credit_request", {}))}
+    if missing == "adc_for_income_producing_property":
+        changes["credit_request"][missing] = None
+    else:
+        changes["sources"] = []
+    assert_excluded(run(**changes), exclusion)
+
+
+def test_zero_as_completed_value_cannot_establish_capital_exclusion():
+    result = run(credit_request={"as_completed_value": Decimal("0"), "borrower_contributed_capital": Decimal("600000")})
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:as_completed_value" in result.missing_facts
+
+
+def test_capital_cannot_clear_on_a_bare_ltv_flag():
+    result = run(credit_request={"borrower_contributed_capital": Decimal("600000"), "hvcre_capital_evidence": None})
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:hvcre_capital_evidence" in result.missing_facts
+
+
+def test_capital_cannot_use_an_as_is_valuation():
+    ctx = context(credit_request={"borrower_contributed_capital": Decimal("600000")})
+    ctx._source._facts[("valuation", "V1")]["value_basis"] = "as_is"
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "indeterminate"
+    assert "valuation:V1:as_completed_appraisal" in result.missing_facts
+
+
+def test_ltv_is_compared_to_the_category_limit():
+    evidence = {**CREDIT_REQUEST["hvcre_capital_evidence"], "total_liens": "3200001"}
+    result = run(credit_request={"borrower_contributed_capital": Decimal("600000"), "hvcre_capital_evidence": evidence})
+    assert result.outcome == "hvcre"
+
+
+def test_agricultural_exclusion_needs_bona_fide_farmer_evidence():
+    changes = {**AGRICULTURAL_LAND, "credit_request": {}}
+    result = run(**changes)
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:hvcre_agricultural_evidence" in result.missing_facts
+
+
+def test_capital_review_can_be_older_but_must_match_current_loan_amount():
+    evidence = {**CREDIT_REQUEST["hvcre_capital_evidence"], "as_of_date": "2027-02-01"}
+    result = run(credit_request={"borrower_contributed_capital": Decimal("600000"), "hvcre_capital_evidence": evidence})
+    assert result.outcome == "not_hvcre"
+    assert result.details["ltv_limit_pct"] == "80"
+    assert Decimal(result.details["ltv_ratio_pct"]) == Decimal("50")
+    assert result.details["ltv_category"] == "commercial_construction"
+    changed = run(
+        credit_request={
+            "requested_amount": Decimal("2100000"),
+            "borrower_contributed_capital": Decimal("600000"),
+            "hvcre_capital_evidence": evidence,
+        }
+    )
+    assert changed.outcome == "indeterminate"
+    assert "credit_request:CR1:hvcre_capital_evidence" in changed.missing_facts
+
+
+def test_capital_review_binds_the_appraised_value():
+    ctx = context(
+        credit_request={"borrower_contributed_capital": Decimal("600000"), "as_completed_value": Decimal("3900000")}
+    )
+    ctx._source._facts[("valuation", "V1")]["value"] = Decimal("3900000")
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:hvcre_capital_evidence" in result.missing_facts

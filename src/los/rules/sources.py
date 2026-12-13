@@ -175,6 +175,40 @@ class DatabaseSource:
             and fact.supporting_document_id == value.get("document_id")
         )
 
+    def request_document_linked(self, request_id: str, document_id: str, attribute: str, as_of: date) -> bool:
+        fact = self.facts.get("credit_request", request_id, attribute)
+        if not fact or not fact.collected_at:
+            return False
+        try:
+            collected = datetime.fromisoformat(fact.collected_at)
+        except (ValueError, TypeError):
+            return False
+        if collected.tzinfo is None:
+            return False
+        application = self.parent("credit_request", request_id, "application")
+        rows = self.conn.execute(
+            "SELECT payload, occurred_at, recorded_at FROM event WHERE application_id = ? "
+            "AND event_type = 'application_document_recorded'",
+            (application,),
+        ).fetchall()
+        for row in rows:
+            try:
+                occurred = datetime.fromisoformat(row["occurred_at"])
+                recorded = datetime.fromisoformat(row["recorded_at"])
+                if (
+                    json.loads(row["payload"]).get("document_id") == document_id
+                    and occurred.tzinfo is not None
+                    and recorded.tzinfo is not None
+                    and occurred.date() <= as_of
+                    and recorded.date() <= as_of
+                    and occurred <= collected
+                    and recorded <= collected
+                ):
+                    return True
+            except (ValueError, TypeError, AttributeError):
+                continue
+        return False
+
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)
         self._check(child_entity)

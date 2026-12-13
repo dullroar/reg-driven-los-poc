@@ -481,9 +481,86 @@ def test_a_designated_loan_with_no_required_amount_blocks(flood_gate):
     assert len(short()) == 1
 
 
+def _supported_capital_determination(rt):
+    import los.operations.documents  # noqa: F401 - register the document event
+    from los.rules.base import RuleContext, evaluate
+    from los.rules.sources import DatabaseSource
+
+    _row(rt, "valuation", "V1", collateral_id=COLLATERAL)
+    _row(rt, "document", "D1")
+    record_event(rt, APP, "application_document_recorded", by="setup", payload={"document_id": "D1"})
+    for key, value in {
+        "collateral_type": "commercial_real_estate",
+        "residential_units": 0,
+        "agricultural_land": "N",
+        "income_producing": "N",
+    }.items():
+        _fact(rt, "collateral", COLLATERAL, key, value)
+    for key, value in {
+        "valuation_kind": "appraisal",
+        "value_basis": "as_completed",
+        "relied_on_for_decision": True,
+        "credential": "state_certified",
+        "completed_at": rt.clock.now(),
+        "value": Decimal("4000000"),
+    }.items():
+        _fact(rt, "valuation", "V1", key, value)
+    for key, value in {
+        "requested_amount": Decimal("2000000"),
+        "adc_for_income_producing_property": "Y",
+        "as_completed_value": Decimal("4000000"),
+        "borrower_contributed_capital": Decimal("600000"),
+        "ltv_within_supervisory_limit": "Y",
+        "contribution_before_first_advance": "Y",
+        "capital_retention_required_by_contract": "Y",
+    }.items():
+        _fact(rt, "credit_request", REQUEST, key, value)
+    today = rt.clock.today().isoformat()
+    evidence = {
+        "application_id": APP,
+        "credit_request_id": REQUEST,
+        "collateral_id": COLLATERAL,
+        "valuation_id": "V1",
+        "appraisal_for_extension": True,
+        "project_category": "commercial_construction",
+        "lien_basis": "all_senior_and_subject_liens",
+        "loan_amount": "2000000",
+        "total_liens": "2000000",
+        "appraised_value": "4000000",
+        "as_of_date": today,
+        "attested_by": "setup",
+        "document_id": "D1",
+    }
+    rt.store.set(
+        "credit_request",
+        REQUEST,
+        "hvcre_capital_evidence",
+        evidence,
+        source="document",
+        collected_by="setup",
+        as_of_date=today,
+        supporting_document_id="D1",
+        change_reason="test",
+    )
+    _determine(rt, "AR-01", REQUEST, "business_commercial")
+    result = evaluate("AR-19", RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today()), REQUEST)
+    assert result.outcome == "not_hvcre", result
+    assert result.details["exclusion"] == "contributed_capital"
+    _determine(rt, "AR-19", REQUEST, result.outcome, **result.details)
+    rt.conn.execute("UPDATE determination SET rule_version = '2' WHERE rule_id = 'AR-19' AND superseded_at IS NULL")
+
+
+@pytest.mark.parametrize("exclusion", ["agricultural_land", "contributed_capital"])
+def test_g06_legacy_exclusions_require_reevaluation(consummated, exclusion):
+    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion=exclusion)
+    _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "Y")
+    assert "G06_AR19_REEVALUATION_REQUIRED" in _codes(_g06(consummated))
+
+
 @pytest.mark.spec("G-06", "AR-19")
 def test_g06_contributed_capital_must_be_verified_before_a_non_nominal_advance(consummated):
-    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion="contributed_capital")
+    _supported_capital_determination(consummated)
+    _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "N")
     assert _codes(_g06(consummated)) == ["G06_CONTRIBUTED_CAPITAL_NOT_VERIFIED"]
     _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "Y")
     assert _g06(consummated).passed
@@ -491,7 +568,8 @@ def test_g06_contributed_capital_must_be_verified_before_a_non_nominal_advance(c
 
 @pytest.mark.spec("G-06", "AR-19")
 def test_g06_a_nominal_advance_needs_no_verified_capital(consummated):
-    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion="contributed_capital")
+    _supported_capital_determination(consummated)
+    _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "N")
     _fact(consummated, "disbursement", DISBURSEMENT, "nominal", True)
     assert _g06(consummated).passed
 

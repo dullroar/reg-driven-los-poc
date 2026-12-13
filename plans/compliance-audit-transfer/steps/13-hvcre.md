@@ -1,6 +1,6 @@
 ---
 id: 13-hvcre
-status: pending
+status: done
 depends_on: [12-hpml]
 touches:
   - src/los/rules/ar19_hvcre.py
@@ -22,9 +22,9 @@ touches:
   - plans/compliance-audit-transfer/records/hvcre.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar19.py tests/api/test_b05_hvcre_reclassification.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hvcre.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T01:00:55Z"
+evidence: "python3 scripts/dev.py test tests/rules/test_ar19.py tests/api/test_b05_hvcre_reclassification.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hvcre.md passed On 2026-12-12 the unchanged HVCRE gate passed independently outside the sandbox with 89 tests and 143 issue files. Another 76 related reclassification and advance-gate tests passed. Rule reads, generated dictionary, lint and context passed. All 17 findings have dispositions. See records/hvcre.md."
 ---
 
 # HVCRE

@@ -330,6 +330,8 @@ One request for a credit facility inside an application.
 | `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
 | `hpml_prior_sale_evidence` | HPML prior sale evidence | Record | - | Legal requirement | 133, 134, AR-05 | Documented review of the seller acquisition and consumer agreement. |
+| `hvcre_agricultural_evidence` | HVCRE agricultural exclusion evidence | Record | - | Legal requirement | 140 | Document application and request scope, collateral_id, bona_fide_farmer and agricultural_or_aquatic_needs, as_of_date, attested_by and document_id. |
+| `hvcre_capital_evidence` | HVCRE capital evidence | Record | - | Legal requirement | 143 | Documented application and request scope; collateral_id and valuation_id; appraisal_for_extension; project_category; lien_basis all_senior_and_subject_liens, current loan_amount, appraised_value and total_liens; as_of_date, attested_by and document_id. The valuation must be the relied-on as-completed appraisal for the project. |
 | `industry_class` | Industry | Code | `credit_request.industry_class` | Election | 041 | The institution's industry classification when known. |
 | `initial_construction_of_dwelling` | Initial construction of a dwelling | Bool | - | Legal requirement | 131 | The loan finances the initial construction of a dwelling. |
 | `interest_only_months` | Interest-only months | Int | - | Legal requirement | 047 | The number of months that only interest is due. |
