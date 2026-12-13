@@ -11,9 +11,12 @@ touches:
   - src/los/workflow/gates/g05_g07.py  # FZD-F03 loan-level closing and disbursement coverage.
   - tests/rules/test_ar16*.py
   - tests/api/test_a14_flood*.py
+  - tests/api/test_operation_roles.py  # Static role contract for the FZD-F04 assurance operation.
   - tests/workflow/test_s09_flood_coverage.py  # FZD-F03 regression through the existing gate.
   - docs/spec/issues/**
   - data/reference/**
+  - docs/api.md  # Generated for the FZD-F04 assurance operation.
+  - docs/openapi.json  # Generated for the FZD-F04 assurance operation.
   - docs/data-dictionary.md  # Generated for the pledged contents and policy scope facts.
   - plans/compliance-audit-transfer/records/fzd.md
 lane: none
