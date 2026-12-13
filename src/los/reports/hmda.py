@@ -47,7 +47,15 @@ REPORTABLE = "reportable"
 HPML = "hpml"
 REGISTER_PARTY_ROLES = frozenset({"applicant", "co_applicant", "borrower", "co_borrower"})
 REGISTER_MONITORING_FIELDS = frozenset(
-    {"ethnicity", "race", "sex", "age", "applicant_declined", "collected_by_observation_or_surname"}
+    {
+        "ethnicity",
+        "race",
+        "sex",
+        "age",
+        "applicant_declined",
+        "collected_by_observation_or_surname",
+        "collection_context",
+    }
 )
 QUARTER_PATTERN = re.compile(r"^(\d{4})Q([1-4])$")
 LEI_PATTERN = re.compile(r"^[A-Z0-9]{20}$")

@@ -1,6 +1,6 @@
 ---
 id: 19-vmi
-status: pending
+status: done
 depends_on: [18-trid]
 touches:
   - src/los/rules/ar07_reg_b_appraisal_and_monitoring.py
@@ -21,9 +21,9 @@ touches:
   - plans/compliance-audit-transfer/records/vmi.md
 lane: none
 gate: python3 scripts/dev.py test tests/test_monitoring.py tests/api/test_monitoring.py tests/reports/test_hmda_fig_monitoring.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/vmi.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T02:09:32Z"
+evidence: "python3 scripts/dev.py test tests/test_monitoring.py tests/api/test_monitoring.py tests/reports/test_hmda_fig_monitoring.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/vmi.md passed On 2026-12-12 the unchanged monitoring gate passed independently outside the sandbox with 40 tests and 149 issue files. Another 87 protected HMDA report, lineage, control and acceptance tests passed independently. The worker checked 100 adjacent selections. Catalog, dictionary, rule reads, API parity, lint, context and whitespace passed. All 19 findings have dispositions. See records/vmi.md."
 ---
 
 # VMI

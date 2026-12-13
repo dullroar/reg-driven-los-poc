@@ -668,6 +668,7 @@ Voluntary monitoring information. It is in a restricted store and no decision ru
 | `age` | Age | Int | - | Derived | 108, 123 | Derived from the date of birth at the application date. |
 | `applicant_declined` | Applicant declined | Record | - | Legal requirement | 125 | One Bool for each item, set when the applicant chooses not to give it. |
 | `collected_by_observation_or_surname` | Collected by observation or surname | Record | - | Legal requirement | 126 | One Bool for each item, for in-person applications where the applicant declined. |
+| `collection_context` | Collection context | Record | - | Legal requirement | 108, 122 | For this applicant record channel as in_person, mail, telephone, online_video or online_no_video; record present as true or false only when known. |
 | `ethnicity` | Ethnicity | Record | - | Legal requirement | 108, 122 | Aggregate categories, or the Regulation C Appendix B categories when HMDA applies. |
 | `marital_status` | Marital status | Code | `monitoring_information.marital_status` | Legal requirement | 123 | For Regulation B monitoring only. |
 | `race` | Race | Record | - | Legal requirement | 108, 122 | Aggregate categories, or the Regulation C Appendix B categories when HMDA applies. |

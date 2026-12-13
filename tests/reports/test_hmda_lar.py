@@ -282,6 +282,7 @@ def test_with_two_applicants_the_file_does_not_guess_who_is_the_applicant(hrt): 
 def test_two_applicants_fill_distinct_columns_even_when_coapplicant_sorts_first(hrt):  # noqa: F811
     co = "TEST-CO-APPLICANT"
     _row(hrt, "party", co)
+    _fact(hrt, "party", co, "party_kind", "individual")
     _row(hrt, "application_party", "A0", application_id=APP, party_id=co)
     _fact(hrt, "application_party", "A0", "role", "co_applicant")
     monitoring.record(
@@ -503,3 +504,53 @@ def test_unknown_reverse_keeps_independent_reg_z_exemption_na(hrt):  # noqa: F81
     row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
     assert "108" not in row["fig_values"]
     assert row["fig_values"]["59"] == ["NA", ""]
+
+
+def test_locked_hmda_scoped_channel_uses_captured_fact_version(hrt):  # noqa: F811
+    import json
+
+    _fact(hrt, "application", APP, "channel", "online")
+    monitoring.record(
+        hrt,
+        APP,
+        PARTY,
+        {
+            "sex": "not_provided",
+            "applicant_declined": {"sex": True},
+            "collected_by_observation_or_surname": {"sex": False},
+            "collection_context": {"channel": "online_no_video", "present": True},
+        },
+        by="u-compliance",
+        user_roles=COMPLIANCE,
+    )
+    row_id = hrt.conn.execute(
+        "SELECT id FROM monitoring_information WHERE application_id=? AND party_id=?", (APP, PARTY)
+    ).fetchone()[0]
+    original = hrt.store.get("monitoring_information", row_id, "collection_context", restricted_ok=True)
+    lock_the_year(hrt)
+    lineage = json.loads(
+        hrt.conn.execute(
+            "SELECT sources FROM hmda_register_lineage WHERE credit_request_id=? AND quarter='2027Q1'", (CR,)
+        ).fetchone()[0]
+    )
+    assert any(source["id"] == original.fact_id for source in lineage[f"monitoring:{PARTY}:collection_context"])
+    assert fields_of(make(hrt)["content"])[1][50] == "3"
+    monitoring.record(
+        hrt,
+        APP,
+        PARTY,
+        {"collection_context": {"channel": "online_video", "present": True}},
+        by="u-compliance",
+        user_roles=COMPLIANCE,
+    )
+    assert fields_of(make(hrt)["content"])[1][50] == "3"
+    redacted = make(hrt, roles=["examiner"])
+    assert fields_of(redacted["content"])[1][50] == ""
+    from los.reports.lineage import lineage_of_report_value
+
+    key = f"monitoring:{PARTY}:collection_context"
+    with pytest.raises(RestrictedError):
+        lineage_of_report_value(hrt, "hmda", CR, key, by="u-exam", user_roles=("examiner",), quarter="2027Q1")
+    captured = lineage_of_report_value(hrt, "hmda", CR, key, by="u-compliance", user_roles=COMPLIANCE, quarter="2027Q1")
+    assert captured.fact.fact_id == original.fact_id
+    assert captured.value == {"channel": "online_no_video", "present": True}
