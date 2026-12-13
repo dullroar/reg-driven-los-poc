@@ -88,3 +88,17 @@ transitions outside its single-file evaluator; this step does not decide them.
 The source's wider natural-person consumer decision was replaced by its
 2026-12-11 purpose decision. Its separate retainability disposition is review,
 not a proved violation. No source finding is waived by the source-fetch record.
+
+## Role matrix checkpoint
+
+The full E-SIGN checkpoint at `bd45aa5` passed 5,043 noncatalog tests and
+failed the static role matrix equality test. The matrix omitted the new
+`notices.record_electronic_evidence` operation. The matrix now lists that
+operation with loan officer, customer service representative and compliance,
+the roles declared by the operation and used for notice sends and receipts.
+The equality assertions and role grants are unchanged.
+
+On 2026-12-12, the repaired role matrix passed all 24 tests. The unchanged
+E-SIGN gate passed 78 tests and checked 138 issue files with no problems.
+API documentation parity, generated API documents and context checks passed.
+The API tests ran outside the sandbox with the offline cache.
