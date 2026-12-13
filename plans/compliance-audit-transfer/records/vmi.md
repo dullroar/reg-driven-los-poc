@@ -29,3 +29,5 @@ The source plan accepted official interpretations for exceptions and channel han
 Verification on 2026-12-12: the unchanged step gate passed 40 tests and the issue/record checks. The related protected report, locked lineage, controls, AT-22 and HMDA filing API suite passed 100 tests. Lint, rule-read, API parity, generated dictionary, whitespace and context checks passed. The API-backed gates used local synthetic data outside the sandbox because its asynchronous transport stalls.
 
 The fresh-database HTTP checkpoint on accepted revision `afb0c7ad` passed all 68 cases with 3,341 API calls on 2026-12-12. It ran offline on a loopback server outside the sandbox.
+
+The full suite on the same revision passed lint and format checks, 26 catalog tests, 5,194 other tests and 23 subtests. It ran offline outside the sandbox.
