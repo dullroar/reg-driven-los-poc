@@ -9,6 +9,7 @@ touches:
   - src/los/deadlines/trid.py
   - tests/notices/test_send.py
   - tests/api/test_notices_fees.py
+  - tests/api/test_operation_roles.py  # Static role contract for the added notice operation.
   - tests/deadlines/test_trid.py
   - docs/spec/issues/**
   - data/reference/**
