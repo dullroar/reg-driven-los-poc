@@ -6,6 +6,8 @@ touches:
   - src/los/rules/ar08_hmda.py
   - src/los/reports/hmda*.py
   - src/los/operations/hmda.py
+  # HMDA-F15 needs final action evidence before the G-08 register lock.
+  - src/los/workflow/gates/g08.py
   - tests/reports/test_hmda*.py
   - tests/api/test_hmda*.py
   - docs/spec/issues/**
