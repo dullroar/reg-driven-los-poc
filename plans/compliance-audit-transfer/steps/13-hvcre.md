@@ -4,6 +4,9 @@ status: pending
 depends_on: [12-hpml]
 touches:
   - src/los/rules/ar19_hvcre.py
+  # Check the saved application-to-document link for the new HVCRE evidence.
+  - src/los/rules/base.py
+  - src/los/rules/sources.py
   - src/los/services/hvcre_reclassification.py
   - src/los/operations/hvcre_reclassification.py
   - tests/rules/test_ar19.py
