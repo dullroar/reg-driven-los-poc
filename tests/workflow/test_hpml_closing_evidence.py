@@ -149,3 +149,165 @@ def test_hpml_unknown_first_appraisal_and_escrow_block_independently(grt):  # no
     assert any("escrow" in b.text for b in blockers)
     assert any("first appraisal" in b.text for b in blockers)
     assert "G05_HPML_SECOND_APPRAISAL_PENDING" not in _codes(_g05(grt))
+
+
+@pytest.mark.spec("AR-05", "G-05")
+def test_hpml_legacy_no_second_appraisal_needs_current_written_review(grt):  # noqa: F811
+    from decimal import Decimal
+
+    _row(grt, "purpose_allocation", "PA-HPML", credit_request_id=REQUEST)
+    _fact(grt, "purpose_allocation", "PA-HPML", "use_of_proceeds", "purchase_dwelling")
+    for key, value in {
+        "seller_acquisition_date": date(2027, 1, 1),
+        "contract_date": date(2027, 2, 1),
+        "seller_acquisition_price": Decimal("250000"),
+        "contract_price": Decimal("255000"),
+    }.items():
+        _fact(grt, "collateral", COLLATERAL, key, value)
+    _hpml(grt, status="not_required")
+    assert "G05_HPML_SECOND_APPRAISAL_PENDING" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("AR-05", "G-05", "DL-16")
+def test_hpml_uncorroborated_electronic_copy_does_not_clear_closing(grt):  # noqa: F811
+    from los.deadlines.valuation_evidence import completion_proof
+    from los.workflow.events import events_of
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    _hpml(grt, status="required")
+    _valuation(grt, "ELECTRONIC-V", "APPRAISER1")
+    version = next(e for e in events_of(grt, APP, "EV-08") if e.payload.get("valuation_id") == "ELECTRONIC-V")
+    copy = record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 2, 20, tzinfo=UTC),
+        payload={
+            "valuation_id": "ELECTRONIC-V",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P1",
+            "method": "electronic",
+            "received_at": "2027-02-20T00:00:00+00:00",
+            "receipt_evidence": "Synthetic receipt",
+        },
+    )
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 1), hpml=True)[0]
+    assert (
+        completion_proof(
+            grt, APP, "DL-16", version_id=version.event_id, copy_event_ids=(copy.event_id,), electronic_consent=True
+        )
+        is None
+    )
+    assert "DL-16_NOT_MET" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("AR-05", "G-05", "DL-16")
+def test_hpml_copy_may_go_to_either_consumer_without_changing_reg_b_recipient(grt):  # noqa: F811
+    from los.workflow.events import events_of
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    _row(grt, "party", "P2")
+    _fact(grt, "party", "P2", "party_kind", "individual")
+    _row(grt, "application_party", "AP2", application_id=APP, party_id="P2")
+    _fact(grt, "application_party", "AP2", "role", "co_applicant")
+    _valuation(grt, "SECOND-CONSUMER-V", "APPRAISER1")
+    version = next(e for e in events_of(grt, APP, "EV-08") if e.payload.get("valuation_id") == "SECOND-CONSUMER-V")
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 2, 20, tzinfo=UTC),
+        payload={
+            "valuation_id": "SECOND-CONSUMER-V",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P2",
+            "method": "in_person",
+        },
+    )
+    assert valuation_copy_status(grt, APP, date(2027, 3, 1), hpml=True)[0]
+    assert not valuation_copy_status(grt, APP, date(2027, 3, 1), hpml=False)[0]
+
+
+@pytest.mark.spec("AR-05", "DL-15")
+def test_hpml_appraisal_statement_uses_creditor_open_days(grt):  # noqa: F811
+    from los.deadlines.engine import deadlines_of
+
+    _hpml(grt)
+    record_event(grt, APP, "EV-03", by="setup", occurred_at=datetime(2027, 3, 5, 12, tzinfo=UTC))
+    row = next(d for d in deadlines_of(grt, APP) if d.deadline_rule_id == "DL-15" and d.cls == "M")
+    assert row.due_at == date(2027, 3, 10)
+
+
+@pytest.mark.spec("AR-05", "G-05")
+@pytest.mark.parametrize("exemption", ["streamlined_refinance", "mobile_home_boat_trailer"])
+def test_hpml_legacy_unproved_appraisal_exemption_does_not_clear(grt, exemption):  # noqa: F811
+    _fact(grt, "collateral", COLLATERAL, "collateral_type", "manufactured_home")
+    _determine(
+        grt,
+        "AR-05",
+        REQUEST,
+        "hpml",
+        escrow_required=True,
+        appraisal_required=False,
+        appraisal_exemption=exemption,
+        second_appraisal_status="not_required",
+        second_appraisal_required=False,
+        principal_dwelling_collateral_id=COLLATERAL,
+    )
+    assert "G05_HPML_DUTY_UNVERIFIED" in _codes(_g05(grt))
+
+
+@pytest.mark.spec("AR-05", "G-05")
+def test_hpml_small_loan_exemption_is_rechecked_at_actual_consumation(grt):  # noqa: F811
+    from decimal import Decimal
+
+    from los.workflow.gates import check
+
+    _fact(grt, "credit_request", REQUEST, "requested_amount", Decimal("35000"))
+    _determine(
+        grt,
+        "AR-05",
+        REQUEST,
+        "hpml",
+        escrow_required=True,
+        appraisal_required=False,
+        appraisal_exemption="small_loan",
+        second_appraisal_status="not_required",
+        second_appraisal_required=False,
+        principal_dwelling_collateral_id=COLLATERAL,
+    )
+    early = check(grt, "G-05", APP, consummation_date=date(2026, 12, 30))
+    later = check(grt, "G-05", APP, consummation_date=date(2027, 1, 4))
+    assert "G05_HPML_DUTY_UNVERIFIED" in _codes(early)
+    assert "G05_HPML_DUTY_UNVERIFIED" not in _codes(later)
+
+
+@pytest.mark.spec("AR-05", "DL-16")
+@pytest.mark.parametrize("actual", [False, True])
+def test_hpml_mail_copy_uses_earlier_proved_receipt_and_creditor_open_days(grt, actual):  # noqa: F811
+    from los.workflow.events import events_of
+    from los.workflow.gates.valuation_copy import valuation_copy_status
+
+    _fact(grt, "party", "P1", "party_kind", "individual")
+    _valuation(grt, "MAIL-V", "APPRAISER1")
+    version = next(e for e in events_of(grt, APP, "EV-08") if e.payload.get("valuation_id") == "MAIL-V")
+    payload = {
+        "valuation_id": "MAIL-V",
+        "version_event_id": version.event_id,
+        "recipient_party_id": "P1",
+        "method": "us_mail",
+    }
+    if actual:
+        payload.update(received_at="2027-02-19T10:00:00-07:00", receipt_evidence="Synthetic actual receipt")
+    record_event(
+        grt,
+        APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 2, 19, 17, tzinfo=UTC),
+        payload=payload,
+    )
+    assert valuation_copy_status(grt, APP, date(2027, 2, 26), hpml=True)[0] is actual
+    assert valuation_copy_status(grt, APP, date(2027, 3, 1), hpml=True)[0]

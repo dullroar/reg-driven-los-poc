@@ -34,6 +34,23 @@ DESK_RESULT = (
 )
 
 
+@operation(
+    "valuations.record_hpml_prior_sale_review",
+    "POST",
+    "/credit-requests/{credit_request_id}/hpml-prior-sale-review",
+    summary="Record the written HPML prior sale review",
+    roles=("underwriter", "compliance"),
+    body={"evidence": "Object"},
+)
+@implements("AR-05")
+def record_hpml_prior_sale_review(call: Call) -> dict:
+    """Attest to written sale and agreement records for the current request and collateral facts."""
+    fact_id = valuation_service.record_hpml_prior_sale_review(
+        call.rt, call.path["credit_request_id"], call.body["evidence"], by=call.user["user_id"]
+    )
+    return {"fact_id": fact_id}
+
+
 def _exists(call: Call, entity: str, entity_id: str) -> None:
     if call.rt.conn.execute(f'SELECT 1 FROM "{entity}" WHERE id = ?', (entity_id,)).fetchone() is None:  # read model
         raise NotFound(f"there is no {entity} {entity_id}")

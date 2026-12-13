@@ -612,6 +612,37 @@ def test_valuation_copy_waiver_is_date_and_evidence_specific(grt):
         return record_event(grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, tzinfo=UTC), payload=payload)
 
     version = event("EV-08", 1, valuation_id="V1")
+    from los.notices.send import record_electronic_evidence
+
+    def electronic(kind, day, **evidence):
+        record_electronic_evidence(
+            grt, APP, "P1", kind, datetime(2027, 2, day, tzinfo=UTC), {"reference": "Synthetic", **evidence}, by="setup"
+        )
+
+    electronic("agreement", 20)
+    electronic(
+        "delivery",
+        21,
+        notice_id="appraisal_copy",
+        retainable=True,
+        form="pdf",
+        valuation_id="V1",
+        version_event_id=version.event_id,
+    )
+    electronic(
+        "consumer_consent",
+        23,
+        disclosures_at="2027-02-21T00:00:00+00:00",
+        hardware_statement_at="2027-02-22T00:00:00+00:00",
+        confirmation_at="2027-02-24T00:00:00+00:00",
+        affirmative=True,
+        electronic_confirmation=True,
+        access_demonstrated=True,
+        required_statement_complete=True,
+        hardware_statement_complete=True,
+        notice_ids=["appraisal_copy"],
+        form="pdf",
+    )
     event(
         "appraisal_copy_delivered",
         9,

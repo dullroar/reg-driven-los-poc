@@ -136,6 +136,8 @@ def record_facts(
         raise FactError("Use the authorized HVCRE reclassification operation.", spec_ids=("150",))
     if entity == "credit_request" and "primary_purpose_analysis" in values:
         raise FactError("Use the purpose analysis operation to record or confirm the analysis.", spec_ids=("AR-01",))
+    if entity == "credit_request" and "hpml_prior_sale_evidence" in values:
+        raise FactError("Use the HPML prior sale review operation.", spec_ids=("AR-05",))
     if entity == "credit_request" and {
         "industry_class",
         "commodity_class",

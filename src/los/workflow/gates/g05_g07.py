@@ -405,6 +405,33 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
         if actual is None or actual.outcome != "hpml":
             continue
         details = actual.details
+        if details.get("appraisal_exemption") in {"streamlined_refinance", "mobile_home_boat_trailer"}:
+            blockers.append(
+                Blocker(
+                    "G05_HPML_DUTY_UNVERIFIED",
+                    f"Review the HPML appraisal exemption for '{request_id}' using current supporting criteria.",
+                    "AR-05",
+                )
+            )
+        if details.get("appraisal_exemption") == "small_loan":
+            from los.rules.ar05_hpml import _loan_amount
+            from los.rules.base import MissingFact, RuleContext
+            from los.rules.sources import DatabaseSource
+
+            context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), closing)
+            try:
+                limit = context.param(f"hpml_appraisal_exemption.{closing.year}.amount")
+                valid_small_loan = _loan_amount(context, request_id) <= limit
+            except MissingFact:
+                valid_small_loan = False
+            if not valid_small_loan:
+                blockers.append(
+                    Blocker(
+                        "G05_HPML_DUTY_UNVERIFIED",
+                        f"Review the HPML small-loan appraisal exemption for '{request_id}' at consummation.",
+                        "AR-05",
+                    )
+                )
         if details.get("appraisal_exemption") == "qualified_mortgage":
             from los.services.atr import supports_qm_appraisal_exemption
 
@@ -424,8 +451,25 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
                     )
                 )
         status = details.get("second_appraisal_status")
+        live_reason = None
+        if status == "not_required" and details.get("appraisal_required") is True:
+            from los.rules.ar05_hpml import InvalidResaleChronology, _is_dwelling_purchase, _resale_appraisal
+            from los.rules.base import MissingFact, RuleContext
+            from los.rules.sources import DatabaseSource
+
+            context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), closing)
+            try:
+                if _is_dwelling_purchase(context, request_id):
+                    collateral_id = details.get("principal_dwelling_collateral_id")
+                    if not isinstance(collateral_id, str):
+                        raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+                    required, _ = _resale_appraisal(context, request_id, collateral_id)
+                    status = "required" if required else "not_required"
+            except (MissingFact, InvalidResaleChronology):
+                status = "pending"
+                live_reason = "Current written prior sale and agreement review is missing, stale or conflicting."
         if status == "pending":
-            reason = details.get("second_appraisal_reason")
+            reason = live_reason or details.get("second_appraisal_reason")
             explanation = f" {reason.strip()}" if isinstance(reason, str) and reason.strip() else ""
             blockers.append(
                 Blocker(

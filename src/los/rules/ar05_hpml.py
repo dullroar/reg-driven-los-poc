@@ -53,7 +53,7 @@ DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
 BRIDGE_LOAN_MAX_TERM_MONTHS = 12
 
 
-@rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02", "AR-22"), outcomes=OUTCOMES)
+@rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02", "AR-22"), outcomes=OUTCOMES, version="2")
 @implements("AR-05", "128", "129", "130", "131", "133", "134", "135")
 def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
     coverage = ctx.outcome("AR-03", credit_request_id)
@@ -126,7 +126,9 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
                 second_appraisal_status = "not_required"
                 second_appraisal_reason = "The credit request is not a dwelling purchase."
             elif appraisal_required is True:
-                second_appraisal_required, second_appraisal_reason = _resale_appraisal(ctx, collateral_id)
+                second_appraisal_required, second_appraisal_reason = _resale_appraisal(
+                    ctx, credit_request_id, collateral_id
+                )
                 second_appraisal_status = "required" if second_appraisal_required else "not_required"
         except MissingFact as error:
             missing.append(error.reference)
@@ -136,6 +138,8 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
                 second_appraisal_reason = "The credit purpose is not established."
             elif error.reference.startswith("parameter:"):
                 second_appraisal_reason = "A resale appraisal threshold is not available."
+            elif error.reference.endswith(":hpml_prior_sale_evidence"):
+                second_appraisal_reason = "Written prior sale and agreement review is missing or stale."
             else:
                 second_appraisal_reason = "The seller acquisition or consumer contract facts are not established."
         except InvalidResaleChronology:
@@ -251,15 +255,16 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
     atr = ctx.raw_outcome("AR-22", credit_request_id)
     if atr.outcome == "qualified_mortgage" and atr.details.get("qm_status") == "qualified":
         return "qualified_mortgage"
-    year = rate_set_date.year
-    limit = ctx.param(f"hpml_appraisal_exemption.{year}.amount")  # check_rule_reads: ignore (annual table)
-    if _loan_amount(ctx, credit_request_id) <= limit:
-        return "small_loan"
-    if (
-        ctx.fact("collateral", collateral_id, "collateral_type") == "manufactured_home"
-        and ctx.fact("collateral", collateral_id, "attached_to_real_property") == "N"
-    ):
-        return "mobile_home_boat_trailer"
+    small_loan_error = None
+    try:
+        closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date")
+        if not isinstance(closing, date) or closing < rate_set_date:
+            raise MissingFact("credit_request", credit_request_id, "expected_closing_date")
+        limit = ctx.param(f"hpml_appraisal_exemption.{closing.year}.amount")  # check_rule_reads: ignore (annual table)
+        if _loan_amount(ctx, credit_request_id) <= limit:
+            return "small_loan"
+    except MissingFact as error:
+        small_loan_error = error
     if ctx.fact("credit_request", credit_request_id, "initial_construction_of_dwelling", default=False):
         return "initial_construction"
     if _short_bridge_loan(ctx, credit_request_id):
@@ -267,7 +272,9 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
     if ctx.fact("credit_request", credit_request_id, "reverse_mortgage", default=False):
         return "reverse_mortgage"
     if ctx.fact("credit_request", credit_request_id, "streamlined_refinance", default=False):
-        return "streamlined_refinance"
+        raise MissingFact("credit_request", credit_request_id, "hpml_streamlined_refinance_evidence")
+    if small_loan_error is not None:
+        raise small_loan_error
     return ""
 
 
@@ -285,8 +292,15 @@ class InvalidResaleChronology(Exception):
     """The seller acquisition date cannot follow the consumer's agreement date."""
 
 
-def _resale_appraisal(ctx: RuleContext, collateral_id: str) -> tuple[bool, str]:
+def _resale_appraisal(ctx: RuleContext, request_id: str, collateral_id: str) -> tuple[bool, str]:
     """Apply the resale test of 12 CFR 1026.35(c)(4)(i) and state what decided it."""
+    evidence = ctx.fact("credit_request", request_id, "hpml_prior_sale_evidence", default=None)
+    if (
+        isinstance(evidence, dict)
+        and evidence.get("collateral_id") == collateral_id
+        and evidence.get("conflicting_information") is True
+    ):
+        raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
     acquired_on = ctx.fact("collateral", collateral_id, "seller_acquisition_date")
     contract_on = ctx.fact("collateral", collateral_id, "contract_date")
     days_held = (contract_on - acquired_on).days
@@ -297,6 +311,7 @@ def _resale_appraisal(ctx: RuleContext, collateral_id: str) -> tuple[bool, str]:
     elif days_held <= ctx.param("hpml_second_appraisal_days_2"):
         increase_pct = ctx.param("hpml_second_appraisal_pct_2")
     else:
+        _require_prior_sale_review(ctx, request_id, collateral_id, ("seller_acquisition_date", "contract_date"))
         return False, "The seller acquired the dwelling outside the resale window."
     acquisition_price = ctx.fact("collateral", collateral_id, "seller_acquisition_price")
     contract_price = ctx.fact("collateral", collateral_id, "contract_price")
@@ -305,7 +320,52 @@ def _resale_appraisal(ctx: RuleContext, collateral_id: str) -> tuple[bool, str]:
     required = contract_price > acquisition_price * factor
     if required:
         return True, "The recorded price increase exceeds the threshold for this resale period."
+    _require_prior_sale_review(
+        ctx,
+        request_id,
+        collateral_id,
+        ("seller_acquisition_date", "contract_date", "seller_acquisition_price", "contract_price"),
+    )
     return False, "The recorded price increase does not exceed the threshold for this resale period."
+
+
+def _require_prior_sale_review(ctx: RuleContext, request_id: str, collateral_id: str, fields: tuple[str, ...]) -> None:
+    evidence = ctx.fact("credit_request", request_id, "hpml_prior_sale_evidence", default=None)
+    if (
+        not isinstance(evidence, dict)
+        or evidence.get("request_id") != request_id
+        or evidence.get("collateral_id") != collateral_id
+        or evidence.get("written_sources_reviewed") is not True
+        or evidence.get("conflicting_information") is not False
+        or ("seller_acquisition_price" in fields and evidence.get("sale_price_is_actual") is not True)
+        or not ctx.documented_request_fact(request_id, "hpml_prior_sale_evidence", evidence)
+        or not isinstance(evidence.get("fact_versions"), dict)
+        or any(
+            evidence["fact_versions"].get(field) != ctx.facts_read.get(f"collateral:{collateral_id}:{field}")
+            for field in fields
+        )
+    ):
+        raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+    document_versions = evidence.get("document_versions")
+    documents = (evidence.get("document_id"), evidence.get("contract_document_id"))
+    if not isinstance(document_versions, dict) or any(not isinstance(doc, str) or not doc for doc in documents):
+        raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+    for doc in documents:
+        recorded = document_versions.get(doc)
+        if not isinstance(recorded, dict):
+            raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+        values = {
+            "document_type": ctx.fact("document", doc, "document_type", default=None),
+            "received_or_generated_at": ctx.fact("document", doc, "received_or_generated_at", default=None),
+            "expires_at": ctx.fact("document", doc, "expires_at", default=None),
+            "verification_status": ctx.fact("document", doc, "verification_status", default=None),
+            "hash": ctx.fact("document", doc, "hash", default=None),
+        }
+        for field, value in values.items():
+            if recorded.get(field) != ctx.facts_read.get(f"document:{doc}:{field}"):
+                raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+            if field == "expires_at" and value is not None and value < ctx.as_of:
+                raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
 
 
 def _requirement_text(required: bool | None, exemption: str) -> str:

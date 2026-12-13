@@ -760,6 +760,23 @@ def copy_receipt_day(rt: Runtime, event: Event, *, hpml: bool = True) -> date | 
     """Receipt proven by evidence, in-person delivery, or the mail presumption."""
     sent = event_day(event)
     payload = event.payload
+    if payload.get("method") == "electronic":
+        from los.deadlines.valuation_evidence import electronic_copy_evidence
+        from los.errors import ControlError
+
+        try:
+            ids = electronic_copy_evidence(
+                rt,
+                event.application_id,
+                payload["recipient_party_id"],
+                payload["valuation_id"],
+                payload["version_event_id"],
+                event.occurred_at,
+            )
+            if "electronic_evidence_ids" in payload and payload["electronic_evidence_ids"] != ids:
+                return None
+        except (ControlError, KeyError, TypeError, ValueError):
+            return None
     actual = parse_day(payload.get("received_at")) if str(payload.get("receipt_evidence") or "").strip() else None
     if actual is not None and actual < sent:
         actual = None

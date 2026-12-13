@@ -16,7 +16,7 @@ import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from los.calendars import BD_G, CD, DEADLINE, WAITING, add_days, reg_b_business_days
+from los.calendars import BD_G, CD, WAITING, add_days, reg_b_business_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
@@ -278,7 +278,7 @@ def appraisal_no_closing_due(rt: Runtime, application_id: str, rule: DeadlineRul
 @deadline("DL-15")
 @implements("DL-15")
 def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
-    """3 REG-B business days after EV-03. No row exists before the first AR-05 determination.
+    """3 creditor business days after EV-03. No row exists before the first AR-05 determination.
 
     The row has `days_after` in the CSV, so the engine gives the same date when this function is not loaded.
     See the issue file: the engine reading (no determination counts as applies) would give every loan a row.
@@ -290,7 +290,7 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
     ).fetchone()
     if known is None:
         return None
-    return Computed(reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, DEADLINE, rt.calendars))
+    return Computed(add_days(event_day(trigger), APPRAISAL_COPY_WAIT, BD_G, rt.calendars))
 
 
 @deadline("DL-16")

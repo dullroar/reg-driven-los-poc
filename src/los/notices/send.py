@@ -152,7 +152,9 @@ def _evidence_time(value: object) -> datetime | None:
 
 
 @implements("N-R3")
-def _delivery_evidence(rt: Runtime, app: str, party: str, notice: str, sent_at: datetime) -> list[str]:
+def _delivery_evidence(
+    rt: Runtime, app: str, party: str, notice: str, sent_at: datetime, *, delivery_scope: dict | None = None
+) -> list[str]:
     rows = rt.conn.execute(
         "SELECT * FROM electronic_delivery_evidence WHERE application_id = ? AND party_id = ?", (app, party)
     ).fetchall()
@@ -174,7 +176,10 @@ def _delivery_evidence(rt: Runtime, app: str, party: str, notice: str, sent_at: 
     delivery = [
         item
         for item in events
-        if item[0] < sent_at and item[1]["kind"] == "delivery" and item[2].get("notice_id") == notice
+        if item[0] < sent_at
+        and item[1]["kind"] == "delivery"
+        and item[2].get("notice_id") == notice
+        and (delivery_scope is None or all(item[2].get(key) == value for key, value in delivery_scope.items()))
     ]
     if (
         not agreement

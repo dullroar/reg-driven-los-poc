@@ -1,6 +1,6 @@
 ---
 id: 12-hpml
-status: pending
+status: done
 depends_on: [11-hmda]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -35,9 +35,9 @@ touches:
   - plans/compliance-audit-transfer/records/hpml.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_hpml_pending_appraisal.py tests/workflow/test_hpml_closing_evidence.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hpml.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T00:39:05Z"
+evidence: "python3 scripts/dev.py test tests/api/test_hpml_pending_appraisal.py tests/workflow/test_hpml_closing_evidence.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/hpml.md passed On 2026-12-12 the unchanged HPML gate passed independently outside the sandbox with 18 tests and 142 issue files. Another 206 related tests passed. Catalog, rule reads, parameters, API parity, generated documents, lint and context passed. All 15 findings have dispositions. See records/hpml.md."
 ---
 
 # HPML

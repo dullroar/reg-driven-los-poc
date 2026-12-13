@@ -66,6 +66,7 @@ def context(
         ("collateral", "C1"): {**COLLATERAL, **(collateral or {})},
         ("pricing_terms", "PT1"): {**PRICING, **(pricing or {})},
     }
+    facts[("credit_request", "CR1")].setdefault("expected_closing_date", date(2027, 3, 1))
     pricing_ids = ["PT1"]
     for pricing_id, row in (extra_pricing or {}).items():
         pricing_ids.append(pricing_id)
@@ -118,6 +119,28 @@ def seller_facts(days_held, acquisition_price, contract_price):
         "contract_date": contract_date,
         "contract_price": Decimal(contract_price),
     }
+
+
+def documented_prior_sale(ctx):
+    """Provide explicit test-source provenance without changing the resale boundary facts."""
+    facts = ctx._source._facts[("collateral", "C1")]
+    fields = ("seller_acquisition_date", "contract_date", "seller_acquisition_price", "contract_price")
+    evidence = {
+        "request_id": "CR1",
+        "collateral_id": "C1",
+        "written_sources_reviewed": True,
+        "conflicting_information": False,
+        "sale_price_is_actual": True,
+        "document_id": "D1",
+        "contract_document_id": "D2",
+        "document_versions": {"D1": {}, "D2": {}},
+        "fact_versions": {name: f"test:collateral:C1:{name}" for name in fields if name in facts},
+    }
+    ctx._source._facts[("credit_request", "CR1")]["hpml_prior_sale_evidence"] = evidence
+    ctx._source.documented_request_fact = lambda request, attribute, version, value: (
+        request == "CR1" and attribute == "hpml_prior_sale_evidence" and value == evidence
+    )
+    return ctx
 
 
 def run(ctx):
@@ -285,14 +308,9 @@ def test_a_subordinate_lien_hpml_requires_no_escrow():
     [
         ({"ar22": Result("qualified_mortgage", details={"qm_status": "qualified"})}, "qualified_mortgage"),
         ({"credit_request": {"requested_amount": Decimal("35500.00")}}, "small_loan"),
-        (
-            {"collateral": {"collateral_type": "manufactured_home", "attached_to_real_property": "N"}},
-            "mobile_home_boat_trailer",
-        ),
         ({"credit_request": {"initial_construction_of_dwelling": True}}, "initial_construction"),
         ({"credit_request": {"bridge_loan": True, "term_months": 12}}, "bridge_loan_12_months"),
         ({"credit_request": {"reverse_mortgage": True}}, "reverse_mortgage"),
-        ({"credit_request": {"streamlined_refinance": True}}, "streamlined_refinance"),
     ],
 )
 def test_each_appraisal_exemption(overrides, exemption):
@@ -334,9 +352,11 @@ def test_an_appraisal_is_required_just_outside_an_exemption(overrides):
     ],
 )
 def test_second_appraisal_on_a_purchase(days_held, acquisition_price, contract_price, required):
-    ctx = context(
-        purposes=("purchase_dwelling",),
-        collateral=seller_facts(days_held, acquisition_price, contract_price),
+    ctx = documented_prior_sale(
+        context(
+            purposes=("purchase_dwelling",),
+            collateral=seller_facts(days_held, acquisition_price, contract_price),
+        )
     )
     result = run(ctx)
     assert result.outcome == "hpml"
@@ -432,7 +452,7 @@ def test_hpml_old_seller_acquisition_needs_no_price_to_decide():
     facts = seller_facts(181, "200000.00", "220001.00")
     del facts["seller_acquisition_price"]
     del facts["contract_price"]
-    result = run(context(purposes=("purchase_dwelling",), collateral=facts))
+    result = run(documented_prior_sale(context(purposes=("purchase_dwelling",), collateral=facts)))
     assert result.outcome == "hpml"
     assert result.details["second_appraisal_status"] == "not_required"
     assert result.details["second_appraisal_required"] is False
@@ -469,3 +489,52 @@ def test_a_missing_rate_spread_is_indeterminate_and_names_the_fact():
     result = run(context(drop=(("pricing_terms", "PT1", "rate_spread"),)))
     assert result.outcome == "indeterminate"
     assert result.missing_facts == ("pricing_terms:PT1:rate_spread",)
+
+
+def test_streamlined_refinance_claim_without_criteria_is_not_a_proven_exemption():
+    result = run(context(credit_request={"streamlined_refinance": True}))
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is None
+    assert result.details["escrow_required"] is True
+
+
+def test_manufactured_home_is_not_a_mobile_home_appraisal_exemption():
+    result = run(context(collateral={"collateral_type": "manufactured_home", "attached_to_real_property": "N"}))
+    assert result.outcome == "hpml"
+    assert result.details["appraisal_required"] is True
+
+
+def test_small_loan_exemption_uses_expected_consummation_year_not_rate_year():
+    params = {
+        "conforming_limit.2026.baseline_1_unit": Decimal("832750"),
+        "hpml_appraisal_exemption.2026.amount": Decimal("34200"),
+    }
+    base = {"requested_amount": Decimal("35000")}
+    pricing = {"rate_set_date": date(2026, 12, 1)}
+    prior = run(
+        context(credit_request={**base, "expected_closing_date": date(2026, 12, 30)}, pricing=pricing, params=params)
+    )
+    later = run(
+        context(credit_request={**base, "expected_closing_date": date(2027, 1, 4)}, pricing=pricing, params=params)
+    )
+    assert prior.details["appraisal_required"] is True
+    assert later.details["appraisal_required"] is False
+    assert later.details["appraisal_exemption"] == "small_loan"
+    unknown = run(
+        context(
+            credit_request=base,
+            pricing=pricing,
+            params=params,
+            drop=(("credit_request", "CR1", "expected_closing_date"),),
+        )
+    )
+    assert unknown.details["appraisal_required"] is None
+    independent = run(
+        context(
+            credit_request={**base, "reverse_mortgage": True},
+            pricing=pricing,
+            params=params,
+            drop=(("credit_request", "CR1", "expected_closing_date"),),
+        )
+    )
+    assert independent.details["appraisal_exemption"] == "reverse_mortgage"

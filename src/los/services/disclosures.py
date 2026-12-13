@@ -581,6 +581,13 @@ def record_valuation_copy(
         raise FactError("Select a completed version of this valuation on this application.")
     if method not in METHODS or method == "oral":
         raise FactError("Select a supported written delivery method.")
+    electronic_ids = []
+    if method == "electronic":
+        from los.deadlines.valuation_evidence import electronic_copy_evidence
+
+        electronic_ids = electronic_copy_evidence(
+            rt, application_id, recipient_party_id, valuation_id, version_event_id, delivered_at
+        )
     if delivered_at < version.occurred_at:
         raise FactError("Delivery cannot precede completion of the version.")
     if (received_at is None) != (not receipt_evidence or not receipt_evidence.strip()):
@@ -610,6 +617,7 @@ def record_valuation_copy(
         "prior_version_event_id": prior_version_event_id,
         "revision_description": revision_description,
         "no_value_calculation_method_impact": no_value_calculation_method_impact,
+        **({"electronic_evidence_ids": electronic_ids} if electronic_ids else {}),
     }
     return record_event(rt, application_id, APPRAISAL_COPY_EVENT, by=by, occurred_at=delivered_at, payload=payload)
 
