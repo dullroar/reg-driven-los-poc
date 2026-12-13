@@ -148,3 +148,52 @@ def test_f_send_and_receipt_without_approval_communication(api):
 
         duty = next(d for d in active_duties(rt, APP) if d.party_id == PARTY and d.request_id == REQUEST)
         assert matching_stop(rt, APP, duty, registered_duties(rt, APP)) is not None
+
+
+@pytest.mark.parametrize("first_before", [False, True])
+def test_f_open_end_first_transaction_uses_recorded_order(api, first_before):
+    from los.deadlines.score_delivery import matching_stop
+    from los.deadlines.score_duties import active_duties, registered_duties
+    from tests.api.test_decisions import set_fact
+
+    set_fact(api.db, "credit_request", REQUEST, "credit_form", "open_end")
+    determine(api.db, "AR-18", "notice_required", subject=REQUEST)
+    with open_session(api.db) as rt:
+        now = rt.clock.now()
+        rt.conn.execute(
+            "INSERT INTO credit_decision (id, application_id, created_at, created_by) VALUES ('D-F-OPEN', ?, ?, ?)",
+            (APP, now.isoformat(), OFFICER),
+        )
+        rt.store.set("credit_decision", "D-F-OPEN", "decision", "approve", source="seed", collected_by=OFFICER)
+        record_event(
+            rt, APP, "EV-10", by=OFFICER, payload={"decision_id": "D-F-OPEN", "approved_request_ids": [REQUEST]}
+        )
+        rt.conn.execute(
+            "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES ('F-LOAN', ?, ?, ?)",
+            (REQUEST, now.isoformat(), OFFICER),
+        )
+    evidence = {
+        "route": "f",
+        "regular_scores": True,
+        "regular_disclosures": True,
+        "regular_agency": "Example Agency",
+        "regular_agency_no_score": True,
+        "other_agency_score_obtained": False,
+        "score_requested_at": NOW.isoformat(),
+        "agency_responded_at": NOW.isoformat(),
+    }
+    assert submit(api, evidence).json()["basis"]["route"] == "n13_f"
+    if first_before:
+        with open_session(api.db) as rt:
+            record_event(rt, APP, "EV-17", by=OFFICER, payload={"loan_id": "F-LOAN"})
+    sent = api.post(
+        f"/applications/{APP}/notices/N-13/send",
+        {"credit_request_id": REQUEST, "recipient_party_id": PARTY, "method": "us_mail"},
+        OFFICER,
+    )
+    assert sent.status_code == (403 if first_before else 200), sent.text
+    if not first_before:
+        with open_session(api.db) as rt:
+            record_event(rt, APP, "EV-17", by=OFFICER, payload={"loan_id": "F-LOAN"})
+            duty = next(d for d in active_duties(rt, APP) if d.party_id == PARTY)
+            assert matching_stop(rt, APP, duty, registered_duties(rt, APP)) is not None

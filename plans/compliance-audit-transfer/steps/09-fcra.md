@@ -1,6 +1,6 @@
 ---
 id: 09-fcra
-status: pending
+status: done
 depends_on: [08-esign]
 touches:
   - src/los/rules/ar17_fcra_adverse_action.py
@@ -19,9 +19,9 @@ touches:
   - plans/compliance-audit-transfer/records/fcra.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar17.py tests/rules/test_ar18.py tests/api/test_score_notices.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/fcra.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T00:01:03Z"
+evidence: "python3 scripts/dev.py test tests/rules/test_ar17.py tests/rules/test_ar18.py tests/api/test_score_notices.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/fcra.md passed On 2026-12-12, the unchanged FCRA gate passed independently outside the sandbox: 56 tests and 139 issue files. Another 68 related tests, lint, context, and rule-read checks passed. All 17 source findings have dispositions. See records/fcra.md."
 ---
 
 # FCRA

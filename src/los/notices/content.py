@@ -21,7 +21,15 @@ from los.calendars import add_days
 from los.clock import INSTITUTION_ZONE
 from los.deadlines import conditions as _conditions  # noqa: F401  (registers the event that N-12 and N-13 record)
 from los.errors import ControlError, FactError
-from los.notices.render import FREE_REPORT_DAYS, _fact, _fictional, _param, _ranked_reasons, incomplete_notice_data
+from los.notices.render import (
+    FREE_REPORT_DAYS,
+    _fact,
+    _fictional,
+    _key_factors,
+    _param,
+    _ranked_reasons,
+    incomplete_notice_data,
+)
 from los.notices.send import recipients_of
 from los.rules.ar16_flood import latest_determination_id
 from los.rules.determinations import current, effective_outcome
@@ -36,10 +44,6 @@ _NOT_RECORDED = "not yet recorded"
 _MISSING_PREFIX = "Missing items: "
 # The AR-18 outcome that each of the two notices needs.
 _PRICING_NOTICE_OUTCOMES = {"N-12": "notice_required", "N-13": "score_disclosure_exception"}
-# 12 CFR 1022.73(a)(1)(ix)(D): four key factors, or five when one of them is the number of inquiries. The
-# regulation sets the numbers, so they are not parameters.
-_KEY_FACTOR_LIMIT = 4
-_KEY_FACTOR_LIMIT_WITH_INQUIRIES = 5
 # 12 CFR 1022.74(d)(1)(ii)(E): six bars or more. The shares are invented, because the credit bureau is
 # fictional. They go from the lowest band of the score range to the highest band, in percent.
 _SCORE_SHARES = (4, 9, 15, 22, 31, 19)
@@ -547,16 +551,6 @@ def _agency(rt: Runtime, report_id: str) -> dict[str, str]:
         "address": str(_fact(rt, "credit_report", report_id, "cra_address")),
         "phone": str(_fact(rt, "credit_report", report_id, "cra_phone")),
     }
-
-
-def _key_factors(raw: Any) -> list[str]:
-    """The factors to print, in the order of the bureau, within the limit of the regulation."""
-    factors = [str(item) for item in (raw if isinstance(raw, list) else [raw])]
-    inquiries = next((item for item in factors if "inquir" in item.lower()), None)
-    if inquiries is None:
-        return factors[:_KEY_FACTOR_LIMIT]
-    chosen = factors[:_KEY_FACTOR_LIMIT_WITH_INQUIRIES]
-    return chosen if inquiries in chosen else [*factors[:_KEY_FACTOR_LIMIT], inquiries]
 
 
 def _score(rt: Runtime, report_id: str, score_id: str) -> dict[str, Any]:

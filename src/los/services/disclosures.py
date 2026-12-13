@@ -380,9 +380,13 @@ def _send_score_notice(
             raise WorkflowError(
                 "A denied or withdrawn request cannot be given a new pricing notice.", spec_ids=("DL-30",)
             )
+        from los.deadlines.score_delivery import consummation_events, first_transaction_events
+
+        if any(when >= event.occurred_at for event in first_transaction_events(rt, application_id, request_id)):
+            raise ControlError("The first transaction has occurred; review the notice timing.", spec_ids=("DL-30",))
         if any(
             when > closing.occurred_at or (notice_id == "N-12" and when == closing.occurred_at)
-            for closing in events_of(rt, application_id, "EV-16")
+            for closing in consummation_events(rt, application_id, request_id)
         ):
             raise ControlError("The time to send this notice ended at consummation.", spec_ids=("DL-30",))
         if data["score_notice_route"] == "n13_f":
