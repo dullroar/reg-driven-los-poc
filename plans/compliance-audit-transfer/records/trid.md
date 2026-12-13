@@ -29,3 +29,5 @@ The sibling adopted official receipt, unperformed-service and lender-credit inte
 ## Validation
 
 On 2026-12-12 the signed points case failed at the existing revision writer before the fix. The evidenced credit-increase retained-record case separately failed at that writer. The corrected workflow and calculation probes pass, including a mismatched delta, an unlocked, invalid or expired revised rate, inconsistent frozen line, late revision and ordinary non-lock decrease. The exact gate and adjacent tolerance, calendar, disclosure and receipt checks passed together (156 tests). The HTTP tolerance-cure and corrected-CD cases passed (252 checks, 208 API calls). API and system runs used the outside-sandbox environment because the sandbox stalls at the AnyIO worker boundary. Issues, context, rule-read, lint and whitespace checks passed. The full suite is a later integration check.
+
+The fresh-database HTTP checkpoint on accepted revision `93e37047` passed all 68 cases with 3,341 API calls on 2026-12-12. It ran offline on a loopback server outside the sandbox.

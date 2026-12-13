@@ -77,3 +77,6 @@ original G-03 board-policy completion oracle remains in place.
 The fresh-database synthetic HTTP checkpoint on accepted revision `c4a480c6`
 passed all 68 cases with 3,341 API calls on 2026-12-12. It ran offline on a
 loopback server outside the sandbox.
+
+The full suite on the same revision passed lint and format checks, 26 catalog
+tests, 5,165 other tests and 23 subtests. It ran offline outside the sandbox.
