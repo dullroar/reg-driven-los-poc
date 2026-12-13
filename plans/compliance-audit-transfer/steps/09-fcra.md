@@ -7,6 +7,8 @@ touches:
   - src/los/rules/ar18_risk_based_pricing.py
   - src/los/deadlines/score_*.py
   - src/los/operations/score_notice_basis.py
+  - src/los/services/disclosures.py
+  - src/los/services/score_notice_basis.py
   - src/los/notices/**
   - tests/rules/test_ar17.py
   - tests/rules/test_ar18.py
@@ -33,3 +35,6 @@ Capture the smallest prior LOS case that shows the gap. Fix it at the existing r
 ## Record
 
 Record the gate command, result and date in `evidence`.
+
+Include the score notice sender to check a recorded first open-end use.
+Include its basis service to verify the chosen disclosure route and its terms.
