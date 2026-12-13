@@ -38,4 +38,6 @@ The existing `test_escrow_statement_deadline_uses_actual_settlement` and `test_e
 
 The supported daily recheck cannot reconstruct a corrupt legacy row whose triggering event is missing or unusable. Its generic overdue promotion remains a documented residual in the issue. The event-backed optional delivery test checks both confirmed coverage and unknown coverage; only a confirmed covered `met` row stores a completion event ID.
 
+The full suite on accepted revision `9d789cd8` passed on 2026-12-12. Lint and format checks, 26 catalog tests, 5,158 other tests and 23 subtests passed. A separate fresh-database run passed all 68 synthetic HTTP cases and made 3,341 API calls. Both ran offline outside the sandbox with local transport.
+
 Verification on 2026-12-12: the unchanged step gate passed 27 tests and the issue/record checks. Related RESPA, escrow and citation API tests passed 54 tests; the added covered and unknown-coverage delivery variants both passed. Deadline, AR-20, escrow calculation and daily-service tests passed 47. Lint, API parity, dictionary, issue, whitespace and context checks passed. API tests used local synthetic data outside the sandbox because its asynchronous transport stalls.
