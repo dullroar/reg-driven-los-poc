@@ -53,6 +53,7 @@ def context(
     ar22=None,
     principal_dwelling=True,
     params=None,
+    as_of=date(2027, 3, 1),
     drop=(),
 ):
     """Credit request CR1 of application APP1, secured through link CL1 by collateral C1, priced by PT1.
@@ -107,6 +108,7 @@ def context(
         },
         params={**PARAMS, **(params or {})},
         outcomes=outcomes,
+        as_of=as_of,
     )
 
 
@@ -538,3 +540,48 @@ def test_small_loan_exemption_uses_expected_consummation_year_not_rate_year():
         )
     )
     assert independent.details["appraisal_exemption"] == "reverse_mortgage"
+
+
+def test_missing_or_contradictory_closing_date_does_not_hold_amount_above_published_limits():
+    params = {
+        "conforming_limit.2026.baseline_1_unit": Decimal("832750"),
+        "hpml_appraisal_exemption.2026.amount": Decimal("34200"),
+    }
+    pricing = {"rate_set_date": date(2026, 12, 1)}
+    for closing in (None, date(2026, 11, 30)):
+        result = run(
+            context(
+                credit_request={"requested_amount": Decimal("35501"), "expected_closing_date": closing},
+                pricing=pricing,
+                params=params,
+                as_of=date(2026, 12, 1),
+            )
+        )
+        assert result.details["appraisal_required"] is True
+        assert result.details["appraisal_exemption"] == ""
+        at_next_limit = run(
+            context(
+                credit_request={"requested_amount": Decimal("35500"), "expected_closing_date": closing},
+                pricing=pricing,
+                params=params,
+                as_of=date(2026, 12, 1),
+            )
+        )
+        assert at_next_limit.details["appraisal_required"] is None
+    unsupported = run(
+        context(
+            credit_request={"requested_amount": Decimal("300000"), "expected_closing_date": date(2028, 1, 1)},
+            pricing=pricing,
+            params=params,
+        )
+    )
+    assert unsupported.details["appraisal_required"] is None
+    # A historical rate must not hide a later, published evaluation-year horizon.
+    later = run(
+        context(
+            credit_request={"requested_amount": Decimal("36000"), "expected_closing_date": None},
+            pricing=pricing,
+            params={**params, "hpml_appraisal_exemption.2028.amount": Decimal("37000")},
+        )
+    )
+    assert later.details["appraisal_required"] is None

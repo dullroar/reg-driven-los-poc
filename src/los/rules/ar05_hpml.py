@@ -265,6 +265,23 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
             return "small_loan"
     except MissingFact as error:
         small_loan_error = error
+        # With no usable date, a large loan can proceed only within the published
+        # current and following-year horizon. G-05 rechecks any saved exemption.
+        closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
+        if not isinstance(closing, date) or closing < rate_set_date:
+            try:
+                year = max(rate_set_date.year, ctx.as_of.year)
+                current = ctx.param(f"hpml_appraisal_exemption.{year}.amount")  # check_rule_reads: ignore
+                try:
+                    following = ctx.param(
+                        f"hpml_appraisal_exemption.{year + 1}.amount"  # check_rule_reads: ignore
+                    )
+                except MissingFact:
+                    following = current
+                if _loan_amount(ctx, credit_request_id) > max(current, following):
+                    small_loan_error = None
+            except MissingFact:
+                pass
     if ctx.fact("credit_request", credit_request_id, "initial_construction_of_dwelling", default=False):
         return "initial_construction"
     if _short_bridge_loan(ctx, credit_request_id):
