@@ -6,6 +6,8 @@ touches:
   - src/los/rules/ar05_hpml.py
   - src/los/deadlines/valuation_evidence.py
   - src/los/workflow/gates/valuation_copy.py
+  # Recheck the documentary basis before relying on a stored HPML resale clearance at G-05.
+  - src/los/workflow/gates/g05_g07.py
   - src/los/services/pricing.py
   # Record and recheck the shared E-SIGN evidence for electronic appraisal copies.
   - src/los/services/disclosures.py
