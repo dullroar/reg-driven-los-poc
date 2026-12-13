@@ -6,9 +6,12 @@ touches:
   - src/los/rules/ar04_trid_coverage.py
   - src/los/deadlines/trid.py
   - src/los/services/tolerance.py
+  # Apply a verified lower rate-lock points baseline in its existing calculator.
+  - src/los/calc/tolerance_revision.py
   - src/los/services/trid_completion.py
   - src/los/operations/trid_completion.py
   - tests/deadlines/test_trid.py
+  - tests/calc/test_tolerance_revision.py
   - tests/workflow/test_t04*.py
   - tests/api/test_*trid*.py
   - docs/spec/issues/**
