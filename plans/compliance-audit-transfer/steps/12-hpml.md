@@ -10,6 +10,8 @@ touches:
   # Record and recheck the shared E-SIGN evidence for electronic appraisal copies.
   - src/los/services/disclosures.py
   - src/los/deadlines/engine.py
+  # Select retained delivery evidence by appraisal version before applying E-SIGN ordering.
+  - src/los/notices/send.py
   # Record written prior-sale diligence in the existing valuation workflow and reserve the attestation for it.
   - src/los/operations/valuations.py
   - src/los/services/valuation.py
