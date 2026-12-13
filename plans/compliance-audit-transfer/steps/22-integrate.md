@@ -11,6 +11,7 @@ touches:
   - test-cases/run.py
   - test-cases/cycle10_audit_transfer.py
   - test-cases/README.md
+  - test-cases/results/cycle-10-summary.md
   # Reconcile public counts, reporting behavior, trace links and durable project memory.
   - README.md
   - docs/README.md
