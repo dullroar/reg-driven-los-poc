@@ -12,6 +12,8 @@ touches:
   # Verify the sourced YBS receiver in the existing reporting directory API.
   - tests/api/test_reports.py
   - tests/reports/test_b04_classification_report.py
+  # Exercise the existing consummation and booking sequence through the frozen YBS snapshot.
+  - tests/workflow/test_closing.py
   - docs/spec/issues/**
   - data/reference/**
   - plans/compliance-audit-transfer/records/ybs.md
