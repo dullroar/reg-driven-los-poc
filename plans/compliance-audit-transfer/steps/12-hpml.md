@@ -7,6 +7,9 @@ touches:
   - src/los/deadlines/valuation_evidence.py
   - src/los/workflow/gates/valuation_copy.py
   - src/los/services/pricing.py
+  # Record and recheck the shared E-SIGN evidence for electronic appraisal copies.
+  - src/los/services/disclosures.py
+  - src/los/deadlines/engine.py
   - tests/rules/test_ar05*.py
   - tests/api/test_hpml_pending_appraisal.py
   - tests/workflow/test_hpml_closing_evidence.py
