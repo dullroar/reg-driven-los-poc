@@ -12,6 +12,8 @@ touches:
   # Record and recheck the shared E-SIGN evidence for electronic appraisal copies.
   - src/los/services/disclosures.py
   - src/los/deadlines/engine.py
+  # Apply the creditor-open-day calendar to the DL-15 appraisal statement clock.
+  - src/los/deadlines/notice_clocks.py
   # Select retained delivery evidence by appraisal version before applying E-SIGN ordering.
   - src/los/notices/send.py
   # Record written prior-sale diligence in the existing valuation workflow and reserve the attestation for it.
