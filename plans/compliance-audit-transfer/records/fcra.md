@@ -33,3 +33,8 @@ The source's `Content of 15 U.S.C. 1681g(f)(1)` issue is fixed in part: at basel
 The open-end N-13 send after a modeled first draw and excess N-01 score factors failed at baseline through the normal API. The fix preserves the selected residential disclosure policy, approval requirement for pricing notices, existing consummation hold and applicant/request-specific notice proof. A disclosure on an unmodeled first-use event cannot be timed by EV-17 alone. A matched event with an unresolved loan is conservative; a known sibling loan is excluded. The current free-text inquiries classification and simulated score distribution need institution review.
 
 On 2026-12-12 the exact step gate passed outside the sandbox: 56 tests passed and 139 issue files had no problems. The related score-basis, score-delivery, score-duty, N-01 and decision API tests passed: 68 tests. Lint, context and rule-read checks passed. API tests run outside the sandbox because its AnyIO worker boundary stalls.
+
+The full check at `902a74c` passed on 2026-12-12 with lint and formatting,
+26 catalog tests, 5,052 other tests and 23 subtests. All 68 synthetic HTTP
+cases passed across 3,327 API calls. Both checks ran outside the sandbox
+using the offline dependency cache. Both strict trace checks passed.
