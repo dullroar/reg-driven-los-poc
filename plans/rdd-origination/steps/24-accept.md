@@ -1,0 +1,35 @@
+---
+id: 24-accept
+status: pending
+depends_on: [23-readers]
+touches:
+  - test-cases/results/cycle-11-summary.md
+lane: none
+gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --check && python3 scripts/check_rdd_coverage.py --strict && python3 scripts/check_parameters.py && python3 scripts/check_rule_reads.py && python3 scripts/check_catalog.py && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/check_api_parity.py --docs && python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_issues.py && python3 scripts/check_docs.py reader && python3 scripts/check_exec_brief.py && python3 scripts/spec_sync.py check && python3 scripts/build_indexes.py --check && python3 scripts/check_context.py && python3 scripts/check_rdd_issues.py
+requirements: [R4]
+agent: script
+run: python3 scripts/dev.py check && python3 test-cases/run.py
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Run the LOS suite against the joined baseline
+
+## Inputs and boundaries
+
+Read the root agent contract, this plan's goal, spec and [shared decisions](../reference/contract.md). Use [the review](../reference/assessment.md) and [edge cases](../reference/regimes.md) for this scope. Apply [the issue rules](../reference/alignment.md) and [lender decisions](../reference/lender-decisions.md) to the assigned [seed rows](../reference/issues.csv). The predecessors in the header supply the working files. Confirm their revisions. Trace the listed paths to the reader, generated copies and failure path before editing. If a path or expectation is missing, record the exact amendment needed. Preserve protected tests and all files outside scope.
+
+## Work
+
+Driver script uses a disposable synthetic database for the existing full tests and HTTP workflow. Recheck the merged tree. A sync failure belongs to the operator. No worker can push the public gist or change the sync record.
+
+## Acceptance
+
+All earlier tests, guides, generated files and controls remain current. Compare failures with the joined evidence and fix in the owning step. Never reuse a historical run.
+
+The exact Bash gate is in the header. Use isolated temporary files and synthetic data. For a new test module require actual executed assertions. Record any missing verification, remaining risk and next command. Do not claim completion on an empty discovery run. Keep the gate unchanged. Follow the driver for status and evidence.
+
+## Resume notes
+
+None yet.

@@ -21,5 +21,7 @@ Read the list. Open only the plans whose "Read me when" line matches your task.
 
 * [for-each-plan/plan.md](./for-each-plan/plan.md)
   Read me when: you want to see the format of a plan. (Template only. Copy this folder to start a plan.)
+* [rdd-origination/plan.md](./rdd-origination/plan.md)
+  Read me when: you plan or run rdd-origination for the Farm Credit RDD suite.
 
 <!-- END GENERATED INDEX -->
