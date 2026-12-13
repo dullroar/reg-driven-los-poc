@@ -6,6 +6,8 @@ touches:
   - src/los/rules/ar14_ybs.py
   # An actual consummation fact replaces the planned classification before booking freezes it.
   - src/los/rules/engine.py
+  # Refresh an already consummated loan before its first booking snapshot.
+  - src/los/workflow/closing.py
   - src/los/reports/ybs.py
   - tests/rules/test_ar14.py
   - tests/api/test_b04_classification_report.py
