@@ -6,6 +6,8 @@ touches:
   - src/los/rules/ar15_lending_limit.py
   - src/los/services/guarantees.py
   - src/los/operations/guarantees.py
+  # Give the existing offer blocker the recorded AR-15 conflict reason.
+  - src/los/workflow/gates/g01_g04.py
   - tests/rules/test_ar15.py
   - tests/api/test_b02_guarantee*.py
   - docs/spec/issues/**
