@@ -659,6 +659,104 @@ def test_tolerance_rate_lock_needs_unlocked_estimate_and_documented_lock(histori
     assert preview(app_rt, APP, CR).refund == Decimal("0")
 
 
+def test_tolerance_rate_lock_lower_points_replaces_original_baseline(historical_loan_estimate_app):
+    app_rt = historical_loan_estimate_app
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence, record_tolerance_revision
+    from tests.services.test_disclosures import at
+
+    key(app_rt, "fee", "points", credit_request_id=CR)
+    put(app_rt, "fee", "points", "fee_type", "origination")
+    put(app_rt, "fee", "points", "amount", Decimal("200"))
+    app_rt.store.set("fee", "points", "tolerance_bucket", "zero", source="system_derived", collected_by=USER)
+    _support_fixture_fee(app_rt, "points", points=True)
+    app_rt.clock.set(at(2027, 2, 10))
+    original = disclosures.send_loan_estimate(app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 10))[0]
+    app_rt.clock.set(at(2027, 2, 18))
+    put(app_rt, "fee", "points", "amount", Decimal("100"))
+    _support_fixture_fee(app_rt, "points", points=True)
+    for document in ("lock-change", "lock-proof", "lock-final"):
+        key(app_rt, "document", document)
+    from los.operations.loan_estimate import record_loan_estimate_evidence
+    from los.operations.registry import Call
+
+    record_loan_estimate_evidence(
+        Call(
+            app_rt,
+            {"user_id": USER},
+            {"application_id": APP, "credit_request_id": CR},
+            body={
+                "evidence_document_id": "lock-proof",
+                "rate_locked": True,
+                "rate_lock_expires_at": at(2027, 3, 15),
+                "cost_offer_expires_at": at(2027, 3, 15),
+            },
+        )
+    )
+    app_rt.clock.set(at(2027, 2, 19))
+    revised = disclosures.send_loan_estimate(
+        app_rt, APP, by=USER, method=METHOD, sent_at=at(2027, 2, 19), revision_reason="Rate locked"
+    )[0]
+    app_rt.clock.set(at(2027, 3, 1))
+    revision = {
+        "credit_request_id": CR,
+        "communication_id": revised,
+        "evidence_document_id": "lock-change",
+        "reason": "rate_lock",
+        "circumstance_kind": "points_changed",
+        "change_description": "Points changed when the rate locked",
+        "information_received_at": at(2027, 2, 18),
+        "affected_charges": {"points": "-100"},
+        "reason_details": {
+            "original_communication_id": original,
+            "lock_occurred_at": at(2027, 2, 18).isoformat(),
+            "lock_evidence_document_id": "lock-proof",
+            "rate_dependent_charge_ids": ["points"],
+        },
+    }
+    from los.errors import FactError
+
+    with pytest.raises(FactError, match="exact points decrease"):
+        record_tolerance_revision(app_rt, APP, {**revision, "affected_charges": {"points": "-90"}}, by=USER)
+    original_snapshot = app_rt.conn.execute(
+        "SELECT data_snapshot FROM communication WHERE communication_id = ?", (revised,)
+    ).fetchone()[0]
+    for mutate in ("unlocked", "invalid_expiry", "expired_lock", "wrong_amount"):
+        snapshot = json.loads(original_snapshot)
+        if mutate == "unlocked":
+            snapshot["rate_lock_expiry"] = "no rate lock"
+        elif mutate == "invalid_expiry":
+            snapshot["rate_lock_expiry"] = "invalid"
+        elif mutate == "expired_lock":
+            snapshot["rate_lock_expiry"] = at(2027, 2, 18).isoformat()
+        else:
+            snapshot["tolerance_charges"][0]["amount"] = "120"
+        app_rt.conn.execute("SAVEPOINT invalid_disclosure")
+        _tolerance_sent_disclosure(app_rt, "bad-revision", at(2027, 2, 19), snapshot, "Fictional invalid revision")
+        with pytest.raises(FactError, match="exact points decrease"):
+            record_tolerance_revision(app_rt, APP, {**revision, "communication_id": "bad-revision"}, by=USER)
+        app_rt.conn.execute("ROLLBACK TO invalid_disclosure")
+        app_rt.conn.execute("RELEASE invalid_disclosure")
+    record_tolerance_revision(app_rt, APP, revision, by=USER)
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "lock-final",
+            "charges": [{"fee_id": "points", "amount": "150", "obtained": True}],
+            "estimated_specific_credits": "0",
+            "estimated_general_credits": "0",
+            "actual_specific_credits": "0",
+            "actual_general_credits": "0",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR).refund == Decimal("50")
+
+
 def test_tolerance_credits_without_original_disclosure_fields_need_review(loan_estimate_fixed_app):
     app_rt = loan_estimate_fixed_app
     from los.services.tolerance import preview
@@ -927,6 +1025,77 @@ def test_tolerance_rate_lock_credit_revision_uses_both_disclosures(app_rt):
     assert preview(app_rt, APP, CR).refund == Decimal("0")
 
 
+def test_tolerance_rate_lock_increased_credit_uses_revised_baseline(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence, record_tolerance_revision
+    from tests.services.test_disclosures import at
+
+    original = {
+        "credit_request_id": CR,
+        "tolerance_charges": [],
+        "rate_lock_expiry": "no rate lock",
+        "specific_lender_credits": "500",
+        "general_lender_credits": "250",
+    }
+    revised = {
+        "credit_request_id": CR,
+        "tolerance_charges": [],
+        "specific_lender_credits": "600",
+        "general_lender_credits": "300",
+    }
+    _tolerance_sent_disclosure(
+        app_rt,
+        "credit-original",
+        at(2027, 2, 10),
+        original,
+        "Specific lender credits: 500\nGeneral lender credits: 250",
+    )
+    _tolerance_sent_disclosure(
+        app_rt, "credit-revised", at(2027, 2, 19), revised, "Specific lender credits: 600\nGeneral lender credits: 300"
+    )
+    for document in ("credit-change", "credit-lock", "credit-final"):
+        key(app_rt, "document", document)
+    record_tolerance_revision(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "communication_id": "credit-revised",
+            "evidence_document_id": "credit-change",
+            "reason": "rate_lock",
+            "circumstance_kind": "credits_changed",
+            "change_description": "Credits changed at rate lock",
+            "information_received_at": at(2027, 2, 18),
+            "affected_charges": {},
+            "reason_details": {
+                "original_communication_id": "credit-original",
+                "lock_occurred_at": at(2027, 2, 18).isoformat(),
+                "lock_evidence_document_id": "credit-lock",
+                "rate_dependent_charge_ids": [],
+                "rate_dependent_credits": True,
+            },
+        },
+        by=USER,
+    )
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "credit-final",
+            "charges": [],
+            "estimated_specific_credits": "500",
+            "estimated_general_credits": "250",
+            "actual_specific_credits": "500",
+            "actual_general_credits": "300",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    assert preview(app_rt, APP, CR).refund == Decimal("100")
+
+
 def test_tolerance_unscoped_historical_notice_does_not_become_a_revision(historical_loan_estimate_app):
     from los.errors import FactError
 
@@ -945,3 +1114,78 @@ def test_tolerance_unscoped_historical_notice_does_not_become_a_revision(histori
     snapshot = json.loads(row["data_snapshot"])
     assert snapshot["historical_baseline_review"] is True
     assert "revision" not in snapshot
+
+
+def test_tolerance_preview_removes_unperformed_service_from_group(app_rt):
+    from los.services.tolerance import preview
+    from los.services.trid_completion import record_tolerance_evidence
+
+    for fee, amount in (("unperformed-survey", "100"), ("performed-survey", "900")):
+        key(app_rt, "fee", fee, credit_request_id=CR)
+        put(app_rt, "fee", fee, "fee_type", "survey")
+        put(app_rt, "fee", fee, "amount", Decimal(amount))
+        app_rt.store.set(
+            "fee", fee, "tolerance_bucket", "ten_percent_aggregate", source="system_derived", collected_by=USER
+        )
+    _tolerance_sent_disclosure(
+        app_rt,
+        "group-initial",
+        at(2027, 2, 10),
+        {
+            "credit_request_id": CR,
+            "tolerance_charges": [
+                {"fee_id": "unperformed-survey", "bucket": "ten_percent_aggregate", "amount": "100"},
+                {"fee_id": "performed-survey", "bucket": "ten_percent_aggregate", "amount": "900"},
+            ],
+        },
+        "Fictional initial group estimates",
+    )
+    key(app_rt, "document", "group-final")
+    record_tolerance_evidence(
+        app_rt,
+        APP,
+        {
+            "credit_request_id": CR,
+            "evidence_document_id": "group-final",
+            "charges": [
+                {"fee_id": "unperformed-survey", "amount": "0", "obtained": False},
+                {"fee_id": "performed-survey", "amount": "1000", "obtained": True},
+            ],
+            "estimated_specific_credits": "0",
+            "estimated_general_credits": "0",
+            "actual_specific_credits": "0",
+            "actual_general_credits": "0",
+            "prior_refund": "0",
+            "settlement_final": True,
+        },
+        by=USER,
+    )
+    result = preview(app_rt, APP, CR)
+    assert result.group_excess == Decimal("10")
+    assert result.refund == Decimal("10")
+
+
+def test_trid_multiple_corrected_receipts_keep_each_wait_and_communication(app_rt):
+    from datetime import date
+
+    from los.deadlines.trid import corrected_disclosure_wait
+    from los.notices.send import record_receipt
+    from tests.services.test_t09_corrected_closing_disclosure_receipt import store_sent_disclosure
+
+    store_sent_disclosure(app_rt, "ORIGINAL-CD", at(2027, 2, 22))
+    previous = "ORIGINAL-CD"
+    for identifier, day, required in (("CHANGE-1", 24, True), ("CHANGE-2", 25, False), ("CHANGE-3", 26, True)):
+        store_sent_disclosure(
+            app_rt,
+            identifier,
+            at(2027, 2, day),
+            {"previous_communication_id": previous, "new_wait_required": required},
+        )
+        record_receipt(app_rt, identifier, at(2027, 2, day), "actual", by=USER, note="Fictional receipt")
+        previous = identifier
+    waits = events_of(app_rt, APP, "corrected_cd_received")
+    assert [event.payload["communication_id"] for event in waits] == ["CHANGE-1", "CHANGE-3"]
+    assert [corrected_disclosure_wait(app_rt, APP, None, event).due_at for event in waits] == [
+        date(2027, 2, 27),
+        date(2027, 3, 2),
+    ]

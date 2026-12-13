@@ -14,6 +14,7 @@ from los.spec import implements
     subject="credit_request",
     depends_on=("AR-01",),
     outcomes=("not_covered", "covered", INDETERMINATE),
+    version="2",
 )
 @implements("AR-21", "240", "241")
 def mla_coverage(ctx: RuleContext, request: str) -> Result:
@@ -99,6 +100,22 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
     events = ctx.mla_draft_events(app, request)
     purchase = next((e for e in reversed(events) if e["kind"] == "mla_purchase_attested_draft"), None)
     if purchase and mla_asset_purchase_draft.proves(ctx, request, purchase["payload"]):
+        rate_evidence = next((e for e in reversed(events) if e["kind"] == "mla_mapr_attested_draft"), None)
+        if (
+            purchase["payload"].get("purpose") == "personal_property_purchase"
+            and rate_evidence
+            and mla_asset_purchase_draft.financed_nonpurchase_review(ctx, request, rate_evidence["payload"])
+        ):
+            return Result(
+                INDETERMINATE,
+                details={
+                    "basis": "purchase_financed_cost_review",
+                    "purchase_event_id": purchase["id"],
+                    "mapr_event_id": rate_evidence["id"],
+                },
+                rationale="Financed nonpurchase costs conflict with the purchase-only evidence and need review.",
+                cites=("32 CFR 232.3(f)(2)(iii)",),
+            )
         return Result(
             "not_covered",
             details={"basis": "purchased_secured_property", "purchase_event_id": purchase["id"]},

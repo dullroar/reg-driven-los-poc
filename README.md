@@ -6,6 +6,8 @@ This is a proof of concept of a loan origination system (LOS) for a Farm Credit 
 
 A reader can follow one sentence of a regulation to a requirement, to a data attribute, to a rule, to a test and to a screen. The [walkthrough](./docs/walkthrough/README.md) shows how. [What this proves](./docs/what-this-proves.md) says what the project shows and what it does not show.
 
+The compliance dashboard groups the implemented rules into 15 live regimes. The source audit reviewed 18 sibling regimes and a cross-regime auditor. These counts describe different catalogs. The [reporting guide](./docs/regulatory-reporting.md) explains the two report families and their limits.
+
 All data is fictional. The product has no authentication or tax ID encryption. Keep it on your own computer. The disclosures present modeled content in a demo layout. The HMDA register file stays in draft until filing validation passes.
 
 ## Try it with Docker

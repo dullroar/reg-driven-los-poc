@@ -76,3 +76,41 @@ def proves(ctx, request, payload):
         and isinstance(payload.get("source_reference"), str)
         and bool(payload["source_reference"].strip())
     )
+
+
+def financed_nonpurchase_review(ctx, request, evidence):
+    """An identified financed nonpurchase cost makes a purchase-only exclusion uncertain.
+
+    The rate evidence is a staff-reviewed inventory, not a finding that the
+    borrower or transaction is covered. Even stale or mismatched amounts must
+    not silently validate an earlier exclusion.
+    """
+    if not isinstance(evidence, dict) or evidence.get("credit_request_id") != request:
+        return False
+    fees = evidence.get("fees")
+    if not isinstance(fees, list):
+        return False
+    for fee in fees:
+        if (
+            not isinstance(fee, dict)
+            or fee.get("kind") not in ("credit_insurance", "debt_cancellation", "debt_suspension")
+            or fee.get("timing") != "prepaid_from_proceeds"
+        ):
+            continue
+        try:
+            amount = Decimal(fee.get("amount", ""))
+        except (InvalidOperation, TypeError, ValueError):
+            return True
+        if not amount.is_finite() or amount < 0:
+            return True
+        fee_id = fee.get("fee_id")
+        if not isinstance(fee_id, str) or not fee_id:
+            return True
+        current = ctx.fact("fee", fee_id, "amount", default=None)
+        if not isinstance(current, Decimal) or not current.is_finite() or current < 0:
+            return True
+        # Either recorded amount can contradict the purchase-only account. A
+        # current zero cannot clear an older positive without a new review.
+        if amount > 0 or current > 0:
+            return True
+    return False

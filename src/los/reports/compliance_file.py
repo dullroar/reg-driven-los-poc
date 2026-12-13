@@ -10,7 +10,10 @@ information was requested and recorded, and it counts the rows of the access log
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from los import monitoring
@@ -160,15 +163,21 @@ def _subject_ref(rt: Runtime, entity: str, entity_id: str) -> str:
     return f"{entity}:{entity_id}"
 
 
-def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) -> tuple[list[dict], list[dict]]:
+def _determinations(
+    rt: Runtime, application_id: str, regime: regimes.Regime, recorded: dict | None = None
+) -> tuple[list[dict], list[dict]]:
     """The current determinations of the rules of a regime, and each override of a determination of these rules."""
     found: list[dict] = []
     overrides: list[dict] = []
     for rule_id in regime.rules:
+        if rule_id not in RULES:
+            continue  # The audit records the unknown configured ID separately.
         entity = RULES[rule_id].subject
         for subject_id in subjects(rt, application_id, entity):
             subject_ref = _subject_ref(rt, entity, subject_id)
             current = determinations.current(rt.conn, rule_id, subject_id)
+            if recorded is not None:
+                recorded[(rule_id, subject_id)] = current
             if current is not None:
                 found.append(
                     {
@@ -178,6 +187,7 @@ def _determinations(rt: Runtime, application_id: str, regime: regimes.Regime) ->
                         "outcome": current.outcome,
                         "effective_outcome": determinations.effective_outcome(rt.conn, rule_id, subject_id),
                         "rationale": current.rationale,
+                        "missing_facts": list(current.missing_facts),
                         "citations": list(current.cites),
                         "evaluated_at": current.evaluated_at,
                     }
@@ -232,17 +242,40 @@ def _deadlines(rt: Runtime, application_id: str, regime: regimes.Regime) -> list
     events = {event.event_id: event for event in events_of(rt, application_id)}
     definitions = dict(rt.conn.execute("SELECT event_type, definition FROM event_type").fetchall())
     found = []
+    requests = set(subjects(rt, application_id, "credit_request"))
+    parties = set(_ids(rt, "SELECT party_id FROM application_party WHERE application_id = ?", application_id))
     for item in deadlines_of(rt, application_id):
         if item.cls != regimes.LEGAL or item.deadline_rule_id.split(" ")[0] not in regime.deadlines:
             continue
         rule = rules.get(item.deadline_rule_id)
         met = events.get(item.satisfied_by_event_id)
+        trigger = events.get(item.trigger_event_id)
+        candidates = [
+            entity
+            for entity, matches in (
+                ("application", item.subject_id == application_id),
+                ("credit_request", item.subject_id in requests),
+                ("party", item.subject_id in parties),
+            )
+            if matches
+        ]
+        entity = candidates[0] if len(candidates) == 1 else None
         row = {
             "deadline_rule_id": item.deadline_rule_id,
             "title": rule.title if rule else item.deadline_rule_id,
             "citation": rule.cite if rule and rule.cite else regime.citation,
             "due_at": item.due_at,
             "status": item.status,
+            "subject_id": item.subject_id,
+            "subject_ref": _subject_ref(rt, entity, item.subject_id) if entity else None,
+            "note": item.note,
+            "trigger": None
+            if trigger is None
+            else {
+                "event_id": trigger.event_id,
+                "event_type": trigger.event_type,
+                "occurred_at": trigger.occurred_at,
+            },
             "met_by": None
             if met is None
             else {
@@ -294,12 +327,13 @@ def _sent_notices(rt: Runtime, application_id: str) -> list[dict]:
     ]
 
 
-def _regimes(rt: Runtime, application_id: str, sent: list[dict]) -> list[dict]:
-    known = regimes.load_regimes(rt.reference_dir)
+def _regimes(
+    rt: Runtime, application_id: str, sent: list[dict], known: list[regimes.Regime], recorded: dict
+) -> list[dict]:
     statuses = regimes.regime_statuses(rt, application_id, known)
     parts = []
     for regime, status in zip(known, statuses, strict=True):
-        found, overrides = _determinations(rt, application_id, regime)
+        found, overrides = _determinations(rt, application_id, regime, recorded)
         parts.append(
             {
                 "regime_id": regime.regime_id,
@@ -318,6 +352,315 @@ def _regimes(rt: Runtime, application_id: str, sent: list[dict]) -> list[dict]:
             }
         )
     return parts
+
+
+def _recorded_time(value: str) -> datetime:
+    instant = datetime.fromisoformat(value)
+    if instant.tzinfo is None or instant.utcoffset() is None:
+        raise ValueError("A recorded time has no time zone.")
+    return instant
+
+
+def _spread_audit(rt: Runtime, application_id: str, recorded: dict) -> tuple[list[dict], list[dict]]:
+    """Compare only retained outputs that name the same request and exact source fact."""
+    comparisons, not_run = [], []
+    for request in subjects(rt, application_id, "credit_request"):
+        determination = recorded.get(("AR-05", request))
+        if determination is None:
+            not_run.append(
+                {
+                    "check": "hpml_source_rate_spread",
+                    "credit_request_id": request,
+                    "reason": "AR-05 has no current determination.",
+                }
+            )
+            not_run.append(
+                {
+                    "check": "hpml_hmda_rate_spread",
+                    "credit_request_id": request,
+                    "reason": "AR-05 has no current determination.",
+                }
+            )
+            continue
+        refs = [
+            (key, value)
+            for key, value in determination.facts_read.items()
+            if key.startswith("pricing_terms:") and key.endswith(":rate_spread")
+        ]
+        if len(refs) != 1:
+            not_run.append(
+                {
+                    "check": "hpml_source_rate_spread",
+                    "credit_request_id": request,
+                    "reason": "AR-05 does not identify one rate-spread fact version.",
+                }
+            )
+            not_run.append(
+                {
+                    "check": "hpml_hmda_rate_spread",
+                    "credit_request_id": request,
+                    "reason": "AR-05 does not identify one rate-spread fact version.",
+                }
+            )
+            continue
+        fact_key, fact_id = refs[0]
+        row = rt.conn.execute(
+            "SELECT f.fact_id, f.value, f.source, f.collected_at, f.supporting_document_id, f.entity_id "
+            "FROM fact f JOIN pricing_terms p ON p.id=f.entity_id "
+            "WHERE f.fact_id=? AND f.entity='pricing_terms' AND f.attribute='rate_spread' "
+            "AND p.credit_request_id=?",
+            (fact_id, request),
+        ).fetchone()
+        hpml_value = determination.details.get("rate_spread")
+        try:
+            source_value = (
+                Decimal(row["value"]) if row and fact_key == f"pricing_terms:{row['entity_id']}:rate_spread" else None
+            )
+            spread = Decimal(hpml_value) if isinstance(hpml_value, str) and hpml_value else None
+            if (
+                source_value is None
+                or spread is None
+                or not source_value.is_finite()
+                or not spread.is_finite()
+                or _recorded_time(row["collected_at"]) > _recorded_time(determination.evaluated_at)
+            ):
+                raise ValueError
+        except (InvalidOperation, TypeError, ValueError):
+            for check in ("hpml_source_rate_spread", "hpml_hmda_rate_spread"):
+                not_run.append(
+                    {
+                        "check": check,
+                        "credit_request_id": request,
+                        "reason": "The scoped fact version or recorded spread is unavailable.",
+                    }
+                )
+            continue
+        source = {
+            "value": row["value"],
+            "fact_id": row["fact_id"],
+            "fact_key": fact_key,
+            "source": row["source"],
+            "recorded_at": row["collected_at"],
+            "supporting_document_id": row["supporting_document_id"],
+        }
+        hpml = {
+            "value": hpml_value,
+            "determination_id": determination.determination_id,
+            "recorded_at": determination.evaluated_at,
+        }
+        comparisons.append(
+            {
+                "check": "hpml_source_rate_spread",
+                "credit_request_id": request,
+                "status": "matched" if spread == source_value else "conflict",
+                "fact_id": row["fact_id"],
+                "source": source,
+                "hpml": hpml,
+            }
+        )
+        rows = rt.conn.execute(
+            "SELECT r.quarter, r.row, r.built_at, l.locked_at, x.sources FROM hmda_register_row r "
+            "JOIN hmda_quarter_lock l ON l.quarter=r.quarter "
+            "LEFT JOIN hmda_register_lineage x ON x.credit_request_id=r.credit_request_id AND x.quarter=r.quarter "
+            "WHERE r.application_id=? AND r.credit_request_id=? ORDER BY r.quarter",
+            (application_id, request),
+        ).fetchall()
+        if not rows:
+            not_run.append(
+                {
+                    "check": "hpml_hmda_rate_spread",
+                    "credit_request_id": request,
+                    "reason": "No locked HMDA register row exists for this credit request.",
+                }
+            )
+        for entry in rows:
+            try:
+                captured = json.loads(entry["row"])
+                sources = json.loads(entry["sources"])
+                refs = [str(item["id"]) for item in sources["rate_spread"] if item.get("kind") == "fact"]
+                if (
+                    len(refs) != 1
+                    or refs[0] != str(row["fact_id"])
+                    or captured.get("hpml") is not True
+                    or _recorded_time(row["collected_at"]) > _recorded_time(entry["built_at"])
+                    or _recorded_time(entry["built_at"]) > _recorded_time(entry["locked_at"])
+                ):
+                    raise ValueError
+                value = captured["rate_spread"]
+                if not isinstance(value, str):
+                    raise ValueError
+                recorded = Decimal(value)
+                if not recorded.is_finite():
+                    raise ValueError
+            except (KeyError, TypeError, ValueError, InvalidOperation, AttributeError):
+                not_run.append(
+                    {
+                        "check": "hpml_hmda_rate_spread",
+                        "credit_request_id": request,
+                        "quarter": entry["quarter"],
+                        "reason": "The locked spread and its exact source version are not comparable.",
+                    }
+                )
+                continue
+            hmda = {
+                "value": str(value),
+                "quarter": entry["quarter"],
+                "recorded_at": entry["built_at"],
+                "locked_at": entry["locked_at"],
+            }
+            comparisons.append(
+                {
+                    "check": "hpml_hmda_rate_spread",
+                    "credit_request_id": request,
+                    "status": "matched" if spread == recorded else "conflict",
+                    "fact_id": row["fact_id"],
+                    "source": source,
+                    "hpml": hpml,
+                    "hmda": hmda,
+                }
+            )
+    return comparisons, not_run
+
+
+def _consummation_audit(rt: Runtime, application_id: str) -> tuple[list[dict], list[dict]]:
+    """Compare a scoped EV-16 instant with its unique request loan fact."""
+    comparisons, not_run = [], []
+    events = events_of(rt, application_id, "EV-16")
+    for request in subjects(rt, application_id, "credit_request"):
+        scoped = [
+            event
+            for event in events
+            if isinstance(event.payload.get("tolerance_results"), dict)
+            and request in event.payload["tolerance_results"]
+            and event.payload.get("credit_request_id", request) == request
+        ]
+        loans = _ids(rt, "SELECT id FROM loan WHERE credit_request_id = ? ORDER BY id", request)
+        if len(scoped) != 1 or len(loans) != 1:
+            not_run.append(
+                {
+                    "check": "consummation_event_loan_time",
+                    "credit_request_id": request,
+                    "reason": "One consummation event scoped to the credit request and one loan are required.",
+                }
+            )
+            continue
+        event = scoped[0]
+        try:
+            fact = rt.store.get("loan", loans[0], "consummated_at")
+        except (ValueError, TypeError, OverflowError):
+            fact = None
+        if (
+            fact is None
+            or not isinstance(fact.value, datetime)
+            or fact.value.tzinfo is None
+            or fact.value.utcoffset() is None
+            or event.occurred_at.tzinfo is None
+            or event.occurred_at.utcoffset() is None
+        ):
+            not_run.append(
+                {
+                    "check": "consummation_event_loan_time",
+                    "credit_request_id": request,
+                    "reason": "The consummation instant is missing or has no time zone.",
+                }
+            )
+            continue
+        comparisons.append(
+            {
+                "check": "consummation_event_loan_time",
+                "credit_request_id": request,
+                "status": "matched" if event.occurred_at == fact.value else "conflict",
+                "event": {
+                    "event_id": event.event_id,
+                    "value": event.occurred_at.isoformat(),
+                    "recorded_at": event.recorded_at.isoformat(),
+                },
+                "loan": {
+                    "loan_id": loans[0],
+                    "fact_id": fact.fact_id,
+                    "value": fact.value.isoformat(),
+                    "source": fact.source,
+                    "recorded_at": fact.collected_at,
+                    "supporting_document_id": fact.supporting_document_id,
+                },
+            }
+        )
+    return comparisons, not_run
+
+
+def _audit(rt: Runtime, application_id: str, parts: list[dict], known: list[regimes.Regime], recorded: dict) -> dict:
+    comparisons, not_run = _spread_audit(rt, application_id, recorded)
+    event_comparisons, event_not_run = _consummation_audit(rt, application_id)
+    comparisons.extend(event_comparisons)
+    not_run.extend(event_not_run)
+    missing = []
+    exempt_atr = {
+        subject
+        for (rule, subject), item in recorded.items()
+        if rule == "AR-03" and item is not None and item.outcome == "exempt_business_or_agricultural_purpose"
+    }
+    scoped_subjects = {
+        entity: subjects(rt, application_id, entity)
+        for entity in {RULES[rule_id].subject for regime in known for rule_id in regime.rules if rule_id in RULES}
+    }
+    requests = scoped_subjects.get("credit_request", [])
+    for part in parts:
+        for determination in part["determinations"]:
+            if determination["missing_facts"]:
+                missing.append(
+                    {
+                        "regime_id": part["regime_id"],
+                        "rule_id": determination["rule_id"],
+                        "subject_ref": determination["subject_ref"],
+                        "determination_id": determination["determination_id"],
+                        "missing_facts": determination["missing_facts"],
+                    }
+                )
+    for regime in known:
+        for rule_id in regime.rules:
+            if rule_id not in RULES:
+                not_run.append(
+                    {
+                        "check": "regime_rule",
+                        "regime_id": regime.regime_id,
+                        "rule_id": rule_id,
+                        "reason": "The rule ID is not registered.",
+                    }
+                )
+                continue
+            entity = RULES[rule_id].subject
+            current_subjects = scoped_subjects[entity]
+            if not current_subjects:
+                if entity == "collateral_link" and requests:
+                    continue  # Existing regime policy treats unsecured credit as having no link subject.
+                not_run.append(
+                    {
+                        "check": "regime_rule",
+                        "regime_id": regime.regime_id,
+                        "rule_id": rule_id,
+                        "reason": f"No {entity.replace('_', ' ')} subject is recorded.",
+                    }
+                )
+                continue
+            for subject in current_subjects:
+                if rule_id == "AR-22" and subject in exempt_atr:
+                    continue
+                if recorded.get((rule_id, subject)) is None:
+                    not_run.append(
+                        {
+                            "check": "regime_rule",
+                            "regime_id": regime.regime_id,
+                            "rule_id": rule_id,
+                            "subject_ref": _subject_ref(rt, entity, subject),
+                            "reason": "No current determination was recorded.",
+                        }
+                    )
+    return {
+        "policy": "Institution evidence consistency review. Review each conflict to determine its cause.",
+        "comparisons": comparisons,
+        "missing_evidence": missing,
+        "not_run": not_run,
+    }
 
 
 # --------------------------------------------------------------------------------------------------- the decision
@@ -463,9 +806,14 @@ def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
     """The five parts of the compliance file of one application, in the order that an examiner reads them."""
     sent = _sent_notices(rt, application_id)
     decisions = _decisions(rt, application_id)
+    known = regimes.load_regimes(rt.reference_dir)
+    recorded = {}
+    parts = _regimes(rt, application_id, sent, known, recorded)
+    head = _head(rt, application_id)
+    head["audit"] = _audit(rt, application_id, parts, known, recorded)
     return {
-        "head": _head(rt, application_id),
-        "regimes": _regimes(rt, application_id, sent),
+        "head": head,
+        "regimes": parts,
         "other_notices": [item for item in sent if item["notice_id"] not in NOTICE_REGIMES],
         "decision": {
             "items": decisions,

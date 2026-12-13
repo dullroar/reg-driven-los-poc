@@ -17,5 +17,7 @@ Read the list. Open only the files whose "Read me when" line matches your task.
 
 * [api-documents-stay-current.md](./api-documents-stay-current.md)
   Read me when: you add or change an operation, its path, its roles, its body fields or its summary.
+* [audit-transfer-proof.md](./audit-transfer-proof.md)
+  Read me when: you update the audit-transfer reader proof, regulatory reporting guide or compliance-file evidence.
 
 <!-- END GENERATED INDEX -->

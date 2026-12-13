@@ -113,6 +113,206 @@ def _day(value: Any, default: date) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value))
 
 
+def _territory_cutoff(rt: Runtime, application_id: str, closing_day: date, candidate: Any) -> datetime | None:
+    """Resolve the proposed or visible actual closing instant."""
+    actual = [
+        event
+        for event in events_of(rt, application_id, "EV-16")
+        if event.occurred_at <= rt.clock.now() and event.recorded_at <= rt.clock.now()
+    ]
+    try:
+        proposed = (
+            candidate if isinstance(candidate, datetime) else datetime.fromisoformat(candidate) if candidate else None
+        )
+        if proposed is not None and (
+            proposed.tzinfo is None or proposed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() != closing_day
+        ):
+            proposed = None
+    except (TypeError, ValueError):
+        proposed = None
+    if candidate is not None and proposed is None:
+        return None
+    fallback = (
+        rt.clock.now()
+        if closing_day >= rt.clock.today()
+        else datetime.combine(closing_day, datetime.min.time(), tzinfo=ZoneInfo(INSTITUTION_ZONE))
+    )
+    cutoff = min((event.occurred_at for event in actual), default=proposed or fallback)
+    cutoff = min(cutoff, rt.clock.now())
+    return cutoff
+
+
+def _territory_notices_proved(
+    rt: Runtime, application_id: str, request_id: str, institutions: list[str], cutoff: datetime, closing_day: date
+) -> bool:
+    """Check each identified recipient against the retained N-11 content and time."""
+    import json
+
+    from los.errors import FactError
+    from los.notices.content import n11_data
+
+    try:
+        expected = n11_data(rt, application_id, request_id)
+    except (FactError, ControlError):
+        expected = None
+    sent = rt.conn.execute(
+        "SELECT recipient_party_id, sent_at, data_snapshot FROM communication "
+        "WHERE application_id = ? AND template_id = 'N-11'",
+        (application_id,),
+    )
+    proved = set()
+    for row in sent:
+        try:
+            when = datetime.fromisoformat(row["sent_at"])
+            snapshot = json.loads(row["data_snapshot"])
+            if (
+                isinstance(snapshot, dict)
+                and expected is not None
+                and all(snapshot.get(k) == v for k, v in expected.items())
+                and when.tzinfo is not None
+                and when < cutoff
+                and when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing_day
+            ):
+                proved.add(row["recipient_party_id"])
+        except (TypeError, ValueError):
+            continue
+    return set(institutions) <= proved
+
+
+def _territory_review_blocker(
+    rt: Runtime, application_id: str, closing_day: date, candidate: Any = None
+) -> Blocker | None:
+    """Require scoped evidence in addition to the generic DL-33 event."""
+    current = determinations.current(rt.conn, "AR-12", application_id)
+    if current is None:
+        return None
+    if current.subject_entity == "application":
+        from los.rules.base import RuleContext, evaluate
+        from los.rules.sources import DatabaseSource
+
+        fresh = evaluate(
+            "AR-12", RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today()), application_id
+        )
+        if fresh.outcome != current.outcome or fresh.details.get("operations_counties") != current.details.get(
+            "operations_counties"
+        ):
+            return Blocker(
+                "G05_TERRITORY_REVIEW", "Review the current territory classification before closing.", "AR-12"
+            )
+    if current.outcome not in {"notice_required", "concurrence_required", "board_policy_required"}:
+        return None
+    fact = rt.store.get("application", application_id, "territory_review")
+    review = fact.value if fact and isinstance(fact.value, dict) else {}
+    counties = current.details.get("operations_counties")
+    institutions = review.get("institution_ids")
+    links = rt.conn.execute(
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+    )
+    link_rows = links.fetchall()
+    linked = {
+        row["party_id"]
+        for row in link_rows
+        if (role := rt.store.get("application_party", row["id"], "role"))
+        and role.value == "territory_notice_institution"
+    }
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    request_id = requests[0]["id"] if len(requests) == 1 else None
+    principal = rt.store.get("application", application_id, "notice_recipient_party_id")
+    borrower = (
+        principal.value
+        if principal
+        else next(
+            (
+                row["party_id"]
+                for row in link_rows
+                if (role := rt.store.get("application_party", row["id"], "role"))
+                and role.value in {"applicant", "borrower"}
+            ),
+            None,
+        )
+    )
+    form = rt.store.get("credit_request", request_id, "credit_form") if request_id else None
+    product = rt.store.get("credit_request", request_id, "product_id") if request_id else None
+    valid = (
+        fact is not None
+        and fact.supporting_document_id is not None
+        and any(
+            event.payload.get("document_id") == fact.supporting_document_id
+            for event in events_of(rt, application_id, "application_document_recorded")
+            if event.occurred_at <= rt.clock.now() and event.recorded_at <= rt.clock.now()
+        )
+        and review.get("application_id") == application_id
+        and request_id is not None
+        and review.get("credit_request_id") == request_id
+        and borrower is not None
+        and review.get("borrower_party_id") == borrower
+        and form is not None
+        and review.get("credit_form") == form.value
+        and product is not None
+        and review.get("product_id") == product.value
+        and isinstance(counties, list)
+        and bool(counties)
+        and isinstance(review.get("counties"), list)
+        and all(isinstance(c, str) for c in review["counties"])
+        and set(review["counties"]) == set(counties)
+        and isinstance(institutions, list)
+        and bool(institutions)
+        and all(isinstance(item, str) and item for item in institutions)
+        and len(set(institutions)) == len(institutions)
+        and set(institutions) == linked
+        and review.get("institutions_complete") is True
+        and isinstance(review.get("reviewed_by"), str)
+        and review["reviewed_by"] == fact.collected_by
+    )
+    if valid:
+        import json
+
+        user = rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (review["reviewed_by"],)).fetchone()
+        valid = user is not None and "compliance" in json.loads(user["roles"])
+    if valid:
+        try:
+            reviewed = datetime.fromisoformat(review["reviewed_at"])
+            collected = datetime.fromisoformat(fact.collected_at)
+            valid = (
+                reviewed.tzinfo is not None
+                and reviewed <= collected <= rt.clock.now()
+                and reviewed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing_day
+            )
+        except (KeyError, TypeError, ValueError):
+            valid = False
+    cutoff = _territory_cutoff(rt, application_id, closing_day, candidate)
+    if cutoff is None:
+        return Blocker("G05_TERRITORY_REVIEW", "Review the proposed closing time and territory evidence.", "AR-12")
+    if valid:
+        valid = reviewed < cutoff
+    if valid and current.outcome == "notice_required":
+        valid = _territory_notices_proved(rt, application_id, request_id, institutions, cutoff, closing_day)
+    elif valid:
+        concurrence = review.get("concurrences")
+        valid = isinstance(concurrence, dict) and set(concurrence) == set(institutions)
+        if valid:
+            try:
+                times = [datetime.fromisoformat(concurrence[item]) for item in institutions]
+                valid = all(
+                    t.tzinfo is not None
+                    and t < cutoff
+                    and t.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() <= closing_day
+                    for t in times
+                )
+            except (TypeError, ValueError):
+                valid = False
+        if current.outcome == "board_policy_required":
+            valid = (
+                valid
+                and review.get("no_significant_volume_shift") is True
+                and review.get("loan_designated") is True
+                and review.get("monitoring_arranged") is True
+            )
+    if valid:
+        return None
+    return Blocker("G05_TERRITORY_REVIEW", "Review the scoped territory evidence before closing.", "AR-12")
+
+
 # -- insurance (G-05 and G-06) --------------------------------------------------------------------
 
 
@@ -180,6 +380,7 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
     collateral_by_link = {link["id"]: link["collateral_id"] for link in links}
     buildings: dict[str, dict[str, Any]] = {}
     required: set[Decimal] = set()
+    recorded_contents: list[Any] = []
     for link in links:
         current = determinations.current(rt.conn, "AR-16", link["id"])
         outcome = determinations.effective_outcome(rt.conn, "AR-16", link["id"])
@@ -191,6 +392,7 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
             if total is None or not isinstance(entries, list) or not entries:
                 return blocked("the loan minimum or building details are not decided.")
             required.add(total)
+            recorded_contents.append(current.details.get("contents"))
         elif not entries:
             continue
         if not isinstance(entries, list):
@@ -228,11 +430,24 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
     designated = {key: value for key, value in buildings.items() if value["status"] == DESIGNATED}
     if not designated:
         return blocked("no designated building is identified.")
+    from los.rules.ar16_flood import contents_scope
+    from los.rules.base import MissingFact, RuleContext
+    from los.rules.sources import DatabaseSource
+
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), day)
+    scope_buildings = [{"building_id": key, "status": value["status"]} for key, value in buildings.items()]
+    try:
+        contents = contents_scope(ctx, request_id, scope_buildings)
+    except MissingFact:
+        return blocked("the pledged contents and their coverage limit need review.")
+    if any(item != contents for item in recorded_contents):
+        return blocked("the pledged contents changed after the flood determination.")
+    contents_coverage = Decimal("0")
     if _other_live_flood_exposure(rt, request_id, designated):
         return blocked("another live loan or commitment shares a covered building; review the combined exposure.")
     coverage = dict.fromkeys(designated, Decimal("0"))
     policies = {policy for link in links for policy in _policies_of(rt, link["collateral_id"])}
-    identities: dict[tuple[str, str], tuple[Decimal, Any]] = {}
+    identities: dict[tuple[str, str], tuple[Decimal, Any, Decimal]] = {}
     for policy in sorted(policies):
         if not _active_policy(rt, policy, "flood", day):
             continue
@@ -241,6 +456,48 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
         eligible = [key for key, value in designated.items() if collateral in value["collaterals"]]
         if not eligible and not (isinstance(allocation, dict) and set(allocation) & designated.keys()):
             continue
+        kind = fact_value(rt, "insurance_policy", policy, "policy_kind")
+        if kind not in (None, "nfip", "private"):
+            return blocked("the flood policy kind needs review.")
+        if kind == "private":
+            basis = fact_value(rt, "insurance_policy", policy, "private_policy_basis")
+            assessment = fact_value(rt, "insurance_policy", policy, "flood_private_acceptance")
+            names = (
+                "policy_kind",
+                "private_policy_basis",
+                "building_coverage",
+                "building_allocations",
+                "effective_date",
+                "expiry_date",
+                "coverage_type",
+                "contents_coverage",
+                "flood_contents_building_id",
+                "carrier",
+                "policy_number",
+            )
+            versions = {
+                name: fact.fact_id if (fact := rt.store.get("insurance_policy", policy, name)) else None
+                for name in names
+            }
+            if (
+                not isinstance(assessment, dict)
+                or assessment.get("policy_id") != policy
+                or assessment.get("basis") != basis
+                or basis
+                not in {
+                    "compliance_aid_statement",
+                    "mandatory_acceptance_reviewed",
+                    "discretionary_acceptance",
+                    "mutual_aid",
+                }
+                or assessment.get("accepted") is not True
+                or not isinstance(assessment.get("reference"), str)
+                or not assessment["reference"].strip()
+                or not isinstance(assessment.get("reviewed_by"), str)
+                or not assessment["reviewed_by"].strip()
+                or assessment.get("fact_versions") != versions
+            ):
+                return blocked("the private flood policy needs a current documented staff acceptance review.")
         limit = _flood_money(fact_value(rt, "insurance_policy", policy, "building_coverage"))
         if limit is None:
             return blocked("an active flood policy has no valid building coverage amount.")
@@ -256,22 +513,35 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
                 return blocked("the building allocation exceeds the policy limit.")
         else:
             return blocked("the building allocation is missing or malformed.")
+        contents_limit = Decimal("0")
+        if contents:
+            target = fact_value(rt, "insurance_policy", policy, "flood_contents_building_id")
+            raw_contents = fact_value(rt, "insurance_policy", policy, "contents_coverage")
+            if target == contents["building_id"] and collateral in designated[target]["collaterals"]:
+                contents_limit = _flood_money(raw_contents)
+                if contents_limit is None:
+                    return blocked("the pledged contents coverage amount needs review.")
         carrier = fact_value(rt, "insurance_policy", policy, "carrier")
         number = fact_value(rt, "insurance_policy", policy, "policy_number")
         if carrier and number:
             identity = (str(carrier).strip().casefold(), str(number).strip().casefold())
             previous = identities.get(identity)
             if previous is not None:
-                if previous != (limit, allocations):
+                if previous != (limit, allocations, contents_limit):
                     return blocked("duplicate policy identity has conflicting coverage.")
                 continue
-            identities[identity] = (limit, allocations)
+            identities[identity] = (limit, allocations, contents_limit)
+        contents_coverage += contents_limit
         for building_id, amount in allocations.items():
             if building_id in coverage:
                 coverage[building_id] += amount
     credited = sum((min(coverage[key], value["cap"]) for key, value in designated.items()), Decimal("0"))
+    if contents:
+        if contents_coverage <= 0:
+            return blocked("the pledged contents have no scoped coverage.")
+        credited += min(contents_coverage, Decimal(contents["cap"]))
     if any(value <= 0 for value in coverage.values()) or credited < minimum:
-        return blocked(f"required building coverage is {minimum:.2f}; supported coverage is {credited:.2f}.")
+        return blocked(f"required coverage is {minimum:.2f}; supported coverage is {credited:.2f}.")
     return []
 
 
@@ -335,6 +605,33 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
         if actual is None or actual.outcome != "hpml":
             continue
         details = actual.details
+        if details.get("appraisal_exemption") in {"streamlined_refinance", "mobile_home_boat_trailer"}:
+            blockers.append(
+                Blocker(
+                    "G05_HPML_DUTY_UNVERIFIED",
+                    f"Review the HPML appraisal exemption for '{request_id}' using current supporting criteria.",
+                    "AR-05",
+                )
+            )
+        if details.get("appraisal_exemption") == "small_loan":
+            from los.rules.ar05_hpml import _loan_amount
+            from los.rules.base import MissingFact, RuleContext
+            from los.rules.sources import DatabaseSource
+
+            context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), closing)
+            try:
+                limit = context.param(f"hpml_appraisal_exemption.{closing.year}.amount")
+                valid_small_loan = _loan_amount(context, request_id) <= limit
+            except MissingFact:
+                valid_small_loan = False
+            if not valid_small_loan:
+                blockers.append(
+                    Blocker(
+                        "G05_HPML_DUTY_UNVERIFIED",
+                        f"Review the HPML small-loan appraisal exemption for '{request_id}' at consummation.",
+                        "AR-05",
+                    )
+                )
         if details.get("appraisal_exemption") == "qualified_mortgage":
             from los.services.atr import supports_qm_appraisal_exemption
 
@@ -354,8 +651,25 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
                     )
                 )
         status = details.get("second_appraisal_status")
+        live_reason = None
+        if status == "not_required" and details.get("appraisal_required") is True:
+            from los.rules.ar05_hpml import InvalidResaleChronology, _is_dwelling_purchase, _resale_appraisal
+            from los.rules.base import MissingFact, RuleContext
+            from los.rules.sources import DatabaseSource
+
+            context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), closing)
+            try:
+                if _is_dwelling_purchase(context, request_id):
+                    collateral_id = details.get("principal_dwelling_collateral_id")
+                    if not isinstance(collateral_id, str):
+                        raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+                    required, _ = _resale_appraisal(context, request_id, collateral_id)
+                    status = "required" if required else "not_required"
+            except (MissingFact, InvalidResaleChronology):
+                status = "pending"
+                live_reason = "Current written prior sale and agreement review is missing, stale or conflicting."
         if status == "pending":
-            reason = details.get("second_appraisal_reason")
+            reason = live_reason or details.get("second_appraisal_reason")
             explanation = f" {reason.strip()}" if isinstance(reason, str) and reason.strip() else ""
             blockers.append(
                 Blocker(
@@ -709,6 +1023,10 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
                 "DL-R2",
             )
         )
+    from los.deadlines.flood_sibling_evidence import seller_assurance_timing_blocked
+
+    if seller_assurance_timing_blocked(rt, application_id, consummation_date):
+        blockers.append(Blocker("DL-27_NOT_MET", "Review the seller or lessor notice timing before closing.", "DL-27"))
     for rule_id in CONDITION_RULES:
         if rule_id in ("DL-14", "DL-16") or (
             rule_id == "DL-24" and grouped_eir is not None and not all(grouped_eir.values())
@@ -717,6 +1035,9 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
+    territory = _territory_review_blocker(rt, application_id, consummation_date, context.get("consummation_at"))
+    if territory is not None:
+        blockers.append(territory)
     if condition_state(rt, application_id, "DL-17") != "not_applicable" and not any(
         blocker.code == "DL-17_NOT_MET" for blocker in blockers
     ):
@@ -729,6 +1050,9 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
                     "DL-17",
                 )
             )
+    from los.workflow.gates.g01_g04 import ar11_scope_blockers
+
+    blockers.extend(ar11_scope_blockers(rt, application_id, "G05"))
     for credit_request_id in ids:
         blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
@@ -784,6 +1108,19 @@ def _capital_blockers(rt: Runtime, disbursement_id: str, credit_request_id: str)
     if found:
         return found
     current = determinations.current(rt.conn, "AR-19", credit_request_id)
+    if (
+        current is not None
+        and current.rule_version == "1"
+        and current.outcome == "not_hvcre"
+        and current.details.get("exclusion") in {"contributed_capital", "agricultural_land"}
+    ):
+        return [
+            Blocker(
+                "G06_AR19_REEVALUATION_REQUIRED",
+                "Re-evaluate the legacy HVCRE exclusion using current evidence before releasing funds.",
+                "AR-19",
+            )
+        ]
     named = (
         determinations.effective_outcome(rt.conn, "AR-19", credit_request_id) == "not_hvcre"
         and current is not None

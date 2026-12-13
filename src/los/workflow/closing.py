@@ -458,6 +458,11 @@ def book(
     now = rt.clock.now()
     with transaction(rt.conn):
         record_terms(rt, credit_request_id, "booked", booked_terms, by=by)
+        current_ybs = determinations.current(rt.conn, "AR-14", credit_request_id)
+        if current_ybs is not None and current_ybs.subject_entity == "credit_request":
+            from los.rules.engine import run_rules
+
+            run_rules(rt, application_id, by=by, only=("AR-14", credit_request_id))
         _set_classification(rt, loan_id, credit_request_id, classification, by)
         _refuse("G-07", check(rt, "G-07", application_id, loan_id=loan_id))
         rt.store.set("loan", loan_id, "booked_at", now, source=SOURCE, collected_by=by)

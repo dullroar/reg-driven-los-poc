@@ -193,3 +193,128 @@ def complete(rt: Runtime, app: str, deadline_id: int, form_id: str, document_id:
         if row.status != "open" or not is_current_duty(rt, app, trigger.event_id):
             raise WorkflowError("The flood determination duty is no longer open.")
         return record_event(rt, app, "flood_determination_completed", by=by, payload=payload, evidence=[document_id])
+
+
+def record_seller_assurance(
+    rt: Runtime,
+    app: str,
+    deadline_id: int,
+    recipient_party_id: str,
+    transaction_kind: str,
+    seller_name: str,
+    notice_given_on,
+    assurance_received_on,
+    transaction_on,
+    document_id: str,
+    satisfactory: bool,
+    *,
+    by: str,
+):
+    """Record a retained written assurance for one current purchaser notice duty."""
+    from datetime import time
+
+    from los.deadlines.flood_duties import active_duties
+    from los.deadlines.flood_sibling_evidence import _aliases, _digest
+    from los.notices.content import n06_data
+    from los.notices.send import recipients_of
+    from los.workflow.events import register_event_type
+
+    if transaction_kind not in {"sale", "lease"} or not seller_name.strip() or satisfactory is not True:
+        raise FactError("Record the sale or lease, seller or lessor, and a satisfactory written assurance.")
+    if (
+        notice_given_on > assurance_received_on
+        or assurance_received_on > rt.clock.today()
+        or assurance_received_on > transaction_on
+    ):
+        raise FactError("The notice and assurance dates must be in order and cannot be in the future.")
+    with transaction(rt.conn):
+        row = next(
+            (
+                item
+                for item in deadlines_of(rt, app)
+                if item.deadline_id == deadline_id and item.deadline_rule_id == "DL-27" and item.cls == "M"
+            ),
+            None,
+        )
+        if row is None or row.status not in ("open", "missed", "met"):
+            raise WorkflowError("The current borrower flood notice duty must be open.")
+        duty = next(
+            (
+                item
+                for item in active_duties(rt, app)
+                if item.rule_id == "DL-27"
+                and item.trigger.event_id == row.trigger_event_id
+                and item.request_id == row.subject_id
+            ),
+            None,
+        )
+        if duty is None:
+            raise WorkflowError("The flood notice duty is no longer current.")
+        if not recipients_of(rt, app) or recipients_of(rt, app)[0] != recipient_party_id:
+            raise FactError("Select the purchaser or lessee who is the designated applicant.")
+        kind = rt.store.get("document", document_id, "document_type")
+        if kind is None or kind.value != "flood_seller_assurance":
+            raise FactError("Select the retained seller or lessor assurance document.")
+        other = rt.conn.execute(
+            "SELECT 1 FROM event e, json_each(e.evidence_document_ids) d "
+            "WHERE e.application_id != ? AND d.value = ? LIMIT 1",
+            (app, document_id),
+        ).fetchone()
+        if other:
+            raise FactError("This assurance document is already bound to another application.")
+        current = n06_data(rt, app, duty.request_id)
+        aliases = _aliases(rt, app, duty.request_id, duty.building_id)
+        keys = ("collateral_id", "structure_id", "flood_zone", "community_participates")
+        expected = {
+            tuple(item.get(key) for key in keys)
+            for item in current.get("flood_buildings", [])
+            if item.get("structure_id") in aliases
+        }
+        if not expected:
+            raise FactError("The current flood notice does not identify this building.")
+        payload = {
+            "deadline_id": deadline_id,
+            "trigger_event_id": duty.trigger.event_id,
+            "credit_request_id": duty.request_id,
+            "physical_building_id": duty.building_id,
+            "recipient_party_id": recipient_party_id,
+            "transaction_kind": transaction_kind,
+            "seller_name": seller_name.strip(),
+            "satisfactory": True,
+            "notice_given_on": notice_given_on.isoformat(),
+            "assurance_received_on": assurance_received_on.isoformat(),
+            "transaction_on": transaction_on.isoformat(),
+            "evidence_document_id": document_id,
+            "document_type_fact_id": kind.fact_id,
+            "scope_fingerprint": _digest([duty.request_id, sorted(expected)]),
+        }
+        for previous in rt.conn.execute(
+            "SELECT application_id, payload, evidence_document_ids FROM event "
+            "WHERE event_type = 'flood_seller_notice_provided'"
+        ):
+            import json
+
+            if document_id not in json.loads(previous["evidence_document_ids"]):
+                continue
+            if previous["application_id"] == app and json.loads(previous["payload"]) == payload:
+                return next(
+                    event for event in events_of(rt, app, "flood_seller_notice_provided") if event.payload == payload
+                )
+            raise FactError("This assurance document is already bound to a flood notice duty.")
+        if row.status == "met":
+            raise WorkflowError("The flood notice duty already has evidence.")
+        register_event_type(
+            "flood_seller_notice_provided", "Seller or lessor gave flood notice to the purchaser or lessee"
+        )
+        occurred_at = datetime.combine(notice_given_on, time(12), tzinfo=ZoneInfo(INSTITUTION_ZONE))
+        if notice_given_on == rt.clock.today():
+            occurred_at = min(occurred_at, rt.clock.now())
+        return record_event(
+            rt,
+            app,
+            "flood_seller_notice_provided",
+            by=by,
+            occurred_at=occurred_at,
+            payload=payload,
+            evidence=[document_id],
+        )

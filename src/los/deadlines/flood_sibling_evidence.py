@@ -56,7 +56,9 @@ def _digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def _notice(rt: Runtime, app: str, request: str, aliases: set[str], epoch, trigger_event_id) -> Evidence:
+def _notice(
+    rt: Runtime, app: str, request: str, building_id: str, aliases: set[str], epoch, trigger_event_id
+) -> Evidence:
     from los.notices.content import n06_data
     from los.notices.send import recipients_of
 
@@ -131,6 +133,44 @@ def _notice(rt: Runtime, app: str, request: str, aliases: set[str], epoch, trigg
         )
         if valid_send:
             return Evidence("met", receipt.event_id, _digest([request, sorted(expected), cid, receipt.event_id]))
+    for assurance in reversed(events_of(rt, app, "flood_seller_notice_provided")):
+        p = assurance.payload
+        doc = p.get("evidence_document_id")
+        kind = rt.store.get("document", doc, "document_type") if isinstance(doc, str) else None
+        try:
+            from datetime import date
+            from zoneinfo import ZoneInfo
+
+            from los.clock import INSTITUTION_ZONE
+
+            notice_day = date.fromisoformat(p["notice_given_on"])
+            received_day = date.fromisoformat(p["assurance_received_on"])
+            transaction_day = date.fromisoformat(p["transaction_on"])
+            recorded_day = assurance.recorded_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            dates_valid = (
+                notice_day == assurance.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+                and notice_day <= received_day <= recorded_day
+                and received_day <= transaction_day
+            )
+        except (KeyError, TypeError, ValueError):
+            dates_valid = False
+        if (
+            dates_valid
+            and _new_enough(assurance, epoch)
+            and assurance.event_id > (trigger_event_id or 0)
+            and p.get("trigger_event_id") == trigger_event_id
+            and p.get("credit_request_id") == request
+            and p.get("physical_building_id") == building_id
+            and p.get("recipient_party_id") == recipient
+            and p.get("scope_fingerprint") == _digest([request, sorted(expected)])
+            and p.get("transaction_kind") in {"sale", "lease"}
+            and p.get("satisfactory") is True
+            and kind is not None
+            and kind.value == "flood_seller_assurance"
+            and kind.fact_id == p.get("document_type_fact_id")
+            and assurance.evidence_document_ids == (doc,)
+        ):
+            return Evidence("met", assurance.event_id, _digest([request, sorted(expected), assurance.event_id]))
     return Evidence("open", fingerprint=_digest([request, sorted(expected)]))
 
 
@@ -164,6 +204,7 @@ def _coverage_fingerprint(rt: Runtime, request: str) -> str:
         (request,),
     )
     facts = []
+    contents = rt.store.get("credit_request", request, "flood_contents_collateral")
     for policy in policy_rows:
         values = rt.store.current("insurance_policy", policy["id"])
         schedule = values.get("building_allocations")
@@ -181,8 +222,21 @@ def _coverage_fingerprint(rt: Runtime, request: str) -> str:
             "carrier",
             "policy_number",
         }
+        kind = values.get("policy_kind")
+        if contents is not None or (kind is not None and kind.value == "private"):
+            relevant.update(
+                {
+                    "contents_coverage",
+                    "flood_contents_building_id",
+                    "policy_kind",
+                    "private_policy_basis",
+                    "flood_private_acceptance",
+                }
+            )
         facts.append([policy["id"], sorted((name, item.fact_id) for name, item in values.items() if name in relevant)])
     details = [sorted(required), designated]
+    if contents is not None:
+        details.append(contents.fact_id)
     return _digest([request, details, facts])
 
 
@@ -221,7 +275,7 @@ def assess(
     if not aliases or epoch is False:
         return Evidence("unknown")
     if rule_id == "DL-27":
-        return _notice(rt, app, request_id, aliases, epoch, trigger_event_id)
+        return _notice(rt, app, request_id, building_id, aliases, epoch, trigger_event_id)
     if rule_id == "DL-28":
         return _policy(rt, app, request_id, building_id, aliases, epoch, trigger_event_id)
     return Evidence("unknown")
@@ -310,3 +364,48 @@ def record_insurance(rt: Runtime, application_id: str, deadline_id: int, *, by: 
             },
             evidence=[document_id] if document_id else [],
         )
+
+
+def seller_assurance_timing_blocked(rt: Runtime, app: str, closing_date) -> bool:
+    """Recheck seller assurance timing against the proposed closing date."""
+    from datetime import date, timedelta
+
+    from los.deadlines.flood_duties import active_duties
+
+    lead = rt.params.get("flood_notice_lead_days", closing_date)
+    for duty in active_duties(rt, app):
+        if duty.rule_id != "DL-27":
+            continue
+        result = assess(
+            rt,
+            app,
+            duty.request_id,
+            duty.building_id,
+            "DL-27",
+            epoch_id=duty.epoch_id,
+            trigger_event_id=duty.trigger.event_id,
+        )
+        event = next(
+            (
+                item
+                for item in events_of(rt, app, "flood_seller_notice_provided")
+                if item.event_id == result.evidence_event_id
+            ),
+            None,
+        )
+        if event is None:
+            continue  # Normal borrower receipts keep their existing behavior.
+        try:
+            notice_day = date.fromisoformat(event.payload["notice_given_on"])
+            assurance_day = date.fromisoformat(event.payload["assurance_received_on"])
+            transaction_day = date.fromisoformat(event.payload["transaction_on"])
+            if (
+                lead is None
+                or transaction_day != closing_date
+                or assurance_day > transaction_day
+                or notice_day + timedelta(days=int(lead[0])) > transaction_day
+            ):
+                return True
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return True
+    return False

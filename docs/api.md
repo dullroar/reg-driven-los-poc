@@ -32,6 +32,10 @@ The server listens on `http://127.0.0.1:8000`. Use `--db`, `--host` and `--port`
 - `GET /api/docs` is the Swagger page. See below.
 - `python3 scripts/dev.py los serve` serves the screens and the same API on one port.
 
+## Compliance file evidence review
+
+`GET /api/v1/applications/{application_id}/compliance-file` includes `head.audit`. `comparisons` lists the supported same-source rate-spread checks with request, source fact and determination IDs, values, and record times. It also compares a uniquely scoped consummation event with the one loan's consummation fact. A locked HMDA comparison also gives the quarter, build time and lock time. A `conflict` means the retained values differ; it does not choose the correct value or state a legal violation. `missing_evidence` lists recorded missing facts, and `not_run` gives checks with no comparable evidence or no current configured determination. `citation_review` lists duplicate citation strings and strings that the citation resolver could not link. An unresolved string is not necessarily invalid. This section reads no monitoring values and does not change a regime mark.
+
 ## The OpenAPI document and the Swagger page
 
 Both `los serve` and `los serve-api` give these:
@@ -241,6 +245,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `fees.charge` | POST | `/api/v1/applications/{application_id}/fees` | loan_officer | `credit_request_id`: Id, `fee_type`: Code, `amount`: Money, `payee_party_id`: Id?, `respa_fee_proposal`: Object?, `fee_evidence`: Object? | Charge a fee on a credit request |
 | `flood.determination_completion_options` | GET | `/api/v1/applications/{application_id}/flood-determination-completion-options` | loan_officer, customer_service_rep, compliance, examiner |  | List flood determination completion evidence |
 | `flood.record_determination_completion` | POST | `/api/v1/applications/{application_id}/flood-determination-completions` | loan_officer, compliance | `deadline_id`: Int, `flood_determination_id`: Id, `evidence_document_id`: Id | Record completion of a flood determination |
+| `flood.record_seller_assurance` | POST | `/api/v1/applications/{application_id}/flood-seller-assurances` | loan_officer, compliance | `deadline_id`: Int, `recipient_party_id`: Id, `transaction_kind`: Text, `seller_name`: Text, `notice_given_on`: Date, `assurance_received_on`: Date, `transaction_on`: Date, `document_id`: Id, `satisfactory`: Bool | Record a retained seller or lessor flood notice assurance |
 | `gates.check` | GET | `/api/v1/applications/{application_id}/gates/{gate_id}` | any user |  | The result of one gate now: passed and the blockers |
 | `gates.stop_advice` | GET | `/api/v1/gates/stop-advice` | loan_officer, customer_service_rep, underwriter, approver, closer, funding_authorizer, funding_releaser, compliance, examiner, administrator |  | Read suggested review steps for gate blockers |
 | `guarantees.change` | POST | `/api/v1/applications/{application_id}/guarantees/{guarantee_id}/change` | loan_officer, underwriter | `values`: Object, `reason`: Text | Change documented guarantee terms |
@@ -284,6 +289,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `notices.applicable` | GET | `/api/v1/applications/{application_id}/notices` | any user |  | List the notices that apply to an application now |
 | `notices.communication` | GET | `/api/v1/communications/{communication_id}` | any user |  | Show a stored communication exactly as it was sent |
 | `notices.preview` | GET | `/api/v1/applications/{application_id}/notices/{notice_id}/preview` | any user |  | Show the text that a notice would have now |
+| `notices.record_electronic_evidence` | POST | `/api/v1/applications/{application_id}/electronic-delivery-evidence` | loan_officer, customer_service_rep, compliance | `party_id`: Id, `kind`: Code, `occurred_at`: Timestamp, `evidence`: Object | Record electronic delivery evidence for one recipient |
 | `notices.record_receipt` | POST | `/api/v1/communications/{communication_id}/receipt` | loan_officer, customer_service_rep, compliance | `received_on`: Date, `evidence`: Text?, `receipt_note`: Text? | Record that the recipient received a communication |
 | `notices.send` | POST | `/api/v1/applications/{application_id}/notices/{notice_id}/send` | loan_officer, customer_service_rep, compliance | `recipient_party_id`: Id, `method`: Code, `valuation_id`: Id?, `credit_request_id`: Id?, `joint_recipient_party_id`: Id?, `revision_reason`: Text? | Send one notice and store the text as sent |
 | `organizations.assign` | POST | `/api/v1/applications/{application_id}/organization` | loan_officer, customer_service_rep, compliance | `originating_institution_id`: Id, `originating_office_id`: Id, `change_reason`: Text? | Record the originating institution and office |
@@ -379,6 +385,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `valuations.order` | POST | `/api/v1/collateral/{collateral_id}/valuations` | loan_officer, customer_service_rep | `evaluator_party_id`: Id | Order a valuation of a collateral |
 | `valuations.record_completion` | POST | `/api/v1/applications/{application_id}/deadlines/{deadline_id}/valuation-completion` | loan_officer, customer_service_rep, compliance | `copy_event_ids`: List, `electronic_consent_evidence`: Text? | Record the copies that completed a valuation duty |
 | `valuations.record_copy` | POST | `/api/v1/applications/{application_id}/valuation-copies` | loan_officer, customer_service_rep, compliance | `valuation_id`: Id, `version_event_id`: Int, `recipient_party_id`: Id, `method`: Code, `delivered_at`: Timestamp, `received_at`: Timestamp?, `receipt_evidence`: Text?, `prior_version_event_id`: Int?, `revision_description`: Text?, `no_value_calculation_method_impact`: Bool? | Record delivery evidence for a valuation version |
+| `valuations.record_hpml_prior_sale_review` | POST | `/api/v1/credit-requests/{credit_request_id}/hpml-prior-sale-review` | underwriter, compliance | `evidence`: Object | Record the written HPML prior sale review |
 | `valuations.record_waiver` | POST | `/api/v1/applications/{application_id}/valuation-waivers` | loan_officer, customer_service_rep, compliance | `applicant_party_id`: Id, `waived_at`: Timestamp, `form`: Code, `evidence`: Text, `affirmative`: Bool, `version_event_id`: Int? | Record an applicant appraisal copy timing waiver |
 | `valuations.rely_on` | POST | `/api/v1/valuations/{valuation_id}/rely-on` | underwriter, approver |  | Mark the valuation that the decision relies on |
 | `why.attribute` | GET | `/api/v1/why/{entity}/{attribute}` | any user |  | Say why a field exists |

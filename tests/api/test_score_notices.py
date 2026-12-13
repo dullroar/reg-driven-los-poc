@@ -201,3 +201,106 @@ def test_a_joint_score_free_notice_has_identical_content_for_both_consumers(api)
     assert rows[0]["data_snapshot"]["scores"] == []
     assert listed(api) == {("N-12", "DL-30", PARTY)}
     assert send(api, "N-12", first, joint_party=second).json()["communication_ids"] == ids
+
+
+@pytest.mark.parametrize("notice_id", ["N-12", "N-13"])
+def test_open_end_score_disclosure_after_first_transaction_is_not_timely(api, notice_id):
+    from tests.api.test_decisions import set_fact
+
+    person, report_id, score_id = price_with_a_report(api)
+    set_fact(api.db, "credit_request", REQUEST, "credit_form", "open_end")
+    decide_ar18(api, OUTCOMES[notice_id])
+    record_score_basis(api, person, report_id, score_id, notice_id)
+    if notice_id == "N-12":
+        communicate_approval(api)
+    with open_session(api.db) as rt:
+        rt.conn.execute(
+            "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES ('OPEN-LOAN', ?, ?, ?)",
+            (REQUEST, rt.clock.now().isoformat(), OFFICER),
+        )
+        record_event(rt, APP, "EV-17", by=OFFICER, payload={"loan_id": "OPEN-LOAN", "disbursement_id": "D1"})
+    response = send(api, notice_id, person)
+    assert response.status_code == 403, response.text
+
+
+def test_open_end_score_disclosure_before_same_instant_first_transaction_counts(api):
+    from los.deadlines.score_delivery import matching_stop
+    from los.deadlines.score_duties import active_duties, registered_duties
+    from tests.api.test_decisions import set_fact
+
+    person, report_id, score_id = price_with_a_report(api)
+    set_fact(api.db, "credit_request", REQUEST, "credit_form", "open_end")
+    decide_ar18(api, "score_disclosure_exception")
+    record_score_basis(api, person, report_id, score_id, "N-13")
+    response = send(api, "N-13", person)
+    assert response.status_code == 200, response.text
+    with open_session(api.db) as rt:
+        rt.conn.execute(
+            "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES ('OPEN-LOAN', ?, ?, ?)",
+            (REQUEST, rt.clock.now().isoformat(), OFFICER),
+        )
+        record_event(rt, APP, "EV-17", by=OFFICER, payload={"loan_id": "OPEN-LOAN", "disbursement_id": "D1"})
+        duty = next(d for d in active_duties(rt, APP) if d.party_id == person)
+        assert matching_stop(rt, APP, duty, registered_duties(rt, APP)) is not None
+
+
+def test_other_requests_open_end_transaction_does_not_stop_notice(api):
+    from tests.api.test_decisions import set_fact
+
+    person, report_id, score_id = price_with_a_report(api)
+    set_fact(api.db, "credit_request", REQUEST, "credit_form", "open_end")
+    decide_ar18(api, "score_disclosure_exception")
+    record_score_basis(api, person, report_id, score_id, "N-13")
+    with open_session(api.db) as rt:
+        now = rt.clock.now().isoformat()
+        rt.conn.execute(
+            "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES ('SIBLING', ?, ?, ?)",
+            (APP, now, OFFICER),
+        )
+        rt.conn.execute(
+            "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES ('OTHER-LOAN', 'SIBLING', ?, ?)",
+            (now, OFFICER),
+        )
+        record_event(rt, APP, "EV-16", by=OFFICER, payload={"credit_request_id": "SIBLING"})
+        record_event(rt, APP, "EV-17", by=OFFICER, payload={"loan_id": "OTHER-LOAN"})
+    response = send(api, "N-13", person)
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize(
+    ("recorded", "expected"),
+    [
+        (["One", "Two", "Three", "Four", "Five", "Six"], ["One", "Two", "Three", "Four"]),
+        (
+            ["One", "Two", "Three", "Four", "Five", "Number of inquiries"],
+            ["One", "Two", "Three", "Four", "Number of inquiries"],
+        ),
+    ],
+)
+def test_adverse_score_notice_limits_key_factors(api, db_path, recorded, expected):
+    from tests.api.test_decisions import UW1, UW2, prepare, set_fact, set_status
+
+    report, score = pulled_report(api, "000-00-0655")
+    with open_session(api.db) as rt:
+        person = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report,)).fetchone()[0]
+    set_fact(db_path, "credit_score", score, "key_factors", recorded)
+    set_status(db_path, "underwriting")
+    prepare(db_path)
+    decision = api.post(
+        f"{BASE}/decision",
+        {
+            "decision": "deny",
+            "risk_rating": 7,
+            "reasons": ["credit_history"],
+            "credit_report_ids": [report],
+            "credit_score_ids_by_report": {report: [score]},
+        },
+        UW1,
+    )
+    assert decision.status_code == 200, decision.text
+    decision_id = decision.json()["decision_id"]
+    assert api.post(f"/decisions/{decision_id}/confirm-reasons", {}, UW2).status_code == 200
+    preview = api.get(f"{BASE}/notices/N-01/preview", OFFICER, recipient_party_id=person)
+    assert preview.status_code == 200, preview.text
+    factors = preview.json()["data_snapshot"]["consumer_report"]["reports"][0]["scores"][0]["key_factors"]
+    assert factors == expected

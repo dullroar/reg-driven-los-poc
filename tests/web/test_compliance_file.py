@@ -34,6 +34,9 @@ def test_a_booked_loan_shows_each_part(tmp_path):
     assert "Rowan Example" in page.text
     assert "Decision by a person" in page.text
     assert "No credit narrative is on record." in page.text
+    assert "Evidence consistency review" in page.text
+    assert "Checks not run" in page.text
+    assert "An unresolved citation was not linked by the resolver" in page.text
     assert "250,000.00 USD" in page.text
 
 

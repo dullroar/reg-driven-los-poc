@@ -167,3 +167,29 @@ def test_reclass_event_with_forecast_only_cash_flow_stays_indeterminate():
     result = evaluate("AR-19", ctx, "CR1")
     assert result.outcome == "indeterminate"
     assert result.details.get("risk_weight_pct") is None
+
+
+def test_reclass_with_a_known_failed_condition_names_the_failure_and_keeps_hold():
+    for field in ("completion_finding", "cash_flow_finding"):
+        result = evaluate("AR-19", reclassification_context(changes={field: "N"}), "CR1")
+        assert result.outcome == "indeterminate"
+        assert "failed" in result.rationale.lower()
+        assert field in result.rationale
+        assert result.missing_facts == ()
+
+
+def test_reclass_missing_condition_stays_unknown_without_claiming_failure():
+    ctx = reclassification_context()
+    del ctx._source._facts[("hvcre_reclassification", "H1")]["completion_finding"]
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "indeterminate"
+    assert "failed" not in result.rationale.lower()
+
+
+def test_reclass_with_evidenced_incomplete_property_keeps_prior_hvcre_and_hold():
+    ctx = reclassification_context(changes={"completion_finding": "N"})
+    ctx._source._facts[("hvcre_reclassification", "H1")]["completion_evidence"]["substantially_complete"] = False
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "indeterminate"
+    assert result.details["prior_outcome"] == "hvcre"
+    assert "completion_finding" in result.details["invalid_reclassification_conditions"]

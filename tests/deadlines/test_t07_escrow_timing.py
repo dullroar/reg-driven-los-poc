@@ -20,4 +20,6 @@ def test_escrow_post_settlement_statement_uses_establishment():
     assert statement_due(condition=False, established=date(2026, 6, 1), settlement=date(2026, 4, 15)) == date(
         2026, 7, 16
     )
-    assert statement_due(condition=False, established=date(2026, 4, 1), settlement=date(2026, 4, 15)) is None
+    assert statement_due(condition=False, established=date(2026, 4, 1), settlement=date(2026, 4, 15)) == date(
+        2026, 5, 16
+    )

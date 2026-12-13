@@ -9,7 +9,7 @@ import pytest
 from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError, FactError, WorkflowError
 from los.notices.render import appraisal_notice_data
-from los.notices.send import record_e_consent, record_receipt, send_notice
+from los.notices.send import record_e_consent, record_electronic_evidence, record_receipt, send_notice
 from los.workflow.events import events_of
 
 APP = "APP1"
@@ -45,6 +45,35 @@ def send(rt, recipients=("P1",), method="us_mail", **extra):
         data=appraisal_notice_data(rt),
         **extra,
     )
+
+
+def evidence_for(rt, party, *, consumer=True):
+    def add(kind, day, data):
+        return record_electronic_evidence(
+            rt, APP, party, kind, at(2027, 2, day), {"reference": "Synthetic", **data}, by="u1"
+        )
+
+    ids = [add("agreement", 20, {}), add("delivery", 21, {"notice_id": "N-03", "retainable": True, "form": "pdf"})]
+    if consumer:
+        ids.append(
+            add(
+                "consumer_consent",
+                23,
+                {
+                    "disclosures_at": at(2027, 2, 21).isoformat(),
+                    "hardware_statement_at": at(2027, 2, 22).isoformat(),
+                    "confirmation_at": at(2027, 2, 24).isoformat(),
+                    "affirmative": True,
+                    "electronic_confirmation": True,
+                    "access_demonstrated": True,
+                    "required_statement_complete": True,
+                    "hardware_statement_complete": True,
+                    "notice_ids": ["N-03"],
+                    "form": "pdf",
+                },
+            )
+        )
+    return ids
 
 
 @pytest.mark.spec("N-R2")
@@ -90,12 +119,12 @@ def test_consent_after_the_send_time_does_not_count(app_rt):
 
 @pytest.mark.spec("N-R3")
 def test_electronic_delivery_with_earlier_consent_is_stored_with_the_consent(app_rt):
-    consent_id = record_e_consent(app_rt, "P1", at(2027, 2, 20), "web form", by="u1")
+    ids = evidence_for(app_rt, "P1")
     (communication_id,) = send(app_rt, method="electronic")
-    row = app_rt.conn.execute(
-        "SELECT e_consent_id FROM communication WHERE communication_id = ?", (communication_id,)
-    ).fetchone()
-    assert row["e_consent_id"] == consent_id
+    rows = app_rt.conn.execute(
+        "SELECT evidence_id FROM communication_electronic_evidence WHERE communication_id = ?", (communication_id,)
+    ).fetchall()
+    assert {row[0] for row in rows} == set(ids)
 
 
 @pytest.mark.spec("N-R3")
@@ -158,6 +187,7 @@ def test_a_notice_with_no_such_condition_is_not_affected(app_rt):
 @pytest.mark.spec("N-R3")
 def test_a_legal_entity_needs_no_consent(app_rt):
     app_rt.store.set("party", "P1", "party_kind", "legal_entity", source="seed", collected_by="u1")
+    evidence_for(app_rt, "P1", consumer=False)
     assert len(send(app_rt, method="electronic")) == 1
 
 
@@ -206,3 +236,183 @@ def test_receipt_basis_must_be_actual_or_presumed(app_rt):
     (communication_id,) = send(app_rt)
     with pytest.raises(FactError):
         record_receipt(app_rt, communication_id, at(2027, 3, 4), "guess", by="u1")
+
+
+def test_legacy_consent_does_not_prove_a_prospective_electronic_delivery(app_rt):
+    record_e_consent(app_rt, "P1", at(2027, 2, 20), "web form", by="u1")
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+    assert app_rt.conn.execute("SELECT count(*) FROM communication").fetchone()[0] == 0
+
+
+def test_entity_electronic_delivery_needs_its_agreement(app_rt):
+    app_rt.store.set("party", "P1", "party_kind", "legal_entity", source="seed", collected_by="u1")
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+
+
+def test_each_recipient_needs_evidence_and_send_is_atomic(app_rt):
+    evidence_for(app_rt, "P1")
+    with pytest.raises(ControlError):
+        send(app_rt, recipients=("P1", "P2"), method="electronic")
+    assert app_rt.conn.execute("SELECT count(*) FROM communication").fetchone()[0] == 0
+    assert not events_of(app_rt, APP, "notice_sent:N-03")
+    evidence_for(app_rt, "P2")
+    assert len(send(app_rt, recipients=("P1", "P2"), method="electronic")) == 2
+
+
+@pytest.mark.parametrize("kind", ["withdrawal", "material_change"])
+def test_withdrawal_and_material_change_stop_subsequent_send(app_rt, kind):
+    evidence_for(app_rt, "P1")
+    record_electronic_evidence(app_rt, APP, "P1", kind, at(2027, 2, 25), {"reference": "Synthetic"}, by="u1")
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+    assert len(send(app_rt, method="us_mail")) == 1
+
+
+def test_reapplying_schema_preserves_legacy_communication_and_consent(app_rt):
+    from los.db.schema import init_db
+
+    consent = record_e_consent(app_rt, "P1", at(2027, 2, 20), "web form", by="u1")
+    communication = send(app_rt)[0]
+    before = tuple(
+        app_rt.conn.execute("SELECT * FROM communication WHERE communication_id = ?", (communication,)).fetchone()
+    )
+    app_rt.conn.execute("DROP TABLE communication_electronic_evidence")
+    app_rt.conn.execute("DROP TABLE electronic_delivery_evidence")
+    init_db(app_rt.conn, app_rt.catalog)
+    after = tuple(
+        app_rt.conn.execute("SELECT * FROM communication WHERE communication_id = ?", (communication,)).fetchone()
+    )
+    assert after == before
+    assert app_rt.conn.execute("SELECT 1 FROM e_consent WHERE e_consent_id = ?", (consent,)).fetchone()
+
+
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("disclosures_at", "2027-02-23T10:00:00-06:00"),
+        ("hardware_statement_at", "2027-02-23T10:00:00-06:00"),
+        ("confirmation_at", "2027-03-01T09:00:00-06:00"),
+        ("electronic_confirmation", False),
+        ("access_demonstrated", False),
+        ("required_statement_complete", False),
+        ("hardware_statement_complete", False),
+        ("form", "html"),
+    ],
+)
+def test_incomplete_or_late_consumer_proof_does_not_allow_send(app_rt, field, bad):
+    evidence_for(app_rt, "P1", consumer=False)
+    proof = {
+        "reference": "Synthetic",
+        "disclosures_at": at(2027, 2, 21).isoformat(),
+        "hardware_statement_at": at(2027, 2, 22).isoformat(),
+        "confirmation_at": at(2027, 2, 24).isoformat(),
+        "affirmative": True,
+        "electronic_confirmation": True,
+        "access_demonstrated": True,
+        "required_statement_complete": True,
+        "hardware_statement_complete": True,
+        "notice_ids": ["N-03"],
+        "form": "pdf",
+    }
+    proof[field] = bad
+    record_electronic_evidence(app_rt, APP, "P1", "consumer_consent", at(2027, 2, 23), proof, by="u1")
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+
+
+def test_material_change_needs_revised_statement_and_new_confirmation(app_rt):
+    evidence_for(app_rt, "P1")
+    record_electronic_evidence(
+        app_rt, APP, "P1", "material_change", at(2027, 2, 25), {"reference": "Synthetic"}, by="u1"
+    )
+    proof = {
+        "reference": "Synthetic",
+        "disclosures_at": at(2027, 2, 21).isoformat(),
+        "hardware_statement_at": at(2027, 2, 22).isoformat(),
+        "confirmation_at": at(2027, 2, 27).isoformat(),
+        "affirmative": True,
+        "electronic_confirmation": True,
+        "access_demonstrated": True,
+        "required_statement_complete": True,
+        "hardware_statement_complete": True,
+        "revised_withdrawal_rights": True,
+        "notice_ids": ["N-03"],
+        "form": "pdf",
+    }
+    record_electronic_evidence(app_rt, APP, "P1", "consumer_consent", at(2027, 2, 26), proof, by="u1")
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+    proof["hardware_statement_at"] = at(2027, 2, 26, 9).isoformat()
+    record_electronic_evidence(app_rt, APP, "P1", "consumer_consent", at(2027, 2, 26), proof, by="u1")
+    assert len(send(app_rt, method="electronic")) == 1
+
+
+def test_nonconsumer_individual_uses_agreement_and_not_consumer_proof(app_rt):
+    app_rt.store.set("party", "P1", "party_kind", "individual", source="seed", collected_by="u1")
+    determine(app_rt, "AR-01", "agricultural")
+    now = app_rt.clock.now().isoformat()
+    app_rt.conn.execute(
+        "INSERT INTO purpose_allocation (id, credit_request_id, created_at, created_by) VALUES ('PA1', 'CR1', ?, 'u1')",
+        (now,),
+    )
+    app_rt.store.set("purpose_allocation", "PA1", "purpose_class", "agricultural", source="seed", collected_by="u1")
+    app_rt.store.set("purpose_allocation", "PA1", "amount", "50000.00", source="seed", collected_by="u1")
+    evidence_for(app_rt, "P1", consumer=False)
+    assert len(send(app_rt, method="electronic")) == 1
+
+
+def test_newer_negative_retainability_does_not_use_older_positive(app_rt):
+    evidence_for(app_rt, "P1")
+    record_electronic_evidence(
+        app_rt,
+        APP,
+        "P1",
+        "delivery",
+        at(2027, 2, 25),
+        {"reference": "Synthetic", "notice_id": "N-03", "retainable": False, "form": "pdf"},
+        by="u1",
+    )
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+
+
+def test_change_between_consent_and_confirmation_needs_new_consent(app_rt):
+    evidence_for(app_rt, "P1")
+    record_electronic_evidence(
+        app_rt, APP, "P1", "material_change", at(2027, 2, 24, 9), {"reference": "Synthetic"}, by="u1"
+    )
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+
+
+def test_stale_business_determination_does_not_remove_consumer_proof(app_rt):
+    app_rt.store.set("party", "P1", "party_kind", "individual", source="seed", collected_by="u1")
+    determine(app_rt, "AR-01", "agricultural")
+    evidence_for(app_rt, "P1", consumer=False)
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic")
+
+
+def test_later_recorded_evidence_does_not_authorize_backdated_send(app_rt):
+    evidence_for(app_rt, "P1")
+    with pytest.raises(ControlError):
+        send(app_rt, method="electronic", sent_at=at(2027, 2, 28))
+
+
+def test_each_recipient_has_own_evidence_at_separate_send_times(app_rt):
+    evidence_for(app_rt, "P1")
+    evidence_for(app_rt, "P2")
+    first = send(app_rt, recipients=("P1",), method="electronic")[0]
+    app_rt.clock.set(at(2027, 3, 2))
+    record_electronic_evidence(app_rt, APP, "P1", "withdrawal", at(2027, 3, 2, 9), {"reference": "Synthetic"}, by="u1")
+    with pytest.raises(ControlError):
+        send(app_rt, recipients=("P1",), method="electronic")
+    second = send(app_rt, recipients=("P2",), method="electronic")[0]
+    rows = app_rt.conn.execute(
+        "SELECT recipient_party_id, sent_at FROM communication WHERE communication_id IN (?, ?) ORDER BY sent_at",
+        (first, second),
+    ).fetchall()
+    assert [row["recipient_party_id"] for row in rows] == ["P1", "P2"]
+    assert rows[0]["sent_at"] < rows[1]["sent_at"]

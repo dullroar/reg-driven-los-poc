@@ -145,6 +145,21 @@ def test_a_concurrence_date_is_not_the_record_for_a_notice():
     assert result.details["record_on_file"] is False
 
 
+@pytest.mark.parametrize(
+    "field,addresses",
+    [
+        ("territory_notice_sent_on", HEADQUARTERS_INSIDE_PARTLY_OUTSIDE),
+        (
+            "territory_concurrence_received_on",
+            (("headquarters", OUTSIDE), ("operations", INSIDE), ("operations", OUTSIDE)),
+        ),
+    ],
+)
+def test_future_territory_date_is_not_a_completed_file_record(field, addresses):
+    result = run(context(addresses, application={field: date(2027, 3, 2)}))
+    assert result.details["record_on_file"] is False
+
+
 # Row 3: headquartered outside, operations partly inside.
 
 HEADQUARTERS_OUTSIDE_PARTLY_INSIDE = (("headquarters", OUTSIDE), ("operations", INSIDE), ("operations", OUTSIDE_2))

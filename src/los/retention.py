@@ -64,6 +64,7 @@ CLASSES_OF_TYPE: dict[str, list[str]] = {
     "appraisal_report": [ECOA, "appraisal_exemption"],
     "flood_determination_form": [ECOA, "flood_form"],
     "flood_notice_receipt": [ECOA, "flood_notice_receipt"],
+    "flood_seller_assurance": [ECOA, "flood_notice_receipt"],
     "loan_estimate": ["trid_evidence"],
     "closing_disclosure": ["closing_disclosure", "trid_evidence"],
     "reg_z_disclosure": ["reg_z_other"],

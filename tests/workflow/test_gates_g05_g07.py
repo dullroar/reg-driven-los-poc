@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+import los.operations.documents  # noqa: F401 (registers document-link events)
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
 from los.deadlines.conditions import condition_state
 from los.services.disclosures import send_credit_score_disclosure
@@ -129,6 +130,198 @@ def test_g05_requires_territory_evidence_when_outside_territory(grt):
     assert _codes(_g05(grt)) == ["DL-33_NOT_MET"]
     record_event(grt, APP, "territory_requirement_met", by="setup")
     assert _g05(grt).passed
+
+
+def test_g05_does_not_accept_unscoped_territory_stop_for_actual_notice_outcome(grt):
+    _determine(grt, "AR-12", APP, "notice_required", operations_counties=["17031", "19153"], record_on_file=True)
+    record_event(grt, APP, "determinations_changed", by="setup")
+    record_event(grt, APP, "territory_requirement_met", by="setup")
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
+
+
+def test_g05_rechecks_persisted_legacy_in_territory_after_geography_changes(grt):
+    _row(grt, "address", "A1", party_id="P1")
+    _fact(grt, "address", "A1", "address_type", "operations")
+    _fact(grt, "address", "A1", "county_fips", "17031")
+    _determine(grt, "AR-12", APP, "in_territory", operations_counties=["19151"], record_on_file=True)
+    grt.conn.execute(
+        "UPDATE determination SET subject_entity = 'application' WHERE rule_id = 'AR-12' AND superseded_at IS NULL"
+    )
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
+
+
+def test_g05_accepts_documented_scoped_concurrence_and_rejects_a_changed_scope(grt):
+    from los.operations.registry import call_operation
+    from los.services.facts import record_facts
+
+    for address, kind, county in (
+        ("HQ", "headquarters", "17031"),
+        ("OP1", "operations", "19153"),
+        ("OP2", "operations", "17031"),
+    ):
+        _row(grt, "address", address, party_id="P1")
+        _fact(grt, "address", address, "address_type", kind)
+        _fact(grt, "address", address, "county_fips", county)
+    _row(grt, "party", "FCS1")
+    _row(grt, "application_party", "T1", application_id=APP, party_id="FCS1")
+    _row(grt, "document", "DOC1")
+    record_event(grt, APP, "application_document_recorded", by="setup", payload={"document_id": "DOC1"})
+    _fact(grt, "application_party", "T1", "role", "territory_notice_institution")
+    _fact(grt, "credit_request", REQUEST, "credit_form", "closed_end")
+    _fact(grt, "credit_request", REQUEST, "product_id", "term_real_estate")
+    grt.conn.execute(
+        "INSERT OR IGNORE INTO app_user (user_id, display_name, roles) "
+        "VALUES ('reviewer', 'Reviewer', '[\"compliance\"]')"
+    )
+    _determine(grt, "AR-12", APP, "concurrence_required", operations_counties=["17031", "19153"], record_on_file=True)
+    grt.conn.execute(
+        "UPDATE determination SET subject_entity = 'application' WHERE rule_id = 'AR-12' AND superseded_at IS NULL"
+    )
+    record_event(grt, APP, "determinations_changed", by="setup")
+    record_event(grt, APP, "territory_requirement_met", by="setup")
+    review = {
+        "application_id": APP,
+        "credit_request_id": REQUEST,
+        "borrower_party_id": "P1",
+        "credit_form": "closed_end",
+        "product_id": "term_real_estate",
+        "counties": ["19153", "17031"],
+        "institution_ids": ["FCS1"],
+        "institutions_complete": True,
+        "reviewed_by": "reviewer",
+        "reviewed_at": "2027-02-28T12:00:00+00:00",
+        "concurrences": {"FCS1": "2027-02-28T11:00:00+00:00"},
+    }
+    outcome = call_operation(
+        grt,
+        "reviewer",
+        "facts.record",
+        path={"entity": "application", "entity_id": APP},
+        body={
+            "values": {"territory_review": json.dumps(review)},
+            "source": "document",
+            "supporting_document_id": "DOC1",
+        },
+    )
+    assert outcome.ok, outcome.data
+    assert "G05_TERRITORY_REVIEW" not in _codes(_g05(grt))
+    before_review = check(
+        grt, "G-05", APP, consummation_date=date(2027, 2, 28), consummation_at=datetime(2027, 2, 28, 11, 30, tzinfo=UTC)
+    )
+    after_review = check(
+        grt, "G-05", APP, consummation_date=date(2027, 2, 28), consummation_at=datetime(2027, 2, 28, 12, 30, tzinfo=UTC)
+    )
+    assert "G05_TERRITORY_REVIEW" in _codes(before_review)
+    assert "G05_TERRITORY_REVIEW" not in _codes(after_review)
+    review["concurrences"] = {"FCS1": grt.clock.now().isoformat()}
+    record_facts(
+        grt,
+        "application",
+        APP,
+        {"territory_review": review},
+        by="reviewer",
+        source="document",
+        supporting_document_id="DOC1",
+        change_reason="Record the time",
+    )
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
+    review["concurrences"] = {"FCS1": "2027-02-28T11:00:00+00:00"}
+    _fact(grt, "address", "OP1", "county_fips", "17031")
+    _determine(grt, "AR-12", APP, "board_policy_required", operations_counties=["17031"], record_on_file=True)
+    grt.conn.execute(
+        "UPDATE determination SET subject_entity = 'application' WHERE rule_id = 'AR-12' AND superseded_at IS NULL"
+    )
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
+    review.update(counties=["17031"], no_significant_volume_shift=True, loan_designated=True, monitoring_arranged=True)
+    record_facts(
+        grt,
+        "application",
+        APP,
+        {"territory_review": review},
+        by="reviewer",
+        source="document",
+        supporting_document_id="DOC1",
+        change_reason="Complete the review",
+    )
+    assert "G05_TERRITORY_REVIEW" not in _codes(_g05(grt))
+    record_event(grt, APP, "EV-16", by="setup", occurred_at=datetime(2027, 2, 28, 11, tzinfo=UTC), payload={})
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
+    _fact(grt, "credit_request", REQUEST, "product_id", "other")
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
+
+
+def test_g05_requires_each_identified_notice_recipient(grt):
+    from los.services.disclosures import send_territory_notice
+    from los.services.facts import record_facts
+
+    for address, kind, county in (
+        ("HQ", "headquarters", "19153"),
+        ("OP1", "operations", "19153"),
+        ("OP2", "operations", "17031"),
+    ):
+        _row(grt, "address", address, party_id="P1")
+        _fact(grt, "address", address, "address_type", kind)
+        _fact(grt, "address", address, "county_fips", county)
+    _fact(grt, "party", "P1", "party_kind", "legal_entity")
+    for number in (1, 2):
+        _row(grt, "party", f"FCS{number}")
+        _row(grt, "application_party", f"T{number}", application_id=APP, party_id=f"FCS{number}")
+        _fact(grt, "party", f"FCS{number}", "party_kind", "legal_entity")
+        _fact(grt, "application_party", f"T{number}", "role", "territory_notice_institution")
+    _row(grt, "document", "DOC1")
+    record_event(grt, APP, "application_document_recorded", by="setup", payload={"document_id": "DOC1"})
+    _fact(grt, "party", "P1", "legal_name", "Example Farm")
+    _fact(grt, "credit_request", REQUEST, "credit_form", "closed_end")
+    _fact(grt, "credit_request", REQUEST, "product_id", "term_real_estate")
+    grt.conn.execute(
+        "INSERT OR IGNORE INTO app_user (user_id, display_name, roles) "
+        "VALUES ('reviewer', 'Reviewer', '[\"compliance\"]')"
+    )
+    _determine(grt, "AR-12", APP, "notice_required", operations_counties=["17031", "19153"], record_on_file=True)
+    review = {
+        "application_id": APP,
+        "credit_request_id": REQUEST,
+        "borrower_party_id": "P1",
+        "credit_form": "closed_end",
+        "product_id": "term_real_estate",
+        "counties": ["19153", "17031"],
+        "institution_ids": ["FCS1", "FCS2"],
+        "institutions_complete": True,
+        "reviewed_by": "reviewer",
+        "reviewed_at": "2027-02-28T12:00:00+00:00",
+    }
+    record_facts(
+        grt,
+        "application",
+        APP,
+        {"territory_review": review},
+        by="reviewer",
+        source="document",
+        supporting_document_id="DOC1",
+    )
+    record_event(grt, APP, "determinations_changed", by="setup")
+    record_event(grt, APP, "territory_requirement_met", by="setup")
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
+    send_territory_notice(grt, APP, by="setup", method="us_mail", sent_at=datetime(2027, 2, 28, tzinfo=UTC))
+    from los.rules.determinations import current
+
+    assert current(grt.conn, "AR-12", APP).outcome == "notice_required"
+    assert "G05_TERRITORY_REVIEW" not in _codes(_g05(grt))
+    _row(grt, "party", "FCS3")
+    _row(grt, "application_party", "T3", application_id=APP, party_id="FCS3")
+    _fact(grt, "application_party", "T3", "role", "territory_notice_institution")
+    review["institution_ids"].append("FCS3")
+    record_facts(
+        grt,
+        "application",
+        APP,
+        {"territory_review": review},
+        by="reviewer",
+        source="document",
+        supporting_document_id="DOC1",
+        change_reason="Add institution",
+    )
+    assert "G05_TERRITORY_REVIEW" in _codes(_g05(grt))
 
 
 def _consumer_home_loan_with_a_used_score(rt):
@@ -481,9 +674,85 @@ def test_a_designated_loan_with_no_required_amount_blocks(flood_gate):
     assert len(short()) == 1
 
 
+def _supported_capital_determination(rt):
+    from los.rules.base import RuleContext, evaluate
+    from los.rules.sources import DatabaseSource
+
+    _row(rt, "valuation", "V1", collateral_id=COLLATERAL)
+    _row(rt, "document", "D1")
+    record_event(rt, APP, "application_document_recorded", by="setup", payload={"document_id": "D1"})
+    for key, value in {
+        "collateral_type": "commercial_real_estate",
+        "residential_units": 0,
+        "agricultural_land": "N",
+        "income_producing": "N",
+    }.items():
+        _fact(rt, "collateral", COLLATERAL, key, value)
+    for key, value in {
+        "valuation_kind": "appraisal",
+        "value_basis": "as_completed",
+        "relied_on_for_decision": True,
+        "credential": "state_certified",
+        "completed_at": rt.clock.now(),
+        "value": Decimal("4000000"),
+    }.items():
+        _fact(rt, "valuation", "V1", key, value)
+    for key, value in {
+        "requested_amount": Decimal("2000000"),
+        "adc_for_income_producing_property": "Y",
+        "as_completed_value": Decimal("4000000"),
+        "borrower_contributed_capital": Decimal("600000"),
+        "ltv_within_supervisory_limit": "Y",
+        "contribution_before_first_advance": "Y",
+        "capital_retention_required_by_contract": "Y",
+    }.items():
+        _fact(rt, "credit_request", REQUEST, key, value)
+    today = rt.clock.today().isoformat()
+    evidence = {
+        "application_id": APP,
+        "credit_request_id": REQUEST,
+        "collateral_id": COLLATERAL,
+        "valuation_id": "V1",
+        "appraisal_for_extension": True,
+        "project_category": "commercial_construction",
+        "lien_basis": "all_senior_and_subject_liens",
+        "loan_amount": "2000000",
+        "total_liens": "2000000",
+        "appraised_value": "4000000",
+        "as_of_date": today,
+        "attested_by": "setup",
+        "document_id": "D1",
+    }
+    rt.store.set(
+        "credit_request",
+        REQUEST,
+        "hvcre_capital_evidence",
+        evidence,
+        source="document",
+        collected_by="setup",
+        as_of_date=today,
+        supporting_document_id="D1",
+        change_reason="test",
+    )
+    _determine(rt, "AR-01", REQUEST, "business_commercial")
+    result = evaluate("AR-19", RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today()), REQUEST)
+    assert result.outcome == "not_hvcre", result
+    assert result.details["exclusion"] == "contributed_capital"
+    _determine(rt, "AR-19", REQUEST, result.outcome, **result.details)
+    rt.conn.execute("UPDATE determination SET rule_version = '2' WHERE rule_id = 'AR-19' AND superseded_at IS NULL")
+
+
+@pytest.mark.parametrize("exclusion", ["agricultural_land", "contributed_capital"])
+def test_g06_legacy_exclusions_require_reevaluation(consummated, exclusion):
+    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion=exclusion)
+    _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "Y")
+    assert "G06_AR19_REEVALUATION_REQUIRED" in _codes(_g06(consummated))
+
+
 @pytest.mark.spec("G-06", "AR-19")
 def test_g06_contributed_capital_must_be_verified_before_a_non_nominal_advance(consummated):
-    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion="contributed_capital")
+    _supported_capital_determination(consummated)
+    _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "N")
     assert _codes(_g06(consummated)) == ["G06_CONTRIBUTED_CAPITAL_NOT_VERIFIED"]
     _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "Y")
     assert _g06(consummated).passed
@@ -491,7 +760,8 @@ def test_g06_contributed_capital_must_be_verified_before_a_non_nominal_advance(c
 
 @pytest.mark.spec("G-06", "AR-19")
 def test_g06_a_nominal_advance_needs_no_verified_capital(consummated):
-    _determine(consummated, "AR-19", REQUEST, "not_hvcre", exclusion="contributed_capital")
+    _supported_capital_determination(consummated)
+    _fact(consummated, "credit_request", REQUEST, "contribution_before_first_advance", "N")
     _fact(consummated, "disbursement", DISBURSEMENT, "nominal", True)
     assert _g06(consummated).passed
 
@@ -612,6 +882,37 @@ def test_valuation_copy_waiver_is_date_and_evidence_specific(grt):
         return record_event(grt, APP, kind, by="setup", occurred_at=datetime(2027, 3, day, tzinfo=UTC), payload=payload)
 
     version = event("EV-08", 1, valuation_id="V1")
+    from los.notices.send import record_electronic_evidence
+
+    def electronic(kind, day, **evidence):
+        record_electronic_evidence(
+            grt, APP, "P1", kind, datetime(2027, 2, day, tzinfo=UTC), {"reference": "Synthetic", **evidence}, by="setup"
+        )
+
+    electronic("agreement", 20)
+    electronic(
+        "delivery",
+        21,
+        notice_id="appraisal_copy",
+        retainable=True,
+        form="pdf",
+        valuation_id="V1",
+        version_event_id=version.event_id,
+    )
+    electronic(
+        "consumer_consent",
+        23,
+        disclosures_at="2027-02-21T00:00:00+00:00",
+        hardware_statement_at="2027-02-22T00:00:00+00:00",
+        confirmation_at="2027-02-24T00:00:00+00:00",
+        affirmative=True,
+        electronic_confirmation=True,
+        access_demonstrated=True,
+        required_statement_complete=True,
+        hardware_statement_complete=True,
+        notice_ids=["appraisal_copy"],
+        form="pdf",
+    )
     event(
         "appraisal_copy_delivered",
         9,
@@ -923,3 +1224,27 @@ def test_ybs_g05_unresolved_actual_scope_not_cured_by_override(grt):
     )
     result = _g05(grt)
     assert any(item.code == "G05_INDETERMINATE_DETERMINATION" and item.spec_id == "AR-14" for item in result.blockers)
+
+
+@pytest.mark.spec("G-05", "AR-11")
+def test_g05_holds_processing_scope_that_changed_after_offer(grt):
+    from tests.rules.test_ar11 import context, run
+
+    case = (("agricultural", "processing_marketing", "100000.00"),)
+    failed = run(context(allocations=case, processing_throughput="N"))
+    _determine(grt, "AR-11", APP, failed.outcome, **failed.details)
+    assert "G05_AR11_OUTSIDE_SCOPE" in _codes(_g05(grt))
+    valid = run(context(allocations=case, processing_throughput="Y"))
+    _determine(grt, "AR-11", APP, valid.outcome, **valid.details)
+    assert _g05(grt).passed
+
+
+@pytest.mark.spec("G-05", "AR-11")
+def test_g05_reads_changed_processing_fact_without_rerunning_rule(grt):
+    _row(grt, "purpose_allocation", "PA-PM", credit_request_id=REQUEST)
+    _fact(grt, "purpose_allocation", "PA-PM", "use_of_proceeds", "processing_marketing")
+    _fact(grt, "purpose_allocation", "PA-PM", "borrower_regularly_produces_throughput", "Y")
+    _determine(grt, "AR-11", APP, "full_time", purpose_allocation_ids_outside_scope=[])
+    assert _g05(grt).passed
+    _fact(grt, "purpose_allocation", "PA-PM", "borrower_regularly_produces_throughput", "N")
+    assert "G05_AR11_OUTSIDE_SCOPE" in _codes(_g05(grt))

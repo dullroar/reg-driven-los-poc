@@ -125,3 +125,83 @@ def test_access_log_is_for_compliance_only(api):
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "role"
     assert api.get(f"{APP}/access-log", ADMIN).status_code == 403
+
+
+@pytest.mark.operation("monitoring.record")
+@pytest.mark.parametrize(
+    ("role", "kind", "allowed"),
+    [
+        ("co_applicant", "individual", True),
+        ("guarantor", "individual", False),
+        ("applicant", "legal_entity", False),
+    ],
+)
+def test_record_monitoring_checks_the_actual_recipient(api, role, kind, allowed):
+    request_information(api)
+    added = api.post(
+        "/applications/s01-app-1/parties",
+        {
+            "party": {"party_kind": kind, "legal_name": "Synthetic Participant"},
+            "role": role,
+            "liability": "primary",
+            "signs_note": True,
+        },
+        OFFICER,
+    )
+    assert added.status_code == 200, added.text
+    party = added.json()["party_id"]
+    response = api.post(APP, {"party_id": party, "values": {"sex": "female"}}, OFFICER)
+    assert response.status_code == (200 if allowed else 403), response.text
+    log = api.get(f"{APP}/access-log", COMPLIANCE).json()["items"]
+    assert log[-1]["party_id"] == party and log[-1]["allowed"] is allowed
+    assert "female" not in json.dumps(log)
+
+
+def test_hmda_only_does_not_authorize_reg_b_marital_monitoring(api):
+    determine(api, "AR-07", "does_not_apply", monitoring_information_required=False)
+    determine(api, "AR-08", "reportable", collect_demographics=True)
+    response = api.post(APP, {"party_id": PARTY, "values": {"sex": "female", "marital_status": "married"}}, OFFICER)
+    assert response.status_code == 403
+    assert api.get(APP, COMPLIANCE, party_id=PARTY).json()["values"] == {}
+    assert (
+        api.post(
+            APP, {"party_id": PARTY, "values": {"applicant_declined": json.dumps({"marital_status": True})}}, OFFICER
+        ).status_code
+        == 403
+    )
+    assert api.post(APP, {"party_id": PARTY, "values": {"sex": "female"}}, OFFICER).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "context", [{"channel": []}, {"channel": {}}, {"present": 1}, {"present": "false"}, {"unknown": True}]
+)
+def test_monitoring_rejects_malformed_collection_context_without_values(api, context):
+    request_information(api)
+    response = api.post(APP, {"party_id": PARTY, "values": {"collection_context": json.dumps(context)}}, OFFICER)
+    assert response.status_code == 403, response.text
+    assert api.get(APP, COMPLIANCE, party_id=PARTY).json()["values"] == {}
+
+
+def test_monitoring_collection_context_is_staff_observed(api):
+    request_information(api)
+    context = {"channel": "online_no_video", "present": True}
+    response = api.post(APP, {"party_id": PARTY, "values": {"collection_context": json.dumps(context)}}, OFFICER)
+    assert response.status_code == 200, response.text
+    conn = connect(api.db)
+    try:
+        row = conn.execute(
+            "SELECT source FROM fact WHERE entity='monitoring_information' "
+            "AND attribute='collection_context' AND superseded_at IS NULL"
+        ).fetchone()
+        assert row["source"] == "staff_observed"
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("attribute", ["marital_status", "age"])
+def test_monitoring_does_not_record_observation_for_unsupported_items(api, attribute):
+    request_information(api)
+    value = json.dumps({attribute: True})
+    response = api.post(APP, {"party_id": PARTY, "values": {"collected_by_observation_or_surname": value}}, OFFICER)
+    assert response.status_code == 403
+    assert api.get(APP, COMPLIANCE, party_id=PARTY).json()["values"] == {}

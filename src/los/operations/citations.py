@@ -11,6 +11,7 @@ CFPB = "https://www.consumerfinance.gov/rules-policy/regulations"
 FCA = "https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/xhtml/CFR-2025-title12-vol7.html"
 FCRA = "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681m.htm"
 USCODE_SECTIONS = {
+    "12:2609": "https://www.govinfo.gov/content/pkg/USCODE-2024-title12/html/USCODE-2024-title12-chap27-sec2609.htm",
     "15:1681m": FCRA,
     "15:1681g": "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681g.htm",
     "10:987": "https://www.govinfo.gov/content/pkg/USCODE-2024-title10/html/USCODE-2024-title10-subtitleA-partII-chap49-sec987.htm",
@@ -84,11 +85,12 @@ FCA_SECTIONS = frozenset(
 _CITATION = re.compile(
     r"(?<![\w./])(?:(?P<mla_part>32\s+CFR\s+part\s+232)(?![\w.])|"
     r"(?P<mla>(?:(?:32\s+CFR\s+(?:§+\s*)?)|(?:§+\s*))(?P<mla_section>232\.(?:3|4|5|6|8))(?![\w.]))|"
+    r"(?P<hvcre_appendix>12\s+CFR\s+628\s+Appendix\s+A\s+Table\s+A)|"
     r"(?P<appendix>Reg(?:ulation)?\s+B\s+Appendix\s+A|Reg(?:ulation)?\s+C\s+Appendix\s+B)|"
     r"(?P<comment>Regulation\s+Z\s+comment\s+3\(a\)-3)|(?P<prefix>12\s+CFR\s+|§{1,2}\s*)?"
     r"(?P<section>(?:1002|1003|1022|1024|1026|613|614|617|628)\.\d+)"
     r"(?P<paragraph>(?:\([A-Za-z0-9]+\))*)|(?P<short>\([A-Za-z0-9]+\))|(?P<abbrev>\d{3,4})(?![\w.])|"
-    r"(?P<statute>(?P<title>5|10|15)\s+U\.?S\.?C\.?\s*§?\s*(?P<usc>1681m|1681g|6103|987)(?:\([a-z0-9]+\))*)|"
+    r"(?P<statute>(?P<title>5|10|12|15)\s+U\.?S\.?C\.?\s*§?\s*(?P<usc>1681m|1681g|6103|2609|987)(?:\([a-z0-9]+\))*)|"
     r"(?P<part>12\s+CFR\s+part\s+(?:1024|613|617|628))|(?P<guidance>FCA YBS reporting guidance))",
     re.IGNORECASE,
 )
@@ -126,6 +128,9 @@ def resolve_citation(citation: str) -> list[dict[str, Any]]:
             ):
                 continue
             target = f"{MLA}#page={MLA_PAGES[match.group('mla_section')]}"
+            previous_section, previous_paragraphs = "", []
+        elif match.group("hvcre_appendix"):
+            target = "https://www.govinfo.gov/content/pkg/FR-2026-01-26/html/2026-01368.htm"
             previous_section, previous_paragraphs = "", []
         elif match.group("appendix"):
             appendix = match.group("appendix").upper()

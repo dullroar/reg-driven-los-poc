@@ -401,3 +401,56 @@ def test_g04_review_rights_text_must_be_available(adverse):
 
 def test_status_helper_is_used(grt):
     assert status_of(grt, APP) == "underwriting"
+
+
+@pytest.mark.spec("G-03", "AR-11")
+def test_g03_blocks_recorded_outside_scope_purpose_but_allows_denial(full):
+    from tests.rules.test_ar11 import MIXED_ALLOCATIONS, context, run
+
+    result = run(context(posture="part_time", allocations=MIXED_ALLOCATIONS))
+    _determine(full, "AR-11", APP, result.outcome, **result.details)
+    gate = check(full, "G-03", APP, decision="approve")
+    assert "G03_AR11_OUTSIDE_SCOPE" in _codes(gate)
+    assert "PA2" in next(b.text for b in gate.blockers if b.code == "G03_AR11_OUTSIDE_SCOPE")
+    assert check(full, "G-03", APP, decision="deny").passed
+    eligible = run(context(posture="part_time"))
+    _determine(full, "AR-11", APP, eligible.outcome, **eligible.details)
+    assert check(full, "G-03", APP, decision="approve").passed
+
+
+@pytest.mark.spec("G-03", "AR-11")
+def test_g03_holds_legacy_restricted_posture_without_allocation_evidence(full):
+    _determine(full, "AR-11", APP, "part_time")
+    assert "G03_AR11_SCOPE_UNKNOWN" in _codes(check(full, "G-03", APP, decision="approve"))
+
+
+@pytest.mark.spec("G-03", "AR-11")
+def test_g03_blocks_known_processing_failure_for_full_time_farmer(full):
+    from tests.rules.test_ar11 import context, run
+
+    case = (("agricultural", "processing_marketing", "100000.00"),)
+    result = run(context(allocations=case, processing_throughput="N"))
+    _determine(full, "AR-11", APP, result.outcome, **result.details)
+    assert "G03_AR11_OUTSIDE_SCOPE" in _codes(check(full, "G-03", APP, decision="approve"))
+    valid = run(context(allocations=case, processing_throughput="Y"))
+    _determine(full, "AR-11", APP, valid.outcome, **valid.details)
+    assert check(full, "G-03", APP, decision="approve").passed
+
+
+@pytest.mark.spec("G-03", "AR-11")
+def test_g03_holds_legacy_full_time_result_for_recorded_processing_use(full):
+    _row(full, "purpose_allocation", "PA-PM", credit_request_id=REQUEST)
+    _fact(full, "purpose_allocation", "PA-PM", "use_of_proceeds", "processing_marketing")
+    _determine(full, "AR-11", APP, "full_time")
+    assert "G03_AR11_SCOPE_UNKNOWN" in _codes(check(full, "G-03", APP, decision="approve"))
+
+
+@pytest.mark.spec("G-03", "AR-11")
+def test_g03_rechecks_current_processing_evidence_after_a_saved_result(full):
+    _row(full, "purpose_allocation", "PA-PM", credit_request_id=REQUEST)
+    _fact(full, "purpose_allocation", "PA-PM", "use_of_proceeds", "processing_marketing")
+    _fact(full, "purpose_allocation", "PA-PM", "borrower_regularly_produces_throughput", "N")
+    _determine(full, "AR-11", APP, "full_time", purpose_allocation_ids_outside_scope=[])
+    assert "G03_AR11_OUTSIDE_SCOPE" in _codes(check(full, "G-03", APP, decision="approve"))
+    _fact(full, "purpose_allocation", "PA-PM", "borrower_regularly_produces_throughput", "Y")
+    assert check(full, "G-03", APP, decision="approve").passed

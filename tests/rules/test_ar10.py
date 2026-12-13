@@ -91,6 +91,21 @@ def pm(*, direct="N", ownership="0", control="N", throughput="0", representation
     }
 
 
+def direct_proof(**changes):
+    return {
+        "reference": "assessment-1",
+        "eligible_borrower_id": "P2",
+        "borrower_operation_id": "OP1",
+        "created_for_borrower_and_would_not_exist_without": True,
+        "supports_borrower_through_value_added": True,
+        "functionally_integrated": True,
+        "regular_receipt": True,
+        "borrower_share_of_operation_throughput": "0.20",
+        "operation_share_of_borrower_output": "0.10",
+        **changes,
+    }
+
+
 def run(ctx):
     return evaluate("AR-10", ctx, "APP1")
 
@@ -167,9 +182,12 @@ def test_an_individual_with_other_citizenship_is_ineligible():
 @pytest.mark.parametrize(
     ("facts", "path"),
     [
-        (pm(direct="Y", ownership="0.10"), "pm_direct_extension"),
-        (pm(ownership="0.51"), "pm_majority_owned"),
-        (pm(ownership="0.40", control="Y"), "pm_minority_with_control"),
+        (
+            {**pm(direct="Y", ownership="0.10"), "pm_direct_extension_assessment": direct_proof()},
+            "pm_direct_extension",
+        ),
+        (pm(ownership="0.51", throughput="0.01"), "pm_majority_owned"),
+        (pm(ownership="0.40", control="Y", throughput="0.01"), "pm_minority_with_control"),
         (pm(ownership="0.25", throughput="0.20", representation="Y"), "pm_25_20_representation"),
     ],
 )
@@ -190,7 +208,7 @@ def test_processing_or_marketing_with_ownership_below_25_percent_fails_all_paths
 
 
 def test_ownership_of_exactly_half_with_control_qualifies():
-    result = run(context(**ENTITY, **pm(ownership="0.50", control="Y")))
+    result = run(context(**ENTITY, **pm(ownership="0.50", control="Y", throughput="0.01")))
     assert result.outcome == "processing_marketing"
     assert result.details["path"] == "pm_minority_with_control"
 
@@ -331,3 +349,67 @@ def test_without_a_notice_recipient_the_first_applicant_row_is_the_principal():
     result = run(ctx)
     assert result.outcome == "farmer_rancher_aquatic"
     assert result.details["party_id"] == "P1"
+
+
+@pytest.mark.parametrize("ownership,control", [("0.51", "N"), ("0.40", "Y")])
+def test_processing_ownership_or_control_with_zero_throughput_does_not_qualify(ownership, control):
+    facts = pm(ownership=ownership, control=control, throughput="0")
+    result = run(context(**ENTITY, **facts))
+    assert result.outcome != "processing_marketing"
+
+
+@pytest.mark.parametrize("ownership,control", [("0.51", "N"), ("0.40", "Y")])
+def test_processing_ownership_or_control_with_missing_throughput_is_indeterminate(ownership, control):
+    facts = pm(ownership=ownership, control=control)
+    facts["pm_throughput_supplied_pct"] = None
+    result = run(context(**ENTITY, **facts))
+    assert result.outcome == "indeterminate"
+    assert "party:P1:pm_throughput_supplied_pct" in result.missing_facts
+
+
+@pytest.mark.parametrize("field", ["moderately_priced", "occupancy", "population_of_place"])
+def test_rural_home_missing_property_fact_does_not_become_a_denial(field):
+    result = run(context(collateral={k: v for k, v in RURAL_HOME.items() if k != field}))
+    assert result.outcome == "indeterminate"
+    assert f"collateral:C1:{field}" in result.missing_facts
+
+
+def test_rural_home_unknown_moderate_price_does_not_become_a_denial():
+    result = run(context(collateral={**RURAL_HOME, "moderately_priced": "Unknown"}))
+    assert result.outcome == "indeterminate"
+
+
+@pytest.mark.parametrize(
+    "proof", [None, direct_proof(borrower_share_of_operation_throughput=None, operation_share_of_borrower_output=None)]
+)
+def test_direct_extension_needs_supporting_assessment(proof):
+    result = run(context(**ENTITY, **pm(direct="Y"), pm_direct_extension_assessment=proof))
+    assert result.outcome == "indeterminate"
+    assert "party:P1:pm_direct_extension_assessment" in result.missing_facts
+
+
+def test_direct_extension_negative_integration_does_not_qualify():
+    result = run(
+        context(**ENTITY, **pm(direct="Y"), pm_direct_extension_assessment=direct_proof(functionally_integrated=False))
+    )
+    assert result.outcome == "ineligible"
+
+
+def test_direct_extension_can_qualify_by_borrower_output_share():
+    proof = direct_proof(borrower_share_of_operation_throughput="0.19", operation_share_of_borrower_output="0.50")
+    assert (
+        run(context(**ENTITY, **pm(direct="Y"), pm_direct_extension_assessment=proof)).outcome == "processing_marketing"
+    )
+
+
+def test_proven_other_path_does_not_need_direct_extension_assessment():
+    assert (
+        run(context(**ENTITY, **pm(direct="Y", ownership="0.51", throughput="0.01"))).details["path"]
+        == "pm_majority_owned"
+    )
+
+
+def test_individual_cannot_use_entity_only_processing_path():
+    proof = direct_proof()
+    result = run(context(**pm(direct="Y"), pm_direct_extension_assessment=proof))
+    assert result.outcome != "processing_marketing"

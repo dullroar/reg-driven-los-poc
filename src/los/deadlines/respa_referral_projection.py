@@ -11,7 +11,7 @@ from los.workflow.events import events_of
 
 
 @implements("DL-39", "229")
-def sync_referrals(rt, app, now):
+def sync_referrals(rt, app, now, *, recheck=False):
     triggers = events_of(rt, app, "respa_referral_attested")
     if not triggers:
         return
@@ -26,6 +26,8 @@ def sync_referrals(rt, app, now):
             "AND trigger_event_id=? AND class='M'",
             (app, trigger.event_id),
         ).fetchone()
+        if recheck and (existing is None or existing["status"] != "open"):
+            continue
         if existing is not None and existing["status"] == "met":
             continue
         outcome = determinations.current(rt.conn, "AR-20", request)
@@ -64,21 +66,25 @@ def sync_referrals(rt, app, now):
                 continue
             valid.append(event)
         timely = next((event for event in valid if event.occurred_at <= trigger.occurred_at), None)
+        review = False
         if outcome is not None and outcome.outcome == "exempt":
             status, proof, note = "not_applicable", None, "This credit request is outside RESPA coverage."
         elif not outcome or outcome.outcome != "covered":
-            status, proof, note = "open", None, "RESPA coverage needs review."
+            status, proof, note, review = "open", None, "RESPA coverage needs review.", True
         elif trigger.payload.get("required_use") is not False:
-            status, proof, note = "open", None, "The applicable timing alternative needs review."
+            status, proof, note, review = "open", None, "The applicable timing alternative needs review.", True
         elif timely:
             status, proof, note = "met", timely.event_id, "A reviewed disclosure was provided on time."
         elif trigger.payload.get("referrer_type") != "other":
-            status, proof, note = "open", None, "Verify whether the lender GFE alternative applies."
-        elif rt.clock.now() > trigger.occurred_at:
+            status, proof, note, review = "open", None, "Verify whether the lender GFE alternative applies.", True
+        elif not recheck and rt.clock.now() > trigger.occurred_at:
             status, proof, note = "missed", None, "No timely reviewed disclosure is on file."
         else:
             status, proof, note = "open", None, "Disclosure evidence needs review."
         due = trigger.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
+        if review:
+            note += f" Referral date for review: {due}."
+            due = None
         rt.conn.execute(
             "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status, "
             "satisfied_by_event_id, class, note, created_at) VALUES (?, 'DL-39', ?, ?, ?, ?, ?, 'M', ?, ?) "

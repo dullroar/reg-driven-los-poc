@@ -294,6 +294,89 @@ def test_booking_with_equal_terms_writes_the_snapshot_and_ev18(crt):
     assert crt.store.get("application", APP, "action_taken").value == "originated"
 
 
+def test_ybs_uses_actual_loan_day_and_frozen_booking_snapshot(crt):
+    from los.reports.ybs import ybs_report
+    from los.rules import determinations
+    from los.rules.engine import install_listener, run_rules
+
+    _fact(crt, "application_party", "AP1", "liability", "primary")
+    _fact(crt, "application_party", "AP1", "signs_note", True)
+    _fact(crt, "party", "P1", "party_kind", "individual")
+    _fact(crt, "party", "P1", "owns_agricultural_land", "Y")
+    _fact(crt, "party", "P1", "produces_agricultural_products", "N")
+    _fact(crt, "party", "P1", "date_of_birth", date(1991, 3, 1))
+    _fact(crt, "party", "P1", "year_began_farming", 1990)
+    _row(crt, "financial_statement", "FS1", party_id="P1")
+    _fact(crt, "financial_statement", "FS1", "statement_type", "income_statement")
+    _fact(crt, "financial_statement", "FS1", "gross_cash_farm_income", Decimal("500000"), source="system_derived")
+    _fact(crt, "credit_request", REQUEST, "fca_lending_authority", "producer")
+    _fact(crt, "credit_request", REQUEST, "expected_closing_date", date(2027, 2, 28))
+    _fact(
+        crt,
+        "credit_request",
+        REQUEST,
+        "ybs_reporting_basis",
+        {
+            "filing_year": 2027,
+            "lending_title": "title_i",
+            "loan_type": "real_estate_mortgage",
+            "record_type": "loan",
+            "filing_treatment": "included",
+            "supporting_document": "DEMO-YBS",
+        },
+    )
+    run_rules(crt, APP)
+    planned = determinations.current(crt.conn, "AR-14", REQUEST)
+    assert planned.details["young"] is True
+    # Restore the fixture's unrelated determinations after the real rule run.
+    crt.conn.execute(
+        "UPDATE determination SET superseded_at = 'x' WHERE outcome = 'indeterminate' "
+        "AND rule_id <> 'AR-14' AND superseded_at IS NULL"
+    )
+    for rule, subject, outcome, details in (
+        ("AR-04", REQUEST, "not_covered", {}),
+        ("AR-05", REQUEST, "not_hpml", {"escrow_required": False}),
+        ("AR-07", REQUEST, "not_required", {"appraisal_copies_required": False}),
+        ("AR-09", REQUEST, "not_required", {}),
+        ("AR-12", APP, "in_territory", {}),
+        ("AR-16", LINK, "no_structure", {}),
+        ("AR-18", REQUEST, "not_applicable", {"reason": "no_consumer_report_used_in_pricing"}),
+        ("AR-19", REQUEST, "not_hvcre", {"exclusion": "small_loan"}),
+    ):
+        _determine(crt, rule, subject, outcome, **details)
+    install_listener(crt)  # `open_runtime` installs this production listener at startup.
+    loan_id = _loan(crt)
+    actual = determinations.current(crt.conn, "AR-14", REQUEST)
+    assert actual.details["transaction_date"] == "2027-03-01"
+    assert actual.details["young"] is False
+    _determine(crt, "AR-16", LINK, "no_structure")
+    _determine(crt, "AR-19", REQUEST, "not_hvcre", exclusion="small_loan")
+    release_disbursement(crt, _disbursement(crt, loan_id), by="u-rel")
+    # Recreate an unbooked legacy file with its previously persisted planned-date result.
+    crt.conn.execute(
+        "UPDATE determination SET superseded_at = 'x' WHERE rule_id='AR-14' AND subject_id=? AND superseded_at IS NULL",
+        (REQUEST,),
+    )
+    crt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, "
+        "missing_facts, facts_read, params_read, outcomes_read, rationale, cites, evaluated_at) "
+        "SELECT rule_id, '3', subject_entity, subject_id, outcome, details, missing_facts, facts_read, "
+        "params_read, outcomes_read, rationale, cites, evaluated_at FROM determination WHERE determination_id=?",
+        (planned.determination_id,),
+    )
+    assert determinations.current(crt.conn, "AR-14", REQUEST).details["young"] is True
+    with pytest.raises(ControlError):
+        book(crt, loan_id, {**TERMS, "rate": "5.260"}, CLASSIFICATION, by="u-closer")
+    assert determinations.current(crt.conn, "AR-14", REQUEST).details["young"] is True
+    assert crt.conn.execute("SELECT 1 FROM origination_snapshot WHERE loan_id = ?", (loan_id,)).fetchone() is None
+    book(crt, loan_id, TERMS, CLASSIFICATION, by="u-closer")
+    assert determinations.current(crt.conn, "AR-14", REQUEST).details["young"] is False
+    before = ybs_report(crt, date(2027, 1, 1), date(2027, 12, 31))
+    assert before["no_flag"]["count"] == 1
+    _fact(crt, "party", "P1", "date_of_birth", date(2000, 1, 1))
+    assert ybs_report(crt, date(2027, 1, 1), date(2027, 12, 31)) == before
+
+
 @pytest.mark.spec("G-07", "103", "IC-5")
 def test_the_snapshot_has_the_booked_term_set_that_the_reports_read(crt):
     from los.reports.ybs import snapshot_amount

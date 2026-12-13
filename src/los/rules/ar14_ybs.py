@@ -18,19 +18,23 @@ they are also each individual that owns the entity and has material influence. A
 closely held adds nobody.
 
 Age is in whole years: the birthday on the transaction date counts as reached. Each income fact already
-holds only the share of the party, so the rule adds the facts as they are. The loan transaction date is
-`expected_closing_date`, else the evaluation date. The booking snapshot freezes the result (103).
+holds only the share of the party, so the rule adds the facts as they are. The actual loan consummation
+date takes priority over `expected_closing_date`; without either, use the evaluation date. The booking
+snapshot freezes the result (103).
 
 Subject: a credit request. Reads: reporting scope evidence and `expected_closing_date` of the credit request;
+`consummated_at` of each loan of the request;
 `role`, `liability` and `signs_note` of each `application_party` row; `party_kind`, `closely_held`, `date_of_birth` and
 `year_began_farming` of the parties; `relationship_type` and `material_influence` of the `party_relationship`
 rows of a closely held entity; `period_end` and `gross_cash_farm_income` of the newest `financial_statement`
 of each primary obligor. AR-10 is a dependency for the order of the engine only.
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
 from los.rules.relationships import is_effective
 from los.spec import implements
@@ -43,7 +47,19 @@ OUTCOMES = (YBS, NOT_YBS, NOT_APPLICABLE, INDETERMINATE)
 CITES = ("FCA YBS reporting guidance", "12 CFR 614.4165")
 
 
-@rule("AR-14", subject="credit_request", depends_on=("AR-01", "AR-10"), version="3", outcomes=OUTCOMES)
+class HistoricEntityPolicyReview(Exception):
+    """The forward-looking entity interpretation needs a historical decision."""
+
+
+class InvalidChronology(Exception):
+    """A recorded date conflicts with the loan date."""
+
+
+class InvalidLoanDate(Exception):
+    """Recorded loan dates do not establish one valid origination day."""
+
+
+@rule("AR-14", subject="credit_request", depends_on=("AR-01", "AR-10"), version="4", outcomes=OUTCOMES)
 @implements("AR-14", "095", "096", "097", "098", "099", "100", "101", "102")
 def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
     try:
@@ -53,6 +69,13 @@ def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
         if not obligors:
             raise MissingFact("application", application_id, "primary_obligor")
         scope, farmer_obligors = _scope(ctx, credit_request_id, obligors, transaction_date)
+    except InvalidLoanDate as error:
+        return Result(
+            INDETERMINATE,
+            details={"scope_status": "unresolved", "invalid_fact": str(error)},
+            rationale="The recorded loan dates need review before YBS classification.",
+            cites=CITES,
+        )
     except MissingFact as error:
         return Result(
             INDETERMINATE,
@@ -70,6 +93,20 @@ def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
         )
     try:
         return _flags(ctx, obligors, farmer_obligors, transaction_date)
+    except InvalidChronology as error:
+        return Result(
+            INDETERMINATE,
+            details={"scope_status": "included", "invalid_fact": str(error)},
+            rationale="The recorded borrower chronology conflicts with the loan date and needs review.",
+            cites=CITES,
+        )
+    except HistoricEntityPolicyReview:
+        return Result(
+            INDETERMINATE,
+            details={"scope_status": "included"},
+            rationale="The pre-2026 entity Small classification needs policy review.",
+            cites=CITES,
+        )
     except MissingFact as error:
         return Result(
             INDETERMINATE,
@@ -125,16 +162,45 @@ def _is_farmer(ctx: RuleContext, party_id: str) -> bool:
 
 
 def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], transaction_date: date) -> Result:
+    dated = RuleContext(ctx._source, transaction_date)
+    try:
+        return _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
+    finally:
+        ctx.params_read.update(dated.params_read)
+
+
+def _dated_flags(
+    ctx: RuleContext,
+    dated: RuleContext,
+    obligors: list[str],
+    farmer_obligors: list[str],
+    transaction_date: date,
+) -> Result:
     tested = _individuals_to_test(ctx, farmer_obligors, transaction_date)
-    ages = [_age(ctx.fact("party", party_id, "date_of_birth"), transaction_date) for party_id in tested]
-    years_farming = [transaction_date.year - ctx.fact("party", party_id, "year_began_farming") for party_id in tested]
-    young = bool(ages) and min(ages) <= ctx.param("ybs_young_max_age")
-    beginning = bool(years_farming) and min(years_farming) <= ctx.param("ybs_beginning_max_years")
+    ages = []
+    years_farming = []
+    for party_id in tested:
+        born = ctx.fact("party", party_id, "date_of_birth")
+        if not isinstance(born, date) or born > transaction_date:
+            raise InvalidChronology(f"party:{party_id}:date_of_birth")
+        began = ctx.fact("party", party_id, "year_began_farming")
+        if type(began) is not int or began > transaction_date.year:
+            raise InvalidChronology(f"party:{party_id}:year_began_farming")
+        ages.append(_age(born, transaction_date))
+        years_farming.append(transaction_date.year - began)
+    young = bool(ages) and min(ages) <= dated.param("ybs_young_max_age")
+    beginning = bool(years_farming) and min(years_farming) <= dated.param("ybs_beginning_max_years")
 
     # Do not deduct receipts without a common source ID (f02-review-rules-fca-shared-farm-income).
     aggregate = sum((_gross_cash_farm_income(ctx, party_id) for party_id in obligors), Decimal(0))
-    income_limit = ctx.param("ybs_small_max_income")
-    small = bool(tested) and aggregate < income_limit
+    income_limit = dated.param("ybs_small_max_income")
+    eligible_small = any(
+        ctx.fact("party", party_id, "party_kind") == "individual" or ctx.fact("party", party_id, "closely_held") == "Y"
+        for party_id in farmer_obligors
+    )
+    small = eligible_small and aggregate < income_limit
+    if small and not tested and transaction_date < date(2026, 1, 1):
+        raise HistoricEntityPolicyReview
 
     outcome = YBS if (young or beginning or small) else NOT_YBS
     return Result(
@@ -159,6 +225,20 @@ def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], tr
 
 
 def _transaction_date(ctx: RuleContext, credit_request_id: str) -> date:
+    loans = ctx.children("credit_request", credit_request_id, "loan")
+    if loans:
+        dates = set()
+        for loan in loans:
+            actual = ctx.fact("loan", loan, "consummated_at")
+            if not isinstance(actual, datetime) or actual.tzinfo is None:
+                raise InvalidLoanDate(f"loan:{loan}:consummated_at")
+            actual_day = actual.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            if actual_day > ctx.as_of:
+                raise InvalidLoanDate(f"loan:{loan}:consummated_at")
+            dates.add(actual_day)
+        if len(dates) != 1:
+            raise InvalidLoanDate(f"credit_request:{credit_request_id}:loan_made_date")
+        return dates.pop()
     expected = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
     if expected is None:
         return ctx.as_of

@@ -134,8 +134,12 @@ Source: `src/los/rules/engine.py`
     changes: list[Change] = []
     as_of = rt.clock.today()
     for rule_id in rule_order():
+        if only is not None and rule_id != only[0]:
+            continue
         info = RULES[rule_id]
         for subject_id in subjects(rt, application_id, info.subject):
+            if only is not None and subject_id != only[1]:
+                continue
             ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of)
             result = evaluate(rule_id, ctx, subject_id)
             old = determinations.current(rt.conn, rule_id, subject_id)

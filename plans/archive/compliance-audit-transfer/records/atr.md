@@ -1,0 +1,47 @@
+# ATR transfer record
+
+Source: sibling audit and plan at `04769ee018c048758029502b0461c92fd1ddcf46`. Its findings are model audit findings, not legal advice. LOS applies AR-22 and 038 through `src/los/services/atr.py`, `src/los/calc/dti.py`, `src/los/rules/ar22_ability_to_repay.py` and `src/los/workflow/gates/atr.py`. The linked issues record unresolved institution and counsel decisions. The CFPB [section 1026.43 and interpretation](https://www.consumerfinance.gov/rules-policy/regulations/1026/43/) and [91 FR 80837](https://www.govinfo.gov/content/pkg/FR-2026-12-10/html/2026-25165.htm) are primary sources.
+
+| Finding | Disposition and evidence |
+| --- | --- |
+| ATR-F01 | **Policy and evidence design required.** The calculation includes all recorded debt items; it cannot read or reconcile a bureau report. A source item omitted from the inventory is not independently detectable. `docs/spec/issues/t12-atr-debt-reconciliation.md` records this actual limit and the permitted disputed-item reading. `tests/calc/test_t11_dti.py::test_dti_unverified_income_and_unresolved_debt` covers unresolved recorded debt only. |
+| ATR-F02 | **Covered for recorded components.** `src/los/calc/dti.py::calculate` computes debt from all recorded components plus the covered payment, rather than accepting a total. `test_dti_general_atr_and_residual` proves the sum. Separate simultaneous and mortgage components are checked in `src/los/services/atr.py::_check_factors`; opaque source completeness remains F01. |
+| ATR-F03 | **Documentary limit.** The LOS accepts a verified item linked to a document and does not encode preparer or reviewer. It therefore does not reject a consumer-prepared record solely on its preparer; nor does it establish third-party qualification. `t12-atr-qm-evidence-limits` assigns source authentication to the lender. |
+| ATR-F04 | **Different calculation.** `calculate` derives the ratio from amounts and rounds to cents; it does not compare an independently stated rounded ratio against a legal tolerance. `test_dti_general_atr_and_residual` demonstrates the calculation. |
+| ATR-F05 | **Covered for implemented portfolio years, subject to owner issue.** `data/reference/parameters/t12-atr-qm.csv` and `ar22_ability_to_repay.py` contain 2026 and 2027 tiers; `tests/rules/test_ar22.py::test_atr_points_and_fees_all_tier_boundaries` tests the boundaries. `t02-atr-unverified` retains the unresolved year-selection question. The source's shared builder/sample work is not a LOS requirement. |
+| ATR-F06 | **Covered in part.** DTI calculation does not select an annual QM record. Unsupported QM years remain unresolved, not a missing DTI fact. Source sample and agent-runner updates have no LOS equivalent. |
+| ATR-F07 | **Documentary limit.** `_check_factors` requires linked credit history, simultaneous loan and mortgage-obligation reviews; included non-current debt components require verified status. Documents are not parsed to authenticate the underlying third-party records; see `t12-atr-qm-evidence-limits`. Source shared sample work has no LOS equivalent. |
+| ATR-F08 | **Covered at rule level.** `test_atr_documented_scope_exemption_and_permanent_phase` tests construction exemption and permanent phase; `test_atr_scope_exclusion_requires_a_linked_document_and_current_scope` exercises scope saving and freshness via API. |
+| ATR-F09 | **Open implementation boundary.** Section 1026.43(g) prepayment penalty duties are not implemented as an ATR evaluator. `t12-atr-transfer-boundaries` records this, including the non-consummation issue. No claim of compliance follows from absent functionality. |
+| ATR-F10 | **Different model.** The LOS scope evaluation precedes general ATR; it does not run a separate refinance applicability rule. Refinance alternative is unmodeled and recorded in `t12-atr-transfer-boundaries`. |
+| ATR-F11 | **Covered at calculation level.** `tests/calc/test_t11_dti.py::test_dti_interest_only_recast_and_balloon` checks a recast payment without a `fully_amortizing` assertion. |
+| ATR-F12 | **Policy and evidence design required.** The single documented `nonprofit_or_community_program` exclusion does not separately model the HUD operating condition. `t12-atr-transfer-boundaries` records the missing structure. |
+| ATR-F13 | **Review required.** LOS AR-22 cites section 1026.43 generally rather than the sibling's rule-level quote citations. Prepayment citations and conditions are unmodeled; see `t12-atr-transfer-boundaries`. No equivalent sibling message was claimed covered. |
+| ATR-F14 | **Review required.** The sibling catalog and messages do not transfer directly; the LOS rationale and scope conclusions require review against the actual documentary and product limits in the linked issues. |
+| ATR-F15 | **Fixed for explicit known evidence.** `securing_dwelling_value=true` or malformed on a relied-on component prevents saving or using the assessment. The field does not mean rental income. `tests/api/test_t12_atr.py::test_atr_cannot_rely_on_securing_dwelling_value` failed at baseline with HTTP 200, then passes with rejection and offer/closing blockers. `test_saved_atr_with_ineligible_or_malformed_dwelling_value_blocks_gates` checks existing evidence. Absent fields retain the existing documentary review; `t12-atr-dwelling-value` records that limitation and source decision. Source shared sample renaming has no LOS equivalent. |
+| ATR-F16 | **Fixed in part; policy and evidence design required.** A $1 documented balloon maximum with a $1,600.78 first payment saved successfully at baseline. `test_atr_rejects_balloon_maximum_below_first_payment` now rejects the contradiction, blocks offer and closing for a prior saved contradiction, and accepts a maximum equal to the first payment for monthly terms. Nonmonthly payment amounts are not directly compared; the units require a supported conversion. `src/los/calc/dti.py` still takes `higher_priced` and schedule basis as documented inputs without independent price or small-creditor corroboration. `t12-atr-transfer-boundaries` records the remaining gap. |
+| ATR-F17 | **Unmodeled category, review required.** LOS implements portfolio QM, not sibling's combined `other` agency/seasoned designation. `t12-atr-qm-evidence-limits` records other QM categories; `test_atr_general_evidence_stays_separate_from_non_qm` preserves supported non-QM treatment. |
+| ATR-F18 | **Partially covered.** Existing tests above cover several payment, scope and tier cases; they do not establish all sibling test gaps. Missing reconciliation and schedule corroboration are recorded in the linked issues. |
+| ATR-F19 | **Partially covered.** Source builder, prompt and trace-command notes have no direct LOS equivalent. HPML comparison belongs to AR-05; `tests/rules/test_ar05.py::test_atr_exclusion_and_legacy_qm_flag_do_not_supply_qm_appraisal_exemption` prevents an unsupported exemption. Other payment and evidence limits remain in the issues above. |
+
+## Named source issues and decisions
+
+The source reversed its demonstration annual amounts, chose a review outcome for supported debt exclusions, and retained counsel review of third-party verification and safe harbor. LOS has its own dated parameters and documentary review. The source's safe-harbor and presumption, other QM types and general QM conditions do not establish a LOS portfolio designation; see `t12-atr-qm-evidence-limits` and `t02-atr-unverified`. The source refinancing and prepayment offer decisions require product-specific evidence and are recorded in `t12-atr-transfer-boundaries`. Other 1026.3 exemptions, nonprofit creditor exemptions, PACE, evasion, retention, definitions in other sections and points-and-fees cure are not established by this transfer. `tests/test_retention.py::test_atr_review_document_is_retained_three_years_from_consumation` covers the implemented retention event, not all recordkeeping. No source finding waiver is treated as a blanket LOS waiver.
+
+## Validation and limits
+
+The F15 saved-assessment test returned HTTP 200 at baseline when it expected rejection. After the guard, `python3 scripts/dev.py test tests/api/test_t12_atr.py` passed eight tests outside the sandbox on 2026-12-12. The sandbox stalled at the AnyIO worker boundary. `python3 scripts/dev.py lint`, `python3 scripts/check_issues.py`, and `python3 scripts/check_context.py` passed. This record does not claim the unresolved probes are fixed.
+
+The saved-evidence tests preserve the original fact source, reviewer, as-of date and linked document. They first prove both gates pass with matching executed terms. After a synthetic legacy change they require `ATR_EVIDENCE_INCOMPLETE` and the specific rule rationale. In a scratch copy with both read-time guards removed, both corrected tests failed because `general_atr_complete` remained true.
+
+## Rule version provenance
+
+AR-22 changed in this transfer. Its registered version is 2, up from the
+implicit version 1 at `e0c2306`. A rule run stores a new determination and
+supersedes the earlier current determination, even when its result is unchanged.
+Previously approved overrides stay with the earlier determination. Relying on
+an override for the new determination requires a new review. Origination snapshots retain
+their recorded determination ID and version.
+
+The unchanged step gate passed on 2026-12-12 with 8 tests and 139 issue files
+after updating the version. Another 100 closing, gate and engine tests passed.

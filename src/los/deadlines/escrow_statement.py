@@ -14,7 +14,7 @@ from los.workflow.events import events_of
 
 
 @implements("DL-40", "232")
-def sync_escrow_statements(rt, app, now):
+def sync_escrow_statements(rt, app, now, *, recheck=False):
     zone = ZoneInfo(INSTITUTION_ZONE)
     from los.deadlines.respa_counseling import primary_recipient
     from los.notices.escrow_content import statement_content
@@ -30,6 +30,8 @@ def sync_escrow_statements(rt, app, now):
             "AND trigger_event_id=? AND class='M'",
             (app, account.event_id),
         ).fetchone()
+        if recheck and (existing is None or existing["status"] != "open"):
+            continue
         if existing and existing["status"] == "met":
             continue
         matches = [
@@ -56,7 +58,7 @@ def sync_escrow_statements(rt, app, now):
             settlement=settled.occurred_at.astimezone(zone).date() if settled else None,
         )
         valid = []
-        if settled and due:
+        if due and (settled or not account.payload["loan_condition"]):
             start = settled.occurred_at if account.payload["loan_condition"] else account.occurred_at
             for event in provisions:
                 p = event.payload
@@ -98,16 +100,29 @@ def sync_escrow_statements(rt, app, now):
             status, note = "open", "Record actual settlement and review the account condition."
         elif proof is not None:
             status, note = "met", "The initial statement was provided with evidence."
-        elif rt.clock.today() > due:
+        elif not recheck and rt.clock.today() > due:
             status, note = "missed", "The initial statement needs delivery evidence."
         else:
             status, note = "open", "The initial statement needs delivery evidence."
+        # A known account date is not yet an operative legal deadline without coverage.
+        effective_due = due if coverage is not None and coverage.outcome == "covered" else None
+        if due is not None and effective_due is None and status == "open":
+            note += f" Account-based review date: {due.isoformat()}."
         rt.conn.execute(
             "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at, status, "
             "satisfied_by_event_id, class, note, created_at) VALUES (?, 'DL-40', ?, ?, ?, ?, ?, 'M', ?, ?) "
             "ON CONFLICT (application_id, deadline_rule_id, trigger_event_id, class) DO UPDATE SET "
             "due_at=excluded.due_at, status=excluded.status, "
             "satisfied_by_event_id=excluded.satisfied_by_event_id, note=excluded.note",
-            (app, account.event_id, request, due.isoformat() if due else None, status, proof, note, now),
+            (
+                app,
+                account.event_id,
+                request,
+                effective_due.isoformat() if effective_due else None,
+                status,
+                proof if status == "met" else None,
+                note,
+                now,
+            ),
         )
         sync_task(rt, app, "DL-40", account.event_id, status, "Provide the initial escrow account statement.")

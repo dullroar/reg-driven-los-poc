@@ -150,6 +150,61 @@ def _age(rt: Runtime, application_id: str, party_id: str) -> int | None:
     return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
 
 
+def _recipient_status(rt: Runtime, application_id: str, party_id: str) -> str:
+    """Classify the current recipient without reading restricted answers."""
+    links = rt.conn.execute(
+        "SELECT id FROM application_party WHERE application_id = ? AND party_id = ?", (application_id, party_id)
+    ).fetchall()
+    if not links:
+        return "review"
+    roles = [_fact_value(rt, "application_party", row["id"], "role") for row in links]
+    eligible = {"applicant", "co_applicant", "borrower", "co_borrower"}
+    if not any(role in eligible for role in roles):
+        return "review" if any(role is None for role in roles) else "excluded"
+    kind = _fact_value(rt, "party", party_id, "party_kind")
+    if kind == "individual":
+        return "eligible"
+    return "excluded" if kind == "legal_entity" else "review"
+
+
+def _write_scope_reason(
+    rt: Runtime, application_id: str, party_id: str, values: Mapping[str, Any], request: Request
+) -> str:
+    if not request.requested:
+        return f"No rule requests monitoring information for this application ({request.basis})."
+    marital_decline = values.get("applicant_declined")
+    if "marital_status" in values or (isinstance(marital_decline, dict) and "marital_status" in marital_decline):
+        findings = [determinations.current(rt.conn, "AR-07", item) for item in _credit_requests(rt, application_id)]
+        if not any(
+            item and item.outcome != INDETERMINATE and item.details.get("monitoring_information_required") is True
+            for item in findings
+        ):
+            return "Regulation B monitoring authority for marital status needs review."
+    observation = values.get("collected_by_observation_or_surname")
+    if isinstance(observation, dict) and {"marital_status", "age"} & observation.keys():
+        return "Observation applies to ethnicity, race and sex, not marital status or age."
+    context = values.get("collection_context")
+    if "collection_context" in values and (
+        not isinstance(context, dict)
+        or set(context) - {"channel", "present"}
+        or (
+            "channel" in context
+            and (
+                not isinstance(context["channel"], str)
+                or context["channel"] not in {"in_person", "mail", "telephone", "online_video", "online_no_video"}
+            )
+        )
+        or ("present" in context and type(context["present"]) is not bool)
+    ):
+        return "The collection context needs a valid channel and presence value."
+    recipient = _recipient_status(rt, application_id, party_id)
+    if recipient == "review":
+        return "Recipient role or individual status needs review."
+    if recipient != "eligible":
+        return "The recipient is not an individual applicant or co-applicant."
+    return ""
+
+
 def record(
     rt: Runtime,
     application_id: str,
@@ -165,7 +220,8 @@ def record(
     """
     roles = tuple(user_roles)
     request = should_request(rt, application_id)
-    if not request.requested:
+    reason = _write_scope_reason(rt, application_id, party_id, values, request)
+    if reason:
         _log(
             rt,
             action="write",
@@ -174,11 +230,9 @@ def record(
             by=by,
             user_roles=roles,
             allowed=False,
-            reason=request.basis,
+            reason=reason,
         )
-        raise ControlError(
-            f"No rule requests monitoring information for this application ({request.basis}).", spec_ids=("MI-1",)
-        )
+        raise ControlError(reason, spec_ids=("MI-1",))
     stored: dict[str, Any] = {}
     with transaction(rt.conn):
         row_id = _row_id(rt, application_id, party_id, by, create=True)
@@ -189,7 +243,7 @@ def record(
                 row_id,
                 attribute,
                 value,
-                source="applicant_stated",
+                source="staff_observed" if attribute == "collection_context" else "applicant_stated",
                 collected_by=by,
                 change_reason="monitoring information corrected",
                 restricted_ok=True,

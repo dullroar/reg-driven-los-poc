@@ -2,6 +2,12 @@
 
 Newest first. Each line names the issue files (in `issues/`) that caused the change.
 
+## Revision 5 (2026-12-12)
+
+- Reconcile the 346 source findings across 18 sibling regimes and the auditor with the LOS's 15-regime catalog; retain open evidence and policy boundaries and all existing requirement IDs. (audit-cross-regime-evidence)
+- Describe request-scoped eligibility, valuations, borrower rights, flood coverage and notices, and their distinct documentary limits. (audit-elig-transfer-boundaries, audit-cev-transfer-boundaries, audit-brr-transfer-boundaries, audit-fzd-transfer-boundaries)
+- Describe HMDA lock and FIG review, restricted monitoring, YBS dates and reporting, HVCRE evidence, RESPA timing, E-SIGN delivery and examiner comparisons at their implemented boundaries. (audit-hmda-transfer-boundaries, audit-vmi-transfer-boundaries, audit-ybs-classification-evidence, audit-respa-transfer-boundaries, audit-esign-delivery-evidence, audit-cross-regime-evidence)
+
 ## Revision 4 (2026-12-09)
 
 - Close the revision review with 240 numbered requirements, 22 rules, 45 deadline IDs, 8 gates and 94 acceptance cases. Add AR-22 to the Regulation Z regime list. Correct obsolete claims that FIG mapping and irregular APR are wholly absent; retain their bounded implementation and human review limits. (t12-atr-qm-evidence-limits, c14-reports-hmda-codes, t01-trid-unverified)

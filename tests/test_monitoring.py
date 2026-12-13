@@ -31,6 +31,13 @@ def mrt(rt):
             [row_id, NOW, "u1", *parents.values()],
         )
     conn.execute(
+        "INSERT INTO application_party (id, application_id, party_id, created_at, created_by) "
+        "VALUES ('AP1', ?, ?, ?, 'u1')",
+        (APP, PARTY, NOW),
+    )
+    rt.store.set("application_party", "AP1", "role", "applicant", source="document", collected_by="u1")
+    rt.store.set("party", PARTY, "party_kind", "individual", source="document", collected_by="u1")
+    conn.execute(
         "INSERT INTO credit_request (id, application_id, created_at, created_by) VALUES (?, ?, ?, 'u1')",
         (CR, APP, NOW),
     )
@@ -152,3 +159,15 @@ def test_no_decision_module_names_the_restricted_store():
             if name.search(path.read_text(encoding="utf-8")):
                 found.append(str(path.relative_to(root)))
     assert found == []
+
+
+def test_monitoring_unknown_recipient_evidence_is_review_not_an_inquiry_finding(mrt):
+    requested(mrt)
+    mrt.store.set(
+        "application_party", "AP1", "role", "Unknown", source="document", collected_by="u1", change_reason="review"
+    )
+    with pytest.raises(ControlError, match="needs review"):
+        monitoring.record(mrt, APP, PARTY, {"sex": "female"}, by="u-officer", user_roles=["loan_officer"])
+    row = monitoring.access_log_of(mrt, APP)[-1]
+    assert row.action == "write" and not row.allowed and "review" in row.reason
+    assert mrt.conn.execute("SELECT COUNT(*) FROM monitoring_information").fetchone()[0] == 0

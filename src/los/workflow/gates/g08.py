@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from datetime import date, datetime
 from typing import Any
 
 from los.db.connection import transaction
@@ -93,6 +94,52 @@ def register_lock_gate(rt: Runtime, application_id: str = "", **context: Any) ->
                 Blocker(code, f"Application {number}, credit request '{credit_request_id}': {item.reason}", "G-08")
             )
             continue
+        current = determinations.current(rt.conn, "AR-08", credit_request_id)
+        fiduciary_exclusion = (
+            current is not None
+            and determinations.effective_outcome(rt.conn, "AR-08", credit_request_id) == "excluded"
+            and current.details.get("exclusion_reason") == "fiduciary_capacity"
+        )
+        if fiduciary_exclusion and not hmda.is_excluded(rt, credit_request_id):
+            from los.workflow.events import events_of
+
+            loans = rt.conn.execute("SELECT id FROM loan WHERE credit_request_id = ?", (credit_request_id,)).fetchall()
+            consummations = [
+                event
+                for event in events_of(rt, owner, "EV-16")
+                if event.payload.get("credit_request_id", credit_request_id) == credit_request_id
+                and (
+                    "tolerance_results" not in event.payload
+                    or (
+                        isinstance(event.payload["tolerance_results"], dict)
+                        and credit_request_id in event.payload["tolerance_results"]
+                    )
+                )
+            ]
+            loan_facts = [rt.store.get("loan", loan[0], "consummated_at") for loan in loans]
+            originated = (
+                item.action == "originated"
+                and isinstance(item.action_date, date)
+                and any(
+                    fact is not None
+                    and fact.source == "system_derived"
+                    and isinstance(fact.value, datetime)
+                    and fact.value.date() <= item.action_date
+                    and any(event.occurred_at == fact.value for event in consummations)
+                    for fact in loan_facts
+                )
+            )
+            if not originated:
+                uncertain.add(credit_request_id)
+                blockers.append(
+                    Blocker(
+                        "G08_FIDUCIARY_REVIEW",
+                        f"Application {number}, credit request '{credit_request_id}': review the fiduciary "
+                        "exclusion for this final action; an origination is not established.",
+                        "AR-08",
+                    )
+                )
+                continue
         found = determination_blockers(rt, credit_request_id, ["AR-08"])
         # The message names the application, so that the reader can go to the record to correct.
         blockers.extend(

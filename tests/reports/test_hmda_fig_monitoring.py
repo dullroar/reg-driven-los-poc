@@ -76,3 +76,71 @@ def test_fig_monitoring_text_only_response_is_a_legal_empty_selection():
     actual = role_cells({"race": {"other_asian": "Example category"}}, co=False)
     assert actual[33] == BLANK and actual[39] == ("Example category", "")
     assert actual[19][1]
+
+
+def test_fig_scoped_online_video_nonvideo_and_absent_first_coapplicant():
+    refused = {
+        "applicant_declined": {"sex": True, "ethnicity": True, "race": True},
+        "collected_by_observation_or_surname": {"sex": False, "ethnicity": False, "race": False},
+    }
+    remote = role_cells(
+        {**refused, "collection_context": {"channel": "online_no_video", "present": True}}, co=False, channel="online"
+    )
+    assert [remote[n][0] for n in (19, 33, 51)] == ["3", "6", "3"]
+    video = role_cells(
+        {**refused, "collection_context": {"channel": "online_video", "present": True}}, co=False, channel="online"
+    )
+    assert all(not video[n][0] and video[n][1] for n in (19, 33, 51))
+    absent = role_cells({"collection_context": {"present": False}}, co=True, channel="in_person")
+    assert [absent[n][0] for n in (25, 41, 52)] == ["3", "6", "3"]
+    answered = role_cells({"sex": "female", "collection_context": {"present": False}}, co=True, channel="in_person")
+    assert answered[52][0] == "2"
+    conflict = role_cells(
+        {**refused, "collection_context": {"channel": "online_no_video", "present": True}},
+        co=False,
+        channel="in_person",
+    )
+    assert all(not conflict[n][0] and conflict[n][1] for n in (19, 33, 51))
+
+
+def test_fig_observation_conflicts_hold_only_the_affected_fields():
+    values = {
+        "ethnicity": {"categories": ["mexican"]},
+        "race": {"categories": ["white"]},
+        "sex": "female",
+        "collected_by_observation_or_surname": {"ethnicity": True, "race": False, "sex": False},
+        "collection_context": {"channel": "online_no_video", "present": True},
+    }
+    remote = role_cells(values, co=False, channel="online")
+    assert remote[19][0] == "" and remote[19][1]
+    assert remote[31][0] == "" and remote[31][1]
+    assert remote[33][0] == "5" and remote[51][0] == "2"
+    values["collection_context"] = {"channel": "online_video", "present": True}
+    video = role_cells(values, co=False, channel="online")
+    assert video[19][0] == "" and video[19][1]
+    assert video[33][0] == "5" and video[51][0] == "2"
+    absent = role_cells(
+        {"race": {"categories": ["white"]}, "collection_context": {"present": False}}, co=True, channel="in_person"
+    )
+    assert absent[41][0] == "5" and absent[25][0] == "3"
+
+
+def test_fig_observed_free_text_cannot_be_inferred():
+    values = {
+        "race": {"american_indian_or_alaska_native_tribe": "Example"},
+        "collected_by_observation_or_surname": {"race": True},
+    }
+    result = role_cells(values, co=False, channel="in_person")
+    assert result[38][0] == "" and result[38][1]
+
+
+@pytest.mark.parametrize("context", [{"channel": []}, {"channel": {}}, {"present": 1}, [], "bad"])
+def test_fig_malformed_saved_context_stays_review(context):
+    values = {
+        "sex": "not_provided",
+        "collection_context": context,
+        "collected_by_observation_or_surname": {"sex": True},
+    }
+    result = role_cells(values, co=False, channel="online")
+    assert result[51][0] == "" and result[51][1]
+    assert result[53][0] == "" and result[53][1]

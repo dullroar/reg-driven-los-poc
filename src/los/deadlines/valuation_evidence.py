@@ -1,11 +1,43 @@
 """Scope valuation-copy evidence to the required versions and recipients."""
 
+import json
 from dataclasses import dataclass
 from datetime import date
 
+from los.errors import ControlError
 from los.rules.determinations import current
 from los.runtime import Runtime
 from los.workflow.events import Event, events_of
+
+
+def electronic_copy_evidence(rt: Runtime, application_id: str, party: str, valuation: str, version: int, when):
+    """Validate E-SIGN and delivery evidence for this version and recipient at dispatch."""
+    from los.notices.send import _delivery_evidence
+
+    ids = _delivery_evidence(
+        rt,
+        application_id,
+        party,
+        "appraisal_copy",
+        when,
+        delivery_scope={"valuation_id": valuation, "version_event_id": version},
+    )
+    rows = [
+        rt.conn.execute("SELECT * FROM electronic_delivery_evidence WHERE evidence_id = ?", (i,)).fetchone()
+        for i in ids
+    ]
+    for row in rows:
+        if row is None:
+            raise ControlError("Electronic appraisal delivery evidence is missing.", spec_ids=("N-R3",))
+        from datetime import datetime
+
+        if datetime.fromisoformat(row["recorded_at"]) > when:
+            raise ControlError("Electronic appraisal evidence must be on file before delivery.", spec_ids=("N-R3",))
+        if row["kind"] == "delivery":
+            data = json.loads(row["evidence"])
+            if data.get("valuation_id") != valuation or data.get("version_event_id") != version:
+                raise ControlError("Electronic delivery must identify this appraisal version.", spec_ids=("N-R3",))
+    return ids
 
 
 def eligible_valuation_applicants(rt: Runtime, application_id: str) -> set[str]:
@@ -71,7 +103,9 @@ def _copy_recipients(rt: Runtime, application_id: str, *, hpml: bool) -> set[str
     for row in rows:
         role = rt.store.get("application_party", row["id"], "role")
         if role is not None and role.value in ("applicant", "co_applicant", "borrower", "co_borrower"):
-            applicants.add(row["party_id"])
+            kind = rt.store.get("party", row["party_id"], "party_kind")
+            if kind is not None and kind.value == "individual":
+                applicants.add(row["party_id"])
     return applicants
 
 

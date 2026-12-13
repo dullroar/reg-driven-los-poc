@@ -239,8 +239,10 @@ def test_catalog_has_one_row_for_each_regime_and_the_other_reports(api):
             assert row["where"] == f"/compliance/dashboard?show=all&regime={regime['regime_id']}"
     others = [item for item in items if not item["regime_id"]]
     assert [item["where"] for item in others] == ["/reports/board", "/reports/retention"]
-    # The specification names no receiver for the two filed reports.
-    assert by_regime["hmda"]["receiver"] == by_regime["ybs"]["receiver"] == "to verify"
+    # The HMDA institution assignment is unresolved; YBS data go to the funding bank.
+    assert by_regime["hmda"]["receiver"] == "to verify"
+    assert by_regime["ybs"]["receiver"] == "Funding Farm Credit Bank or Agricultural Credit Bank"
+    assert by_regime["ybs"]["built"] == "in part"
 
 
 @pytest.mark.operation("reports.catalog")

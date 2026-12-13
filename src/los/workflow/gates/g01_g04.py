@@ -249,6 +249,15 @@ def _valuation_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
         allowed = {"appraisal_certified": CERTIFIED_ONLY, "appraisal_licensed_or_certified": LICENSED_OR_CERTIFIED}
         credentials = allowed.get(str(outcome))
         for valuation_id in valuations:
+            kind = _fact(rt, "valuation", valuation_id, "valuation_kind")
+            if credentials is not None and kind is not None and kind != "appraisal":
+                blockers.append(
+                    Blocker(
+                        "G03_APPRAISAL_KIND",
+                        f"The valuation '{valuation_id}' must be an appraisal for this collateral (AR-13).",
+                        "AR-13",
+                    )
+                )
             credential = _fact(rt, "valuation", valuation_id, "credential")
             if credentials is not None and credential not in credentials:
                 blockers.append(
@@ -358,7 +367,14 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
             )
         )
 
-    blockers.extend(determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"]))
+    found = determination_blockers(rt, application_id, ["AR-10", "AR-11", "AR-12", "AR-15"])
+    ar15 = determinations.current(rt.conn, "AR-15", application_id)
+    if ar15 is not None and {"included_guarantees", "recorded_exposure"} <= ar15.details.keys():
+        found = [
+            Blocker(item.code, ar15.rationale, item.spec_id) if item.code == "AR-15_INDETERMINATE" else item
+            for item in found
+        ]
+    blockers.extend(found)
 
     def outcome(rule_id: str) -> str | None:
         return determinations.effective_outcome(rt.conn, rule_id, application_id)
@@ -374,6 +390,7 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
                     "AR-11",
                 )
             )
+    blockers.extend(ar11_scope_blockers(rt, application_id, "G03"))
     territory = determinations.current(rt.conn, "AR-12", application_id)
     decided = outcome("AR-12") not in (None, "indeterminate")
     if territory is not None and decided and territory.details.get("record_on_file") is not True:
@@ -383,6 +400,45 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
     blockers.extend(_identity_blockers(rt, application_id))
     blockers.extend(_valuation_blockers(rt, application_id))
     return result_of(blockers)
+
+
+def ar11_scope_blockers(rt: Runtime, application_id: str, gate_code: str) -> list[Blocker]:
+    """Hold a recorded out-of-scope purpose at an offer or closing."""
+    blockers: list[Blocker] = []
+    outcome = determinations.effective_outcome(rt.conn, "AR-11", application_id)
+    scope = determinations.current(rt.conn, "AR-11", application_id)
+    if scope and outcome in ("full_time", "part_time", "essentially_other_than_farming"):
+        from los.rules.ar11_scope_of_financing import _allocations_outside_scope
+        from los.rules.base import MissingFact, RuleContext
+        from los.rules.sources import DatabaseSource
+
+        recorded = scope.details.get("purpose_allocation_ids_outside_scope")
+        known = isinstance(recorded, list) and all(isinstance(item, str) and item for item in recorded)
+        allocations = rt.conn.execute(
+            "SELECT 1 FROM purpose_allocation pa JOIN credit_request cr ON cr.id = pa.credit_request_id "
+            "WHERE cr.application_id = ? LIMIT 1",
+            (application_id,),
+        ).fetchone()
+        unknown = not known and outcome != "full_time" and not allocations
+        outside = set(recorded if known else [])
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+        try:
+            outside.update(item for item, _ in _allocations_outside_scope(ctx, application_id, outcome))
+        except MissingFact:
+            unknown = True
+        if unknown:
+            blockers.append(
+                Blocker(f"{gate_code}_AR11_SCOPE_UNKNOWN", "Review the financing purpose scope (AR-11).", "AR-11")
+            )
+        if outside:
+            blockers.append(
+                Blocker(
+                    f"{gate_code}_AR11_OUTSIDE_SCOPE",
+                    "Purposes outside the financing scope (AR-11): " + ", ".join(sorted(outside)) + ".",
+                    "AR-11",
+                )
+            )
+    return blockers
 
 
 # -- G-04 -----------------------------------------------------------------------------------------

@@ -11,13 +11,18 @@ run after `sync` on every event; the start-up code calls it once.
 from __future__ import annotations
 
 import calendar
-from datetime import date, timedelta
+import hashlib
+import json
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from los.calendars import BD_G, CD, DEADLINE, WAITING, add_days, reg_b_business_days
+from los.calendars import BD_G, CD, WAITING, add_days, reg_b_business_days
+from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
 from los.deadlines.fca_notice_evidence import latest_actual_receipt, valid_actual_receipt
 from los.deadlines.valuation_evidence import eligible_valuation_applicants
+from los.errors import FactError
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of, on_event, register_event_type
@@ -36,6 +41,140 @@ REGISTER_DAYS = 30
 WARNING_LEAD_PARAMETER = "deadline_warning_lead_days"
 WARNING_NOTE = "internal warning, not the legal deadline"
 NOTICE_CAP_RULES = ("DL-08", "DL-08 regime b", "DL-12")
+
+
+def incomplete_notice_proved(rt: Runtime, application_id: str, event: Event) -> tuple[bool, date | None]:
+    """Check linked N-02 content; keep unbound legacy events as historical assertions."""
+    from los.deadlines.fca_notice_evidence import WRITTEN, required_notice_recipients
+    from los.notices.render import render
+
+    ids = event.payload.get("communication_ids")
+    if ids is None:
+        return event.payload.get("method") != "oral", None
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i for i in ids):
+        return False, None
+    states = [
+        e
+        for e in events_of(rt, application_id, "state_changed")
+        if (e.occurred_at, e.event_id) < (event.occurred_at, event.event_id)
+    ]
+    marked = max(states, key=lambda e: (e.occurred_at, e.event_id), default=None)
+    if marked is None or marked.payload.get("to") != "incomplete":
+        return False, None
+    reason = marked.payload.get("reason")
+    if not isinstance(reason, str) or not reason.startswith("Missing items: "):
+        return False, None
+    expected_items = reason.removeprefix("Missing items: ").split("; ")
+    recipients = set(required_notice_recipients(rt, application_id))
+    for communication_id in ids:
+        send_events = [
+            e
+            for e in events_of(rt, application_id, "notice_sent:N-02")
+            if communication_id in e.payload.get("communication_ids", [])
+            and (marked.occurred_at, marked.event_id)
+            < (e.occurred_at, e.event_id)
+            <= (event.occurred_at, event.event_id)
+        ]
+        if not send_events:
+            continue
+        row = rt.conn.execute("SELECT * FROM communication WHERE communication_id = ?", (communication_id,)).fetchone()
+        if (
+            row is None
+            or row["application_id"] != application_id
+            or row["template_id"] != "N-02"
+            or row["recipient_party_id"] not in recipients
+            or row["method"] not in WRITTEN
+            or hashlib.sha256(row["content"].encode()).hexdigest() != row["content_sha256"]
+        ):
+            continue
+        try:
+            data = json.loads(row["data_snapshot"])
+            items = data["items_needed"]
+            sent = datetime.fromisoformat(row["sent_at"])
+            sent_day = sent.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            respond_by = date.fromisoformat(data["respond_by"])
+            if (
+                not isinstance(data["creditor_name"], str)
+                or not data["creditor_name"].strip()
+                or not isinstance(items, list)
+                or not items
+                or items != expected_items
+                or not all(isinstance(i, str) and i.strip() for i in items)
+                or int(data["cure_days"]) <= 0
+                or sent.utcoffset() is None
+                or sent < marked.occurred_at
+                or sent > event.occurred_at
+                or not any(e.occurred_at == sent and e.payload.get("method") == row["method"] for e in send_events)
+                or respond_by != add_days(sent_day, int(data["cure_days"]), CD, rt.calendars)
+                or render("N-02", data).text != row["content"]
+            ):
+                continue
+            return True, respond_by
+        except (KeyError, TypeError, ValueError, FactError):
+            continue
+    return False, None
+
+
+def combined_counteroffer_notice(rt: Runtime, application_id: str, trigger: Event) -> Event | None:
+    """Find a bound written counteroffer notice with its adverse-action content."""
+    from los.deadlines.fca_notice_evidence import decision_notice_recipients, written_notice_sends
+    from los.notices.render import _ACTION_STATEMENTS, render
+
+    decision_id, ids = trigger.payload.get("decision_id"), trigger.payload.get("communication_ids")
+    if (
+        not isinstance(decision_id, str)
+        or not isinstance(ids, list)
+        or not ids
+        or not all(isinstance(i, str) and i for i in ids)
+        or len(set(ids)) != len(ids)
+    ):
+        return None
+    decision = next(
+        (e for e in events_of(rt, application_id, "EV-10") if e.payload.get("decision_id") == decision_id), None
+    )
+    if decision is None or decision.payload.get("decision") not in ("counteroffer", "approve_reduced"):
+        return None
+    recipients = decision_notice_recipients(rt, application_id, decision)
+    if not recipients:
+        return None
+    valid = []
+    for party in recipients:
+        matched = next(
+            (
+                (i, event)
+                for i in ids
+                if (event := written_notice_sends(rt, application_id, decision_id, communication_id=i).get(party))
+                and event.event_id < trigger.event_id
+                and event.occurred_at <= trigger.occurred_at
+            ),
+            None,
+        )
+        if matched is None:
+            return None
+        communication_id, event = matched
+        row = rt.conn.execute("SELECT * FROM communication WHERE communication_id = ?", (communication_id,)).fetchone()
+        try:
+            data = json.loads(row["data_snapshot"])
+            reasons = data["reasons"]
+            if (
+                data["action_statement"] != _ACTION_STATEMENTS[decision.payload["decision"]]
+                or not all(
+                    isinstance(data[k], str) and data[k].strip()
+                    for k in ("creditor_name", "creditor_address", "ecoa_agency_name_address")
+                )
+                or not isinstance(reasons, list)
+                or not reasons
+                or not all(
+                    isinstance(r, dict) and isinstance(r.get("label"), str) and r["label"].strip() for r in reasons
+                )
+                or render("N-01", data).text != row["content"]
+            ):
+                return None
+        except (KeyError, TypeError, ValueError, FactError):
+            return None
+        valid.append(event)
+    return max(valid, key=lambda e: (e.occurred_at, e.event_id))
+
 
 for _name, _definition in (
     ("notice_of_incompleteness_sent", "Written notice of incompleteness sent to the applicant"),
@@ -56,6 +195,21 @@ for _name, _definition in (
     ("reporting_year_ended", "The HMDA reporting year ended"),
 ):
     register_event_type(_name, _definition)
+
+
+@deadline("DL-09a")
+@implements("DL-09a")
+def incompleteness_cure_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Start the applicant window only on a supported written notice."""
+    proved, response_day = incomplete_notice_proved(rt, application_id, trigger)
+    if not proved:
+        return None
+    if response_day is not None:
+        return Computed(response_day)
+    found = rt.params.get("incomplete_cure_days", event_day(trigger))
+    if found is None:
+        return None
+    return Computed(add_days(event_day(trigger), int(found[0]), CD, rt.calendars))
 
 
 @deadline("DL-11")
@@ -124,7 +278,7 @@ def appraisal_no_closing_due(rt: Runtime, application_id: str, rule: DeadlineRul
 @deadline("DL-15")
 @implements("DL-15")
 def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
-    """3 REG-B business days after EV-03. No row exists before the first AR-05 determination.
+    """3 creditor business days after EV-03. No row exists before the first AR-05 determination.
 
     The row has `days_after` in the CSV, so the engine gives the same date when this function is not loaded.
     See the issue file: the engine reading (no determination counts as applies) would give every loan a row.
@@ -136,7 +290,7 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
     ).fetchone()
     if known is None:
         return None
-    return Computed(reg_b_business_days(event_day(trigger), APPRAISAL_COPY_WAIT, DEADLINE, rt.calendars))
+    return Computed(add_days(event_day(trigger), APPRAISAL_COPY_WAIT, BD_G, rt.calendars))
 
 
 @deadline("DL-16")

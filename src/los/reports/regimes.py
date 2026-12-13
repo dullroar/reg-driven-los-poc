@@ -131,6 +131,7 @@ class _Finding:
 
     rule: str
     text: str
+    review_only: bool = False
 
 
 def _from_blockers(milestone: str, blockers: tuple[Blocker, ...]) -> list[_Finding]:
@@ -139,7 +140,12 @@ def _from_blockers(milestone: str, blockers: tuple[Blocker, ...]) -> list[_Findi
     for blocker in blockers:
         rule_id = BLOCKER_RULES.get(blocker.code, blocker.spec_id)
         if rule_id.startswith(("AR-", "DL-")):
-            found.append(_Finding(rule_id, f"The application {milestone}, but a condition is not met. {blocker.text}"))
+            review_only = blocker.code in {"G03_AR12_NO_RECORD", "G05_TERRITORY_REVIEW", "DL-33_NOT_MET"}
+            found.append(
+                _Finding(
+                    rule_id, f"The application {milestone}, but a condition is not met. {blocker.text}", review_only
+                )
+            )
     return found
 
 
@@ -234,6 +240,8 @@ class _Application:
             if regime.regime_id == "fca_borrower_rights" and item.deadline_rule_id in {"DL-19", "DL-23"}:
                 # These are applicant action windows, not lender completion duties.
                 continue
+            if regime.regime_id == "ecoa" and item.deadline_rule_id == "DL-09a":
+                continue  # The cure window is for the applicant, not a lender completion duty.
             rule = self.rules.get(item.deadline_rule_id)
             title = rule.title if rule else item.deadline_rule_id
             due = item.due_at.isoformat() if item.due_at else ""
@@ -263,7 +271,12 @@ class _Application:
                             citation,
                         )
                     )
-            if item.status == "missed":
+            if item.status == "missed" and item.deadline_rule_id == "DL-33":
+                mark = ATTENTION
+                text = (
+                    "Territory completion evidence needs review; a missing record does not prove when an act occurred."
+                )
+            elif item.status == "missed":
                 mark = OUT_OF_COMPLIANCE
                 text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
             elif (
@@ -305,7 +318,14 @@ class _Application:
             citation = rule.cite if rule and rule.cite else regime.citation
             application_id = self.application_id
             found.append(
-                self.reason(OUT_OF_COMPLIANCE, finding.rule, "application", application_id, finding.text, citation)
+                self.reason(
+                    ATTENTION if finding.review_only else OUT_OF_COMPLIANCE,
+                    finding.rule,
+                    "application",
+                    application_id,
+                    finding.text,
+                    citation,
+                )
             )
         return found
 
@@ -316,6 +336,18 @@ class _Application:
         applies = False
         conn = self.rt.conn
         for rule_id in regime.rules:
+            if rule_id not in RULES:
+                problems.append(
+                    self.reason(
+                        ATTENTION,
+                        rule_id,
+                        "application",
+                        self.application_id,
+                        "The configured rule ID is not registered.",
+                        regime.citation,
+                    )
+                )
+                continue
             entity = RULES[rule_id].subject
             found = subjects(self.rt, self.application_id, entity)
             if not found:
@@ -440,7 +472,7 @@ class _Application:
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                     continue
                 if outcome == INDETERMINATE or value == APPLIES_UNKNOWN:
-                    text = f"{rule_id} cannot decide. A fact is missing."
+                    text = current.rationale or f"{rule_id} cannot decide. A fact is missing."
                     problems.append(self.reason(ATTENTION, rule_id, entity, subject_id, text, citation))
                     continue
                 result = f"The outcome of {rule_id} is: {_words(outcome)}."

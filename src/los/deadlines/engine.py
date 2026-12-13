@@ -703,10 +703,21 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule, *, as_of: 
         completed = completed_escrow_delivery(rt, application_id)
         return [completed] if completed else []
     stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
+    if rule.spec_id == "DL-25":
+        stops = [e for e in stops if e.payload.get("method") != "oral"]
     if rule.spec_id == "DL-16":
         stops = [e for e in stops if copy_receipt_day(rt, e) is not None]
     if rule.spec_id in ("DL-09", "DL-08", "DL-08 regime b", "DL-12", "DL-18"):
         stops = [e for e in stops if e.event_type != "EV-11" or not e.payload.get("received_at")]
+    if rule.spec_id == "DL-09":
+        from los.deadlines.notice_clocks import incomplete_notice_proved
+
+        stops = [
+            e
+            for e in stops
+            if e.event_type not in ("notice_sent:N-02", "notice_of_incompleteness_sent")
+            or incomplete_notice_proved(rt, application_id, e)[0]
+        ]
     if rule.spec_id == "DL-10":
         stops = [
             e
@@ -749,6 +760,23 @@ def copy_receipt_day(rt: Runtime, event: Event, *, hpml: bool = True) -> date | 
     """Receipt proven by evidence, in-person delivery, or the mail presumption."""
     sent = event_day(event)
     payload = event.payload
+    if payload.get("method") == "electronic":
+        from los.deadlines.valuation_evidence import electronic_copy_evidence
+        from los.errors import ControlError
+
+        try:
+            ids = electronic_copy_evidence(
+                rt,
+                event.application_id,
+                payload["recipient_party_id"],
+                payload["valuation_id"],
+                payload["version_event_id"],
+                event.occurred_at,
+            )
+            if "electronic_evidence_ids" in payload and payload["electronic_evidence_ids"] != ids:
+                return None
+        except (ControlError, KeyError, TypeError, ValueError):
+            return None
     actual = parse_day(payload.get("received_at")) if str(payload.get("receipt_evidence") or "").strip() else None
     if actual is not None and actual < sent:
         actual = None
@@ -848,6 +876,12 @@ def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: E
             if required and set(required) <= sends.keys()
             else None
         )
+    if rule.spec_id == "DL-10":
+        from los.deadlines.notice_clocks import combined_counteroffer_notice
+
+        combined = combined_counteroffer_notice(rt, application_id, trigger)
+        if combined is not None:
+            return combined
     whole_file = rule.method == NOT_BEFORE or rule.spec_id in (*ALL_COPIES_RULES, WAIVER_OF_TIMING)
     for event in stop_events(rt, application_id, rule):
         if whole_file:
@@ -874,6 +908,14 @@ def _stop_event(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: E
             rule.spec_id == "DL-10"
             and event.event_type == "counteroffer_accepted"
             and (event.payload.get("decision_id") != trigger.payload.get("decision_id"))
+        ):
+            continue
+        if (
+            rule.spec_id == "DL-10"
+            and event.event_type == "EV-11"
+            and trigger.payload.get("decision_id")
+            and event.payload.get("decision_id")
+            and trigger.payload["decision_id"] != event.payload["decision_id"]
         ):
             continue
         if rule.trigger == STATE_TRIGGER or event_order(event) > event_order(trigger):
@@ -946,7 +988,13 @@ def _sync_one(
         else None
     )
     refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
-    can_invalidate = rule.spec_id == "DL-04" or rule.spec_id in ALL_COPIES_RULES
+    can_invalidate = rule.spec_id in ("DL-04", "DL-09", "DL-10") or rule.spec_id in ALL_COPIES_RULES
+    if rule.spec_id == "DL-25" and existing is not None and existing["status"] == "met":
+        oral_completion = any(
+            event.event_id == existing["satisfied_by_event_id"] and event.payload.get("method") == "oral"
+            for event in events_of(rt, application_id, "notice_sent:N-05")
+        )
+        can_invalidate = oral_completion and _consummation(rt, application_id) is None
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = old_due or (result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None)
     withdrawn = closing_duty_ended(rt, application_id, rule.spec_id, state=file_lifecycle) or (
@@ -985,7 +1033,11 @@ def _sync_one(
     satisfied = stop.event_id if stop and not cutoff_missed and not early and not withdrawn else None
     if existing is not None:
         status = existing["status"]
-        if rule.spec_id in CLOSING_ONLY and status in ("met", "missed"):
+        if (
+            rule.spec_id in CLOSING_ONLY
+            and status in ("met", "missed")
+            and not (rule.spec_id == "DL-25" and can_invalidate)
+        ):
             return  # The terminal act cannot erase an earlier completed or missed occurrence.
         new = status
         if (
@@ -1065,6 +1117,30 @@ def mark_missed(rt: Runtime, today: date) -> int:
     count = 0
     with transaction(rt.conn):
         _retire_replaced_triggers(rt)
+        from los.deadlines.escrow_statement import sync_escrow_statements
+        from los.deadlines.respa_counseling import sync_counseling
+        from los.deadlines.respa_referral_projection import sync_referrals
+        from los.deadlines.respa_x_projection import sync as sync_respa_x
+
+        refreshers = {
+            "DL-35": sync_counseling,
+            "DL-39": sync_referrals,
+            "DL-40": sync_escrow_statements,
+        }
+        candidates = rt.conn.execute(
+            "SELECT DISTINCT application_id, deadline_rule_id FROM deadline "
+            "WHERE status='open' AND (due_at < ? OR (deadline_rule_id='DL-40' AND due_at IS NULL)) "
+            "AND deadline_rule_id IN ('DL-35', 'DL-36', 'DL-37', 'DL-38', 'DL-39', 'DL-40')",
+            (today.isoformat(),),
+        ).fetchall()
+        for candidate in candidates:
+            rule_id = candidate["deadline_rule_id"]
+            if rule_id in {"DL-36", "DL-37", "DL-38"}:
+                sync_respa_x(
+                    rt, candidate["application_id"], rt.clock.now().isoformat(), recheck=True, rule_filter=rule_id
+                )
+            else:
+                refreshers[rule_id](rt, candidate["application_id"], rt.clock.now().isoformat(), recheck=True)
         for row in rt.conn.execute(
             "SELECT deadline_id, deadline_rule_id FROM deadline WHERE status = 'open' AND due_at IS NOT NULL"
             " AND due_at < ?",

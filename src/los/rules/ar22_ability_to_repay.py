@@ -25,6 +25,16 @@ def number(value):
     return value
 
 
+def balloon_payment_consistent(basis, terms):
+    """A recorded maximum must include the first regular payment."""
+    if basis.get("type") != "balloon" or terms.get("payment_frequency") != "monthly":
+        return True
+    try:
+        return number(basis["scheduled_max_payment"]) >= number(terms["payment_amount"])
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        return False
+
+
 def points_and_fees(year, note, total, fees, tiers=None, percentages=None):
     a, b, c, d, fixed_b, fixed_d = (tiers or TIERS)[year]
     note, total, fees = number(note), number(total), number(fees)
@@ -268,6 +278,7 @@ def _qm(ctx, qm, dti):
     "AR-22",
     subject="credit_request",
     depends_on=("AR-01",),
+    version="2",
     outcomes=("not_applicable", "indeterminate", "qualified_mortgage", "non_qm"),
 )
 @implements("AR-22")
@@ -298,6 +309,14 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
     missing = [name for name in required if factors.get(name) not in ("verified", "not_applicable")]
     if calculated["status"] != "complete":
         missing.append("verified income, debts and covered payment")
+    if not balloon_payment_consistent(dti.get("loan") or {}, evidence.get("terms") or {}):
+        missing.append("balloon payment maximum consistent with the first payment")
+    if any(
+        item.get("exclusion_reason") is None
+        and (type(item.get("securing_dwelling_value", False)) is not bool or item.get("securing_dwelling_value"))
+        for item in calculated["income_components"]
+    ):
+        missing.append("eligible income or assets excluding the securing dwelling value")
     details.update(
         factors=factors,
         missing=missing,
@@ -317,6 +336,10 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
     return Result(
         outcome,
         details=details,
-        rationale="Evidence supports the listed factors; an authorized ATR conclusion is separate.",
+        rationale=(
+            "Review the ATR evidence for " + ", ".join(missing) + "."
+            if missing
+            else "Evidence supports the listed factors. Record the authorized ATR conclusion separately."
+        ),
         cites=CITES,
     )

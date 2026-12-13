@@ -16,10 +16,10 @@ import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los.deadlines.engine import load_rules, mark_missed
-from los.deadlines.notice_clocks import warnings
+from los.deadlines.notice_clocks import incomplete_notice_proved, warnings
 from los.runtime import Runtime
 from los.spec import implements
-from los.workflow.events import last_event
+from los.workflow.events import events_of, last_event
 from los.workflow.states import status_of, transition
 from los.workflow.tasks import open_task
 
@@ -57,12 +57,29 @@ def _close_incomplete(rt: Runtime, today: date) -> list[str]:
         if status_of(rt, application_id) != "incomplete":
             continue
         marked = last_event(rt, application_id, "state_changed")
-        row = rt.conn.execute(
-            "SELECT due_at FROM deadline WHERE application_id = ? AND deadline_rule_id = ? AND class = 'M'"
-            " AND due_at IS NOT NULL AND trigger_event_id > ? ORDER BY deadline_id DESC LIMIT 1",
+        rows = rt.conn.execute(
+            "SELECT due_at, trigger_event_id FROM deadline WHERE application_id = ? AND deadline_rule_id = ?"
+            " AND class = 'M'"
+            " AND due_at IS NOT NULL AND trigger_event_id > ? ORDER BY deadline_id DESC",
             (application_id, CURE_RULE, marked.event_id if marked is not None else 0),
-        ).fetchone()
-        if row is None or date.fromisoformat(row["due_at"]) >= today:
+        ).fetchall()
+        if not rows:
+            continue
+        triggers = {
+            event.event_id: event
+            for kind in ("notice_sent:N-02", "notice_of_incompleteness_sent")
+            for event in events_of(rt, application_id, kind)
+        }
+        due = None
+        for row in rows:
+            trigger = triggers.get(row["trigger_event_id"])
+            if trigger is None:
+                continue
+            proved, stated_due = incomplete_notice_proved(rt, application_id, trigger)
+            if proved:
+                due = stated_due or date.fromisoformat(row["due_at"])
+                break
+        if due is None or due >= today:
             continue
         transition(
             rt, application_id, "closed_incomplete", by=SYSTEM_USER, reason="The period to supply the items ended."

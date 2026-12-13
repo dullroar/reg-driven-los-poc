@@ -106,6 +106,7 @@ One request for credit, from first contact to a final state.
 | `territory_board_policy_basis` | Board policy basis | Text | - | Legal requirement | 090 | The board policy and the conditions of 12 CFR 614.4070(c) that permit credit wholly outside the territory. |
 | `territory_concurrence_received_on` | Territory concurrence received on | Date | - | Legal requirement | 090 | The date on which the other Farm Credit institutions concurred. |
 | `territory_notice_sent_on` | Territory notice sent on | Date | - | Legal requirement | 090 | The date of the notice to the other Farm Credit institutions. |
+| `territory_review` | Territory review | Record | - | Legal requirement | 090, AR-12 | Record application_id, credit_request_id, borrower_party_id, credit_form, product_id, counties, institution_ids, institutions_complete, reviewed_by and reviewed_at. For concurrence, include concurrences keyed by institution with offset timestamps. Wholly outside also needs no_significant_volume_shift, loan_designated and monitoring_arranged. Link an application document. |
 | `trid_application_at` | TRID application time | Timestamp | - | Derived | 056 | The receipt time of the last of the six elements (EV-03). It is empty until all six exist. |
 
 ### Entity `application_party`
@@ -178,6 +179,7 @@ The link between a credit request and a collateral, with the lien position.
 
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
+| `abundance_of_caution_assessment` | Abundance of caution assessment | Record | - | Legal requirement | 046 | The documented five-factor assessment and actual credit basis without this property. |
 | `appraisal_exemption_claimed` | Appraisal exemption claimed | Code | `valuation.appraisal_exemption_basis` | Legal requirement | 046 | The exemption of 12 CFR 614.4260(c) that the institution claims for this lien. The basis must be in the file. |
 | `income_capacity_basis` | Property income documentation basis | Record | - | Legal requirement | 053 | Document integral_to_primary_repayment, supports_primary_repayment, rental_market_appeal, integral_to_agricultural_or_aquatic_operation, and a supporting document identifier. |
 | `lien_position` | Lien position | Int | - | Legal requirement | 015 | 1 is first. Confirm it at closing from the title evidence. |
@@ -324,9 +326,13 @@ One request for a credit facility inside an application.
 | `fca_lending_authority` | FCA lending authority | Code | `credit_request.fca_lending_authority` | Legal requirement | DL-18 | The documented lending authority for the loan. |
 | `fiduciary_capacity` | Fiduciary capacity | Bool | - | Legal requirement | - | The institution acts as a fiduciary (for example a trustee); excluded from HMDA. |
 | `first_payment_date` | First payment date | Date | - | Legal requirement | 024 | The date of the first payment. |
+| `flood_contents_collateral` | Flood contents collateral | Record | - | Election | 159 | The pledged contents and their building with documented insurance limits. |
 | `flood_escrow_payment_status` | Flood escrow payment status | Record | - | Legal requirement | AR-16 | Evidence of days past due prior nonperforming status permanent modification and full cure. |
 | `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
+| `hpml_prior_sale_evidence` | HPML prior sale evidence | Record | - | Legal requirement | 133, 134, AR-05 | Documented review of the seller acquisition and consumer agreement. |
+| `hvcre_agricultural_evidence` | HVCRE agricultural exclusion evidence | Record | - | Legal requirement | 140 | Document application and credit request scope, collateral_id, bona_fide_farmer and agricultural_or_aquatic_needs, as_of_date, attested_by and document_id. |
+| `hvcre_capital_evidence` | HVCRE capital evidence | Record | - | Legal requirement | 143 | Documented application and credit request scope; collateral_id and valuation_id; appraisal_for_extension; project_category; lien_basis all_senior_and_subject_liens, current loan_amount, appraised_value and total_liens; as_of_date, attested_by and document_id. The valuation must be the relied-on as-completed appraisal for the project. |
 | `industry_class` | Industry | Code | `credit_request.industry_class` | Election | 041 | The institution's industry classification when known. |
 | `initial_construction_of_dwelling` | Initial construction of a dwelling | Bool | - | Legal requirement | 131 | The loan finances the initial construction of a dwelling. |
 | `interest_only_months` | Interest-only months | Int | - | Legal requirement | 047 | The number of months that only interest is due. |
@@ -589,8 +595,10 @@ A flood insurance policy on a collateral.
 | `deductible` | Deductible | Money | - | Legal requirement | 161 | The deductible of the policy. |
 | `effective_date` | Effective date | Date | - | Legal requirement | 161 | The first day of the cover. |
 | `expiry_date` | Expiry date | Date | - | Legal requirement | 161 | The last day of the cover. |
+| `flood_contents_building_id` | Contents building | Text | - | Election | 159 | The building that contains the pledged contents covered by this policy. |
 | `flood_escrow_association_provider` | Policy provided by association | Tri | - | Legal requirement | AR-16 | Whether a qualifying association cooperative or other applicable group provides this policy. |
 | `flood_escrow_common_expense` | Policy premium is a common expense | Tri | - | Legal requirement | AR-16 | Whether the qualifying group pays this policy premium as a common expense. |
+| `flood_private_acceptance` | Private flood policy review | Record | - | Election | 162 | The documented staff decision and the policy facts reviewed for this private coverage. |
 | `mortgagee_clause` | Mortgagee clause | Text | - | Legal requirement | 161 | The mortgagee clause of the policy. |
 | `policy_kind` | Policy kind | Code | `insurance_policy.policy_kind` | Legal requirement | 161 | NFIP or private. |
 | `policy_number` | Policy number | Text | - | Legal requirement | 161 | The number of the policy. |
@@ -660,6 +668,7 @@ Voluntary monitoring information. It is in a restricted store and no decision ru
 | `age` | Age | Int | - | Derived | 108, 123 | Derived from the date of birth at the application date. |
 | `applicant_declined` | Applicant declined | Record | - | Legal requirement | 125 | One Bool for each item, set when the applicant chooses not to give it. |
 | `collected_by_observation_or_surname` | Collected by observation or surname | Record | - | Legal requirement | 126 | One Bool for each item, for in-person applications where the applicant declined. |
+| `collection_context` | Collection context | Record | - | Legal requirement | 108, 122 | For this applicant record channel as in_person, mail, telephone, online_video or online_no_video; record present as true or false only when known. |
 | `ethnicity` | Ethnicity | Record | - | Legal requirement | 108, 122 | Aggregate categories, or the Regulation C Appendix B categories when HMDA applies. |
 | `marital_status` | Marital status | Code | `monitoring_information.marital_status` | Legal requirement | 123 | For Regulation B monitoring only. |
 | `race` | Race | Record | - | Legal requirement | 108, 122 | Aggregate categories, or the Regulation C Appendix B categories when HMDA applies. |
@@ -741,6 +750,7 @@ A person or an entity. One row for each real-world party across all applications
 | `party_id` | Party ID | Id | - | Election | 003 | One ID for each real-world person or entity across all applications. |
 | `party_kind` | Party kind | Code | `party.party_kind` | Legal requirement | 004 | Say if the party is an individual or a legal entity. |
 | `pm_board_or_management_representation` | Board or management representation | Tri | - | Legal requirement | 088 | Processing or marketing operation: eligible borrowers hold board or management representation. |
+| `pm_direct_extension_assessment` | Direct extension assessment | Record | - | Legal requirement | 088 | Record the supporting evidence and the borrower and operation. Include the integration and throughput conclusions under 12 CFR 613.3010(a)(5). |
 | `pm_direct_extension_of_eligible_operation` | Direct extension of an eligible operation | Tri | - | Legal requirement | 088 | Processing or marketing operation that is a direct extension of an eligible borrower's operation. |
 | `pm_eligible_ownership_pct` | Ownership by eligible borrowers | Ratio | - | Legal requirement | 088 | Processing or marketing operation: the share that eligible borrowers own. |
 | `pm_eligible_voting_or_management_control` | Eligible borrowers hold control | Tri | - | Legal requirement | 088 | Processing or marketing operation: eligible borrowers hold voting or management control. |
@@ -842,6 +852,7 @@ One use of proceeds and its amount. The amounts sum to the requested amount.
 | Name | Label | Data type | Code set | Obligation class | Requirement IDs | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `amount` | Amount | Money | - | Legal requirement | 008 | The amount for this use. The amounts sum to the requested amount. |
+| `borrower_regularly_produces_throughput` | Regular borrower throughput | Tri | - | Legal requirement | 088 | The borrower regularly supplies some throughput to the processing or marketing operation of this allocation. |
 | `payoff_of_existing_debt` | Payoff of existing debt | Record | - | Legal requirement | 032 | The creditor, the original purpose of the debt and what secures it. |
 | `property_improved_or_acquired` | Property improved or acquired | Id | - | Legal requirement | 032 | A link to the collateral or other property. |
 | `purpose_class` | Purpose class | Code | `purpose_allocation.purpose_class` | Legal requirement | 009 | Agricultural, business or commercial, or personal, family or household. |
@@ -1130,6 +1141,21 @@ SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
 - Trigger `communication_refuse_change` (update): a communication is never changed, except its receipt (3.10)
 - Trigger `communication_refuse_delete` (delete): communication rows are never deleted (RR-1)
 
+### Table `communication_electronic_evidence`
+
+The evidence used for one electronic delivery.
+
+SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `communication_id` | TEXT | `NOT NULL REFERENCES communication(communication_id)` | The communication ID. |
+| `evidence_id` | TEXT | `NOT NULL REFERENCES electronic_delivery_evidence(evidence_id)` | The evidence ID. |
+
+- Table constraint: `PRIMARY KEY (communication_id, evidence_id)`
+- Trigger `communication_evidence_no_delete` (delete): electronic delivery evidence links are append-only
+- Trigger `communication_evidence_no_update` (update): electronic delivery evidence links are append-only
+
 ### Table `compensating_control`
 
 An approved compensating control for one pair of duties that one person holds on an application.
@@ -1311,6 +1337,26 @@ SQL file: `src/los/db/schema/52_eir_closing_group.sql`. It is a `STRICT` table.
 
 - Trigger `eir_closing_group_no_delete` (delete): closing group evidence is immutable
 - Trigger `eir_closing_group_no_update` (update): closing group evidence is immutable
+
+### Table `electronic_delivery_evidence`
+
+An append-only record of electronic delivery evidence.
+
+SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `evidence_id` | TEXT | `PRIMARY KEY CHECK (evidence_id <> '')` | The evidence ID. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | The application covered by the evidence. |
+| `party_id` | TEXT | `NOT NULL REFERENCES party(id)` | The recipient covered by the evidence. |
+| `kind` | TEXT | `NOT NULL CHECK (kind IN ('agreement', 'consumer_consent', 'withdrawal', 'material_change', 'delivery'))` | The kind of evidence. |
+| `occurred_at` | TEXT | `NOT NULL CHECK (occurred_at <> '')` | The time of the recorded act. |
+| `evidence` | TEXT | `NOT NULL CHECK (json_valid(evidence) AND json_type(evidence) = 'object')` | The sourced evidence as JSON. |
+| `recorded_at` | TEXT | `NOT NULL CHECK (recorded_at <> '')` | The time the evidence was recorded. |
+| `recorded_by` | TEXT | `NOT NULL CHECK (recorded_by <> '')` | The user who recorded the evidence. |
+
+- Trigger `electronic_evidence_no_delete` (delete): electronic delivery evidence is append-only
+- Trigger `electronic_evidence_no_update` (update): electronic delivery evidence is append-only
 
 ### Table `event`
 
@@ -2065,6 +2111,7 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `notice` | Notice | - | - |
 | `other` | Other | - | - |
 | `preprinted_waiver_form` | Pre-printed waiver form | - | - |
+| `flood_seller_assurance` | Seller or lessor flood notice assurance | - | - |
 
 ### Code set `fact_source`
 

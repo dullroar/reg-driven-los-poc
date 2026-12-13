@@ -97,6 +97,7 @@ structure,detached_from_primary_residence,Tri,,M,151 158,3.5,Detached from prima
 structure,insurable_value,Money,,M,151 158,3.5,Insurable value,"The insurable value of the structure."
 collateral_link,lien_position,Int,,M,015,3.5,Lien position,"1 is first. Confirm it at closing from the title evidence."
 collateral_link,taken_in_abundance_of_caution,Bool,,M,046,3.5,Taken in abundance of caution,"It needs a documented analysis that the credit stands without the lien."
+collateral_link,abundance_of_caution_assessment,Record,,M,046,3.5,Abundance of caution assessment,"The documented five-factor assessment and actual credit basis without this property."
 collateral_link,statutorily_required_lien,Bool,,M,015,3.5,Statutorily required lien,"Long-term real estate lending."
 prior_lien,holder,Text,,M,036,3.5,Lien holder,"The holder of the prior lien."
 prior_lien,balance,Money,,M,036,3.5,Lien balance,"The balance of the prior lien."

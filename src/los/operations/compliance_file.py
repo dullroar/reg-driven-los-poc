@@ -5,6 +5,7 @@ An operation here reads the call and calls one report function. It holds no rule
 
 from __future__ import annotations
 
+from los.operations.citations import resolve_citation
 from los.operations.registry import Call, NotFound, operation
 from los.reports import compliance_file
 
@@ -18,9 +19,13 @@ from los.reports import compliance_file
 def get_compliance_file(call: Call) -> dict:
     """Result: `{"head", "regimes", "other_notices", "decision", "people", "monitoring_information"}`.
 
-    `head`: `{"application_id", "application_number", "status", "assigned_officer", "parties": [{"party_id", "name",
-    "roles"}], "credit_requests": [{"credit_request_id", "product_id", the four amounts, "purposes"}], "main_events":
+    `head`: `{"application_id", "application_number", "status", "assigned_officer", "audit",
+    "parties": [{"party_id", "name", "roles"}],
+    "credit_requests": [{"credit_request_id", "product_id", the four amounts, "purposes"}], "main_events":
     [{"event_type", "label", "occurred_at"}]}`. A user is `{"user_id", "display_name"}`.
+    `audit` lists exact-source rate-spread and scoped consummation comparisons, missing evidence,
+    checks not run, and citation review. Review each conflict to determine its cause.
+    An unresolved citation needs review; it can still be valid.
 
     `regimes`, one item for each regime of `regimes.csv`: `{"regime_id", "label", "regulator", "citation", "mark",
     "reasons", "determinations", "overrides", "deadlines" (legal deadlines only, with `met_by`), "notices" (sent
@@ -41,4 +46,25 @@ def get_compliance_file(call: Call) -> dict:
     found = call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone()  # read model
     if found is None:
         raise NotFound(f"there is no application {application_id}")
-    return compliance_file.compliance_file(call.rt, application_id)
+    result = compliance_file.compliance_file(call.rt, application_id)
+    unresolved, duplicates = [], []
+    for regime in result["regimes"]:
+        for item in regime["determinations"]:
+            seen = set()
+            for citation in item["citations"]:
+                if not isinstance(citation, str) or not citation.strip():
+                    continue
+                ref = {
+                    "rule_id": item["rule_id"],
+                    "determination_id": item["determination_id"],
+                    "subject_ref": item["subject_ref"],
+                    "citation": citation,
+                }
+                if citation in seen:
+                    duplicates.append(ref)
+                else:
+                    seen.add(citation)
+                    if not any(part["url"] for part in resolve_citation(citation)):
+                        unresolved.append(ref)
+    result["head"]["audit"]["citation_review"] = {"unresolved": unresolved, "duplicates": duplicates}
+    return result

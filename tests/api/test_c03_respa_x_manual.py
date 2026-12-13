@@ -447,3 +447,87 @@ def test_respa_x_booklet_closed_end_subordinate_lien_is_not_applicable(api):
     assert result.status_code == 200, result.text
     row = api.get(f"{BASE}/occurrences/{result.json()['event_id']}", USER).json()
     assert row["status"] == "not_applicable", row
+
+
+def test_respa_x_same_day_provision_stays_review_after_daily_job(api):
+    rule, trigger_kind = "DL-37", "sufficient_information"
+    from tests.api.respa_fixture import attest_home
+
+    changed = api.post(
+        f"/entities/party/{PARTY}/facts",
+        {
+            "values": {"party_kind": "legal_entity", "entity_type": "corporation"},
+            "source": "document",
+            "change_reason": "Synthetic corporate borrower",
+        },
+        USER,
+    )
+    assert changed.status_code == 200, changed.text
+    attest_home(api, APP, REQUEST, "s01-cl-1", "s01-col-1", USER, "2027-02-22")
+    d = doc(api, "Fictional non-integrated corporation loan agreement")
+    body = {
+        "kind": "transaction",
+        "document_id": d,
+        "as_of_date": "2027-02-22",
+        "change_reason": "Correct non-integrated synthetic entity borrower transaction",
+        "evidence": {
+            "source": (
+                "Fictional refinance loan agreement"
+                if rule == "DL-38"
+                else "Fictional corporation purchase loan agreement"
+            ),
+            "kind": "ordinary",
+            "assistance_3h": False,
+            "integrated_disclosure_applicable": False,
+        },
+    }
+    response = api.post(f"/applications/{APP}/credit-requests/{REQUEST}/respa-evidence", body, USER)
+    assert response.status_code == 200, response.text
+    assert api.post(f"/applications/{APP}/determinations/run", {}, USER).status_code == 200
+    data = {
+        "rule": rule,
+        "trigger_kind": trigger_kind,
+        "received_by": ("settlement_agent" if rule == "DL-38" else "lender"),
+        "collateral_link_id": "s01-cl-1",
+        "trigger_at": "2027-02-22T10:00:00-06:00",
+        "trigger_document_id": doc(api, "Synthetic receipt"),
+        "route_document_id": doc(api, "Synthetic corporate organizational and consumer purpose record"),
+        "route_basis": "corporation_consumer_nontrust",
+        "purchase_basis": ("refinance" if rule == "DL-38" else "purchase_one_to_four"),
+        "settlement_all_attend": True,
+        "settlement_transaction": "no_seller_refinance",
+        "settlement_lender_is_agent": True,
+        "settlement_meeting_held": True,
+        "settlement_waiver": False,
+        "calendar_document_id": doc(api, "Synthetic office calendar"),
+        "office_open_dates": ["2027-02-23", "2027-02-24", "2027-02-25"],
+        "calendar_through": "2027-02-25",
+        "recipient_party_id": PARTY,
+    }
+    response = api.post(f"{BASE}/occurrences", data, USER)
+    assert response.status_code == 200, response.text
+    event = response.json()["event_id"]
+    provision = {
+        "trigger_event_id": event,
+        "recipient_party_id": PARTY,
+        "provided_at": "2027-02-25T16:00:00-06:00",
+        "delivery_method": "in_person",
+        "source_kind": "official_document",
+        "official_source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1024/c/",
+        "content_version": "synthetic-appendix-c-test",
+        "document_id": doc(api, "Synthetic form"),
+        "provision_document_id": doc(api, "Synthetic provision"),
+    }
+    saved = api.post(f"{BASE}/provisions", provision, USER)
+    assert saved.status_code == 200, saved.text
+    assert api.get(f"{BASE}/occurrences/{event}", USER).json()["status"] == "review"
+    import sqlite3
+
+    with sqlite3.connect(api.db) as conn:
+        conn.execute(
+            "UPDATE deadline SET due_at='2027-02-25' WHERE deadline_rule_id=? AND trigger_event_id=?", (rule, event)
+        )
+    assert api.post("/jobs/daily", {"today": "2027-03-02"}, "u-admin").status_code == 200
+    rows = api.get(f"/applications/{APP}/deadlines", USER).json()["legal"]
+    row = next(row for row in rows if row["deadline_rule_id"] == rule and row["trigger_event_id"] == event)
+    assert row["status"] == "open"

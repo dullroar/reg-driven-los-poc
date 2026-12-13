@@ -50,6 +50,7 @@ POST_ROLES = {
         (
             "documents.record",
             "notices.send",
+            "notices.record_electronic_evidence",
             "notices.record_receipt",
             "decisions.send_notice",
             "decisions.record_notice_receipt",

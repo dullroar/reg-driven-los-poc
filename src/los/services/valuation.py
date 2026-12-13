@@ -7,6 +7,7 @@ starts the ECOA copy clock.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date, datetime
 from typing import Any
 
 from los.db.connection import transaction
@@ -15,7 +16,7 @@ from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.services.facts import application_of, create_row, record_facts
 from los.spec import implements
-from los.workflow.events import record_event
+from los.workflow.events import events_of, record_event
 
 OBSERVED = "staff_observed"
 THIRD_PARTY = "third_party"
@@ -25,6 +26,90 @@ DATA_ENTRY_KINDS = frozenset({"applicant_estimate", "purchase_price", "avm"})
 INDEPENDENCE_CITATION = "12 CFR 614.4255"
 NO_TARGET_CITATION = "12 CFR 614.4250(a)(7)"
 CREDENTIAL_CITATION = "12 CFR 614.4260(b)"
+
+
+def record_hpml_prior_sale_review(rt: Runtime, request: str, evidence: dict, *, by: str) -> int:
+    """Record a written source review against the exact current resale facts."""
+    with transaction(rt.conn):
+        return _record_hpml_prior_sale_review(rt, request, evidence, by=by)
+
+
+def _record_hpml_prior_sale_review(rt: Runtime, request: str, evidence: dict, *, by: str) -> int:
+    row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id = ?", (request,)).fetchone()
+    if row is None or not isinstance(evidence, dict) or not by:
+        raise FactError("Select a request and identify the reviewer.")
+    application = row["application_id"]
+    collateral = evidence.get("collateral_id")
+    if (
+        not isinstance(collateral, str)
+        or not rt.conn.execute(
+            "SELECT 1 FROM collateral_link WHERE credit_request_id = ? AND collateral_id = ?", (request, collateral)
+        ).fetchone()
+    ):
+        raise FactError("Select collateral linked to this credit request.")
+    sale, contract, rationale = (evidence.get(k) for k in ("sale_document_id", "contract_document_id", "rationale"))
+    linked = {
+        e.payload.get("document_id")
+        for e in events_of(rt, application, "application_document_recorded")
+        if e.occurred_at <= rt.clock.now() and e.recorded_at <= rt.clock.now()
+    }
+    if not all(isinstance(v, str) and v.strip() for v in (sale, contract, rationale)) or not {sale, contract} <= linked:
+        raise FactError("Link the written prior-sale and agreement records and describe the review.")
+    for document_id in {sale, contract}:
+        if not rt.conn.execute("SELECT 1 FROM document WHERE id = ?", (document_id,)).fetchone():
+            raise FactError("Each supporting record must exist on this application.")
+        expiry = rt.store.get("document", document_id, "expires_at")
+        received = rt.store.get("document", document_id, "received_or_generated_at")
+        if expiry is not None and (not isinstance(expiry.value, date) or expiry.value < rt.clock.today()):
+            raise FactError("A supporting record has expired.")
+        if received is not None and (not isinstance(received.value, datetime) or received.value > rt.clock.now()):
+            raise FactError("A supporting record cannot postdate the review.")
+    if any(type(evidence.get(key)) is not bool for key in ("written_sources_reviewed", "conflicting_information")):
+        raise FactError("Record whether written sources were reviewed and whether information conflicts.")
+    fields = ("seller_acquisition_date", "contract_date", "seller_acquisition_price", "contract_price")
+    facts = {field: rt.store.get("collateral", collateral, field) for field in fields}
+    if any(facts[field] is None for field in fields[:2]):
+        raise FactError("Record both the seller acquisition and agreement dates before review.")
+    if facts["seller_acquisition_price"] is not None and type(evidence.get("sale_price_is_actual")) is not bool:
+        raise FactError("Record whether the seller acquisition price is actual, not an estimate.")
+    versions = {field: str(fact.fact_id) for field, fact in facts.items() if fact is not None}
+    document_fields = ("document_type", "received_or_generated_at", "expires_at", "verification_status", "hash")
+    document_versions = {
+        doc: {
+            field: str(fact.fact_id) if (fact := rt.store.get("document", doc, field)) is not None else None
+            for field in document_fields
+        }
+        for doc in {sale, contract}
+    }
+    value = {
+        "application_id": application,
+        "request_id": request,
+        "collateral_id": collateral,
+        "document_id": sale,
+        "contract_document_id": contract,
+        "rationale": rationale,
+        "written_sources_reviewed": evidence["written_sources_reviewed"],
+        "conflicting_information": evidence["conflicting_information"],
+        "sale_price_is_actual": evidence.get("sale_price_is_actual"),
+        "as_of_date": rt.clock.today().isoformat(),
+        "attested_by": by,
+        "fact_versions": versions,
+        "document_versions": document_versions,
+    }
+    with transaction(rt.conn):
+        saved = rt.store.set(
+            "credit_request",
+            request,
+            "hpml_prior_sale_evidence",
+            value,
+            source="document",
+            collected_by=by,
+            as_of_date=rt.clock.today(),
+            supporting_document_id=sale,
+            change_reason="Prior sale source review",
+        )
+        run_rules(rt, application, by=by)
+    return saved.fact_id
 
 
 def _applications(rt: Runtime, collateral_id: str) -> list[str]:
@@ -51,6 +136,15 @@ def has_other_role(rt: Runtime, collateral_id: str, party_id: str) -> bool:
     if owners is not None and party_id in (owners.value or []):
         return True
     for application_id in application_of(rt, "collateral", collateral_id):
+        decisions = rt.conn.execute(
+            "SELECT id FROM credit_decision WHERE application_id = ?", (application_id,)
+        ).fetchall()
+        for decision in decisions:
+            deciders = rt.store.get("credit_decision", decision[0], "decided_by")
+            for user_id in deciders.value if deciders is not None and isinstance(deciders.value, list) else ():
+                user = rt.conn.execute("SELECT party_id FROM app_user WHERE user_id = ?", (user_id,)).fetchone()
+                if user is not None and user[0] == party_id:
+                    return True
         links = rt.conn.execute(
             "SELECT id FROM application_party WHERE application_id = ? AND party_id = ?", (application_id, party_id)
         ).fetchall()
@@ -64,7 +158,8 @@ def has_other_role(rt: Runtime, collateral_id: str, party_id: str) -> bool:
 def _check_independent(rt: Runtime, collateral_id: str, party_id: str) -> None:
     if has_other_role(rt, collateral_id, party_id):
         raise FactError(
-            "This party has a part in the application or owns the property. Select an independent evaluator"
+            "This party has a part in the application or credit decision, or owns the property. "
+            "Select an independent evaluator"
             f" ({INDEPENDENCE_CITATION}).",
             spec_ids=("053",),
         )

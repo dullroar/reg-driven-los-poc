@@ -4,7 +4,7 @@ from datetime import date
 
 from los.calendars import BD_G, WAITING, add_days, reg_b_business_days
 from los.deadlines.engine import copy_receipt_day, event_day
-from los.deadlines.valuation_evidence import eligible_valuation_applicants
+from los.deadlines.valuation_evidence import _copy_recipients, eligible_valuation_applicants
 from los.runtime import Runtime
 from los.workflow.events import events_of
 
@@ -13,7 +13,9 @@ def valuation_copy_assessment(
     rt: Runtime, application_id: str, closing: date, *, hpml: bool = False
 ) -> tuple[bool, str, date | None]:
     """Return legal status, reason, and a receipt-based date when a wait alone remains."""
-    eligible = eligible_valuation_applicants(rt, application_id)
+    eligible = (
+        _copy_recipients(rt, application_id, hpml=True) if hpml else eligible_valuation_applicants(rt, application_id)
+    )
     versions = [e for e in events_of(rt, application_id, "EV-08") if event_day(e) <= closing]
     if not versions:
         return False, "No completed valuation is on file for the proposed closing date.", None

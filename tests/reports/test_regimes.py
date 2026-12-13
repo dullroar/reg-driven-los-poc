@@ -245,6 +245,19 @@ def test_a_decision_to_offer_credit_over_the_limit_is_out_of_compliance(home):
     assert "AR-15" in {reason.rule for reason in found.reasons}
 
 
+def test_territory_missing_file_evidence_is_review_before_and_after_closing(home):
+    _determine(home, "AR-12", APP, "notice_required")
+    home.conn.execute(
+        "UPDATE determination SET details = ? WHERE rule_id = 'AR-12' AND superseded_at IS NULL",
+        (json.dumps({"operations_counties": ["17031"], "record_on_file": False}),),
+    )
+    _row(home, "credit_decision", "D1", application_id=APP)
+    home.store.set("credit_decision", "D1", "decision", "approve", source="applicant_stated", collected_by="setup")
+    assert marks(home)["territory"].mark == regimes.ATTENTION
+    record_event(home, APP, "EV-16", by="setup", payload={})
+    assert marks(home)["territory"].mark == regimes.ATTENTION
+
+
 def test_the_marks_write_nothing(home):
     _deadline(home, "DL-08", "missed", "2027-02-01")
     record_event(home, APP, "EV-16", by="setup", payload={})
@@ -268,3 +281,120 @@ def test_missed_valuation_policy_target_does_not_mark_ecoa_out_of_compliance(hom
     target = next(d for d in deadlines_of(home, APP) if d.deadline_rule_id == "DL-14" and d.cls == "O")
     assert target.status == "missed"
     assert marks(home)["ecoa"].mark == regimes.IN_COMPLIANCE
+
+
+def test_indeterminate_reason_preserves_recorded_fact_and_missing_evidence(home):
+    determination_id = _determine(home, "AR-05", CR, "indeterminate")
+    home.conn.execute(
+        "UPDATE determination SET rationale = ?, missing_facts = ? WHERE determination_id = ?",
+        (
+            "The recorded appraisal was late; coverage is unknown.",
+            json.dumps(["credit_request:CR1:coverage"]),
+            determination_id,
+        ),
+    )
+    reason = next(r for r in marks(home)["hpml"].reasons if r.rule == "AR-05")
+    assert reason.mark == regimes.ATTENTION
+    assert "recorded appraisal was late" in reason.text
+    from los.reports.compliance_file import _determinations
+
+    hpml = next(r for r in regimes.load_regimes(home.reference_dir) if r.regime_id == "hpml")
+    rows, _ = _determinations(home, APP, hpml)
+    assert rows[0]["missing_facts"] == ["credit_request:CR1:coverage"]
+
+
+def test_compliance_deadline_preserves_scoped_and_unresolved_subjects(home):
+    from los.reports.compliance_file import _deadlines
+
+    _deadline(home, "DL-27", "open", "2027-03-05", subject_id=CR)
+    _deadline(home, "DL-28", "open", "2027-03-06", subject_id="unknown-scope")
+    flood = next(r for r in regimes.load_regimes(home.reference_dir) if r.regime_id == "flood")
+    rows = _deadlines(home, APP, flood)
+    scoped = next(r for r in rows if r["subject_id"] == CR)
+    unknown = next(r for r in rows if r["subject_id"] == "unknown-scope")
+    assert scoped["subject_ref"] == "credit_request:CR1"
+    assert scoped["trigger"]["event_type"] == "state_changed"
+    assert unknown["subject_ref"] is None
+
+
+def test_missing_dated_authority_is_visible_without_a_false_pass(home):
+    determination_id = _determine(home, "AR-05", CR, "indeterminate")
+    home.conn.execute(
+        "UPDATE determination SET rationale = ?, missing_facts = ? WHERE determination_id = ?",
+        (
+            "No current threshold authority is on file.",
+            json.dumps(["parameter:hpml_threshold:value"]),
+            determination_id,
+        ),
+    )
+    found = marks(home)["hpml"]
+    assert found.mark == regimes.ATTENTION
+    assert "No current threshold authority" in found.reasons[0].text
+
+
+def test_expired_threshold_makes_real_hpml_rule_indeterminate(home):
+    from los.rules.base import evaluate
+    from tests.rules.test_ar05 import context
+
+    home.conn.execute(
+        "UPDATE parameter SET effective_to = '2027-02-28' WHERE parameter = 'hpml_spread_first_lien_conforming'"
+    )
+    ctx = context()
+    source_param = ctx._source.param
+    ctx._source.param = lambda name, as_of: (
+        home.params.get(name, as_of) if name == "hpml_spread_first_lien_conforming" else source_param(name, as_of)
+    )
+    result = evaluate("AR-05", ctx, CR)
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("parameter:hpml_spread_first_lien_conforming:value",)
+
+
+def test_unknown_configured_rule_is_review_and_visible_in_compliance_file(home, monkeypatch):
+    from dataclasses import replace
+
+    from los.reports.compliance_file import compliance_file
+
+    configured = regimes.load_regimes(home.reference_dir)
+    configured[0] = replace(configured[0], rules=(*configured[0].rules, "AR-NOT-REGISTERED"))
+    monkeypatch.setattr(regimes, "load_regimes", lambda _: configured)
+    report = compliance_file(home, APP)
+    assert any(
+        entry.get("rule_id") == "AR-NOT-REGISTERED" and "not registered" in entry["reason"]
+        for entry in report["head"]["audit"]["not_run"]
+    )
+    first = report["regimes"][0]
+    assert first["mark"] == "attention"
+    assert any(reason["rule"] == "AR-NOT-REGISTERED" for reason in first["reasons"])
+
+
+def test_audit_names_missing_subject_without_calling_unsecured_or_exempt_atr_missing(rt):
+    from los.reports.compliance_file import compliance_file
+
+    _row(rt, "application", APP)
+    first = compliance_file(rt, APP)["head"]["audit"]["not_run"]
+    assert any(item.get("rule_id") == "AR-03" and "No credit request subject" in item["reason"] for item in first)
+    _row(rt, "credit_request", CR, application_id=APP)
+    _determine(rt, "AR-03", CR, "exempt_business_or_agricultural_purpose")
+    second = compliance_file(rt, APP)["head"]["audit"]["not_run"]
+    assert not any(
+        item.get("rule_id") == "AR-22" and item.get("subject_ref") == f"credit_request:{CR}" for item in second
+    )
+    assert not any(item.get("rule_id") == "AR-13" and "subject" in item["reason"] for item in second)
+
+
+def test_audit_unscoped_legacy_consummation_is_not_a_conflict(home):
+    from los.reports.compliance_file import compliance_file
+
+    _row(home, "loan", "AUD-LOAN", credit_request_id=CR)
+    home.store.set(
+        "loan", "AUD-LOAN", "consummated_at", home.clock.now(), source="system_derived", collected_by="setup"
+    )
+    record_event(home, APP, "EV-16", by="setup", occurred_at=home.clock.now())
+    audit = compliance_file(home, APP)["head"]["audit"]
+    assert any(
+        item["check"] == "consummation_event_loan_time" and item["credit_request_id"] == CR for item in audit["not_run"]
+    )
+    assert not any(
+        item["check"] == "consummation_event_loan_time" and item["credit_request_id"] == CR
+        for item in audit["comparisons"]
+    )

@@ -706,7 +706,7 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
                     not value.is_finite() or value < 0
                     for value in (old_specific, old_general, new_specific, new_general)
                 )
-                or new_specific + new_general >= old_specific + old_general
+                or new_specific + new_general == old_specific + old_general
             ):
                 raise ValueError("not a credit reduction")
         except (KeyError, TypeError, ValueError, InvalidOperation):
@@ -721,8 +721,39 @@ def record_tolerance_revision(rt: Runtime, app: str, body: dict, *, by: str) -> 
     normalized = {}
     for fee, amount in effects.items():
         value = Decimal(encode(amount, "Decimal"))
-        if fee not in identifiers or value <= 0:
-            raise FactError("Each affected charge needs a positive documented increase in this disclosure.")
+        if fee not in identifiers or value == 0:
+            raise FactError("Each affected charge needs a documented change in this disclosure.")
+        if value < 0:
+            # Only a rate-lock points reduction has a mandatory lower baseline.
+            # Both actual Loan Estimates must identify the same points line.
+            if body["reason"] != "rate_lock" or row["template_id"] != "N-08-LE":
+                raise FactError("A decrease requires documented rate-lock points on both Loan Estimates.")
+            try:
+                before = json.loads(original["data_snapshot"])
+                old_points, new_points = before["points"], snapshot["points"]
+                revised_lock_expiry = datetime.fromisoformat(snapshot["rate_lock_expiry"])
+                old_amount = Decimal(str(old_points["amount"]))
+                new_amount = Decimal(str(new_points["amount"]))
+                old_lines = [item for item in before["tolerance_charges"] if item.get("fee_id") == fee]
+                new_lines = [item for item in disclosed if item.get("fee_id") == fee]
+                if (
+                    revised_lock_expiry.tzinfo is None
+                    or revised_lock_expiry.utcoffset() is None
+                    or revised_lock_expiry < sent
+                    or old_points["fee_id"] != fee
+                    or new_points["fee_id"] != fee
+                    or len(old_lines) != 1
+                    or len(new_lines) != 1
+                    or Decimal(str(old_lines[0]["amount"])) != old_amount
+                    or Decimal(str(new_lines[0]["amount"])) != new_amount
+                    or not old_amount.is_finite()
+                    or not new_amount.is_finite()
+                    or new_amount < 0
+                    or new_amount - old_amount != value
+                ):
+                    raise ValueError
+            except (KeyError, TypeError, ValueError, InvalidOperation):
+                raise FactError("Both Loan Estimates must show the exact points decrease.") from None
         normalized[fee] = str(value)
     return record_event(
         rt,

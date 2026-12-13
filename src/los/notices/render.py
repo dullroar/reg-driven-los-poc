@@ -133,6 +133,16 @@ def _fictional(name: Any) -> str:
     return text if "(fictional)" in text else f"{text} (fictional)"
 
 
+def _key_factors(raw: Any) -> list[str]:
+    """Keep up to four factors plus the inquiries factor when present."""
+    factors = [str(item) for item in (raw if isinstance(raw, list) else [raw])]
+    inquiries = next((item for item in factors if "inquir" in item.lower()), None)
+    if inquiries is None:
+        return factors[:4]
+    chosen = factors[:5]
+    return chosen if inquiries in chosen else [*factors[:4], inquiries]
+
+
 @implements("173")
 def _consumer_report_content(
     rt: Runtime,
@@ -179,7 +189,7 @@ def _consumer_report_content(
                     "range_low": _fact(rt, "credit_score", sid, "range_low"),
                     "range_high": _fact(rt, "credit_score", sid, "range_high"),
                     "score_date": _fact(rt, "credit_score", sid, "score_date").isoformat(),
-                    "key_factors": [str(f) for f in (factors if isinstance(factors, list) else [factors])],
+                    "key_factors": _key_factors(factors),
                 }
             )
         reports.append(

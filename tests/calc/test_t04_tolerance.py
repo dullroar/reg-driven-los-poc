@@ -413,3 +413,55 @@ def test_tolerance_revised_estimate_resets_only_timely_authorized_charges():
         excess = calculate_tolerance(charges, estimated_credits=D("0"), actual_credits=D("0"))
         assert excess.zero_excess == D("400") - baseline
         assert excess.group_excess == D("0")
+
+
+def test_rate_lock_points_decrease_requires_matching_timely_revision():
+    from dataclasses import replace
+    from datetime import date
+
+    from los.calc.tolerance_revision import Revision, revised_baseline
+    from los.calendars import Calendars
+
+    initial = {"points": ("zero", D("200"))}
+    change = Revision(
+        "rate_lock",
+        date(2027, 3, 8),
+        date(2027, 3, 11),
+        date(2027, 3, 11),
+        "LE",
+        {"points": D("-100")},
+        {"points": D("100")},
+        "lock evidence",
+    )
+    args = {"consummation": date(2027, 3, 19), "first_cd": None, "calendars": Calendars()}
+    assert revised_baseline(initial, [change], **args)["points"] == D("100")
+    for bad in (
+        replace(change, reason="consumer_requested"),
+        replace(change, disclosed={"points": D("120")}),
+        replace(change, provided_on=date(2027, 3, 12), received_on=date(2027, 3, 12)),
+        replace(change, increases={"points": D("-300")}, disclosed={"points": D("-100")}),
+    ):
+        assert revised_baseline(initial, [bad], **args)["points"] == D("200")
+
+
+def test_tolerance_rate_lock_increased_credits_require_a_timely_revision():
+    from datetime import date
+
+    from los.calc.tolerance_revision import CreditDisclosure, credit_revision_baseline
+    from los.calendars import Calendars
+
+    original = CreditDisclosure("initial", D("500"), D("250"))
+    revised = CreditDisclosure("revised", D("600"), D("300"))
+    args = {
+        "cause_document": "lock-proof",
+        "reason": "rate_lock",
+        "information_on": date(2027, 3, 8),
+        "received_on": date(2027, 3, 11),
+        "disclosure_kind": "CD",
+        "consummation": date(2027, 3, 19),
+        "first_cd": date(2027, 3, 11),
+        "calendars": Calendars(),
+    }
+    assert credit_revision_baseline(original, revised, provided_on=date(2027, 3, 11), **args) == D("900")
+    args["received_on"] = date(2027, 3, 12)
+    assert credit_revision_baseline(original, revised, provided_on=date(2027, 3, 12), **args) == D("750")

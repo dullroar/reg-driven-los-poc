@@ -604,3 +604,25 @@ def test_reg_b_wait_uses_effective_receipt_not_dispatch(app_rt):
         receipt_evidence="signed receipt",
     )
     assert rows(app_rt, "DL-14 waiting")[1].due_at == date(2027, 3, 10)
+
+
+@pytest.mark.spec("DL-09")
+@pytest.mark.parametrize(("completion", "status"), [(at(2027, 3, 31), "met"), (at(2027, 4, 1), "missed")])
+def test_dl09_completion_does_not_erase_a_missed_receipt_clock(app_rt, completion, status):
+    record(app_rt, "EV-01", at(2027, 3, 1))
+    assert rows(app_rt, "DL-09")[0].status == "open"
+    record(app_rt, "EV-04", completion)
+    assert rows(app_rt, "DL-09")[0].status == status
+
+
+@pytest.mark.spec("DL-09")
+def test_dl09_withdrawal_before_due_ends_open_clock(app_rt):
+    record(app_rt, "EV-01", at(2027, 3, 1))
+    record(app_rt, "EV-12", at(2027, 3, 20))
+    assert rows(app_rt, "DL-09")[0].status == "not_applicable"
+
+
+def test_dl10_does_not_use_a_notice_of_an_unrelated_decision(app_rt):
+    record(app_rt, "counteroffer_notified", at(2027, 3, 1), decision_id="offer-1")
+    record(app_rt, "EV-11", at(2027, 3, 2), decision="deny", decision_id="other")
+    assert rows(app_rt, "DL-10")[0].status == "open"

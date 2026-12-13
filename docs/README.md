@@ -13,7 +13,7 @@ Edit this index by hand. Add one line each time you add a file.
 | [what-this-proves.md](./what-this-proves.md) | For a person who decides about more money: the claim, the proof with numbers, the limits, the next work and what the project refused to build. |
 | [run-with-docker.md](./run-with-docker.md) | For a tester: start, end and reset the demonstration with Docker. |
 | [job-aids/](./job-aids/README.md) | One job aid for each job role and one for the other roles, with the images and the browser walks that make them. |
-| [regulatory-reporting.md](./regulatory-reporting.md) | Which reports the product makes, for whom and when, and how an examiner gets the proof for each regime. |
+| [regulatory-reporting.md](./regulatory-reporting.md) | The two report families, their boundaries and recipients, and the examiner evidence for the 15 live regimes. |
 | [openapi.json](./openapi.json) | The OpenAPI description of the API, which the Swagger page `/api/docs` shows. Made by `scripts/gen_api_docs.py`. |
 | [demo-script.md](./demo-script.md) | A 20-minute tour of the demonstration portfolio: who you are, where to go, what to point at. |
 | [walkthrough/](./walkthrough/README.md) | Seven pages that follow a regulation to code, a test and a screen. |

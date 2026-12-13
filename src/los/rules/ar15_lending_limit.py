@@ -43,7 +43,16 @@ ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
 
 
-@rule("AR-15", subject="application", depends_on=(), outcomes=OUTCOMES)
+class IncludedExposureConflict(Exception):
+    """Distinct guarantees claimed as included exceed the provider's recorded total."""
+
+    def __init__(self, party_id: str, included: Decimal, exposure: Decimal):
+        self.party_id = party_id
+        self.included = included
+        self.exposure = exposure
+
+
+@rule("AR-15", subject="application", depends_on=(), version="2", outcomes=OUTCOMES)
 @implements("AR-15", "044", "045")
 def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     borrower_ids = _borrower_party_ids(ctx, application_id)
@@ -63,19 +72,67 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     base = ctx.param("lending_limit_base")
     limit = _share_of(base, ctx.param("lending_limit_pct"))
 
+    # A recorded own exposure above the limit proves excess without estimating missing attribution.
+    recorded = {party: ctx.fact("party", party, "existing_exposure", default=None) for party in borrower_ids}
+    known_over = {party: value for party, value in recorded.items() if isinstance(value, Decimal) and value > limit}
+    strongest = max(known_over, key=lambda party: known_over[party]) if known_over else None
     totals: dict[str, Decimal] = {}
     attributed_ids: set[str] = set()
+
+    def lower_bound(reason: str, *, missing: tuple[str, ...] = (), extra: dict[str, str] | None = None) -> Result:
+        assert strongest is not None
+        bound = known_over[strongest]
+        hold_limit = _share_of(base, ctx.param("internal_hold_limit_pct"))
+        return Result(
+            OVER_LIMIT,
+            details={
+                **(extra or {}),
+                "borrower_total": str(bound),
+                "total_is_lower_bound": True,
+                "limit": str(limit),
+                "available": str(limit - bound),
+                "by_party": {strongest: str(bound)},
+                "attributed_party_ids": sorted(attributed_ids),
+                "new_commitment": str(new_commitment),
+                "over_internal_hold_limit": bound > hold_limit,
+            },
+            rationale=(
+                f"Borrower {strongest} has recorded exposure {bound}, a lower bound above "
+                f"the limit of {limit}. {reason}"
+            ),
+            cites=CITES,
+            missing_facts=missing,
+        )
+
     for party_id in borrower_ids:
-        total = ctx.fact("party", party_id, "existing_exposure")
-        _review_guarantee_interdependence(ctx, party_id)
-        related_ids = _attributed_party_ids(ctx, party_id)
-        attributed_ids |= related_ids
-        for related_id in sorted(related_ids):
-            total += ctx.fact("party", related_id, "existing_exposure")
-        guarantee_total, guarantee_parties = _guarantee_liability(ctx, party_id, related_ids)
+        try:
+            total = ctx.fact("party", party_id, "existing_exposure")
+            _review_guarantee_interdependence(ctx, party_id)
+            related_ids = _attributed_party_ids(ctx, party_id)
+            attributed_ids |= related_ids
+            for related_id in sorted(related_ids):
+                total += ctx.fact("party", related_id, "existing_exposure")
+            guarantee_total, guarantee_parties = _guarantee_liability(ctx, party_id, related_ids)
+        except MissingFact as missing:
+            if strongest is not None:
+                return lower_bound("The remaining exposure needs review.", missing=(missing.reference,))
+            raise
+        except IncludedExposureConflict as conflict:
+            conflict_details = {
+                "party_id": conflict.party_id,
+                "included_guarantees": str(conflict.included),
+                "recorded_exposure": str(conflict.exposure),
+                "limit": str(limit),
+            }
+            text = (
+                f"Borrower {conflict.party_id} has recorded exposure {conflict.exposure}, but "
+                f"distinct guarantees claimed as included total {conflict.included}. Review the conflict."
+            )
+            if strongest is not None:
+                return lower_bound(text, extra=conflict_details)
+            return Result(INDETERMINATE, details=conflict_details, rationale=text, cites=CITES)
         attributed_ids |= guarantee_parties
-        total += guarantee_total
-        totals[party_id] = total + new_commitment
+        totals[party_id] = total + guarantee_total + new_commitment
 
     largest_party = max(sorted(totals), key=lambda party: totals[party])
     borrower_total = totals[largest_party]
@@ -210,6 +267,7 @@ def _guarantee_liability(ctx: RuleContext, party_id: str, full_parties: set[str]
     resolved_legacy = set()
     attributed_guarantors = set()
     total = ZERO
+    included_total = ZERO
     for eid in candidates:
         if ctx.fact("credit_enhancement", eid, "provider_party_id") != party_id:
             raise MissingFact("credit_enhancement", eid, "provider_party_id")
@@ -308,14 +366,15 @@ def _guarantee_liability(ctx: RuleContext, party_id: str, full_parties: set[str]
         )
         if request_id in seen and seen[request_id] != signature:
             raise MissingFact("credit_enhancement", eid, "overlapping_obligation")
-        if (
-            request_id not in seen
-            and not exception
-            and not basis["already_in_provider_exposure"]
-            and target not in full_parties
-        ):
-            total += liability
+        if request_id not in seen and not exception:
+            if basis["already_in_provider_exposure"]:
+                included_total += liability
+            elif target not in full_parties:
+                total += liability
         seen[request_id] = signature
+    provider_exposure = ctx.fact("party", party_id, "existing_exposure")
+    if included_total > provider_exposure:
+        raise IncludedExposureConflict(party_id, included_total, provider_exposure)
     unresolved = bare_targets - resolved_legacy - full_parties
     if unresolved:
         raise MissingFact("party", sorted(unresolved)[0], "guarantee_liability")

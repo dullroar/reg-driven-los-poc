@@ -22,6 +22,8 @@ def coverage_evaluation(rt, app, request):
             isinstance(item, dict) and item.get("status") not in ("covered", "not_covered") for item in consumers
         )
         return current.outcome, unknown
+    if isinstance(current.details, dict) and current.details.get("basis") == "purchase_financed_cost_review":
+        return "review", True
     old = determinations.current(rt.conn, "AR-21", request)
     if old is not None and old.outcome == "covered":
         return "review", True

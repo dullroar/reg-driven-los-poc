@@ -67,7 +67,7 @@ LAND_DEVELOPMENT_USES = {"construct_farm_improvements", "develop_land"}
 CITES = ("12 CFR 628.2 (definition of high volatility commercial real estate exposure)", "12 CFR 628.32(j)")
 
 
-@rule("AR-19", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES)
+@rule("AR-19", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES, version="2")
 @implements("AR-19", "137", "138", "139", "140", "141", "142", "148", "149")
 def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
     reclassified = _reclassification(ctx, credit_request_id)
@@ -100,52 +100,76 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
             "No linked collateral is land or improved real property, so the loan is not HVCRE.",
         )
 
-    # This fact is required: without it the rule can not decide (no default).
-    if ctx.fact("credit_request", credit_request_id, "adc_for_income_producing_property") == "N":
-        return _not_hvcre(
-            NOT_ADC,
-            transaction_date,
-            "The loan does not finance acquisition, development or construction of income-producing property.",
-        )
+    # An independently proved exclusion can decide the classification when
+    # a different branch is unknown. Keep the first missing fact if none does.
+    missing = []
+    try:
+        if ctx.fact("credit_request", credit_request_id, "adc_for_income_producing_property") == "N":
+            return _not_hvcre(
+                NOT_ADC,
+                transaction_date,
+                "The loan does not finance acquisition, development or construction of income-producing property.",
+            )
+    except MissingFact as exc:
+        missing.append(exc)
 
-    if not _repayment_depends_on_property(ctx, credit_request_id):
-        return _not_hvcre(
-            REPAYMENT_NOT_DEPENDENT,
-            transaction_date,
-            "No source of repayment depends on future income, sale or refinancing of the property.",
-        )
+    try:
+        if not _repayment_depends_on_property(ctx, credit_request_id):
+            return _not_hvcre(
+                REPAYMENT_NOT_DEPENDENT,
+                transaction_date,
+                "No source of repayment depends on future income, sale or refinancing of the property.",
+            )
+    except MissingFact as exc:
+        missing.append(exc)
 
-    if _one_to_four_family(ctx, credit_request_id, real_estate_ids):
-        return _not_hvcre(
+    exclusions = (
+        (
+            _one_to_four_family,
             ONE_TO_FOUR_FAMILY,
-            transaction_date,
-            "The loan is for 1-4 family residential property, and the dwelling is at least half of the "
-            "collateral value.",
-        )
-
-    if _agricultural_land(ctx, credit_request_id, real_estate_ids):
-        return _not_hvcre(
+            "The loan is for 1-4 family residential property, and the dwelling is at least half "
+            "of the collateral value.",
+        ),
+        (
+            _agricultural_land,
             AGRICULTURAL_LAND,
-            transaction_date,
             "The loan finances agricultural land for agricultural needs, not construction or land development.",
-        )
-
-    if _existing_income_producing(ctx, credit_request_id, real_estate_ids):
-        return _not_hvcre(
+        ),
+        (
+            _existing_income_producing,
             EXISTING_INCOME_PRODUCING,
-            transaction_date,
             "The property already produces income, and its cash flow supports permanent financing.",
-        )
+        ),
+    )
+    for check, exclusion, rationale in exclusions:
+        try:
+            if check(ctx, credit_request_id, real_estate_ids):
+                return _not_hvcre(exclusion, transaction_date, rationale)
+        except MissingFact as exc:
+            missing.append(exc)
 
     capital_pct = _contributed_capital_pct(ctx, credit_request_id)
-    if _contributed_capital_exclusion(ctx, credit_request_id, capital_pct):
-        return _not_hvcre(
-            CONTRIBUTED_CAPITAL,
-            transaction_date,
-            f"The LTV is within the limit, and the borrower contributed {capital_pct} percent of the "
-            "as-completed value before the first advance and must keep it in the project.",
-            capital_pct=capital_pct,
-        )
+    try:
+        capital_evidence = _contributed_capital_exclusion(ctx, credit_request_id, capital_pct, real_estate_ids)
+        if capital_evidence:
+            result = _not_hvcre(
+                CONTRIBUTED_CAPITAL,
+                transaction_date,
+                f"The LTV is within the limit, and the borrower contributed {capital_pct} percent of the "
+                "as-completed value before the first advance and must keep it in the project. "
+                "The LTV is compared with the dated 12 CFR 628 Appendix A Table A category limit.",
+                capital_pct=capital_pct,
+            )
+            return Result(
+                result.outcome,
+                details={**result.details, **capital_evidence},
+                rationale=result.rationale,
+                cites=result.cites,
+            )
+    except MissingFact as exc:
+        missing.append(exc)
+    if missing:
+        raise missing[0]
 
     risk_weight = ctx.param("hvcre_risk_weight_pct")
     return Result(
@@ -205,6 +229,54 @@ def _reclassification(ctx: RuleContext, request_id: str) -> Result | None:
             )
         except (KeyError, TypeError, ValueError, AttributeError):
             times_valid = False
+        # A verified EV-20 identifies the prior HVCRE decision. Keep the
+        # operative hold when an evidenced condition fails or contradicts it.
+        identity_valid = (
+            times_valid
+            and event.get("recorded_by") == actor
+            and ctx.parent("hvcre_reclassification", rid, "credit_request") == request_id
+            and property_id in properties
+            and str(prior) == event.get("prior_determination_id")
+            and isinstance(actor, str)
+            and bool(actor.strip())
+            and isinstance(decided_at, datetime)
+            and isinstance(criterion, dict)
+            and bool(criterion.get("reference"))
+            and bool(criterion.get("version"))
+            and all(
+                isinstance(item, dict)
+                and item.get("document_id")
+                and item.get("credit_request_id") == request_id
+                and item.get("collateral_id") == property_id
+                for item in evidence
+            )
+        )
+        if identity_valid:
+            failed = []
+            if completion == "N" or evidence[0].get("substantially_complete") is False:
+                failed.append("completion_finding")
+            if (
+                cash == "N"
+                or evidence[1].get("supports_debt_service") is False
+                or evidence[1].get("supports_expenses") is False
+            ):
+                failed.append("cash_flow_finding")
+            if failed:
+                return Result(
+                    INDETERMINATE,
+                    details={
+                        "prior_outcome": HVCRE,
+                        "reclassification_id": rid,
+                        "invalid_reclassification_conditions": failed,
+                    },
+                    rationale="The recorded reclassification has failed or contradictory conditions: "
+                    + ", ".join(failed)
+                    + ". The prior HVCRE result remains on file; review the act.",
+                    cites=CITES,
+                )
+            for field, value in (("completion_finding", completion), ("cash_flow_finding", cash)):
+                if value not in ("Y", "N"):
+                    raise MissingFact("hvcre_reclassification", rid, field)
         if (
             not times_valid
             or event.get("recorded_by") != actor
@@ -359,6 +431,24 @@ def _agricultural_land(ctx: RuleContext, credit_request_id: str, collateral_ids:
         return False
     if not uses or None in uses:
         raise MissingFact("credit_request", credit_request_id, "use_of_proceeds")
+    evidence = ctx.fact("credit_request", credit_request_id, "hvcre_agricultural_evidence", default=None)
+    if (
+        not isinstance(evidence, dict)
+        or not ctx.documented_request_fact(credit_request_id, "hvcre_agricultural_evidence", evidence)
+        or not ctx.request_document_linked(
+            credit_request_id, evidence.get("document_id"), "hvcre_agricultural_evidence"
+        )
+    ):
+        raise MissingFact("credit_request", credit_request_id, "hvcre_agricultural_evidence")
+    if evidence.get("credit_request_id") != credit_request_id or evidence.get("collateral_id") not in collateral_ids:
+        raise MissingFact("credit_request", credit_request_id, "hvcre_agricultural_evidence")
+    if ctx.fact("collateral", evidence["collateral_id"], "agricultural_land", default=None) != "Y":
+        raise MissingFact("credit_request", credit_request_id, "hvcre_agricultural_evidence")
+    for name in ("bona_fide_farmer", "agricultural_or_aquatic_needs"):
+        if evidence.get(name) is False:
+            return False
+        if evidence.get(name) is not True:
+            raise MissingFact("credit_request", credit_request_id, "hvcre_agricultural_evidence")
     return True
 
 
@@ -391,7 +481,9 @@ def _contributed_capital_pct(ctx: RuleContext, credit_request_id: str) -> Decima
     return capital * 100 / value
 
 
-def _contributed_capital_exclusion(ctx: RuleContext, credit_request_id: str, capital_pct: Decimal | None) -> bool:
+def _contributed_capital_exclusion(
+    ctx: RuleContext, credit_request_id: str, capital_pct: Decimal | None, collateral_ids: list[str]
+) -> bool | dict[str, str]:
     if ctx.fact("credit_request", credit_request_id, "ltv_within_supervisory_limit", default=None) == "N":
         return False
     if capital_pct is not None and capital_pct < ctx.param("hvcre_contributed_capital_pct"):
@@ -403,11 +495,83 @@ def _contributed_capital_exclusion(ctx: RuleContext, credit_request_id: str, cap
     if capital_pct is None:
         ctx.fact("credit_request", credit_request_id, "borrower_contributed_capital")
         raise MissingFact("credit_request", credit_request_id, "as_completed_value")
-    return (
+    if not (
         ctx.fact("credit_request", credit_request_id, "ltv_within_supervisory_limit") == "Y"
         and ctx.fact("credit_request", credit_request_id, "contribution_before_first_advance") == "Y"
         and ctx.fact("credit_request", credit_request_id, "capital_retention_required_by_contract") == "Y"
-    )
+    ):
+        return False
+    evidence = ctx.fact("credit_request", credit_request_id, "hvcre_capital_evidence", default=None)
+    if (
+        not isinstance(evidence, dict)
+        or not ctx.documented_request_fact(credit_request_id, "hvcre_capital_evidence", evidence)
+        or not ctx.request_document_linked(credit_request_id, evidence.get("document_id"), "hvcre_capital_evidence")
+    ):
+        raise MissingFact("credit_request", credit_request_id, "hvcre_capital_evidence")
+    category_params = {
+        "raw_land": "hvcre_ltv_raw_land_pct",
+        "land_development": "hvcre_ltv_land_development_pct",
+        "commercial_construction": "hvcre_ltv_commercial_construction_pct",
+        "residential_construction": "hvcre_ltv_residential_construction_pct",
+        "improved_property": "hvcre_ltv_improved_property_pct",
+    }
+    parameter = category_params.get(evidence.get("project_category"))
+    try:
+        review_date = date.fromisoformat(evidence["as_of_date"])
+    except (KeyError, TypeError, ValueError):
+        raise MissingFact("credit_request", credit_request_id, "hvcre_capital_evidence") from None
+    if (
+        review_date > ctx.as_of
+        or len(collateral_ids) != 1
+        or evidence.get("collateral_id") != collateral_ids[0]
+        or evidence.get("credit_request_id") != credit_request_id
+        or evidence.get("appraisal_for_extension") is not True
+        or not parameter
+        or evidence.get("lien_basis") != "all_senior_and_subject_liens"
+        or not isinstance(evidence.get("valuation_id"), str)
+    ):
+        raise MissingFact("credit_request", credit_request_id, "hvcre_capital_evidence")
+    valuation = evidence["valuation_id"]
+    if valuation not in ctx.children("collateral", collateral_ids[0], "valuation"):
+        raise MissingFact("credit_request", credit_request_id, "hvcre_capital_evidence")
+    completed = ctx.fact("valuation", valuation, "completed_at", default=None)
+    if (
+        not isinstance(completed, datetime)
+        or completed.tzinfo is None
+        or completed.date() > ctx.as_of
+        or ctx.fact("valuation", valuation, "valuation_kind", default=None) != "appraisal"
+        or ctx.fact("valuation", valuation, "value_basis", default=None) != "as_completed"
+        or ctx.fact("valuation", valuation, "relied_on_for_decision", default=None) is not True
+        or ctx.fact("valuation", valuation, "credential", default=None) not in ("state_certified", "state_licensed")
+        or ctx.fact("valuation", valuation, "value", default=None)
+        != ctx.fact("credit_request", credit_request_id, "as_completed_value")
+    ):
+        raise MissingFact("valuation", valuation, "as_completed_appraisal")
+    try:
+        total_liens = Decimal(str(evidence["total_liens"]))
+        reviewed_amount = Decimal(str(evidence["loan_amount"]))
+        reviewed_value = Decimal(str(evidence["appraised_value"]))
+        if (
+            not total_liens.is_finite()
+            or not reviewed_amount.is_finite()
+            or not reviewed_value.is_finite()
+            or reviewed_value != ctx.fact("credit_request", credit_request_id, "as_completed_value")
+            or reviewed_amount != _loan_amount(ctx, credit_request_id)
+            or total_liens < reviewed_amount
+        ):
+            raise ValueError
+    except (KeyError, ValueError, TypeError, ArithmeticError):
+        raise MissingFact("credit_request", credit_request_id, "hvcre_capital_evidence") from None
+    limit = ctx.param(parameter)  # check_rule_reads: ignore (Appendix A category)
+    value = ctx.fact("credit_request", credit_request_id, "as_completed_value")
+    if total_liens * 100 > value * limit:
+        return False
+    return {
+        "ltv_category": evidence["project_category"],
+        "ltv_limit_pct": str(limit),
+        "ltv_ratio_pct": str(total_liens * 100 / value),
+        "ltv_source": "12 CFR 628 Appendix A Table A",
+    }
 
 
 def _details(

@@ -85,3 +85,78 @@ def test_record_valuation_evidence(api):
         "delivered_at": "2027-03-18T10:00:00-06:00",
     }
     assert api.post("/applications/s01-app-1/valuation-copies", copy, OFFICER).status_code == 422
+
+
+@pytest.mark.operation("valuations.complete")
+def test_recorded_credit_decider_cannot_complete_appraisal(api):
+    from los.clock import FixedClock
+    from los.runtime import close_runtime, open_runtime
+    from los.services.facts import create_row
+    from tests.api.conftest import NOW, REFERENCE_DIR
+
+    valuation_id = order(api)
+    rt = open_runtime(api.db, clock=FixedClock(NOW), reference_dir=REFERENCE_DIR)
+    try:
+        rt.conn.execute("UPDATE app_user SET party_id = 'inst-party-appraiser' WHERE user_id = 'u-uw1'")
+        decision = create_row(rt, "credit_decision", by=OFFICER, parents={"application_id": "s01-app-1"})
+        rt.store.set(
+            "credit_decision", decision, "decided_by", ["u-uw1"], source="staff_observed", collected_by=OFFICER
+        )
+    finally:
+        close_runtime(rt)
+    facts = {
+        "valuation_kind": "appraisal",
+        "credential": "state_certified",
+        "independence_attestation": "true",
+        "no_target_value_certification": "true",
+    }
+    result = api.post(f"/valuations/{valuation_id}/complete", {"facts": facts}, "u-appraiser")
+    assert result.status_code == 422
+    assert "credit decision" in result.text
+
+
+def test_caution_assessment_and_appraisal_requirement_at_gate(api):
+    import json
+
+    def record(path, values):
+        response = api.post(path, {"values": values, "source": "document", "change_reason": "Synthetic test"}, OFFICER)
+        assert response.status_code == 200, response.text
+
+    record("/entities/collateral/s01-col-1/facts", {"collateral_type": "farm_real_estate"})
+    record("/entities/credit_request/s01-cr-1/facts", {"transaction_value": "500000.00"})
+    path = "/entities/collateral_link/s01-cl-1/facts"
+    record(path, {"appraisal_exemption_claimed": "abundance_of_caution", "taken_in_abundance_of_caution": "true"})
+    assert api.post("/applications/s01-app-1/determinations/run", {}, OFFICER).status_code == 200
+    rules = api.get("/applications/s01-app-1/determinations", OFFICER).json()["items"]
+    ar13 = next(row for row in rules if row["rule_id"] == "AR-13" and row["subject_id"] == "s01-cl-1")
+    assert ar13["outcome"] == "appraisal_licensed_or_certified"
+    assert "collateral_link:s01-cl-1:abundance_of_caution_assessment" in ar13["missing_facts"]
+    valuation_id = order(api)
+    facts = {
+        "valuation_kind": "valuation",
+        "credential": "state_licensed",
+        "independence_attestation": "true",
+        "no_target_value_certification": "true",
+    }
+    assert api.post(f"/valuations/{valuation_id}/complete", {"facts": facts}, "u-appraiser").status_code == 200
+    assert api.post(f"/valuations/{valuation_id}/rely-on", {}, "u-uw1").status_code == 200
+    gate = api.get("/applications/s01-app-1/gates/G-03", OFFICER).json()
+    assert "G03_APPRAISAL_KIND" in {item["code"] for item in gate["blockers"]}
+    facts["valuation_kind"] = "appraisal"
+    appraisal_id = order(api)
+    assert api.post(f"/valuations/{appraisal_id}/complete", {"facts": facts}, "u-appraiser").status_code == 200
+    assert api.post(f"/valuations/{appraisal_id}/rely-on", {}, "u-uw1").status_code == 200
+    gate = api.get("/applications/s01-app-1/gates/G-03", OFFICER).json()
+    assert "G03_APPRAISAL_KIND" not in {item["code"] for item in gate["blockers"]}
+    assessment = {
+        "reference": "Synthetic review",
+        "five_factors_support_without_property": True,
+        "decision_based_on_other_support": True,
+    }
+    record(path, {"abundance_of_caution_assessment": json.dumps(assessment)})
+    assert api.post("/applications/s01-app-1/determinations/run", {}, OFFICER).status_code == 200
+    rules = api.get("/applications/s01-app-1/determinations", OFFICER).json()["items"]
+    assert (
+        next(row for row in rules if row["rule_id"] == "AR-13" and row["subject_id"] == "s01-cl-1")["outcome"]
+        == "valuation"
+    )

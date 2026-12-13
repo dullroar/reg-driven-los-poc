@@ -16,6 +16,42 @@ def _order(event: Event) -> tuple[datetime, int]:
     return event.occurred_at, event.event_id
 
 
+def first_transaction_events(rt: Runtime, application_id: str, request_id: str) -> list[Event]:
+    """Find modeled first draws for this request without using another loan's draw."""
+    if (fact := rt.store.get("credit_request", request_id, "credit_form")) is not None and fact.value == "closed_end":
+        return []
+    result = []
+    for event in events_of(rt, application_id, "EV-17"):
+        if event.event_type != "EV-17":
+            continue
+        loan = event.payload.get("loan_id")
+        row = rt.conn.execute("SELECT credit_request_id FROM loan WHERE id = ?", (loan,)).fetchone() if loan else None
+        if row is None or row["credit_request_id"] == request_id:
+            result.append(event)  # An unscoped draw is uncertain, not proof of safety.
+    return result
+
+
+def consummation_events(rt: Runtime, application_id: str, request_id: str) -> list[Event]:
+    """Use request-scoped consummation; keep an ambiguous legacy event conservative."""
+    result = []
+    requests = {
+        row["id"]
+        for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,))
+    }
+    for event in events_of(rt, application_id, "EV-16"):
+        if event.event_type != "EV-16":
+            continue
+        amounts = event.payload.get("tolerance_results")
+        if isinstance(amounts, dict):
+            if not amounts or request_id in amounts:
+                result.append(event)
+            continue
+        scope = event.payload.get("credit_request_id") or event.payload.get("subject_id")
+        if scope == request_id or scope not in requests:
+            result.append(event)
+    return result
+
+
 def unavailable_score_timing(evidence: dict, sent_at: datetime) -> bool:
     """Prove the (f) timing by prompt delivery or a review tied to this particular send time."""
     try:
@@ -198,7 +234,8 @@ def _joint_communication(
 def matching_stop(rt: Runtime, application_id: str, duty: ScoreDuty, registered: list[ScoreDuty]) -> Event | None:
     """Return the first valid delivery for this occurrence, leaving ambiguous evidence unmatched."""
     events = events_of(rt, application_id)
-    closing = [e for e in events if e.event_type == "EV-16"]
+    closing = consummation_events(rt, application_id, duty.request_id)
+    first_transactions = first_transaction_events(rt, application_id, duty.request_id)
     for event in events:
         if event.event_type != "risk_based_pricing_notice_sent":
             continue
@@ -219,6 +256,8 @@ def matching_stop(rt: Runtime, application_id: str, duty: ScoreDuty, registered:
             ):
                 continue
         if event.event_id <= duty.trigger.event_id or _order(event) < _order(duty.trigger):
+            continue
+        if any(_order(event) >= _order(first) for first in first_transactions):
             continue
         linked = set(payload["communication_ids"])
         claim = (payload.get("score_duty_id"), payload.get("score_duty_ids"))

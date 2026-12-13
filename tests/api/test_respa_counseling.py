@@ -238,3 +238,55 @@ def test_respa_counseling_real_terminal_and_reversal_keep_original_history(api, 
         assert any(r["trigger_event_id"] == reversal and r["status"] == "open" and r["due_at"] is None for r in rows)
     else:
         assert not any(r["trigger_event_id"] == reversal for r in rows)
+
+
+@pytest.mark.spec("DL-35", "227")
+def test_respa_counseling_no_list_stays_open_through_the_due_day(api):
+    coverage(api)
+    trigger(api, "2027-02-26T10:00:00-06:00", ["2027-03-01", "2027-03-02", "2027-03-03"])
+    assert duty(api)["status"] == "open"
+    assert api.post("/clock", {"now": "2027-03-03T23:59:00-06:00"}, "u-admin").status_code == 200
+    assert duty(api)["status"] == "open"
+    assert api.post("/clock", {"now": "2027-03-04T00:01:00-06:00"}, "u-admin").status_code == 200
+    assert duty(api)["status"] == "open"  # Stored row does not refresh just because time passed.
+    assert api.post("/jobs/daily", {"today": "2027-03-04"}, "u-admin").status_code == 200
+    assert duty(api)["status"] == "missed"
+
+
+@pytest.mark.spec("DL-35", "227")
+def test_respa_counseling_same_day_denial_stays_review_after_daily_job(api):
+    assert api.post("/clock", {"now": "2027-03-05T11:00:00-06:00"}, "u-admin").status_code == 200
+    coverage(api)
+    trigger(api, "2027-02-26T10:00:00-06:00", ["2027-03-01", "2027-03-02", "2027-03-03"])
+    record_real_event(api, "EV-10", "2027-03-03T11:00:00-06:00", {"decision": "deny", "affected_request_ids": [CREDIT]})
+    assert duty(api)["status"] == "open"
+    import sqlite3
+
+    with sqlite3.connect(api.db) as conn:
+        conn.execute(
+            "UPDATE deadline SET due_at='2027-03-03' WHERE deadline_rule_id='DL-35' AND application_id=?", (APP,)
+        )
+    assert api.post("/jobs/daily", {"today": "2027-03-05"}, "u-admin").status_code == 200
+    assert duty(api)["status"] == "open"
+    assert api.post("/jobs/daily", {"today": "2027-03-05"}, "u-admin").status_code == 200
+    assert duty(api)["status"] == "open"
+
+
+@pytest.mark.spec("DL-35", "227")
+def test_respa_daily_job_uses_requested_date_and_is_idempotent(api):
+    import sqlite3
+
+    assert api.post("/clock", {"now": "2027-03-05T11:00:00-06:00"}, "u-admin").status_code == 200
+    coverage(api)
+    trigger(api, "2027-02-26T10:00:00-06:00", ["2027-03-01", "2027-03-02", "2027-03-03"])
+    with sqlite3.connect(api.db) as conn:
+        conn.execute("UPDATE deadline SET status='open' WHERE deadline_rule_id='DL-35' AND application_id=?", (APP,))
+    first = api.post("/jobs/daily", {"today": "2027-03-02"}, "u-admin")
+    assert first.status_code == 200, first.text
+    assert duty(api)["status"] == "open"
+    later = api.post("/jobs/daily", {"today": "2027-03-04"}, "u-admin")
+    assert later.status_code == 200, later.text
+    assert duty(api)["status"] == "missed"
+    again = api.post("/jobs/daily", {"today": "2027-03-04"}, "u-admin")
+    assert again.status_code == 200, again.text
+    assert again.json()["missed"] == 0

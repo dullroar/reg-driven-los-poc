@@ -539,3 +539,105 @@ def test_a_missing_community_participation_is_indeterminate_and_names_the_fact()
     result = run(context(determinations=[determination(community_participates=None)]))
     assert result.outcome == "indeterminate"
     assert "flood_determination:FD1:community_participates" in result.missing_facts
+
+
+def test_requested_amount_alone_does_not_establish_original_small_loan_principal():
+    result = run(context(credit_request={"note_amount": None, "requested_amount": Decimal("4000"), "term_months": 12}))
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:note_amount" in result.missing_facts
+
+
+def test_small_loan_exemption_with_unknown_term_needs_review():
+    result = run(context(credit_request={"note_amount": Decimal("4000"), "term_months": None}))
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:term_months" in result.missing_facts
+
+
+def test_pledged_contents_increase_the_combined_maximum_before_one_balance_cap():
+    record = {
+        "pledged": True,
+        "building_id": "S1",
+        "nfip_limit": "100000",
+        "insurable_value": "80000",
+        "reference": "evidence",
+    }
+    result = run(
+        context(
+            credit_request={"note_amount": Decimal("200000"), "flood_contents_collateral": record},
+            structures=[structure(HOUSE, insurable_value=Decimal("150000"))],
+        )
+    )
+    assert result.outcome == "designated_loan"
+    assert result.details["required_coverage"] == "200000.00"
+    assert result.details["contents"] == {"building_id": "S1", "cap": "80000.00"}
+
+
+@pytest.mark.parametrize(
+    "change", [{"building_id": "OTHER"}, {"insurable_value": None}, {"pledged": "Unknown"}, {"reference": ""}]
+)
+def test_pledged_contents_needs_scoped_limits_and_evidence(change):
+    record = {
+        "pledged": True,
+        "building_id": "S1",
+        "nfip_limit": "100000",
+        "insurable_value": "80000",
+        "reference": "evidence",
+        **change,
+    }
+    result = run(context(credit_request={"flood_contents_collateral": record}))
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:flood_contents_collateral" in result.missing_facts
+
+
+@pytest.mark.parametrize(
+    "change", [{"pledged": 1}, {"pledged": 0}, {"nfip_limit": "1e1000"}, {"insurable_value": "0.001"}]
+)
+def test_contents_invalid_boolean_or_money_remains_indeterminate(change):
+    record = {
+        "pledged": True,
+        "building_id": "S1",
+        "nfip_limit": "100000",
+        "insurable_value": "80000",
+        "reference": "evidence",
+        **change,
+    }
+    assert run(context(credit_request={"flood_contents_collateral": record})).outcome == "indeterminate"
+
+
+def test_short_amount_without_original_note_with_term_over_one_year_is_not_exempt():
+    result = run(context(credit_request={"note_amount": None, "requested_amount": Decimal("4000"), "term_months": 13}))
+    assert result.outcome == "designated_loan"
+
+
+def test_known_flood_zone_survives_missing_form_date():
+    result = run(context(determinations=[determination(determination_date=None)]))
+    assert result.outcome == "designated_loan"
+    assert result.details["notice_required"] is True
+    assert result.details["required_coverage"] == "250000.00"
+
+
+def test_unpledged_contents_with_recorded_pledged_scope_is_a_conflict():
+    record = {
+        "pledged": False,
+        "building_id": "S1",
+        "nfip_limit": "100000",
+        "insurable_value": "80000",
+        "reference": "evidence",
+    }
+    assert run(context(credit_request={"flood_contents_collateral": record})).outcome == "indeterminate"
+
+
+def test_detached_personal_exemption_wins_over_missing_small_loan_term():
+    result = run(context(structures=[GARAGE], credit_request={"note_amount": Decimal("4000"), "term_months": None}))
+    assert result.outcome == "exempt"
+    assert result.details["exemption"] == "detached_non_residential_structure"
+
+
+def test_state_owned_exemption_does_not_need_small_loan_amount():
+    result = run(
+        context(
+            collateral={"state_owned_self_insured": True}, credit_request={"note_amount": None, "term_months": None}
+        )
+    )
+    assert result.outcome == "exempt"
+    assert result.details["exemption"] == "state_owned_self_insured"

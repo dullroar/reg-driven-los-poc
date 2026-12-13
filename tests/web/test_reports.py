@@ -245,7 +245,10 @@ def test_the_reports_page_has_one_row_for_each_regime_with_its_receiver(client):
         cells = re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, flags=re.S)
         assert len(cells) == 5
         if regime["regime_id"] in ("hmda", "ybs"):
-            assert cells[1].strip() == "to verify"
+            if regime["regime_id"] == "ybs":
+                assert cells[1].strip() == "Funding Farm Credit Bank or Agricultural Credit Bank"
+            else:
+                assert cells[1].strip() == "to verify"
             assert f'href="/reports/{regime["regime_id"]}"' in cells[4]
         else:
             assert cells[1].strip() == regime["regulator"]

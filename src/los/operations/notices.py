@@ -20,7 +20,13 @@ from los.deadlines.score_duties import active_duties
 from los.errors import ControlError, FactError, LosError, WorkflowError
 from los.notices import content
 from los.notices.render import appraisal_notice_data, notice_of_action_data, render
-from los.notices.send import DOCUMENTARY_PREVIEWS, check_applies, load_notices, territory_recipients
+from los.notices.send import (
+    DOCUMENTARY_PREVIEWS,
+    check_applies,
+    load_notices,
+    record_electronic_evidence,
+    territory_recipients,
+)
 from los.notices.send import record_receipt as record_communication_receipt
 from los.operations.registry import BadRequest, Call, GateBlocked, NotFound, operation
 from los.rules.determinations import current, effective_outcome
@@ -355,6 +361,36 @@ def send_closing_disclosure(call: Call) -> dict:
 
 
 @operation(
+    "notices.record_electronic_evidence",
+    "POST",
+    "/applications/{application_id}/electronic-delivery-evidence",
+    summary="Record electronic delivery evidence for one recipient",
+    roles=("loan_officer", "customer_service_rep", "compliance"),
+    body={"party_id": "Id", "kind": "Code", "occurred_at": "Timestamp", "evidence": "Object"},
+)
+def record_delivery_evidence(call: Call) -> dict:
+    """Record a sourced agreement, consumer consent, withdrawal, material change or delivery assessment.
+
+    Each evidence object needs `reference`. A delivery also names `notice_id`, `form` and `retainable`.
+    Consumer consent names `disclosures_at`, `hardware_statement_at`, `confirmation_at`, `notice_ids`, `form`,
+    and true values for `affirmative`, `electronic_confirmation`, `access_demonstrated` and
+    `required_statement_complete` and `hardware_statement_complete`. A renewed consent after a material change
+    also needs `revised_withdrawal_rights` true. Timestamps include offsets. Evidence is an assertion for review.
+    """
+    app = _application(call)
+    evidence_id = record_electronic_evidence(
+        call.rt,
+        app,
+        call.body["party_id"],
+        call.body["kind"],
+        call.body["occurred_at"],
+        call.body["evidence"],
+        by=call.user["user_id"],
+    )
+    return {"evidence_id": evidence_id}
+
+
+@operation(
     "notices.send",
     "POST",
     "/applications/{application_id}/notices/{notice_id}/send",
@@ -454,7 +490,8 @@ def _communication(call: Call) -> Any:
 def get_communication(call: Call) -> dict:
     """Result: `{"communication_id", "application_id", "notice_id", "template_version", "recipient_party_id",
     "is_copy", "method", "sent_at", "received_at", "receipt_basis", "e_consent_id", "content" (the text as sent),
-    "content_sha256", "data_snapshot" (an object), "retention_class", "created_at", "created_by"}`. 404 for an
+    "content_sha256", "data_snapshot" (an object), "electronic_evidence" (linked evidence), "retention_class",
+    "created_at", "created_by"}`. 404 for an
     unknown communication."""
     row = _communication(call)
     return {
@@ -469,6 +506,21 @@ def get_communication(call: Call) -> dict:
         "received_at": row["received_at"],
         "receipt_basis": row["receipt_basis"],
         "e_consent_id": row["e_consent_id"],
+        "electronic_evidence": [
+            {
+                "evidence_id": item["evidence_id"],
+                "kind": item["kind"],
+                "occurred_at": item["occurred_at"],
+                "evidence": json.loads(item["evidence"]),
+                "recorded_at": item["recorded_at"],
+                "recorded_by": item["recorded_by"],
+            }
+            for item in call.rt.conn.execute(
+                "SELECT e.* FROM electronic_delivery_evidence e JOIN communication_electronic_evidence l "
+                "ON l.evidence_id = e.evidence_id WHERE l.communication_id = ? ORDER BY e.evidence_id",
+                (row["communication_id"],),
+            ).fetchall()
+        ],
         "content": row["content"],
         "content_sha256": row["content_sha256"],
         "data_snapshot": json.loads(row["data_snapshot"]),

@@ -91,3 +91,18 @@ def test_exactly_one_valuation_is_relied_on(rt):
     assert [f.value for f in flags()] == [True, False]
     valuation.mark_relied_on(rt, second, by=USER)
     assert [f.value for f in flags()] == [False, True]
+
+
+def test_completion_rejects_the_recorded_credit_decider(rt):
+    from los.services.facts import create_row
+
+    app, collateral_id = collateral(rt)
+    valuation_id = valuation.order_valuation(rt, collateral_id, by=USER, evaluator_party_id="p1")
+    rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles, party_id) VALUES ('decider', 'Example', '[]', 'p1')"
+    )
+    decision = create_row(rt, "credit_decision", by=USER, parents={"application_id": app})
+    rt.store.set("credit_decision", decision, "decided_by", ["decider"], source="staff_observed", collected_by=USER)
+    with pytest.raises(FactError, match="credit decision"):
+        valuation.complete_valuation(rt, valuation_id, {"valuation_kind": "appraisal", **CONFIRMED}, by=USER)
+    assert rt.store.get("valuation", valuation_id, "completed_at") is None

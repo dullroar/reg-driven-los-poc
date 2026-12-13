@@ -164,6 +164,8 @@ def test_the_five_parts_of_a_booked_home_loan(booked):
     assert all(item["rationale"] and item["citations"] and item["evaluated_at"] for item in trid["determinations"])
     estimate = next(item for item in trid["deadlines"] if item["deadline_rule_id"] == "DL-01")
     assert estimate["status"] == "met" and estimate["due_at"] and estimate["met_by"]["event_type"] == "EV-05"
+    assert estimate["subject_ref"] and estimate["trigger"]["event_type"] and estimate["trigger"]["occurred_at"]
+    assert "note" in estimate
     assert [item["notice_id"] for item in trid["notices"]] == ["N-08-LE", "N-08-CD"]
     assert all(item["sent_at"] and item["method"] == "in_person" for item in trid["notices"])
     assert all(item["overrides"] == [] for item in found["regimes"])

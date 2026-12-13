@@ -231,3 +231,41 @@ def test_evaluator_list_scope_does_not_reuse_a_prior_review_request(denied):
     assert review.evaluator_list_scope(denied, APP, sent) is None
     with pytest.raises(FactError):
         review.evaluator_list_received(denied, APP, sent.event_id, "P1", date(2027, 5, 6), "receipt", by=USER)
+
+
+def test_committee_decision_cannot_precede_the_scheduled_meeting(denied):
+    to_review(denied)
+    denied.clock.set(datetime(2027, 5, 6, 12, tzinfo=ZoneInfo(INSTITUTION_ZONE)))
+    review.schedule_committee(denied, APP, date(2027, 6, 1), by=USER)
+    with pytest.raises(ControlError, match="before the committee meeting"):
+        review.committee_decision(
+            denied,
+            APP,
+            False,
+            [],
+            by=USER,
+            sent_at=datetime(2027, 5, 31, 12, tzinfo=ZoneInfo(INSTITUTION_ZONE)),
+        )
+    assert status_of(denied, APP) == "under_review"
+    assert not events_of(denied, APP, "committee_decision_made")
+    assert not denied.conn.execute("SELECT 1 FROM communication WHERE template_id = 'N-09'").fetchone()
+    review.committee_decision(
+        denied,
+        APP,
+        False,
+        [],
+        by=USER,
+        sent_at=datetime(2027, 6, 1, 12, tzinfo=ZoneInfo(INSTITUTION_ZONE)),
+    )
+    assert status_of(denied, APP) == "underwriting"
+
+
+def test_prior_review_meeting_does_not_bind_a_new_review(denied):
+    from los.workflow.events import record_event
+
+    to_review(denied)
+    denied.clock.set(datetime(2027, 5, 6, 12, tzinfo=ZoneInfo(INSTITUTION_ZONE)))
+    review.schedule_committee(denied, APP, date(2027, 6, 1), by=USER)
+    record_event(denied, APP, "EV-13", by=USER, payload={"party_id": "P1"})
+    review.committee_decision(denied, APP, False, [], by=USER)
+    assert status_of(denied, APP) == "underwriting"

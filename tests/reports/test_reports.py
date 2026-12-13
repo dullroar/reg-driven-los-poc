@@ -74,6 +74,7 @@ def hrt(rt):
     """A runtime with one finished application that AR-08 calls reportable, with a complete register row."""
     zone = ZoneInfo(INSTITUTION_ZONE)
     _row(rt, "party", PARTY)
+    _fact(rt, "party", PARTY, "party_kind", "individual")
     _row(rt, "application", APP)
     _row(rt, "application_party", "AP1", application_id=APP, party_id=PARTY)
     _fact(rt, "application_party", "AP1", "role", "applicant")
@@ -199,7 +200,18 @@ def test_hmda_does_not_export_reg_b_marital_status_or_a_non_applicant(hrt):
     _row(hrt, "application_party", "AP2", application_id=APP, party_id="P2")
     _fact(hrt, "application_party", "AP2", "role", "authorized_signer")
     monitoring.record(hrt, APP, PARTY, {"marital_status": "married"}, by="u-compliance", user_roles=COMPLIANCE)
-    monitoring.record(hrt, APP, "P2", {"sex": "male"}, by="u-compliance", user_roles=COMPLIANCE)
+    # A historical restricted row may predate the current recipient guard.
+    _row(hrt, "monitoring_information", "historical-p2", application_id=APP, party_id="P2")
+    hrt.store.set(
+        "monitoring_information",
+        "historical-p2",
+        "sex",
+        "male",
+        source="applicant_stated",
+        collected_by="u-compliance",
+        change_reason="historical fixture",
+        restricted_ok=True,
+    )
     row = hmda.build_row(hrt, CR, by="u-compliance", user_roles=COMPLIANCE)
     assert row["monitoring"] == {PARTY: {"sex": "female"}}
 

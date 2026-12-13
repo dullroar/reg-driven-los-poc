@@ -217,6 +217,13 @@ def committee_decision(
         if deciders and by in deciders.value:
             raise ControlError("A decision maker of the reviewed loan cannot decide its review.", spec_ids=("079",))
     with transaction(rt.conn):
+        meeting = last_event(rt, application_id, COMMITTEE_MEETING)
+        request = last_event(rt, application_id, REVIEW_REQUEST)
+        if meeting and request and meeting.event_id > request.event_id and meeting.occurred_at >= request.occurred_at:
+            meeting_date = date.fromisoformat(meeting.payload["meeting_date"])
+            decision_date = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            if decision_date < meeting_date:
+                raise ControlError("A committee decision cannot be before the committee meeting.", spec_ids=("DL-21",))
         event = record_event(
             rt,
             application_id,

@@ -28,6 +28,7 @@ def context(
     statements=USUAL_STATEMENTS,
     requested_amount="100000.00",
     rural_home_loans_outstanding="149000000.00",
+    processing_throughput=None,
 ):
     """One application APP1 with one credit request CR1 and one principal applicant P1.
 
@@ -63,6 +64,10 @@ def context(
             "use_of_proceeds": use,
             "amount": Decimal(amount),
         }
+        if use == "processing_marketing" and processing_throughput is not None:
+            facts[("purpose_allocation", allocation_id)]["borrower_regularly_produces_throughput"] = (
+                processing_throughput
+            )
         parents[("purpose_allocation", allocation_id, "credit_request")] = "CR1"
     children[("credit_request", "CR1", "purpose_allocation")] = allocation_ids
 
@@ -251,3 +256,21 @@ def test_a_missing_posture_is_indeterminate_and_names_the_fact():
     result = run(context(posture=None))
     assert result.outcome == "indeterminate"
     assert result.missing_facts == ("party:P1:farming_posture",)
+
+
+@pytest.mark.parametrize("evidence", [None, "Unknown"])
+def test_processing_financing_for_a_farmer_needs_borrower_throughput_evidence(evidence):
+    ctx = context(allocations=(("agricultural", "processing_marketing", "100000.00"),), processing_throughput=evidence)
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert "purpose_allocation:PA1:borrower_regularly_produces_throughput" in result.missing_facts
+
+
+def test_processing_financing_records_failed_and_supported_throughput():
+    allocation = (("agricultural", "processing_marketing", "100000.00"),)
+    failed = run(context(allocations=allocation, processing_throughput="N"))
+    assert failed.outcome == "full_time"
+    assert failed.details["purpose_allocation_ids_outside_scope"] == ["PA1"]
+    supported = run(context(allocations=allocation, processing_throughput="Y"))
+    assert supported.outcome == "full_time"
+    assert supported.details["purpose_allocation_ids_outside_scope"] == []

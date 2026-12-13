@@ -5,7 +5,7 @@ It is the fact `expected_closing_date` and also the evaluation date. The default
 true: age 57, 37 years of farming, and a gross cash farm income of 500000.00.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -375,6 +375,83 @@ def test_an_entity_that_signs_alone_gives_its_own_income():
     assert result.outcome == "ybs"
 
 
+def test_closely_held_entity_small_income_does_not_require_a_material_owner():
+    result = run(context(entity("E1", income="100000.00"), owners=[owner("O1", "E1", influence="N")]))
+    assert result.details["young"] is False
+    assert result.details["beginning"] is False
+    assert result.details["small"] is True
+
+
+def test_actual_loan_date_supersedes_planned_date():
+    ctx = context(person("P1", born=date(1991, 3, 2)), on=date(2027, 3, 1), as_of=date(2027, 3, 2))
+    ctx._source._children[("credit_request", "CR1", "loan")] = ["L1"]
+    ctx._source._facts[("loan", "L1")] = {"consummated_at": datetime(2027, 3, 2, 18, tzinfo=UTC)}
+    result = run(ctx)
+    assert result.details["transaction_date"] == "2027-03-02"
+    assert result.details["young"] is False
+
+
+def test_historical_loan_date_requires_effective_parameter_rows():
+    ctx = context(
+        person("P1"),
+        on=date(2025, 12, 31),
+        as_of=date(2027, 3, 1),
+        request_facts=scoped_request(basis=ybs_scope(filing_year=2025)),
+    )
+    ctx._source.param = lambda name, day: (PARAMS[name], f"2026:{name}") if day >= date(2026, 1, 1) else None
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ("parameter:ybs_young_max_age:value",)
+
+
+def test_bookletter_parameter_rows_start_in_2024(rt):
+    for year, expected in ((2023, "indeterminate"), (2024, "not_ybs")):
+        ctx = context(
+            person("P1"),
+            on=date(year, 6, 1),
+            as_of=date(2027, 3, 1),
+            request_facts=scoped_request(basis=ybs_scope(filing_year=year)),
+        )
+        ctx._source.param = rt.params.get
+        result = run(ctx)
+        assert result.outcome == expected
+        if year == 2024:
+            assert all(ctx.params_read[name] for name in PARAMS)
+
+
+def test_pre_2026_new_entity_small_interpretation_needs_policy_review():
+    ctx = context(
+        entity("E1", income="100000"),
+        owners=[owner("O1", "E1", influence="N")],
+        on=date(2025, 6, 1),
+        as_of=date(2027, 3, 1),
+        request_facts=scoped_request(basis=ybs_scope(filing_year=2025)),
+    )
+    result = run(ctx)
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ()
+    assert "policy review" in result.rationale
+
+
+def test_experience_uses_recorded_year_when_anniversary_day_is_unavailable():
+    result = run(context(person("P1", began=2017), on=date(2027, 3, 1)))
+    assert result.details["beginning"] is True
+
+
+@pytest.mark.parametrize(
+    ("changes", "attribute"),
+    [
+        ({"born": date(2027, 3, 2)}, "date_of_birth"),
+        ({"began": 2028}, "year_began_farming"),
+    ],
+)
+def test_impossible_borrower_chronology_needs_review(changes, attribute):
+    result = run(context(person("P1", **changes)))
+    assert result.outcome == "indeterminate"
+    assert result.missing_facts == ()
+    assert result.details["invalid_fact"] == f"party:P1:{attribute}"
+
+
 def test_ybs_public_entity_does_not_qualify_even_with_low_income():
     result = run(context(entity("E1", closely_held="N", income="100000.00")))
     assert result.outcome == "not_ybs"
@@ -385,7 +462,8 @@ def test_ybs_nonfarmer_influential_owner_does_not_qualify_entity():
     item = owner("O1", "E1", born=date(2000, 1, 1))
     item["facts"].update(owns_agricultural_land="N", produces_agricultural_products="N")
     result = run(context(entity("E1", income="100000.00"), owners=[item]))
-    assert result.outcome == "not_ybs" and result.details["young"] is False and result.details["small"] is False
+    assert result.outcome == "ybs" and result.details["young"] is False
+    assert result.details["beginning"] is False and result.details["small"] is True
 
 
 def test_ybs_unknown_influential_owner_farmer_status_is_unresolved():

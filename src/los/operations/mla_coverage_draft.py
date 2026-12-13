@@ -492,15 +492,18 @@ def mapr_evidence(call: Call) -> dict:
         event = next(
             (
                 e
-                for e in events_of(call.rt, app, "mla_mapr_attested_draft")
-                if e.payload == payload and e.evidence_document_ids == docs
+                for e in reversed(events_of(call.rt, app, "mla_mapr_attested_draft"))
+                if e.payload.get("credit_request_id") == req
             ),
             None,
         )
-        if event is None:
+        if event is None or event.payload != payload or event.evidence_document_ids != docs:
             event = record_event(
                 call.rt, app, "mla_mapr_attested_draft", by=call.user["user_id"], payload=payload, evidence=list(docs)
             )
+            from los.rules.engine import run_rules
+
+            run_rules(call.rt, app)
     return {"event_id": event.event_id, "verification": "staff_attested_not_independently_authenticated"}
 
 

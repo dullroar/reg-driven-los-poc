@@ -780,3 +780,16 @@ def loan_estimate_original_values(app_rt):
     }
     record_loan_estimate_evidence(Call(app_rt, {"user_id": "u1"}, path, body=body))
     return app_rt
+
+
+@pytest.mark.spec("N-05", "DL-25")
+def test_n05_rejects_an_oral_send_and_allows_written_delivery(app_rt):
+    from los.deadlines.conditions import condition_state
+    from los.services.disclosures import send_rate_review_notice
+
+    with pytest.raises(ControlError, match="requires written delivery"):
+        send_rate_review_notice(app_rt, APP, by="u1", method="oral")
+    assert not events_of(app_rt, APP, "notice_sent:N-05")
+    assert condition_state(app_rt, APP, "DL-25") == "open"
+    send_rate_review_notice(app_rt, APP, by="u1", method="us_mail")
+    assert condition_state(app_rt, APP, "DL-25") == "met"
