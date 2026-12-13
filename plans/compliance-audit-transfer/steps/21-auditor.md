@@ -7,9 +7,14 @@ touches:
   - src/los/reports/regimes.py
   - src/los/reports/lineage.py
   - src/los/operations/compliance_file.py
+  # Show the same scoped audit evidence in the examiner's existing browser and print view.
+  - src/los/web/templates/compliance_file/show.html
   - tests/reports/test_compliance_file.py
   - tests/reports/test_regimes.py
   - tests/api/test_compliance_file.py
+  - tests/web/test_compliance_file.py
+  - docs/api.md
+  - docs/openapi.json
   - docs/spec/issues/**
   - plans/compliance-audit-transfer/records/auditor.md
 lane: none
