@@ -102,3 +102,8 @@ On 2026-12-12, the repaired role matrix passed all 24 tests. The unchanged
 E-SIGN gate passed 78 tests and checked 138 issue files with no problems.
 API documentation parity, generated API documents and context checks passed.
 The API tests ran outside the sandbox with the offline cache.
+
+The full check passed on the repaired E-SIGN snapshot with the role matrix
+commit `d9b2e5f` on 2026-12-12. Lint and formatting passed, followed by
+26 catalog tests, 5,044 other tests and 23 subtests. The exact run used the
+offline dependency cache and ran outside the sandbox.
