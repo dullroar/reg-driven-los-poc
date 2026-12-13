@@ -32,7 +32,6 @@ from los.workflow.events import REGISTERED_TYPES, events_of, record_event, regis
 METHODS = ("in_person", "us_mail", "courier", "electronic", "oral")
 BASES = ("actual", "presumed")
 RECEIPT_EVENT_OF_N01 = "EV-11"
-NATURAL_PERSON_KIND = "individual"
 DOCUMENTARY_PREVIEWS = {
     "N-14": "DL-35",
     "N-15": "DL-36",
@@ -84,24 +83,160 @@ def _aware(value: datetime, what: str) -> datetime:
 def _is_natural_person(rt: Runtime, party_id: str) -> bool:
     """A party is a natural person unless its kind is on file and is not `individual` (the restrictive reading)."""
     fact = rt.store.get("party", party_id, "party_kind")
-    return fact is None or fact.value == NATURAL_PERSON_KIND
+    return fact is None or fact.value != "legal_entity"
+
+
+def record_electronic_evidence(
+    rt: Runtime, application_id: str, party_id: str, kind: str, occurred_at: datetime, evidence: dict, *, by: str
+) -> str:
+    """Record sourced electronic-delivery evidence for this application and recipient."""
+    _aware(occurred_at, "The evidence time")
+    if not by or occurred_at > rt.clock.now():
+        raise FactError("Electronic evidence needs a recorder and a current or past event time.")
+    if kind not in {"agreement", "consumer_consent", "withdrawal", "material_change", "delivery"}:
+        raise FactError("The electronic evidence kind is not supported.")
+    if (
+        not isinstance(evidence, dict)
+        or not isinstance(evidence.get("reference"), str)
+        or not evidence["reference"].strip()
+    ):
+        raise FactError("Electronic evidence needs a source reference.")
+    if kind == "consumer_consent":
+        for field in ("disclosures_at", "hardware_statement_at", "confirmation_at"):
+            value = _evidence_time(evidence.get(field))
+            if value is not None and value > rt.clock.now():
+                raise FactError("Electronic evidence cannot attest to a future act.")
+    _check_recipients(rt, application_id, [party_id])
+    evidence_id = new_id()
+    with transaction(rt.conn):
+        rt.conn.execute(
+            "INSERT INTO electronic_delivery_evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                evidence_id,
+                application_id,
+                party_id,
+                kind,
+                occurred_at.isoformat(),
+                json.dumps(evidence, sort_keys=True),
+                rt.clock.now().isoformat(),
+                by,
+            ),
+        )
+    return evidence_id
+
+
+def _consumer_scope(rt: Runtime, application_id: str, party_id: str) -> bool:
+    """Unknown purpose conservatively uses the consumer safeguards."""
+    if not _is_natural_person(rt, party_id):
+        return False
+    from los.rules.base import RuleContext, evaluate
+    from los.rules.sources import DatabaseSource
+
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    return not requests or any(
+        evaluate("AR-01", RuleContext(source, rt.clock.today()), row[0]).outcome
+        not in {"agricultural", "business_commercial"}
+        for row in requests
+    )
+
+
+def _evidence_time(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+        return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
+    except ValueError:
+        return None
 
 
 @implements("N-R3")
-def _consent_for(rt: Runtime, party_id: str, sent_at: datetime) -> str | None:
-    """Return the ID of the E-SIGN consent that came before `sent_at`. Stop when a natural person has none."""
-    if not _is_natural_person(rt, party_id):
-        return None
+def _delivery_evidence(rt: Runtime, app: str, party: str, notice: str, sent_at: datetime) -> list[str]:
     rows = rt.conn.execute(
-        "SELECT e_consent_id, consented_at FROM e_consent WHERE party_id = ? ORDER BY consented_at", (party_id,)
+        "SELECT * FROM electronic_delivery_evidence WHERE application_id = ? AND party_id = ?", (app, party)
     ).fetchall()
-    before = [row["e_consent_id"] for row in rows if datetime.fromisoformat(row["consented_at"]) < sent_at]
-    if not before:
+    events = sorted(
+        (
+            (datetime.fromisoformat(row["occurred_at"]), row, json.loads(row["evidence"]))
+            for row in rows
+            if datetime.fromisoformat(row["occurred_at"]) <= sent_at
+        ),
+        key=lambda x: x[0],
+    )
+    agreement = [
+        item
+        for item in events
+        if item[1]["kind"] == "agreement"
+        and item[0] < sent_at
+        and datetime.fromisoformat(item[1]["recorded_at"]) <= sent_at
+    ]
+    delivery = [
+        item
+        for item in events
+        if item[0] < sent_at and item[1]["kind"] == "delivery" and item[2].get("notice_id") == notice
+    ]
+    if (
+        not agreement
+        or not delivery
+        or delivery[-1][2].get("retainable") is not True
+        or not isinstance(delivery[-1][2].get("form"), str)
+        or not delivery[-1][2]["form"].strip()
+        or (len(delivery) > 1 and delivery[-1][0] == delivery[-2][0])
+    ):
         raise ControlError(
-            f"The party '{party_id}' gave no E-SIGN consent before the electronic notice (N-R3).",
+            "Electronic delivery needs the recipient's agreement and retainable record evidence (N-R3).",
             spec_ids=("N-R3",),
         )
-    return before[0]
+    if any(row["kind"] == "withdrawal" and when >= agreement[-1][0] for when, row, _ in events):
+        raise ControlError("The electronic agreement was withdrawn (N-R3).", spec_ids=("N-R3",))
+    selected = [agreement[-1][1]["evidence_id"], delivery[-1][1]["evidence_id"]]
+    if not _consumer_scope(rt, app, party):
+        return selected
+    consent = []
+    for when, row, data in events:
+        if row["kind"] != "consumer_consent" or datetime.fromisoformat(row["recorded_at"]) > sent_at:
+            continue
+        disclosure = _evidence_time(data.get("disclosures_at"))
+        hardware = _evidence_time(data.get("hardware_statement_at"))
+        confirmation = _evidence_time(data.get("confirmation_at"))
+        prior_changes = [t for t, r, _ in events if r["kind"] == "material_change" and t < when]
+        if (
+            not any(
+                r["kind"] == "material_change" and when <= t <= confirmation
+                for t, r, _ in events
+                if confirmation is not None
+            )
+            and disclosure is not None
+            and hardware is not None
+            and confirmation is not None
+            and disclosure < when
+            and hardware < when <= confirmation <= rt.clock.now()
+            and confirmation < sent_at
+            and data.get("affirmative") is True
+            and data.get("electronic_confirmation") is True
+            and data.get("access_demonstrated") is True
+            and data.get("required_statement_complete") is True
+            and data.get("hardware_statement_complete") is True
+            and (not prior_changes or (hardware > max(prior_changes) and data.get("revised_withdrawal_rights") is True))
+            and isinstance(data.get("notice_ids"), list)
+            and notice in data["notice_ids"]
+            and data.get("form") == delivery[-1][2]["form"]
+        ):
+            consent.append((confirmation, row))
+    if not consent:
+        raise ControlError(
+            "Electronic delivery needs current consumer consent, statements and access evidence (N-R3).",
+            spec_ids=("N-R3",),
+        )
+    confirmed_at, consent_row = max(consent, key=lambda item: item[0])
+    if any(
+        kind_row["kind"] in {"withdrawal", "material_change"} and when >= confirmed_at for when, kind_row, _ in events
+    ):
+        raise ControlError(
+            "Electronic consent needs review after withdrawal or a material change (N-R3).", spec_ids=("N-R3",)
+        )
+    return [*selected, consent_row["evidence_id"]]
 
 
 def record_e_consent(rt: Runtime, party_id: str, consented_at: datetime, method: str, *, by: str) -> str:
@@ -222,7 +357,7 @@ def send_notice(
     """Render a notice, store one communication for each recipient and record the send event once.
 
     The first recipient is the designated one and gets the original. The others get copies (N-R2). An
-    electronic notice to a natural person needs an e-consent dated before `sent_at` (N-R3). Nothing is
+    Electronic delivery needs the recipient evidence required by N-R3 and institution policy. Nothing is
     stored when one check fails. When `data_by_recipient` is supplied, it must name every recipient exactly;
     its values replace `data` for rendering. Return the communication IDs in recipient order.
     """
@@ -253,15 +388,18 @@ def send_notice(
             data_by_recipient = {
                 party: {**values, "date_issued": issued} for party, values in data_by_recipient.items()
             }
-    consents: dict[str, str | None] = {
-        party_id: _consent_for(rt, party_id, when) if method == "electronic" else None for party_id in recipients
-    }
     rendered_by_recipient = {
         party_id: render(notice_id, data if data_by_recipient is None else data_by_recipient[party_id])
         for party_id in recipients
     }
     ids = [new_id() for _ in recipients]
     with transaction(rt.conn):
+        evidence = {
+            party_id: _delivery_evidence(rt, application_id, party_id, notice_id, when)
+            if method == "electronic"
+            else []
+            for party_id in recipients
+        }
         for index, (communication_id, party_id) in enumerate(zip(ids, recipients, strict=True)):
             rendered = rendered_by_recipient[party_id]
             rt.conn.execute(
@@ -277,7 +415,7 @@ def send_notice(
                     0 if index == 0 else 1,
                     method,
                     when.isoformat(),
-                    consents[party_id],
+                    None,
                     rendered.text,
                     hashlib.sha256(rendered.text.encode("utf-8")).hexdigest(),
                     json.dumps(rendered.data_snapshot, sort_keys=True),
@@ -285,6 +423,10 @@ def send_notice(
                     now.isoformat(),
                     by,
                 ),
+            )
+            rt.conn.executemany(
+                "INSERT INTO communication_electronic_evidence VALUES (?, ?)",
+                ((communication_id, evidence_id) for evidence_id in evidence[party_id]),
             )
         record_event(
             rt,

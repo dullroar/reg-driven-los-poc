@@ -229,3 +229,15 @@ territory,,"The counties of the chartered territory of the institution."
 territory,state_fips,"The FIPS code of the state."
 territory,county_fips,"The FIPS code of the county."
 territory,county_name,"The name of the county."
+electronic_delivery_evidence,,An append-only record of electronic delivery evidence.
+electronic_delivery_evidence,evidence_id,The evidence ID.
+electronic_delivery_evidence,application_id,The application covered by the evidence.
+electronic_delivery_evidence,party_id,The recipient covered by the evidence.
+electronic_delivery_evidence,kind,The kind of evidence.
+electronic_delivery_evidence,occurred_at,The time of the recorded act.
+electronic_delivery_evidence,evidence,The sourced evidence as JSON.
+electronic_delivery_evidence,recorded_at,The time the evidence was recorded.
+electronic_delivery_evidence,recorded_by,The user who recorded the evidence.
+communication_electronic_evidence,,The evidence used for one electronic delivery.
+communication_electronic_evidence,communication_id,The communication ID.
+communication_electronic_evidence,evidence_id,The evidence ID.

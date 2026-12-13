@@ -1,6 +1,6 @@
 ---
 id: 08-esign
-status: pending
+status: done
 depends_on: [07-elig]
 touches:
   - src/los/notices/send.py
@@ -18,9 +18,9 @@ touches:
   - plans/compliance-audit-transfer/records/esign.md
 lane: none
 gate: python3 scripts/dev.py test tests/notices/test_send.py tests/api/test_notices_fees.py tests/deadlines/test_trid.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/esign.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-12T23:51:34Z"
+evidence: "python3 scripts/dev.py test tests/notices/test_send.py tests/api/test_notices_fees.py tests/deadlines/test_trid.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/esign.md passed on 2026-12-12 outside the sandbox. 78 gate tests, 15 schema tests, and 138 issue files passed. API parity and generated documents passed. See records/esign.md."
 ---
 
 # ESIGN

@@ -70,3 +70,29 @@ WHEN OLD.received_at IS NOT NULL
 BEGIN
     SELECT RAISE(ABORT, 'the receipt of a communication is recorded once (3.10)');
 END;
+
+-- Prospective evidence. Existing e_consent and communication rows remain unchanged.
+CREATE TABLE IF NOT EXISTS electronic_delivery_evidence (
+    evidence_id TEXT PRIMARY KEY CHECK (evidence_id <> ''),
+    application_id TEXT NOT NULL REFERENCES application(id),
+    party_id TEXT NOT NULL REFERENCES party(id),
+    kind TEXT NOT NULL CHECK (kind IN ('agreement', 'consumer_consent', 'withdrawal', 'material_change', 'delivery')),
+    occurred_at TEXT NOT NULL CHECK (occurred_at <> ''),
+    evidence TEXT NOT NULL CHECK (json_valid(evidence) AND json_type(evidence) = 'object'),
+    recorded_at TEXT NOT NULL CHECK (recorded_at <> ''),
+    recorded_by TEXT NOT NULL CHECK (recorded_by <> '')
+) STRICT;
+CREATE INDEX IF NOT EXISTS electronic_evidence_scope ON electronic_delivery_evidence(application_id, party_id, occurred_at);
+CREATE TABLE IF NOT EXISTS communication_electronic_evidence (
+    communication_id TEXT NOT NULL REFERENCES communication(communication_id),
+    evidence_id TEXT NOT NULL REFERENCES electronic_delivery_evidence(evidence_id),
+    PRIMARY KEY (communication_id, evidence_id)
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS electronic_evidence_no_update BEFORE UPDATE ON electronic_delivery_evidence
+BEGIN SELECT RAISE(ABORT, 'electronic delivery evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS electronic_evidence_no_delete BEFORE DELETE ON electronic_delivery_evidence
+BEGIN SELECT RAISE(ABORT, 'electronic delivery evidence is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS communication_evidence_no_update BEFORE UPDATE ON communication_electronic_evidence
+BEGIN SELECT RAISE(ABORT, 'electronic delivery evidence links are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS communication_evidence_no_delete BEFORE DELETE ON communication_electronic_evidence
+BEGIN SELECT RAISE(ABORT, 'electronic delivery evidence links are append-only'); END;

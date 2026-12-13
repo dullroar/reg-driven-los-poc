@@ -387,3 +387,42 @@ def test_a_sent_notice_stays_in_the_list_of_sent_notices(api):
     assert found["notice_id"] == "N-03"
     assert found["recipient_name"]
     assert found["sent_at"]
+
+
+@pytest.mark.operation("notices.record_electronic_evidence", "notices.send", "notices.communication")
+def test_electronic_evidence_can_be_recorded_and_used_through_api(api):
+    prepare(api)
+    path = f"{APP}/electronic-delivery-evidence"
+    entries = [
+        ("agreement", "2027-02-20T10:00:00-06:00", {}),
+        ("delivery", "2027-02-21T10:00:00-06:00", {"notice_id": "N-03", "retainable": True, "form": "pdf"}),
+        (
+            "consumer_consent",
+            "2027-02-23T10:00:00-06:00",
+            {
+                "disclosures_at": "2027-02-21T09:00:00-06:00",
+                "hardware_statement_at": "2027-02-22T09:00:00-06:00",
+                "confirmation_at": "2027-02-24T10:00:00-06:00",
+                "affirmative": True,
+                "electronic_confirmation": True,
+                "access_demonstrated": True,
+                "required_statement_complete": True,
+                "hardware_statement_complete": True,
+                "notice_ids": ["N-03"],
+                "form": "pdf",
+            },
+        ),
+    ]
+    ids = []
+    for kind, when, evidence in entries:
+        result = api.post(
+            path,
+            {"party_id": PARTY, "kind": kind, "occurred_at": when, "evidence": {"reference": "Synthetic", **evidence}},
+            OFFICER,
+        )
+        assert result.status_code == 200, result.text
+        ids.append(result.json()["evidence_id"])
+    result = send(api, method="electronic")
+    assert result.status_code == 200, result.text
+    communication = api.get(f"/communications/{result.json()['communication_ids'][0]}", OFFICER).json()
+    assert {item["evidence_id"] for item in communication["electronic_evidence"]} == set(ids)

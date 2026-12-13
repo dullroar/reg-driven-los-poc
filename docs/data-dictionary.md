@@ -1133,6 +1133,21 @@ SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
 - Trigger `communication_refuse_change` (update): a communication is never changed, except its receipt (3.10)
 - Trigger `communication_refuse_delete` (delete): communication rows are never deleted (RR-1)
 
+### Table `communication_electronic_evidence`
+
+The evidence used for one electronic delivery.
+
+SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `communication_id` | TEXT | `NOT NULL REFERENCES communication(communication_id)` | The communication ID. |
+| `evidence_id` | TEXT | `NOT NULL REFERENCES electronic_delivery_evidence(evidence_id)` | The evidence ID. |
+
+- Table constraint: `PRIMARY KEY (communication_id, evidence_id)`
+- Trigger `communication_evidence_no_delete` (delete): electronic delivery evidence links are append-only
+- Trigger `communication_evidence_no_update` (update): electronic delivery evidence links are append-only
+
 ### Table `compensating_control`
 
 An approved compensating control for one pair of duties that one person holds on an application.
@@ -1314,6 +1329,26 @@ SQL file: `src/los/db/schema/52_eir_closing_group.sql`. It is a `STRICT` table.
 
 - Trigger `eir_closing_group_no_delete` (delete): closing group evidence is immutable
 - Trigger `eir_closing_group_no_update` (update): closing group evidence is immutable
+
+### Table `electronic_delivery_evidence`
+
+An append-only record of electronic delivery evidence.
+
+SQL file: `src/los/db/schema/46_communications.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `evidence_id` | TEXT | `PRIMARY KEY CHECK (evidence_id <> '')` | The evidence ID. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | The application covered by the evidence. |
+| `party_id` | TEXT | `NOT NULL REFERENCES party(id)` | The recipient covered by the evidence. |
+| `kind` | TEXT | `NOT NULL CHECK (kind IN ('agreement', 'consumer_consent', 'withdrawal', 'material_change', 'delivery'))` | The kind of evidence. |
+| `occurred_at` | TEXT | `NOT NULL CHECK (occurred_at <> '')` | The time of the recorded act. |
+| `evidence` | TEXT | `NOT NULL CHECK (json_valid(evidence) AND json_type(evidence) = 'object')` | The sourced evidence as JSON. |
+| `recorded_at` | TEXT | `NOT NULL CHECK (recorded_at <> '')` | The time the evidence was recorded. |
+| `recorded_by` | TEXT | `NOT NULL CHECK (recorded_by <> '')` | The user who recorded the evidence. |
+
+- Trigger `electronic_evidence_no_delete` (delete): electronic delivery evidence is append-only
+- Trigger `electronic_evidence_no_update` (update): electronic delivery evidence is append-only
 
 ### Table `event`
 
