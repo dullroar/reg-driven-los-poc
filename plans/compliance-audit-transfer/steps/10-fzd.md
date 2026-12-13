@@ -8,10 +8,13 @@ touches:
   - src/los/deadlines/flood_*.py
   - src/los/services/flood_completion.py
   - src/los/operations/flood_completion.py
+  - src/los/workflow/gates/g05_g07.py  # FZD-F03 loan-level closing and disbursement coverage.
   - tests/rules/test_ar16*.py
   - tests/api/test_a14_flood*.py
+  - tests/workflow/test_s09_flood_coverage.py  # FZD-F03 regression through the existing gate.
   - docs/spec/issues/**
   - data/reference/**
+  - docs/data-dictionary.md  # Generated for the pledged contents and policy scope facts.
   - plans/compliance-audit-transfer/records/fzd.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar16.py tests/rules/test_ar16_escrow.py tests/api/test_a14_flood_completion.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/fzd.md
