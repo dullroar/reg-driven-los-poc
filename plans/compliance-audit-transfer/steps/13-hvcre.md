@@ -15,6 +15,9 @@ touches:
   # Hold legacy capital or agricultural exclusions for re-evaluation at the live advance gate.
   - src/los/workflow/gates/g05_g07.py
   - tests/workflow/test_gates_g05_g07.py
+  # Supply the acceptance fixture's documented capital proof and resolve the new Appendix A citation.
+  - tests/acceptance/test_at_18.py
+  - src/los/operations/citations.py
   - docs/spec/issues/**
   - data/reference/**
   # Generated reference for the bounded Appendix A project evidence.
