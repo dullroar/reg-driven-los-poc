@@ -19,6 +19,10 @@ touches:
   - docs/regulatory-reporting.md
   - docs/spec/CHANGELOG.md
   - docs/traceability.md
+  # Keep the reader walkthrough excerpts and explanations aligned with the changed source.
+  - docs/walkthrough/02-one-rule-ar03.md
+  - docs/walkthrough/04-a-gate-g05.md
+  - docs/walkthrough/05-a-notice-n01.md
   - memory/audit-transfer-proof.md
   - memory/AGENTS.md
   - plans/compliance-audit-transfer/records/verification.md
