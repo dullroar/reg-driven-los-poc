@@ -26,6 +26,8 @@ touches:
   - tests/workflow/test_hpml_closing_evidence.py
   # Supply real E-SIGN evidence to the existing Reg B waiver scenario.
   - tests/workflow/test_gates_g05_g07.py
+  # Keep both existing synthetic APR/HPML cases and supply the required written prior-sale evidence.
+  - test-cases/cases.py
   - docs/spec/issues/**
   - data/reference/**
   # Generated API and reference documents for the typed prior-sale review.
