@@ -14,10 +14,11 @@ The unit, rule and acceptance tests in `tests/` test parts of the product. This 
 | `cycle4_*.py` | The demo-correctness checkpoint cases and their shared-cost fixture. |
 | `cycle6_consumer.py` | The Regulation X and Military Lending Act checkpoint cases. |
 | `cycle8_trid_atr.py` | The TRID and ability-to-repay checkpoint cases. |
+| `cycle10_audit_transfer.py` | The cross-regime examiner evidence integration cases. |
 | `flows.py` | Steps that many cases share: take an application, clear a gate, fund and book a loan. |
 | `data.py` | The synthetic personas: people, businesses, properties and loan terms. |
 | `harness.py` | The HTTP client, the demonstration users and the record of checks. Standard library only. |
-| `results/` | One result record for each test run, and one summary of findings for each test cycle. |
+| `results/` | Reviewed summaries of findings for test cycles. Raw run records belong outside the repository. |
 
 ## How to run
 
@@ -26,7 +27,7 @@ Run each command from the root of the repository.
 ```bash
 python3 test-cases/run.py                                   # all cases on a new database
 python3 test-cases/run.py --only EC-13 EC-15                # some cases
-python3 test-cases/run.py --report test-cases/results/<date>-run.md
+python3 test-cases/run.py --report "$HOME/repo-work/reg-driven-los-poc/system-test/run.md"
 python3 test-cases/run.py --url http://127.0.0.1:8000       # a server that runs already (no new database)
 ```
 
@@ -38,7 +39,7 @@ The cases run in the order of the catalog, on one database. HP-05 reads the loan
 
 1. Run the cases that the finding names, for example `python3 test-cases/run.py --only EC-13`.
 2. Run all cases, to find regressions.
-3. Write the record: `--report test-cases/results/<date>-run.md`.
+3. Write the raw record outside the repository, for example under `~/repo-work/reg-driven-los-poc/system-test/`.
 4. In the summary of findings, set the state of the finding to `fixed` and name the run record.
 
 A check that fails because of a known finding is a correct result. Do not change the expected result to make a case pass. Change it only when the specification changes. Then name the specification change in the commit.
@@ -48,7 +49,7 @@ A check that fails because of a known finding is a correct result. Do not change
 In scope:
 
 - The full path of a loan from the first contact to a booked loan, for a consumer home loan and for an agricultural loan.
-- The rules AR-01 to AR-19 at their boundaries, with the acceptance tests of the specification (section 11) as the oracle.
+- Representative rule boundaries, including RESPA AR-20, MLA AR-21 and ability-to-repay AR-22, with the relevant specification and acceptance cases as oracles. The HTTP cases do not claim to exercise every acceptance ID.
 - The gates G-01, G-03, G-04, G-05, G-06 and G-08, the deadlines, the notices, the controls and the roles.
 - The refusal of bad input, as `docs/api.md` describes it.
 
@@ -61,7 +62,7 @@ Out of scope:
 ## Approach
 
 - **Black box.** The test calls the HTTP API only. It never reads the database and never imports the product. The runner uses the database exactly as `los load` makes it.
-- **Oracle.** The expected result of each check comes from the specification (`docs/spec/`), its acceptance tests (AT-01 to AT-22) and the institution decisions (`docs/institution/decisions.md`). It does not come from what the code does.
+- **Oracle.** The expected result of each check comes from the specification (`docs/spec/`), the relevant acceptance tests in section 11 and the institution decisions (`docs/institution/decisions.md`). It does not come from what the code does.
 - **The clock.** Each case sets the demonstration clock (`clock.set`) to a known date. 2027-03-01 is a Monday.
 - **A check does not stop the case.** A failed check is recorded, and the case goes on. A failed step that the next steps need stops the case.
 - **Workarounds are visible.** When a case must go around a finding to test the steps after it, the case records the failed check first, then the workaround, with the finding ID in the text.
@@ -208,6 +209,15 @@ The five cases use the ordinary API and the original 47 cases are unchanged.
 | CT-03 | Corrected Closing Disclosure | An added prepayment penalty requires a new wait. Receipt on March 2 makes DL-06 due March 5. |
 | CT-04 | Debt-to-income ratio | Verified income and recorded debt give a 35.00 percent ratio. The calculation remains available on the request. |
 | CT-05 | Ability to repay and portfolio QM | A balloon loan is non-QM. Verified evidence supports a separate analyst conclusion that the borrower can repay. |
+
+### Audit transfer integration cases
+
+The [cycle 10 summary](./results/cycle-10-summary.md) records the synthetic HTTP evidence and its limits.
+
+| ID | Scope | Expected result |
+| --- | --- | --- |
+| C10-01 | One booked request, multiple regimes | Regulation Z and HPML determinations coexist; the pricing fact agrees with independent lineage and the consummation event agrees with the loan fact. Without a locked Q2 register, the HMDA comparison remains not run. |
+| C10-02 | Incomplete examiner file | The same request names missing RESPA transaction-basis evidence; unavailable consummation and locked-register comparisons stay not run, with no invented conflict. |
 
 ## Entry and exit criteria
 

@@ -127,17 +127,23 @@ Whom to contact: Send your written request to {{ creditor_name }} at the address
 You have the right to appear in person before the credit review committee.
 ```
 
-5. **The text that went out is stored and never changed (section 3.10, `COMMUNICATION`; N-R2).** `send_notice` in `src/los/notices/send.py` renders and stores the text for each recipient. For an adverse notice this preserves the correct scope of the report and score information. It writes one `communication` row for each recipient. The first recipient gets the original and the others get copies (`is_copy`), as N-R2 says. Each row keeps the exact text, a SHA-256 hash of the text, the version of the template and the data snapshot. So the product can show the notice again as it went out, even when a fact or the template changes later. After the rows are stored, one event records the send.
+5. **The text that went out is stored and never changed (section 3.10, `COMMUNICATION`; N-R2).** `send_notice` in `src/los/notices/send.py` renders and stores the text for each recipient. For an adverse notice this preserves the correct scope of the report and score information. It writes one `communication` row for each recipient. The first recipient gets the original and the others get copies (`is_copy`), as N-R2 says. Each row keeps the exact text, a SHA-256 hash of the text, the version of the template and the data snapshot. So the product can show the notice again as it went out, even when a fact or the template changes later. For electronic delivery, the transaction checks recipient-specific agreement and applicable consent evidence before it inserts any rows. Linked evidence IDs are stored with each new communication. One event then records the send. Older communication rows remain readable.
 
 Source: `src/los/notices/send.py`
 
-```python
+```text
     rendered_by_recipient = {
         party_id: render(notice_id, data if data_by_recipient is None else data_by_recipient[party_id])
         for party_id in recipients
     }
     ids = [new_id() for _ in recipients]
     with transaction(rt.conn):
+        evidence = {
+            party_id: _delivery_evidence(rt, application_id, party_id, notice_id, when)
+            if method == "electronic"
+            else []
+            for party_id in recipients
+        }
         for index, (communication_id, party_id) in enumerate(zip(ids, recipients, strict=True)):
             rendered = rendered_by_recipient[party_id]
             rt.conn.execute(
@@ -153,7 +159,7 @@ Source: `src/los/notices/send.py`
                     0 if index == 0 else 1,
                     method,
                     when.isoformat(),
-                    consents[party_id],
+                    None,
                     rendered.text,
                     hashlib.sha256(rendered.text.encode("utf-8")).hexdigest(),
                     json.dumps(rendered.data_snapshot, sort_keys=True),
@@ -161,6 +167,10 @@ Source: `src/los/notices/send.py`
                     now.isoformat(),
                     by,
                 ),
+            )
+            rt.conn.executemany(
+                "INSERT INTO communication_electronic_evidence VALUES (?, ?)",
+                ((communication_id, evidence_id) for evidence_id in evidence[party_id]),
             )
 ```
 
@@ -211,7 +221,7 @@ To run the tests of this page, give the path `tests/notices/test_n01_n03.py` to 
 
 ## What the proof of concept does not do
 
-The product does not print, mail or e-mail a notice. `send_notice` records that a user sent it, and a user records the receipt; the product does not check that the delivery happened. The wording of the template is the project's own, and no lawyer has compared it with the model forms of Regulation B. The FCRA content of AR-17 is marked **[U]** in the specification, and the agency name of the ECOA notice is a working answer to question OI-13 that counsel must confirm. The 30 days of the review window come from the parameter `review_request_days`, not from the template text.
+The product does not print, mail or e-mail a notice. `send_notice` records that a user sent it, and a user records the receipt; the product does not check that the delivery happened. The template is demonstration text. Its review-rights wording does not independently establish whether FCA borrower rights apply to the particular recipient or request. No lawyer has compared the template with the model forms of Regulation B. The FCRA content of AR-17 is marked **[U]** in the specification, and the agency name of the ECOA notice is a working answer to question OI-13 that counsel must confirm. The 30 days of the review window come from the parameter `review_request_days`, not from the template text.
 
 ## Exercise
 

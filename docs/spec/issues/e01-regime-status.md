@@ -14,7 +14,7 @@ A compliance reader needs to see which applications are in and out of compliance
 
 ## What this step did (the working assumption, the more restrictive reading)
 
-The institution decided the marks (decision D-5 of plan role-pilot). A regime is a group of rules and deadlines of one regulation. There are 13 regimes in `data/reference/regimes.csv`. The marks are:
+The institution decided the marks (decision D-5 of plan role-pilot). A regime is a group of rules and deadlines of one regulation. The role-pilot catalog then had 13 regimes. The current `data/reference/regimes.csv` catalog has 15, including RESPA and MLA. The marks are:
 
 | Mark | When |
 | --- | --- |

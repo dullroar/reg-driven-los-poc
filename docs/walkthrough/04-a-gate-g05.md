@@ -72,7 +72,7 @@ Source: `src/los/workflow/gates/g05_g07.py`
 
 3. **DL-R2, the conditions, and IC-3** (sections 7.2, 7.3 and 10).
 
-   DL-R2 in section 7.2 defines `earliest_consummation_date` as "the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16". The gate compares the planned consummation date with it. The blocker of this check names DL-R2, not G-05, because DL-R2 is the rule that gives the date. Next, the gate reads each condition deadline in the tuple `CONDITION_RULES` (DL-13 to DL-17, DL-24 to DL-30, DL-33 and DL-34). It assesses valuation-copy evidence separately from a generic condition row. For each designated credit request it compares current building policy evidence with the required coverage on the consummation date. Last, it checks the stock purchase, the parties and the terms. The terms check is the three-way reconciliation of IC-3 (section 10): the approved terms must equal the executed terms. These checks can produce separate blockers for a missing scoped act and deficient underlying coverage.
+   DL-R2 in section 7.2 defines `earliest_consummation_date` as "the latest of the dates produced by DL-02, DL-04, DL-05, DL-06, DL-14, DL-16". The gate compares the planned consummation date with it. The blocker of this check names DL-R2, not G-05, because DL-R2 is the rule that gives the date. Next, the gate reads each condition deadline in the tuple `CONDITION_RULES` (DL-13 to DL-17, DL-24 to DL-30, DL-33 and DL-34). It assesses valuation-copy evidence separately from a generic condition row. It also checks scoped territory evidence for a supported outside-territory path. For each designated credit request it compares current building policy evidence with the required coverage on the consummation date. Last, it checks the stock purchase, the parties and the terms. The terms check is the three-way reconciliation of IC-3 (section 10): the approved terms must equal the executed terms. These checks can produce separate blockers for a missing scoped act and deficient underlying coverage.
 
 Source: `src/los/workflow/gates/g05_g07.py`
 
@@ -107,6 +107,10 @@ Source: `src/los/workflow/gates/g05_g07.py`
                 "DL-R2",
             )
         )
+    from los.deadlines.flood_sibling_evidence import seller_assurance_timing_blocked
+
+    if seller_assurance_timing_blocked(rt, application_id, consummation_date):
+        blockers.append(Blocker("DL-27_NOT_MET", "Review the seller or lessor notice timing before closing.", "DL-27"))
     for rule_id in CONDITION_RULES:
         if rule_id in ("DL-14", "DL-16") or (
             rule_id == "DL-24" and grouped_eir is not None and not all(grouped_eir.values())
@@ -115,24 +119,9 @@ Source: `src/los/workflow/gates/g05_g07.py`
         found = _duty_blocker(rt, application_id, rule_id)
         if found is not None:
             blockers.append(found)
-    if condition_state(rt, application_id, "DL-17") != "not_applicable" and not any(
-        blocker.code == "DL-17_NOT_MET" for blocker in blockers
-    ):
-        escrow_rule = next((rule for rule in _rules(rt) if rule.spec_id == "DL-17"), None)
-        if escrow_rule is not None and not stop_events(rt, application_id, escrow_rule, as_of=mla_when):
-            blockers.append(
-                Blocker(
-                    "DL-17_NOT_MET",
-                    "Each applicable request needs an established escrow account before consummation.",
-                    "DL-17",
-                )
-            )
-    for credit_request_id in ids:
-        blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
-    blockers.extend(_stock_blockers(rt, ids))
-    blockers.extend(_party_blockers(rt, application_id))
-    blockers.extend(_terms_blockers(rt, ids, "approved", "executed", "G05_TERMS_DIFFER", "G-05"))
-    return result_of(blockers)
+    territory = _territory_review_blocker(rt, application_id, consummation_date, context.get("consummation_at"))
+    if territory is not None:
+        blockers.append(territory)
 ```
 
 4. **How one condition is read** (section 7.3, and the reading "Condition state" in section 7.2).
@@ -210,7 +199,7 @@ Run the tests of this page with `python3 scripts/dev.py test tests/workflow/test
 
 ## What the proof of concept does not do
 
-The gate does not check that a person really did an act. A condition is met when the event of the act is on file. Section 7.2 marks this reading **[U]**. The row of G-05 in section 7.3 does not name DL-30 (the risk-based pricing notice). The readings of the gates under the table add it, and the tuple `CONDITION_RULES` names it. The code asks for joint-intent evidence only when the application has two or more applicants, and for signing-authority evidence only for an entity borrower; these are readings of the project, not text of the specification. When G-05 blocks, `consummate` raises one `ControlError` whose message joins the codes and texts of all blockers.
+The gate cannot independently verify that a person really did an act. Some conditions require a linked, scoped communication or other documentary evidence; a generic event alone is not always sufficient. Section 7.2 marks this reading **[U]**. The row of G-05 in section 7.3 does not name DL-30 (the risk-based pricing notice). The readings of the gates under the table add it, and the tuple `CONDITION_RULES` names it. The code asks for joint-intent evidence only when the application has two or more applicants, and for signing-authority evidence only for an entity borrower; these are readings of the project, not text of the specification. When G-05 blocks, `consummate` raises one `ControlError` whose message joins the codes and texts of all blockers.
 
 ## Exercise
 

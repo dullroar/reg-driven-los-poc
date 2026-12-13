@@ -8,16 +8,16 @@ The words "to verify" show that the specification does not say. A compliance off
 
 ## Where to look
 
-Open the page **Compliance**. Its address is `/reports`, and its title is "Reports". The first table has one row for each regime. A program reads the same rows with the operation `reports.catalog`. The rows come from `data/reference/regulatory_reports.csv`.
+Open the page **Compliance**. Its address is `/reports`, and its title is "Reports". The first table has 15 regime rows. A later table has two institutional rows. A program reads all 17 rows with the operation `reports.catalog`. The rows come from `data/reference/regulatory_reports.csv`.
 
 ## Filed reports
 
-For two regimes, the lender sends a report that comes from origination data.
+Two report families use origination data. Neither page sends a filing.
 
 | Report | Receiver | When | Citation | Page | Built |
 | --- | --- | --- | --- | --- | --- |
 | HMDA loan/application register | Appropriate federal agency, via the CFPB HMDA Platform for the annual file | March 1 for the year before, moved forward if it falls on a Saturday or Sunday (DL-32) | 12 CFR 1003.5(a)(1) | `/reports/hmda` | In part |
-| Young, beginning and small farmers: counts and amounts of loans | to verify | For each reporting period. The date is to verify. | 12 CFR 614.4165 | `/reports/ybs` | Yes |
+| Young, beginning and small farmers: counts and amounts of booked loans | Funding Farm Credit Bank or Agricultural Credit Bank. The bank aggregates and reports to FCA. | Annual. Follow the applicable annual instructions. | 12 CFR 614.4165 | `/reports/ybs` | In part |
 
 ### HMDA register
 
@@ -60,11 +60,13 @@ The product runs named local checks and distinguishes their findings from edits 
 
 The report counts the loans of a period and adds their amounts. It does this for young, beginning and small farmers (requirement 104). It reads the values that the product stored when it booked each loan. A later change of a fact does not change the history (requirement 103). The report lists each loan that has no stored value.
 
-The specification says that the exact words of the age test and the experience test are not checked.
+The classification uses the actual loan date when recorded and the applicable dated parameters. Young is age 35 or younger. Beginning uses the recorded farming start year. A year alone cannot establish the exact anniversary. Small uses a gross cash farm income proxy. The newest statement does not by itself establish normal income. The institution adopts FCA guidance as policy. Open historical and entity questions remain in the [YBS evidence issue](./spec/issues/audit-ybs-classification-evidence.md).
+
+The report covers booked loans within the LOS. FCA describes the funding-bank reporting route in its [report description](https://www.fca.gov/bank-oversight/report-descriptions).
 
 ## Regimes with no filed report
 
-The other regimes have no filed report. The examiner reads the application records.
+The directory does not model a separate filed report for the other regimes. The examiner reads the application records. An institution must assess its other filing duties separately.
 
 | Regime | Receiver |
 | --- | --- |
@@ -93,7 +95,7 @@ The dashboard can show all regimes or one regime. Follow the corresponding repor
 
 The RESPA and MLA entries record origination coverage and evidence, not periodic filings. A file can show an open MLA disclosure duty for one exact request and recipient. A fictional bureau indicator, a preview or an unresolved record is not actual safe-harbor or delivery proof.
 
-A compliance mark is a summary that the institution chose. No regulation defines it.
+The compliance file also separates scoped comparisons, missing evidence and checks that did not run. It compares the current HPML determination to its exact pricing fact version and, when available, a locked HMDA row for the same request and source. It compares an EV-16 occurrence to a loan consummation fact only when the event names the request and the request has one loan. It retains the event, loan and fact IDs and their times. An ambiguous source or unscoped legacy event is not run. It does not compare unrelated amounts or dates. A compliance mark is a summary that the institution chose. No regulation defines it.
 
 ## Other reports and lists
 
@@ -121,7 +123,7 @@ The product also does not measure CECL expected credit loss.
 
 ### HMDA fields
 
-The list `docs/spec/deferred.csv` holds these HMDA fields, which the product does not build.
+The list `docs/spec/deferred.csv` holds these deferred HMDA requirements. Some have partial evidence paths, but the full fields or tests remain open.
 
 | Requirement | Field or test |
 | --- | --- |
@@ -131,7 +133,7 @@ The list `docs/spec/deferred.csv` holds these HMDA fields, which the product doe
 | 111 | Purchaser type |
 | 113 | Automated underwriting system and its answer |
 | 116 | Initially-payable indicator |
-| 117 | Reverse mortgage indicator |
+| 117 | Full reverse mortgage indicator. The exporter distinguishes supported values, unknown evidence and an evidenced guide blank. |
 | 118 | Count of affordable multifamily units |
 | 120 | Full exclusion tests. The product builds them in part. |
 
