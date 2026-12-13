@@ -120,3 +120,16 @@ unsupported cells stay missing or not run. The source changes its fiduciary
 application result to review required, and does not decide counsel's reading.
 The source sample-loan county correction and shared registry edits are not LOS
 artifacts. No source-fetch waiver applies.
+
+## Screen wording checkpoint
+
+The full HMDA checkpoint at `50ba0c2e` passed 5,105 noncatalog tests and
+failed two screen-text tests. Three FIG validation messages used a word that
+these screens prohibit. The messages now describe the postal abbreviation and
+geographic prefix in the screen's terms. The stored data, edit markers,
+finding fields and validation checks are unchanged.
+
+On 2026-12-12, both affected screen tests passed after the wording change.
+The unchanged HMDA gate passed 70 tests and checked 141 issue files with no
+problems. Lint, context and whitespace checks passed. The API and screen tests
+used the offline cache outside the sandbox.

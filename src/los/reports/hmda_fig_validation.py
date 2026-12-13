@@ -207,7 +207,7 @@ def validate_fig(
             if e == "S303"
             else "Duplicate transaction identity is not established."
             if e == "S305"
-            else "The state prefix is checked separately; county existence is not verified."
+            else "The geographic prefix check runs separately. County existence needs verification."
             if e == "V716"
             else "This published edit is not implemented.",
         }
@@ -215,7 +215,7 @@ def validate_fig(
     ]
 
     if not state_prefixes:
-        not_run.append({"edit": "V716-prefix", "reason": "The pinned state FIPS table is not available."})
+        not_run.append({"edit": "V716-prefix", "reason": "The pinned postal and FIPS table is not available."})
 
     def check(ok: bool, edit: str, line: int, fields: list[int], reason: str) -> None:
         if not ok:
@@ -346,7 +346,7 @@ def validate_fig(
                 "V716-prefix",
                 line,
                 [15, 17],
-                "The county FIPS state prefix conflicts with the reported state; county existence is not verified.",
+                "The county FIPS prefix conflicts with the postal abbreviation. County existence needs verification.",
             )
 
         income, affordable_units = v(57), v(92)
