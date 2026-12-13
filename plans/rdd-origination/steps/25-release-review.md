@@ -1,0 +1,35 @@
+---
+id: 25-release-review
+status: pending
+depends_on: [24-accept]
+touches:
+  - docs/rdd-acceptance.md
+  - docs/README.md
+lane: none
+gate: python3 scripts/verify_rdd_join.py --live-local --check-record && python3 scripts/check_exec_brief.py && test -s docs/rdd-acceptance.md && python3 scripts/check_context.py
+requirements: [R4]
+agent: operator
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Check all five business artifacts and the paired setup
+
+## Inputs and boundaries
+
+Read the root agent contract, this plan's goal, spec and [shared decisions](../reference/contract.md). Use [the review](../reference/assessment.md) and [edge cases](../reference/regimes.md) for this scope. Apply [the issue rules](../reference/alignment.md) and [lender decisions](../reference/lender-decisions.md) to the assigned [seed rows](../reference/issues.csv). The predecessors in the header supply the working files. Confirm their revisions. Trace the listed paths to the reader, generated copies and failure path before editing. If a path or expectation is missing, record the exact amendment needed. Preserve protected tests and all files outside scope.
+
+## Work
+
+Operator only. Use local clean checkouts for the same releases. Follow both GETTING_STARTED guides from scratch and exercise each standalone launch and the paired launch. Check the three README files, executive overview and all visible slides against the foundation directory. Click each primary link, verify regulator, law and paragraph, check the separate audit policy, and confirm both POC READMEs link directly to both LOS artifacts. Make a short dated acceptance note with exact revisions, acquired sources, working routes, real findings, unresolved publication links and exclusions. Add the note to the docs index. Do not publish.
+
+## Acceptance
+
+Inspect every slide render. Repeat the five-person walk. No broken local target, hidden restriction, undocumented skipped test or unanswered material discrepancy. Label external links awaiting publication, verify local equivalents and withhold release claims until confirmed.
+
+The exact Bash gate is in the header. Use isolated temporary files and synthetic data. For a new test module require actual executed assertions. Record any missing verification, remaining risk and next command. Do not claim completion on an empty discovery run. Keep the gate unchanged. Follow the driver for status and evidence.
+
+## Resume notes
+
+None yet.

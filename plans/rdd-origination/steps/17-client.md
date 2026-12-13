@@ -1,0 +1,37 @@
+---
+id: 17-client
+status: pending
+depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other]
+touches:
+  - src/los/review/client.py
+  - src/los/review/contract.py
+  - src/los/review/mapping.py
+  - tests/review/test_client.py
+  - tests/review/test_mappings.py
+lane: none
+gate: python3 scripts/dev.py test tests/review/test_client.py tests/review/test_mappings.py
+requirements: [R3]
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Call the actual review command safely
+
+## Inputs and boundaries
+
+Read the root agent contract, this plan's goal, spec and [shared decisions](../reference/contract.md). Use [the review](../reference/assessment.md) and [edge cases](../reference/regimes.md) for this scope. Apply [the issue rules](../reference/alignment.md) and [lender decisions](../reference/lender-decisions.md) to the assigned [seed rows](../reference/issues.csv). The predecessors in the header supply the working files. Confirm their revisions. Trace the listed paths to the reader, generated copies and failure path before editing. If a path or expectation is missing, record the exact amendment needed. Preserve protected tests and all files outside scope.
+
+## Work
+
+Register all mapping fragments. Implement the one-shot transport exactly as contract.md using a deployment-controlled absolute executable and working directory. Validate input and response through existing libraries or strict typed code. Verify role projection and all IDs and hashes. Keep schema locks and app state separate from deployment paths. Bound stdout, stderr, time and child lifetime. Never echo payloads, inherit credentials or fall back to a sample.
+
+## Acceptance
+
+Simulate absent helper, timeout, crash, partial failure, oversized output, invalid JSON, stale request, wrong role, unknown version, mismatched lock, tampered link and out-of-order result. Assert no persistence, hidden retries or false clean state. Test all 18 registered mappings.
+
+The exact Bash gate is in the header. Use isolated temporary files and synthetic data. For a new test module require actual executed assertions. Record any missing verification, remaining risk and next command. Do not claim completion on an empty discovery run. Keep the gate unchanged. Follow the driver for status and evidence.
+
+## Resume notes
+
+None yet.

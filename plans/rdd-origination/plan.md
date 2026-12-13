@@ -1,0 +1,54 @@
+---
+gist: "Read me when: you plan or run rdd-origination for the Farm Credit RDD suite."
+---
+
+# Ask for an independent review from the loan file
+
+Read the a6524b6 baseline, docs/spec, both memories, docs/institution, transfer records and cycle 10 before touching each area. Python 3.12, Decimal and scripts/dev.py apply. No new runtime dependencies or public gist push by a worker. Keep the revision 5 public record intact. Record new work in a local supplement and issue files. If the canonical text must change, prepare a reviewed amendment and use the existing operator-only sync procedure with separate publication authority. Do not fake a digest. Physical operations and reports stay behind the registry.
+
+## Start here
+
+Read [the lead handoff](reference/handoff.md), [goal](goal.md), [agreement](spec.md), [baseline assessment](reference/assessment.md), [technical decisions](reference/contract.md) and the relevant [regimes](reference/regimes.md). [The frozen inventory](reference/baseline.csv) gives baseline keys and hashes. It is a reconciliation seed, never runtime configuration. The [case inventory](reference/case-inputs.csv) lists native top-level inputs at baseline. Check nested, conditional and new fields directly in the pinned schemas.
+
+Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decisions](reference/lender-decisions.md) and [the issue inventory](reference/issues.csv) before assigning work.
+
+## Execution graph
+
+| Step | Observable result | After | Owner |
+|---|---|---|---|
+| [01-import](steps/01-import.md) | Build an offline importer against the released contract | start | worker |
+| [02-pin](steps/02-pin.md) | Install the operator-verified foundation export | 01-import | operator |
+| [03-project](steps/03-project.md) | Make LOS reference data a checked projection | 02-pin | worker |
+| [04-history](steps/04-history.md) | Preserve dual approval, provenance and replay | 03-project | worker |
+| [05-interpret](steps/05-interpret.md) | Record the scoped LOS readings and tests to protect | 04-history | worker |
+| [06-pricing](steps/06-pricing.md) | Repair HPML branching and its downstream obligations | 05-interpret | worker |
+| [07-rights](steps/07-rights.md) | Separate lender reminders from evidenced legal obligations | 06-pricing | worker |
+| [07a-revisions](steps/07a-revisions.md) | Let the assigned appraiser issue an evidenced revision | 07-rights | worker |
+| [07b-year-end](steps/07b-year-end.md) | Produce the HMDA institution-year event through the daily job | 07a-revisions | worker |
+| [07c-originator](steps/07c-originator.md) | Correct originator evidence without rewriting a locked register | 07b-year-end | worker |
+| [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 07c-originator | worker |
+| [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 07c-originator | worker |
+| [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values | worker |
+| [11-snapshot](steps/11-snapshot.md) | Build a minimized, dated snapshot of one credit request | 10-controls | worker |
+| [12-map-farm](steps/12-map-farm.md) | Map ELIG, TERR, LLIM, BRR using native evidence | 11-snapshot | worker |
+| [13-map-collateral](steps/13-map-collateral.md) | Map CEV, YBS, HVCRE, FZD using native evidence | 11-snapshot | worker |
+| [14-map-mortgage](steps/14-map-mortgage.md) | Map HPML, ATR, TRID using native evidence | 11-snapshot | worker |
+| [15-map-notices](steps/15-map-notices.md) | Map ECOA, FCRA, ESIGN, VMI using native evidence | 11-snapshot | worker |
+| [16-map-other](steps/16-map-other.md) | Map HMDA, RESPA, MLA using native evidence | 11-snapshot | worker |
+| [17-client](steps/17-client.md) | Call the actual review command safely | 12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other | worker |
+| [18-operation](steps/18-operation.md) | Expose the restricted read through operations and HTTP | 17-client | worker |
+| [18a-directory](steps/18a-directory.md) | Expose the 18 independent domain results and legacy aliases | 18-operation | worker |
+| [19-screen](steps/19-screen.md) | Give each audience one action on an existing screen | 18a-directory | worker |
+| [20-tour](steps/20-tour.md) | Prove the cases through normal operations and the real reviewer | 19-screen | worker |
+| [20a-issues](steps/20a-issues.md) | Reconcile all 63 LOS entries without erasing residual risk | 20-tour | worker |
+| [21-joined-proof](steps/21-joined-proof.md) | Witness the paired demonstration at a frozen revision | 20a-issues | operator |
+| [22-story](steps/22-story.md) | Create the executive overview and slide deck | 21-joined-proof | worker |
+| [23-readers](steps/23-readers.md) | Separate WHY from setup and refresh agent context | 22-story | worker |
+| [24-accept](steps/24-accept.md) | Run the LOS suite against the joined baseline | 23-readers | script |
+| [25-release-review](steps/25-release-review.md) | Check all five business artifacts and the paired setup | 24-accept | operator |
+
+## Scheduling and checks
+
+Only the independent rows may overlap. Each step owns its output paths. Use directory grants narrowly for the relevant changes named in the step. Review all new paths before starting a worker. Shared tables, indexes and final artifacts have ordered writers. The lead can lower concurrency without changing dependencies. Use isolated scratch, databases and browsers. Run `python3 scripts/build_indexes.py` for changed plan, script or memory surfaces and `python3 scripts/check_context.py` after context changes. Generated reader artifacts belong to their named steps. Confirm the actual generator and derived diff before dispatch. New gates that refer to future files are deliverables of that step or a predecessor. Do not try to run them when installing these plans.
+
+The step header supplies the editable files and exact Bash gate. The work and acceptance sections supply the callers, fixtures, expected result and protected behavior. Plan for roughly one to five minutes per focused gate after dependency setup, up to twice that under load. Allow the full timeout for a combined suite. These are scheduling estimates. Check the first timings and adjust concurrency before increasing cost. Use the driver's pause and amendment procedure if another path is required. Rebuild indexes, preflight and preview after each change. Run checks against the final merged revision, not old step worktrees.
