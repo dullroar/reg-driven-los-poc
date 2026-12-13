@@ -1,6 +1,6 @@
 ---
 id: 21-auditor
-status: pending
+status: done
 depends_on: [20-ybs]
 touches:
   - src/los/reports/compliance_file.py
@@ -19,9 +19,9 @@ touches:
   - plans/compliance-audit-transfer/records/auditor.md
 lane: none
 gate: python3 scripts/dev.py test tests/reports/test_compliance_file.py tests/reports/test_regimes.py tests/api/test_compliance_file.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/auditor.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T02:32:13Z"
+evidence: "python3 scripts/dev.py test tests/reports/test_compliance_file.py tests/reports/test_regimes.py tests/api/test_compliance_file.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/auditor.md passed On 2026-12-12 the unchanged auditor gate passed independently with 36 tests and 151 issue files. All 21 source IDs and 14 named decisions are recorded. The examiner API and print view expose exact-source spread and request-scoped consummation comparisons, missing records, checks not run and citation review. Adjacent examiner, citation and locked-lineage tests passed (62 in the worker run), and API parity, generated docs, context and whitespace passed. Local API tests ran offline outside the sandbox. See records/auditor.md."
 ---
 
 # AUDITOR

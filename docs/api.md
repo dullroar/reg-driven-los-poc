@@ -32,6 +32,10 @@ The server listens on `http://127.0.0.1:8000`. Use `--db`, `--host` and `--port`
 - `GET /api/docs` is the Swagger page. See below.
 - `python3 scripts/dev.py los serve` serves the screens and the same API on one port.
 
+## Compliance file evidence review
+
+`GET /api/v1/applications/{application_id}/compliance-file` includes `head.audit`. `comparisons` lists the supported same-source rate-spread checks with request, source fact and determination IDs, values, and record times. It also compares a uniquely scoped consummation event with the one loan's consummation fact. A locked HMDA comparison also gives the quarter, build time and lock time. A `conflict` means the retained values differ; it does not choose the correct value or state a legal violation. `missing_evidence` lists recorded missing facts, and `not_run` gives checks with no comparable evidence or no current configured determination. `citation_review` lists duplicate citation strings and strings that the citation resolver could not link. An unresolved string is not necessarily invalid. This section reads no monitoring values and does not change a regime mark.
+
 ## The OpenAPI document and the Swagger page
 
 Both `los serve` and `los serve-api` give these:

@@ -347,3 +347,54 @@ def test_expired_threshold_makes_real_hpml_rule_indeterminate(home):
     result = evaluate("AR-05", ctx, CR)
     assert result.outcome == "indeterminate"
     assert result.missing_facts == ("parameter:hpml_spread_first_lien_conforming:value",)
+
+
+def test_unknown_configured_rule_is_review_and_visible_in_compliance_file(home, monkeypatch):
+    from dataclasses import replace
+
+    from los.reports.compliance_file import compliance_file
+
+    configured = regimes.load_regimes(home.reference_dir)
+    configured[0] = replace(configured[0], rules=(*configured[0].rules, "AR-NOT-REGISTERED"))
+    monkeypatch.setattr(regimes, "load_regimes", lambda _: configured)
+    report = compliance_file(home, APP)
+    assert any(
+        entry.get("rule_id") == "AR-NOT-REGISTERED" and "not registered" in entry["reason"]
+        for entry in report["head"]["audit"]["not_run"]
+    )
+    first = report["regimes"][0]
+    assert first["mark"] == "attention"
+    assert any(reason["rule"] == "AR-NOT-REGISTERED" for reason in first["reasons"])
+
+
+def test_audit_names_missing_subject_without_calling_unsecured_or_exempt_atr_missing(rt):
+    from los.reports.compliance_file import compliance_file
+
+    _row(rt, "application", APP)
+    first = compliance_file(rt, APP)["head"]["audit"]["not_run"]
+    assert any(item.get("rule_id") == "AR-03" and "No credit request subject" in item["reason"] for item in first)
+    _row(rt, "credit_request", CR, application_id=APP)
+    _determine(rt, "AR-03", CR, "exempt_business_or_agricultural_purpose")
+    second = compliance_file(rt, APP)["head"]["audit"]["not_run"]
+    assert not any(
+        item.get("rule_id") == "AR-22" and item.get("subject_ref") == f"credit_request:{CR}" for item in second
+    )
+    assert not any(item.get("rule_id") == "AR-13" and "subject" in item["reason"] for item in second)
+
+
+def test_audit_unscoped_legacy_consummation_is_not_a_conflict(home):
+    from los.reports.compliance_file import compliance_file
+
+    _row(home, "loan", "AUD-LOAN", credit_request_id=CR)
+    home.store.set(
+        "loan", "AUD-LOAN", "consummated_at", home.clock.now(), source="system_derived", collected_by="setup"
+    )
+    record_event(home, APP, "EV-16", by="setup", occurred_at=home.clock.now())
+    audit = compliance_file(home, APP)["head"]["audit"]
+    assert any(
+        item["check"] == "consummation_event_loan_time" and item["credit_request_id"] == CR for item in audit["not_run"]
+    )
+    assert not any(
+        item["check"] == "consummation_event_loan_time" and item["credit_request_id"] == CR
+        for item in audit["comparisons"]
+    )

@@ -336,6 +336,18 @@ class _Application:
         applies = False
         conn = self.rt.conn
         for rule_id in regime.rules:
+            if rule_id not in RULES:
+                problems.append(
+                    self.reason(
+                        ATTENTION,
+                        rule_id,
+                        "application",
+                        self.application_id,
+                        "The configured rule ID is not registered.",
+                        regime.citation,
+                    )
+                )
+                continue
             entity = RULES[rule_id].subject
             found = subjects(self.rt, self.application_id, entity)
             if not found:
