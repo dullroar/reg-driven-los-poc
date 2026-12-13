@@ -18,6 +18,8 @@ touches:
   - tests/api/test_hpml_pending_appraisal.py
   - tests/api/operation_roles.d/s05-valuation.csv
   - tests/workflow/test_hpml_closing_evidence.py
+  # Supply real E-SIGN evidence to the existing Reg B waiver scenario.
+  - tests/workflow/test_gates_g05_g07.py
   - docs/spec/issues/**
   - data/reference/**
   # Generated API and reference documents for the typed prior-sale review.
