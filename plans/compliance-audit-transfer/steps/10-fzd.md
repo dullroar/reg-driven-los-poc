@@ -8,18 +8,26 @@ touches:
   - src/los/deadlines/flood_*.py
   - src/los/services/flood_completion.py
   - src/los/operations/flood_completion.py
-  - src/los/retention.py  # FZD-F04 uses the existing while-owned class for retained assurance.
-  - src/los/workflow/gates/g05_g07.py  # FZD-F03 loan-level closing and disbursement coverage.
+  # FZD-F04 uses the existing while-owned class for retained assurance.
+  - src/los/retention.py
+  # FZD-F03 loan-level closing and disbursement coverage.
+  - src/los/workflow/gates/g05_g07.py
   - tests/rules/test_ar16*.py
-  - tests/test_retention.py  # FZD-F04 assurance retention regression.
+  # FZD-F04 assurance retention regression.
+  - tests/test_retention.py
   - tests/api/test_a14_flood*.py
-  - tests/api/operation_roles.d/a14-duty-recurrence.csv  # Static role contract for the FZD-F04 assurance operation.
-  - tests/workflow/test_s09_flood_coverage.py  # FZD-F03 regression through the existing gate.
+  # Static role contract for the FZD-F04 assurance operation.
+  - tests/api/operation_roles.d/a14-duty-recurrence.csv
+  # FZD-F03 regression through the existing gate.
+  - tests/workflow/test_s09_flood_coverage.py
   - docs/spec/issues/**
   - data/reference/**
-  - docs/api.md  # Generated for the FZD-F04 assurance operation.
-  - docs/openapi.json  # Generated for the FZD-F04 assurance operation.
-  - docs/data-dictionary.md  # Generated for the pledged contents and policy scope facts.
+  # Generated for the FZD-F04 assurance operation.
+  - docs/api.md
+  # Generated for the FZD-F04 assurance operation.
+  - docs/openapi.json
+  # Generated for the pledged contents and policy scope facts.
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/fzd.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar16.py tests/rules/test_ar16_escrow.py tests/api/test_a14_flood_completion.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/fzd.md
