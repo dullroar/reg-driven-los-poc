@@ -1,6 +1,6 @@
 ---
 id: 15-mla
-status: pending
+status: done
 depends_on: [14-llim]
 touches:
   - src/los/rules/ar21_mla_coverage.py
@@ -18,9 +18,9 @@ touches:
   - plans/compliance-audit-transfer/records/mla.md
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_mla_coverage_draft.py tests/api/test_c06_mla_explicit_scope_review.py tests/test_mla_disclosure_pure_private.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/mla.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T01:24:22Z"
+evidence: "python3 scripts/dev.py test tests/api/test_mla_coverage_draft.py tests/api/test_c06_mla_explicit_scope_review.py tests/test_mla_disclosure_pure_private.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/mla.md passed On 2026-12-12 the unchanged MLA gate passed independently outside the sandbox with 17 tests and 145 issue files. The financed-cost API regression also passed independently. Worker ran 64 step and adjacent tests, then 32 follow-up tests, and both MLA HTTP cases. Lint, context, rule reads and whitespace passed. All 21 findings have dispositions. See records/mla.md."
 ---
 
 # MLA

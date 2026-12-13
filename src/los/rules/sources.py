@@ -66,7 +66,7 @@ class DatabaseSource:
             "WHERE application_id=? AND event_type IN "
             "('mla_check_attested_draft','mla_transaction_attested_draft',"
             "'mla_fictional_bureau_indicator','mla_own_status_attested_draft','mla_purchase_attested_draft',"
-            "'mla_spouse_status_attested_draft') "
+            "'mla_spouse_status_attested_draft','mla_mapr_attested_draft') "
             "ORDER BY event_id",
             (app,),
         ).fetchall()
