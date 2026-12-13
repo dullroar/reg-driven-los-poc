@@ -47,9 +47,9 @@ attribution_control_voting_pct,regulatory,25,Decimal,percent,2026-01-01,,V,12 CF
 attribution_interdependence_pct,regulatory,50,Decimal,percent,2026-01-01,,V,12 CFR 614.4359(a)(2),
 rural_area_max_population,regulatory,2500,Int,people,2026-01-01,,V,12 CFR 613.3030(a)(3),
 farm_related_service_income_pct,regulatory,50,Decimal,percent,2026-01-01,,V,12 CFR 613.3020(b),
-ybs_young_max_age,regulatory,35,Int,years,2026-01-01,,V,FCA Bookletter BL-040 (Revised); FCA YBS FAQ,P-5
-ybs_beginning_max_years,regulatory,10,Int,years,2026-01-01,,V,FCA Bookletter BL-040 (Revised); FCA YBS FAQ,P-5
-ybs_small_max_income,regulatory,350000.00,Money,USD,2026-01-01,,V,FCA Bookletter BL-040 (Revised); FCA YBS FAQ,P-5
+ybs_young_max_age,regulatory,35,Int,years,2024-01-01,,P,Institution adoption of FCA Bookletter BL-040 (Revised 2023),P-5
+ybs_beginning_max_years,regulatory,10,Int,years,2024-01-01,,P,Institution adoption of FCA Bookletter BL-040 (Revised 2023),P-5
+ybs_small_max_income,regulatory,350000.00,Money,USD,2024-01-01,,P,Institution adoption of FCA Bookletter BL-040 (Revised 2023),P-5
 hvcre_contributed_capital_pct,regulatory,15,Decimal,percent,2026-01-01,,V,12 CFR 628.2,
 hvcre_small_loan_exclusion,regulatory,500000.00,Money,USD,2026-01-01,,V,12 CFR 628.2,
 hvcre_start_date,regulatory,2025-01-01,Date,,2026-01-01,,V,12 CFR 628.2,

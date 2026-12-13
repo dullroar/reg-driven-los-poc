@@ -390,7 +390,9 @@ def refresh_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
 _FACT_WRITERS = {"AR-16": refresh_flood_escrow}
 
 
-def run_rules(rt: Runtime, application_id: str, *, by: str = "system") -> list[Change]:
+def run_rules(
+    rt: Runtime, application_id: str, *, by: str = "system", only: tuple[str, str] | None = None
+) -> list[Change]:
     """Run each rule for each subject of the application and store the results that changed.
 
     Return the changes. When there is a change, record one `determinations_changed` event.
@@ -400,8 +402,12 @@ def run_rules(rt: Runtime, application_id: str, *, by: str = "system") -> list[C
     changes: list[Change] = []
     as_of = rt.clock.today()
     for rule_id in rule_order():
+        if only is not None and rule_id != only[0]:
+            continue
         info = RULES[rule_id]
         for subject_id in subjects(rt, application_id, info.subject):
+            if only is not None and subject_id != only[1]:
+                continue
             ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of)
             result = evaluate(rule_id, ctx, subject_id)
             old = determinations.current(rt.conn, rule_id, subject_id)
@@ -490,6 +496,37 @@ def on_fact_change(rt: Runtime, old: Fact | None, new: Fact) -> None:
     if old is None and new.entity == "structure" and (id(rt), new.entity_id) in _INITIAL_STRUCTURES:
         return
     if new.entity == "credit_enhancement" and (id(rt), new.entity_id) in _GUARANTEE_WRITES:
+        return
+    if (new.entity, new.attribute) == ("loan", "consummated_at"):
+        row = rt.conn.execute(
+            "SELECT c.id, c.application_id FROM loan l JOIN credit_request c ON c.id = l.credit_request_id "
+            "WHERE l.id = ?",
+            (new.entity_id,),
+        ).fetchone()
+        if row is not None:
+            prior = determinations.current(rt.conn, "AR-14", row["id"])
+            if prior is not None and prior.subject_entity == "credit_request":
+                key = _fact_key(new)
+                if old is not None and key in prior.facts_read:
+                    record_event(
+                        rt,
+                        row["application_id"],
+                        FACT_CHANGED_EVENT,
+                        by=new.collected_by,
+                        payload={
+                            "fact": key,
+                            "old_fact_id": old.fact_id,
+                            "new_fact_id": new.fact_id,
+                            "determinations": [
+                                {
+                                    "rule_id": "AR-14",
+                                    "subject_id": row["id"],
+                                    "determination_id": prior.determination_id,
+                                }
+                            ],
+                        },
+                    )
+                run_rules(rt, row["application_id"], by=new.collected_by, only=("AR-14", row["id"]))
         return
     key = _fact_key(new)
     applications = _reliant(rt, key)

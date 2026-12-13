@@ -1,6 +1,6 @@
 ---
 id: 20-ybs
-status: pending
+status: done
 depends_on: [19-vmi]
 touches:
   - src/los/rules/ar14_ybs.py
@@ -21,9 +21,9 @@ touches:
   - plans/compliance-audit-transfer/records/ybs.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar14.py tests/reports/test_b04_classification_report.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/ybs.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T02:20:53Z"
+evidence: "python3 scripts/dev.py test tests/rules/test_ar14.py tests/reports/test_b04_classification_report.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/ybs.md passed On 2026-12-12 the unchanged YBS gate passed independently with 67 tests and 150 issue files. Another 72 closing, booking, results and reporting API tests passed independently outside the sandbox, including legacy recheck and rollback. Catalog, parameters, rule reads, lint, context and whitespace passed. All 16 findings have dispositions. See records/ybs.md."
 ---
 
 # YBS
