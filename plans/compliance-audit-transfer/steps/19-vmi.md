@@ -13,6 +13,8 @@ touches:
   - tests/api/test_monitoring.py
   - tests/reports/test_hmda_fig_monitoring.py
   - tests/reports/test_hmda_lar.py
+  # Preserve the existing export assertions with explicit eligible and legacy restricted evidence.
+  - tests/reports/test_reports.py
   - docs/spec/issues/**
   - data/reference/**
   - docs/data-dictionary.md
