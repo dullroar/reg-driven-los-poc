@@ -12,6 +12,9 @@ touches:
   - tests/rules/test_ar19.py
   - tests/rules/test_b05_hvcre_reclassification.py
   - tests/api/test_b05_hvcre_reclassification.py
+  # Hold legacy capital or agricultural exclusions for re-evaluation at the live advance gate.
+  - src/los/workflow/gates/g05_g07.py
+  - tests/workflow/test_gates_g05_g07.py
   - docs/spec/issues/**
   - data/reference/**
   # Generated reference for the bounded Appendix A project evidence.
