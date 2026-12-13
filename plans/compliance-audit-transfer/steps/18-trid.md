@@ -1,6 +1,6 @@
 ---
 id: 18-trid
-status: pending
+status: done
 depends_on: [17-terr]
 touches:
   - src/los/rules/ar04_trid_coverage.py
@@ -19,9 +19,9 @@ touches:
   - plans/compliance-audit-transfer/records/trid.md
 lane: none
 gate: python3 scripts/dev.py test tests/deadlines/test_trid.py tests/workflow/test_t04_tolerance_snapshot.py tests/api/test_a12_trid_completion.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/trid.md
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-13T02:01:04Z"
+evidence: "python3 scripts/dev.py test tests/deadlines/test_trid.py tests/workflow/test_t04_tolerance_snapshot.py tests/api/test_a12_trid_completion.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/trid.md passed On 2026-12-12 the unchanged TRID gate passed independently outside the sandbox with 45 tests and 148 issue files. Another 28 calculation and receipt tests passed independently. The worker checked 156 adjacent selections and passed both HTTP tolerance and correction cases with 252 checks. Rule reads, lint, context and whitespace passed. All 17 findings have dispositions. See records/trid.md."
 ---
 
 # TRID

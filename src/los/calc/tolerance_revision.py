@@ -73,7 +73,11 @@ def revised_baseline(
             or revision.provided_on > consummation
             or not revision.increases
             or any(
-                key not in initial or not isinstance(value, Decimal) or not value.is_finite() or value <= 0
+                key not in initial
+                or not isinstance(value, Decimal)
+                or not value.is_finite()
+                or value == 0
+                or (value < 0 and revision.reason != "rate_lock")
                 for key, value in revision.increases.items()
             )
         ):
@@ -99,9 +103,9 @@ def revised_baseline(
         for key, value in revision.increases.items():
             bucket = initial[key][0]
             if bucket == "zero":
-                if timely and revision.disclosed.get(key) == result[key] + value:
+                if timely and result[key] + value >= 0 and revision.disclosed.get(key) == result[key] + value:
                     result[key] += value
-            elif bucket == "ten_percent_aggregate":
+            elif bucket == "ten_percent_aggregate" and value > 0:
                 if revision.reason != "changed_settlement":
                     if timely and revision.disclosed.get(key) == result[key] + value:
                         result[key] += value
@@ -158,8 +162,8 @@ def credit_revision_baseline(
         return None
     before = original.specific + original.general
     after = revised.specific + revised.general
-    decrease = before - after
-    if decrease <= 0:
+    difference = abs(before - after)
+    if difference == 0:
         return before
     revision = Revision(
         reason,
@@ -167,11 +171,11 @@ def credit_revision_baseline(
         provided_on,
         received_on,
         disclosure_kind,
-        {"credit": decrease},
-        {"credit": decrease},
+        {"credit": difference},
+        {"credit": difference},
         cause_document,
     )
     applied = revised_baseline(
         {"credit": ("zero", Decimal(0))}, [revision], consummation=consummation, first_cd=first_cd, calendars=calendars
     )
-    return before - applied["credit"]
+    return after if applied["credit"] == difference else before

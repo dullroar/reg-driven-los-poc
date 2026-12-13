@@ -169,3 +169,13 @@ def test_dl07b_event_on_day_thirty_and_information_received_later(app_rt):
         payload={"settlement_event_on": "2027-04-19"},
     )
     assert rows(app_rt, "DL-07b")[0].due_at == date(2027, 5, 31)
+
+
+def test_trid_revised_and_corrected_use_distinct_observed_holiday_calendars(app_rt):
+    from los.calendars import Calendars
+
+    app_rt.calendars = Calendars(holidays={date(2026, 7, 4): date(2026, 7, 3)})
+    record_event(app_rt, APP, "EV-07", by="u1", occurred_at=at(2026, 7, 2))
+    record_event(app_rt, APP, "corrected_cd_received", by="u1", occurred_at=at(2026, 7, 2))
+    assert rows(app_rt, "DL-04")[0].due_at == date(2026, 7, 8)
+    assert rows(app_rt, "DL-06")[0].due_at == date(2026, 7, 7)
