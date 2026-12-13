@@ -5,6 +5,8 @@ depends_on: [14-llim]
 touches:
   - src/los/rules/ar21_mla_coverage.py
   - src/los/rules/mla_*.py
+  # Read exact scoped MAPR evidence before relying on a saved asset-purchase exclusion.
+  - src/los/rules/sources.py
   - src/los/services/mla*.py
   - src/los/deadlines/mla*.py
   - src/los/operations/mla*.py
