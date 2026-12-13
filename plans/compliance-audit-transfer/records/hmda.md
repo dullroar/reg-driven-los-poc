@@ -133,3 +133,9 @@ On 2026-12-12, both affected screen tests passed after the wording change.
 The unchanged HMDA gate passed 70 tests and checked 141 issue files with no
 problems. Lint, context and whitespace checks passed. The API and screen tests
 used the offline cache outside the sandbox.
+
+The repaired checkpoint at `9464c950` passed the full check on 2026-12-12,
+with lint and formatting, 26 catalog tests, 5,107 other tests and 23 subtests.
+The synthetic HTTP run at `50ba0c2e` passed all 68 cases across 3,328 API
+calls. The later patch changed only display wording and the audit record.
+Both runs used the offline dependency cache outside the sandbox.
