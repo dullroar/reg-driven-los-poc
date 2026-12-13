@@ -35,3 +35,9 @@ The shared system case used by EC-02 and DC-D02 now verifies that seller facts a
 When an expected consummation date is missing or precedes rate set, AR-05 can proceed without a small-loan exemption only if the amount exceeds the published evaluation-year (or later rate-year) limit and any published following-year limit. This provisional rule uses the published limits for the supported years. An explicit unsupported future date remains pending. G-05 rechecks any saved small-loan exemption against actual consummation. The cross-year threshold and missing-date tests retain the pending result when a supported limit could cover the loan.
 
 The full-check checkpoint exposed five larger-loan failures from the missing-date hold and a separate demo mark that lacked written prior-sale review. The demo now records two application-linked fictional written sources and an underwriter review through the ordinary operations, preserving its original terms and expected mark. On 2026-12-12 all six previously failing cases, the demo portfolio and mark suites, and AR-05 tests passed together (115 tests); the unchanged HPML gate passed separately (18 tests and 142 issue files). These API and portfolio runs used the outside-sandbox environment described above.
+
+The repaired checkpoint at `3f132ad4` passed the full check on 2026-12-12
+with lint and formatting, 26 catalog tests, 5,122 other tests and 23 subtests.
+All 68 synthetic cases passed across 3,344 API calls. Both runs used the
+offline dependency cache outside the sandbox. The subsequent annual-table
+annotation correction at `3136c210` passed the static rule-read check.
