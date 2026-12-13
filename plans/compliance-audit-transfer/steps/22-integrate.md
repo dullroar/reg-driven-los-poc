@@ -19,6 +19,7 @@ touches:
   - docs/spec/CHANGELOG.md
   - docs/traceability.md
   - memory/audit-transfer-proof.md
+  - memory/AGENTS.md
   - plans/compliance-audit-transfer/records/verification.md
 lane: none
 gate: python3 scripts/dev.py check && python3 scripts/trace.py coverage --strict && python3 scripts/trace.py reqs --strict && python3 scripts/check_api_parity.py --docs && python3 scripts/check_issues.py && python3 test-cases/run.py && python3 scripts/check_context.py && python3 scripts/spec_sync.py check && test -s plans/compliance-audit-transfer/records/verification.md
