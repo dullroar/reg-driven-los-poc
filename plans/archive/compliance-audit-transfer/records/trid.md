@@ -1,6 +1,6 @@
 # TRID transfer record
 
-Source: sibling audit and follow-up at `04769ee018c048758029502b0461c92fd1ddcf46`. The report is a model reading, not legal review. The primary source is [12 CFR 1026.19 and its official comments](https://www.consumerfinance.gov/rules-policy/regulations/1026/19/). The unresolved choices are in [s18-trid-transfer-boundaries](../../../docs/spec/issues/s18-trid-transfer-boundaries.md).
+Source: sibling audit and follow-up at `04769ee018c048758029502b0461c92fd1ddcf46`. The report is a model reading, not legal review. The primary source is [12 CFR 1026.19 and its official comments](https://www.consumerfinance.gov/rules-policy/regulations/1026/19/). The unresolved choices are in [s18-trid-transfer-boundaries](../../../../docs/spec/issues/s18-trid-transfer-boundaries.md).
 
 | Finding | LOS disposition and evidence |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 On 2026-12-12 the joined audit-transfer integration used synthetic data and the offline dependency cache. The source inventory covers 346 findings across 18 sibling regimes plus the auditor; the LOS catalog has 15 live regimes. Source findings and LOS catalog entries are different counts.
 
-The two cycle-10 HTTP cases passed with 187 checks across 144 API calls. C10-01 checks two request-scoped regime determinations, the examiner's rate-spread source against independent determination lineage, and the same loan's consummation event and fact. The HMDA cross-report comparison is not run without a locked Q2 register. C10-02 identifies the request's missing RESPA transaction basis and leaves unavailable comparisons not run. The separate examiner API regressions cover locked HMDA comparisons and clock behavior. See [the cycle summary](../../../test-cases/results/cycle-10-summary.md).
+The two cycle-10 HTTP cases passed with 187 checks across 144 API calls. C10-01 checks two request-scoped regime determinations, the examiner's rate-spread source against independent determination lineage, and the same loan's consummation event and fact. The HMDA cross-report comparison is not run without a locked Q2 register. C10-02 identifies the request's missing RESPA transaction basis and leaves unavailable comparisons not run. The separate examiner API regressions cover locked HMDA comparisons and clock behavior. See [the cycle summary](../../../../test-cases/results/cycle-10-summary.md).
 
 The unchanged step gate is:
 

@@ -1,6 +1,6 @@
 # MLA transfer record
 
-Source: sibling audit and follow-up at `04769ee018c048758029502b0461c92fd1ddcf46`. The sibling report is a model reading, not legal review. The [MLA regulation](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232) and [85 FR 11842](https://www.govinfo.gov/content/pkg/FR-2020-02-28/html/2020-04041.htm) are primary sources. The LOS evidence and remaining decisions are in [s15-mla-transfer-boundaries](../../../docs/spec/issues/s15-mla-transfer-boundaries.md), [c05](../../../docs/spec/issues/c05-mla-proof-boundaries.md) and [c06](../../../docs/spec/issues/c06-mla-evidence-and-calculation-limits.md).
+Source: sibling audit and follow-up at `04769ee018c048758029502b0461c92fd1ddcf46`. The sibling report is a model reading, not legal review. The [MLA regulation](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-M/part-232) and [85 FR 11842](https://www.govinfo.gov/content/pkg/FR-2020-02-28/html/2020-04041.htm) are primary sources. The LOS evidence and remaining decisions are in [s15-mla-transfer-boundaries](../../../../docs/spec/issues/s15-mla-transfer-boundaries.md), [c05](../../../../docs/spec/issues/c05-mla-proof-boundaries.md) and [c06](../../../../docs/spec/issues/c06-mla-evidence-and-calculation-limits.md).
 
 | Finding | LOS disposition and evidence |
 | --- | --- |

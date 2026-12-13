@@ -1,6 +1,6 @@
 # Auditor transfer record
 
-Source: sibling audit and follow-up at `04769ee018c048758029502b0461c92fd1ddcf46`. Its audit checks are institution policy, not regulatory rules. LOS has one shared application, facts, events, determinations and report lineage; it does not have the sibling's agent case objects. [audit-cross-regime-evidence](../../../docs/spec/issues/audit-cross-regime-evidence.md) records the comparison policy and limits.
+Source: sibling audit and follow-up at `04769ee018c048758029502b0461c92fd1ddcf46`. Its audit checks are institution policy, not regulatory rules. LOS has one shared application, facts, events, determinations and report lineage; it does not have the sibling's agent case objects. [audit-cross-regime-evidence](../../../../docs/spec/issues/audit-cross-regime-evidence.md) records the comparison policy and limits.
 
 | Finding | LOS disposition and evidence |
 | --- | --- |

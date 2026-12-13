@@ -1,6 +1,6 @@
 # Eligibility transfer record
 
-Source: [ELIG audit](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit/reference/audits/elig.md) and [decisions](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit-elig/plan.md) at `04769ee018c048758029502b0461c92fd1ddcf46`. The audit is a model reading, not legal advice. The primary source is [12 CFR part 613](https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/xhtml/CFR-2025-title12-vol7-part613.html). [audit-elig-transfer-boundaries](../../../docs/spec/issues/audit-elig-transfer-boundaries.md) records the open questions and differences from the sibling plan.
+Source: [ELIG audit](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit/reference/audits/elig.md) and [decisions](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit-elig/plan.md) at `04769ee018c048758029502b0461c92fd1ddcf46`. The audit is a model reading, not legal advice. The primary source is [12 CFR part 613](https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/xhtml/CFR-2025-title12-vol7-part613.html). [audit-elig-transfer-boundaries](../../../../docs/spec/issues/audit-elig-transfer-boundaries.md) records the open questions and differences from the sibling plan.
 
 | Finding | Disposition and LOS evidence |
 | --- | --- |

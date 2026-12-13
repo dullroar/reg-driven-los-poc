@@ -11,7 +11,7 @@
 
 ## Landed overlap and scope
 
-- PR #11 archive: [demo-correctness plan](../../archive/demo-correctness/plan.md). It records HMDA coverage, FIG and locked lineage; flood coverage and escrow; HPML pending and appraisal evidence; score notices; HVCRE reclassification; RESPA and MLA; TRID content and ATR. These are starting evidence, not proof that every new probe passes.
+- PR #11 archive: [demo-correctness plan](../../demo-correctness/plan.md). It records HMDA coverage, FIG and locked lineage; flood coverage and escrow; HPML pending and appraisal evidence; score notices; HVCRE reclassification; RESPA and MLA; TRID content and ATR. These are starting evidence, not proof that every new probe passes.
 - Candidate out-of-scope probes require an explicit disposition after checking whether an origination entry point consumes them: BRR loan sale and servicing; ELIG title III lender routes; ESIGN part 609 and exempt records; FZD later force placement and FEMA/servicer acts; HVCRE capital reporting; LLIM legacy commitments, merger and violation plans; TERR purchased loans and leases. Shared provider selection, prompts, model budgets, live checks and release mechanics are outside this plan. Servicing, pricing of funds and general ledger are excluded by the goal.
 - The [transfer register](../reference/findings.md) maps each regime to candidate LOS paths and tests. Those mappings are provisional; each later step must cite the actual path, specification ID or issue, and a probe or existing test.
 

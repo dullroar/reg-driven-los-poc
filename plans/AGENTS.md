@@ -19,8 +19,6 @@ Read the list. Open only the plans whose "Read me when" line matches your task.
 
 <!-- BEGIN GENERATED INDEX -->
 
-* [compliance-audit-transfer/plan.md](./compliance-audit-transfer/plan.md)
-  Read me when: you need to apply the current compliance_poc audit findings to the loan origination system.
 * [for-each-plan/plan.md](./for-each-plan/plan.md)
   Read me when: you want to see the format of a plan. (Template only. Copy this folder to start a plan.)
 

@@ -1,6 +1,6 @@
 # VMI transfer record
 
-Pinned source: [VMI-F01–F19](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit/reference/audits/vmi.md), [plan and owner decisions](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit-vmi/plan.md), and [scope](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit-vmi/spec.md). The sibling examiner classifies inquiries and compliance; LOS restricts a specific data route and separately reports HMDA values. The [transfer issue](../../../docs/spec/issues/audit-vmi-transfer-boundaries.md) records the unevaluated duties and counsel questions.
+Pinned source: [VMI-F01–F19](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit/reference/audits/vmi.md), [plan and owner decisions](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit-vmi/plan.md), and [scope](https://github.com/dullroar/compliance_poc/blob/04769ee018c048758029502b0461c92fd1ddcf46/plans/regaudit-vmi/spec.md). The sibling examiner classifies inquiries and compliance; LOS restricts a specific data route and separately reports HMDA values. The [transfer issue](../../../../docs/spec/issues/audit-vmi-transfer-boundaries.md) records the unevaluated duties and counsel questions.
 
 | Finding | LOS disposition and evidence |
 | --- | --- |
