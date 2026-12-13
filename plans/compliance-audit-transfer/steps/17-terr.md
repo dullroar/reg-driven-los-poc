@@ -12,6 +12,8 @@ touches:
   - tests/workflow/**
   - docs/spec/issues/**
   - data/reference/**
+  # Regenerate the dictionary for the application territory evidence used at closing.
+  - docs/data-dictionary.md
   - plans/compliance-audit-transfer/records/terr.md
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar12.py tests/reports/test_regimes.py && python3 scripts/check_issues.py && test -s plans/compliance-audit-transfer/records/terr.md
