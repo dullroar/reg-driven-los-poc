@@ -28,7 +28,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07a-revisions](steps/07a-revisions.md) | Let the assigned appraiser issue an evidenced revision | 07a-hpml-close | worker |
 | [07b-year-end](steps/07b-year-end.md) | Produce the HMDA institution-year event through the daily job | 07a-revisions | worker |
 | [07c-originator](steps/07c-originator.md) | Correct originator evidence without rewriting a locked register | 07b-year-end | worker |
-| [07d-setting-reader](steps/07d-setting-reader.md) | Read a dated setting from the matched LOS release | 07-rights | worker |
+| [07e-reader-deltas](steps/07e-reader-deltas.md) | Preserve explicit review holds for identified local reader changes | 07b-year-end | worker |
+| [07d-setting-reader](steps/07d-setting-reader.md) | Read a dated setting from the matched LOS release | 07e-reader-deltas | worker |
 | [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 07c-originator, 07d-setting-reader | worker |
 | [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 07c-originator, 07d-setting-reader | worker |
 | [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values | worker |

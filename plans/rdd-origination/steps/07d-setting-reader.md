@@ -1,7 +1,7 @@
 ---
 id: 07d-setting-reader
 status: pending
-depends_on: [07-rights]
+depends_on: [07e-reader-deltas]
 touches:
   - src/los/suite_data.py
   - src/los/rules/base.py
