@@ -43,7 +43,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding | worker |
 | [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07j-policy-adoption | worker |
 | [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 09a-mortgage-policy, 09b-notice-policy, 09c-product-policy | worker |
-| [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence | worker |
+| [10a-retention](steps/10a-retention.md) | Select retention policy at final committee disposition | 07j-policy-adoption | worker |
+| [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 10a-retention | worker |
 | [11-snapshot](steps/11-snapshot.md) | Build a minimized, dated snapshot of one credit request | 10-controls | worker |
 | [12-map-farm](steps/12-map-farm.md) | Map ELIG, TERR, LLIM, BRR using native evidence | 11-snapshot | worker |
 | [13-map-collateral](steps/13-map-collateral.md) | Map CEV, YBS, HVCRE, FZD using native evidence | 11-snapshot | worker |

@@ -1,6 +1,6 @@
 ---
 id: 09c-product-policy
-status: pending
+status: blocked
 depends_on: [07c-originator, 07j-policy-adoption]
 touches:
   - src/los/workflow/gates/mla_coverage_draft.py
@@ -57,7 +57,16 @@ The fee guard, MLA spouse and coverage operation callers, and
 MAPR and loan-term proof still need the shared workflow or source
 changes listed in the reader fragment.
 
-Resume only the historical compatibility correction against 07j.
-Retain this checkpoint and original combined acceptance. Use
-applicable source and verified acts before claiming the complete
-coverage outcomes.
+The retained compatibility checkpoint is `5c4753d89eb4491085dc3788170765f05d72e194`.
+The exact focused gate passed 28 tests. The unchanged MLA API and
+headless suites passed 11 cases and failed two booking cases, both at
+the existing AR-20 assertion following the lender and property acts.
+Both had already passed G-03. The cases originate on March 1, 2027.
+An attested direct FCA lender connection is visible, but the matched
+release lacks an admitted general RESPA coverage row for that date.
+The RESPA source snapshots are December 7, 2026. The D24 adoption
+applies to MLA. Preserve the AR-20 hold and the protected assertions.
+
+Resume with a verified applicable RESPA source and the remaining MLA
+legal windows and term evidence. Rerun the exact gate and unchanged
+MLA API and headless replays before the original combined acceptance.
