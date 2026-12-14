@@ -70,3 +70,64 @@ def test_brr_changed_and_missing_amounts_do_not_get_filled(seeded_rt, monkeypatc
     assert "requested_amount" not in case
     assert not any(e["domain"] == "brr" and e["field"] == "/requested_amount" for e in missing["evidence"])
     assert altered["input_digest"] != missing["input_digest"]
+
+
+def _mapper_fixture(name):
+    """Reuse the independent synthetic records from each mapper's focused suite."""
+    import runpy
+    from pathlib import Path
+
+    return runpy.run_path(str(Path(__file__).with_name(f"test_{name}_mapping.py")))
+
+
+def test_ecoa_positive_and_withheld_mapping(monkeypatch):
+    fixture = _mapper_fixture("ecoa")
+    mapped, runtime = fixture["mapped"], fixture["runtime"]
+    rt, facts = runtime()
+    assert mapped(rt)[0]["case"]["decision_type"] == "denied"
+    del facts[("credit_decision", "d", "decided_at")]
+    assert mapped(rt) is None
+
+
+def test_trid_positive_and_withheld_mapping(monkeypatch):
+    fixture = _mapper_fixture("trid")
+    mapped, sample = fixture["mapped"], fixture["sample"]
+    rt, _, events, _ = sample(monkeypatch)
+    assert mapped(rt)[0]["case"]["application_received_date"] == "2027-03-06"
+    events["EV-02"].pop()
+    assert mapped(rt) is None
+
+
+def test_flood_positive_and_withheld_mapping(monkeypatch):
+    fixture = _mapper_fixture("fzd")
+    mapped, sample = fixture["mapped"], fixture["sample"]
+    rt, facts, _ = sample(monkeypatch)
+    assert mapped(rt)[0]["case"]["sfha"]["in_sfha"] is True
+    facts[("flood_determination", "f", "structure_id")].value = "other"
+    assert "sfha" not in mapped(rt)[0]["case"]
+
+
+def test_limit_positive_and_withheld_mapping(monkeypatch):
+    fixture = _mapper_fixture("llim")
+    mapped, sample = fixture["mapped"], fixture["sample"]
+    rt, _, dated, _ = sample(monkeypatch)
+    assert mapped(rt)[0]["case"]["limit_base_as_of_date"] == "2027-02-28"
+    dated.value = "2027-01-31"
+    assert mapped(rt) is None
+
+
+def test_eligibility_positive_and_withheld_mapping():
+    fixture = _mapper_fixture("elig")
+    mapped, sample = fixture["mapped"], fixture["sample"]
+    rt, facts, _ = sample()
+    assert mapped(rt)[0]["case"]["produces_agricultural_products"] is True
+    del facts[("party", "p", "produces_agricultural_products")]
+    assert "produces_agricultural_products" not in mapped(rt)[0]["case"]
+
+
+def test_atr_positive_and_withheld_mapping():
+    fixture = _mapper_fixture("atr")
+    now, mortgage_case, samples = fixture["NOW"], fixture["mortgage_case"], fixture["samples"]
+    trid, hpml = samples()
+    assert mortgage_case(trid, hpml, "ref-r", now, b"secret")[0]["case"]["apr"] == Decimal("9")
+    assert "apr" not in mortgage_case(trid, None, "ref-r", now, b"secret")[0]["case"]
