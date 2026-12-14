@@ -170,6 +170,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
                 for item in ecoa[1]:
                     if item["field"] in fields:
                         evidence.append({**item, "domain": "brr", "field": fields[item["field"]], "meaning": "other"})
+        from los.review.trid import timing_case
+
+        trid = timing_case(rt, application_id, request_id, request_ref, now, secret)
+        if trid is not None:
+            cases[DOMAINS.index("trid")] = trid[0]
+            evidence.extend(trid[1])
         request = {
             "version": "1.1",
             "role": role,

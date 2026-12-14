@@ -1,0 +1,125 @@
+"""TRID is based on the sixth receipt and scoped disclosure records."""
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from decimal import Decimal
+from types import SimpleNamespace
+
+from los.review import trid
+from los.workflow.events import TRID_ELEMENTS
+
+NOW = datetime(2027, 3, 10, 12, tzinfo=UTC)
+
+
+def moment(day):
+    return datetime(2027, 3, day, 12, tzinfo=UTC)
+
+
+def event(n, day, payload):
+    return SimpleNamespace(event_id=n, occurred_at=moment(day), recorded_at=moment(day), payload=payload)
+
+
+def fact(value, ident):
+    return SimpleNamespace(value=value, fact_id=ident, collected_at=moment(1).isoformat())
+
+
+def sample(monkeypatch):
+    facts = {
+        ("credit_request", "r", "credit_form"): fact("closed_end", 1),
+        ("collateral", "c", "collateral_type"): fact("dwelling_1_4", 2),
+        ("loan", "l", "consummated_at"): fact(moment(8), 3),
+        ("purpose_allocation", "p", "purpose_class"): fact("personal_family_household", 4),
+        ("purpose_allocation", "p", "amount"): fact(Decimal("100000"), 5),
+    }
+    raw = "rendered notice"
+    notice = {
+        "communication_id": "n",
+        "method": "us_mail",
+        "sent_at": moment(5).isoformat(),
+        "created_at": moment(5).isoformat(),
+        "received_at": moment(6).isoformat(),
+        "receipt_basis": "actual",
+        "data_snapshot": json.dumps({"credit_request_id": "r"}),
+        "content": raw,
+        "content_sha256": hashlib.sha256(raw.encode()).hexdigest(),
+    }
+    events = {
+        "EV-02": [event(i + 1, i + 1, {"element": el}) for i, el in enumerate(TRID_ELEMENTS)],
+        "EV-03": [event(20, 6, {"last_element": TRID_ELEMENTS[-1]})],
+        "EV-16": [event(21, 8, {})],
+        "EV-05": [event(22, 5, {"communication_ids": ["n"]})],
+        "notice_sent:N-08-CD": [],
+        None: [
+            event(23, 6, {"communication_id": "n", "receipt_basis": "actual", "received_at": moment(6).isoformat()})
+        ],
+    }
+
+    def query(sql, args):
+        if "FROM credit_request" in sql:
+            values = [{"id": "r"}]
+        elif "FROM collateral_link" in sql:
+            values = [{"collateral_id": "c"}]
+        elif "FROM loan " in sql:
+            values = [{"id": "l"}]
+        elif "FROM purpose_allocation" in sql:
+            values = [{"id": "p"}]
+        elif "FROM term_set" in sql:
+            values = [{"term_set_id": 1, "amount": "100000", "recorded_at": moment(7).isoformat()}]
+        elif "FROM communication" in sql:
+            values = [notice] if args[1] == "N-08-LE" else []
+        else:
+            raise AssertionError(sql)
+        return SimpleNamespace(fetchall=lambda: values)
+
+    monkeypatch.setattr(trid, "events_of", lambda rt, app, kind=None: events.get(kind, []))
+    rt = SimpleNamespace(conn=SimpleNamespace(execute=query), store=SimpleNamespace(get=lambda *key: facts.get(key)))
+    return rt, facts, events, notice
+
+
+def mapped(rt):
+    return trid.timing_case(rt, "a", "r", "ref-request", NOW, b"secret")
+
+
+def test_sixth_receipt_scoped_disclosure_and_purpose(monkeypatch):
+    rt, _, _, _ = sample(monkeypatch)
+    case, evidence = mapped(rt)
+    assert case["case"]["application_received_date"] == "2027-03-06"
+    assert case["case"]["consumer_purpose"] is True
+    assert case["case"]["loan_estimate"] == {
+        "delivery_date": "2027-03-05",
+        "delivery_method": "mail",
+        "receipt_date": "2027-03-06",
+        "receipt_evidence_documented": True,
+    }
+    assert next(e for e in evidence if e["field"] == "/application_received_date")["event"] == "receipt"
+
+
+def test_missing_or_changed_evidence_never_invents_receipt(monkeypatch):
+    rt, facts, events, notice = sample(monkeypatch)
+    events["EV-02"].pop()
+    assert mapped(rt) is None
+    events["EV-02"].append(event(6, 6, {"element": TRID_ELEMENTS[-1]}))
+    notice["data_snapshot"] = json.dumps({"credit_request_id": "other"})
+    facts[("purpose_allocation", "p", "amount")].value = Decimal("1")
+    case, _ = mapped(rt)
+    assert "loan_estimate" not in case["case"] and "consumer_purpose" not in case["case"]
+
+
+def test_snapshot_wire_accepts_trid_evidence(seeded_rt, monkeypatch):
+    from los.review.contract import _request, _wire
+    from los.review.snapshot import snapshot
+
+    monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")
+    fake, _, _, _ = sample(monkeypatch)
+    mapper = trid.timing_case
+    monkeypatch.setattr(trid, "timing_case", lambda rt, app, req, ref, now, key: mapper(fake, "a", "r", ref, now, key))
+    request = snapshot(seeded_rt, "s01-app-1", "s01-cr-1", "examiner", as_of=NOW)
+    lock, docs, _ = _wire()
+    _request(
+        request,
+        lock,
+        docs["contracts/request-1.1.schema.json"],
+        docs["contracts/ybs-evidence-1.1.schema.json"],
+        docs["contracts/native/ybs.json"],
+    )
