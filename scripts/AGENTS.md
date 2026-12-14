@@ -93,6 +93,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: I need the normal predecision two-unit Iowa county HPML threshold witness.
 * [verify_rdd_d19.py](./verify_rdd_d19.py)
   Run me when: I compare the synthetic disclosure clock across both products.
+* [verify_rdd_d19_receipts.py](./verify_rdd_d19_receipts.py)
+  Run me when: checking recorded Loan Estimate and Closing Disclosure receipt provenance.
 * [verify_rdd_d23.py](./verify_rdd_d23.py)
   Run me when: I verify redacted monitoring requests, context and review isolation.
 * [verify_rdd_decisions.py](./verify_rdd_decisions.py)

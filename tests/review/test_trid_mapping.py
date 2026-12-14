@@ -50,8 +50,18 @@ def sample(monkeypatch):
         "EV-16": [event(21, 8, {})],
         "EV-05": [event(22, 5, {"communication_ids": ["n"]})],
         "notice_sent:N-08-CD": [],
-        None: [
-            event(23, 6, {"communication_id": "n", "receipt_basis": "actual", "received_at": moment(6).isoformat()})
+        "notice_received:N-08-LE": [
+            event(
+                23,
+                6,
+                {
+                    "notice_id": "N-08-LE",
+                    "communication_id": "n",
+                    "receipt_basis": "actual",
+                    "receipt_note": "Signed receipt",
+                    "received_at": moment(6).isoformat(),
+                },
+            )
         ],
     }
 
@@ -104,6 +114,53 @@ def test_missing_or_changed_evidence_never_invents_receipt(monkeypatch):
     facts[("purpose_allocation", "p", "amount")].value = Decimal("1")
     case, _ = mapped(rt)
     assert "loan_estimate" not in case["case"] and "consumer_purpose" not in case["case"]
+
+
+def test_receipt_requires_the_correct_event_and_actual_documented_basis(monkeypatch):
+    rt, _, events, notice = sample(monkeypatch)
+    receipt = events["notice_received:N-08-LE"].pop()
+    events["EV-14"] = [receipt]
+    assert "receipt_date" not in mapped(rt)[0]["case"]["loan_estimate"]
+    events["notice_received:N-08-LE"] = [receipt]
+    receipt.payload["notice_id"] = "N-08-CD"
+    assert "receipt_date" not in mapped(rt)[0]["case"]["loan_estimate"]
+    receipt.payload["notice_id"] = "N-08-LE"
+    receipt.payload["receipt_note"] = " "
+    assert "receipt_date" not in mapped(rt)[0]["case"]["loan_estimate"]
+    receipt.payload["receipt_note"] = "Signed receipt"
+    notice["receipt_basis"] = "presumed"
+    assert "receipt_date" not in mapped(rt)[0]["case"]["loan_estimate"]
+
+
+def test_closing_disclosure_receipt_requires_ev14_and_the_matching_notice(monkeypatch):
+    rt, _, events, notice = sample(monkeypatch)
+    cd = {**notice, "communication_id": "cd"}
+    execute = rt.conn.execute
+
+    def query(sql, args):
+        if "FROM communication" in sql and args[1] == "N-08-CD":
+            return SimpleNamespace(fetchall=lambda: [cd])
+        return execute(sql, args)
+
+    rt.conn.execute = query
+    events["notice_sent:N-08-CD"] = [event(30, 5, {"communication_ids": ["cd"]})]
+    receipt = event(
+        31,
+        6,
+        {
+            "notice_id": "N-08-CD",
+            "communication_id": "cd",
+            "receipt_basis": "actual",
+            "receipt_note": "Acknowledged",
+            "received_at": moment(6).isoformat(),
+        },
+    )
+    events["notice_received:N-08-LE"].append(receipt)
+    assert "receipt_date" not in mapped(rt)[0]["case"]["closing_disclosure"]
+    events["EV-14"] = [receipt]
+    assert mapped(rt)[0]["case"]["closing_disclosure"]["receipt_date"] == "2027-03-06"
+    receipt.payload["notice_id"] = "N-08-LE"
+    assert "receipt_date" not in mapped(rt)[0]["case"]["closing_disclosure"]
 
 
 def test_snapshot_wire_accepts_trid_evidence(seeded_rt, monkeypatch):

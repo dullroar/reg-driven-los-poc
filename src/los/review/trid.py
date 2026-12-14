@@ -159,9 +159,9 @@ def _disclosures(rt, application, request, now, day, case, proof):
         "electronic": "electronic",
         "courier": "other_not_in_person",
     }
-    for template, section, sent_type in (
-        ("N-08-LE", "loan_estimate", "EV-05"),
-        ("N-08-CD", "closing_disclosure", "notice_sent:N-08-CD"),
+    for template, section, sent_type, receipt_type in (
+        ("N-08-LE", "loan_estimate", "EV-05", "notice_received:N-08-LE"),
+        ("N-08-CD", "closing_disclosure", "notice_sent:N-08-CD", "EV-14"),
     ):
         rows = rt.conn.execute(
             "SELECT communication_id, method, sent_at, received_at, receipt_basis, created_at, data_snapshot, "
@@ -205,9 +205,12 @@ def _disclosures(rt, application, request, now, day, case, proof):
                 received = _instant(row["received_at"])
                 receipt_events = [
                     e
-                    for e in events_of(rt, application)
+                    for e in events_of(rt, application, receipt_type)
                     if e.payload.get("communication_id") == row["communication_id"]
+                    and e.payload.get("notice_id") == template
                     and e.payload.get("receipt_basis") == "actual"
+                    and isinstance(e.payload.get("receipt_note"), str)
+                    and e.payload["receipt_note"].strip()
                     and e.payload.get("received_at") == row["received_at"]
                     and e.occurred_at == received
                     and e.occurred_at <= e.recorded_at <= now
