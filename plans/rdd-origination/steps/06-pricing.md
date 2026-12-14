@@ -1,6 +1,6 @@
 ---
 id: 06-pricing
-status: pending
+status: done
 depends_on: [05-interpret]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -28,9 +28,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_ar05.py tests/api/test_rdd_pricing.py tests/api/test_hpml_pending_appraisal.py tests/workflow/test_hpml_closing_evidence.py && python3 scripts/check_api_parity.py --docs && python3 scripts/check_rule_reads.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T01:11:11Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Repair HPML branching and its downstream obligations
