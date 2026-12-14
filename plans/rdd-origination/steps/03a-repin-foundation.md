@@ -25,3 +25,10 @@ replay. The earlier pin records the original import evidence.
 
 Reopen only the steps that can verify new evidence with this release.
 Preserve existing scoped holds and original acceptance criteria.
+
+## Release record
+
+The settings and source release revision is
+`dc0675796adb51eb6553490a52d80003c4fe3c6a`. The independently recorded lock
+SHA-256 is `355b76bd1a310f85340373871b19cd000426842ed8c856dd5ca1dc2c7de24b42`.
+The previous release revision is `63897715b1d2864ea30fb3202e0ec5133555334a`.
