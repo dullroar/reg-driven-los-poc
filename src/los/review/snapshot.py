@@ -164,8 +164,11 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
                     proof(field, fact, effective, unit="USD", meaning=field)
                 cases[DOMAINS.index("brr")] = {"domain": "brr", "state": "ready", "case": case}
         from los.review.ybs import experience_case
+        from los.review.ybs_owners import owner_case
 
         ybs = experience_case(rt, application_id, request_id, request_ref, now, secret)
+        if ybs is None:
+            ybs = owner_case(rt, application_id, request_id, request_ref, now, secret)
         if ybs is not None:
             cases[DOMAINS.index("ybs")] = ybs[0]
             evidence.extend(ybs[1])

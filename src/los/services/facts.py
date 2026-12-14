@@ -167,6 +167,22 @@ def record_facts(
                 document_id=supporting_document_id,
             )
             values = {"ybs_experience_evidence": value}
+        if entity == "credit_request" and "ybs_owner_inventory_evidence" in values:
+            if len(values) != 1:
+                raise FactError("Record one YBS owner inventory act at a time.")
+            from los.services.ybs_owners import prepare_inventory
+
+            value = prepare_inventory(
+                rt,
+                entity_id,
+                values["ybs_owner_inventory_evidence"],
+                by=by,
+                source=source,
+                as_of_date=as_of_date,
+                verification_status=verification_status,
+                document_id=supporting_document_id,
+            )
+            values = {"ybs_owner_inventory_evidence": value}
         escrow_fields = {"hpml_escrow_exception_assessment", "hpml_escrow_exception_approval"}
         if entity == "credit_request" and escrow_fields.intersection(values):
             if len(values) != 1:

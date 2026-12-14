@@ -157,3 +157,20 @@ exchange gives no birth date, age, or qualifying income assessment.
 [FCA YBS FAQ](https://www.fca.gov/bank-oversight/guidance-faqs/young-beginning-and-small-farmers-and-ranchers)
 · [FCA Bookletter 40](https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-040%20REVISED.pdf)
 · [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/).
+
+### Direct owner inventory
+
+The D07 fixture treats the documented direct ownership of the booked LLC
+as the source of both voting rights and beneficial ownership. The separate
+source rows record each percentage and producer status. The fixture uses
+a synthetic signed inventory with an application-linked document and
+a retained content hash. The recording act is a staff attestation.
+The paired reader classifies the exact inventory at original loan making,
+using the lender's dated ownership thresholds. In the ambiguity variant
+the recorded control uncertainty gives a distinct hold. Without the
+inventory, otherwise recorded ownership shares do not establish
+completeness. A later change to an owner fact or source document leaves
+the earlier inventory unusable for the current projection. Owner
+experience, age and qualifying farm income still need their own evidence.
+The inventory addresses reporting attribution, with no change to credit
+eligibility or approval. [FCA YBS FAQ, question 4](https://www.fca.gov/bank-oversight/guidance-faqs/young-beginning-and-small-farmers-and-ranchers).

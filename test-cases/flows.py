@@ -759,6 +759,7 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
                 "values": {
                     "relationship_type": "owns",
                     "ownership_pct": o["ownership_pct"],
+                    **({"voting_pct": o["voting_pct"]} if "voting_pct" in o else {}),
                     "material_influence": "Y",
                 },
                 "source": "document",
