@@ -437,6 +437,34 @@ def _electronic_estimate(fixture, ids):
     )
 
 
+def _verify_booked_home(database, application, request, examiner):
+    """Verify the same booked pricing scope reaches HPML and HMDA."""
+    from verify_rdd_join import open_session, snapshot
+    from verify_rdd_march import _compare_native_hpml
+
+    _compare_native_hpml(database, application, request, examiner)
+    with open_session(database) as runtime:
+        scoped = snapshot(runtime, application, request, "examiner")
+    entries = {entry["domain"]: entry for entry in scoped["cases"]}
+    hmda, hpml = entries["hmda"], entries["hpml"]
+    if hmda["state"] != "ready" or hpml["state"] != "ready":
+        raise ValueError("the booked loan did not supply HMDA and HPML cases")
+    values = hmda["case"]
+    if (
+        values["action_taken"] != "originated"
+        or values["amount"] != 285000
+        or values["apr"] != hpml["case"]["apr"]
+        or values["apor"] != hpml["case"]["apor"]
+        or "reported_rate_spread" in values
+        or "lar" in values
+    ):
+        raise ValueError("the booked HMDA scope or unfiled register limitation changed")
+    proofs = {(item["domain"], item["field"]): item for item in scoped["evidence"]}
+    for field in ("/apr", "/apor"):
+        if proofs["hmda", field]["source_ref"] != proofs["hpml", field]["source_ref"]:
+            raise ValueError("the HMDA and HPML pricing sources differ")
+
+
 def _verify_reduced_amounts(database, application, request, examiner):
     from verify_rdd_join import open_session, snapshot
 
@@ -485,7 +513,7 @@ def observe():
     """Run real March workflows and capture stable domain states by scenario."""
     sys.path.insert(0, str(ROOT / "test-cases"))
     from verify_rdd_join import _http, _initialize, _reviewer_identity
-    from verify_rdd_march import _book, _compare_native_hpml, _source_hash, _stage_synthetic_apor
+    from verify_rdd_march import _book, _source_hash, _stage_synthetic_apor
 
     lock = fixture_inventory()
     identity, digest = _reviewer_identity()
@@ -514,10 +542,12 @@ def observe():
             with _http(booking) as api:
                 app, request, _ = _book(api, send_estimate=_electronic_estimate)
                 _mark_fixture(booking, request)
-                booked = _views(api, booking, app, request, "booked_home", verify_native=_compare_native_hpml)
+                booked = _views(api, booking, app, request, "booked_home", verify_native=_verify_booked_home)
                 states = {row["domain"]: row["state"] for row in booked[0]}
                 if states["esign"] not in OBSERVED:
                     raise ValueError("the electronic estimate did not reach the native consent review")
+                if states["hmda"] != "unable_to_determine":
+                    raise ValueError("the booked HMDA native limitation changed")
                 if states["mla"] != "not_applicable":
                     raise ValueError("the evidenced residential mortgage did not reproduce the native MLA exception")
                 _unavailable_helper(api, booking, app, request)
@@ -579,6 +609,7 @@ def observe():
         "auditor": {rows[0]["case"]: audit for rows, audit in scenarios},
         "native_checks": {
             "booked_home hpml": "matched spread inputs and classification",
+            "booked_home hmda": "same scoped APR and APOR; no filed or locked register inferred",
             "booked_farm elig": "recorded LLC and production facts; relied path and lender type remain absent",
             "booked_farm ybs": "eligible experience, boundary review, and no native run without attestation",
         },

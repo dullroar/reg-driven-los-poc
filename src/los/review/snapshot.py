@@ -229,6 +229,14 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if esign is not None:
             cases[DOMAINS.index("esign")] = esign[0]
             evidence.extend(esign[1])
+        from los.review.hmda import mortgage_case as hmda_case
+
+        brr_entry = cases[DOMAINS.index("brr")]
+        brr_pair = (brr_entry, [e for e in evidence if e["domain"] == "brr"]) if brr_entry["state"] == "ready" else None
+        hmda = hmda_case(rt, application_id, request_id, request_ref, now, secret, trid, hpml, brr_pair)
+        if hmda is not None:
+            cases[DOMAINS.index("hmda")] = hmda[0]
+            evidence.extend(hmda[1])
         request = {
             "version": "1.1",
             "role": role,
