@@ -678,7 +678,7 @@ def render(report):
         f"- LOS witness input SHA-256: `{report['los']}`",
         f"- Issue identities checked: {report['issues']}",
         f"- Domains that returned native results: {', '.join(key for key in DOMAINS if key in evaluated)}",
-        f"- Domains requiring additional fixtures: {', '.join(missing)}",
+        f"- Domains requiring additional fixtures: {', '.join(missing) or 'none'}",
         "- Comparisons: "
         + ", ".join(
             f"{row['case']} {row['domain']} {row['comparison']}"
