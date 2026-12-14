@@ -1,6 +1,7 @@
 """HPML closing must resolve the second appraisal for each credit request."""
 
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -11,13 +12,100 @@ from tests.workflow.test_gates_g05_g07 import (
     APP,
     COLLATERAL,
     REQUEST,
+    TERMS,
     _codes,
     _determine,
     _fact,
     _g05,
+    _real_non_hpml,
     _row,
     grt,  # noqa: F401
 )
+
+
+def test_actual_hpml_principal_version_matches_executed_terms(grt):  # noqa: F811
+    from los.rules import determinations
+
+    actual = determinations.current(grt.conn, "AR-05", REQUEST)
+    fact = grt.store.get("credit_request", REQUEST, "requested_amount")
+    assert actual.facts_read[f"credit_request:{REQUEST}:requested_amount"] == str(fact.fact_id)
+    assert "G05_HPML_PRINCIPAL_REVIEW" not in _codes(_g05(grt))
+
+
+def test_new_candidate_and_executed_amount_do_not_reuse_old_determination(grt):  # noqa: F811
+    from los.rules.engine import run_rules
+    from los.workflow.terms import record_terms
+
+    _fact(grt, "credit_request", REQUEST, "requested_amount", Decimal("450000.00"))
+    record_terms(grt, REQUEST, "executed", {**TERMS, "amount": "450000.00"}, by="u-closer")
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
+    run_rules(grt, APP, only=("AR-05", REQUEST))
+    assert "G05_HPML_PRINCIPAL_REVIEW" not in _codes(_g05(grt))
+
+
+def test_hpml_new_higher_priority_principal_needs_new_determination(grt):  # noqa: F811
+    _fact(grt, "credit_request", REQUEST, "note_amount", Decimal("400000.00"))
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
+
+
+def test_hpml_returning_to_same_amount_does_not_reuse_old_fact_version(grt):  # noqa: F811
+    _fact(grt, "credit_request", REQUEST, "requested_amount", Decimal("450000.00"))
+    _fact(grt, "credit_request", REQUEST, "requested_amount", Decimal("400000.00"))
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
+
+
+def test_hpml_changed_executed_amount_is_not_the_determined_principal(grt):  # noqa: F811
+    from los.workflow.terms import record_terms
+
+    record_terms(grt, REQUEST, "executed", {**TERMS, "amount": "450000.00"}, by="u-closer")
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
+
+
+def test_legacy_label_without_principal_or_lien_proof_is_held(grt):  # noqa: F811
+    _determine(grt, "AR-05", REQUEST, "not_hpml")
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
+
+
+def test_hpml_executed_terms_cannot_be_borrowed_from_another_request(grt):  # noqa: F811
+    _row(grt, "credit_request", "CR2", application_id=APP)
+    _row(grt, "collateral", "COL2")
+    _row(grt, "collateral_link", "CL2", credit_request_id="CR2", collateral_id="COL2")
+    _real_non_hpml(grt, "CR2", "CL2", "COL2")
+    # CR1 has executed terms, but CR2 has no executed record of its own.
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
+
+
+def test_future_executed_terms_do_not_override_current_closing_evidence(grt):  # noqa: F811
+    from los.workflow.terms import record_terms
+
+    original = grt.clock.now()
+    grt.clock.advance(hours=2)
+    record_terms(grt, REQUEST, "executed", TERMS, by="u-closer")
+    grt.clock.set(original)
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
+
+
+def test_later_same_day_terms_do_not_satisfy_an_earlier_actual_closing(grt):  # noqa: F811
+    from los.workflow.terms import record_terms
+
+    closing = grt.clock.now() + timedelta(hours=1)
+    grt.clock.advance(hours=2)
+    record_terms(grt, REQUEST, "executed", TERMS, by="u-closer")
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt, consummation_at=closing))
+
+
+def test_subordinate_result_proves_amount_does_not_control_classification(grt):  # noqa: F811
+    from los.rules import determinations
+    from los.rules.engine import run_rules
+
+    _fact(grt, "collateral_link", "CL1", "lien_position", 2)
+    run_rules(grt, APP, only=("AR-05", REQUEST))
+    actual = determinations.current(grt.conn, "AR-05", REQUEST)
+    assert actual.outcome == "not_hpml"
+    assert f"credit_request:{REQUEST}:requested_amount" not in actual.facts_read
+    assert "G05_HPML_PRINCIPAL_REVIEW" not in _codes(_g05(grt))
+    _fact(grt, "collateral_link", "CL1", "lien_position", 1)
+    assert "G05_HPML_PRINCIPAL_REVIEW" in _codes(_g05(grt))
 
 
 def _hpml(rt, request=REQUEST, collateral=COLLATERAL, *, status="pending"):
@@ -77,6 +165,7 @@ def test_actual_rule_runner_links_event_to_both_determinations(grt):  # noqa: F8
         "SELECT determination_id FROM determination WHERE rule_id='AR-05' AND subject_id=? AND superseded_at IS NULL",
         (REQUEST,),
     ).fetchone()[0]
+    _fact(grt, "credit_request", REQUEST, "requested_amount", Decimal("400001.00"))
     changes = run_rules(grt, APP, only=("AR-05", REQUEST))
     assert changes and changes[0][0:2] == ("AR-05", REQUEST)
     event = events_of(grt, APP, "determinations_changed")[-1]

@@ -1,6 +1,6 @@
 ---
 id: 07a-hpml-close
-status: pending
+status: done
 depends_on: [07-rights]
 touches:
   - src/los/workflow/gates/g05_g07.py
@@ -13,9 +13,9 @@ touches:
 gate: python3 scripts/dev.py test tests/workflow/test_closing.py tests/workflow/test_hpml_closing_evidence.py tests/reports/test_compliance_file.py tests/api/test_hpml_pending_appraisal.py tests/rules/test_ar05.py && python3 scripts/check_rule_reads.py
 lane: none
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:02:58Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Verify that the HPML principal still matches at closing
@@ -42,4 +42,8 @@ missing or stale executed record and preserve the separate appraisal duty.
 
 ## Resume notes
 
-None yet.
+The sandbox stalls in the HTTP test client. The host must run the exact gate,
+including the unchanged compliance-file and HPML API tests. The focused local
+tests cover the evaluated fact version, same-request executed terms, and the
+closing-time cutoff. The shared closing fixture now uses the pricing service
+and the AR-05 rule to produce its matching evidence.

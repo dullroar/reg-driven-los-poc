@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 
+import los.calc.apor  # noqa: F401 (registers the APOR table loader)
 from los.errors import ControlError, FactError, WorkflowError
 from los.services.decision import accept_commitment
 from los.workflow.closing import (
@@ -86,7 +87,9 @@ def crt(rt):
     _fact(rt, "collateral_link", LINK, "lien_position_confirmed", True)
     _fact(rt, "application", APP, "status", "approved", source="system_derived")
     _determine(rt, "AR-04", REQUEST, "not_covered")
-    _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
+    from tests.workflow.test_gates_g05_g07 import _real_non_hpml
+
+    _real_non_hpml(rt)
     _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
     _determine(rt, "AR-09", REQUEST, "not_required")
     _determine(rt, "AR-12", APP, "in_territory")
@@ -335,7 +338,6 @@ def test_ybs_uses_actual_loan_day_and_frozen_booking_snapshot(crt):
     )
     for rule, subject, outcome, details in (
         ("AR-04", REQUEST, "not_covered", {}),
-        ("AR-05", REQUEST, "not_hpml", {"escrow_required": False}),
         ("AR-07", REQUEST, "not_required", {"appraisal_copies_required": False}),
         ("AR-09", REQUEST, "not_required", {}),
         ("AR-12", APP, "in_territory", {}),
@@ -344,6 +346,9 @@ def test_ybs_uses_actual_loan_day_and_frozen_booking_snapshot(crt):
         ("AR-19", REQUEST, "not_hvcre", {"exclusion": "small_loan"}),
     ):
         _determine(crt, rule, subject, outcome, **details)
+    from tests.workflow.test_gates_g05_g07 import _real_non_hpml
+
+    _real_non_hpml(crt)
     install_listener(crt)  # `open_runtime` installs this production listener at startup.
     loan_id = _loan(crt)
     actual = determinations.current(crt.conn, "AR-14", REQUEST)

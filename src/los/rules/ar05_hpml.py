@@ -51,6 +51,7 @@ DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
 # 12 CFR 1026.35(b)(2)(i)(C) and (c)(2)(vi) state "twelve months or less" in the text of the rule.
 # No parameter carries this value yet, and the step file fixes it. See the notes of the draft.
 BRIDGE_LOAN_MAX_TERM_MONTHS = 12
+PRINCIPAL_FIELDS = ("note_amount", "commitment_amount", "approved_amount", "requested_amount")
 
 
 @rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02", "AR-22"), outcomes=OUTCOMES, version="2")
@@ -268,14 +269,15 @@ def _threshold(
 
 def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
     """Return the first amount that has a fact: note, commitment, approved, requested (architecture 9)."""
-    amount = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
-    if amount is None:
-        amount = ctx.fact("credit_request", credit_request_id, "commitment_amount", default=None)
-    if amount is None:
-        amount = ctx.fact("credit_request", credit_request_id, "approved_amount", default=None)
-    if amount is None:
-        amount = ctx.fact("credit_request", credit_request_id, "requested_amount")
-    return amount
+    for field in PRINCIPAL_FIELDS:
+        amount = ctx.fact(  # check_rule_reads: ignore (fixed fields)
+            "credit_request", credit_request_id, field, default=None
+        )
+        if amount == UNKNOWN:
+            raise MissingFact("credit_request", credit_request_id, field)
+        if amount is not None:
+            return amount
+    raise MissingFact("credit_request", credit_request_id, "requested_amount")
 
 
 def _short_bridge_loan(ctx: RuleContext, credit_request_id: str) -> bool:
