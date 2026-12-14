@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
+from typing import Literal
 
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 _REVISION = re.compile(r"[0-9a-f]{40}\Z")
@@ -415,6 +416,20 @@ class SelectedSetting:
     end: str
 
 
+@dataclass(frozen=True)
+class PolicyAdoption:
+    """Authenticated adoption state; review carries no assumed history."""
+
+    status: Literal["before_adoption", "active", "review"]
+    key: str = ""
+    as_of: str = ""
+    bundle_id: str = ""
+    first_row_id: str = ""
+    first_start: str = ""
+    selected: SelectedSetting | None = None
+    source: str = ""
+
+
 def _setting_value(value: object, value_type: str) -> object:
     if value_type == "text" and isinstance(value, str) and value:
         return value
@@ -436,7 +451,7 @@ def _setting_value(value: object, value_type: str) -> object:
     raise ValueError("invalid setting value type")
 
 
-def read_los_setting(
+def _read_los_setting(
     conn: sqlite3.Connection,
     key: str,
     as_of: date,
@@ -445,7 +460,8 @@ def read_los_setting(
     selector: str,
     value_type: str,
     root: Path | None = None,
-) -> SelectedSetting | None:
+    policy_schedule: bool = False,
+) -> SelectedSetting | PolicyAdoption | None:
     """Read a matched, admitted LOS row. Fail closed if any binding or evidence is unavailable.
 
     Hash the bound manifest and the exact two selected projection files on every read. Do not cache
@@ -520,6 +536,67 @@ def read_los_setting(
             or any(item[k] != authority[k] for k in ("key", "selector", "unit", "type", "scope", "kind", "rows"))
         ):
             return None
+        first = None
+        if policy_schedule:
+            match = re.fullmatch(r"lender\.(d[0-9]{2})\.[a-z0-9_]+", key)
+            if not match or item["kind"] != "policy" or authority.get("reference") != match.group(1).upper():
+                return None
+            schedule = item.get("rows")
+            if not isinstance(schedule, list) or not schedule:
+                return None
+            parsed = []
+            identifiers = set()
+            for row in schedule:
+                start_raw, end_raw, row_id = row.get("start"), row.get("end"), row.get("id")
+                if (
+                    row.get("status") != "known"
+                    or not isinstance(row_id, str)
+                    or not row_id
+                    or row_id in identifiers
+                    or row.get("owner") != "fictional_lender"
+                    or not isinstance(row.get("predecessor"), str)
+                    or not isinstance(row.get("decisions"), list)
+                    or match.group(1).upper() not in row["decisions"]
+                    or not isinstance(start_raw, str)
+                    or not isinstance(end_raw, str)
+                ):
+                    return None
+                start = date.fromisoformat(start_raw)
+                end = None if end_raw == "ongoing" else date.fromisoformat(end_raw)
+                if start.isoformat() != start_raw or (end is not None and (end.isoformat() != end_raw or end <= start)):
+                    return None
+                _setting_value(row.get("value"), value_type)
+                identifiers.add(row_id)
+                parsed.append((start, end, row))
+            parsed.sort(key=lambda entry: entry[0])
+            if parsed[0][2]["predecessor"] != "":
+                return None
+            for previous, following in zip(parsed, parsed[1:], strict=False):
+                if (
+                    previous[1] is None
+                    or following[0] < previous[1]
+                    or following[2]["predecessor"] not in ("", previous[2]["id"])
+                ):
+                    return None
+                if previous[1] < following[0] and as_of >= previous[1]:
+                    return None
+            first = parsed[0]
+            if as_of < first[0]:
+                current = conn.execute(
+                    "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
+                    "WHERE b.singleton=1"
+                ).fetchone()
+                if current is None or tuple(current) != tuple(bound):
+                    return None
+                return PolicyAdoption(
+                    "before_adoption",
+                    key,
+                    as_of.isoformat(),
+                    bound[0],
+                    first[2]["id"],
+                    first[0].isoformat(),
+                    source=authority["reference"],
+                )
         value = select_setting([item], key, as_of, unit=unit)
         if value is None:
             return None
@@ -537,7 +614,7 @@ def read_los_setting(
         ).fetchone()
         if current is None or tuple(current) != tuple(bound):
             return None
-        return SelectedSetting(
+        selected = SelectedSetting(
             key,
             row["id"],
             bound[0],
@@ -550,8 +627,51 @@ def read_los_setting(
             row["start"],
             row["end"],
         )
+        if policy_schedule:
+            return PolicyAdoption(
+                "active",
+                key,
+                as_of.isoformat(),
+                bound[0],
+                first[2]["id"],
+                first[0].isoformat(),
+                selected,
+                authority["reference"],
+            )
+        return selected
     except (OSError, sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
         return None
+
+
+def read_los_setting(
+    conn: sqlite3.Connection,
+    key: str,
+    as_of: date,
+    *,
+    unit: str,
+    selector: str,
+    value_type: str,
+    root: Path | None = None,
+) -> SelectedSetting | None:
+    """Select one matched LOS release row."""
+    return _read_los_setting(conn, key, as_of, unit=unit, selector=selector, value_type=value_type, root=root)
+
+
+def read_los_policy_adoption(
+    conn: sqlite3.Connection,
+    key: str,
+    as_of: date,
+    *,
+    unit: str,
+    selector: str,
+    value_type: str,
+    root: Path | None = None,
+) -> PolicyAdoption:
+    """Distinguish a proved pre-adoption date from unknown or unsupported evidence."""
+    result = _read_los_setting(
+        conn, key, as_of, unit=unit, selector=selector, value_type=value_type, root=root, policy_schedule=True
+    )
+    return result if isinstance(result, PolicyAdoption) else PolicyAdoption("review")
 
 
 def install_release(root: Path, bundle: Path, expected_revision: str, expected_lock_sha256: str) -> None:

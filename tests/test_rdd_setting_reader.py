@@ -11,7 +11,7 @@ import pytest
 
 from los.rules.base import RuleContext
 from los.rules.sources import DatabaseSource
-from los.suite_data import _canonical, _sha, read_los_setting
+from los.suite_data import _canonical, _sha, read_los_policy_adoption, read_los_setting
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = "lender.d02.each_borrower_courtesy"
@@ -230,3 +230,121 @@ def test_partial_or_invalid_release_interface_cannot_fall_back():
 
     assert RuleContext(Partial(), DAY).binding_status() == "review"
     assert RuleContext(BadStatus(), DAY).binding_status() == "review"
+
+
+def test_policy_adoption_real_d24_boundary_and_context(rt):
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), DAY)
+    key = "lender.d24.permitted_source"
+    before = ctx.policy_adoption(key, as_of=date(2027, 3, 2), **ARGS)
+    assert before.status == "before_adoption" and before.first_start == "2027-03-03"
+    assert before.first_row_id == "d24-permitted-source" and before.bundle_id == ctx.matched_release()
+    assert before.source == "D24"
+    assert before.selected is None
+    for day in (DAY, date(2027, 3, 4)):
+        active = ctx.policy_adoption(key, as_of=day, **ARGS)
+        assert active.status == "active" and active.selected.row_id == "d24-permitted-source"
+        assert active.selected.value == "documented timely permitted source"
+        assert active.selected.bundle_id == before.bundle_id
+    assert ctx.policy_adoption(key, unit="USD", selector="event_date", value_type="text").status == "review"
+    assert ctx.policy_adoption(key, unit="none", selector="rate_set_date", value_type="text").status == "review"
+    assert (
+        ctx.policy_adoption(
+            "mla.active_duty.order_period", unit="day", selector="event_date", value_type="integer"
+        ).status
+        == "review"
+    )
+    assert RuleContext.for_test(as_of=DAY).policy_adoption(key, **ARGS).status == "review"
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert ctx.policy_adoption(key, **ARGS).status == "review"
+
+
+def _bind_both(rt, root, config, projection):
+    paths = ("config/lending.json", "projections/los.json")
+    for name, obj in zip(paths, (config, projection), strict=True):
+        (root / "suite_data" / name).write_bytes(_canonical(obj))
+    manifest_path = root / "suite_data/manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    for entry in manifest["core"]["files"]:
+        if entry["path"] in paths:
+            raw = (root / "suite_data" / entry["path"]).read_bytes()
+            entry.update(bytes=len(raw), sha256=_sha(raw))
+    bundle = _sha(_canonical(manifest["core"]))
+    manifest["bundle_id"] = bundle
+    raw = _canonical(manifest)
+    manifest_path.write_bytes(raw)
+    lock_path = root / "suite.lock.json"
+    lock = json.loads(lock_path.read_bytes())
+    lock.update(bundle_id=bundle, manifest_sha256=_sha(raw))
+    lock_path.write_bytes(_canonical(lock))
+    parameters = rt.conn.execute("SELECT parameters_json FROM rdd_release").fetchone()[0]
+    rt.conn.execute("INSERT INTO rdd_release VALUES (?, ?, ?)", (bundle, json.dumps(lock), parameters))
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (bundle,))
+
+
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "unknown",
+        "future_unknown",
+        "overlap",
+        "gap",
+        "gap_later",
+        "prior",
+        "not_admitted",
+        "wrong_consumer",
+        "missing",
+        "bad_type",
+    ],
+)
+def test_policy_adoption_malformed_schedules_hold(rt, released_copy, variant):
+    key = "lender.d24.permitted_source"
+    config = json.loads((released_copy / "suite_data/config/lending.json").read_bytes())
+    projection = json.loads((released_copy / "suite_data/projections/los.json").read_bytes())
+    for obj in (config, projection):
+        item = next(s for s in obj["settings"] if s["key"] == key)
+        row = item["rows"][0]
+        if variant == "unknown":
+            row["status"] = "unknown"
+            row["value"] = None
+        elif variant == "future_unknown":
+            row["end"] = "2028-01-01"
+            item["rows"].append(
+                dict(row, id="unknown-future", start="2028-01-01", end="ongoing", status="unknown", value=None)
+            )
+        elif variant == "overlap":
+            other = dict(row, id="conflict", start="2027-03-04", end="2027-03-10")
+            item["rows"].append(other)
+        elif variant in ("gap", "gap_later"):
+            row["end"] = "2027-03-04"
+            other = dict(row, id="later", start="2027-03-06", end="ongoing", predecessor=row["id"])
+            item["rows"].append(other)
+        elif variant == "prior":
+            row["predecessor"] = "unavailable-prior-row"
+        elif variant == "not_admitted" and obj is config:
+            item["consumers"] = ["compliance"]
+        elif variant == "wrong_consumer" and obj is projection:
+            obj["consumer"] = "compliance"
+        elif variant == "missing":
+            item["rows"] = []
+        elif variant == "bad_type":
+            row["value"] = 1
+    _bind_both(rt, released_copy, config, projection)
+    day = date(2027, 3, 5) if variant == "gap" else date(2027, 3, 7) if variant == "gap_later" else date(2027, 3, 2)
+    result = read_los_policy_adoption(rt.conn, key, day, root=released_copy, **ARGS)
+    assert result.status == "review" and result.selected is None
+
+
+@pytest.mark.parametrize("name", ["config/lending.json", "projections/los.json", "manifest.json"])
+def test_policy_adoption_same_size_tamper_holds(rt, released_copy, name):
+    key = "lender.d24.permitted_source"
+    day = date(2027, 3, 2)
+    assert read_los_policy_adoption(rt.conn, key, day, root=released_copy, **ARGS).status == "before_adoption"
+    path = released_copy / "suite_data" / name
+    stat = path.stat()
+    data = path.read_bytes()
+    needle = b"lender.d24.permitted_source" if name != "manifest.json" else b"los.json"
+    index = data.index(needle)
+    path.write_bytes(data[:index] + bytes([data[index] ^ 1]) + data[index + 1 :])
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert path.stat().st_size == stat.st_size
+    assert read_los_policy_adoption(rt.conn, key, day, root=released_copy, **ARGS).status == "review"

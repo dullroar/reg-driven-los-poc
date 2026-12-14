@@ -76,6 +76,12 @@ class DatabaseSource:
 
         return read_los_setting(self.conn, key, as_of, unit=unit, selector=selector, value_type=value_type)
 
+    def policy_adoption(self, key: str, as_of: date, *, unit: str, selector: str, value_type: str):
+        """Return a checked adoption state for one LOS lender-policy schedule."""
+        from los.suite_data import read_los_policy_adoption
+
+        return read_los_policy_adoption(self.conn, key, as_of, unit=unit, selector=selector, value_type=value_type)
+
     def national_baseline_status(self, name: str, rate_date: date, read: dict) -> str:
         """Compare the selected annual row and source with the bound release."""
         from los.params import release_evidence
