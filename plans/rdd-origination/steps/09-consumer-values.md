@@ -1,7 +1,7 @@
 ---
 id: 09-consumer-values
 status: pending
-depends_on: [07c-originator]
+depends_on: [07c-originator, 07d-setting-reader]
 touches:
   - src/los/rules/ar01_primary_purpose.py
   - src/los/rules/ar02_dwelling_flags.py

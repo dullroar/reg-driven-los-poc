@@ -1,7 +1,7 @@
 ---
 id: 08-farm-values
 status: pending
-depends_on: [07c-originator]
+depends_on: [07c-originator, 07d-setting-reader]
 touches:
   - src/los/rules/ar10_eligibility_class.py
   - src/los/rules/ar11_scope_of_financing.py
