@@ -43,10 +43,10 @@
     },
     {
       "focused_test": "tests/deadlines/test_rdd_rights.py",
-      "occurrences": 429,
+      "occurrences": 431,
       "path": "src/los/deadlines/rdd_rights.py",
-      "reason": "Rate-review notice policy and evidence are local additions; review every setting reader.",
-      "sha256": "18199eebf96ce1dbb7cfe8230903758c7550f8d2e05573f43e473c281b017c8b",
+      "reason": "D02 policy selection uses authenticated versioned projection; the remaining local rights readers stay held for independent review.",
+      "sha256": "38bfbe954cc7c8a50d9e98d003fdc83ff394df79160f0a874b71e8fe839cdd51",
       "source_step": "07-rights",
       "status": "held",
       "tuples": 244
