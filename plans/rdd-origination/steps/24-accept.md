@@ -98,3 +98,11 @@ The frozen revision `f1641c063f0e4c074662bf85ff468e19cc76fb3d` passed
 `scripts/dev.py check` with 5,615 pytest passes, six skips, 23 passed
 subtests and 26 catalog passes. The later D15 worksheet and optional
 county-limit exchange have separate focused evidence.
+
+The subsequent `34a5225457c864452a0dc866c5caa7d2597cb5fb` runtime passed
+all 70 HTTP workflow scenarios on a fresh database, with 3,496 calls.
+The projected calendar checkpoint added exact legal-date verification for
+all three released years. Its focused projection, native calendar and
+TRID mapping suite passed 32 tests. The local inventory reports 370
+unconverted setting evidence rows and six held reader groups. This
+checkpoint leaves the strict and joined acceptance gates pending.

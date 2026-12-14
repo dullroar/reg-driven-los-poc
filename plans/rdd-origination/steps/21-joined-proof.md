@@ -132,3 +132,20 @@ The real booking carried its verified county limit through both roles.
 The higher-balance source evidence reached pricing in both cases, and
 their G-03 blockers remained visible. The scaffold produced the two
 native pricing outcomes with the recorded assumptions.
+
+The primary 1.1 portfolio at LOS `57f49e60` and clean Compliance
+`2ef4e9fb141e3de42e675bd0561fcc7d4e85adb1` returned native results for
+all 18 domains and accounted for 386 issue identities. Both roles agreed
+on their decision commitments. The booked counteroffer showed two
+different-scope comparisons, for TRID and ECOA.
+
+The [scoped decision runner](../../../docs/mapping/decision-witness-replay.md)
+ran 16 partial witnesses at LOS
+`b7ef63076d1346940a17d033db20511a6e245ed5` against that clean reviewer.
+All 16 passed their own assertions. This includes the separate reporting,
+correction, delegated worksheet and per-recipient score-notice cases.
+The added [booked receipt witness](../../../scripts/verify_rdd_d19_receipts.py)
+ran from that LOS revision against clean Compliance
+`1c7080fb8fb1b2e1451a05630a3516cf25fbeec3`. The two actual receipt sources
+are distinct and the native Closing Disclosure timing rule is satisfied
+for the synthetic loan. Later disclosure lineage remains open.

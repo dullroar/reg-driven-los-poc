@@ -347,9 +347,8 @@ def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:
     key = "trid.precise.legal_holidays"
     matches = [item for item in settings if item["key"] == key]
     fields = ("kind", "scope", "selector", "type", "unit")
-    if len(matches) != 1 or tuple(matches[0][field] for field in fields) != (
-        "interpretation", "trid_precise_business_day", "event_date", "calendar", "none"
-    ):
+    expected = ("interpretation", "trid_precise_business_day", "event_date", "calendar", "none")
+    if len(matches) != 1 or tuple(matches[0][field] for field in fields) != expected:
         raise ValueError("missing or incompatible TRID legal holiday projection")
     released = set()
     years = set()
