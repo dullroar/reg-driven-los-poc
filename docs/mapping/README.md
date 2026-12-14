@@ -17,7 +17,19 @@ consummation date. The March lending-limit base and APOR projection are the
 explicitly documented synthetic release assumptions, not proof of a real
 institution's capital or a public March APOR observation.
 
-TERR, HVCRE, VMI, HMDA and MLA remain held. The remaining mappings
-establish only the recorded fields listed in the fragments. A ready case
-can still have open applicability, compliance and notice questions.
+TERR, HVCRE, VMI and HMDA remain held. MLA has a narrow booked mortgage
+projection: a ready TRID case proves the same request's real-property
+collateral, and a ready HPML case supplies 1–4-unit principal-dwelling and
+recorded lien evidence. The selected request and all source references must
+match. It sends only the opaque case ID, review date and secured-dwelling
+fact. It does not send borrower status, MAPR, credit reports or monitoring
+answers. A missing or ambiguous source holds the entire MLA case. The HPML
+source mapper currently also requires its supported pricing and APOR evidence,
+so an unavailable APOR can hold MLA even when a dwelling exists. The native
+MLA evaluator applies the residential mortgage exception in [32 CFR
+232.3(f)(2)(i) and (k)](https://www.ecfr.gov/current/title-32/section-232.3);
+the projection does not decide covered-borrower status or other MLA duties.
+
+The mappings establish only the recorded fields listed in the fragments. A
+ready case can still have open applicability, compliance and notice questions.
 The native evaluator owns those conclusions.

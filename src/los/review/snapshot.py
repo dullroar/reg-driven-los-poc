@@ -186,6 +186,13 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if atr is not None:
             cases[DOMAINS.index("atr")] = atr[0]
             evidence.extend(atr[1])
+        from los.review.mla import mortgage_case as mla_case
+
+        mla = mla_case(trid, hpml, request_ref, now, secret)
+        if mla is not None:
+            cases[DOMAINS.index("mla")] = mla[0]
+            evidence.extend(mla[1])
+
         from los.review.respa import mortgage_case as respa_case
 
         respa = respa_case(trid, hpml, request_ref, now, secret)
