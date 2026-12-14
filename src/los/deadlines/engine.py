@@ -725,7 +725,17 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule, *, as_of: 
         return [completed] if completed else []
     stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
     if rule.spec_id == "DL-25":
-        stops = [e for e in stops if e.payload.get("method") != "oral"]
+        from los.deadlines.rdd_rights import policy, written_send
+
+        stops = [
+            e
+            for e in stops
+            if e.payload.get("method") != "oral"
+            and (
+                policy(rt, event_day(e)) == "historical"
+                or (policy(rt, event_day(e)) == "active" and written_send(rt, application_id, e))
+            )
+        ]
     if rule.spec_id == "DL-16":
         stops = [e for e in stops if copy_receipt_day(rt, e) is not None]
     if rule.spec_id in ("DL-09", "DL-08", "DL-08 regime b", "DL-12", "DL-18"):
@@ -1015,7 +1025,22 @@ def _sync_one(
             event.event_id == existing["satisfied_by_event_id"] and event.payload.get("method") == "oral"
             for event in events_of(rt, application_id, "notice_sent:N-05")
         )
-        can_invalidate = oral_completion and _consummation(rt, application_id) is None
+        from los.deadlines.rdd_rights import policy, written_send
+
+        recorded = next(
+            (
+                event
+                for event in events_of(rt, application_id, "notice_sent:N-05")
+                if event.event_id == existing["satisfied_by_event_id"]
+            ),
+            None,
+        )
+        invalid_current = (
+            recorded is not None
+            and policy(rt, event_day(recorded)) != "historical"
+            and not written_send(rt, application_id, recorded)
+        )
+        can_invalidate = (oral_completion or invalid_current) and _consummation(rt, application_id) is None
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = old_due or (result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None)
     withdrawn = closing_duty_ended(rt, application_id, rule.spec_id, state=file_lifecycle) or (

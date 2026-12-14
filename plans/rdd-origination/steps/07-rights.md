@@ -39,4 +39,8 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The sealed BRR source proves the checked 2026-12-07 snapshot. It does not
+establish legal continuity for 2027. Keep that legal scope in review. The
+LOS does not prove written designation by all borrowers, or its absence.
+Keep the multiple-borrower formal recipient in review. The written courtesy
+to each borrower is a separate check.

@@ -379,6 +379,28 @@ def send_notice(
         )
     check_applies(rt, application_id, notice_id)
     recipients = list(recipient_party_ids)
+    if notice_id == "N-05":
+        from los.deadlines.rdd_rights import borrowers, policy, request_scope
+
+        when = _aware(sent_at if sent_at is not None else rt.clock.now(), "The send time")
+        mode = policy(rt, when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date())
+        if mode == "unknown" or (mode == "active" and when > rt.clock.now()):
+            raise ControlError("The dated rate-review notice policy or send time needs review.", spec_ids=("N-05",))
+        if mode == "active":
+            all_borrowers = borrowers(rt, application_id)
+            if not all_borrowers or not request_scope(rt, application_id):
+                raise ControlError("Identify each borrower and credit request before the notice.", spec_ids=("N-05",))
+            if not recipients or recipients[0] not in all_borrowers:
+                raise ControlError("The selected notice recipient is not a borrower.", spec_ids=("N-05",))
+            recipients = [recipients[0], *sorted(all_borrowers - {recipients[0]})]
+        scope = request_scope(rt, application_id)
+        if scope:
+            data = {**data, "rate_review_request_scope": scope}
+            if data_by_recipient is not None:
+                data_by_recipient = {
+                    party: {**value, "rate_review_request_scope": scope} for party, value in data_by_recipient.items()
+                }
+            event_details = {**(event_details or {}), "request_scope": scope}
     if notice_id == "N-11" and recipients != territory_recipients(rt, application_id):
         raise ControlError("Send N-11 to the identified FCS institutions.", spec_ids=("N-11",))
     _check_recipients(rt, application_id, recipients)

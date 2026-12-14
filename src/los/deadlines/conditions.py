@@ -137,13 +137,21 @@ def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> str:
 
 @_predicate("DL-25")
 def _differential_rates(rt: Runtime, application_id: str) -> str:
-    found = rt.params.get(DIFFERENTIAL_RATES_PARAMETER, rt.clock.today())
-    if found is None:
+    from los.deadlines.rdd_rights import differential_rates, policy
+
+    mode = policy(rt, rt.clock.today())
+    if mode == "unknown":
         return NOT_DETERMINED
-    value = str(found[0]).lower()
-    if value == "true":
+    if mode == "historical":
+        found = rt.params.get(DIFFERENTIAL_RATES_PARAMETER, rt.clock.today())
+        value = found[0] if found else None
+    else:
+        value = differential_rates(rt, rt.clock.today())
+    if value is None:
+        return NOT_DETERMINED
+    if str(value).lower() == "true":
         return APPLIES
-    if value == "false":
+    if str(value).lower() == "false":
         return NOT_APPLICABLE
     return NOT_DETERMINED
 
@@ -323,6 +331,18 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     live = [r for r in _rows_of(rt, rule_id) if _holds(rt, application_id, r)]
     if not live:
         return NOT_APPLICABLE
+    if rule_id == "DL-25":
+        from los.deadlines.rdd_rights import assess, policy
+
+        current_policy = policy(rt, rt.clock.today())
+        if current_policy != "historical":
+            status = assess(rt, application_id)
+            if (
+                status["legal_scope"] == "unknown"
+                or status["legal_status"] not in {"met", "not_applicable"}
+                or status["courtesy_status"] not in {"met", "not_applicable"}
+            ):
+                return OPEN
     if any(stop_events(rt, application_id, r) for r in live):
         return MET
     return OPEN

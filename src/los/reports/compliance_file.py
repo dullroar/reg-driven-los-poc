@@ -351,6 +351,10 @@ def _regimes(
                 "notices": [item for item in sent if regime.regime_id in NOTICE_REGIMES.get(item["notice_id"], ())],
             }
         )
+        if regime.regime_id == "fca_borrower_rights":
+            from los.deadlines.rdd_rights import assess
+
+            parts[-1]["rate_review"] = assess(rt, application_id)
     return parts
 
 
