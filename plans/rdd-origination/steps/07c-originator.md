@@ -1,6 +1,6 @@
 ---
 id: 07c-originator
-status: pending
+status: done
 depends_on: [07b-year-end]
 touches:
   - src/los/operations/originators.py
@@ -21,9 +21,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_rdd_originator.py tests/api/test_b03_originator_recording.py tests/api/test_hmda_lock_decisions.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs && python3 scripts/gen_data_dictionary.py --check
 requirements: [R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:32:28Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Correct originator evidence without rewriting a locked register
