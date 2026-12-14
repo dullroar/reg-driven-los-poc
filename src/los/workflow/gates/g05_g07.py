@@ -986,6 +986,27 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
     from los.workflow.gates.mla_mapr_draft import mapr_blockers, prepayment_blockers
 
     consummation_date = _day(context.get("consummation_date"), rt.clock.today())
+    revisions = rt.conn.execute(
+        "SELECT v.* FROM valuation_version v JOIN event e ON e.event_id = v.event_id "
+        "WHERE v.application_id = ? AND v.predecessor_event_id IS NOT NULL "
+        "AND date(e.occurred_at) <= ? AND v.event_id = (SELECT MAX(x.event_id) FROM valuation_version x "
+        "JOIN event xe ON xe.event_id = x.event_id WHERE x.application_id = v.application_id "
+        "AND x.valuation_id = v.valuation_id AND date(xe.occurred_at) <= ?)",
+        (application_id, consummation_date.isoformat(), consummation_date.isoformat()),
+    ).fetchall()
+    for revision in revisions:
+        reviewed = rt.conn.execute(
+            "SELECT 1 FROM valuation_revision_review WHERE event_id = ?", (revision["event_id"],)
+        ).fetchone()
+        reliance = rt.store.get("valuation", revision["valuation_id"], "relied_on_for_decision")
+        if not reviewed or reliance is None or reliance.value is not True:
+            blockers.append(
+                Blocker(
+                    "G05_VALUATION_REVISION_REVIEW",
+                    "An independent underwriter must review the revised valuation before closing.",
+                    "AR-13",
+                )
+            )
     blockers.extend(mapr_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
     blockers.extend(prepayment_blockers(rt, application_id))
     from los.workflow.gates.mla_terms_draft import terms_blockers

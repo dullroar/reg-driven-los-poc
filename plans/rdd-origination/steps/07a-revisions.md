@@ -1,6 +1,6 @@
 ---
 id: 07a-revisions
-status: pending
+status: done
 depends_on: [07a-hpml-close]
 touches:
   - src/los/operations/valuations.py
@@ -26,9 +26,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_rdd_revision.py tests/web/test_rdd_revision.py tests/api/test_valuations.py tests/api/test_appraiser.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs && python3 scripts/gen_data_dictionary.py --check
 requirements: [R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:16:17Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Let the assigned appraiser issue an evidenced revision
@@ -49,4 +49,6 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The assigned evaluator now records an immutable sourced successor against the prior EV-08 and affected requests. Completed valuation content is guarded at the shared transactional writer. A revision resets reliance, requires independent underwriting review and reopens the version-specific copy checks. Typed successors cannot use a caller's clerical assertion; the independent clerical classification remains held. Historical unversioned completions remain readable and require review before revision.
+
+Validation: the host diagnostic passed the initial three HTTP and web tests; the updated tests add a two-thread race, other-appraiser refusal and a submitted web revision and require a fresh host run. The offline valuation service baseline passed 11 tests; generated API and dictionary checks were refreshed. Next: run the exact gate in the header on the host, including all updated tests, before promotion. Source hashes are recorded metadata; document bytes are not ingested or authenticated.

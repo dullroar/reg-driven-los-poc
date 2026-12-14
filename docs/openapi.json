@@ -24951,6 +24951,152 @@
         ]
       }
     },
+    "/api/v1/valuations/{valuation_id}/revisions": {
+      "post": {
+        "description": "Record a sourced successor to a completed valuation.\n\nRoles: Appraiser.",
+        "operationId": "valuations.revise",
+        "parameters": [
+          {
+            "description": "The ID of the valuation.",
+            "in": "path",
+            "name": "valuation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "document_id": "example-id",
+                "facts": {},
+                "predecessor_event_id": 12,
+                "reason": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "facts": {
+                    "description": "A JSON object. The description of the operation says its parts.",
+                    "type": "object"
+                  },
+                  "predecessor_event_id": {
+                    "description": "A whole number.",
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "facts",
+                  "predecessor_event_id",
+                  "document_id",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record a sourced successor to a completed valuation",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "appraiser"
+        ]
+      }
+    },
     "/api/v1/why/{entity}/{attribute}": {
       "get": {
         "description": "Say why a field exists.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"entity\", \"attribute\", \"label\", \"help\", \"obligation_class\", \"class_text\",\n\"requirements\": [{\"id\", \"capability\", \"regimes\", \"required_by\"}], \"specification_rows\": [text],\n\"rules\": [rule ID], \"markdown\": text}`. 404 when the entity or the attribute does not exist.",

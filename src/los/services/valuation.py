@@ -317,6 +317,27 @@ def _value(facts: Mapping[str, Any], attribute: str) -> Any:
     return None if fact is None else fact.value
 
 
+def _snapshot(rt: Runtime, valuation_id: str) -> tuple[str, str]:
+    facts = {
+        k: v
+        for k, v in rt.store.current("valuation", valuation_id).items()
+        if k not in {"relied_on_for_decision", "copies_delivered"}
+    }
+    return (
+        json.dumps({k: v.value for k, v in facts.items()}, default=str, sort_keys=True),
+        json.dumps({k: v.fact_id for k, v in facts.items()}, sort_keys=True),
+    )
+
+
+def _requests(rt: Runtime, collateral_id: str, application_id: str) -> str:
+    rows = rt.conn.execute(
+        "SELECT DISTINCT r.id FROM credit_request r JOIN collateral_link l ON l.credit_request_id = r.id "
+        "WHERE r.application_id = ? AND l.collateral_id = ? ORDER BY r.id",
+        (application_id, collateral_id),
+    )
+    return json.dumps([row[0] for row in rows])
+
+
 @implements("016", "053")
 def order_valuation(rt: Runtime, collateral_id: str, *, by: str, evaluator_party_id: str) -> str:
     """Make a `valuation` for a collateral. The ordering user is the `collected_by` of its first fact.
@@ -352,9 +373,12 @@ def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any],
         _check_confirmations(values)
     values.setdefault("completed_at", rt.clock.now())
     with transaction(rt.conn):
+        if rt.store.get("valuation", valuation_id, "completed_at") is not None:
+            raise FactError("A completed valuation requires a revision.")
         record_facts(rt, "valuation", valuation_id, values, by=by, source=THIRD_PARTY)
+        snapshot, versions = _snapshot(rt, valuation_id)
         for application_id in applications:
-            record_event(
+            event = record_event(
                 rt,
                 application_id,
                 "EV-08",
@@ -362,8 +386,153 @@ def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any],
                 occurred_at=values["completed_at"],
                 payload={"valuation_id": valuation_id},
             )
+            rt.conn.execute(
+                "INSERT INTO valuation_version VALUES (?, ?, ?, NULL, ?, ?, ?, NULL, '{}', ?, ?, ?, 'original')",
+                (
+                    event.event_id,
+                    valuation_id,
+                    application_id,
+                    _requests(rt, collateral_id, application_id),
+                    snapshot,
+                    versions,
+                    "Original completion",
+                    by,
+                    rt.clock.now().isoformat(),
+                ),
+            )
         for application_id in applications:
             run_rules(rt, application_id, by=by)
+
+
+def revise_valuation(
+    rt: Runtime,
+    valuation_id: str,
+    facts: Mapping[str, Any],
+    *,
+    by: str,
+    predecessor_event_id: int,
+    document_id: str,
+    reason: str,
+) -> list[int]:
+    """Record an assigned evaluator's sourced successor, atomically with its version evidence."""
+    if not reason.strip() or not document_id.strip():
+        raise FactError("A revision needs a reason and a source document.")
+    collateral_id = _collateral_of(rt, valuation_id)
+    applications = _applications(rt, collateral_id)
+    if not applications:
+        raise FactError("The valuation has no linked application.")
+    forbidden = {"completed_at", "evaluator_party_id", "relied_on_for_decision", "copies_delivered"}
+    if not facts or forbidden.intersection(facts):
+        raise FactError("Supply revised valuation content, without changing its evaluator or decision evidence.")
+    required = {"valuation_kind", "value", "value_basis", "effective_date", "report_date", "approaches_used"}
+    if any(facts.get(key) in (None, "", "Unknown") for key in required):
+        raise FactError("The revised report needs its own value, dates, basis, kind and approaches.")
+    _check_confirmations(facts)
+    with transaction(rt.conn):
+        stored = rt.store.current("valuation", valuation_id)
+        evaluator = _value(stored, "evaluator_party_id")
+        user = rt.conn.execute("SELECT party_id FROM app_user WHERE user_id = ?", (by,)).fetchone()
+        if not evaluator or user is None or user[0] != evaluator:
+            raise FactError("Only the assigned evaluator can revise this valuation.")
+        _check_independent(rt, collateral_id, evaluator)
+        doc = rt.store.current("document", document_id)
+        if (
+            _value(doc, "document_type") != "appraisal_report"
+            or any(
+                not str(_value(doc, key) or "").strip() or _value(doc, key) == "Unknown" for key in ("source", "hash")
+            )
+            or not _value(doc, "received_or_generated_at")
+        ):
+            raise FactError("The source document needs a source, content hash and receipt time.")
+        if _value(doc, "received_or_generated_at") > rt.clock.now():
+            raise FactError("The source document cannot be received in the future.")
+        prior = []
+        current_snapshot, current_versions = _snapshot(rt, valuation_id)
+        for app in applications:
+            if not any(
+                e.payload.get("document_id") == document_id for e in events_of(rt, app, "application_document_recorded")
+            ):
+                raise FactError("The source document must belong to each affected application.")
+            row = rt.conn.execute(
+                "SELECT * FROM valuation_version WHERE application_id = ? AND valuation_id = ? "
+                "ORDER BY event_id DESC LIMIT 1",
+                (app, valuation_id),
+            ).fetchone()
+            if row is None or row["fact_versions_json"] != current_versions:
+                raise FactError("The current completed valuation lacks reliable version evidence; review it.")
+            prior.append(row)
+        if predecessor_event_id not in {row["event_id"] for row in prior}:
+            raise FactError("This version has already changed; reload before revising it.")
+        previous = json.loads(current_snapshot)
+        proposed = json.loads(json.dumps(dict(facts), default=str))
+        if all(previous.get(key) == value for key, value in proposed.items()):
+            raise FactError("The submitted valuation is identical to the current version.")
+        material_fields = {"valuation_kind", "value", "value_basis", "effective_date", "approaches_used"}
+        materiality = (
+            "material"
+            if any(key in previous and previous[key] != proposed[key] for key in material_fields)
+            else "review"
+        )
+        for attribute, value in facts.items():
+            rt.store.set(
+                "valuation",
+                valuation_id,
+                attribute,
+                value,
+                source=THIRD_PARTY,
+                collected_by=by,
+                supporting_document_id=document_id,
+                change_reason=reason,
+            )
+        rt.store.set(
+            "valuation",
+            valuation_id,
+            "completed_at",
+            rt.clock.now(),
+            source=THIRD_PARTY,
+            collected_by=by,
+            supporting_document_id=document_id,
+            change_reason=reason,
+        )
+        rt.store.set(
+            "valuation",
+            valuation_id,
+            "relied_on_for_decision",
+            False,
+            source=OBSERVED,
+            collected_by=by,
+            change_reason="A valuation revision requires renewed review.",
+        )
+        snapshot, versions = _snapshot(rt, valuation_id)
+        document_versions = json.dumps({k: v.fact_id for k, v in doc.items()}, sort_keys=True)
+        event_ids = []
+        for row in prior:
+            app = row["application_id"]
+            event = record_event(
+                rt, app, "EV-08", by=by, payload={"valuation_id": valuation_id}, evidence=[document_id]
+            )
+            rt.conn.execute(
+                "INSERT INTO valuation_version VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    event.event_id,
+                    valuation_id,
+                    app,
+                    row["event_id"],
+                    _requests(rt, collateral_id, app),
+                    snapshot,
+                    versions,
+                    document_id,
+                    document_versions,
+                    reason,
+                    by,
+                    rt.clock.now().isoformat(),
+                    materiality,
+                ),
+            )
+            event_ids.append(event.event_id)
+        for app in applications:
+            run_rules(rt, app, by=by)
+        return event_ids
 
 
 @implements("037")
@@ -378,6 +547,22 @@ def mark_relied_on(rt: Runtime, valuation_id: str, *, by: str) -> None:
         )
     ]
     with transaction(rt.conn):
+        revisions = rt.conn.execute(
+            "SELECT v.* FROM valuation_version v WHERE v.valuation_id = ? AND v.predecessor_event_id IS NOT NULL "
+            "AND v.event_id = (SELECT MAX(x.event_id) FROM valuation_version x "
+            "WHERE x.application_id = v.application_id AND x.valuation_id = v.valuation_id)",
+            (valuation_id,),
+        ).fetchall()
+        if revisions:
+            reviewer = rt.conn.execute("SELECT roles, party_id FROM app_user WHERE user_id = ?", (by,)).fetchone()
+            evaluator = rt.store.get("valuation", valuation_id, "evaluator_party_id")
+            if (
+                reviewer is None
+                or not {"underwriter", "approver"}.intersection(json.loads(reviewer["roles"]))
+                or (evaluator is not None and reviewer["party_id"] == evaluator.value)
+                or any(row["author"] == by for row in revisions)
+            ):
+                raise FactError("A separate underwriter or approver must review the revised valuation.")
         for other in others:
             record_facts(
                 rt,
@@ -397,5 +582,10 @@ def mark_relied_on(rt: Runtime, valuation_id: str, *, by: str) -> None:
             source=OBSERVED,
             change_reason="This valuation is relied on.",
         )
+        for revision in revisions:
+            rt.conn.execute(
+                "INSERT OR IGNORE INTO valuation_revision_review VALUES (?, ?, ?)",
+                (revision["event_id"], by, rt.clock.now().isoformat()),
+            )
         for application_id in applications:
             run_rules(rt, application_id, by=by)

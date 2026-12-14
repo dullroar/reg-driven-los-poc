@@ -15,3 +15,21 @@ rdd_snapshot_history,,Immutable provenance captured with a booked snapshot.
 rdd_snapshot_history,loan_id,Loan identifier.
 rdd_snapshot_history,bundle_id,Database release binding at booking or null when unavailable.
 rdd_snapshot_history,evidence_json,Determination provenance captured at booking.
+valuation_version,,Immutable source and fact snapshots for each evidenced valuation version.
+valuation_version,event_id,The exact completion event of this version.
+valuation_version,valuation_id,The valuation order.
+valuation_version,application_id,The application that received the version.
+valuation_version,predecessor_event_id,The predecessor completion event when revised.
+valuation_version,request_ids,The affected credit requests at completion.
+valuation_version,facts_json,The recorded valuation values at completion.
+valuation_version,fact_versions_json,The fact versions recorded at completion.
+valuation_version,document_id,The supporting revision document when known.
+valuation_version,document_versions_json,The supporting document fact versions.
+valuation_version,reason,The reason for the revision.
+valuation_version,author,The user who issued the version.
+valuation_version,recorded_at,The time the version was recorded.
+valuation_version,materiality,Observed material change or unresolved review.
+valuation_revision_review,,Independent underwriting review of a revised valuation.
+valuation_revision_review,event_id,The reviewed valuation version event.
+valuation_revision_review,reviewer,The underwriter or approver who reviewed the version.
+valuation_revision_review,reviewed_at,The time the review was recorded.
