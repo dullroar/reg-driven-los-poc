@@ -23183,6 +23183,387 @@
         ]
       }
     },
+    "/api/v1/reports/hmda-year-end/{institution_id}/{year}": {
+      "get": {
+        "description": "Read the synthetic institution-year event and draft deadline.\n\nRoles: Compliance Specialist, Examiner.\n\nRead the event and evidence for one institution-year. No filing is sent.",
+        "operationId": "hmda.year_end",
+        "parameters": [
+          {
+            "description": "The value of `institution_id` in the path.",
+            "in": "path",
+            "name": "institution_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The calendar year, for example `2027`.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Read the synthetic institution-year event and draft deadline",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance",
+          "examiner"
+        ]
+      }
+    },
+    "/api/v1/reports/hmda-year-end/{institution_id}/{year}/external-submission": {
+      "post": {
+        "description": "Record institution-year external submission evidence.\n\nRoles: Compliance Specialist.\n\nRecord an authorized submission attestation. This does not verify or send a filing.",
+        "operationId": "hmda.record_year_submission",
+        "parameters": [
+          {
+            "description": "The value of `institution_id` in the path.",
+            "in": "path",
+            "name": "institution_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The calendar year, for example `2027`.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "acknowledgment": "Example text",
+                "certifier": "Example text",
+                "issuing_agency": "Example text",
+                "submitted_at": "Example text",
+                "supporting_document": "Example text"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "acknowledgment": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "certifier": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "issuing_agency": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "submitted_at": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "supporting_document": {
+                    "description": "Text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "submitted_at",
+                  "issuing_agency",
+                  "acknowledgment",
+                  "certifier",
+                  "supporting_document"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record institution-year external submission evidence",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/reports/hmda-year-scope": {
+      "post": {
+        "description": "Record synthetic HMDA institution-year scope.\n\nRoles: Compliance Specialist.\n\nRecord an authorized synthetic attestation, not a verified legal eligibility determination.",
+        "operationId": "hmda.record_year_scope",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "fixture_evidence": "Example text",
+                "institution_id": "example-id",
+                "reporter": "example_code",
+                "year": 2027
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "fixture_evidence": {
+                    "description": "Text.",
+                    "type": "string"
+                  },
+                  "institution_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "reporter": {
+                    "description": "A code of a code set, as text.",
+                    "type": "string"
+                  },
+                  "year": {
+                    "description": "A year.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "institution_id",
+                  "year",
+                  "reporter",
+                  "fixture_evidence"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record synthetic HMDA institution-year scope",
+        "tags": [
+          "hmda"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/reports/hmda/{quarter}": {
       "get": {
         "description": "Read the register rows of a quarter.\n\nRoles: Compliance Specialist, Examiner.\n\nResult: `{\"quarter\", \"locked\": bool, \"rows\": [register row], \"problems\": [{\"credit_request_id\",\n\"problems\": [text]}]}`. An open quarter shows a preview. A locked quarter shows the stored\nrows are returned. 422 `invalid_fact` for a text that is not a quarter such as `2027Q1`. A user without the role\ncompliance gets no monitoring values: the rows of a locked quarter come without them, and the preview of an open\nquarter is refused (403, on the access log).",

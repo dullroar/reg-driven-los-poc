@@ -33,3 +33,28 @@ valuation_revision_review,,Independent underwriting review of a revised valuatio
 valuation_revision_review,event_id,The reviewed valuation version event.
 valuation_revision_review,reviewer,The underwriter or approver who reviewed the version.
 valuation_revision_review,reviewed_at,The time the review was recorded.
+hmda_year_scope,,Synthetic institution-year scope record.
+hmda_year_scope,institution_id,Institution id.
+hmda_year_scope,reporting_year,Reporting year.
+hmda_year_scope,reporter,Reporter.
+hmda_year_scope,evidence,Evidence.
+hmda_year_scope,recorded_at,Recorded at.
+hmda_year_scope,recorded_by,Recorded by.
+hmda_year_event,,Synthetic institution-year event record.
+hmda_year_event,institution_id,Institution id.
+hmda_year_event,reporting_year,Reporting year.
+hmda_year_event,event_type,Event type.
+hmda_year_event,effective_date,Effective date.
+hmda_year_event,occurred_at,Occurred at.
+hmda_year_event,recorded_at,Recorded at.
+hmda_year_event,due_date,Due date.
+hmda_year_submission,,Synthetic institution-year submission record.
+hmda_year_submission,institution_id,Institution id.
+hmda_year_submission,reporting_year,Reporting year.
+hmda_year_submission,submitted_at,Submitted at.
+hmda_year_submission,issuing_agency,Issuing agency.
+hmda_year_submission,acknowledgment,Acknowledgment.
+hmda_year_submission,certifier,Certifier.
+hmda_year_submission,supporting_document,Supporting document.
+hmda_year_submission,recorded_at,Recorded at.
+hmda_year_submission,recorded_by,Recorded by.

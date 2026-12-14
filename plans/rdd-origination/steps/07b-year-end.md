@@ -45,4 +45,6 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The daily job now records a separate institution-year event and draft deadline for explicitly attested synthetic reporter scope. Compliance users can record an external submission attestation for the same institution and year. These attestations do not verify legal eligibility or a filing. Legacy year-only evidence remains separate. The annual LAR is still global and is outside this step.
+
+The empty-application and populated upgrade replay test passed locally. It preserves locked register data and legacy evidence. The API and dictionary checks and context checks passed. The sandbox HTTP test stalled in the test client; run the exact gate on the host. The host diagnostic passed the first four HTTP cases before the final evidence-label and replay assertions were added. Verify the committed head with the exact gate before release.

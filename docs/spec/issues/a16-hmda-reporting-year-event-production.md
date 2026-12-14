@@ -10,7 +10,7 @@ The annual HMDA submission duty uses `reporting_year_ended`. The submission dead
 
 ## The problem
 
-The demo can assess the annual deadline from an existing event and record evidence of an external submission for its exact reporting year. No public operation or daily job currently creates the year-end trigger. Recording an external submission does not itself say that a DL-32 row was created, and does not send a filing.
+The demo can assess the annual deadline from an existing event and record evidence of an external submission for its exact reporting year. At the earlier checkpoint, no public operation or daily job created the year-end trigger. Recording an external submission does not itself say that a DL-32 row was created, and does not send a filing.
 
 ## What this step did
 
@@ -22,4 +22,10 @@ Choose the institution-year source of the annual filing obligation and the role 
 
 ## Resolution
 
-Deferred. The controlled deadline and evidence tests exercise a known `reporting_year_ended` trigger. The live HTTP case verifies weekday and both weekend boundaries, recorded proof by year and idempotence without inventing a trigger or making a regulatory submission.
+At the earlier checkpoint this issue was deferred. The controlled deadline and evidence tests exercise a known `reporting_year_ended` trigger. The live HTTP case verifies weekday and both weekend boundaries, recorded proof by year and idempotence without inventing a trigger or making a regulatory submission.
+
+## Institution-year projection
+
+The daily job records one event for each explicitly attested synthetic reporter institution and year after year end. The effective date is December 31. The job records the actual run and record times separately. A future job date cannot advance the clock. Unknown and nonreporter attestations do not create events. The event does not name an application.
+
+A compliance user can record a synthetic scope attestation and an external submission attestation. Both name the institution and year. The system stores the author and the stated evidence. It does not verify those statements or determine real reporter eligibility. Missing submission evidence stays distinct from an attestation. The earlier year-only evidence remains separate because its institution is not known. The annual deadline remains a draft projection; it does not submit a report. The LAR remains global and is outside this step.
