@@ -1,6 +1,6 @@
 ---
 id: 07d-setting-reader
-status: pending
+status: done
 depends_on: [07e-reader-deltas]
 touches:
   - src/los/suite_data.py
@@ -10,9 +10,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/test_rdd_setting_reader.py tests/test_suite_projection.py tests/test_suite_import.py tests/deadlines/test_rdd_rights.py tests/reports/test_rdd_outcomes.py tests/workflow/test_rdd_rights.py && python3 scripts/check_rule_reads.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:35:43Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Read a dated setting from the matched LOS release
