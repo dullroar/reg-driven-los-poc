@@ -117,9 +117,10 @@ def _unavailable_helper(api, database, application, request):
     from verify_rdd_join import _checked, _database_digest
 
     before = _database_digest(database)
+    path = f"/applications/{application}/credit-requests/{request}/compliance-review"
     reviewer = os.environ.pop("RDD_REVIEW_ROOT")
     try:
-        response = _checked(api.get(f"/applications/{application}/credit-requests/{request}/compliance-review", "u-exam"))
+        response = _checked(api.get(path, "u-exam"))
     finally:
         os.environ["RDD_REVIEW_ROOT"] = reviewer
     if response.json().get("availability") != "unavailable" or "review" in response.json():
