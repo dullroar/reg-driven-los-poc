@@ -14,6 +14,13 @@ Each consumer gets a request-scoped opaque reference. A positive
 matching qualifying send and a separately recorded actual receipt for that
 exact communication, both visible at the review time. A missing, presumed,
 ambiguous or wrong-recipient receipt is omitted rather than asserted false.
+The receipt's local event date selects the authenticated
+`lender.d18.each_consumer_delivery` policy row `d18-each-consumer-delivery`.
+An active row must have the supported value, `evidence of delivery to each
+consumer`; a verified pre-adoption receipt retains the historical path. A
+changed or unavailable row withholds the positive assertion without deleting
+the underlying receipt or the consumer roster. This guard neither creates a
+legal delivery duty nor establishes any other D18 setting.
 The two-consumer synthetic witness records a report-only route for one person
 and an explicit score-use route for the other; one matching send and actual
 receipt produces one positive receipt and leaves the sibling unknown. Neither

@@ -1,6 +1,27 @@
 """Project scoped action and mortgage facts without exposing credit reports."""
 
+from zoneinfo import ZoneInfo
+
+from los.clock import INSTITUTION_ZONE
 from los.review.snapshot import _ref
+from los.suite_data import read_los_policy_adoption
+
+
+def _receipt_policy(rt, occurred_at):
+    """Keep historical receipt proof; admit current evidence only for the selected D18 row."""
+    selected = read_los_policy_adoption(
+        rt.conn,
+        "lender.d18.each_consumer_delivery",
+        occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date(),
+        unit="none",
+        selector="event_date",
+        value_type="text",
+    )
+    return selected.status == "before_adoption" or (
+        selected.status == "active"
+        and selected.selected is not None
+        and selected.selected.value == "evidence of delivery to each consumer"
+    )
 
 
 def action_case(ecoa, eligibility, trid, request_ref, now, secret):
@@ -148,7 +169,7 @@ def recipient_evidence(rt, application, request, request_ref, now, secret):
                             and event.occurred_at == _instant(comm["received_at"])
                             and sent.occurred_at <= event.occurred_at <= event.recorded_at <= now
                         ]
-                        if len(received) == 1:
+                        if len(received) == 1 and _receipt_policy(rt, received[0].occurred_at):
                             event = received[0]
                             item["notice_received"] = True
                             evidence.append(
