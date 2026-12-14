@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
 from los.review.snapshot import _instant, _ref
+from los.suite_data import read_los_policy_adoption
 from los.workflow.events import events_of
 
 
@@ -128,6 +129,24 @@ def consent_case(rt, application, request, trid, request_ref, now, secret):
         return None
 
 
+def _withdrawal_policy(rt, received):
+    """Preserve the historical path and require the selected current D04 receipt/effect policy."""
+    selected = read_los_policy_adoption(
+        rt.conn,
+        "lender.d04.separate_receipt_effect",
+        received.astimezone(ZoneInfo(INSTITUTION_ZONE)).date(),
+        unit="none",
+        selector="receipt_date",
+        value_type="text",
+    )
+    return selected.status == "before_adoption" or (
+        selected.status == "active"
+        and selected.selected is not None
+        and selected.selected.value
+        == "Record withdrawal receipt and effect separately for each person and document class."
+    )
+
+
 def _withdrawal(rt, application, party, notice, confirmed, now, case, proof):
     """Use only an explicit receipt/effect attestation for this recipient and notice."""
     try:
@@ -151,6 +170,7 @@ def _withdrawal(rt, application, party, notice, confirmed, now, case, proof):
             or not all(isinstance(item, str) for item in scope)
             or received != _instant(row["occurred_at"])
             or not confirmed <= received <= effective <= recorded <= now
+            or not _withdrawal_policy(rt, received)
         ):
             return
         zone = ZoneInfo(INSTITUTION_ZONE)

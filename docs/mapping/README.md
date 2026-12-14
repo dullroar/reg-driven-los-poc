@@ -97,3 +97,10 @@ electronic-record inventory remain unresolved by the native case. [15 USC
 7001(c)](https://uscode.house.gov/us/usc/119-124/t15/s7001/) distinguishes
 withdrawal receipt and implementation; the lender's immediate-stop choice is
 a separate operational policy, not a statutory clock.
+The withdrawal projection selects the authenticated
+`lender.d04.separate_receipt_effect` row `d04-separate-receipt-effect` on the
+local receipt date. Its active supported value requires separately recorded
+receipt and effect for the selected person and notice class. A verified
+pre-adoption event retains the historical projection; changed, missing or
+unbound policy omits the projection and leaves the recorded act intact. This
+does not change the paper fallback or establish a queue or delivery outcome.

@@ -94,10 +94,11 @@ def test_snapshot_wire_accepts_linked_consent(seeded_rt, monkeypatch):
     )
 
 
-def test_withdrawal_requires_explicit_scope_and_separate_recorded_times():
+def test_withdrawal_requires_explicit_scope_and_separate_recorded_times(monkeypatch):
     import json
     from types import SimpleNamespace
 
+    monkeypatch.setattr(esign, "_withdrawal_policy", lambda *_: True)
     received = moment(6)
     row = {
         "evidence_id": "w",
@@ -124,10 +125,11 @@ def test_withdrawal_requires_explicit_scope_and_separate_recorded_times():
     assert "withdrawal" not in case
 
 
-def test_same_day_withdrawal_keeps_times_only_in_evidence():
+def test_same_day_withdrawal_keeps_times_only_in_evidence(monkeypatch):
     import json
     from types import SimpleNamespace
 
+    monkeypatch.setattr(esign, "_withdrawal_policy", lambda *_: True)
     received = moment(6)
     effective = received.replace(minute=2)
     recorded = received.replace(minute=5)
