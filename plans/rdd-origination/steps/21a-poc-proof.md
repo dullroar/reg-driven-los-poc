@@ -34,5 +34,7 @@ commitments. The separate producer witness verified
 `YBS-PERSON-BEGINNING-EXPERIENCE=eligible`. It also checked the
 unavailable-reviewer path, unauthorized access, unknown request,
 caller role override and zero database changes during review.
+The independent Foundation checker at `4794ac5` verified both
+actual scope assemblies against the same HTTP decision commitment.
 See the [scoped record](../../../test-cases/results/cycle-11-poc-summary.md)
 and [matrix](../../../test-cases/results/cycle-11-poc-matrix.csv).
