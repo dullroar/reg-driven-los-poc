@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from hashlib import sha256
 from types import SimpleNamespace
 
 from los.review import terr
@@ -81,6 +82,82 @@ def test_changed_county_and_incomplete_purpose_do_not_infer_scope(monkeypatch):
     assert "operations_location" not in mapped(rt)[0]["case"]
     facts[("purpose_allocation", "p", "amount")].value = Decimal("99999")
     assert mapped(rt) is None
+
+
+def test_peer_notice_requires_complete_sourced_roster_and_exact_delivery(monkeypatch):
+    from los.rules import determinations
+    from los.workflow.gates import g05_g07
+
+    before = datetime(2027, 3, 8, 10, tzinfo=UTC)
+    send = datetime(2027, 3, 8, 11, tzinfo=UTC)
+    review = {
+        "institution_ids": ["peer"],
+        "similar_credit_search": {
+            "complete": True,
+            "basis": "documented search",
+            "lender_policy_reference": "lender policy",
+            "lender_policy_date": "2027-01-01",
+            "peers": {
+                "peer": {
+                    "similar_credit": True,
+                    "source_reference": "peer record",
+                    "policy_reference": "policy",
+                    "policy_date": "2027-01-01",
+                }
+            },
+        },
+    }
+    fact = SimpleNamespace(value=review, fact_id=11, supporting_document_id="doc", collected_at=before.isoformat())
+    meta = {
+        ("application", "a", "territory_review"): fact,
+        ("document", "doc", "hash"): SimpleNamespace(value="synthetic hash", collected_at=before.isoformat()),
+        ("document", "doc", "effective_date"): SimpleNamespace(value=date(2027, 1, 1), collected_at=before.isoformat()),
+    }
+    event = SimpleNamespace(
+        event_id=12,
+        occurred_at=send,
+        recorded_at=send,
+        payload={"notice_id": "N-11", "method": "us_mail", "sent_at": send.isoformat(), "communication_ids": ["c"]},
+    )
+    row = {
+        "recipient_party_id": "peer",
+        "template_id": "N-11",
+        "method": "us_mail",
+        "sent_at": send.isoformat(),
+        "created_at": send.isoformat(),
+        "content": "notice",
+        "content_sha256": sha256(b"notice").hexdigest(),
+    }
+    rt = SimpleNamespace(
+        conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchone=lambda: row)),
+        store=SimpleNamespace(get=lambda *args: meta.get(args)),
+    )
+    monkeypatch.setattr(determinations, "current", lambda *args: SimpleNamespace(outcome="notice_required"))
+    monkeypatch.setattr(g05_g07, "_territory_review_blocker", lambda *args, **kwargs: None)
+    monkeypatch.setattr(terr, "events_of", lambda *args: [event])
+
+    def run():
+        case = {"operations_location": "partly_outside", "headquarters_location": "within"}
+        evidence = []
+        terr._peer_notices(
+            rt, "a", "r", AT, date(2027, 3, 8), case, lambda *args, **kwargs: evidence.append((args, kwargs)), b"secret"
+        )
+        return case, evidence
+
+    case, evidence = run()
+    assert case["similar_credit_institutions"][0]["notice_given"] is True
+    assert len(evidence) == 3 and "concurrence_given" not in case["similar_credit_institutions"][0]
+    source_hash = meta.pop(("document", "doc", "hash"))
+    assert "similar_credit_institutions" not in run()[0]
+    meta[("document", "doc", "hash")] = source_hash
+    review["similar_credit_search"]["complete"] = False
+    assert "similar_credit_institutions" not in run()[0]
+    review["similar_credit_search"]["complete"] = True
+    review["similar_credit_search"]["peers"]["peer"]["policy_date"] = "2027-03-09"
+    assert "similar_credit_institutions" not in run()[0]
+    review["similar_credit_search"]["peers"]["peer"]["policy_date"] = "2027-01-01"
+    row["recipient_party_id"] = "other"
+    assert "similar_credit_institutions" not in run()[0]
 
 
 def test_territory_wire_accepts_derived_fixture_scope(seeded_rt, monkeypatch):
