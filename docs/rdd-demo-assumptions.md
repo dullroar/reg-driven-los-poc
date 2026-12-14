@@ -145,6 +145,15 @@ receipt by every recipient. Its UTC calendar days agree with the local dates
 in this fixture. Its evidence interface is standalone and is not part of the
 joined 1.1 exchange.
 
+The separate D17 witness records a synthetic underwriter conclusion tied to
+the application documents, calculation and reviewed mortgage terms. The LOS
+decision operation holds a proposal increased by one cent for another terms
+review, then accepts and books the originally reviewed terms. The native ATR
+review receives no debt inventory, total obligations or DTI from that record;
+the native ATR slot is unavailable because its fractional input path is not
+proved. This does not prove
+a complete tradeline inventory or establish a universal DTI cutoff.
+
 ### Booked sole-producer experience
 
 The fictional operating loan uses March 1 intake and March 4 actual
