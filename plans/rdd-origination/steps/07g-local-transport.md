@@ -1,6 +1,6 @@
 ---
 id: 07g-local-transport
-status: pending
+status: done
 depends_on: [07f-setting-binding]
 touches:
   - src/los/review/transport.py
@@ -8,9 +8,9 @@ touches:
 gate: python3 scripts/dev.py test tests/review/test_transport.py
 lane: none
 requirements: [R3]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:57:54Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Bound the local review subprocess and its pipes
