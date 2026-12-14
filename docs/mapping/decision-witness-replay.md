@@ -24,3 +24,13 @@ redacted context and exchange isolation, not raw monitoring answers. Other
 scripts also include partial or standalone controls. The per-row hold is not an
 exhaustive account of all open requirements; the ledger and original full
 acceptance gates remain authoritative.
+
+For a focused replay, repeat `--only D13`, `--only D14`, `--only D15` or
+`--only D18`; the original witness set need not be rerun. These entries run
+existing real API and evidence tests with pytest and fail if any test is skipped.
+D13 and D15 are LOS-only synthetic evidence. D14 combines local open/locked
+register correction with the paired reviewer's LAR privacy rejection. D18
+combines the local two-consumer actual-receipt projection with the paired
+reviewer's decision-stage unavailable result; it is not a native delivery
+finding. The runner supplies the exact pinned reviewer to those two tests and
+keeps all four results partial.

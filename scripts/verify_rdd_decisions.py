@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -91,6 +92,42 @@ WITNESSES = (
     ),
 )
 
+# These existing test hooks exercise actual local operations. Reviewer aliases
+# make the optional D14/D18 checks mandatory in this paired runner.
+WITNESSES += (
+    (
+        "D13",
+        "tests/api/test_d13_reporting_year.py,tests/api/test_rdd_year_end.py",
+        "pytest",
+        "LOS-only synthetic reporting and submission attestation; no external filing or native year-end evidence.",
+    ),
+    (
+        "D14",
+        "tests/api/test_d14_action_originator.py",
+        "pytest",
+        "LOS open/locked correction with paired privacy rejection; the native LAR identifier cannot cross the wire.",
+    ),
+    (
+        "D15",
+        "tests/api/test_d15_operations.py,tests/review/test_d15_policy_release.py",
+        "pytest",
+        "LOS-only fictional worksheet and independent screen; source completeness, repayment and ELIG remain held.",
+    ),
+    (
+        "D18",
+        "tests/review/test_d18_score_receipts.py",
+        "pytest",
+        "Synthetic LOS recipient receipt with paired unavailable FCRA decision-stage evaluation; "
+        "delivery obligations remain unproved.",
+    ),
+)
+SCOPES = {
+    "D13": "los_only",
+    "D14": "los_with_paired_privacy_guard",
+    "D15": "los_only",
+    "D18": "los_with_paired_unavailable",
+}
+
 
 def _git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True, timeout=10).strip()
@@ -103,6 +140,11 @@ def _validate_output(kind, output):
             raise ValueError("expected a nonempty object")
         if kind == "json_array" and (not isinstance(parsed, list) or not parsed):
             raise ValueError("expected a nonempty array")
+    elif kind == "pytest":
+        if not re.search(r"\b[1-9][0-9]* passed\b", output) or re.search(
+            r"\b(?:skipped|deselected|xfailed|xpassed)\b", output
+        ):
+            raise ValueError("test witness did not pass without skips")
     elif kind == "d07":
         lines = output.splitlines()
         if len(lines) != 3 or [line.split()[0] for line in lines] != ["complete", "review", "missing"]:
@@ -127,15 +169,33 @@ def _validate_output(kind, output):
         raise ValueError("unknown output format")
 
 
+def _result_digest(kind, output):
+    """Omit pytest's variable wall-clock duration from the sanitized result hash."""
+    if kind == "pytest":
+        output = re.sub(r" in [0-9]+(?:\.[0-9]+)?s(?=\s|$)", " in <elapsed>", output)
+    return hashlib.sha256(output.encode()).hexdigest()
+
+
 def _run_witness(script, timeout):
     """Bound the entire local process group, including any private-loopback server."""
+    env = os.environ.copy()
+    for prefix in ("RDD_D14_REVIEWER", "RDD_D18_REVIEWER"):
+        env[prefix] = env["RDD_REVIEW_ROOT"]
+        env[prefix + "_REVISION"] = env["RDD_REVIEW_REVISION"]
+        env[prefix + "_PYTHON"] = env["RDD_REVIEW_PYTHON"]
+    command = (
+        [sys.executable, "-m", "pytest", "-o", "addopts=", "-q", "-rA", *script.split(",")]
+        if script.startswith("tests/")
+        else [sys.executable, str(ROOT / "scripts" / script)]
+    )
     process = subprocess.Popen(
-        [sys.executable, str(ROOT / "scripts" / script)],
+        command,
         cwd=ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
         start_new_session=True,
+        env=env,
     )
     try:
         stdout, _ = process.communicate(timeout=timeout)
@@ -151,6 +211,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--los-revision", required=True, help="exact clean LOS commit to verify")
     parser.add_argument("--timeout", type=int, default=240, help="per-witness timeout in seconds (1-600)")
+    parser.add_argument(
+        "--only",
+        action="append",
+        choices=[row[0] for row in WITNESSES],
+        help="run only these decision IDs; may be repeated",
+    )
     args = parser.parse_args()
     if not 1 <= args.timeout <= 600:
         parser.error("timeout must be between 1 and 600 seconds")
@@ -167,6 +233,8 @@ def main():
         raise ValueError("this replay requires the primary 1.1 contract")
     results = []
     for decision, script, kind, hold in WITNESSES:
+        if args.only and decision not in args.only:
+            continue
         print(f"{decision}: running {script}", file=sys.stderr, flush=True)
         try:
             returncode, stdout = _run_witness(script, args.timeout)
@@ -188,7 +256,8 @@ def main():
                     "witness": script,
                     "state": "partial",
                     "hold": hold,
-                    "result_sha256": hashlib.sha256(stdout.encode()).hexdigest(),
+                    "result_sha256": _result_digest(kind, stdout),
+                    **({"evidence_scope": SCOPES[decision]} if decision in SCOPES else {}),
                 }
             )
         except subprocess.TimeoutExpired:

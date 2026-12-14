@@ -6,14 +6,31 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from verify_rdd_decisions import WITNESSES, _validate_output  # noqa: E402
+from verify_rdd_decisions import WITNESSES, _result_digest, _validate_output  # noqa: E402
 
 
 def test_runner_declares_unique_partial_decisions_and_explicit_holds():
     decisions = [row[0] for row in WITNESSES]
-    assert len(decisions) == len(set(decisions)) == 12
+    assert len(decisions) == len(set(decisions)) == 16
     assert all(row[3] for row in WITNESSES)
-    assert {"D03", "D05", "D07", "D08", "D09", "D10", "D11", "D12", "D19", "D23", "D24", "D25"} == set(decisions)
+    assert {
+        "D03",
+        "D05",
+        "D07",
+        "D08",
+        "D09",
+        "D10",
+        "D11",
+        "D12",
+        "D13",
+        "D14",
+        "D15",
+        "D18",
+        "D19",
+        "D23",
+        "D24",
+        "D25",
+    } == set(decisions)
 
 
 def test_runner_checks_output_form_and_rejects_invalid_result():
@@ -24,3 +41,10 @@ def test_runner_checks_output_form_and_rejects_invalid_result():
         _validate_output("json_object", "[]")
     with pytest.raises(ValueError):
         _validate_output("d07", "complete evaluated\n")
+    _validate_output("pytest", "3 passed in 1.00s")
+    with pytest.raises(ValueError):
+        _validate_output("pytest", "2 passed, 1 skipped in 1.00s")
+
+
+def test_pytest_digest_excludes_elapsed_time():
+    assert _result_digest("pytest", "3 passed in 1.25s\n") == _result_digest("pytest", "3 passed in 3.50s\n")
