@@ -101,7 +101,7 @@ def test_source_review_exact_scope_date_and_dollar_precision(seeded_rt):
 
 
 @pytest.mark.parametrize(
-    ("price", "native_second"), [("275000.00", "does_not_apply"), ("275001.00", "unable_to_determine")]
+    ("price", "native_second"), [("275000.00", "does_not_apply"), ("275000.01", "unable_to_determine")]
 )
 def test_full_scoped_hpml_case_and_pinned_native_resale(seeded_rt, monkeypatch, price, native_second):
     import os
@@ -138,7 +138,7 @@ def test_full_scoped_hpml_case_and_pinned_native_resale(seeded_rt, monkeypatch, 
     )
     request = snapshot(rt, APP, REQUEST, "examiner")
     slot = next(item for item in request["cases"] if item["domain"] == "hpml")
-    assert slot["state"] == "ready" and slot["case"]["second_appraisal"]["consumer_agreement_price"] == int(
+    assert slot["state"] == "ready" and slot["case"]["second_appraisal"]["consumer_agreement_price"] == Decimal(
         Decimal(price)
     )
     lock, docs, _ = contract._wire()

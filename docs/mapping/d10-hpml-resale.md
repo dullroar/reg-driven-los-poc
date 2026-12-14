@@ -18,9 +18,9 @@ prior-sale facts must have been recorded before consummation, including fact
 order when timestamps tie.
 
 This release has a resale-condition source row only for the agreement date
-2026-10-07. The projection holds other dates, fractional-dollar prices and
-ambiguous collateral rather than inferring a result. Whole-dollar amounts are
-transmitted as exact integers; this is not permission to round cents. The
+2026-10-07. The projection holds other dates, sub-cent prices and
+ambiguous collateral rather than inferring a result. Prices are transmitted
+as exact decimal amounts without rounding. The
 paired reviewer must still select the same released rule at the agreement date.
 [12 CFR 1026.35(c)(4)](https://www.consumerfinance.gov/rules-policy/regulations/1026/2026-04-08/35/)
 sets the resale conditions and written-source requirements.
@@ -29,7 +29,7 @@ A synthetic historical-source test uses an actual linked price review, a
 scaffolded loan and recorded pricing: APR 9.000, APOR 7.370, a September 1
 seller acquisition and an October 7 agreement. A $250,000 seller price and
 $275,000 agreement are exactly a 10% increase; native HPML scope and spread
-apply, and the second-appraisal rule does not apply. At $275,001 the native
+apply, and the second-appraisal rule does not apply. At $275,000.01 the native
 second-appraisal result is unresolved because the required appraisal evidence
 was not supplied. The scaffold does not claim a normal completed booking or a
 negative fact about appraisal records.

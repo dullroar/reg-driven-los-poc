@@ -293,7 +293,7 @@ def fixed_case(rt, request_id, request_ref, now, secret):
 
 
 def _resale_evidence(rt, request_id, allocation_id, collateral_id, origin_fact, request_ref, secret):
-    """Carry only current, source-reviewed whole-dollar resale facts on the selected property."""
+    """Carry only current, source-reviewed cent-exact resale facts on the selected property."""
     from los.rules.ar05_hpml import _require_prior_sale_review
     from los.rules.base import MissingFact, RuleContext
     from los.rules.sources import DatabaseSource
@@ -329,7 +329,7 @@ def _resale_evidence(rt, request_id, allocation_id, collateral_id, origin_fact, 
             or acquired > agreed
             or agreed > origin.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
             or any(
-                not isinstance(x, Decimal) or not x.is_finite() or x <= 0 or x != x.to_integral_value()
+                not isinstance(x, Decimal) or not x.is_finite() or x <= 0 or x != x.quantize(Decimal("0.01"))
                 for x in (paid, price)
             )
         ):
@@ -349,8 +349,8 @@ def _resale_evidence(rt, request_id, allocation_id, collateral_id, origin_fact, 
             "finances_acquisition": True,
             "seller_acquisition_date": acquired.isoformat(),
             "consumer_agreement_date": agreed.isoformat(),
-            "seller_acquisition_price": int(paid),
-            "consumer_agreement_price": int(price),
+            "seller_acquisition_price": paid,
+            "consumer_agreement_price": price,
             "prior_sale_source_documents": True,
         }
         evidence = []
