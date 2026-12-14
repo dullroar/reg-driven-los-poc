@@ -1,7 +1,7 @@
 ---
 id: 09c-product-policy
 status: pending
-depends_on: [07c-originator, 07d-setting-reader]
+depends_on: [07c-originator, 07f-setting-binding]
 touches:
   - src/los/rules/ar20_respa_coverage.py
   - src/los/rules/ar21_mla_coverage.py

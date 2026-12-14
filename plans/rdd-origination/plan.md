@@ -30,12 +30,13 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07c-originator](steps/07c-originator.md) | Correct originator evidence without rewriting a locked register | 07b-year-end | worker |
 | [07e-reader-deltas](steps/07e-reader-deltas.md) | Preserve explicit review holds for identified local reader changes | 07b-year-end | worker |
 | [07d-setting-reader](steps/07d-setting-reader.md) | Read a dated setting from the matched LOS release | 07e-reader-deltas | worker |
-| [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07d-setting-reader | worker |
-| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07d-setting-reader | worker |
+| [07f-setting-binding](steps/07f-setting-binding.md) | Distinguish legacy sources from broken release bindings | 07d-setting-reader | worker |
+| [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding | worker |
+| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07f-setting-binding | worker |
 | [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy | worker |
-| [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07d-setting-reader | worker |
-| [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07d-setting-reader | worker |
-| [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07d-setting-reader | worker |
+| [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding | worker |
+| [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding | worker |
+| [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07f-setting-binding | worker |
 | [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 09a-mortgage-policy, 09b-notice-policy, 09c-product-policy | worker |
 | [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values | worker |
 | [11-snapshot](steps/11-snapshot.md) | Build a minimized, dated snapshot of one credit request | 10-controls | worker |

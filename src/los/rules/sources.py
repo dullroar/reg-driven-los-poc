@@ -61,6 +61,15 @@ class DatabaseSource:
         bundle, status, _ = release_evidence(self.conn, [])
         return bundle if status == "matched" else None
 
+    def binding_status(self) -> str:
+        """A missing binding is historical; an existing unverifiable binding requires review."""
+        try:
+            if self.conn.execute("SELECT 1 FROM rdd_binding WHERE singleton = 1").fetchone() is None:
+                return "legacy"
+            return "matched" if self.matched_release() else "review"
+        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError):
+            return "review"
+
     def setting(self, key: str, as_of: date, *, unit: str, selector: str, value_type: str):
         """Return the dated row only from the release bound to this database."""
         from los.suite_data import read_los_setting
