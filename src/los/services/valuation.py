@@ -355,7 +355,9 @@ def order_valuation(rt: Runtime, collateral_id: str, *, by: str, evaluator_party
 
 
 @implements("016", "053", "054")
-def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any], *, by: str) -> None:
+def complete_valuation(
+    rt: Runtime, valuation_id: str, facts: Mapping[str, Any], *, by: str, document_id: str | None = None
+) -> None:
     """Store the result of a valuation, set `completed_at` and record EV-08 for each application.
 
     `completed_at` is the clock time unless `facts` has it. A valuation of the kind `appraisal` or `valuation`, or
@@ -375,6 +377,28 @@ def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any],
     with transaction(rt.conn):
         if rt.store.get("valuation", valuation_id, "completed_at") is not None:
             raise FactError("A completed valuation requires a revision with a reason for the change.")
+        document_versions = "{}"
+        if document_id:
+            if not applications:
+                raise FactError("The valuation has no linked application.")
+            doc = rt.store.current("document", document_id)
+            if (
+                _value(doc, "document_type") != "appraisal_report"
+                or any(not str(_value(doc, k) or "").strip() or _value(doc, k) == "Unknown" for k in ("source", "hash"))
+                or not _value(doc, "received_or_generated_at")
+                or _value(doc, "received_or_generated_at") > rt.clock.now()
+                or _value(doc, "received_or_generated_at") > values["completed_at"]
+            ):
+                raise FactError("The source document needs a source, content hash and receipt time.")
+            if any(
+                not any(
+                    e.payload.get("document_id") == document_id
+                    for e in events_of(rt, app, "application_document_recorded")
+                )
+                for app in applications
+            ):
+                raise FactError("The source document must belong to each affected application.")
+            document_versions = json.dumps({k: v.fact_id for k, v in doc.items()}, sort_keys=True)
         record_facts(rt, "valuation", valuation_id, values, by=by, source=THIRD_PARTY)
         snapshot, versions = _snapshot(rt, valuation_id)
         for application_id in applications:
@@ -385,9 +409,10 @@ def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any],
                 by=by,
                 occurred_at=values["completed_at"],
                 payload={"valuation_id": valuation_id},
+                evidence=[document_id] if document_id else (),
             )
             rt.conn.execute(
-                "INSERT INTO valuation_version VALUES (?, ?, ?, NULL, ?, ?, ?, NULL, '{}', ?, ?, ?, 'original')",
+                "INSERT INTO valuation_version VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'original')",
                 (
                     event.event_id,
                     valuation_id,
@@ -395,6 +420,8 @@ def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any],
                     _requests(rt, collateral_id, application_id),
                     snapshot,
                     versions,
+                    document_id,
+                    document_versions,
                     "Original completion",
                     by,
                     rt.clock.now().isoformat(),

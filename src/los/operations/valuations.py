@@ -122,7 +122,7 @@ def order_valuation(call: Call) -> dict:
     "/valuations/{valuation_id}/complete",
     summary="Store the result of a valuation",
     roles=("appraiser", "loan_officer", "customer_service_rep"),
-    body={"facts": "Object"},
+    body={"facts": "Object", "document_id": "Id?"},
 )
 def complete_valuation(call: Call) -> dict:
     """Result: `{"ok": true, "valuation_id"}`. `facts` has the attributes of `valuation` as text (for example
@@ -137,7 +137,9 @@ def complete_valuation(call: Call) -> dict:
     _exists(call, "valuation", valuation_id)
     facts = decode_values(call, "valuation", call.body["facts"])
     _check_completer(call, valuation_id, facts)
-    valuation_service.complete_valuation(call.rt, valuation_id, facts, by=call.user["user_id"])
+    valuation_service.complete_valuation(
+        call.rt, valuation_id, facts, by=call.user["user_id"], document_id=call.body.get("document_id")
+    )
     return {"ok": True, "valuation_id": valuation_id}
 
 

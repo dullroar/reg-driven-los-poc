@@ -99,12 +99,20 @@ def record_activity_for_offer(c: Case, request: str, source: str, *, effective_d
 
 
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
-def hp01(c: Case, checkpoint=None, *, record_credit_action=None, send_estimate=None, configure_persona=None):
+def hp01(
+    c: Case,
+    checkpoint=None,
+    *,
+    record_credit_action=None,
+    send_estimate=None,
+    configure_persona=None,
+    appraisal_document=None,
+):
     p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
     if configure_persona is not None:
         configure_persona(p)
     set_clock(c, "2027-03-01")  # a Monday
-    ids = build_consumer_home(c, p, include_repayment_source=False)
+    ids = build_consumer_home(c, p, include_repayment_source=False, appraisal_document=appraisal_document)
     if checkpoint:
         checkpoint("after_build", c, ids, p)
     app, request = ids["app"], ids["request"]

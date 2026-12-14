@@ -56,7 +56,7 @@ def _stage_synthetic_apor(database):
         runtime.conn.commit()
 
 
-def _book(api, *, record_credit_action=None, send_estimate=None, before_cd=None):
+def _book(api, *, record_credit_action=None, send_estimate=None, before_cd=None, appraisal_document=None):
     """Run the existing HTTP workflow and capture only the selected request."""
     system_api = Api(str(api.client.base_url))
     result = CaseResult("HP-01", "Booked consumer home fixture")
@@ -82,6 +82,7 @@ def _book(api, *, record_credit_action=None, send_estimate=None, before_cd=None)
             checkpoint=assign,
             record_credit_action=record_credit_action,
             send_estimate=send_estimate,
+            appraisal_document=appraisal_document,
         )
     except CheckFailed as error:
         codes = re.findall(r"""["']code["']:\s*["']([\w-]+)["']""", result.checks[-1].detail)

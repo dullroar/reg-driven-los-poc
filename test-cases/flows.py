@@ -72,7 +72,13 @@ def outcomes(c: Case, app) -> dict:
 
 
 def build_consumer_home(
-    c: Case, p: dict, channel="in_person", user=OFFICER, before_pricing=None, include_repayment_source=True
+    c: Case,
+    p: dict,
+    channel="in_person",
+    user=OFFICER,
+    before_pricing=None,
+    include_repayment_source=True,
+    appraisal_document=None,
 ) -> dict:
     """Take a consumer rural home application to the point where the six TRID elements are on file."""
     ids: dict = {}
@@ -248,6 +254,7 @@ def build_consumer_home(
         c.api.post(
             f"/valuations/{valuation}/complete",
             {
+                **({"document_id": appraisal_document(c, ids)} if appraisal_document else {}),
                 "facts": {
                     "valuation_kind": "appraisal",
                     "value": p["appraisal"]["value"],
@@ -257,7 +264,7 @@ def build_consumer_home(
                     "credential": p["appraisal"]["credential"],
                     "independence_attestation": "true",
                     "no_target_value_certification": "true",
-                }
+                },
             },
             APPRAISER,
         ),

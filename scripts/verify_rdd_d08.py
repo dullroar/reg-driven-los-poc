@@ -3,7 +3,7 @@
 
 Requires the same pinned reviewer environment as verify_rdd_portfolio.py. This
 is a post-booking diagnostic, not evidence that a correction preceded closing.
-The original completion does not link its report document. CEV 1.1 cannot
+The original completion links its report document. CEV 1.1 cannot
 represent a revision chain, appraisal value, correction reason, materiality,
 or reopened reliance review; the successor therefore stays withheld.
 """
@@ -14,7 +14,11 @@ import json
 import os
 import sys
 import tempfile
+from hashlib import sha256
 from pathlib import Path
+
+ORIGINAL_HASH = "sha256:" + sha256(b"Synthetic original appraisal report").hexdigest()
+SUCCESSOR_HASH = "sha256:" + sha256(b"Synthetic corrected appraisal report").hexdigest()
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "test-cases"))
@@ -35,7 +39,52 @@ def observe():
         _initialize(database, root / "seed")
         _stage_synthetic_apor(database)
         with _http(database) as api:
-            application, request, _ = _book(api)
+            original_document = {}
+
+            def record_original(case, ids):
+                doc = case.ok(
+                    case.api.post(
+                        "/documents",
+                        {
+                            "document_type": "appraisal_report",
+                            "source": "Original appraisal",
+                            "application_id": ids["app"],
+                        },
+                        "u-officer",
+                    ),
+                    "record original report",
+                )["document_id"]
+                rejected = case.api.post(
+                    f"/valuations/{ids['valuation']}/complete",
+                    {
+                        "document_id": doc,
+                        "facts": {
+                            "valuation_kind": "appraisal",
+                            "value": "356000.00",
+                            "value_basis": "as_is",
+                            "effective_date": "2027-03-01",
+                            "report_date": "2027-03-01",
+                            "credential": "state_licensed",
+                            "independence_attestation": "true",
+                            "no_target_value_certification": "true",
+                        },
+                    },
+                    "u-appraiser",
+                )
+                if rejected.status != 422:
+                    raise ValueError("completion accepted a report without a hash")
+                case.ok(
+                    case.api.post(
+                        f"/entities/document/{doc}/facts",
+                        {"values": {"hash": ORIGINAL_HASH}, "source": "staff_observed"},
+                        "u-officer",
+                    ),
+                    "record original report hash",
+                )
+                original_document["id"] = doc
+                return doc
+
+            application, request, _ = _book(api, appraisal_document=record_original)
             _mark_fixture(database, request)
 
             def check(expected):
@@ -59,9 +108,21 @@ def observe():
                     "WHERE l.credit_request_id=? AND vv.application_id=?",
                     (request, application),
                 ).fetchall()
-                if len(versions) != 1 or versions[0]["document_id"] is not None:
+                if len(versions) != 1 or versions[0]["document_id"] != original_document["id"]:
                     raise ValueError("original valuation scope or document limitation changed")
                 initial = dict(versions[0])
+                if not json.loads(initial["document_versions_json"]):
+                    raise ValueError("original report fact versions were not preserved")
+                decision_facts = [
+                    tuple(row)
+                    for row in conn.execute(
+                        "SELECT f.* FROM fact f JOIN credit_decision d ON d.id=f.entity_id "
+                        "WHERE f.entity='credit_decision' AND d.application_id=? ORDER BY f.fact_id",
+                        (application,),
+                    )
+                ]
+                if not decision_facts:
+                    raise ValueError("booked decision evidence is missing")
             finally:
                 conn.close()
             facts = json.loads(initial["facts_json"])
@@ -81,7 +142,7 @@ def observe():
             _checked(
                 api.post(
                     f"/entities/document/{doc}/facts",
-                    {"values": {"hash": "sha256:synthetic"}, "source": "staff_observed"},
+                    {"values": {"hash": SUCCESSOR_HASH}, "source": "staff_observed"},
                     "u-officer",
                 )
             )
@@ -90,7 +151,7 @@ def observe():
                 for k, v in facts.items()
                 if k not in ("completed_at", "evaluator_party_id")
             }
-            facts.update(value="356000.01", approaches_used='["sales_comparison"]')
+            facts.update(value="356000.01", report_date="2027-03-02", approaches_used='["sales_comparison"]')
             response = _checked(
                 api.post(
                     f"/valuations/{initial['valuation_id']}/revisions",
@@ -116,11 +177,18 @@ def observe():
                     "value"
                 ] != "356000.01":
                     raise ValueError("the sourced successor is not the assigned evaluator's material correction")
+                if json.loads(version["facts_json"])["report_date"] != "2027-03-02":
+                    raise ValueError("the successor report date was not preserved")
                 if conn.execute("SELECT 1 FROM valuation_revision_review WHERE event_id=?", (successor,)).fetchone():
                     raise ValueError("the successor was reviewed before the review action")
             finally:
                 conn.close()
             with open_session(database) as rt:
+                if (
+                    rt.store.get("document", original_document["id"], "hash").value,
+                    rt.store.get("document", doc, "hash").value,
+                ) != (ORIGINAL_HASH, SUCCESSOR_HASH):
+                    raise ValueError("the two report hashes are not distinct")
                 reliance = rt.store.get("valuation", initial["valuation_id"], "relied_on_for_decision")
                 if reliance is None or reliance.value is not False:
                     raise ValueError("the material correction did not reopen reliance review")
@@ -133,6 +201,25 @@ def observe():
                 ).fetchone()
                 if review is None or review["reviewer"] != "u-uw1":
                     raise ValueError("the successor review was not recorded")
+                if (
+                    dict(
+                        conn.execute(
+                            "SELECT * FROM valuation_version WHERE event_id=?", (initial["event_id"],)
+                        ).fetchone()
+                    )
+                    != initial
+                ):
+                    raise ValueError("the original valuation version changed")
+                after_decision = [
+                    tuple(row)
+                    for row in conn.execute(
+                        "SELECT f.* FROM fact f JOIN credit_decision d ON d.id=f.entity_id "
+                        "WHERE f.entity='credit_decision' AND d.application_id=? ORDER BY f.fact_id",
+                        (application,),
+                    )
+                ]
+                if after_decision != decision_facts:
+                    raise ValueError("the booked decision was rewritten")
             finally:
                 conn.close()
             reviewed_state = check("not_run")
@@ -140,7 +227,7 @@ def observe():
                 "original": original_state,
                 "pending_successor": pending_state,
                 "reviewed_successor": reviewed_state,
-                "prior_document": "not_recorded",
+                "prior_document": "recorded_at_completion",
                 "scope": "synthetic_post_booking_diagnostic",
             }
 
