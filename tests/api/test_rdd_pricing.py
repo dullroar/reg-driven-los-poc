@@ -198,3 +198,39 @@ def test_story_county_two_unit_released_fhfa_row():
     amount, digest = _fhfa_limit(2027, "19169", 2)
     assert amount == "1095250"
     assert digest == "e51647a55f183588a8c6848daf6e25affb0b36f9d9695ebe9efad51573e5398c"
+
+
+@pytest.mark.parametrize(
+    ("rate_set_date", "change_policy", "expected"),
+    [("2027-03-03", False, 200), ("2027-03-02", True, 200), ("2027-03-03", True, 422)],
+)
+def test_limit_operation_selects_policy_at_the_rate_set_date(
+    api, db_path, tmp_path, monkeypatch, rate_set_date, change_policy, expected
+):
+    from los.runtime import close_runtime
+    from tests.api.test_decisions import runtime, set_fact
+    from tests.test_rdd_retention_committee import synthetic_release
+
+    set_fact(db_path, "collateral", "s01-col-1", "county_fips", "15003")
+    assert api.post("/clock", {"now": "2027-03-04T09:00:00-06:00"}, "u-admin").status_code == 200
+    priced = api.post(
+        "/credit-requests/s01-cr-1/pricing",
+        {"terms": {"note_rate": "8.050", "rate_type": "fixed", "rate_set_date": rate_set_date}},
+        "u-officer",
+    )
+    assert priced.status_code == 200, priced.text
+    if change_policy:
+        rt = runtime(db_path)
+        try:
+            release = tmp_path / "release"
+            release.mkdir()
+            synthetic_release(rt, release, monkeypatch, value="limit at consummation", key="lender.d10.rate_set_limit")
+        finally:
+            close_runtime(rt)
+
+    result = api.post("/credit-requests/s01-cr-1/hpml-limit", {"collateral_id": "s01-col-1"}, "u-comp")
+    assert result.status_code == expected, result.text
+    if expected == 200:
+        assert result.json()["fact_id"] > 0
+    else:
+        assert "limit-at-rate-set policy" in result.json()["error"]["message"]

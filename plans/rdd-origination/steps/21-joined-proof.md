@@ -158,3 +158,11 @@ the LOS regression suite was running with four workers. The 18 native
 domains, 386 issue identities, separate auditor and both role views
 reproduced the scoped dispositions. The portfolio artifacts carry the
 exact reviewer revision and LOS input hash.
+
+The 25-family partial inventory returned 23 successful witnesses at
+LOS `8a8ea2ff8ac1cc1c7038f6eb2fef62cd4c6a1571` with the same reviewer.
+D04 and D20 required the existing scoped fixture reference key. The
+two repaired entries passed independently at
+`59952fffca84cced75bf29fa4e5d60f3f98a2755`. Each witness retains its
+hold and evidence scope. The original all-family joined gate still
+requires full applicable-reader proof at a single eligible pair.

@@ -36,3 +36,11 @@ scenario unchanged. A genuine booked high-balance HPML case therefore needs a
 separate complete normal workflow and the missing eligibility, appraisal,
 second-appraisal, escrow and closing evidence. This witness does not clear
 those holds or change HP-01.
+
+The county-limit operation now selects the verified D10 policy using
+the recorded rate-set date. The March 3 adoption preserves use of the
+rate-set year's published county table. An unsupported active policy
+holds the operation. A rate recorded before the verified adoption date
+retains its historical behavior. This check covers limit selection;
+the actual consummation principal and completed closing evidence
+remain distinct.

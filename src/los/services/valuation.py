@@ -119,6 +119,21 @@ def record_hpml_limit(rt: Runtime, request: str, collateral: str, *, by: str) ->
     day, pricing = max(rates)
     if day > rt.clock.today():
         raise FactError("The rate set date cannot be in the future.")
+    from los.suite_data import read_los_policy_adoption
+
+    policy = read_los_policy_adoption(
+        rt.conn, "lender.d10.rate_set_limit", day, unit="none", selector="rate_set_date", value_type="text"
+    )
+    if policy.bundle_id != bundle or (
+        policy.status != "before_adoption"
+        and (
+            policy.status != "active"
+            or policy.selected is None
+            or policy.selected.source != "D10"
+            or policy.selected.value != "limit at rate set"
+        )
+    ):
+        raise FactError("Verify the released limit-at-rate-set policy before recording a county limit.")
     amount, digest = _fhfa_limit(day.year, county.value, units.value)
     value = {
         "collateral_id": collateral,

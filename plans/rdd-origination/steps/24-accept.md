@@ -114,3 +114,12 @@ before the idle worker was interrupted. The D15 worksheet and review
 writes now list underwriter and compliance in the existing role-matrix
 extension. The status read also lists examiner. The protected
 equality assertions and existing roles are preserved.
+
+The full check at `8a8ea2ff8ac1cc1c7038f6eb2fef62cd4c6a1571`
+passed 26 catalog checks, 5,645 pytest tests and 23 subtests, with
+19 reported skips. The test runner used four workers. It measured the
+booked-role web case at 282.44 seconds in that run. The focused
+follow-up checks each distinct navigation URL once per reader role
+and maintains the page reads and access assertions. A separate run
+of that node completed in 38.09 seconds. The conditions differ, so
+these timings do not measure the change in full-suite runtime.
