@@ -188,6 +188,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if limit is not None:
             cases[DOMAINS.index("llim")] = limit[0]
             evidence.extend(limit[1])
+        from los.review.elig import eligibility_case
+
+        eligibility = eligibility_case(rt, application_id, request_id, request_ref, now, secret)
+        if eligibility is not None:
+            cases[DOMAINS.index("elig")] = eligibility[0]
+            evidence.extend(eligibility[1])
         request = {
             "version": "1.1",
             "role": role,
