@@ -1,15 +1,15 @@
 ---
 id: 07o-repin-existing-binding
-status: pending
+status: done
 depends_on: [07l-review-wire-v11]
 touches:
   - tests/test_rdd_setting_reader.py
 lane: none
 gate: test -n "$RDD_REVIEW_V11_BUNDLE" && python3 scripts/dev.py test tests/test_rdd_setting_reader.py tests/test_suite_import.py
 requirements: [R3]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T13:26:36Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Replay the checked reader with an existing 1.1 binding
