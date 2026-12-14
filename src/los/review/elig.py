@@ -79,6 +79,15 @@ def eligibility_case(rt, application, request, request_ref, now, secret):
         if kind and _instant(kind.collected_at) <= decided.value and kind.value in {"individual", "legal_entity"}:
             case["borrower_type"] = "individual" if kind.value == "individual" else "legal_entity"
             proof("borrower_type", kind, _instant(kind.collected_at))
+        if case.get("borrower_type") == "individual":
+            citizenship = get("party", party, "citizenship_status")
+            choices = {
+                "us_citizen": "us_citizen",
+                "permanent_resident": "permanent_resident",
+            }
+            if citizenship and _instant(citizenship.collected_at) <= decided.value and citizenship.value in choices:
+                case["citizenship_status"] = choices[citizenship.value]
+                proof("citizenship_status", citizenship, _instant(citizenship.collected_at))
         for field in ("owns_agricultural_land", "produces_agricultural_products"):
             fact = get("party", party, field)
             if fact and _instant(fact.collected_at) <= decided.value and fact.value in ("Y", "N"):

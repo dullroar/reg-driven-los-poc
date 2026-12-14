@@ -18,6 +18,7 @@ def sample():
         ("application_party", "ap", "liability"): fact("primary", 3),
         ("application_party", "ap", "signs_note"): fact(True, 4),
         ("party", "p", "party_kind"): fact("individual", 5),
+        ("party", "p", "citizenship_status"): fact("us_citizen", 8),
         ("party", "p", "produces_agricultural_products"): fact("Y", 6),
         ("party", "p", "owns_agricultural_land"): fact("N", 7),
     }
@@ -45,6 +46,7 @@ def test_recorded_borrower_facts_do_not_invent_relied_path():
     assert case["case"] == {
         "transaction_date": "2027-03-03",
         "borrower_type": "individual",
+        "citizenship_status": "us_citizen",
         "owns_agricultural_land": False,
         "produces_agricultural_products": True,
     }
@@ -53,7 +55,9 @@ def test_recorded_borrower_facts_do_not_invent_relied_path():
 def test_changed_role_or_missing_facts_are_limited():
     rt, facts, _ = sample()
     del facts[("party", "p", "produces_agricultural_products")]
+    facts[("party", "p", "citizenship_status")].value = "qualifying_visa"
     assert "produces_agricultural_products" not in mapped(rt)[0]["case"]
+    assert "citizenship_status" not in mapped(rt)[0]["case"]
     facts[("application_party", "ap", "liability")].value = "secondary"
     assert mapped(rt) is None
 
