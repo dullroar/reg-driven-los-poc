@@ -17,6 +17,7 @@ Edit this index by hand. Add one line each time you add a file.
 | [run-with-docker.md](./run-with-docker.md) | For a tester: start, end and reset the demonstration with Docker. |
 | [job-aids/](./job-aids/README.md) | One job aid for each job role and one for the other roles, with the images and the browser walks that make them. |
 | [regulatory-reporting.md](./regulatory-reporting.md) | The two report families, their boundaries and recipients, and the examiner evidence for the 15 live regimes. |
+| [rdd-acceptance.md](./rdd-acceptance.md) | Dated partial local checks, authority-link observations and open acceptance work. |
 | [rdd-demo-assumptions.md](./rdd-demo-assumptions.md) | Source citations, decisions and evidence limits for the joined origination and Compliance demonstration. |
 | [rdd-issues.md](./rdd-issues.md) | Disposition, source revision and remaining work for each LOS issue in the frozen inventory. |
 | [openapi.json](./openapi.json) | The OpenAPI description of the API, which the Swagger page `/api/docs` shows. Made by `scripts/gen_api_docs.py`. |
