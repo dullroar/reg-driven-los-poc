@@ -3,19 +3,31 @@ id: 20b-poc-prep
 status: pending
 depends_on: [07n-ybs-experience-evidence, 07l-review-wire-v11]
 touches:
-  - data/review/**
-  - docs/rdd-issues.*
+  - data/review/rdd-apor-benchmarks.json
+  - docs/rdd-issues.csv
+  - docs/rdd-issues.json
+  - docs/rdd-issues.md
   - docs/rdd-demo-assumptions.md
   - scripts/check_rdd_issues.py
   - scripts/verify_rdd_join.py
   - src/los/operations/compliance_review.py
-  - src/los/review/**
+  - src/los/review/client.py
+  - src/los/review/contract.py
+  - src/los/review/hpml.py
+  - src/los/review/snapshot.py
+  - src/los/review/ybs.py
   - src/los/api/app.py
-  - src/los/web/**
+  - src/los/web/routes/compliance_review.py
+  - src/los/web/templates/applications/show.html
+  - src/los/web/templates/compliance_file/show.html
+  - src/los/web/templates/compliance_review.html
   - docs/api.md
   - docs/openapi.json
   - tests/tools/test_rdd_issues.py
-  - tests/review/**
+  - tests/review/test_snapshot.py
+  - tests/review/test_hpml_mapping.py
+  - tests/review/test_ybs_mapping.py
+  - tests/web/test_compliance_review.py
   - tests/api/test_compliance_review.py
   - tests/api/operation_roles.d/rdd-review.csv
 lane: none

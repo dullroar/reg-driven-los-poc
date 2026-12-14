@@ -50,7 +50,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07j-policy-adoption | worker |
 | [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 09a-mortgage-policy, 09b-notice-policy, 09c-product-policy | worker |
 | [10a-retention](steps/10a-retention.md) | Select retention policy at final committee disposition | 07j-policy-adoption | worker |
-| [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 07n-ybs-experience-evidence, 10a-retention | worker |
+| [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 07n-ybs-experience-evidence, 10a-retention, 20b-poc-prep | worker |
 | [11-snapshot](steps/11-snapshot.md) | Build a minimized, dated snapshot of one credit request | 10-controls | worker |
 | [12-map-farm](steps/12-map-farm.md) | Map ELIG, TERR, LLIM, BRR using native evidence | 11-snapshot | worker |
 | [13-map-collateral](steps/13-map-collateral.md) | Map CEV, YBS, HVCRE, FZD using native evidence | 11-snapshot | worker |
@@ -66,6 +66,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [21-joined-proof](steps/21-joined-proof.md) | Witness the paired demonstration at a frozen revision | 20a-issues | operator |
 | [20b-poc-prep](steps/20b-poc-prep.md) | Verify LOS evidence and role access for the joined demonstration | 07n-ybs-experience-evidence, 07l-review-wire-v11 | worker |
 | [21a-poc-proof](steps/21a-poc-proof.md) | Witness the scoped joined demonstration at pinned revisions | 20b-poc-prep | operator |
+| [21b-poc-browser](steps/21b-poc-browser.md) | Reproduce the scoped officer and examiner browser views | 21a-poc-proof | operator |
 | [22-story](steps/22-story.md) | Create the executive overview and slide deck | 21-joined-proof | worker |
 | [23-readers](steps/23-readers.md) | Separate WHY from setup and refresh agent context | 22-story | worker |
 | [24-accept](steps/24-accept.md) | Run the LOS suite against the joined baseline | 23-readers | script |

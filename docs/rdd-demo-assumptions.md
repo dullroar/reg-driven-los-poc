@@ -30,3 +30,17 @@ probe returns 7.280 percent, effective December 7 by the same method.
 The API returns the spread for a constant 10.00 percent probe APR.
 No application values were supplied. The effective date and the
 actual collection timestamp remain separate.
+
+Normal-year income requires the producer's reconciled cash receipts
+before expenses. An accrual return, net farm income or incomplete
+tax worksheet stays review evidence until the accountant can trace
+the cash amounts and identify overlaps. The USDA statistical measure
+provides accounting context, and the FCA guidance controls the YBS
+classification used here. [USDA farm income and finances](https://www.ers.usda.gov/topics/farm-economy/farm-sector-income-finances/farm-business-income)
+· [IRS Schedule F instructions](https://www.irs.gov/instructions/i1040sf).
+
+For required written consumer disclosures, electronic delivery
+depends on the applicable consent and access conditions. Keep a
+later withdrawal, the version served and any paper path distinct.
+The PoC does not clear these duties from an email address or a
+generic consent flag. [Cornell Legal Information Institute, 15 U.S.C. § 7001](https://www.law.cornell.edu/uscode/text/15/7001).
