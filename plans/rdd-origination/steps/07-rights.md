@@ -1,7 +1,7 @@
 ---
 id: 07-rights
 status: pending
-depends_on: [06-pricing]
+depends_on: [06a-baseline]
 touches:
   - src/los/deadlines/**
   - src/los/notices/**
