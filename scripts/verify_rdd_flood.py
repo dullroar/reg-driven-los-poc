@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "test-cases"))
 
 from cases import hp01  # noqa: E402
-from flows import child, set_clock  # noqa: E402
+from flows import child, record, set_clock  # noqa: E402
 from harness import Api, Case, CaseResult  # noqa: E402
 from verify_rdd_join import (  # noqa: E402
     _http,
@@ -35,7 +35,7 @@ from verify_rdd_march import _stage_synthetic_apor  # noqa: E402
 from verify_rdd_portfolio import _mark_fixture, _views  # noqa: E402
 
 
-def _book(api, close_day):
+def _book(api, close_day, *, contents_amount=None):
     selected = {}
     result = CaseResult("FLOOD", "Synthetic designated flood booking")
 
@@ -46,6 +46,24 @@ def _book(api, close_day):
         if stage == "before_estimate":
             app, request = ids["app"], ids["request"]
             selected.update(application=app, request=request)
+            if contents_amount is not None:
+                record(
+                    case,
+                    "credit_request",
+                    request,
+                    {
+                        "flood_contents_collateral": json.dumps(
+                            {
+                                "pledged": True,
+                                "building_id": ids["flood_structure"],
+                                "nfip_limit": "100000.00",
+                                "insurable_value": "80000.00",
+                                "reference": "Synthetic pledged contents schedule",
+                            }
+                        )
+                    },
+                    source="document",
+                )
             case.ok(
                 case.api.post(
                     f"/applications/{app}/assignment", {"assigned_officer_user_id": "u-officer"}, "u-officer"
@@ -68,6 +86,15 @@ def _book(api, close_day):
                 ),
                 "record the borrower receipt",
             )
+            contents_policy = (
+                {
+                    "contents_coverage": contents_amount,
+                    "flood_contents_building_id": ids["flood_structure"],
+                    "building_allocations": json.dumps({ids["flood_structure"]: "250000.00"}),
+                }
+                if contents_amount is not None
+                else {}
+            )
             child(
                 case,
                 "collateral",
@@ -82,6 +109,7 @@ def _book(api, close_day):
                     "expiry_date": "2028-03-01",
                     "mortgagee_clause": "Demonstration Farm Credit ACA",
                     "building_coverage": "250000.00",
+                    **contents_policy,
                 },
                 source="document",
             )
