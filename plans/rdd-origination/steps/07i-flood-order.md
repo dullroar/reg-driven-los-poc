@@ -1,6 +1,6 @@
 ---
 id: 07i-flood-order
-status: pending
+status: done
 depends_on: [07f-setting-binding]
 touches:
   - src/los/operations/flood_completion.py
@@ -13,9 +13,9 @@ touches:
 gate: python3 scripts/dev.py test tests/api/test_rdd_flood_order.py tests/api/test_a14_flood_completion.py tests/deadlines/test_a14_flood_sibling_recur.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs
 lane: none
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T03:14:28Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Record actual fresh flood order and form evidence for one request and building
