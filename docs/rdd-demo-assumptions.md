@@ -194,6 +194,13 @@ classification. The LOS statement total is not a signed normal-year
 assessment: completed-year availability, unique income sources and any
 required projection and independent approval remain unproved.
 
+The fictional lender's P-5 starting values for Young age, Beginning tenure
+and Small income are loaded from its released January 2024 adoptions. The
+dated rule uses the projected values at the loan transaction date. Mutating
+any one release value changes that parameter alone in the loaded LOS
+reference data. This supports lender policy selection and leaves each
+borrower's facts and cross-system eligibility separately reviewable.
+
 ### Direct owner inventory
 
 The D07 fixture treats the documented direct ownership of the booked LLC

@@ -126,11 +126,19 @@ def test_ybs_local_fragment_is_named_and_sealed_native_catalog_stays_checked(pro
         suite_data.project_reference(projection)
 
 
-def test_p5_registry_value_changes_only_the_projected_value(projection, conn):
+@pytest.mark.parametrize(
+    ("name", "original", "changed", "expected"),
+    [
+        ("ybs_young_max_age", "35", "34", 34),
+        ("ybs_beginning_max_years", "10", "9", 9),
+        ("ybs_small_max_income", "350000.00", "360000.00", Decimal("360000.00")),
+    ],
+)
+def test_p5_registry_value_changes_only_the_projected_value(projection, conn, name, original, changed, expected):
     path = projection / "suite_data/projections/los.json"
     registry = json.loads(path.read_text(encoding="utf-8"))
-    setting = next(item for item in registry["settings"] if item["key"] == "policy.native.ybs_small_max_income")
-    setting["rows"][0]["value"] = "360000.00"
+    setting = next(item for item in registry["settings"] if item["key"] == f"policy.native.{name}")
+    setting["rows"][0]["value"] = changed
     path.write_bytes(suite_data._canonical(registry))
     native = projection / "data/reference/parameters/base.csv"
     old = native.read_bytes()
@@ -138,10 +146,13 @@ def test_p5_registry_value_changes_only_the_projected_value(projection, conn):
         suite_data.project_reference(projection)
     suite_data.project_reference(projection, write=True)
     assert native.read_bytes() == old.replace(
-        b"ybs_small_max_income,regulatory,350000.00", b"ybs_small_max_income,regulatory,360000.00"
+        f"{name},regulatory,{original},".encode(), f"{name},regulatory,{changed},".encode()
     )
     load_parameters(conn, projection / "data/reference")
-    assert Params(conn).get("ybs_small_max_income", date(2027, 1, 1))[0] == Decimal("360000.00")
+    params = Params(conn)
+    assert params.get(name, date(2023, 12, 31)) is None
+    assert params.get(name, date(2024, 1, 1))[0] == expected
+    assert params.get(name, date(2027, 1, 1))[0] == expected
     setting["rows"][0]["end"] = "unknown"
     path.write_bytes(suite_data._canonical(registry))
     with pytest.raises(ValueError, match="unsupported window"):

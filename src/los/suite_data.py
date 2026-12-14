@@ -448,16 +448,7 @@ def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:
 
 
 def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
-    """Project the P-5 income limit from the dated registry adoption."""
-    setting = [item for item in settings if item["key"] == "policy.native.ybs_small_max_income"]
-    if len(setting) != 1 or setting[0]["unit"] != "USD" or setting[0]["type"] != "decimal":
-        raise ValueError("invalid P-5 setting type or unit")
-    rows = setting[0]["rows"]
-    if len(rows) != 1 or rows[0]["status"] != "known" or rows[0]["end"] != "ongoing":
-        raise ValueError("P-5 adoption is unknown or has an unsupported window")
-    value = rows[0]["value"]
-    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)\.[0-9]{2}", value):
-        raise ValueError("invalid P-5 money value")
+    """Project the P-5 thresholds from the dated registry adoptions."""
     source = io.StringIO(native.decode("utf-8"), newline="")
     records = list(csv.reader(source, strict=True))
     header = records[0]
@@ -474,13 +465,30 @@ def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
         "decision",
     ]:
         raise ValueError("invalid base parameter columns")
-    selected = [row for row in records[1:] if row and row[0] == "ybs_small_max_income"]
-    if len(selected) != 1 or len(selected[0]) != len(header):
-        raise ValueError("missing or duplicate P-5 parameter")
-    row = selected[0]
-    if row[3:8] != ["Money", "USD", rows[0]["start"], "", "P"] or row[9] != "P-5":
-        raise ValueError("P-5 native metadata does not match registry adoption")
-    row[2] = value
+    thresholds = (
+        ("ybs_young_max_age", "integer", "year", "Int", "years", r"(?:0|[1-9][0-9]*)"),
+        ("ybs_beginning_max_years", "integer", "year", "Int", "years", r"(?:0|[1-9][0-9]*)"),
+        ("ybs_small_max_income", "decimal", "USD", "Money", "USD", r"(?:0|[1-9][0-9]*)\.[0-9]{2}"),
+    )
+    setting_fields = ("kind", "scope", "selector", "type", "unit")
+    for name, value_type, unit, native_type, native_unit, value_pattern in thresholds:
+        matches = [item for item in settings if item["key"] == f"policy.native.{name}"]
+        expected = ("adoption", f"native_parameter.{name}", "origination_date", value_type, unit)
+        if len(matches) != 1 or tuple(matches[0][field] for field in setting_fields) != expected:
+            raise ValueError(f"invalid P-5 setting metadata: {name}")
+        rows = matches[0]["rows"]
+        if len(rows) != 1 or rows[0]["status"] != "known" or rows[0]["end"] != "ongoing":
+            raise ValueError(f"P-5 adoption is unknown or has an unsupported window: {name}")
+        value = rows[0]["value"]
+        if not isinstance(value, str) or not re.fullmatch(value_pattern, value):
+            raise ValueError(f"invalid P-5 {value_type} value: {name}")
+        selected = [row for row in records[1:] if row and row[0] == name]
+        if len(selected) != 1 or len(selected[0]) != len(header):
+            raise ValueError(f"missing or duplicate P-5 parameter: {name}")
+        row = selected[0]
+        if row[3:8] != [native_type, native_unit, rows[0]["start"], "", "P"] or row[9] != "P-5":
+            raise ValueError(f"P-5 native metadata does not match registry adoption: {name}")
+        row[2] = value
     output = io.StringIO(newline="")
     csv.writer(output, lineterminator="\n").writerows(records)
     return output.getvalue().encode("utf-8")
