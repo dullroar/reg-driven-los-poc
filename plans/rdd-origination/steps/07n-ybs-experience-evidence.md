@@ -1,6 +1,6 @@
 ---
 id: 07n-ybs-experience-evidence
-status: pending
+status: done
 depends_on: [07j-policy-adoption]
 touches:
   - data/reference/attributes.d/a11-ybs-scope.csv
@@ -14,9 +14,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_rdd_ybs_experience.py tests/api/test_operation_roles.py tests/test_suite_projection.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_api_parity.py --docs
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T13:36:56Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Record a scoped farming experience range

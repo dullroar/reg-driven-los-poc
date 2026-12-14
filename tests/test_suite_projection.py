@@ -62,6 +62,20 @@ def test_optional_catalog_fragment_requires_schema_columns(projection):
         suite_data.project_reference(projection)
 
 
+def test_ybs_local_fragment_is_named_and_sealed_native_catalog_stays_checked(projection):
+    local = projection / "data/reference/attributes.d/rdd-ybs.csv"
+    assert suite_data.project_reference(projection) == 86
+    original = local.read_bytes()
+    local.write_bytes(original.replace(b"entity,attribute,", b"entity,wrong,"))
+    with pytest.raises(ValueError, match="invalid schema fragment"):
+        suite_data.project_reference(projection)
+    local.write_bytes(original)
+    sealed = projection / "data/reference/attributes.d/a11-ybs-scope.csv"
+    sealed.write_bytes(sealed.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="reference projection mismatch"):
+        suite_data.project_reference(projection)
+
+
 def test_p5_registry_value_changes_only_the_projected_value(projection, conn):
     path = projection / "suite_data/projections/los.json"
     registry = json.loads(path.read_text(encoding="utf-8"))
