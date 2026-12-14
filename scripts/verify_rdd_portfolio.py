@@ -374,8 +374,11 @@ def observe():
                 app, request, _ = _book(api, send_estimate=_electronic_estimate)
                 _mark_fixture(booking, request)
                 booked = _views(api, booking, app, request, "booked_home", verify_native=_compare_native_hpml)
-                if next(row for row in booked[0] if row["domain"] == "esign")["state"] not in OBSERVED:
+                states = {row["domain"]: row["state"] for row in booked[0]}
+                if states["esign"] not in OBSERVED:
                     raise ValueError("the electronic estimate did not reach the native consent review")
+                if states["mla"] != "not_applicable":
+                    raise ValueError("the evidenced residential mortgage did not reproduce the native MLA exception")
                 _unavailable_helper(api, booking, app, request)
             with _http(denial) as api:
                 scenarios = [booked, *_denial(api, denial)]
