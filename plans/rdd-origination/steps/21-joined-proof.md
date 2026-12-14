@@ -98,3 +98,28 @@ reached the Compliance strict gate and stopped at the VMI domain
 dispatch comparison
 `27a82ad3e5934823d5acb0717420f89f6c82a89d755440e99c2fb456a9021df0`
 in `compliance_common/review.py` at that pinned revision.
+
+### Additional scoped replays
+
+The [territory replay](../../../scripts/verify_rdd_territory_peer.py)
+records a compliance-reviewed peer search and a prior written notice to
+the matched peer. It reaches the native partial-territory notice result
+in the fictional charter scenario. Concurrence remains unknown.
+
+The [HPML resale replay](../../../scripts/verify_rdd_d10.py) separates
+the normal booked home from the historical source-date price witness.
+The percentage boundary and one cent above it were checked in the
+native reader. The test retains the absence of the two appraisals above
+that boundary as unknown.
+
+The [flood notice replay](../../../scripts/verify_rdd_flood.py) carries a
+matched actual borrower receipt on both the nine-day and ten-day
+cases. The native rule still needs notice content and servicer evidence.
+The [MLA replay](../../../scripts/verify_rdd_mla_people.py) carries only
+the scoped borrower references for complete fictional checks. The
+underlying status and method stay local, and the residential mortgage
+exception has its own proof.
+
+The [D15 worksheet screen](../../../docs/mapping/d15-recorded-scope.md)
+adds the dated aggregate-credit measure and independent review on the
+LOS. The legacy native exchange has no matching evidence field.

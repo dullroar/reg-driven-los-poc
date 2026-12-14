@@ -36,4 +36,8 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The issue gate ran at `02eb969397b66462a880c82d6138ffd92ecdd41e`.
+Both focused issue tests passed. All 63 frozen IDs are accounted for, and
+the native issue checker found no problems across 153 files. Keep the
+original dependency on the full tour and record its remaining evidence
+in [20-tour](20-tour.md).
