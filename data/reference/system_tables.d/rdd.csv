@@ -1,4 +1,20 @@
 table,column,description
+rdd_release,,Verified release identities and projected parameter rows.
+rdd_release,bundle_id,Content identity of the release.
+rdd_release,lock_json,Verified release lock as JSON.
+rdd_release,parameters_json,Projected parameter rows as JSON.
+rdd_binding,,The release selected for this database.
+rdd_binding,singleton,The single binding key.
+rdd_binding,bundle_id,Selected release identity.
+rdd_determination_history,,Immutable release and exact read evidence for a determination.
+rdd_determination_history,determination_id,Determination identifier.
+rdd_determination_history,bundle_id,Release identity or null when unavailable.
+rdd_determination_history,reads_json,Selected dated parameter rows as JSON.
+rdd_determination_history,status,Match status at evaluation time.
+rdd_snapshot_history,,Immutable provenance captured with a booked snapshot.
+rdd_snapshot_history,loan_id,Loan identifier.
+rdd_snapshot_history,bundle_id,Database release binding at booking or null when unavailable.
+rdd_snapshot_history,evidence_json,Determination provenance captured at booking.
 valuation_version,,Immutable source and fact snapshots for each evidenced valuation version.
 valuation_version,event_id,The exact completion event of this version.
 valuation_version,valuation_id,The valuation order.
