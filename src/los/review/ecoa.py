@@ -103,7 +103,7 @@ def action_case(rt, application, request, request_ref, now, secret):
         if len(notices) == 1:
             notice = notices[0]
             sent, recorded = _instant(notice["sent_at"]), _instant(notice["created_at"])
-            if decided.value <= sent <= now and recorded <= now:
+            if decided.value <= sent <= recorded <= now:
                 section = "notice" if action.value == "deny" else "counteroffer"
                 case[section] = {
                     "sent" if section == "notice" else "notice_sent": True,
