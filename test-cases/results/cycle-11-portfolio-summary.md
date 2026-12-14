@@ -7,8 +7,8 @@ The separate withdrawal fixture records receipt and effect, observes electronic-
 
 - Foundation bundle: `656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5`
 - Shared lock SHA-256: `9cb23b7a47e86d4ea260634ff69b21ecdff5207c5ab7271e383309c3b189f020`
-- Reviewer revision: `75f0ce3cc731b75a2ad58362a5bdfd22cc2bdbba`
-- LOS witness input SHA-256: `0faedcaae00dd5d5a496c1458eb61470f1396438a81f0933234b8adcbc3c5ee9`
+- Reviewer revision: `3748bd0e41805a9000fcef83d12f451d3855e751`
+- LOS witness input SHA-256: `9ca39b3677b718c48d83791712454d11e7662c7c3f160b89f9e24072e0a3877d`
 - Issue identities checked: 386
 - Domains that returned native results: elig, terr, llim, brr, cev, ybs, hvcre, trid, atr, hpml, ecoa, vmi, hmda, fcra, esign, respa, fzd, mla
 - Domains requiring additional fixtures: none

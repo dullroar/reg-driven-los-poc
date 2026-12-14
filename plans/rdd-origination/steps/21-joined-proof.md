@@ -61,3 +61,28 @@ results. The unscoped gate ran the portfolio and stopped on missing native
 outcomes for HMDA, HVCRE, TERR, VMI and YBS. An earlier staged witness
 records a separate positive YBS result. The complete operating portfolio
 still needs a YBS case supported by normal recorded workflow evidence.
+
+### Further joined evidence
+
+The 1.1 replay returned native results for all 18 domains and checked
+386 issue identities. Its dispositions include explicit missing evidence.
+The counteroffer and withdrawal replays add actual decision and delivery
+events. The source-backed supplementary probes cover [D03 combined
+notices](../../../scripts/verify_rdd_d03.py), [D07 direct owners](../../../scripts/verify_rdd_d07.py),
+[D08 valuation revisions](../../../scripts/verify_rdd_d08.py), [D11 flood notice](../../../scripts/verify_rdd_flood.py),
+[D12 pledged contents](../../../scripts/verify_rdd_flood_contents.py),
+[D19 disclosure clocks](../../../scripts/verify_rdd_d19.py) and
+[D23 monitoring isolation](../../../scripts/verify_rdd_d23.py).
+The probes name the reader results and outstanding decisions for each case.
+
+A separately frozen 1.2 replay uses the same portfolio and the exact
+Foundation 1.2 lock. The booked home carries its recorded application
+receipt to the VMI coverage reader. The synthetic March application
+reports collection coverage with restricted collection evidence.
+The default bundle remains 1.1 for the protected fixture check.
+The 1.2 path is exercised through the independent installed bundle.
+See the [dated assumptions](../../../docs/rdd-demo-assumptions.md).
+
+The unscoped operator gate still requires strict Compliance
+reconciliation and all 25 decision families to pass in their
+applicable readers.
