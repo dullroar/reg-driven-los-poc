@@ -157,6 +157,19 @@ def test_hmda_unsupported_year_does_not_download_a_guessed_file(client):
     assert "content-disposition" not in response.headers
 
 
+def test_hmda_missing_source_does_not_download_an_empty_file(client, db_path):
+    conn = connect(db_path)
+    try:
+        conn.execute("DELETE FROM rdd_binding")
+    finally:
+        conn.close()
+    sign_in(client, COMPLIANCE)
+    response = client.get("/reports/hmda/file/2027?draft=true")
+    assert response.status_code == 409
+    assert "filing guide source needs review" in response.text
+    assert "content-disposition" not in response.headers
+
+
 def test_the_lock_button_shows_the_blockers_of_g08(client):
     sign_in(client, COMPLIANCE)
     client.get("/reports/hmda/2027Q1")
