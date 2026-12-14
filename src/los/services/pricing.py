@@ -833,11 +833,15 @@ def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
     if group.status == "review":
         return EirAssessment("review", None, group.reason, (), (), (), (), group, _terms_id(rt, credit_request_id))
     try:
-        local_stock = tuple(
-            EirComponent(stock_id, Decimal(facts["amount"].value))
+        stock_rows = [
+            (stock_id, rt.store.current("stock_purchase", stock_id))
             for stock_id in _rows(rt, "stock_purchase", credit_request_id)
-            if "amount" in (facts := rt.store.current("stock_purchase", stock_id))
-        )
+        ]
+        if any("amount" not in facts for _, facts in stock_rows):
+            raise ValueError("stock amount is missing")
+        local_stock = tuple(EirComponent(stock_id, Decimal(facts["amount"].value)) for stock_id, facts in stock_rows)
+        if any(not item.amount.is_finite() or item.amount < 0 for item in local_stock):
+            raise ValueError("stock amount is invalid")
         local_origination = tuple(
             EirComponent(fee_id, Decimal(facts["amount"].value))
             for fee_id in _rows(rt, "fee", credit_request_id)
@@ -869,10 +873,7 @@ def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
     if terms_id is None:
         return result("not_available", None, "Pricing terms are not recorded.")
     terms = rt.store.current("pricing_terms", terms_id)
-    if group.status == "not_grouped":
-        fact = terms.get("eir")
-        return result("current", Decimal(fact.value)) if fact else result("not_available", None)
-    if group.status != "resolved":
+    if group.status not in ("not_grouped", "resolved"):
         return result("review", None, "The shared closing costs need review.")
     if _outcome(rt, "AR-09", credit_request_id) != "required":
         return result("not_available", None, "An effective interest rate is not established for this credit request.")
@@ -896,6 +897,13 @@ def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
         value = effective_interest_rate(principal, payments, stock, origination, payments_per_year=per_year)
     except (ValueError, TypeError, ArithmeticError):
         return result("review", None, "The effective interest rate inputs need review.")
+    if group.status == "not_grouped":
+        fact = terms.get("eir")
+        if fact is None:
+            return result("not_available", None, "The effective interest rate is not recorded.")
+        if Decimal(fact.value) != value:
+            return result("review", None, "Pricing inputs changed; reprice the effective interest rate.")
+        return result("current", value)
     relevant = {
         "credit_request": (
             credit_request_id,
@@ -948,13 +956,19 @@ def _derive_eir(
     per_year: int,
     by: str,
 ) -> list[Fact]:
-    stock = Decimal(0)
+    amounts = []
     for stock_id in _rows(rt, "stock_purchase", credit_request_id):
         facts = rt.store.current("stock_purchase", stock_id)
-        if "amount" in facts:
-            stock += Decimal(facts["amount"].value)
-            # The EIR counts this stock, so the notice N-04 must show it as included.
-            _store_derived(rt, "stock_purchase", stock_id, {"included_in_eir": True}, by=by)
+        if "amount" not in facts:
+            return []
+        amount = Decimal(facts["amount"].value)
+        if not amount.is_finite() or amount < 0:
+            return []
+        amounts.append((stock_id, amount))
+    stock = sum((amount for _, amount in amounts), Decimal(0))
+    for stock_id, _ in amounts:
+        # The EIR counts this stock, so the notice N-04 must show it as included.
+        _store_derived(rt, "stock_purchase", stock_id, {"included_in_eir": True}, by=by)
     origination = _fee_total(rt, credit_request_id, "origination_charge_for_eir")
     from los.services.closing_groups import group_cost_shares
 
