@@ -46,6 +46,11 @@ def prepare_experience(rt, request, value, *, by, source, as_of_date, verificati
 
     if not isinstance(value, dict) or set(value) != KEYS or value.get("request_id") != request:
         raise FactError("Give the complete request-scoped experience evidence.")
+    if any(
+        not isinstance(value[key], str) or not value[key].strip()
+        for key in ("application_id", "request_id", "application_party_id", "subject_id", "document_id")
+    ):
+        raise FactError("Give the exact application, request, subject and document identifiers.")
     if source != "document" or verification_status != "stated" or document_id != value["document_id"]:
         raise FactError("Use a stated observation with the matching source document.")
     user = rt.conn.execute("SELECT roles FROM app_user WHERE user_id=?", (by,)).fetchone()

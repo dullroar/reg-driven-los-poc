@@ -117,8 +117,19 @@ def test_experience_rejects_missing_stale_cross_scope_and_invalid_dates(api):
         {"latest_start": "2027-03-04"},
         {"observed_at": "2027-03-04T09:02:00-07:00"},
         {"document_id": "ref-missing"},
+        {"application_id": {"invalid": 1}},
+        {"request_id": ["invalid"]},
+        {"application_party_id": {"invalid": 1}},
+        {"subject_id": ["invalid"]},
+        {"document_id": {"invalid": 1}},
+        {"observed_at": {"invalid": 1}},
+        {"earliest_start": ["invalid"]},
     ):
-        assert save(api, {**base, **changes}, doc).status_code != 200
+        response = save(api, {**base, **changes}, doc)
+        if any(isinstance(item, (dict, list)) for item in changes.values()):
+            assert response.status_code == 422, response.text
+        else:
+            assert response.status_code != 200
     unlinked = document(api, app=None, digest="b" * 64)
     assert save(api, {**base, "document_id": unlinked}, unlinked).status_code != 200
     clock(api, "2027-03-02T09:02:00-07:00")
@@ -194,3 +205,14 @@ def test_experience_fact_service_checks_source_versions_offline(seeded_rt):
     assert write(evidence)[0].fact_id == stored.fact_id
     with pytest.raises(FactError):
         write({**evidence, "role_fact_id": evidence["role_fact_id"] + 1})
+    for field in (
+        "application_id",
+        "request_id",
+        "application_party_id",
+        "subject_id",
+        "document_id",
+        "observed_at",
+        "earliest_start",
+    ):
+        with pytest.raises(FactError):
+            write({**evidence, field: {"invalid": 1}})
