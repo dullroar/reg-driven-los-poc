@@ -1,6 +1,6 @@
 ---
 id: 07b-year-end
-status: pending
+status: done
 depends_on: [07a-revisions]
 touches:
   - src/los/operations/jobs.py
@@ -22,9 +22,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_rdd_year_end.py tests/api/test_a12_hmda_completion.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs && python3 scripts/gen_data_dictionary.py --check
 requirements: [R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:23:47Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Produce the HMDA institution-year event through the daily job
