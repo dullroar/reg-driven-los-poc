@@ -1,8 +1,9 @@
 ---
 id: 09c-product-policy
 status: pending
-depends_on: [07c-originator, 07f-setting-binding]
+depends_on: [07c-originator, 07j-policy-adoption]
 touches:
+  - src/los/workflow/gates/mla_coverage_draft.py
   - src/los/rules/ar20_respa_coverage.py
   - src/los/rules/ar21_mla_coverage.py
   - src/los/rules/mla_annual_threshold_draft.py
@@ -67,3 +68,21 @@ or policy in review. The unchanged MLA API suite passed ten cases on
 the host. Two historical headless booking cases still stop at the MLA
 review gate. They need the authenticated policy adoption reader and a
 proved application inception date. They are not marked passed here.
+
+The clean worker checkpoint is `a7515fa` on
+`step/rdd-origination/09c-product-policy`. It proves dated
+components, including the recorded MLA order/status boundary
+and checked synthetic RESPA lender-volume mutations.
+
+The current LOS projection excludes the authentic lender volume
+and the applicable MLA compliance-date row. The legal dates do
+not overlap with the known MLA status/limit row. The current checks
+retain overall uncertainty rather than rely on old numeric defaults.
+The fee guard, MLA spouse and coverage operation callers, and
+MAPR and loan-term proof still need the shared workflow or source
+changes listed in the reader fragment.
+
+Resume only the historical compatibility correction against 07j.
+Retain this checkpoint and original combined acceptance. Use
+applicable source and verified acts before claiming the complete
+coverage outcomes.
