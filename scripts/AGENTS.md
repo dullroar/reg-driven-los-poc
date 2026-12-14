@@ -29,6 +29,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: I wrote or closed a specification issue, or a gate names `scripts/check_issues.py`.
 * [check_parameters.py](./check_parameters.py)
   Run me when: I changed a file in `data/reference/parameters/`, a reference table of the institution, or
+* [check_rdd_coverage.py](./check_rdd_coverage.py)
+  Run me when: I inventory LOS setting evidence or check its reader migration.
 * [check_review.py](./check_review.py)
   Run me when: a review triage step gate names `scripts/check_review.py`.
 * [check_rule_reads.py](./check_rule_reads.py)
@@ -65,6 +67,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: step 4 of /prit merged the PR, or the user asks to remove obsolete branches.
 * [prit-lib.sh](./prit-lib.sh)
   Run me when: never directly. The prit-*.sh scripts source it.
+* [project_rdd.py](./project_rdd.py)
+  Run me when: I check or restore LOS reference inputs from the pinned release.
 * [secret_guard.py](./secret_guard.py)
   Run me when: before a commit or a push (the hooks do it), in CI, before a merge, or to audit a repository for secrets.
 * [spec_sync.py](./spec_sync.py)

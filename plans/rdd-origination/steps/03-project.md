@@ -1,6 +1,6 @@
 ---
 id: 03-project
-status: pending
+status: done
 depends_on: [02-pin]
 touches:
   - Dockerfile.demo
@@ -20,9 +20,9 @@ touches:
 lane: none
 gate: python3 scripts/project_rdd.py --check && python3 scripts/check_parameters.py && python3 scripts/check_rdd_coverage.py --inventory && python3 scripts/dev.py test tests/test_suite_projection.py tests/test_params.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T00:29:56Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Make LOS reference data a checked projection
@@ -43,4 +43,12 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The exact gate ran 18 tests. The protected container and parameter-check tests ran 51 tests. The context checks also ran. The demo image includes `suite.lock.json` and `suite_data/` for the load-time verification.
+
+The projection checks 86 exported reference files. It checks five sealed local reference files and two historical inputs by digest. The historical decision ledger and actor-scoped delegations are not generated. The role-wide delegation rows are reconciled with the registry. The lead accepted this staged treatment for this step.
+
+The P-5 income limit is generated from the registry. An isolated test changes the registry value, detects drift, regenerates the file and reads the new value through the parameter loader. The selector also has date, unit, ambiguity and unknown tests.
+
+The inventory has 614 rows: 415 held setting evidence rows covering 263 settings, and 199 registry decision evidence rows. `python3 scripts/check_rdd_coverage.py --strict` returns exit 1 for the 415 held rows. Steps 08 through 10 own the remaining reader conversion, exact test mapping and mutation proof. Full value and mark validation and end-to-end drift tests also remain for those readers.
+
+The static check compares rule and deadline literals, comparisons and fallbacks with the frozen candidate multiset. It checks that named evidence paths exist. For an explicitly mapped row it checks that the reader and test function symbols exist. These checks do not prove that a test exercises a reader or that a reader selects the correct value.
