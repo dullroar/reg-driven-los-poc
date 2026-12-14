@@ -1,6 +1,6 @@
 ---
 id: 07a-hpml-close
-status: pending
+status: done
 depends_on: [07-rights]
 touches:
   - src/los/workflow/gates/g05_g07.py
@@ -13,9 +13,9 @@ touches:
 gate: python3 scripts/dev.py test tests/workflow/test_closing.py tests/workflow/test_hpml_closing_evidence.py tests/reports/test_compliance_file.py tests/api/test_hpml_pending_appraisal.py tests/rules/test_ar05.py && python3 scripts/check_rule_reads.py
 lane: none
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:02:58Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Verify that the HPML principal still matches at closing
