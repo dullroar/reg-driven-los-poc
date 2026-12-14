@@ -174,3 +174,18 @@ the earlier inventory unusable for the current projection. Owner
 experience, age and qualifying farm income still need their own evidence.
 The inventory addresses reporting attribution, with no change to credit
 eligibility or approval. [FCA YBS FAQ, question 4](https://www.fca.gov/bank-oversight/guidance-faqs/young-beginning-and-small-farmers-and-ranchers).
+
+### Disclosure clock across the July 2026 holiday
+
+The D19 fixture uses July 4, 2026 as the legal holiday and models the
+lender's July 3 office closure separately. The precise Closing Disclosure
+clock counts July 3. The ordinary lender-open clock omits July 3 when the
+fixture records the closure. The calendar-day count includes both days.
+Both native implementations reproduce the date boundary for the July 7
+synthetic closing. The changed delivery misses the interval. A separately
+modeled June 30 mailing presumes July 3 receipt, and an omitted Closing
+Disclosure leaves the result open. The observed-office alternative changes
+the Loan Estimate's creditor-open clock. This is a controlled comparison
+of the two calendars with the same dates and explicit closure evidence.
+It supplies no actual mailing or delivery event for a real loan.
+[CFPB Regulation Z business days](https://www.consumerfinance.gov/rules-policy/regulations/1026/2/).
