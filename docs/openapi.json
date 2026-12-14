@@ -25994,7 +25994,7 @@
     },
     "/api/v1/valuations/{valuation_id}/complete": {
       "post": {
-        "description": "Store the result of a valuation.\n\nRoles: Appraiser, Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"valuation_id\"}`. `facts` has the attributes of `valuation` as text (for example\n`value`). `completed_at` is the clock time unless `facts` has it. 404 for an unknown valuation. 422\n`invalid_fact` for a value that the catalog refuses. 403 `control`: only the appraiser who is the evaluator of\nthe order completes a valuation of the kind `appraisal` or `valuation`, or one with no kind. Only the loan officer\nand the customer service representative complete the other kinds.\n\n422 `invalid_fact` for a valuation of the kind `appraisal` or `valuation`, or with no kind, when `facts` does not\nhave `independence_attestation` true, `no_target_value_certification` true and a `credential`.",
+        "description": "Store the result of a valuation.\n\nRoles: Appraiser, Loan Officer, Customer Service Representative.\n\nResult: `{\"ok\": true, \"valuation_id\"}`. `facts` has the attributes of `valuation` as text (for example\n`value`). `completed_at` is the clock time unless `facts` has it. 404 for an unknown valuation. 422\n`invalid_fact` for a value that the catalog refuses. 403 `control`: only the appraiser who is the evaluator of\nthe order completes a valuation of the kind `appraisal` or `valuation`, or one with no kind. Only the loan officer\nand the customer service representative complete the other kinds.\n\nOptional `document_id` links an application-recorded appraisal report with source, hash and receipt time no later\nthan completion. Its fact versions and the event evidence are preserved. An absent document keeps the prior flow.\n\n422 `invalid_fact` for a valuation of the kind `appraisal` or `valuation`, or with no kind, when `facts` does not\nhave `independence_attestation` true, `no_target_value_certification` true and a `credential`.",
         "operationId": "valuations.complete",
         "parameters": [
           {
@@ -26024,6 +26024,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
                   "facts": {
                     "description": "A JSON object. The description of the operation says its parts.",
                     "type": "object"

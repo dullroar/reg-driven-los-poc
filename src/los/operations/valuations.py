@@ -131,6 +131,9 @@ def complete_valuation(call: Call) -> dict:
     the order completes a valuation of the kind `appraisal` or `valuation`, or one with no kind. Only the loan officer
     and the customer service representative complete the other kinds.
 
+    Optional `document_id` links an application-recorded appraisal report with source, hash and receipt time no later
+    than completion. Its fact versions and the event evidence are preserved. An absent document keeps the prior flow.
+
     422 `invalid_fact` for a valuation of the kind `appraisal` or `valuation`, or with no kind, when `facts` does not
     have `independence_attestation` true, `no_target_value_certification` true and a `credential`."""
     valuation_id = call.path["valuation_id"]

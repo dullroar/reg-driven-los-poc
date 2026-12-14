@@ -388,7 +388,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `underwriting.scorecard` | GET | `/api/v1/credit-requests/{credit_request_id}/scorecard` | loan_officer, underwriter, approver, compliance, examiner |  | The recommendation of the scorecard for a credit request |
 | `users.get` | GET | `/api/v1/users/{user_id}` | no user needed |  | Get one demonstration user |
 | `users.list` | GET | `/api/v1/users` | no user needed |  | List the demonstration users with their roles |
-| `valuations.complete` | POST | `/api/v1/valuations/{valuation_id}/complete` | appraiser, loan_officer, customer_service_rep | `facts`: Object | Store the result of a valuation |
+| `valuations.complete` | POST | `/api/v1/valuations/{valuation_id}/complete` | appraiser, loan_officer, customer_service_rep | `facts`: Object, `document_id`: Id? | Store the result of a valuation |
 | `valuations.desk_item` | GET | `/api/v1/valuations/{valuation_id}/desk` | appraiser |  | Show one valuation order of the user, with the collateral |
 | `valuations.evaluators` | GET | `/api/v1/collateral/{collateral_id}/evaluators` | any user |  | List the parties that can be the evaluator of one collateral |
 | `valuations.list` | GET | `/api/v1/collateral/{collateral_id}/valuation-list` | any user |  | List the valuations of one collateral |
