@@ -160,9 +160,26 @@ def test_recorded_order_preserves_independent_sibling_support(rt, monkeypatch):
     run_rules(rt, app, by="u-officer", only=("AR-01", request))
     run_rules(rt, app, by="u-officer", only=("AR-02", collateral))
     ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
-    from los.rules.ar16_flood import _flood_assessment
-
-    property_result = _flood_assessment(ctx, link)
+    # Synthetic property assessment isolates sibling gating; the actual seed facts
+    # and their versions still bind the request, building and completed form.
+    assert ctx.fact("flood_determination", "s06-fd-1", "structure_id") == "s06-building-1"
+    assert ctx.fact("flood_determination", "s06-fd-1", "in_sfha") == "Y"
+    assert ctx.fact("flood_determination", "s06-fd-1", "community_participates") == "Y"
+    property_result = Result(
+        "designated_loan",
+        details={
+            "local_buildings": [
+                {
+                    "building_id": "s06-building-1",
+                    "link_id": link,
+                    "structure_id": "s06-building-1",
+                    "collateral_id": collateral,
+                    "determination_id": "s06-fd-1",
+                    "status": "designated_loan",
+                }
+            ]
+        },
+    )
     assert property_result.outcome == "designated_loan"
     held = Result(
         "indeterminate",

@@ -84,3 +84,9 @@ two passed, one failed before the sibling regression additions. The original
 08b rule gate passed 248 locally. A host rerun and resolution are required.
 The flood asset cutoff and lender profile, G-05 building category, later
 CEV/HVCRE sources, D08 adoption and D11 shared notice readers remain open.
+
+The new sibling regression uses a labelled synthetic designated-property
+assessment and synthetic verifier response, tied to the real seeded request,
+building, form and their current fact versions. It isolates the changed
+sibling gate; it does not establish the unavailable legal classification.
+The separate HTTP test exercises the real recorded order verifier.
