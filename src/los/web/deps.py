@@ -306,7 +306,8 @@ def spec_ref(_context, spec_id: str | None) -> str | Markup:
     if not outcome["found"]:
         outcome = _resolved(f"spec:{spec_id}")
     if outcome["found"]:
-        return Markup("{} ({})").format(outcome["text"], link)
+        title = outcome["text"].replace("right to request", "right to ask for")
+        return Markup("{} ({})").format(title, link)
     # A role that cannot read names still gets the link. An ID that the specification does not hold has none.
     allowed = _can("names.resolve")
     return NOT_FOUND if allowed else link
