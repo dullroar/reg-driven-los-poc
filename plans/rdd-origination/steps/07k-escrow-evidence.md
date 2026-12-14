@@ -1,6 +1,6 @@
 ---
 id: 07k-escrow-evidence
-status: pending
+status: done
 depends_on: [07j-policy-adoption]
 touches:
   - data/reference/attributes.d/rdd-pricing.csv
@@ -10,9 +10,9 @@ touches:
 gate: python3 scripts/dev.py test tests/api/test_rdd_escrow_evidence.py tests/api/test_hpml_pending_appraisal.py tests/api/test_operation_roles.py && python3 scripts/gen_data_dictionary.py --check && python3 scripts/check_api_parity.py --docs
 lane: none
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T03:26:01Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Record independent review of selected HPML escrow evidence
