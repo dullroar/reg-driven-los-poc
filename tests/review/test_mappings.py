@@ -131,3 +131,12 @@ def test_atr_positive_and_withheld_mapping():
     trid, hpml = samples()
     assert mortgage_case(trid, hpml, "ref-r", now, b"secret")[0]["case"]["apr"] == Decimal("9")
     assert "apr" not in mortgage_case(trid, None, "ref-r", now, b"secret")[0]["case"]
+
+
+def test_respa_positive_and_withheld_mapping():
+    fixture = _mapper_fixture("respa")
+    trid, hpml = fixture["sample"]()
+    mapped, now = fixture["mortgage_case"], fixture["NOW"]
+    assert mapped(trid, hpml, "ref-r", now, b"secret")[0]["case"]["primary_purpose"] == "consumer"
+    del trid[0]["case"]["consumer_purpose"]
+    assert "primary_purpose" not in mapped(trid, None, "ref-r", now, b"secret")[0]["case"]
