@@ -34,3 +34,27 @@ for other-needs credit. Their semantics, source linkage and review authority
 must be designed before adding a production mapping. No current operation in
 this witness authenticates such records. The existing ELIG wire must not infer
 missing fields from income share, a request-only percentage or an empty search.
+
+## Scoped worksheet and independent review
+
+The local `d15.record_worksheet` and `d15.review_screen` operations now
+record append-only events for one request. A worksheet identifies an
+application-linked document with a content hash and matching effective date,
+exact agricultural and total credit amounts, and an explicit completeness
+assertion. An incomplete worksheet may record both amounts as unknown. This
+is a fictional worksheet assertion; the system does not authenticate its
+contents or independently establish that the claimed population is complete.
+The attester and independent reviewer must be different authorized underwriter
+or compliance users. The reviewer explicitly chooses supported or uncertain.
+
+The review records both current allocation fact versions and the selected
+verified lender policy rows. Only complete worksheet and request measures,
+both strictly above one half, plus a supported independent judgment yield
+`screen_met`. Equality, any lower measure or uncertain judgment yields
+`specialist_review`; missing facts, incomplete worksheets or unavailable
+policy yield `held`. This screen is neither eligibility nor an approval. A new
+worksheet, corrected document metadata, changed allocation facts or changed
+policy selection holds the old review until independently reviewed again.
+The screen does not verify repayment, other-needs capacity, part-time approval,
+or independently reconcile the recorded credit inventory. No fields are
+mapped to the native ELIG wire and the mapping registry stays held.

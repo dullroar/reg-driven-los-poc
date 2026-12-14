@@ -73,3 +73,122 @@ def test_recorded_request_proceeds_and_separate_income_are_not_aggregate_credit(
     )
     fact = rt.store.get("repayment_source", repayment, "description")
     assert fact.source == "applicant_stated"
+
+
+def test_worksheet_independent_review_and_correction(seeded_rt):
+    from los.errors import FactError
+    from los.operations.d15 import current_d15, record_worksheet, review_screen
+    from los.operations.documents import record_document
+    from los.operations.registry import Call
+
+    rt = seeded_rt
+    rt.clock.advance(days=2)
+    app = create_application(rt, by="u-officer", channel="in_person")
+    request = add_credit_request(
+        rt,
+        app,
+        {"requested_amount": "100000.00"},
+        [
+            {"amount": "60000.00", "purpose_class": "agricultural"},
+            {"amount": "40000.00", "purpose_class": "personal_family_household"},
+        ],
+        by="u-officer",
+    )
+    document = record_document(
+        Call(
+            rt=rt,
+            user={"user_id": "u-officer"},
+            body={"document_type": "other", "source": "Synthetic worksheet", "application_id": app},
+        )
+    )["document_id"]
+    record_facts(
+        rt,
+        "document",
+        document,
+        {"effective_date": rt.clock.today(), "hash": "a" * 64},
+        by="u-officer",
+        source="staff_observed",
+    )
+    path = {"application_id": app, "credit_request_id": request}
+
+    def sheet(complete=True, agricultural="60000.00", total="100000.00"):
+        return record_worksheet(
+            Call(
+                rt=rt,
+                user={"user_id": "u-uw1"},
+                path=path,
+                body={
+                    "evidence": {
+                        "document_id": document,
+                        "as_of_date": rt.clock.today().isoformat(),
+                        "complete": complete,
+                        "agricultural": agricultural,
+                        "total": total,
+                    }
+                },
+            )
+        )
+
+    def review(actor="u-uw2", judgment="supported"):
+        return review_screen(Call(rt=rt, user={"user_id": actor}, path=path, body={"judgment": judgment}))
+
+    with pytest.raises(FactError):
+        sheet(True, "100000.01", "100000.00")
+    with pytest.raises(FactError):
+        sheet(True, "60000.001", "100000.00")
+    with pytest.raises(FactError):
+        record_worksheet(
+            Call(
+                rt=rt,
+                user={"user_id": "u-officer"},
+                path=path,
+                body={
+                    "evidence": {
+                        "document_id": document,
+                        "as_of_date": rt.clock.today().isoformat(),
+                        "complete": True,
+                        "agricultural": "60000.00",
+                        "total": "100000.00",
+                    }
+                },
+            )
+        )
+    sheet(False, None, None)
+    with pytest.raises(FactError):
+        review("u-uw1")
+    assert review()["state"] == "held"
+    assert current_d15(rt, app, request)["state"] == "held"
+    sheet()
+    assert current_d15(rt, app, request)["state"] == "held"
+    assert review()["state"] == "screen_met"
+    assert current_d15(rt, app, request)["state"] == "screen_met"
+    sheet(True, "50000.00", "100000.00")
+    assert current_d15(rt, app, request)["state"] == "held"
+    assert review()["state"] == "specialist_review"
+    record_facts(
+        rt,
+        "document",
+        document,
+        {"hash": "b" * 64},
+        by="u-officer",
+        source="staff_observed",
+        change_reason="Corrected worksheet",
+    )
+    assert current_d15(rt, app, request)["state"] == "held"
+    with pytest.raises(FactError):
+        review()
+    sheet()
+    assert review(judgment="uncertain")["state"] == "specialist_review"
+    allocation = rt.conn.execute(
+        "SELECT id FROM purpose_allocation WHERE credit_request_id=? LIMIT 1", (request,)
+    ).fetchone()[0]
+    record_facts(
+        rt,
+        "purpose_allocation",
+        allocation,
+        {"amount": "1.00"},
+        by="u-officer",
+        source="staff_observed",
+        change_reason="Changed allocation",
+    )
+    assert current_d15(rt, app, request)["state"] == "held"
