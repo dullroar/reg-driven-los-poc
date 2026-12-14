@@ -1,6 +1,6 @@
 ---
 id: 08b-collateral-policy
-status: pending
+status: blocked
 depends_on: [07c-originator, 07f-setting-binding]
 touches:
   - src/los/rules/ar13_collateral_evaluation_type.py
@@ -40,4 +40,17 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+The current worker checkpoint is `c3a16eb` on
+`step/rdd-origination/08b-collateral-policy`. It retains the
+protected historical behavior and proves dated current CEV, NFIP
+and HVCRE choices with verified release mutation tests.
+
+The verified release lacks the needed flood asset cutoff and known
+lender profile. Later CEV/HVCRE dates have no matching authoritative
+rows. Current flood can preserve the independent coverage outcome
+while holding missing same-request origination proof. The authorized
+writer, scope evidence and explicit building category at G-05 still
+need integration, as do D08 adoption and D11 shared notice readers.
+
+Preserve the exact original gate and this isolated checkpoint.
+Keep these unproved decisions under review in the family acceptance.
