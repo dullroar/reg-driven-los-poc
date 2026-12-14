@@ -1547,6 +1547,69 @@ SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
 - Trigger `hmda_row_completion_no_delete` (delete): HMDA row evidence is immutable
 - Trigger `hmda_row_completion_no_update` (update): HMDA row evidence is immutable
 
+### Table `hmda_year_event`
+
+Synthetic institution-year event record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL` | Reporting year. |
+| `event_type` | TEXT | `NOT NULL CHECK (event_type = 'reporting_year_ended')` | Event type. |
+| `effective_date` | TEXT | `NOT NULL` | Effective date. |
+| `occurred_at` | TEXT | `NOT NULL` | Occurred at. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `due_date` | TEXT | `NOT NULL` | Due date. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Table constraint: `FOREIGN KEY (institution_id, reporting_year) REFERENCES hmda_year_scope(institution_id, reporting_year)`
+- Trigger `hmda_year_event_no_delete` (delete): immutable event
+- Trigger `hmda_year_event_no_update` (update): immutable event
+
+### Table `hmda_year_scope`
+
+Synthetic institution-year scope record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL REFERENCES originating_institution(id)` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL CHECK (reporting_year BETWEEN 1900 AND 9998)` | Reporting year. |
+| `reporter` | TEXT | `NOT NULL CHECK (reporter IN ('reporter', 'nonreporter', 'unknown'))` | Reporter. |
+| `evidence` | TEXT | `NOT NULL CHECK (length(trim(evidence)) > 0)` | Evidence. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `recorded_by` | TEXT | `NOT NULL` | Recorded by. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Trigger `hmda_year_scope_no_delete` (delete): immutable scope
+- Trigger `hmda_year_scope_no_update` (update): immutable scope
+
+### Table `hmda_year_submission`
+
+Synthetic institution-year submission record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL` | Reporting year. |
+| `submitted_at` | TEXT | `NOT NULL` | Submitted at. |
+| `issuing_agency` | TEXT | `NOT NULL` | Issuing agency. |
+| `acknowledgment` | TEXT | `NOT NULL` | Acknowledgment. |
+| `certifier` | TEXT | `NOT NULL` | Certifier. |
+| `supporting_document` | TEXT | `NOT NULL` | Supporting document. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `recorded_by` | TEXT | `NOT NULL` | Recorded by. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Table constraint: `FOREIGN KEY (institution_id, reporting_year) REFERENCES hmda_year_event(institution_id, reporting_year)`
+- Trigger `hmda_year_submission_no_delete` (delete): immutable submission
+- Trigger `hmda_year_submission_no_update` (update): immutable submission
+
 ### Table `interface_batch`
 
 The record count, the control total and the status of each batch for another system.

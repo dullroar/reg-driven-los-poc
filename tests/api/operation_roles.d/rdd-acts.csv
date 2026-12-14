@@ -1,2 +1,5 @@
 method,operation,roles
 POST,valuations.revise,appraiser
+POST,hmda.record_year_scope,compliance
+POST,hmda.record_year_submission,compliance
+GET,hmda.year_end,compliance examiner

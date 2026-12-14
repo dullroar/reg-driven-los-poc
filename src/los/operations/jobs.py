@@ -21,8 +21,18 @@ def run_daily_job(call: Call) -> dict:
     legal deadlines), "closed_incomplete":
     [application ID], "counteroffers_expired": [application ID], "escalations": [task ID]}`. The job is safe to
     run twice on one day."""
-    with transaction(call.rt.conn):
-        summary = run_daily(call.rt, call.body.get("today"))
+    conn = call.rt.conn
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            summary = run_daily(call.rt, call.body.get("today"))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+    else:
+        with transaction(conn):
+            summary = run_daily(call.rt, call.body.get("today"))
     return {
         "today": summary.today,
         "missed": summary.missed,
