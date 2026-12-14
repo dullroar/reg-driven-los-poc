@@ -106,11 +106,12 @@ class RuleContext:
             raise MissingFact(entity, entity_id, f"parent:{parent_entity}")
         return found
 
-    def param(self, name: str) -> Any:
+    def param(self, name: str, *, as_of: date | None = None) -> Any:
         """Return the value of a regulatory or institution parameter in effect on `as_of`."""
-        found = self._source.param(name, self.as_of)
+        selected_date = as_of if as_of is not None else self.as_of
+        found = self._source.param(name, selected_date)
         self.parameter_reads.append(
-            {"name": name, "as_of": self.as_of.isoformat(), "version": str(found[1]) if found is not None else None}
+            {"name": name, "as_of": selected_date.isoformat(), "version": str(found[1]) if found is not None else None}
         )
         if found is None:
             raise MissingFact("parameter", name, "value")
@@ -141,6 +142,12 @@ class RuleContext:
         """Return the release bound to this source only when the checkout matches."""
         lookup = getattr(self._source, "matched_release", None)
         return lookup() if lookup else None
+
+    def national_baseline_status(self, name: str, rate_date: date) -> str:
+        """Check the selected annual baseline, or retain an unbound legacy source."""
+        lookup = getattr(self._source, "national_baseline_status", None)
+        reads = [item for item in self.parameter_reads if item["name"] == name]
+        return lookup(name, rate_date, reads[-1]) if lookup and reads else "legacy"
 
     def hpml_apor_matches(
         self, rate_type: str, months: int, rate_date: date, term: int, table_date: date, apor: Any

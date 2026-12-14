@@ -61,6 +61,32 @@ class DatabaseSource:
         bundle, status, _ = release_evidence(self.conn, [])
         return bundle if status == "matched" else None
 
+    def national_baseline_status(self, name: str, rate_date: date, read: dict) -> str:
+        """Compare the selected annual row and source with the bound release."""
+        from los.params import release_evidence
+
+        if self.conn.execute("SELECT 1 FROM rdd_binding WHERE singleton = 1").fetchone() is None:
+            return "legacy"
+        try:
+            table, year, key = name.split(".")
+            if (
+                table != "conforming_limit"
+                or key != "baseline_1_unit"
+                or year != str(rate_date.year)
+                or read.get("as_of") != rate_date.isoformat()
+            ):
+                return "review"
+            _, status, evidence = release_evidence(self.conn, [read])
+            if status != "matched" or len(evidence) != 1:
+                return "review"
+            local, released = evidence[0]["local"], evidence[0]["release"]
+            fields = ("table_name", "year", "key", "value", "source")
+            if not local or not released or any(str(local[field]) != str(released[field]) for field in fields):
+                return "review"
+            return "matched"
+        except (KeyError, TypeError, ValueError):
+            return "review"
+
     def hpml_apor_matches(self, rate_type, months, rate_date, term, table_date, apor) -> bool:
         rows = self.conn.execute(
             "SELECT DISTINCT term_years FROM apor WHERE rate_type = ? AND table_date <= ?",

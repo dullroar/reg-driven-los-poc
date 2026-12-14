@@ -233,7 +233,10 @@ def _threshold(
     if not first_lien:
         return ctx.param("hpml_spread_subordinate"), "subordinate lien"
     year = rate_set_date.year
-    limit = ctx.param(f"conforming_limit.{year}.baseline_1_unit")  # check_rule_reads: ignore (annual table)
+    name = f"conforming_limit.{year}.baseline_1_unit"
+    limit = ctx.param(name, as_of=rate_set_date)  # check_rule_reads: ignore (annual table)
+    if ctx.national_baseline_status(name, rate_set_date) == "review":
+        raise MissingFact("parameter", name, "verified_release")
     amount = _loan_amount(ctx, credit_request_id)
     if amount > limit:
         evidence = ctx.fact("credit_request", credit_request_id, "hpml_limit_evidence")
