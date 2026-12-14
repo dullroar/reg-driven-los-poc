@@ -44,3 +44,18 @@ The existing HTTP harness ran separately with fresh synthetic databases.
 Both revisions passed 66 of 70 cases with 3,479 calls. Both failed the
 same checks in `HP-05`, `DC-D04`, `DC-F02` and `CB-03`. The original
 gate still requires an eligible post-join checkout and a clean full run.
+
+The scoped HTTP and Chromium PoC checks replayed on the inputs at
+`a570e189de683b94920f080823c9e3482922b9d3`. Lint passed. The full
+pytest run gave 5,391 passes, 55 failures, one skip, one setup error
+and 23 passed subtests. The exact 55 failure IDs and setup error ID
+matched the preflight. The fresh local HTTP harness passed 66 of 70
+cases with 3,480 calls. Each case had the same result and check
+counts as before, including `HP-05`, `DC-D04`, `DC-F02` and `CB-03`.
+
+The independent import, projection, parameter, catalog, rule-read,
+trace, API parity, generated API and dictionary, issue, reader and
+context checks passed. The local spec-sync record agrees with the
+tracked specification. Strict coverage reports 418 held setting
+rows and six held reader groups. The executive brief checker is a
+deliverable of [22-story](22-story.md). Keep full acceptance pending.
