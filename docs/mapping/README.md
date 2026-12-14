@@ -31,6 +31,21 @@ MLA evaluator applies the residential mortgage exception in [32 CFR
 the projection does not decide covered-borrower status or other MLA duties.
 
 
+For an original counteroffer, a uniquely bound written combined N-01 that
+passes the LOS recipient, send, content and rendering checks supplies both
+counteroffer notification and adverse-action notice dates from one event.
+The paired ECOA wire transmits those observed dates, not the content proof;
+content findings remain limited to evidence the wire actually carries. An
+explicit refusal transition on the sole selected decision maps to accepted
+false; expiration and a missing response do not. [Comment 9(a)(1)-6](https://www.consumerfinance.gov/rules-policy/regulations/1002/2026-06-30/interp-9/)
+explains when a compliant combined notice can avoid a second notice. The offer
+expiry and the regulatory counteroffer notice interval remain separate.
+The offline replay `scripts/verify_rdd_d03.py` requires `RDD_REVIEW_ROOT`,
+`RDD_REVIEW_REVISION`, and `RDD_REVIEW_PYTHON`; it checks the clean reviewer
+revision and identical lock before using an explicitly synthetic March mode.
+It creates local ephemeral fixtures and a private loopback server. It does not
+establish a current-law policy or prove an unmodeled notice-content field.
+
 VMI has a partial dwelling projection using the same scoped MLA and HPML
 facts. Its evaluation date is the review clock, not an application date.
 With an installed 1.2 release only, an actual application receipt may supply

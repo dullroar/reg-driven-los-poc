@@ -136,3 +136,57 @@ def test_counteroffer_acceptance_is_scoped_to_decision_and_request(monkeypatch):
     accepted.payload["decision_id"] = "d"
     accepted.payload["approved_request_ids"] = ["other"]
     assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]
+
+
+def test_combined_notice_and_explicit_decline_share_scoped_evidence(monkeypatch):
+    rt, facts = runtime()
+    facts[("credit_decision", "d", "decision")].value = "counteroffer"
+    trigger = SimpleNamespace(event_id=50, occurred_at=NOW, recorded_at=NOW, payload={"decision_id": "d"})
+    sent = SimpleNamespace(event_id=49, occurred_at=NOW, recorded_at=NOW)
+    declined = SimpleNamespace(
+        event_id=51,
+        occurred_at=NOW,
+        recorded_at=NOW,
+        payload={"from": "counter_offered", "to": "denied", "reason": "Counteroffer refused."},
+    )
+    events = {"counteroffer_notified": [trigger], "counteroffer_accepted": [], "state_changed": [declined]}
+    monkeypatch.setattr("los.review.ecoa.events_of", lambda rt, app, kind: events[kind])
+    monkeypatch.setattr("los.deadlines.notice_clocks.combined_counteroffer_notice", lambda *args: sent)
+    slot, evidence = mapped(rt)
+    assert slot["case"]["counteroffer"] == {"notice_sent": True, "notice_date": "2027-03-10", "accepted": False}
+    assert slot["case"]["notice"] == {"sent": True, "date": "2027-03-10"}
+    evidence = {e["field"]: e for e in evidence}
+    assert evidence["/notice/date"]["source_ref"] == evidence["/counteroffer/notice_date"]["source_ref"]
+    assert evidence["/counteroffer/accepted"]["source_ref"] != evidence["/notice/date"]["source_ref"]
+    events["state_changed"] = []
+    assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]
+    monkeypatch.setattr("los.deadlines.notice_clocks.combined_counteroffer_notice", lambda *args: None)
+    assert "notice" not in mapped(rt)[0]["case"]
+    events["state_changed"] = [declined, declined]
+    assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]
+
+
+def test_decline_is_not_inferred_from_expiry_or_conflicting_acceptance(monkeypatch):
+    rt, facts = runtime()
+    facts[("credit_decision", "d", "decision")].value = "counteroffer"
+    transition = SimpleNamespace(
+        event_id=51,
+        occurred_at=NOW,
+        recorded_at=NOW,
+        payload={"from": "counter_offered", "to": "denied", "reason": "The counteroffer expired."},
+    )
+    accepted = SimpleNamespace(
+        event_id=52,
+        occurred_at=NOW,
+        recorded_at=NOW,
+        payload={"decision_id": "d", "approved_request_ids": ["r"]},
+    )
+    events = {"counteroffer_notified": [], "counteroffer_accepted": [], "state_changed": [transition]}
+    monkeypatch.setattr("los.review.ecoa.events_of", lambda rt, app, kind: events[kind])
+    assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]
+    transition.payload["reason"] = "Counteroffer refused."
+    events["counteroffer_accepted"] = [accepted]
+    assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]
+    events["counteroffer_accepted"] = []
+    transition.recorded_at = NOW.replace(day=11)
+    assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]

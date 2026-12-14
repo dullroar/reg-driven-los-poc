@@ -51,3 +51,9 @@ def test_snapshot_will_not_inherit_a_caller_transaction(seeded_rt, monkeypatch):
             snapshot(seeded_rt, "s01-app-1", "s01-cr-1", "examiner")
     finally:
         seeded_rt.conn.rollback()
+
+
+def test_counteroffer_has_reached_decision_stage():
+    from los.review.snapshot import _stage
+
+    assert _stage("counter_offered") == "decision"

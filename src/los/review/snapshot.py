@@ -72,7 +72,7 @@ def _stage(status: str) -> str:
         return "booked"
     if status in {"closing_prep", "consummated"}:
         return "closing"
-    if status in {"approved", "denied", "approved_not_accepted"}:
+    if status in {"approved", "counter_offered", "denied", "approved_not_accepted"}:
         return "decision"
     return "application"
 
