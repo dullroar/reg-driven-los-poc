@@ -437,6 +437,8 @@ def current_order_evidence(rt: Runtime, app: str, deadline_id: int) -> dict | No
     event = candidates[0]
     p = event.payload
     try:
+        if event.occurred_at > rt.clock.now() or event.recorded_at > rt.clock.now():
+            return None
         current = _order_payload(
             rt,
             app,

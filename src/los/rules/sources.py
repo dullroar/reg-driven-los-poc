@@ -283,6 +283,44 @@ class DatabaseSource:
                 continue
         return False
 
+    def flood_order_evidence(self, request_id: str, building_id: str, form_id: str, as_of: date) -> dict | None:
+        """Use the completion service's read-only verifier for this request and building."""
+        from types import SimpleNamespace
+
+        from los.deadlines.flood_duties import active_duties
+        from los.services.flood_completion import current_order_evidence
+
+        if type(as_of) is not date or not all(isinstance(x, str) and x for x in (request_id, building_id, form_id)):
+            return None
+        app = self.parent("credit_request", request_id, "application")
+        if app is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            duties = [
+                d
+                for d in active_duties(rt, app)
+                if d.rule_id == "DL-26" and d.request_id == request_id and d.building_id == building_id
+            ]
+            if len(duties) != 1:
+                return None
+            rows = self.conn.execute(
+                "SELECT deadline_id FROM deadline WHERE application_id=? AND class='M' "
+                "AND deadline_rule_id='DL-26' AND trigger_event_id=? AND subject_id=?",
+                (app, duties[0].trigger.event_id, request_id),
+            ).fetchall()
+            if len(rows) != 1:
+                return None
+            evidence = current_order_evidence(rt, app, rows[0]["deadline_id"])
+            if not evidence or evidence["flood_determination_id"] != form_id:
+                return None
+            recorded = datetime.fromisoformat(evidence["recorded_at"])
+            if recorded.tzinfo is None or recorded.astimezone(ZoneInfo("America/Chicago")).date() > as_of:
+                return None
+            return evidence
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
+
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)
         self._check(child_entity)

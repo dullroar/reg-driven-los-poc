@@ -423,16 +423,61 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     policy = ctx.setting("lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text")
     missing = list(result.missing_facts)
     request = ctx.parent("collateral_link", collateral_link_id, "credit_request")
-    missing.append(f"credit_request:{request}:flood_determination_origination_occurrence")
-    if policy is None or ctx.binding_status() != "matched" or ctx.matched_release() != policy.bundle_id:
+    buildings = details.get("buildings")
+    proofs = []
+    if isinstance(buildings, list) and buildings:
+        for building in buildings:
+            if not isinstance(building, dict):
+                break
+            proof = ctx.flood_order_evidence(request, building.get("building_id"), building.get("determination_id"))
+            if proof is None:
+                break
+            proofs.append(proof)
+    proved = bool(isinstance(buildings, list) and buildings and len(proofs) == len(buildings))
+    if not proved:
+        missing.append(f"credit_request:{request}:flood_determination_origination_occurrence")
+    if (
+        policy is None
+        or ctx.binding_status() != "matched"
+        or ctx.matched_release() != policy.bundle_id
+        or policy.value != "fresh per supported origination"
+    ):
         missing.append("setting:lender.d12.fresh_determination:verified_dated_row")
+    legal = ctx.setting("fzd.coverage_minimum", unit="none", selector="event_date", value_type="object")
+    if (
+        legal is None
+        or ctx.binding_status() != "matched"
+        or ctx.matched_release() != legal.bundle_id
+        or legal.value
+        != {
+            "amount": "lesser of outstanding principal and maximum available NFIP coverage for the particular property",
+            "condition": "covered building or mobile home in a special flood hazard area where flood insurance is available",
+        }
+    ):
+        missing.append("setting:fzd.coverage_minimum:verified_dated_row")
     details["setting_evidence"] = _setting_details(ctx)
     details["property_assessment"] = result.outcome
-    details["origination_proof"] = "review"
+    details["origination_proof"] = "recorded" if proved else "review"
+    if proved:
+        details["flood_order_evidence"] = [
+            {
+                "event_id": p["event_id"],
+                "deadline_id": p["deadline_id"],
+                "trigger_event_id": p["trigger_event_id"],
+                "completion_event_id": p["completion_event_id"],
+                "credit_request_id": p["credit_request_id"],
+                "physical_building_id": p["physical_building_id"],
+                "flood_determination_id": p["flood_determination_id"],
+                "recorded_at": p["recorded_at"],
+            }
+            for p in proofs
+        ]
+    if not missing and result.outcome != INDETERMINATE:
+        return Result(result.outcome, details=details, rationale=result.rationale, cites=result.cites)
     return Result(
         INDETERMINATE,
         details=details,
-        rationale=result.rationale + " The same-request origination determination evidence needs review.",
+        rationale=result.rationale + " The origination or dated coverage evidence needs review.",
         cites=result.cites,
         missing_facts=tuple(dict.fromkeys(missing)),
     )
