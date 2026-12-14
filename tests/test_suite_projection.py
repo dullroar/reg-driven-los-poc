@@ -11,7 +11,13 @@ import pytest
 
 from los import suite_data
 from los.calendars import BD_G, BD_P, Calendars, is_business_day
+from los.db.loader import load_reference
+from los.deadlines.engine import deadlines_of
+from los.deadlines.notice_clocks import warnings
 from los.params import Params, load_parameters
+from los.reports.regimes import regime_statuses
+from los.runtime import runtime_for
+from los.workflow.events import record_event
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -156,6 +162,45 @@ def test_p5_registry_value_changes_only_the_projected_value(projection, conn, na
     setting["rows"][0]["end"] = "unknown"
     path.write_bytes(suite_data._canonical(registry))
     with pytest.raises(ValueError, match="unsupported window"):
+        suite_data.project_reference(projection, write=True)
+
+
+def test_projected_review_lead_reaches_warning_and_regime_report(projection, conn, catalog, clock):
+    path = projection / "suite_data/projections/los.json"
+    registry = json.loads(path.read_bytes())
+    setting = next(item for item in registry["settings"] if item["key"] == "policy.native.deadline_warning_lead_days")
+    setting["rows"][0]["value"] = "7"
+    path.write_bytes(suite_data._canonical(registry))
+    reference = projection / "data/reference"
+    base = reference / "parameters/base.csv"
+    original = base.read_bytes()
+    with pytest.raises(ValueError, match="reference projection mismatch"):
+        suite_data.project_reference(projection)
+    suite_data.project_reference(projection, write=True)
+    assert base.read_bytes() == original.replace(
+        b"deadline_warning_lead_days,institution,5,", b"deadline_warning_lead_days,institution,7,"
+    )
+
+    load_reference(conn, reference)
+    load_parameters(conn, reference)
+    rt = runtime_for(conn, catalog, clock, reference)
+    stamp = clock.now().isoformat()
+    conn.execute("INSERT INTO application (id, created_at, created_by) VALUES ('APP1', ?, 'setup')", (stamp,))
+    event = record_event(rt, "APP1", "state_changed", by="setup", payload={})
+    conn.execute(
+        "INSERT INTO deadline (application_id, deadline_rule_id, trigger_event_id, subject_id, due_at,"
+        " status, class, note, created_at) VALUES ('APP1', 'DL-08', ?, 'APP1', '2027-03-08', 'open', 'M', '', ?)",
+        (event.event_id, stamp),
+    )
+    warnings(rt, "APP1")
+    mandatory, internal = sorted(deadlines_of(rt, "APP1"), key=lambda item: item.cls)
+    assert (mandatory.cls, mandatory.due_at) == ("M", date(2027, 3, 8))
+    assert (internal.cls, internal.due_at) == ("O", date(2027, 3, 1))
+    ecoa = next(item for item in regime_statuses(rt, "APP1") if item.regime_id == "ecoa")
+    assert any(reason.rule == "DL-08" and "deadline is near" in reason.text for reason in ecoa.reasons)
+    setting["selector"] = "origination_date"
+    path.write_bytes(suite_data._canonical(registry))
+    with pytest.raises(ValueError, match="invalid P-10 setting metadata"):
         suite_data.project_reference(projection, write=True)
 
 

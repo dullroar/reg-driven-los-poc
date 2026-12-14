@@ -448,7 +448,7 @@ def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:
 
 
 def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
-    """Project the P-5 thresholds from the dated registry adoptions."""
+    """Project supported base parameters from their dated registry rows."""
     source = io.StringIO(native.decode("utf-8"), newline="")
     records = list(csv.reader(source, strict=True))
     header = records[0]
@@ -465,29 +465,54 @@ def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
         "decision",
     ]:
         raise ValueError("invalid base parameter columns")
-    thresholds = (
-        ("ybs_young_max_age", "integer", "year", "Int", "years", r"(?:0|[1-9][0-9]*)"),
-        ("ybs_beginning_max_years", "integer", "year", "Int", "years", r"(?:0|[1-9][0-9]*)"),
-        ("ybs_small_max_income", "decimal", "USD", "Money", "USD", r"(?:0|[1-9][0-9]*)\.[0-9]{2}"),
+    integer = r"(?:0|[1-9][0-9]*)"
+    parameters = (
+        (
+            "ybs_young_max_age",
+            ("adoption", "origination_date", "integer", "year"),
+            ("regulatory", "Int", "years", "P-5"),
+            integer,
+        ),
+        (
+            "ybs_beginning_max_years",
+            ("adoption", "origination_date", "integer", "year"),
+            ("regulatory", "Int", "years", "P-5"),
+            integer,
+        ),
+        (
+            "ybs_small_max_income",
+            ("adoption", "origination_date", "decimal", "USD"),
+            ("regulatory", "Money", "USD", "P-5"),
+            rf"{integer}\.[0-9]{{2}}",
+        ),
+        (
+            "deadline_warning_lead_days",
+            ("policy", "review_date", "integer", "day"),
+            ("institution", "Int", "calendar days", "P-10"),
+            integer,
+        ),
     )
     setting_fields = ("kind", "scope", "selector", "type", "unit")
-    for name, value_type, unit, native_type, native_unit, value_pattern in thresholds:
+    for name, contract, native_contract, value_pattern in parameters:
+        kind, selector, value_type, unit = contract
+        native_scope, native_type, native_unit, decision = native_contract
         matches = [item for item in settings if item["key"] == f"policy.native.{name}"]
-        expected = ("adoption", f"native_parameter.{name}", "origination_date", value_type, unit)
+        expected = (kind, f"native_parameter.{name}", selector, value_type, unit)
         if len(matches) != 1 or tuple(matches[0][field] for field in setting_fields) != expected:
-            raise ValueError(f"invalid P-5 setting metadata: {name}")
+            raise ValueError(f"invalid {decision} setting metadata: {name}")
         rows = matches[0]["rows"]
         if len(rows) != 1 or rows[0]["status"] != "known" or rows[0]["end"] != "ongoing":
-            raise ValueError(f"P-5 adoption is unknown or has an unsupported window: {name}")
+            raise ValueError(f"{decision} setting is unknown or has an unsupported window: {name}")
         value = rows[0]["value"]
         if not isinstance(value, str) or not re.fullmatch(value_pattern, value):
-            raise ValueError(f"invalid P-5 {value_type} value: {name}")
+            raise ValueError(f"invalid {decision} {value_type} value: {name}")
         selected = [row for row in records[1:] if row and row[0] == name]
         if len(selected) != 1 or len(selected[0]) != len(header):
-            raise ValueError(f"missing or duplicate P-5 parameter: {name}")
+            raise ValueError(f"missing or duplicate {decision} parameter: {name}")
         row = selected[0]
-        if row[3:8] != [native_type, native_unit, rows[0]["start"], "", "P"] or row[9] != "P-5":
-            raise ValueError(f"P-5 native metadata does not match registry adoption: {name}")
+        metadata = [native_type, native_unit, rows[0]["start"], "", "P"]
+        if row[1] != native_scope or row[3:8] != metadata or row[9] != decision:
+            raise ValueError(f"{decision} native metadata does not match registry: {name}")
         row[2] = value
     output = io.StringIO(newline="")
     csv.writer(output, lineterminator="\n").writerows(records)
