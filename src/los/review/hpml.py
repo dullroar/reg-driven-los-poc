@@ -20,6 +20,113 @@ _PUBLIC_PROBES = {
 MARCH_FIXTURE_REQUEST = "rdd_march_fixture_request"
 
 
+def county_limit_scope(rt, request_id, request_ref, now, secret, hpml):
+    """Verify the current selected FHFA row and prepare an optional 1.3 binding."""
+    if hpml is None:
+        return None
+    try:
+        from los.errors import FactError
+        from los.params import release_evidence
+        from los.services.valuation import _fhfa_limit
+
+        links = rt.conn.execute(
+            "SELECT collateral_id FROM collateral_link WHERE credit_request_id=?", (request_id,)
+        ).fetchall()
+        prices = rt.conn.execute("SELECT id FROM pricing_terms WHERE credit_request_id=?", (request_id,)).fetchall()
+        loans = rt.conn.execute("SELECT id FROM loan WHERE credit_request_id=?", (request_id,)).fetchall()
+        if any(len(rows) != 1 for rows in (links, prices, loans)):
+            return None
+        collateral, pricing = links[0]["collateral_id"], prices[0]["id"]
+        county = rt.store.get("collateral", collateral, "county_fips")
+        units = rt.store.get("collateral", collateral, "residential_units")
+        rate = rt.store.get("pricing_terms", pricing, "rate_set_date")
+        selected = rt.store.get("credit_request", request_id, "hpml_limit_evidence")
+        origin = rt.store.get("loan", loans[0]["id"], "consummated_at")
+        if any(item is None for item in (county, units, rate, selected, origin)):
+            return None
+        value = selected.value
+        if (
+            selected.source != "system_derived"
+            or not isinstance(value, dict)
+            or not isinstance(county.value, str)
+            or len(county.value) != 5
+            or not county.value.isascii()
+            or not county.value.isdigit()
+            or type(units.value) is not int
+            or units.value not in (1, 2, 3, 4)
+            or type(rate.value) is not date
+            or not isinstance(origin.value, datetime)
+            or origin.value.utcoffset() is None
+        ):
+            return None
+        bundle, status, _ = release_evidence(rt.conn, [])
+        amount, digest = _fhfa_limit(rate.value.year, county.value, units.value)
+        if (
+            status != "matched"
+            or not bundle
+            or value
+            != {
+                "collateral_id": collateral,
+                "county_fips": county.value,
+                "units": units.value,
+                "year": rate.value.year,
+                "rate_set_date": rate.value.isoformat(),
+                "pricing_terms_id": pricing,
+                "amount": amount,
+                "source_sha256": digest,
+                "bundle_id": bundle,
+            }
+            or hpml[0]["case"].get("rate_set_date") != rate.value.isoformat()
+            or hpml[0]["case"].get("units") != units.value
+            or hpml[0]["case"].get("lien_position") != "first"
+        ):
+            return None
+        selected_at = _instant(selected.collected_at)
+        if (
+            selected_at > origin.value
+            or selected_at > now
+            or any(_instant(item.collected_at) > selected_at for item in (county, units, rate))
+            or any(item.fact_id >= selected.fact_id for item in (county, units, rate))
+        ):
+            return None
+        effective = datetime.combine(rate.value, time.min, ZoneInfo(INSTITUTION_ZONE))
+        if effective > selected_at:
+            return None
+        identity = f"{bundle}:{digest}:{selected.fact_id}:{county.fact_id}:{units.fact_id}:{rate.fact_id}"
+        source_ref, source_version = (
+            _ref(secret, "hpml-county", identity),
+            _ref(secret, "hpml-county-version", identity),
+        )
+        supplemental = {"property_state_fips": county.value[:2], "property_county_fips": county.value[2:]}
+        proof = []
+        for field, unit in (
+            ("/units", "count"),
+            ("/applicable_conforming_limit", "USD"),
+            ("/supplement/property_state_fips", "none"),
+            ("/supplement/property_county_fips", "none"),
+        ):
+            proof.append(
+                {
+                    "domain": "hpml",
+                    "field": field,
+                    "subject_ref": request_ref,
+                    "request_ref": request_ref,
+                    "source_type": "record",
+                    "source_ref": source_ref,
+                    "source_version": source_version,
+                    "effective_at": effective.isoformat(),
+                    "recorded_at": selected_at.isoformat(),
+                    "event": "rate_set",
+                    "purpose": "consumer",
+                    "meaning": "other",
+                    "unit": unit,
+                }
+            )
+        return supplemental, Decimal(amount), proof
+    except (FactError, KeyError, TypeError, ValueError, ArithmeticError):
+        return None
+
+
 def _escrow_account(rt, request_id, origin, now):
     """Return a current, sourced account recorded strictly before this closing."""
     row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id=?", (request_id,)).fetchone()

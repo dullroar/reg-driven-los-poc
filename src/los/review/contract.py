@@ -70,6 +70,11 @@ WIRE_V12 = {
     "contracts/response-1.2.schema.json": "913591081ae1e5c7fd18026c80dd7afe5aeb50023c829e4b36b8c39c67f2491c",
     "contracts/vmi-evidence-1.2.schema.json": "9213a1b95a6866436b96bba6eb033db1a7b0b69b2af2fe861378aa84934b6c55",
 }
+WIRE_V13 = {
+    "contracts/request-1.3.schema.json": "a5999040fbbd392273a6995798d2a42527ee4b2af3188c860ca4dc42a5e815f2",
+    "contracts/response-1.3.schema.json": "e86532bf5696055d8ab8574b6282303460f773c567334ea4eba04770dc2d34a7",
+    "contracts/hpml-limit-evidence-1.3.schema.json": "031810adbbce45af3ff84acda24f2ac048bc10d81c6a34bd8310b6ebcd7adfd8",
+}
 
 
 class ResponseError(ValueError):
@@ -351,8 +356,9 @@ def _wire():
 
     selected_wire = {
         **WIRE,
-        **(WIRE_V11 if lock["contract_version"] in ("1.1", "1.2") else {}),
-        **(WIRE_V12 if lock["contract_version"] == "1.2" else {}),
+        **(WIRE_V11 if lock["contract_version"] in ("1.1", "1.2", "1.3") else {}),
+        **(WIRE_V12 if lock["contract_version"] in ("1.2", "1.3") else {}),
+        **(WIRE_V13 if lock["contract_version"] == "1.3" else {}),
     }
     for path, digest in selected_wire.items():
         raw = (ROOT / "suite_data" / path).read_bytes()
@@ -363,13 +369,16 @@ def _wire():
         _reject()
     for name in ("request", "response"):
         check(documents[f"contracts/{name}.schema.json"])
-    if lock["contract_version"] in ("1.1", "1.2"):
+    if lock["contract_version"] in ("1.1", "1.2", "1.3"):
         for name in ("request", "response", "ybs-evidence"):
             check(documents[f"contracts/{name}-1.1.schema.json"])
         check(documents["contracts/native/ybs.json"])
-    if lock["contract_version"] == "1.2":
+    if lock["contract_version"] in ("1.2", "1.3"):
         for name in ("request", "response", "vmi-evidence"):
             check(documents[f"contracts/{name}-1.2.schema.json"])
+    if lock["contract_version"] == "1.3":
+        for name in ("request", "response", "hpml-limit-evidence"):
+            check(documents[f"contracts/{name}-1.3.schema.json"])
     manifest_raw = (ROOT / "suite_data/manifest.json").read_bytes()
     if sha256(manifest_raw).hexdigest() != lock["manifest_sha256"]:
         _reject()
@@ -521,7 +530,7 @@ def _ybs_scope(case, supplement, schema, as_of, zone):
     return scope
 
 
-def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi_schema=None):
+def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi_schema=None, hpml_schema=None):
     _validate(request, schema, schema)
     if request["bundle_digest"] != lock["bundle_id"] or request["config_digest"] != lock["config_sha256"]:
         _reject()
@@ -532,12 +541,12 @@ def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi
     if [x["domain"] for x in request["cases"]] != list(DOMAINS):
         _reject()
     ready = {x["domain"]: x["case"] for x in request["cases"] if x["state"] == "ready"}
-    if request["version"] in ("1.1", "1.2") and "ybs" in ready:
+    if request["version"] in ("1.1", "1.2", "1.3") and "ybs" in ready:
         _closed_ybs_case(ready["ybs"], ybs_schema)
     needed = {(key, path) for key, value in ready.items() for path in _leaves(value)}
     supplement_scope = {}
     supplements = {}
-    if request["version"] == "1.2" and "monitoring" in ready.get("vmi", {}):
+    if request["version"] in ("1.2", "1.3") and "monitoring" in ready.get("vmi", {}):
         _reject()
     for entry in request["cases"]:
         if "supplement" in entry:
@@ -545,11 +554,23 @@ def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi
             if entry["state"] != "ready":
                 _reject()
             supplement = entry["supplement"]
-            if domain == "ybs" and request["version"] in ("1.1", "1.2"):
+            if domain == "ybs" and request["version"] in ("1.1", "1.2", "1.3"):
                 scope = _ybs_scope(entry["case"], supplement, supplement_schema, as_of, zone)
-            elif domain == "vmi" and request["version"] == "1.2":
+            elif domain == "vmi" and request["version"] in ("1.2", "1.3"):
                 _validate(supplement, vmi_schema, vmi_schema)
                 scope = {"/supplement/application_date": (request["request_ref"], "date", None)}
+            elif domain == "hpml" and request["version"] == "1.3":
+                _validate(supplement, hpml_schema, hpml_schema)
+                unit_evidence = [
+                    item for item in request["evidence"] if item["domain"] == "hpml" and item["field"] == "/units"
+                ]
+                if len(unit_evidence) != 1:
+                    _reject()
+                subject = unit_evidence[0]["subject_ref"]
+                scope = {
+                    "/supplement/property_state_fips": (subject, "none", None),
+                    "/supplement/property_county_fips": (subject, "none", None),
+                }
             else:
                 _reject()
             supplements[domain] = supplement
@@ -567,11 +588,13 @@ def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi
         if evidence["field"].startswith("/supplement/"):
             subject, unit, source = supplement_scope[key]
             vmi = evidence["domain"] == "vmi"
+            hpml = evidence["domain"] == "hpml"
             if (
                 evidence["subject_ref"] != subject
                 or evidence["unit"] != unit
-                or evidence["event"] != ("receipt" if vmi else "other")
+                or evidence["event"] != ("receipt" if vmi else "rate_set" if hpml else "other")
                 or (vmi and (evidence["source_type"] != "record" or evidence["purpose"] != "other"))
+                or (hpml and (evidence["source_type"] != "record" or evidence["purpose"] != "consumer"))
                 or evidence["meaning"] != "other"
                 or (source is not None and evidence["source_ref"] != source)
                 or effective > as_of
@@ -598,6 +621,58 @@ def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi
         seen.add(key)
     if seen != needed:
         _reject()
+    if "hpml" in supplements:
+        hpml_case = ready["hpml"]
+        limit = hpml_case.get("applicable_conforming_limit")
+        if (
+            hpml_case.get("lien_position") != "first"
+            or type(hpml_case.get("units")) is not int
+            or hpml_case["units"] not in (1, 2, 3, 4)
+            or isinstance(limit, bool)
+            or not isinstance(limit, (int, Decimal))
+            or limit <= 0
+            or limit != int(limit)
+        ):
+            _reject()
+        fields = {
+            "/units",
+            "/applicable_conforming_limit",
+            "/supplement/property_state_fips",
+            "/supplement/property_county_fips",
+        }
+        scoped = [item for item in request["evidence"] if item["domain"] == "hpml" and item["field"] in fields]
+        if len(scoped) != 4 or {item["field"] for item in scoped} != fields:
+            _reject()
+        shared = (
+            "request_ref",
+            "subject_ref",
+            "source_type",
+            "source_ref",
+            "source_version",
+            "effective_at",
+            "recorded_at",
+            "event",
+            "purpose",
+            "meaning",
+        )
+        if (
+            any(tuple(item[k] for k in shared) != tuple(scoped[0][k] for k in shared) for item in scoped)
+            or scoped[0]["source_type"] != "record"
+            or scoped[0]["event"] != "rate_set"
+            or scoped[0]["purpose"] != "consumer"
+            or scoped[0]["meaning"] != "other"
+            or _instant(scoped[0]["effective_at"]).astimezone(zone).date().isoformat()
+            != ready["hpml"].get("rate_set_date")
+            or _instant(scoped[0]["recorded_at"]) < _instant(scoped[0]["effective_at"])
+            or {item["field"]: item["unit"] for item in scoped}
+            != {
+                "/units": "count",
+                "/applicable_conforming_limit": "USD",
+                "/supplement/property_state_fips": "none",
+                "/supplement/property_county_fips": "none",
+            }
+        ):
+            _reject()
 
 
 def _observation(observation, request):
@@ -681,7 +756,7 @@ def validate_response(
         if lock["bundle_id"] != expected_bundle or lock["config_sha256"] != expected_config:
             _reject()
         version = request.get("version")
-        versions = ("1.0", "1.1", "1.2")
+        versions = ("1.0", "1.1", "1.2", "1.3")
         if version not in versions or versions.index(version) > versions.index(lock["contract_version"]):
             _reject()
         suffix = "-" + version if version != "1.0" else ""
@@ -692,6 +767,7 @@ def validate_response(
             documents.get("contracts/ybs-evidence-1.1.schema.json"),
             documents.get("contracts/native/ybs.json"),
             documents.get("contracts/vmi-evidence-1.2.schema.json"),
+            documents.get("contracts/hpml-limit-evidence-1.3.schema.json"),
         )
         schema = documents[f"contracts/response{suffix}.schema.json"]
         _validate(response, schema, schema)
@@ -780,7 +856,8 @@ def validate_response(
                     or case["state"] != "ready"
                     or canonical(
                         _pointer(case["supplement"], finding["fact"]["field"][len("/supplement") :])
-                        if finding["fact"]["field"].startswith("/supplement/") and case["domain"] in ("ybs", "vmi")
+                        if finding["fact"]["field"].startswith("/supplement/")
+                        and case["domain"] in ("ybs", "vmi", "hpml")
                         else _pointer(case["case"], finding["fact"]["field"])
                     )
                     != canonical(finding["fact"]["value"])

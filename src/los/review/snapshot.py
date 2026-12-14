@@ -172,9 +172,19 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if ybs is not None:
             cases[DOMAINS.index("ybs")] = ybs[0]
             evidence.extend(ybs[1])
-        from los.review.hpml import fixed_case
+        from los.review.hpml import county_limit_scope, fixed_case
 
         hpml = fixed_case(rt, request_id, request_ref, now, secret)
+        county_limit = (
+            county_limit_scope(rt, request_id, request_ref, now, secret, hpml)
+            if lock["contract_version"] == "1.3"
+            else None
+        )
+        if county_limit is not None:
+            supplement, limit, scoped_proof = county_limit
+            hpml[0]["case"]["applicable_conforming_limit"] = limit
+            hpml[0]["supplement"] = supplement
+            hpml[1][:] = [item for item in hpml[1] if item["field"] != "/units"] + scoped_proof
         if hpml is not None:
             cases[DOMAINS.index("hpml")] = hpml[0]
             evidence.extend(hpml[1])
@@ -231,7 +241,7 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if vmi is not None:
             cases[DOMAINS.index("vmi")] = vmi[0]
             evidence.extend(vmi[1])
-            if lock["contract_version"] == "1.2":
+            if lock["contract_version"] in ("1.2", "1.3"):
                 selected_receipt = _vmi_receipt(receipt, request_ref, now, zone, secret)
                 if selected_receipt is not None:
                     vmi[0]["supplement"] = selected_receipt[0]
@@ -307,7 +317,11 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
             cases[DOMAINS.index("hvcre")] = facility[0]
             evidence.extend(facility[1])
         request = {
-            "version": "1.2" if vmi is not None and lock["contract_version"] == "1.2" else "1.1",
+            "version": "1.3"
+            if county_limit is not None
+            else "1.2"
+            if vmi is not None and lock["contract_version"] in ("1.2", "1.3")
+            else "1.1",
             "role": role,
             "application_ref": _ref(secret, "application", application_id),
             "request_ref": request_ref,
