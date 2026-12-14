@@ -62,3 +62,11 @@ a derived fixture input, not proof of a 2027 charter, a peer roster, or peer
 correspondence. Ordinary unmarked requests omit the geographic classification.
 The governing source remains the release's dated 12 CFR 614.4070 snapshot; this
 fixture does not assert legal continuity beyond that snapshot.
+
+HVCRE uses the recorded single collateral and originated amount, leaving ADC
+purpose, project valuation and reclassification absent. The official [2024
+Federal Register FCA rule](https://www.govinfo.gov/content/pkg/FR-2024-04-10/pdf/FR-2024-04-10.pdf)
+describes the land or improved-real-property element and the exclusion for
+loans originated below $500,000. The synthetic March reviewer reports the
+small-loan rule for the recorded $425,000 fixture; that diagnostic result is not
+proof of 2027 legal continuity or of complete collateral evidence.

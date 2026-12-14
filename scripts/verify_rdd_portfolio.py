@@ -361,7 +361,15 @@ def _verify_farm_eligibility(database, application, request, examiner):
         or "similar_credit_institutions" in territory["case"]
     ):
         raise ValueError("the explicitly modeled farm charter or peer-roster hold changed")
-    _native_witness(scoped, examiner, {}, march_fixture=True)
+    hvcre = next(item for item in scoped["cases"] if item["domain"] == "hvcre")
+    if (
+        hvcre["state"] != "ready"
+        or hvcre["case"].get("credit_facility_amount") != 425000
+        or "secured_by_land_or_improved_real_property" in hvcre["case"]
+        or "primarily_finances_adc" in hvcre["case"]
+    ):
+        raise ValueError("the recorded crop collateral or HVCRE scope changed")
+    _native_witness(scoped, examiner, {"hvcre": {"HVCRE-EXCL-SMALL-LOAN": "applies"}}, march_fixture=True)
 
 
 def _counteroffer(fixture, ids, persona):
@@ -578,6 +586,8 @@ def observe():
                 app, request = _book_farm(api)
                 _mark_fixture(farm, request)
                 farm_review = _views(api, farm, app, request, "booked_farm", verify_native=_verify_farm_eligibility)
+                if next(row for row in farm_review[0] if row["domain"] == "hvcre")["state"] != "satisfied":
+                    raise ValueError("the farm crop-collateral HVCRE result changed")
                 if next(row for row in farm_review[0] if row["domain"] == "terr")["state"] not in OBSERVED:
                     raise ValueError("the farm did not reach the modeled territory review")
                 if next(row for row in farm_review[0] if row["domain"] == "elig")["state"] != "unable_to_determine":
@@ -626,6 +636,7 @@ def observe():
             "booked_farm elig": "recorded LLC and production facts; relied path and lender type remain absent",
             "booked_farm ybs": "eligible experience, boundary review, and no native run without attestation",
             "booked_farm terr": "synthetic operations address and modeled 2026-12-13 charter; peer roster unknown",
+            "booked_farm hvcre": "synthetic diagnostic small-loan rule; additional collateral and ADC remain unproved",
         },
         "decision_results": [
             {

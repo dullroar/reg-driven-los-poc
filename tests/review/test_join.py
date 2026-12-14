@@ -67,7 +67,18 @@ def test_farm_witness_requires_actual_entity_and_no_inferred_path(monkeypatch):
     from types import SimpleNamespace
 
     case = {"borrower_type": "legal_entity", "produces_agricultural_products": True}
-    scoped = {"input_digest": "fixture-digest", "cases": [{"domain": "elig", "state": "ready", "case": case}]}
+    scoped = {
+        "input_digest": "fixture-digest",
+        "cases": [
+            {"domain": "elig", "state": "ready", "case": case},
+            {"domain": "terr", "state": "ready", "case": {"operations_location": "wholly_within"}},
+            {
+                "domain": "hvcre",
+                "state": "ready",
+                "case": {"credit_facility_amount": 425000},
+            },
+        ],
+    }
     calls = []
     fake = SimpleNamespace(
         open_session=lambda database: nullcontext(object()),

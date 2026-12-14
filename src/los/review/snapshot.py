@@ -250,6 +250,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if territory is not None:
             cases[DOMAINS.index("terr")] = territory[0]
             evidence.extend(territory[1])
+        from los.review.hvcre import facility_case
+
+        facility = facility_case(rt, application_id, request_id, request_ref, now, secret)
+        if facility is not None:
+            cases[DOMAINS.index("hvcre")] = facility[0]
+            evidence.extend(facility[1])
         request = {
             "version": "1.1",
             "role": role,
