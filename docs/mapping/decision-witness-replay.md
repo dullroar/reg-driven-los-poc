@@ -51,3 +51,10 @@ D16 transfers the recorded LOS dollar amounts to a separate synthetic LLIM
 calculation with explicit completeness assumptions. D21 and D22 exercise
 local retention reporting and request-scoped stock pricing. Their results
 retain the outstanding paired evidence and institutional facts.
+
+D04 books the recorded withdrawal case through paper fallback. The
+paired native rule still needs evidence to order the same-day events.
+D17 reuses the underwriter's recorded terms and verifies that a one-cent
+change stops approval. The native fractional path remains unavailable.
+D20 replays the verified pricing inputs and distinct receipt scopes in
+both authorized views.

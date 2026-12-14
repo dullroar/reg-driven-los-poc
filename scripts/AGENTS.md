@@ -85,6 +85,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: comparing a scoped LOS decision and actual receipt with standalone D01 prompt evidence.
 * [verify_rdd_d03.py](./verify_rdd_d03.py)
   Run me when: you need to verify joined counteroffer, withdrawal, and combined notice evidence.
+* [verify_rdd_d04_withdrawal.py](./verify_rdd_d04_withdrawal.py)
+  Run me when: checking recorded withdrawal and the paper fallback in the normal booking flow.
 * [verify_rdd_d06_age.py](./verify_rdd_d06_age.py)
   Run me when: checking booked LOS YBS age timing and the private native-review boundary.
 * [verify_rdd_d07.py](./verify_rdd_d07.py)
@@ -101,6 +103,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: I compare the synthetic disclosure clock across both products.
 * [verify_rdd_d19_receipts.py](./verify_rdd_d19_receipts.py)
   Run me when: checking recorded Loan Estimate and Closing Disclosure receipt provenance.
+* [verify_rdd_d20_comparison.py](./verify_rdd_d20_comparison.py)
+  Run me when: checking same-source pricing and distinct counteroffer notice scope in both roles.
 * [verify_rdd_d23.py](./verify_rdd_d23.py)
   Run me when: I verify redacted monitoring requests, context and review isolation.
 * [verify_rdd_decisions.py](./verify_rdd_decisions.py)

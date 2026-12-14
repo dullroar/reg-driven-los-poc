@@ -37,6 +37,12 @@ WITNESSES = (
         "Notice content and specific reasons require separate message proof; completion timing remains held.",
     ),
     (
+        "D04",
+        "verify_rdd_d04_withdrawal.py",
+        "json_object",
+        "Actual withdrawal and paper fallback are recorded. Paired same-day order and any queued notice stay held.",
+    ),
+    (
         "D05",
         "verify_rdd_territory_peer.py",
         "json_object",
@@ -85,10 +91,22 @@ WITNESSES = (
         "Separate allocations do not prove insurance sufficiency, policy status or missing contents.",
     ),
     (
+        "D17",
+        "verify_rdd_d17_atr.py",
+        "json_object",
+        "Changed terms require a new review. Native fractional APR and APOR inputs remain unavailable.",
+    ),
+    (
         "D19",
         "verify_rdd_d19.py",
         "d19",
         "Historical synthetic calendar cases do not establish all dates or borrower transactions.",
+    ),
+    (
+        "D20",
+        "verify_rdd_d20_comparison.py",
+        "json_object",
+        "The booked cases cover pricing and distinct receipt scopes. Broader cross-regime comparisons remain held.",
     ),
     (
         "D23",
@@ -164,6 +182,7 @@ SCOPES = {
     "D14": "los_with_paired_privacy_guard",
     "D15": "los_only",
     "D16": "los_amounts_with_standalone_synthetic_arithmetic",
+    "D17": "los_reviewed_terms_with_paired_unavailable",
     "D18": "los_with_paired_unavailable",
     "D21": "los_only",
     "D22": "los_only",
