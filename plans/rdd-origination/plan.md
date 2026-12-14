@@ -31,6 +31,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07e-reader-deltas](steps/07e-reader-deltas.md) | Preserve explicit review holds for identified local reader changes | 07b-year-end | worker |
 | [07d-setting-reader](steps/07d-setting-reader.md) | Read a dated setting from the matched LOS release | 07e-reader-deltas | worker |
 | [07f-setting-binding](steps/07f-setting-binding.md) | Distinguish legacy sources from broken release bindings | 07d-setting-reader | worker |
+| [07g-local-transport](steps/07g-local-transport.md) | Bound the local review subprocess and its pipes | 07f-setting-binding | worker |
 | [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding | worker |
 | [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07f-setting-binding | worker |
 | [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy | worker |
@@ -45,7 +46,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [14-map-mortgage](steps/14-map-mortgage.md) | Map HPML, ATR, TRID using native evidence | 11-snapshot | worker |
 | [15-map-notices](steps/15-map-notices.md) | Map ECOA, FCRA, ESIGN, VMI using native evidence | 11-snapshot | worker |
 | [16-map-other](steps/16-map-other.md) | Map HMDA, RESPA, MLA using native evidence | 11-snapshot | worker |
-| [17-client](steps/17-client.md) | Call the actual review command safely | 12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other | worker |
+| [17-client](steps/17-client.md) | Call the actual review command safely | 12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 07g-local-transport | worker |
 | [18-operation](steps/18-operation.md) | Expose the restricted read through operations and HTTP | 17-client | worker |
 | [18a-directory](steps/18a-directory.md) | Expose the 18 independent domain results and legacy aliases | 18-operation | worker |
 | [19-screen](steps/19-screen.md) | Give each audience one action on an existing screen | 18a-directory | worker |
