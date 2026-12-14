@@ -33,13 +33,16 @@ the projection does not decide covered-borrower status or other MLA duties.
 
 VMI has a partial dwelling projection using the same scoped MLA and HPML
 facts. Its evaluation date is the review clock, not an application date.
-The released VMI case has no application-date field, so the dated source
-selector remains unavailable. This projection does not send monitoring
-answers, request status, applicant type or purchase/refinance purpose. The
-ordinary independent review keeps VMI unavailable. The explicit synthetic
-March diagnostic can evaluate the partial case but cannot decide collection
-coverage. An unavailable HPML source also holds this VMI projection. The
-separate 1–4-unit definition is in [12 CFR 1002.13(a)(2)](https://www.ecfr.gov/current/title-12/section-1002.13).
+With an installed 1.2 release only, an actual application receipt may supply
+a separate dated selector. One fully allocated purchase of the same collateral
+and an explicitly primary natural-person applicant may also be projected from
+facts recorded by receipt; an explicitly recorded co-applicant is carried as
+present. Ambiguous or missing facts remain omitted. No monitoring answers or
+request status are sent, and restricted monitoring data must not be described
+as absent. Ordinary source selection remains constrained by the released dates;
+March synthetic assumptions require explicit diagnostic selection. An
+unavailable HPML source also holds this VMI projection. The separate 1–4-unit
+definition is in [12 CFR 1002.13(a)(2)](https://www.ecfr.gov/current/title-12/section-1002.13).
 
 The mappings establish only the recorded fields listed in the fragments. A
 ready case can still have open applicability, compliance and notice questions.
