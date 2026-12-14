@@ -374,18 +374,20 @@ def _escrow_policy(rt, event_date, act_date):
     from los.suite_data import read_los_policy_adoption
 
     result = []
+    snapshot_fields = ("bundle_id", "key", "row_id", "source", "as_of", "start", "end")
     for key, expected in (
         ("lender.d09.default_exemption", "no default claim"),
         ("lender.d09.independent_exception_support", "dated independently reviewed evidence for selected exception"),
+        ("lender.d09.qm_separate", "separate QM determination"),
     ):
         for day in (act_date, event_date):
             state = read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
             if state.status != "active" or state.selected is None or state.selected.value != expected:
                 raise FactError("The dated D09 policy is unavailable or requires review.")
             row = state.selected
-            result.append(
-                {name: getattr(row, name) for name in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end")}
-            )
+            if key != "lender.d09.qm_separate":
+                # Earlier assessments retain the snapshot of their exemption and independent-review policies.
+                result.append({name: getattr(row, name) for name in snapshot_fields})
     return result
 
 

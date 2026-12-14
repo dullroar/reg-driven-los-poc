@@ -12,6 +12,7 @@ from tests.api import test_rdd_ybs_experience as experience
 
 D06 = "lender.d06.experience_range_review"
 D09 = ("lender.d09.default_exemption", "lender.d09.independent_exception_support")
+QM_SEPARATE = "lender.d09.qm_separate"
 
 
 def _withheld_policy(key, selector_day, mode, seen):
@@ -47,10 +48,10 @@ def test_d06_selected_planned_date_does_not_admit_unknown_experience_policy(api,
     assert selected["key"] == D06 and selected["row_id"] == "d06-experience-range-review"
 
 
-@pytest.mark.parametrize("key", D09)
+@pytest.mark.parametrize("key", (*D09, QM_SEPARATE))
 @pytest.mark.parametrize("day_field", ["act", "event"])
 @pytest.mark.parametrize("mode", ["changed", "missing"])
-def test_d09_assessment_holds_when_either_exact_setting_is_unproved(api, monkeypatch, key, day_field, mode):
+def test_d09_assessment_holds_when_a_required_setting_is_unproved(api, monkeypatch, key, day_field, mode):
     document, _ = escrow.prepare(api)
     observation = escrow.assessment(document)
     selected_day = date.fromisoformat("2027-03-03" if day_field == "act" else observation["event_date"])

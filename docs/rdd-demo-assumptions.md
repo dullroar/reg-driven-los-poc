@@ -251,6 +251,15 @@ identical after the restricted records are added.
 [CFPB Regulation B monitoring](https://www.consumerfinance.gov/rules-policy/regulations/1002/13/)
 · [CFPB Regulation C Appendix B](https://www.consumerfinance.gov/rules-policy/regulations/1003/b/).
 
+### Separate QM and escrow evidence
+
+The local D09 escrow evidence writer also checks the released policy
+separating QM from the escrow exception assessment. It checks the act
+and planned event dates. A changed or missing active value holds
+the evidence act. The stored exemption and independent-review snapshots
+keep their existing shape, and the policy supplies no QM finding or
+escrow exemption.
+
 ### Optional county-limit review
 
 The default package remains Foundation 1.1. The isolated 1.3 package at
