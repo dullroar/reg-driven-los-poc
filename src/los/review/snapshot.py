@@ -176,6 +176,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if trid is not None:
             cases[DOMAINS.index("trid")] = trid[0]
             evidence.extend(trid[1])
+        from los.review.atr import mortgage_case
+
+        atr = mortgage_case(trid, hpml, request_ref, now, secret)
+        if atr is not None:
+            cases[DOMAINS.index("atr")] = atr[0]
+            evidence.extend(atr[1])
         from los.review.fzd import flood_case
 
         flood = flood_case(rt, application_id, request_id, request_ref, now, secret)
