@@ -25,6 +25,7 @@ def scanner():
 def isolated(tmp_path):
     for directory in ("src/los/rules", "src/los/deadlines", "suite_data/inventory", "data/reference"):
         shutil.copytree(ROOT / directory, tmp_path / directory, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(ROOT / "src/los/rdd_reader_deltas.json", tmp_path / "src/los/rdd_reader_deltas.json")
     return tmp_path
 
 
@@ -55,6 +56,12 @@ def test_exact_deltas_are_held_and_new_or_changed_occurrences_fail(scanner, isol
     path = isolated / "src/los/deadlines/rdd_rights.py"
     source = path.read_text()
     path.write_text(source + "\nNEW_UNREVIEWED_LITERAL = 'synthetic new reader site'\n")
+    with pytest.raises(ValueError, match="changed reader delta"):
+        scanner._held_reader_deltas(isolated, original)
+    path.write_text(source + "\nADDITIONAL = None\n")
+    with pytest.raises(ValueError, match="changed reader delta"):
+        scanner._held_reader_deltas(isolated, original)
+    path.write_text(source.replace('    "lender.d02.each_borrower_courtesy",\n', "", 1))
     with pytest.raises(ValueError, match="changed reader delta"):
         scanner._held_reader_deltas(isolated, original)
     path.write_text(source + "\n# Formatting does not create a reader.\n")

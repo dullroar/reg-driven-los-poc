@@ -42,4 +42,6 @@ effective. Step 10 owns later reviewed disposition and migration.
 
 ## Resume notes
 
-None yet.
+The pinned local receipt groups 387 added AST tuples and 644 occurrences by source path. Each group records a digest of its exact sorted kind, hash and count multiset, its source steps, a focused test and a review hold. The scanner checks this receipt against the sealed candidate inventory and the current AST. It does not update the receipt during validation or mark any site converted. Missing, stale, changed, forged or duplicate groups fail the scan. Strict mode still fails while a local group is held, even when no other mapping is pending.
+
+The receipt lives at `src/los/rdd_reader_deltas.json`, which the existing fixture copies. No reference-tree exception or Foundation data change is needed. The final local exact gate passed 16 tests and reported 614 mapping rows, 415 unconverted and five local groups held. A separate strict check failed as intended for those holds. The lead must run the unchanged gate on the host before promotion. Step 10 owns the remaining review and disposition.

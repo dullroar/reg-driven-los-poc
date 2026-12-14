@@ -18,7 +18,7 @@ from los.suite_data import verify_release  # noqa: E402
 
 FIELDS = ("kind", "key", "path", "reader", "test", "status", "owner", "reason", "evidence", "sha256")
 MAPPING = Path("docs/rdd-mapping.csv")
-READER_DELTAS = Path("data/reference/rdd-reader-deltas.json")
+READER_DELTAS = Path("src/los/rdd_reader_deltas.json")
 # A receipt change is a reviewed code change, never an automatic scan result.
 READER_DELTAS_SHA256 = "c668f2f17e6d1e957eec8cc76bf4df924107a5f1af933721047b4ced960f1edb"
 
@@ -247,18 +247,20 @@ def main() -> int:
         else:
             expected = _rows(path)
         pending = validate_mapping(ROOT, inventory(ROOT), expected)
-        if args.strict:
-            # Receipts document review holds, never an approved mapping.
-            raw = (ROOT / READER_DELTAS).read_bytes()
-            if hashlib.sha256(raw).hexdigest() != READER_DELTAS_SHA256:
-                raise ValueError("reader delta receipt digest mismatch")
-            held = len(json.loads(raw)["groups"])
-            if pending or held:
-                raise ValueError(f"{pending} setting evidence rows and {held} local reader groups remain held")
+        raw = (ROOT / READER_DELTAS).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != READER_DELTAS_SHA256:
+            raise ValueError("reader delta receipt digest mismatch")
+        held = len(json.loads(raw)["groups"])
+        # Receipts document review holds, never an approved mapping.
+        if args.strict and (pending or held):
+            raise ValueError(f"{pending} setting evidence rows and {held} local reader groups remain held")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"RDD coverage: {exc}", file=sys.stderr)
         return 1
-    print(f"RDD coverage: {len(expected)} inventory rows; {pending} setting evidence rows unconverted")
+    print(
+        f"RDD coverage: {len(expected)} inventory rows; {pending} setting evidence rows unconverted; "
+        f"{held} local reader groups held"
+    )
     return 0
 
 
