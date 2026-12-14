@@ -110,6 +110,49 @@ def test_notice_requires_matching_recorded_request_building_and_communication(mo
     assert "notice" not in mapped(rt)[0]["case"]
 
 
+def test_contents_allocation_requires_explicit_pledge_and_single_matching_active_policy(monkeypatch):
+    rt, facts, groups = sample(monkeypatch)
+    fact = lambda value, ident: SimpleNamespace(value=value, fact_id=ident, collected_at="2027-03-02T12:00:00+00:00")  # noqa: E731
+    groups["insurance_policy"] = [{"id": "p"}]
+    facts.update(
+        {
+            ("credit_request", "r", "flood_contents_collateral"): fact(
+                {
+                    "pledged": True,
+                    "building_id": "s",
+                    "reference": "contents schedule",
+                    "nfip_limit": "100000.00",
+                    "insurable_value": "80000.00",
+                },
+                11,
+            ),
+            ("insurance_policy", "p", "coverage_type"): fact("flood", 12),
+            ("insurance_policy", "p", "policy_kind"): fact("nfip", 13),
+            ("insurance_policy", "p", "flood_contents_building_id"): fact("s", 14),
+            ("insurance_policy", "p", "contents_coverage"): fact("50000.00", 15),
+            ("insurance_policy", "p", "building_coverage"): fact("250000.00", 18),
+            ("insurance_policy", "p", "building_allocations"): fact({"s": "250000.00"}, 19),
+            ("insurance_policy", "p", "effective_date"): fact(date(2027, 3, 1), 16),
+            ("insurance_policy", "p", "expiry_date"): fact(date(2028, 3, 1), 17),
+        }
+    )
+    case, evidence = mapped(rt)
+    assert case["case"]["collateral"]["personal_property"] is True
+    assert str(case["case"]["insurance"]["personal_property_coverage_amount"]) == "50000.00"
+    assert str(case["case"]["insurance"]["coverage_amount"]) == "250000.00"
+    assert str(case["case"]["insurance"]["personal_property_max_available_coverage"]) == "80000.00"
+    assert any(item["field"] == "/insurance/personal_property_coverage_amount" for item in evidence)
+    facts[("insurance_policy", "p", "contents_coverage")].value = "60000.00"
+    assert str(mapped(rt)[0]["case"]["insurance"]["personal_property_coverage_amount"]) == "60000.00"
+    facts[("insurance_policy", "p", "building_allocations")].value = {"s": "250000.01"}
+    assert "coverage_amount" not in mapped(rt)[0]["case"]["insurance"]
+    facts[("insurance_policy", "p", "flood_contents_building_id")].value = "other"
+    assert "personal_property_coverage_amount" not in mapped(rt)[0]["case"]["insurance"]
+    del facts[("credit_request", "r", "flood_contents_collateral")]
+    case, _ = mapped(rt)
+    assert "personal_property" not in case["case"]["collateral"] and "insurance" not in case["case"]
+
+
 def test_snapshot_wire_accepts_flood_evidence(seeded_rt, monkeypatch):
     from los.review.contract import _request, _wire
     from los.review.snapshot import snapshot

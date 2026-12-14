@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
@@ -148,6 +149,87 @@ def flood_case(rt, application, request, request_ref, now, secret):
             event = min(sends, key=lambda item: (item.occurred_at, item.event_id))
             case["notice"] = {"borrower_date": event.occurred_at.astimezone(zone).date().isoformat()}
             proof("/notice/borrower_date", f"event:{event.event_id}", event.occurred_at, event.recorded_at, unit="date")
+
+        # The contents schedule is a separate affirmative pledge, never a
+        # deduction from the existence or absence of a policy.
+        physical = current("structure", structures[0]["id"], "physical_building_id")
+        building_id = physical.value if physical else structures[0]["id"]
+        contents = current("credit_request", request, "flood_contents_collateral")
+
+        def money(value):
+            if isinstance(value, bool):
+                return None
+            try:
+                result = Decimal(str(value))
+                return (
+                    result
+                    if result.is_finite() and result >= 0 and result == result.quantize(Decimal("0.01"))
+                    else None
+                )
+            except (InvalidOperation, ValueError, TypeError):
+                return None
+
+        if contents and isinstance(contents.value, dict):
+            declared = contents.value
+            if (
+                declared.get("pledged") is True
+                and declared.get("building_id") == building_id
+                and isinstance(declared.get("reference"), str)
+                and declared["reference"].strip()
+                and (nfip := money(declared.get("nfip_limit"))) is not None
+                and nfip > 0
+                and (insurable := money(declared.get("insurable_value"))) is not None
+                and insurable > 0
+            ):
+                add("collateral/personal_property", contents, True)
+                add("insurance/personal_property_max_available_coverage", contents, min(nfip, insurable), unit="USD")
+                policies = fetch("SELECT id FROM insurance_policy WHERE collateral_id=?", (link["collateral_id"],))
+                scoped = []
+                ambiguous = False
+                for policy in policies:
+                    ident = policy["id"]
+                    coverage_type = current("insurance_policy", ident, "coverage_type")
+                    if not coverage_type:
+                        ambiguous = True
+                        continue
+                    if coverage_type.value != "flood":
+                        continue
+                    kind = current("insurance_policy", ident, "policy_kind")
+                    target = current("insurance_policy", ident, "flood_contents_building_id")
+                    amount = current("insurance_policy", ident, "contents_coverage")
+                    start = current("insurance_policy", ident, "effective_date")
+                    end = current("insurance_policy", ident, "expiry_date")
+                    if (
+                        kind
+                        and kind.value == "nfip"
+                        and target
+                        and target.value == building_id
+                        and amount
+                        and money(amount.value) is not None
+                        and start
+                        and end
+                        and type(start.value) is date
+                        and type(end.value) is date
+                        and start.value <= origin.value.astimezone(zone).date() <= end.value
+                    ):
+                        scoped.append((ident, amount))
+                    else:
+                        ambiguous = True
+                if len(scoped) == 1 and not ambiguous:
+                    ident, amount = scoped[0]
+                    add("insurance/personal_property_coverage_amount", amount, money(amount.value), unit="USD")
+                    allocation = current("insurance_policy", ident, "building_allocations")
+                    limit = current("insurance_policy", ident, "building_coverage")
+                    if (
+                        allocation
+                        and isinstance(allocation.value, dict)
+                        and set(allocation.value) == {building_id}
+                        and (allocated := money(allocation.value[building_id])) is not None
+                        and limit
+                        and (total := money(limit.value)) is not None
+                        and allocated <= total
+                    ):
+                        add("insurance/coverage_amount", allocation, allocated, unit="USD")
         return {"domain": "fzd", "state": "ready", "case": case}, evidence
     except (KeyError, TypeError, ValueError, ArithmeticError):
         return None
