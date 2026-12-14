@@ -35,3 +35,9 @@ wrong role/scope/release, malformed and oversized output, order,
 unknown links or evidence, and visible partial or unavailable
 states. Leave runtime snapshot freshness and role enforcement
 with 17 and 18. Use only local synthetic evidence.
+
+## Resume notes
+
+The receiver checks the installed release, reviewed v1 wire hashes, response shape, request identity and scoped evidence. The officer view can commit hidden comparison proofs. A paired examiner check must verify that commitment; the officer view alone cannot. The receiver does not verify native decisions. Step 17 owns native request validation and current snapshot freshness.
+
+The exact local gate passed 39 tests. The lead must run the exact host gate and compatibility review on the committed head.
