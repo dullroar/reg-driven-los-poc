@@ -87,24 +87,50 @@ def _latest(rt, app, request, kind):
     return max(matches, key=lambda e: e.event_id) if matches else None
 
 
+def _disposition(state, reason):
+    return {
+        "state": state,
+        "specialist_review_required": state != "screen_met",
+        "specialist_review_completed": False,
+        "reason": reason,
+    }
+
+
 def current_d15(rt, app, request):
-    """Return only a current independent screen; absence and stale inputs remain held."""
+    """Return the limited screen and a separate unresolved specialist-review disposition."""
     _scope(rt, app, request)
     sheet = _latest(rt, app, request, WORKSHEET)
     review = _latest(rt, app, request, REVIEW)
-    if not sheet or not review or review.payload.get("worksheet_event_id") != sheet.event_id:
-        return {"state": "held"}
+    if not sheet:
+        return _disposition("held", "worksheet_missing")
+    if not review or review.payload.get("worksheet_event_id") != sheet.event_id:
+        return _disposition("held", "independent_screen_missing")
     try:
         doc = _escrow_document(rt, app, sheet.payload["document"]["document_id"], rt.clock.now())
-        if (
-            doc != sheet.payload["document"]
-            or _proceeds(rt, request) != review.payload["proceeds"]
-            or _policy(rt, rt.clock.today()) != review.payload["policy"]
-        ):
-            return {"state": "held"}
+        if doc != sheet.payload["document"]:
+            return _disposition("held", "source_changed")
+        if _proceeds(rt, request) != review.payload["proceeds"]:
+            return _disposition("held", "request_evidence_changed")
+        if _policy(rt, rt.clock.today()) != review.payload["policy"]:
+            return _disposition("held", "policy_changed_or_unavailable")
     except (FactError, KeyError, TypeError):
-        return {"state": "held"}
-    return {"state": review.payload["state"], "worksheet_event_id": sheet.event_id, "review_event_id": review.event_id}
+        return _disposition("held", "source_unavailable")
+    state = review.payload["state"]
+    result = _disposition(
+        state, review.payload.get("reason", "legacy_review_required" if state != "screen_met" else "screen_met")
+    )
+    return {**result, "worksheet_event_id": sheet.event_id, "review_event_id": review.event_id}
+
+
+@operation(
+    "d15.status",
+    "GET",
+    "/applications/{application_id}/credit-requests/{credit_request_id}/d15-status",
+    summary="Read the limited D15 screen and required review",
+    roles=("underwriter", "compliance", "examiner"),
+)
+def status(call: Call):
+    return current_d15(call.rt, call.path["application_id"], call.path["credit_request_id"])
 
 
 @operation(
@@ -182,13 +208,23 @@ def review_screen(call: Call):
         raise FactError("Record an independent supported or uncertain judgment.")
     proceeds = _proceeds(rt, request)
     policy = _policy(rt, rt.clock.today())
-    state = "held"
-    if sheet.payload["complete"] and proceeds is not None and policy is not None:
+    state, reason = "held", "evidence_missing"
+    if policy is None:
+        reason = "policy_unavailable"
+    elif sheet.payload["complete"] and proceeds is not None:
         farm, total = Decimal(sheet.payload["agricultural"]), Decimal(sheet.payload["total"])
         pfarm, ptotal = Decimal(proceeds["agricultural"]), Decimal(proceeds["total"])
-        state = (
-            "screen_met" if judgment == "supported" and farm * 2 > total and pfarm * 2 > ptotal else "specialist_review"
-        )
+        aggregate_cmp, proceeds_cmp = farm * 2 - total, pfarm * 2 - ptotal
+        if judgment == "uncertain":
+            state, reason = "specialist_review", "independent_judgment_uncertain"
+        elif not aggregate_cmp or not proceeds_cmp:
+            state, reason = "specialist_review", "exactly_half"
+        elif (aggregate_cmp > 0) != (proceeds_cmp > 0):
+            state, reason = "held", "conflicting_measures"
+        elif aggregate_cmp > 0 and proceeds_cmp > 0:
+            state, reason = "screen_met", "screen_met"
+        else:
+            state, reason = "specialist_review", "both_below_half"
     event = record_event(
         rt,
         app,
@@ -201,6 +237,7 @@ def review_screen(call: Call):
             "policy": policy,
             "judgment": judgment,
             "state": state,
+            "reason": reason,
         },
     )
-    return {"state": state, "review_event_id": event.event_id}
+    return {**_disposition(state, reason), "review_event_id": event.event_id}

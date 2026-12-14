@@ -50,9 +50,9 @@ or compliance users. The reviewer explicitly chooses supported or uncertain.
 The review records both current allocation fact versions and the selected
 verified lender policy rows. Only complete worksheet and request measures,
 both strictly above one half, plus a supported independent judgment yield
-`screen_met`. Equality, any lower measure or uncertain judgment yields
-`specialist_review`; missing facts, incomplete worksheets or unavailable
-policy yield `held`. This screen is neither eligibility nor an approval. A new
+`screen_met`. Equality, both measures below one half or uncertain judgment yields
+`specialist_review`; conflicting measures, missing facts, incomplete worksheets
+or unavailable policy yield `held`. This screen is neither eligibility nor an approval. A new
 worksheet, corrected document metadata, changed allocation facts or changed
 policy selection holds the old review until independently reviewed again.
 The screen does not verify repayment, other-needs capacity, part-time approval,
@@ -72,9 +72,11 @@ each of the three values or moves its start date, and tests missing projection
 and the preceding date. The request and aggregate measures each have equality
 and one-cent-above tests through the recorded review operation.
 
-This maps only the two implemented greater-than-half screens. The third row,
-which calls for review of missing evidence, stays held: the operation holds
-missing inputs but does not record a specialist-review outcome for them. Other
-D15 obligations, evidence authenticity and the ELIG/native comparison remain
-held. The tests do not prove any borrower or worksheet facts outside their
+The synthetic interpretation of the borderline row keeps missing or invalidated
+inputs in `held` and separately marks independent specialist review required.
+Equality requires specialist review; conflicting measures hold the screen and
+require that review. A screen
+review is not a completed specialist review: no completion act is modeled,
+and status never asserts one. Other D15 obligations, evidence authenticity and
+the ELIG/native comparison remain held. The tests do not prove any borrower or worksheet facts outside their
 synthetic scope.
