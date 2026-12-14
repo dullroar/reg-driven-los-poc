@@ -1,6 +1,6 @@
 ---
 id: 09c-product-policy
-status: blocked
+status: pending
 depends_on: [07c-originator, 07j-policy-adoption]
 touches:
   - src/los/workflow/gates/mla_coverage_draft.py
@@ -57,6 +57,7 @@ The fee guard, MLA spouse and coverage operation callers, and
 MAPR and loan-term proof still need the shared workflow or source
 changes listed in the reader fragment.
 
+Resume only the historical compatibility correction against 07j.
 Retain this checkpoint and original combined acceptance. Use
 applicable source and verified acts before claiming the complete
 coverage outcomes.
