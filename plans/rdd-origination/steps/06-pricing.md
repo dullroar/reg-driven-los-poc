@@ -51,4 +51,14 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The rule uses the dated workbook row captured by the typed operation.
+It checks the request, property, rate-set date and active release
+binding before using that fact. The later appraisal notice clock uses
+the two stored determinations and the recorded duty transition. The
+earlier operational protection applies when that transition is unknown.
+
+Ralph ran the unchanged gate on the local host. All 95 tests passed.
+API parity covered 215 operations, and the rule-read check covered 24
+rule files. The sandbox FastAPI fixture had stalled. The new tests use
+synthetic pricing evidence. The unavailable future APOR observation
+remains a release evidence limit.
