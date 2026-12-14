@@ -298,6 +298,7 @@ def project_reference(root: Path, *, write: bool = False) -> int:
                 if None in row or any(value is None for value in row.values()) or not row[optional[name][0]]:
                     raise ValueError(f"invalid schema fragment: {name}")
     settings = _json((payload / "projections/los.json").read_bytes())["settings"]
+    lending = _json((payload / "config/lending.json").read_bytes())["settings"]
     matches = [s for s in settings if s["key"] == "policy.native.role_wide_delegations"]
     if len(matches) != 1 or len(matches[0]["rows"]) != 1 or matches[0]["rows"][0]["status"] != "known":
         raise ValueError("missing role-wide delegation evidence")
@@ -332,6 +333,7 @@ def project_reference(root: Path, *, write: bool = False) -> int:
             content = project_base_parameters(content, settings)
         elif name == "data/reference/holidays.csv":
             check_trid_holiday_projection(content, settings)
+            check_d19_calendar_defaults(content, settings, lending)
         rendered[target] = content
     for target, content in rendered.items():
         if write:
@@ -340,6 +342,76 @@ def project_reference(root: Path, *, write: bool = False) -> int:
         elif target.read_bytes() != content:
             raise ValueError(f"reference projection mismatch: {target.relative_to(root)}")
     return len(exported)
+
+
+def check_d19_calendar_defaults(native: bytes, settings: list[dict], lending: list[dict]) -> None:
+    """Check only the supported default calendar, not actual institution closures."""
+    from datetime import timedelta
+
+    from los.calendars import BD_G, BD_P, CD, Calendars, is_business_day
+
+    expected = {
+        "creditor_open_days": "Monday through Friday",
+        "holidays_closures": "exclude observed holidays and dated office closures",
+        "precise_calendar_separate": "precise business days and calendar days separate",
+    }
+    for suffix, value in expected.items():
+        key = "lender.d19." + suffix
+        projected = [item for item in settings if item.get("key") == key]
+        source = [item for item in lending if item.get("key") == key]
+        fields = ("key", "kind", "scope", "selector", "type", "unit", "rows")
+        if (
+            len(projected) != 1
+            or len(source) != 1
+            or any(projected[0].get(field) != source[0].get(field) for field in fields)
+            or source[0].get("reference") != "D19"
+            or "los" not in source[0].get("consumers", [])
+            or tuple(projected[0].get(field) for field in ("kind", "scope", "selector", "type", "unit"))
+            != ("policy", "lender_decision.d19." + suffix, "event_date", "text", "none")
+        ):
+            raise ValueError(f"missing or incompatible D19 default: {key}")
+        rows = projected[0].get("rows")
+        if not isinstance(rows, list) or len(rows) != 1:
+            raise ValueError(f"unsupported D19 default rows: {key}")
+        row = rows[0]
+        if any(
+            row.get(field) != expected_value
+            for field, expected_value in {
+                "id": "d19-" + suffix.replace("_", "-"),
+                "start": "2027-03-03",
+                "end": "ongoing",
+                "status": "known",
+                "owner": "fictional_lender",
+                "predecessor": "",
+                "decisions": ["D19"],
+                "value": value,
+            }.items()
+        ):
+            raise ValueError(f"unsupported D19 default row: {key}")
+
+    rows = csv.DictReader(io.StringIO(native.decode("utf-8")), strict=True)
+    holidays = {
+        date.fromisoformat(row["date"]): date.fromisoformat(row["observed_date"] or row["date"]) for row in rows
+    }
+    closure = date(2027, 3, 10)  # Synthetic only; this is not a recorded institutional closure.
+    calendar = Calendars(holidays=holidays, office_closed=frozenset({closure}))
+    monday = date(2027, 3, 1)
+    for offset in range(7):
+        day = monday + timedelta(days=offset)
+        if is_business_day(day, BD_G, calendar) != (offset < 5) or not is_business_day(day, CD, calendar):
+            raise ValueError("D19 weekday and calendar-day defaults differ")
+    observed, legal = date(2026, 7, 3), date(2026, 7, 4)
+    if (
+        holidays.get(legal) != observed
+        or is_business_day(observed, BD_G, calendar)
+        or not is_business_day(observed, BD_P, calendar)
+        or is_business_day(legal, BD_P, calendar)
+        or not is_business_day(legal, CD, calendar)
+        or is_business_day(closure, BD_G, calendar)
+        or not is_business_day(closure, BD_P, calendar)
+        or not is_business_day(closure, CD, calendar)
+    ):
+        raise ValueError("D19 observed, closure and precise calendar defaults differ")
 
 
 def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:

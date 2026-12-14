@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def projection(tmp_path, monkeypatch):
-    for name in ("projections", "inventory", "native/los/data/reference"):
+    for name in ("projections", "inventory", "config", "native/los/data/reference"):
         shutil.copytree(ROOT / "suite_data" / name, tmp_path / "suite_data" / name)
     shutil.copytree(ROOT / "data/reference", tmp_path / "data/reference")
     (tmp_path / "docs/institution").mkdir(parents=True)
@@ -59,6 +59,36 @@ def test_trid_precise_calendar_uses_the_released_legal_date_column(projection):
     path.write_bytes(suite_data._canonical(data))
     with pytest.raises(ValueError, match="TRID legal holiday dates disagree"):
         suite_data.project_reference(projection, write=True)
+
+
+@pytest.mark.parametrize("suffix", ["creditor_open_days", "holidays_closures", "precise_calendar_separate"])
+@pytest.mark.parametrize("mutation", ["projection_only", "both_changed", "missing"])
+def test_d19_default_requires_each_supported_source_row(projection, suffix, mutation):
+    key = "lender.d19." + suffix
+    assert suite_data.project_reference(projection) == 86
+    paths = [projection / "suite_data/projections/los.json"]
+    if mutation == "both_changed":
+        paths.append(projection / "suite_data/config/lending.json")
+    for path in paths:
+        data = json.loads(path.read_bytes())
+        if mutation == "missing":
+            data["settings"] = [item for item in data["settings"] if item["key"] != key]
+        else:
+            item = next(item for item in data["settings"] if item["key"] == key)
+            item["rows"][0]["value"] = "changed unsupported default"
+        path.write_bytes(suite_data._canonical(data))
+    with pytest.raises(ValueError, match="D19 default"):
+        suite_data.project_reference(projection, write=True)
+
+
+def test_calendar_reference_reader_remains_available_without_any_release(tmp_path):
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    shutil.copy2(ROOT / "data/reference/holidays.csv", reference / "holidays.csv")
+    shutil.copy2(ROOT / "data/reference/office_closed.csv", reference / "office_closed.csv")
+    calendars = Calendars.from_reference(reference)
+    assert not is_business_day(date(2026, 7, 3), BD_G, calendars)
+    assert is_business_day(date(2026, 7, 3), BD_P, calendars)
 
 
 def test_extra_file_and_historical_drift_are_rejected(projection):
