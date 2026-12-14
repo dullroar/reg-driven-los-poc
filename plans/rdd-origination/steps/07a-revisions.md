@@ -6,6 +6,7 @@ touches:
   - src/los/operations/valuations.py
   - src/los/operations/valuation_completion.py
   - src/los/services/valuation.py
+  - src/los/services/facts.py
   - src/los/web/routes/appraiser.py
   - src/los/web/templates/appraiser/item.html
   - src/los/deadlines/valuation_evidence.py
@@ -38,7 +39,7 @@ Read the root agent contract, this plan's goal, spec and [shared decisions](../r
 
 ## Work
 
-Implement D08 through an explicit revision act next to the existing completion on the assigned desk. Link both immutable EV-08 versions, source, reason, timestamp, actor and affected request. Reject blind overwrite, stale predecessor or identical replay as new evidence. Reopen affected checks. Keep delivery, waiver, HPML and Reg B determinations separate. Require authorized independent treatment for any clerical exception. Use the operation registry, preserve all existing permissions and regenerate affected API and data dictionary files. Include populated database upgrade and replay tests for any schema changes.
+Implement D08 through an explicit revision act next to the existing completion on the assigned desk. Link both immutable EV-08 versions, source, reason, timestamp, actor and affected request. Reject blind overwrite, stale predecessor or identical replay as new evidence. Guard current valuation content at the shared fact writer while preserving separate authorized workflow actions. Reopen affected checks. Keep delivery, waiver, HPML and Reg B determinations separate. Require authorized independent treatment for any clerical exception. Use the operation registry, preserve all existing permissions and regenerate affected API and data dictionary files. Include populated database upgrade and replay tests for any schema changes.
 
 ## Acceptance
 
