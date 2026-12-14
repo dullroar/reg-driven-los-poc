@@ -10,6 +10,7 @@ touches:
   - docs/what-this-proves.md
   - docs/regulatory-reporting.md
   - docs/extending.md
+  - docs/institution/rdd-decisions.md
   - docs/traceability.md
   - docs/walkthrough/**
   - docs/spec/README.md
@@ -22,6 +23,7 @@ touches:
   - tests/tools/test_check_docs.py
   - tests/tools/test_trace.py
   - tests/tools/test_reader_contract.py
+  - tests/tools/test_rdd_crosswalk.py
 lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_exec_brief.py && python3 scripts/dev.py test tests/tools/test_check_docs.py tests/tools/test_reader_contract.py && python3 scripts/build_indexes.py --check && python3 scripts/check_context.py
 requirements: [R4]
@@ -39,6 +41,11 @@ Read the root agent contract, this plan's goal, spec and [shared decisions](../r
 ## Work
 
 Write a plain WHY and full linked directory, tour, synthetic-data limits and direct overview, deck, foundation and Compliance links. Move commands, uv, local and paired launch, configuration promotion, clocks, opt-out, offline fallback, diagnosis and reset warning into GETTING_STARTED. Show the request and response in a small Mermaid sequence diagram. Explain 15 vs 18 plus policy auditor and draft reports. Migrate the existing check_docs.py quick-start and headless requirements to GETTING_STARTED with equal or stronger tests. Keep MIT, legal warning, links and architecture checks. Refresh the trace matrix with scripts/trace.py matrix, fix stale numeric range descriptions and preserve example excerpts. Review manual indexes, agent contract, both memories and CLAUDE forwarding. Regenerate indexes. Use the canonical 18-entry list, plus the separate auditor policy. Align AGENTS, memory, indexes, current docs and any counts with the checked release. Distinguish legacy group counts, known limitations, policy decisions and actual tests. Link the current issue and policy evidence. Preserve dated historical records.
+
+Point the institution decision guide to the release's decision record. Keep the
+interpretation tests checking the same 63 seed identities and step owners after
+the plan moves to the archive. Use the frozen issue inventory and recognize the
+active and archived locations for step ownership evidence.
 
 ## Acceptance
 
