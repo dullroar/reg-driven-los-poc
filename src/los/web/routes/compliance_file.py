@@ -79,3 +79,26 @@ async def compliance_file_page(request: Request, application_id: str, _user: Use
         application_id=application_id,
         found=found,
     )
+
+
+@router.get("/applications/{application_id}/credit-requests/{credit_request_id}/compliance-review")
+async def independent_review_page(request: Request, application_id: str, credit_request_id: str, user: UserDep):
+    """Show the authorized view for exactly one credit request."""
+    outcome = operate(request, "compliance_review.get", path={"application_id": application_id,
+                                                               "credit_request_id": credit_request_id})
+    if not outcome.ok:
+        raise HTTPException(status_code=outcome.status, detail=error_context(outcome)["message"])
+    roles = set(user["roles"]) & {"loan_officer", "examiner"}
+    data = outcome.data
+    role = next(iter(roles)) if len(roles) == 1 else None
+    response = data.get("review") if data.get("availability") == "available" else None
+    if (response is not None and (not isinstance(response, dict) or response.get("role") != role
+                                  or not isinstance(response.get("view"), dict)
+                                  or response["view"].get("kind") != role)):
+        data = {"availability": "unavailable"}
+        response = None
+    page = render(request, "compliance_file/independent_review.html", application_id=application_id,
+                  credit_request_id=credit_request_id, availability=data.get("availability", "unavailable"),
+                  response=response, review_role=role)
+    page.headers["Cache-Control"] = "no-store"
+    return page

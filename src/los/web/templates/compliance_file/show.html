@@ -53,7 +53,7 @@
     <tr><th>Credit request</th><th>Amount asked</th><th>Amount approved</th><th>Amount of the note</th><th>Purpose</th></tr>
     {% for c in head.credit_requests %}
     <tr>
-      <td>{{ c.product_id | label("credit_request.product_id") }}</td>
+      <td>{{ c.product_id | label("credit_request.product_id") }}{% if can("compliance_review.get") %}<br><a href="/applications/{{ application_id }}/credit-requests/{{ c.credit_request_id }}/compliance-review">Open independent review</a>{% endif %}</td>
       <td>{{ c.requested_amount | money }}</td>
       <td>{{ c.approved_amount | money }}</td>
       <td>{{ c.note_amount | money }}</td>

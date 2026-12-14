@@ -108,6 +108,7 @@
   {% for cr in app.credit_requests %}
   <article class="card credit-request">
     <h3><a href="/e/credit_request/{{ cr.credit_request_id }}">{{ ("credit_request:" ~ cr.credit_request_id) | name }}</a></h3>
+    {% if can("compliance_review.get") %}<p><a href="/applications/{{ aid }}/credit-requests/{{ cr.credit_request_id }}/compliance-review">Open independent review</a></p>{% endif %}
     <p>Requested amount: {{ cr.requested_amount | money }} · Credit form: {{ cr.credit_form | label("credit_request.credit_form") }}</p>
     <h4>Purposes</h4>
     <ul>{% for pu in cr.purposes %}<li>{{ pu.use_of_proceeds | label("UseOfProceeds") }}: {{ pu.amount | money }} ({{ pu.purpose_class | label("purpose_allocation.purpose_class") }})</li>{% else %}<li>No purpose yet.</li>{% endfor %}</ul>
