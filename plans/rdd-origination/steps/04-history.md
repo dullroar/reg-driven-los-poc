@@ -7,7 +7,11 @@ touches:
   - src/los/suite_data.py
   - src/los/db/**
   - src/los/operations/parameters.py
+  - src/los/rules/base.py
+  - src/los/rules/ar14_ybs.py
+  - src/los/rules/ar22_ability_to_repay.py
   - src/los/rules/determinations.py
+  - src/los/rules/engine.py
   - src/los/reports/lineage.py
   - data/reference/system_tables.d/rdd.csv
   - docs/data-dictionary.md
