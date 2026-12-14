@@ -93,6 +93,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: I compare the synthetic disclosure clock across both products.
 * [verify_rdd_d23.py](./verify_rdd_d23.py)
   Run me when: I verify redacted monitoring requests, context and review isolation.
+* [verify_rdd_decisions.py](./verify_rdd_decisions.py)
+  Run me when: I need a bounded paired replay of individual decision-evidence witnesses.
 * [verify_rdd_escrow_account.py](./verify_rdd_escrow_account.py)
   Run me when: you need to verify booked escrow evidence and changed payment terms.
 * [verify_rdd_flood.py](./verify_rdd_flood.py)
