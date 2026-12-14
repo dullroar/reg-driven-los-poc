@@ -1,6 +1,6 @@
 ---
 id: 09b-notice-policy
-status: pending
+status: blocked
 depends_on: [07c-originator, 07f-setting-binding]
 touches:
   - src/los/rules/ar01_primary_purpose.py
@@ -44,4 +44,16 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+The isolated worker checkpoint is `2efce3b` on
+`step/rdd-origination/09b-notice-policy`. It checks supported
+dated Regulation B rows, D03 policy, historical callers and
+per-consumer proposed score notices. It preserves review for
+unproved actual delivery and legal timing.
+
+The release does not establish the 2027 Regulation B clock or
+LOS-admitted current FCRA and VMI legal windows. The actual
+reduced decision and combined delivery, separate counteroffer
+clock, queued suppression, and documented monitoring inquiry
+still need the shared workflow owners or authorized source and
+evidence changes. Keep the protected notices and original family
+acceptance when resuming this checkpoint.

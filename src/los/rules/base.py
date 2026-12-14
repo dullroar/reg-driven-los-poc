@@ -147,6 +147,27 @@ class RuleContext:
             self.setting_reads.append(selected)
         return selected
 
+    def policy_adoption(self, key: str, *, unit: str, selector: str, value_type: str, as_of: date | None = None):
+        """Return proved policy adoption or review when the source cannot establish it."""
+        from los.suite_data import PolicyAdoption
+
+        lookup = getattr(self._source, "policy_adoption", None)
+        try:
+            value = (
+                lookup(
+                    key, as_of if as_of is not None else self.as_of, unit=unit, selector=selector, value_type=value_type
+                )
+                if lookup
+                else None
+            )
+            return (
+                value
+                if isinstance(value, PolicyAdoption) and value.status in ("active", "before_adoption", "review")
+                else PolicyAdoption("review")
+            )
+        except Exception:  # noqa: BLE001 - failed source cannot establish adoption
+            return PolicyAdoption("review")
+
     def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
         """Find a verified HVCRE act, if supported by the source."""
         lookup = getattr(self._source, "reclassification_event", None)

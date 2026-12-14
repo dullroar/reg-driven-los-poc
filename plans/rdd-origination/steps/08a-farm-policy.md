@@ -1,6 +1,6 @@
 ---
 id: 08a-farm-policy
-status: pending
+status: blocked
 depends_on: [07c-originator, 07f-setting-binding]
 touches:
   - src/los/rules/ar10_eligibility_class.py
@@ -41,4 +41,18 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+The clean worker checkpoint is `94848d4` on
+`step/rdd-origination/08a-farm-policy`. The local dated rule
+checks and mutation evidence are retained in the scoped reader
+fragment, along with the protected historical behavior.
+
+The approved charter and farm-credit authorities have narrow
+2026 source windows. There is no matching 2027 legal lending-limit
+row for the March base. Existing model and shared gates do not
+prove D05 no-peer search, D15 separate aggregate and second review,
+signed normal-year or complete entity ownership, and independent
+portfolio evidence. Candidate observations stay separate from final
+eligibility and booked flags.
+
+Resume when the applicable source and catalogued evidence are
+available. Preserve the original family acceptance and exact gate.

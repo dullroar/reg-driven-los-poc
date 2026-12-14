@@ -1,7 +1,7 @@
 ---
 id: 17-client
 status: pending
-depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other]
+depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 07h-review-response]
 touches:
   - src/los/review/client.py
   - src/los/review/contract.py
@@ -24,7 +24,7 @@ Read the root agent contract, this plan's goal, spec and [shared decisions](../r
 
 ## Work
 
-Register all mapping fragments. Implement the one-shot transport exactly as contract.md using a deployment-controlled absolute executable and working directory. Validate input and response through existing libraries or strict typed code. Verify role projection and all IDs and hashes. Keep schema locks and app state separate from deployment paths. Bound stdout, stderr, time and child lifetime. Never echo payloads, inherit credentials or fall back to a sample.
+Register all mapping fragments. Use the bounded one-shot transport from 07g with the deployment-controlled absolute executable and working directory. Validate input and response through existing libraries or strict typed code. Verify role projection and all IDs and hashes. Keep schema locks and app state separate from deployment paths. Bound stdout, stderr, time and child lifetime. Never echo payloads, inherit credentials or fall back to a sample.
 
 ## Acceptance
 

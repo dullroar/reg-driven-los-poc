@@ -1,8 +1,12 @@
 ---
 id: 08b-collateral-policy
 status: pending
-depends_on: [07c-originator, 07f-setting-binding]
+depends_on: [07c-originator, 07i-flood-order]
 touches:
+  - src/los/rules/base.py
+  - src/los/rules/sources.py
+  - src/los/services/flood_completion.py
+  - tests/api/test_rdd_flood_order.py
   - src/los/rules/ar13_collateral_evaluation_type.py
   - src/los/rules/ar13_income_capacity.py
   - src/los/rules/ar16_flood.py
@@ -43,3 +47,21 @@ assertions or approve a missing setting.
 CEV appraisal, flood maxima and HVCRE definition use checked LOS settings on the selected dates. Matched, unbound and broken bindings remain distinct. Selected rows and bundle IDs are included in successful outcomes. The synthetic bound-release tests mutate each of the three families. A known flood notice remains visible while same-request origination proof remains held. Legacy standalone rule fixtures keep their previous behavior.
 
 The local gate passed 248 tests before formatting. This checkpoint does not complete the original family acceptance: the sealed flood asset cutoff and lender profile are unavailable; the request-scoped flood origination evidence has no catalog or authorized writer; the closing gate needs the recorded building category to check contents; and HVCRE legal and risk-weight records do not cover later dates. D08 policy adoption and D11 notice timing, form and servicer readers remain open for the assigned integration writer. The covered CEV, NFIP and HVCRE rows are bounded snapshots, not authority for later dates. Do not treat the held fragment as conversion or approve any unsupported exception. The lead must rerun the exact host gate and the unchanged valuation revision HTTP regression.
+
+The current worker checkpoint is `c3a16eb` on
+`step/rdd-origination/08b-collateral-policy`. It retains the
+protected historical behavior and proves dated current CEV, NFIP
+and HVCRE choices with verified release mutation tests.
+
+The verified release lacks the needed flood asset cutoff and known
+lender profile. Later CEV/HVCRE dates have no matching authoritative
+rows. Current flood can preserve the independent coverage outcome
+while holding missing same-request origination proof. The authorized
+writer, scope evidence and explicit building category at G-05 still
+need integration, as do D08 adoption and D11 shared notice readers.
+
+Resume only the 07i integration through the verified read path.
+Keep actual source dates, the unsupported asset cutoff, building
+category and the original family acceptance in scope for later review.
+Preserve the exact original gate and this isolated checkpoint.
+Keep these unproved decisions under review in the family acceptance.
