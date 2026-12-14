@@ -8,7 +8,7 @@ The fixture rate-set date is 2027-03-01. It carries forward the verified Decembe
 
 The native auditor ran on the evaluated domain. Its missing-agent check stayed `unable_to_determine`. The other domain slots and skipped comparisons remain visible.
 
-- Reviewer revision: `382b2019776bbfa24fc20d657ef122c9c7318613`
+- Reviewer revision: `67f9445379e149df482c535f30322a984f100695`
 - Shared lock SHA-256: `9cb23b7a47e86d4ea260634ff69b21ecdff5207c5ab7271e383309c3b189f020`
-- LOS witness input SHA-256: `2c19da3d4c11b59b8a277565b9520c350e3d44175f3b13e117f8dda595c9bfc7`
+- LOS witness input SHA-256: `e0717dad55e286355114075e04ffbcd64c5e2bf643ceaec3658dc1de4f843e97`
 - Auditor: `review_required`

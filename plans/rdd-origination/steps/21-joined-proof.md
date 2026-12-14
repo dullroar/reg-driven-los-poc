@@ -166,3 +166,11 @@ two repaired entries passed independently at
 `59952fffca84cced75bf29fa4e5d60f3f98a2755`. Each witness retains its
 hold and evidence scope. The original all-family joined gate still
 requires full applicable-reader proof at a single eligible pair.
+
+The separate [March browser replay](../../../test-cases/results/cycle-11-march-booked.md)
+passed at LOS `6efd093e` against clean Compliance
+`67f9445379e149df482c535f30322a984f100695`. The workflow passed 141
+HTTP assertions before both authorized browser views reproduced
+the same commitments. The underwriter, approver and closer saw
+HTTP 403 on the review. The default APOR hold, the isolated
+synthetic case and the auditor's missing-agent result were visible.

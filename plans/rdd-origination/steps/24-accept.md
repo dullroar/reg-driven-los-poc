@@ -123,3 +123,8 @@ follow-up checks each distinct navigation URL once per reader role
 and maintains the page reads and access assertions. A separate run
 of that node completed in 38.09 seconds. The conditions differ, so
 these timings do not measure the change in full-suite runtime.
+
+The following reader and workflow changes used focused tests for the
+affected projection, dated policy selection, API roles and receipt
+mapping. Shared review changes used matched-pair replay. The canonical
+full checks remain the acceptance gate for a frozen eligible revision.
