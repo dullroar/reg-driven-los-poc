@@ -19,6 +19,28 @@ DAY = date(2027, 3, 3)
 ARGS = {"unit": "none", "selector": "event_date", "value_type": "text"}
 
 
+def test_verified_v11_binding_reads_setting(rt):
+    from los.suite_data import verify_release
+
+    root = Path(os.environ.get("RDD_REVIEW_V11_BUNDLE", str(ROOT)))
+    lock = verify_release(
+        root,
+        expected_revision=os.environ.get("RDD_REVIEW_V11_REVISION"),
+        expected_lock_sha256=os.environ.get("RDD_REVIEW_V11_LOCK_SHA256"),
+    )
+    assert lock["contract_version"] == "1.1"
+    existing = rt.conn.execute("SELECT parameters_json FROM rdd_release LIMIT 1").fetchone()[0]
+    rt.conn.execute(
+        "INSERT OR IGNORE INTO rdd_release VALUES (?, ?, ?)", (lock["bundle_id"], json.dumps(lock), existing)
+    )
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (lock["bundle_id"],))
+    selected = read_los_setting(rt.conn, KEY, DAY, root=root, **ARGS)
+    assert selected and selected.bundle_id == lock["bundle_id"]
+    assert selected.row_id == "d02-each-borrower-courtesy"
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert read_los_setting(rt.conn, KEY, DAY, root=root, **ARGS) is None
+
+
 @pytest.fixture
 def released_copy(tmp_path):
     shutil.copy2(ROOT / "suite.lock.json", tmp_path / "suite.lock.json")
