@@ -38,4 +38,19 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+The active matched-release HPML spread uses the dated source row.
+The 2026-10-07 boundary and the historical OI-02 Y row pass. A
+synthetic repin changes the spread decision. Its added 2027 row is test
+data, not an authority. The current D09 branch holds a claimed small
+creditor exception because no scoped and independently reviewed
+exception evidence is available. Other exemption paths stay separate.
+
+The matched QM path no longer reads native fee and asset defaults.
+The installed release does not admit its annual fee amounts or tier
+table to LOS and has no current 2027 asset row. The current 2026
+source snapshots do not form a complete QM legal window. D17 lacks
+the independent reconciliation evidence and writer needed for its
+policy tests. A separate change must add a scoped exception review
+record, authenticated independent reviewer, dated document and
+operation before a positive D09 claim can be proved. The original
+acceptance remains open; preserve the gate and historical fixtures.

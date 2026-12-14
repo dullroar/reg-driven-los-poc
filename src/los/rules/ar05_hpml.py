@@ -32,7 +32,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from los.rules.base import INDETERMINATE, UNKNOWN, MissingFact, Result, RuleContext, rule
+from los.rules.base import INDETERMINATE, UNKNOWN, DictSource, MissingFact, Result, RuleContext, rule
 from los.spec import implements
 
 HPML = "hpml"
@@ -231,8 +231,38 @@ def _threshold(
     ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date, collateral_id: str, pricing_id: str
 ) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
+    binding = _binding(ctx)
+    spreads = None
+    if binding != "legacy":
+        if binding != "matched":
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
+        row = ctx.setting(
+            "hpml.rate_spread_thresholds",
+            unit="none",
+            selector="rate_set_date",
+            value_type="object",
+            as_of=rate_set_date,
+        )
+        if (
+            row is None
+            or not isinstance(row.value, dict)
+            or row.value.get("operator") != "ge"
+            or row.value.get("unit") != "percentage_point"
+        ):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "dated_row")
+        try:
+            spreads = {
+                name: Decimal(row.value[name])
+                for name in ("subordinate_lien", "first_lien_above_limit", "first_lien_at_or_below_limit")
+            }
+            if any(not value.is_finite() or value < 0 for value in spreads.values()):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "invalid_row") from None
     if not first_lien:
-        return ctx.param("hpml_spread_subordinate"), "subordinate lien"
+        return (
+            spreads["subordinate_lien"] if spreads is not None else ctx.param("hpml_spread_subordinate")
+        ), "subordinate lien"
     year = rate_set_date.year
     name = f"conforming_limit.{year}.baseline_1_unit"
     limit = ctx.param(name, as_of=rate_set_date)  # check_rule_reads: ignore (annual table)
@@ -263,8 +293,14 @@ def _threshold(
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
         limit = applicable
     if amount > limit:
-        return ctx.param("hpml_spread_first_lien_jumbo"), "first lien jumbo"
-    return ctx.param("hpml_spread_first_lien_conforming"), "first lien conforming"
+        return (
+            spreads["first_lien_above_limit"] if spreads is not None else ctx.param("hpml_spread_first_lien_jumbo")
+        ), "first lien jumbo"
+    return (
+        spreads["first_lien_at_or_below_limit"]
+        if spreads is not None
+        else ctx.param("hpml_spread_first_lien_conforming")
+    ), "first lien conforming"
 
 
 def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
@@ -286,6 +322,13 @@ def _short_bridge_loan(ctx: RuleContext, credit_request_id: str) -> bool:
     return ctx.fact("credit_request", credit_request_id, "term_months") <= BRIDGE_LOAN_MAX_TERM_MONTHS
 
 
+def _binding(ctx: RuleContext) -> str:
+    # The standalone dictionary fixture has no binding, even when a test supplies APOR callbacks.
+    if isinstance(ctx._source, DictSource) and not callable(getattr(ctx._source, "binding_status", None)):
+        return "legacy"
+    return ctx.binding_status()
+
+
 def _escrow_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: str) -> str:
     """Return the first escrow exemption of 12 CFR 1026.35(b)(2) that applies, or an empty text."""
     if ctx.fact("collateral", collateral_id, "cooperative_unit", default=False):
@@ -298,7 +341,43 @@ def _escrow_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: s
         return "reverse_mortgage"
     if ctx.fact("credit_request", credit_request_id, "pace_financing", default=False):
         return "pace"
-    # Only an explicit Y gives the exemption. N or Unknown keeps the escrow requirement (OI-02).
+    binding = _binding(ctx)
+    if binding == "review":
+        raise MissingFact("parameter", "hpml_small_creditor_escrow_exempt", "verified_release")
+    if binding == "matched":
+        closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
+        if not isinstance(closing, date):
+            raise MissingFact("credit_request", credit_request_id, "expected_closing_date")
+        policy = ctx.setting(
+            "lender.d09.default_exemption", unit="none", selector="event_date", value_type="text", as_of=closing
+        )
+        independent = ctx.setting(
+            "lender.d09.independent_exception_support",
+            unit="none",
+            selector="event_date",
+            value_type="text",
+            as_of=closing,
+        )
+        if policy is not None or independent is not None:
+            if (
+                policy is None
+                or independent is None
+                or policy.value != "no default claim"
+                or independent.value != "dated independently reviewed evidence for selected exception"
+            ):
+                raise MissingFact("parameter", "lender.d09", "policy_review")
+            # No catalogued, independently authored evidence object is available yet.
+            raise MissingFact("credit_request", credit_request_id, "hpml_escrow_exception_evidence")
+        historic = ctx.setting(
+            "policy.native.hpml_small_creditor_escrow_exempt",
+            unit="none",
+            selector="consummation_date",
+            value_type="boolean",
+            as_of=closing,
+        )
+        if historic is None:
+            raise MissingFact("parameter", "hpml_small_creditor_escrow_exempt", "dated_row")
+        return "small_creditor" if historic.value is True else ""
     if ctx.param("hpml_small_creditor_escrow_exempt") == "Y":
         return "small_creditor"
     return ""

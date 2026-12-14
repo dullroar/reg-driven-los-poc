@@ -1,0 +1,31 @@
+setting,selected_row,reader,test,status,residual
+hpml.rate_spread_thresholds,hpml-spreads-snapshot,ar05_hpml._threshold,test_bound_spread_boundary_historical_exemption_and_missing_year; test_synthetic_repin_changes_real_rule_and_current_policy_holds,partial,2026-10-07 only; 2027 synthetic row is test data and needs verified legal source
+policy.native.hpml_small_creditor_escrow_exempt,native-hpml-small-creditor-escrow-exempt,ar05_hpml._escrow_exemption,test_bound_spread_boundary_historical_exemption_and_missing_year,partial,Historical row ends 2027-01-01; current 2027 row is unknown
+lender.d09.default_exemption,d09-default-exemption,ar05_hpml._escrow_exemption,test_synthetic_repin_changes_real_rule_and_current_policy_holds,partial,Current exception hold needs an independently authored and scoped evidence object
+lender.d09.independent_exception_support,d09-independent-exception-support,ar05_hpml._escrow_exemption,test_synthetic_repin_changes_real_rule_and_current_policy_holds,partial,Catalog and operation do not admit reviewer document and dated exception evidence
+lender.d09.qm_separate,d09-qm-separate,ar05_hpml and ar22_ability_to_repay,protected AR-05 and AR-22 tests,held,Separately supported current policy selection and exception evidence remain
+lender.d09.historic_replay,d09-historic-replay,ar05_hpml._escrow_exemption,test_bound_spread_boundary_historical_exemption_and_missing_year,partial,Historical behavior retained; row itself not a regulatory exception
+hpml.fhfa.national_one_unit,fhfa-national-2026,ar05_hpml._threshold,protected AR-05 tests,partial,Existing binding comparison and separate area and units evidence still apply
+hpml.fhfa.county_limits,fhfa-county-2026,ar05_hpml._threshold,protected AR-05 tests,partial,Keep current verified workbook and consummation principal checks
+lender.d10.apor_product_date,d10-apor-product-date,ar05_hpml.hpml,protected AR-05 tests,held,Prior APOR product and date evidence retained; policy row integration remains
+lender.d10.property_area_units,d10-property-area-units,ar05_hpml._threshold,protected AR-05 tests,held,Prior area evidence retained; policy row integration remains
+lender.d10.rate_set_limit,d10-rate-set-limit,ar05_hpml._threshold,protected AR-05 tests,held,Rate-set selection exists; policy row integration remains
+lender.d10.consummation_principal,d10-consummation-principal,workflow closing gate,protected workflow checks,held,Existing closing gate is outside this slice; confirm after integration
+lender.d10.verified_sources,d10-verified-sources,ar05_hpml._threshold,protected AR-05 tests,held,Policy row integration and reviewed 2027 spread source remain
+atr.qm.portfolio.maximum_term_months,atr-qm-term-reader-snapshot,ar22_ability_to_repay._qm,test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets,partial,Source available only on 2026-12-07
+atr.qm.annual_amounts,not admitted to LOS,ar22_ability_to_repay._qm,test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets,held,Compliance-only setting; do not use historical native tiers on bound release
+atr.qm.points_fees_tiers,not admitted to LOS,ar22_ability_to_repay._qm,test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets,held,Compliance-only table; no fallback on missing release
+atr.qm.small_creditor.asset_threshold,small-creditor-assets-2026,ar22_ability_to_repay._qm,test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets,held,No 2027 current asset row; prior year alternative needs its own eligible timing
+atr.qm.small_creditor.transfer_count,atr-qm-transfer-reader-snapshot,ar22_ability_to_repay._qm,none,held,2026-10-07 only; no joined supported QM case yet
+atr.qm.small_creditor.higher_priced_spread,atr-qm-spread-reader-snapshot,ar22_ability_to_repay._qm,none,held,2026-12-07 only; requires matched dated comparable APOR and pricing facts
+lender.d17.dti_tolerance,d17-dti-tolerance,services.atr,none,held,No catalogued independent DTI reconciliation evidence or writer in this slice
+lender.d17.residual_tolerance,d17-residual-tolerance,services.atr,none,held,No catalogued independent residual reconciliation evidence or writer in this slice
+lender.d17.tradeline_reconciliation,d17-tradeline-reconciliation,services.atr,none,held,Complete per-tradeline reconciliation evidence and independent review remain
+lender.d17.general_atr,d17-general-atr,services.atr,protected AR-22 tests,held,Native underwriting evidence exists; D17 adoption selection remains
+lender.d17.documented_portfolio_qm,d17-documented-portfolio-qm,ar22_ability_to_repay._qm,test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets,held,Full supported legal and policy windows and independent evidence remain
+lender.d17.prepayment_penalty,d17-prepayment-penalty,services.atr,none,held,Dated decision selection and nonpenalty evidence remain
+lender.d17.subject_dwelling_excluded,d17-subject-dwelling-excluded,services.atr._check_factors,protected AR-22 tests,held,No release decision row selection in the current path
+lender.d17.signed_ability_finding,d17-signed-ability-finding,services.atr.record,protected AR-22 tests,held,Signed review exists; D17 row integration remains
+lender.d17.nonpositive_residual_review,d17-nonpositive-residual-review,services.atr,none,held,Independent second review evidence and selected decision remain
+lender.d17.no_universal_cutoffs,d17-no-universal-cutoffs,services.atr,none,held,Selected policy verification remains
+lender.d17.positive_residual_insufficient,d17-positive-residual-insufficient,services.atr,none,held,Signed supported finding remains separately required
