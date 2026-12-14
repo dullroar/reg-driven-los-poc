@@ -51,6 +51,10 @@ DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
 # 12 CFR 1026.35(b)(2)(i)(C) and (c)(2)(vi) state "twelve months or less" in the text of the rule.
 # No parameter carries this value yet, and the step file fixes it. See the notes of the draft.
 BRIDGE_LOAN_MAX_TERM_MONTHS = 12
+FHFA_COUNTY = {
+    2026: "37bcc60143ee4f58ea2be1f6467122a99df7ba4ef71a11ff3c1cfe1fa81f2fd6",
+    2027: "e51647a55f183588a8c6848daf6e25affb0b36f9d9695ebe9efad51573e5398c",
+}
 
 
 @rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02", "AR-22"), outcomes=OUTCOMES, version="2")
@@ -77,8 +81,25 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
 
     pricing_id, rate_set_date = _latest_pricing_terms(ctx, credit_request_id)
     rate_spread = ctx.fact("pricing_terms", pricing_id, "rate_spread")
+    apor_date = ctx.fact("pricing_terms", pricing_id, "apor_table_date")
+    apor = ctx.fact("pricing_terms", pricing_id, "apor")
+    apr = ctx.fact("pricing_terms", pricing_id, "apr")
+    rate_type = ctx.fact("pricing_terms", pricing_id, "rate_type")
+    term = ctx.fact("pricing_terms", pricing_id, "apor_term_used")
+    if (
+        not isinstance(rate_set_date, date)
+        or rate_set_date > ctx.as_of
+        or not isinstance(apor_date, date)
+        or apor_date > rate_set_date
+        or (rate_set_date - apor_date).days > 7
+        or rate_type not in {"fixed", "adjustable"}
+        or not isinstance(term, int)
+        or term <= 0
+        or apr - apor != rate_spread
+    ):
+        raise MissingFact("pricing_terms", pricing_id, "comparable_apor_evidence")
     first_lien = ctx.fact("collateral_link", link_id, "lien_position") <= 1
-    threshold, lien_kind = _threshold(ctx, credit_request_id, first_lien, rate_set_date)
+    threshold, lien_kind = _threshold(ctx, credit_request_id, first_lien, rate_set_date, collateral_id, pricing_id)
 
     if rate_spread < threshold:
         return Result(
@@ -203,13 +224,42 @@ def _latest_pricing_terms(ctx: RuleContext, credit_request_id: str) -> tuple[str
     return latest
 
 
-def _threshold(ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date) -> tuple[Decimal, str]:
+def _threshold(
+    ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date, collateral_id: str, pricing_id: str
+) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
     if not first_lien:
         return ctx.param("hpml_spread_subordinate"), "subordinate lien"
     year = rate_set_date.year
     limit = ctx.param(f"conforming_limit.{year}.baseline_1_unit")  # check_rule_reads: ignore (annual table)
-    if _loan_amount(ctx, credit_request_id) > limit:
+    amount = _loan_amount(ctx, credit_request_id)
+    if amount > limit:
+        evidence = ctx.fact("credit_request", credit_request_id, "hpml_limit_evidence")
+        county = ctx.fact("collateral", collateral_id, "county_fips")
+        units = ctx.fact("collateral", collateral_id, "residential_units")
+        if (
+            not isinstance(evidence, dict)
+            or evidence.get("collateral_id") != collateral_id
+            or evidence.get("county_fips") != county
+            or evidence.get("units") != units
+            or evidence.get("year") != year
+            or evidence.get("rate_set_date") != rate_set_date.isoformat()
+            or evidence.get("pricing_terms_id") != pricing_id
+        ):
+            raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
+        try:
+            applicable = Decimal(evidence["amount"])
+        except (KeyError, TypeError, ValueError):
+            raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence") from None
+        if (
+            not applicable.is_finite()
+            or applicable < limit
+            or year not in FHFA_COUNTY
+            or evidence.get("source_sha256") != FHFA_COUNTY[year]
+        ):
+            raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
+        limit = applicable
+    if amount > limit:
         return ctx.param("hpml_spread_first_lien_jumbo"), "first lien jumbo"
     return ctx.param("hpml_spread_first_lien_conforming"), "first lien conforming"
 
@@ -365,6 +415,15 @@ def _require_prior_sale_review(ctx: RuleContext, request_id: str, collateral_id:
         )
     ):
         raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+    pricing_versions = evidence.get("pricing_versions")
+    pricing_ids = ctx.children("credit_request", request_id, "pricing_terms")
+    if not isinstance(pricing_versions, dict) or set(pricing_versions) != set(pricing_ids):
+        raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+    for pricing_id in pricing_ids:
+        for field in ("rate_set_date", "rate_spread", "note_rate", "rate_type", "apr"):
+            ctx.fact("pricing_terms", pricing_id, field, default=None)
+            if pricing_versions[pricing_id].get(field) != ctx.facts_read.get(f"pricing_terms:{pricing_id}:{field}"):
+                raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
     document_versions = evidence.get("document_versions")
     documents = (evidence.get("document_id"), evidence.get("contract_document_id"))
     if not isinstance(document_versions, dict) or any(not isinstance(doc, str) or not doc for doc in documents):

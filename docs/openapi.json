@@ -17847,6 +17847,135 @@
         ]
       }
     },
+    "/api/v1/credit-requests/{credit_request_id}/hpml-limit": {
+      "post": {
+        "description": "Select the verified FHFA county limit.\n\nRoles: Credit Analyst, Compliance Specialist.\n\nResolve the limit for the linked property and current rate date.",
+        "operationId": "valuations.select_hpml_limit",
+        "parameters": [
+          {
+            "description": "The ID of the credit request.",
+            "in": "path",
+            "name": "credit_request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "collateral_id": "example-id"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "collateral_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "collateral_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Select the verified FHFA county limit",
+        "tags": [
+          "valuations"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "underwriter",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/credit-requests/{credit_request_id}/hpml-prior-sale-review": {
       "post": {
         "description": "Record the written HPML prior sale review.\n\nRoles: Credit Analyst, Compliance Specialist.\n\nAttest to written sale and agreement records for the current request and collateral facts.",
@@ -21867,7 +21996,7 @@
     },
     "/api/v1/parameters/{name}": {
       "get": {
-        "description": "List each version of one parameter.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"parameter\", \"versions\": [{\"parameter_version_id\", \"value\", \"type\", \"unit\", \"effective_from\",\n\"effective_to\", \"mark\", \"source\", \"decision\", \"approved_by\", \"approved_at\"}], \"changes\": [{\"change_id\",\n\"new_value\", \"effective_from\", \"proposed_by\", \"proposed_at\", \"approved_by\", \"approved_at\", \"source\",\n\"status\"}]}`. The versions are oldest first. 404 for an unknown parameter.",
+        "description": "List each version of one parameter.\n\nRoles: any user, but not a user with only the role Appraiser.\n\nResult: `{\"parameter\", \"versions\": [{\"parameter_version_id\", \"value\", \"type\", \"unit\", \"effective_from\",\n\"effective_to\", \"mark\", \"source\", \"decision\", \"approved_by\", \"approved_at\"}], \"changes\": [{\"change_id\",\n\"new_value\", \"effective_from\", \"proposed_by\", \"proposed_at\", \"approved_by\", \"approved_at\", \"source\",\n\"status\"}], \"release\": {\"bundle_id\", \"status\", \"reads\"}}`. The release section compares today's selected\nrow with the database binding. The versions are oldest first. 404 for an unknown parameter.",
         "operationId": "parameters.history",
         "parameters": [
           {

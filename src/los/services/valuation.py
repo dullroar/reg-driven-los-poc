@@ -8,10 +8,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date, datetime
+from hashlib import sha256
+from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 from los.db.connection import transaction
 from los.errors import FactError
+from los.rules.ar05_hpml import FHFA_COUNTY
 from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.services.facts import application_of, create_row, record_facts
@@ -26,6 +31,91 @@ DATA_ENTRY_KINDS = frozenset({"applicant_estimate", "purchase_price", "avm"})
 INDEPENDENCE_CITATION = "12 CFR 614.4255"
 NO_TARGET_CITATION = "12 CFR 614.4250(a)(7)"
 CREDENTIAL_CITATION = "12 CFR 614.4260(b)"
+
+
+def _fhfa_limit(year: int, county: str, units: int) -> tuple[str, str]:
+    """Read one row from the pinned FHFA workbook after checking its bytes."""
+    digest = FHFA_COUNTY.get(year)
+    if (
+        digest is None
+        or not isinstance(county, str)
+        or len(county) != 5
+        or not county.isdigit()
+        or type(units) is not int
+        or units not in (1, 2, 3, 4)
+    ):
+        raise FactError("The selected year, county or unit count is not supported.")
+    path = Path(__file__).resolve().parents[3] / "suite_data" / "authorities" / "objects" / digest
+    try:
+        data = path.read_bytes()
+        if sha256(data).hexdigest() != digest:
+            raise ValueError("workbook digest mismatch")
+        from io import BytesIO
+
+        with ZipFile(BytesIO(data)) as workbook:
+            ns = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+            strings_root = ElementTree.fromstring(workbook.read("xl/sharedStrings.xml"))
+            strings = ["".join(node.itertext()) for node in strings_root.findall("x:si", ns)]
+            sheet = ElementTree.fromstring(workbook.read("xl/worksheets/sheet1.xml"))
+            matches = []
+            for row in sheet.findall("x:sheetData/x:row", ns)[2:]:
+                cells = {}
+                for cell in row.findall("x:c", ns):
+                    value = cell.findtext("x:v", namespaces=ns)
+                    if value is not None:
+                        cells[cell.attrib["r"].rstrip("0123456789")] = (
+                            strings[int(value)] if cell.get("t") == "s" else value
+                        )
+                if cells.get("A", "").zfill(2) + cells.get("B", "").zfill(3) == county:
+                    matches.append(cells.get("FGHI"[units - 1]))
+            if len(matches) != 1 or not matches[0] or not matches[0].isdigit():
+                raise ValueError("county row is missing or ambiguous")
+            return matches[0], digest
+    except (OSError, ValueError, KeyError, IndexError, ElementTree.ParseError, BadZipFile) as error:
+        raise FactError(f"The pinned FHFA county table cannot supply this limit: {error}") from None
+
+
+def record_hpml_limit(rt: Runtime, request: str, collateral: str, *, by: str) -> int:
+    """Resolve and record the dated FHFA limit for the current property and pricing."""
+    row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id = ?", (request,)).fetchone()
+    linked = rt.conn.execute(
+        "SELECT 1 FROM collateral_link WHERE credit_request_id = ? AND collateral_id = ?", (request, collateral)
+    ).fetchone()
+    if not row or not linked:
+        raise FactError("Select collateral linked to the request.")
+    county = rt.store.get("collateral", collateral, "county_fips")
+    units = rt.store.get("collateral", collateral, "residential_units")
+    rows = rt.conn.execute("SELECT id FROM pricing_terms WHERE credit_request_id = ?", (request,)).fetchall()
+    rates = [
+        (fact.value, r[0]) for r in rows if (fact := rt.store.get("pricing_terms", r[0], "rate_set_date")) is not None
+    ]
+    if not county or not units or not rates or not all(isinstance(day, date) for day, _ in rates):
+        raise FactError("Record the county, residential units and rate set date first.")
+    day, pricing = max(rates)
+    amount, digest = _fhfa_limit(day.year, county.value, units.value)
+    value = {
+        "collateral_id": collateral,
+        "county_fips": county.value,
+        "units": units.value,
+        "year": day.year,
+        "rate_set_date": day.isoformat(),
+        "pricing_terms_id": pricing,
+        "amount": amount,
+        "source_sha256": digest,
+    }
+    with transaction(rt.conn):
+        saved = rt.store.set(
+            "credit_request",
+            request,
+            "hpml_limit_evidence",
+            value,
+            source="system_derived",
+            collected_by=by,
+            as_of_date=rt.clock.today(),
+            change_reason="Select FHFA county limit",
+        )
+        run_rules(rt, row["application_id"], by=by)
+    return saved.fact_id
 
 
 def record_hpml_prior_sale_review(rt: Runtime, request: str, evidence: dict, *, by: str) -> int:
@@ -81,6 +171,14 @@ def _record_hpml_prior_sale_review(rt: Runtime, request: str, evidence: dict, *,
         }
         for doc in {sale, contract}
     }
+    pricing_rows = rt.conn.execute("SELECT id FROM pricing_terms WHERE credit_request_id = ?", (request,)).fetchall()
+    pricing_versions = {
+        row[0]: {
+            field: str(fact.fact_id) if (fact := rt.store.get("pricing_terms", row[0], field)) is not None else None
+            for field in ("rate_set_date", "rate_spread", "note_rate", "rate_type", "apr")
+        }
+        for row in pricing_rows
+    }
     value = {
         "application_id": application,
         "request_id": request,
@@ -95,6 +193,7 @@ def _record_hpml_prior_sale_review(rt: Runtime, request: str, evidence: dict, *,
         "attested_by": by,
         "fact_versions": versions,
         "document_versions": document_versions,
+        "pricing_versions": pricing_versions,
     }
     with transaction(rt.conn):
         saved = rt.store.set(

@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,hpml_limit_evidence,Record,,D,AR-05,5 AR-05,HPML county limit evidence,Selected FHFA county and unit limit for the rate date.

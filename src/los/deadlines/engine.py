@@ -473,6 +473,22 @@ def sync(rt: Runtime, application_id: str) -> None:
             if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
                 continue
             triggers = events_of(rt, application_id, rule.trigger)
+            if rule.spec_id == "DL-15":
+                from los.deadlines.notice_clocks import hpml_later_trigger
+
+                existing = rt.conn.execute(
+                    "SELECT trigger_event_id FROM deadline WHERE application_id = ? AND deadline_rule_id = 'DL-15' "
+                    "AND status != 'not_applicable' LIMIT 1", (application_id,)
+                ).fetchone()
+                if existing is None:
+                    triggers = [hpml_later_trigger(rt, application_id, trigger) or trigger for trigger in triggers]
+                else:
+                    saved = next(
+                        (event for event in events_of(rt, application_id, "determinations_changed")
+                         if event.event_id == existing[0]), None
+                    )
+                    if saved is not None:
+                        triggers = [saved]
             if rule.spec_id == "DL-07a":
                 from los.workflow.closing import TOLERANCE_OCCURRENCE
 
