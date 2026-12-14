@@ -1,7 +1,7 @@
 ---
 id: 03b-repin-review-wire
 status: pending
-depends_on: [07l-review-wire-v11]
+depends_on: [07o-repin-existing-binding]
 touches:
   - suite.lock.json
   - suite_data/**

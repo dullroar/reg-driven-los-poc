@@ -20,7 +20,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [02-pin](steps/02-pin.md) | Install the operator-verified foundation export | 01-import | operator |
 | [03-project](steps/03-project.md) | Make LOS reference data a checked projection | 02-pin | worker |
 | [03a-repin-foundation](steps/03a-repin-foundation.md) | Bind the plan to the verified settings and source release | 03-project | operator |
-| [03b-repin-review-wire](steps/03b-repin-review-wire.md) | Bind the plan to the verified 1.1 review release | 07l-review-wire-v11 | operator |
+| [03b-repin-review-wire](steps/03b-repin-review-wire.md) | Bind the plan to the verified 1.1 review release | 07o-repin-existing-binding | operator |
 | [04-history](steps/04-history.md) | Preserve dual approval, provenance and replay | 03-project | worker |
 | [05-interpret](steps/05-interpret.md) | Record the scoped LOS readings and tests to protect | 04-history | worker |
 | [06-pricing](steps/06-pricing.md) | Repair HPML branching and its downstream obligations | 05-interpret | worker |
@@ -41,6 +41,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07l-review-wire-v11](steps/07l-review-wire-v11.md) | Verify both review contract versions against the installed release | 03a-repin-foundation, 07h-review-response | worker |
 | [07m-flood-reader-inventory](steps/07m-flood-reader-inventory.md) | Record the exact flood-duty reader changes under review | 07i-flood-order | worker |
 | [07n-ybs-experience-evidence](steps/07n-ybs-experience-evidence.md) | Record a scoped farming experience range | 07j-policy-adoption | worker |
+| [07o-repin-existing-binding](steps/07o-repin-existing-binding.md) | Replay the checked reader with an existing 1.1 binding | 07l-review-wire-v11 | worker |
 | [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding | worker |
 | [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07i-flood-order | worker |
 | [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy | worker |
