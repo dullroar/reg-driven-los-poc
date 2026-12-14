@@ -24,6 +24,8 @@ threshold case and not the optional 1.3 paired exchange. G-03 also reports
 `G03_AR10_INELIGIBLE` for both two-unit rural-home applicants because the
 current AR-10 rural-home path requires a single unit; it reports incomplete
 ATR evidence, missing joint intent and application status in all three cases.
+[12 CFR 613.3030(a)(2)](https://www.ecfr.gov/current/title-12/chapter-VI/subchapter-B/part-613/subpart-A/section-613.3030)
+defines the rural home category as a single-family dwelling.
 A producer or other eligibility route needs independently supported facts and
 cannot be inferred from this fixture. The script does not create a decision,
 loan, booked event, escrow account, second appraisal or compliance finding.
