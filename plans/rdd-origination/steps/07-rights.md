@@ -1,6 +1,6 @@
 ---
 id: 07-rights
-status: pending
+status: done
 depends_on: [06a-baseline]
 touches:
   - src/los/deadlines/**
@@ -16,9 +16,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/deadlines/test_rdd_rights.py tests/reports/test_rdd_outcomes.py tests/workflow/test_rdd_rights.py tests/reports/test_regimes.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T01:49:10Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Separate lender reminders from evidenced legal obligations
