@@ -97,7 +97,7 @@ def record_activity_for_offer(c: Case, request: str, source: str):
 
 
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
-def hp01(c: Case, checkpoint=None):
+def hp01(c: Case, checkpoint=None, *, record_credit_action=None):
     p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p, include_repayment_source=False)
@@ -249,19 +249,22 @@ def hp01(c: Case, checkpoint=None):
         ),
         "record the underwriting standards",
     )
-    decided = c.ok(
-        c.api.post(
-            f"/applications/{app}/decision",
-            {"decision": "approve", "risk_rating": 3, "approved_terms": {request: p["terms"]}},
-            APPR1,
-        ),
-        "approve the credit",
-    )
-    c.expect(decided["status"] == "approved", "the status is approved", decided)
-    n01 = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, OFFICER)
-    if n01.status != 200:
-        c.note(f"The notice of action N-01 for an approval was refused: HTTP {n01.status} {n01.error}")
-    c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicants accept the commitment")
+    if record_credit_action is None:
+        decided = c.ok(
+            c.api.post(
+                f"/applications/{app}/decision",
+                {"decision": "approve", "risk_rating": 3, "approved_terms": {request: p["terms"]}},
+                APPR1,
+            ),
+            "approve the credit",
+        )
+        c.expect(decided["status"] == "approved", "the status is approved", decided)
+        n01 = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, OFFICER)
+        if n01.status != 200:
+            c.note(f"The notice of action N-01 for an approval was refused: HTTP {n01.status} {n01.error}")
+        c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicants accept the commitment")
+    else:
+        record_credit_action(c, ids, p)
     c.ok(
         c.api.post(f"/credit-requests/{request}/executed-terms", {"terms": p["terms"]}, CLOSER),
         "record the executed terms",

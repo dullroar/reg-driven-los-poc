@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -34,7 +35,7 @@ from los.web.app import create_app
 
 sys.path.insert(0, str(ROOT / "test-cases"))
 from cases import hp01  # noqa: E402
-from harness import Api, Case, CaseResult  # noqa: E402
+from harness import Api, Case, CaseResult, CheckFailed  # noqa: E402
 
 RECORD = ROOT / "test-cases/results/cycle-11-march-booked.md"
 MATRIX = ROOT / "test-cases/results/cycle-11-march-booked.csv"
@@ -55,7 +56,7 @@ def _stage_synthetic_apor(database):
         runtime.conn.commit()
 
 
-def _book(api):
+def _book(api, *, record_credit_action=None):
     """Run the existing HTTP workflow and capture only the selected request."""
     system_api = Api(str(api.client.base_url))
     result = CaseResult("HP-01", "Booked consumer home fixture")
@@ -73,7 +74,11 @@ def _book(api):
                 "assign the booked demo to the reviewing officer",
             )
 
-    hp01(Case(system_api, result), checkpoint=assign)
+    try:
+        hp01(Case(system_api, result), checkpoint=assign, record_credit_action=record_credit_action)
+    except CheckFailed as error:
+        codes = re.findall(r'"code": "([\w-]+)"', result.checks[-1].detail)
+        raise ValueError(f"booked workflow failed at {error}: {', '.join(codes)}") from None
     if not result.passed or not result.checks or not selected:
         raise ValueError(f"booked workflow did not pass: {[check.text for check in result.checks if not check.passed]}")
     return selected["application"], selected["request"], len(result.checks)
@@ -106,6 +111,14 @@ def _review(api, database, application, request):
     for field in ("input_digest", "decision_digest", "domains", "auditor"):
         if views[0][field] != views[1][field]:
             raise ValueError(f"role results differ on {field}")
+    day = _compare_native_hpml(database, application, request, views[1])
+    if api.get(path, "u-officer2").status_code != 403 or _database_digest(database) != before:
+        raise ValueError("assignment refusal or database integrity check failed")
+    return views[1], day
+
+
+def _compare_native_hpml(database, application, request, examiner_view):
+    """Verify both native readers against the same booked HPML spread inputs."""
     with open_session(database) as runtime:
         scoped = snapshot(runtime, application, request, "examiner")
         native_los = determinations.current(runtime.conn, "AR-05", request)
@@ -123,13 +136,11 @@ def _review(api, database, application, request):
         raise ValueError("LOS and Compliance selected different projected spread inputs or outcomes")
     _native_witness(
         scoped,
-        views[1],
+        examiner_view,
         {"hpml": {"HPML-SPREAD": "does_not_apply"}, "auditor": {"AUD-AGENTS": "unable_to_determine"}},
         march_fixture=True,
     )
-    if api.get(path, "u-officer2").status_code != 403 or _database_digest(database) != before:
-        raise ValueError("assignment refusal or database integrity check failed")
-    return views[1], hpml["case"]["rate_set_date"]
+    return hpml["case"]["rate_set_date"]
 
 
 def _screens(api, database, application, request):

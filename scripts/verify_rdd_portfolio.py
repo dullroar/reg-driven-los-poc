@@ -1,0 +1,337 @@
+"""Run me when: I verify native booked and adverse-action evidence through both suite consumers."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from los.review.contract import DOMAINS, _wire
+from los.review.hpml import MARCH_FIXTURE_REQUEST
+
+ROOT = Path(__file__).resolve().parents[1]
+DECISIONS = tuple(f"D{number:02d}" for number in range(1, 26))
+OBSERVED = {"satisfied", "not_satisfied", "not_applicable", "review_required", "unable_to_determine"}
+
+
+def validate_fixture_inventory(directory, native, decisions):
+    """Require independent positive, changed and missing examples for the released directory."""
+    if [row["key"] for row in directory["domains"]] != list(DOMAINS) or directory["auditor"]["key"] != "auditor":
+        raise ValueError("the fixture directory must list the 18 domains and separate auditor")
+    if [row["domain"] for row in native] != list(DOMAINS):
+        raise ValueError("native fixtures omit or duplicate a domain")
+    for entry, domain in zip(native, directory["domains"], strict=True):
+        authority = urlsplit(domain["authority_url"])
+        if authority.scheme != "https" or not authority.hostname or not entry["citation"]:
+            raise ValueError(f"fixture authority is missing for {entry['domain']}")
+        complete, changed, missing = (entry[name] for name in ("complete", "changed", "insufficient"))
+        if not complete["case"] or not changed["case"] or complete["case"] == changed["case"]:
+            raise ValueError(f"native fixture lacks a changed input for {entry['domain']}")
+        if not complete["target"] or not changed["target"] or complete["expected"] == changed["expected"]:
+            raise ValueError(f"native fixture lacks a changed outcome for {entry['domain']}")
+        if missing["state"] != "missing" or missing["expected"] != "not_run" or not missing["reason"]:
+            raise ValueError(f"native fixture hides a missing disposition for {entry['domain']}")
+    if [row["decision"] for row in decisions] != list(DECISIONS):
+        raise ValueError("the lender vectors must account for D01 through D25")
+    if any(not all(row.get(key) for key in ("key", "row_id", "expected", "selector", "as_of")) for row in decisions):
+        raise ValueError("a lender vector lacks its source and expected outcome")
+
+
+def _released_document(lock, relative):
+    payload = ROOT / "suite_data"
+    manifest = (payload / "manifest.json").read_bytes()
+    if hashlib.sha256(manifest).hexdigest() != lock["manifest_sha256"]:
+        raise ValueError("the installed manifest changed")
+    rows = [row for row in json.loads(manifest)["core"]["files"] if row["path"] == relative]
+    path = payload / relative
+    if len(rows) != 1 or path.is_symlink():
+        raise ValueError(f"unsealed fixture path {relative}")
+    raw = path.read_bytes()
+    if len(raw) != rows[0]["bytes"] or hashlib.sha256(raw).hexdigest() != rows[0]["sha256"]:
+        raise ValueError(f"fixture bytes changed for {relative}")
+    return json.loads(raw)
+
+
+def fixture_inventory():
+    """Read the fixture inputs from the authenticated installed bundle."""
+    lock, contracts, _ = _wire()
+    directory = contracts["contracts/directory.json"]
+    native = _released_document(lock, "vectors/domain-cases.json")["domains"]
+    decisions = _released_document(lock, "vectors/lender-mutations.json")["vectors"]
+    validate_fixture_inventory(directory, native, decisions)
+    return lock
+
+
+def _case_state(review, case):
+    rows = review["domains"]
+    if [row["domain"] for row in rows] != list(DOMAINS):
+        raise ValueError(f"{case} has an incomplete domain list")
+    proofs = review["view"]["comparisons"]
+    matched = {"match", "conflict", "different_scope"}
+    expected = {row["domain"]: row["comparison"] for row in rows if row["comparison"] in matched}
+    seen = {entry["domain"]: entry["proof"]["status"] for entry in proofs}
+    if len(seen) != len(proofs) or seen != expected:
+        raise ValueError(f"{case} claims a comparison without matching proof")
+    for row in rows:
+        if row["state"] in {"not_run", "unavailable", "missing_proof", "unable_to_determine"} and not row.get("reason"):
+            raise ValueError(f"{case} omits the reason for {row['domain']}")
+    return [{"case": case, **row} for row in rows]
+
+
+def _views(api, database, application, request, label, *, verify_native=None):
+    from verify_rdd_join import _checked, _database_digest
+
+    path = f"/applications/{application}/credit-requests/{request}/compliance-review"
+    before = _database_digest(database)
+    answers = []
+    for actor, role in (("u-officer", "loan_officer"), ("u-exam", "examiner")):
+        response = _checked(api.get(path, actor))
+        answer = response.json()
+        if response.headers.get("cache-control") != "no-store" or answer["availability"] != "available":
+            raise ValueError(f"{label} did not return the private review")
+        review = answer["review"]
+        if (review["role"], review["view"]["kind"]) != (role, role):
+            raise ValueError(f"{label} gave a role the wrong view")
+        answers.append(review)
+    officer, examiner = answers
+    for key in ("input_digest", "decision_digest", "comparison_digest", "domains", "auditor"):
+        if officer[key] != examiner[key]:
+            raise ValueError(f"{label} disagrees between the two views for {key}")
+    if set(officer["view"]) != {"kind", "summary", "actions"}:
+        raise ValueError(f"{label} exposed examiner fields to the officer")
+    if verify_native is not None:
+        verify_native(database, application, request, examiner)
+    if api.get(path, "u-officer2").status_code != 403 or _database_digest(database) != before:
+        raise ValueError(f"{label} allowed an unassigned actor or changed the database")
+    return _case_state(examiner, label), examiner["auditor"]["state"]
+
+
+def _unavailable_helper(api, database, application, request):
+    from verify_rdd_join import _checked, _database_digest
+
+    before = _database_digest(database)
+    reviewer = os.environ.pop("RDD_REVIEW_ROOT")
+    try:
+        response = _checked(api.get(f"/applications/{application}/credit-requests/{request}/compliance-review", "u-exam"))
+    finally:
+        os.environ["RDD_REVIEW_ROOT"] = reviewer
+    if response.json().get("availability") != "unavailable" or "review" in response.json():
+        raise ValueError("the reviewer returned a result after the helper was disabled")
+    if response.headers.get("cache-control") != "no-store" or _database_digest(database) != before:
+        raise ValueError("helper failure changed the database or returned a cacheable response")
+
+
+def _mark_fixture(database, request):
+    from los.operations.registry import open_session
+
+    with open_session(database) as runtime:
+        runtime.conn.execute("INSERT INTO app_setting (key, value) VALUES (?, ?)", (MARCH_FIXTURE_REQUEST, request))
+        runtime.conn.commit()
+
+
+def _denial(api, database):
+    from cases import d, deny, outcomes, to_underwriting
+    from flows import build_business, set_clock
+    from harness import OFFICER, UW2, Api, Case, CaseResult
+
+    fixture = Case(Api(str(api.client.base_url)), CaseResult("MARCH-DENIAL", "Scoped denial and written notice"))
+    set_clock(fixture, "2027-03-22")
+    ids = build_business(fixture, d.REINHOLT)
+    app, request = ids["app"], ids["request"]
+    fixture.ok(
+        fixture.api.post(f"/applications/{app}/assignment", {"assigned_officer_user_id": OFFICER}, OFFICER),
+        "assign the review to the acting officer",
+    )
+    outcomes(fixture, app)
+    to_underwriting(fixture, app)
+    set_clock(fixture, "2027-03-23")
+    decided = deny(fixture, app)
+    _mark_fixture(database, request)
+    waiting = _views(api, database, app, request, "denial_before_notice")
+    base = f"/decisions/{decided['decision_id']}"
+    fixture.ok(fixture.api.post(base + "/confirm-reasons", {}, UW2), "the second reviewer confirms the reasons")
+    fixture.ok(fixture.api.post(base + "/notice", {"method": "us_mail"}, OFFICER), "record the written denial notice")
+    sent = _views(api, database, app, request, "denial_after_notice")
+    for rows, _ in (waiting, sent):
+        for key in ("brr", "ecoa"):
+            if next(row for row in rows if row["domain"] == key)["state"] not in OBSERVED:
+                raise ValueError(f"{key} did not evaluate the recorded denial")
+    return (waiting, sent)
+
+
+def _counteroffer(fixture, ids, persona):
+    from flows import record_atr_review
+    from harness import APPR1, OFFICER, UW2
+
+    app, request = ids["app"], ids["request"]
+    reduced = {**persona["terms"], "amount": "284000.00"}
+    record_atr_review(fixture, app, request, ids["parties"], reduced, persona["request"]["term_months"])
+    response = fixture.api.post(
+        f"/applications/{app}/decision",
+        {
+            "decision": "counteroffer",
+            "risk_rating": 3,
+            "reasons": ["repayment_capacity"],
+            "counteroffer_terms": {request: reduced},
+            "counteroffer_expires_at": "2027-03-31",
+        },
+        APPR1,
+    )
+    if response.status != 200:
+        codes = [row.get("code") for row in response.error.get("blockers", [])]
+        raise ValueError(f"counteroffer refused: HTTP {response.status} {response.error.get('code')} {codes}")
+    result = fixture.ok(response, "record a counteroffer for a lower mortgage amount")
+    base = f"/decisions/{result['decision_id']}"
+    fixture.ok(fixture.api.post(base + "/confirm-reasons", {}, UW2), "confirm the counteroffer reasons")
+    fixture.ok(fixture.api.post(base + "/notice", {"method": "in_person"}, OFFICER), "give the counteroffer notice")
+    fixture.ok(fixture.api.post(f"/applications/{app}/counteroffer/accept", {}, OFFICER), "record acceptance")
+    fixture.ok(fixture.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "accept the closing commitment")
+    persona["terms"] = reduced
+
+
+def _ledgers(reviewer):
+    from check_rdd_issues import check_document, check_native_snapshot
+
+    original, seeds = check_document(ROOT)
+    check_native_snapshot(ROOT, original, seeds)
+    helper = Path(os.environ["RDD_REVIEW_PYTHON"])
+    check = subprocess.run(
+        [str(helper), "scripts/check_rdd_issues.py"],
+        cwd=reviewer,
+        capture_output=True,
+        check=True,
+        timeout=30,
+        env={"PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONUTF8": "1"},
+    )
+    if b"323 frozen issue IDs accounted for" not in check.stdout or len(original) != 63:
+        raise ValueError("the joined issue receipt must cover 63 LOS and 323 Compliance entries")
+    return 386
+
+
+def observe():
+    """Run real March workflows and capture stable domain states by scenario."""
+    sys.path.insert(0, str(ROOT / "test-cases"))
+    from verify_rdd_join import _http, _initialize, _reviewer_identity
+    from verify_rdd_march import _book, _compare_native_hpml, _source_hash, _stage_synthetic_apor
+
+    lock = fixture_inventory()
+    identity, digest = _reviewer_identity()
+
+    def input_hash():
+        digest = hashlib.sha256(_source_hash().encode())
+        digest.update(Path(__file__).read_bytes())
+        return digest.hexdigest()
+
+    source = input_hash()
+    issues = _ledgers(Path(os.environ["RDD_REVIEW_ROOT"]))
+    saved = os.environ.get("RDD_REVIEW_REF_KEY")
+    os.environ["RDD_REVIEW_REF_KEY"] = "suite-review-portfolio-test-only-2027"
+    try:
+        with tempfile.TemporaryDirectory(prefix="los-rdd-portfolio-") as folder:
+            root = Path(folder)
+            booking, denial, counteroffer = (root / f"{name}.sqlite3" for name in ("booking", "denial", "counteroffer"))
+            _initialize(booking, root / "book-seed")
+            _stage_synthetic_apor(booking)
+            _initialize(denial, root / "denial-seed")
+            _initialize(counteroffer, root / "counteroffer-seed")
+            _stage_synthetic_apor(counteroffer)
+            with _http(booking) as api:
+                app, request, _ = _book(api)
+                _mark_fixture(booking, request)
+                booked = _views(api, booking, app, request, "booked_home", verify_native=_compare_native_hpml)
+                _unavailable_helper(api, booking, app, request)
+            with _http(denial) as api:
+                scenarios = [booked, *_denial(api, denial)]
+            with _http(counteroffer) as api:
+                app, request, _ = _book(api, record_credit_action=_counteroffer)
+                _mark_fixture(counteroffer, request)
+                accepted = _views(api, counteroffer, app, request, "booked_counteroffer")
+                compared = {row["domain"] for row in accepted[0] if row["comparison"] == "different_scope"}
+                if compared != {"trid", "ecoa"}:
+                    raise ValueError("booked counteroffer did not distinguish the two observed receipt events")
+                scenarios.append(accepted)
+    finally:
+        if saved is None:
+            os.environ.pop("RDD_REVIEW_REF_KEY", None)
+        else:
+            os.environ["RDD_REVIEW_REF_KEY"] = saved
+    if _reviewer_identity() != (identity, digest) or input_hash() != source:
+        raise ValueError("portfolio inputs changed during verification")
+    return {
+        "bundle": lock["bundle_id"],
+        "lock": digest,
+        "reviewer": identity,
+        "los": source,
+        "issues": issues,
+        "rows": [row for rows, _ in scenarios for row in rows],
+        "auditor": {rows[0]["case"]: audit for rows, audit in scenarios},
+        "native_checks": {"booked_home hpml": "matched spread inputs and classification"},
+        "decision_results": [],
+    }
+
+
+def render(report):
+    evaluated = {row["domain"] for row in report["rows"] if row["state"] in OBSERVED}
+    missing = [key for key in DOMAINS if key not in evaluated]
+    lines = [
+        "# Local joined portfolio evidence",
+        "",
+        "The linked cases use real local HTTP and deterministic reviewers. Both signed-in audiences agree on the "
+        "decision commitments. The review leaves the synthetic databases unchanged.",
+        "Disabling the local helper returned a private unavailable state without changing the database.",
+        "",
+        f"- Foundation bundle: `{report['bundle']}`",
+        f"- Shared lock SHA-256: `{report['lock']}`",
+        f"- Reviewer revision: `{report['reviewer']}`",
+        f"- LOS witness input SHA-256: `{report['los']}`",
+        f"- Issue identities checked: {report['issues']}",
+        f"- Domains that returned native results: {', '.join(key for key in DOMAINS if key in evaluated)}",
+        f"- Domains requiring additional fixtures: {', '.join(missing)}",
+        "- Comparisons: "
+        + ", ".join(
+            f"{row['case']} {row['domain']} {row['comparison']}"
+            for row in report["rows"]
+            if row["comparison"] in {"match", "conflict", "different_scope"}
+        ),
+        "- Native LOS and Compliance parity: "
+        + ", ".join(f"{case} {result}" for case, result in report["native_checks"].items()),
+        "- Auditor states: " + ", ".join(f"{key} {state}" for key, state in report["auditor"].items()),
+        "",
+        "The native fixture inventory covers D01–D25. It provides input vectors for separate reader verification.",
+        "",
+    ]
+    columns = ("case", "domain", "state", "coverage", "comparison", "reason")
+    csv_file = io.StringIO(newline="")
+    writer = csv.writer(csv_file, lineterminator="\n")
+    writer.writerow(columns)
+    for row in report["rows"]:
+        writer.writerow(row.get(key, "") for key in columns)
+    return ("\n".join(lines), csv_file.getvalue())
+
+
+def require_full_acceptance(report):
+    """Protect the unscoped operator gate from an incomplete portfolio."""
+    evaluated = {row["domain"] for row in report["rows"] if row["state"] in OBSERVED}
+    missing = sorted(set(DOMAINS) - evaluated)
+    if missing:
+        raise ValueError("full joined evidence is missing native results for: " + ", ".join(missing))
+    if not report["native_checks"] and not any(row["comparison"] == "match" for row in report["rows"]):
+        raise ValueError("full joined evidence lacks a proven like-for-like comparison")
+    for root, python in (
+        (ROOT, sys.executable),
+        (Path(os.environ["RDD_REVIEW_ROOT"]), os.environ["RDD_REVIEW_PYTHON"]),
+    ):
+        gate = subprocess.run(
+            [python, "scripts/check_rdd_coverage.py", "--strict"], cwd=root, capture_output=True, timeout=80
+        )
+        if gate.returncode:
+            raise ValueError(f"full coverage is held in {root.name}: {gate.stderr.decode().strip()}")
+    if [row["decision"] for row in report["decision_results"]] != list(DECISIONS):
+        raise ValueError("the full case run must exercise D01 through D25 in the native readers")

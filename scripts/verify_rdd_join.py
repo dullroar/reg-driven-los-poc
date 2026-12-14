@@ -108,7 +108,7 @@ def _reviewer_identity():
     revision = git("rev-parse", "HEAD")
     if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
         raise ValueError("invalid reviewer revision")
-    pin = os.environ.get("RDD_REVIEW_REVISION", "83bb3b7cc4dee735931a4845aa985db19380018f")
+    pin = os.environ.get("RDD_REVIEW_REVISION", "e39d194dec13d3c3709f9cfea752b2922b0a28a9")
     if revision != pin:
         raise ValueError("reviewer revision differs from the PoC pin")
     local = (ROOT / "suite.lock.json").read_bytes()
@@ -361,23 +361,55 @@ def artifacts(witnessed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live-local", action="store_true", required=True)
-    parser.add_argument("--scope", choices=["poc"], required=True)
-    action = parser.add_mutually_exclusive_group(required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--live-local", action="store_true")
+    mode.add_argument("--fixtures", action="store_true")
+    parser.add_argument("--scope", choices=["poc", "portfolio"])
+    action = parser.add_mutually_exclusive_group()
     action.add_argument("--record", action="store_true")
     action.add_argument("--check-record", action="store_true")
     args = parser.parse_args()
+    if args.fixtures and (args.scope or args.record or args.check_record):
+        parser.error("--fixtures uses the released local test vectors without recording an operator witness")
+    if args.live_local and not (args.record or args.check_record):
+        parser.error("--live-local requires --record or --check-record")
     try:
-        summary, matrix = artifacts(witness())
+        if args.fixtures:
+            from verify_rdd_portfolio import fixture_inventory
+
+            fixture_inventory()
+            print("Verified the released 18-domain, auditor and D01–D25 fixture inventory")
+            return 0
+        if args.scope == "poc":
+            summary, matrix = artifacts(witness())
+            summary_path, matrix_path = SUMMARY, MATRIX
+        else:
+            from verify_rdd_portfolio import observe, render, require_full_acceptance
+
+            report = observe()
+            slug = "cycle-11-portfolio" if args.scope == "portfolio" else "cycle-11"
+            if args.scope is None:
+                require_full_acceptance(report)
+            summary, matrix = render(report)
+            summary_path = SUMMARY.with_name(f"{slug}-summary.md")
+            matrix_path = MATRIX.with_name(f"{slug}-matrix.csv")
         if args.record:
-            SUMMARY.write_text(summary, encoding="utf-8")
-            MATRIX.write_text(matrix, encoding="utf-8")
-        elif SUMMARY.read_text(encoding="utf-8") != summary or MATRIX.read_text(encoding="utf-8") != matrix:
-            raise ValueError("the scoped record differs from the current witness")
-    except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError, httpx.HTTPError) as error:
-        print(f"RDD PoC witness failed: {error}")
+            summary_path.write_text(summary, encoding="utf-8")
+            matrix_path.write_text(matrix, encoding="utf-8")
+        elif summary_path.read_text(encoding="utf-8") != summary or matrix_path.read_text(encoding="utf-8") != matrix:
+            raise ValueError("the committed record differs from the current witness")
+    except (
+        AssertionError,
+        OSError,
+        ValueError,
+        KeyError,
+        StopIteration,
+        subprocess.SubprocessError,
+        httpx.HTTPError,
+    ) as error:
+        print(f"RDD witness failed: {error}")
         return 1
-    print("RDD PoC witness verified")
+    print("RDD witness verified")
     return 0
 
 

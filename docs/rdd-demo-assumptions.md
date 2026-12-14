@@ -111,3 +111,18 @@ keeps its separate timing hold. Missing facts still hold comparisons.
 
 [Booked March witness](../test-cases/results/cycle-11-march-booked.md)
 · [Domain results](../test-cases/results/cycle-11-march-booked.csv).
+
+## Application receipt and counteroffer
+
+The synthetic mortgage records intake, the six items that trigger the disclosure,
+the credit decision, delivery of the counteroffer, acceptance and closing as
+separate acts. Intake and the sixth item may share a calendar date. The reviewer
+keeps their different source identities and reserves the Regulation B
+complete-application clock for independently evidenced completeness.
+Counteroffer acceptance establishes acceptance of the offered terms. TRID's
+released review input requires the consummation date. A file with confirmed
+six-item receipt that has yet to close shows a pending input and sends no
+substitute consummation date.
+[CFPB Regulation Z application definition](https://www.consumerfinance.gov/rules-policy/regulations/1026/2/)
+· [CFPB Regulation B definitions](https://www.consumerfinance.gov/rules-policy/regulations/1002/2/)
+· [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/).
