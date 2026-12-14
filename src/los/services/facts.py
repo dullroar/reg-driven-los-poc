@@ -6,10 +6,13 @@ service or a screen to write the facts of an entity row. `create_row` makes the 
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from los.db.connection import transaction
 from los.db.schema import parent_table
@@ -148,6 +151,23 @@ def record_facts(
     if entity == "application" and not WORKFLOW_ACTION_FACTS.isdisjoint(values):
         raise FactError("Only the application workflow sets the action taken and its date.", spec_ids=("WF-2",))
     with transaction(rt.conn):
+        escrow_fields = {"hpml_escrow_exception_assessment", "hpml_escrow_exception_approval"}
+        if entity == "credit_request" and escrow_fields.intersection(values):
+            if len(values) != 1:
+                raise FactError("Record one escrow evidence act at a time.")
+            attribute = next(iter(values))
+            value = _escrow_evidence(
+                rt,
+                entity_id,
+                attribute,
+                values[attribute],
+                by=by,
+                source=source,
+                as_of_date=as_of_date,
+                verification_status=verification_status,
+                document_id=supporting_document_id,
+            )
+            values = {attribute: value}
         if (
             entity == "valuation"
             and set(values) - {"relied_on_for_decision", "copies_delivered"}
@@ -249,3 +269,202 @@ def _record_element_once(rt: Runtime, application_id: str, element: str, by: str
 def fact_history(rt: Runtime, entity: str, entity_id: str, attribute: str) -> list[Fact]:
     """Return all versions of one fact, oldest first, for the screens."""
     return rt.store.history(entity, entity_id, attribute)
+
+
+def _escrow_instant(value):
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", value
+    ):
+        raise FactError("Give an actual evidence time with an offset.")
+    try:
+        offset = re.search(r"([+-])(\d{2}):(\d{2})$", value)
+        if offset and (int(offset.group(2)) > 23 or int(offset.group(3)) > 59):
+            raise ValueError
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if stamp.utcoffset() is None:
+            raise ValueError
+        return stamp
+    except ValueError:
+        raise FactError("Give an actual evidence time with an offset.") from None
+
+
+def _escrow_document(rt, application, document, at):
+    """Bind an application-linked document and its current versioned metadata."""
+    if not isinstance(document, str) or not document:
+        raise FactError("Link a recorded source document.")
+    events = [
+        e
+        for e in events_of(rt, application, "application_document_recorded")
+        if e.payload.get("document_id") == document and e.occurred_at <= at and e.recorded_at <= at
+    ]
+    if len(events) != 1:
+        raise FactError("The document must be recorded once on this application before the evidence act.")
+    names = ("document_type", "source", "received_or_generated_at", "effective_date", "expires_at", "hash")
+    facts = {name: rt.store.get("document", document, name) for name in names}
+    if any(
+        facts[name] is None
+        for name in ("document_type", "source", "received_or_generated_at", "effective_date", "hash")
+    ):
+        raise FactError("Record the source, received time, effective date and content hash of the document.")
+    from los.clock import INSTITUTION_ZONE
+
+    local_day = at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    if any(fact is not None and _escrow_instant(fact.collected_at) > at for fact in facts.values()):
+        raise FactError("The document metadata must be recorded before the evidence act.")
+    received = facts["received_or_generated_at"].value
+    effective = facts["effective_date"].value
+    digest = facts["hash"].value
+    expiry = facts["expires_at"].value if facts["expires_at"] else None
+    if (
+        not isinstance(received, datetime)
+        or received.utcoffset() is None
+        or received > at
+        or not isinstance(effective, date)
+        or effective > local_day
+        or (expiry is not None and (not isinstance(expiry, date) or expiry < local_day))
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        or not isinstance(facts["source"].value, str)
+        or not facts["source"].value.strip()
+    ):
+        raise FactError("The source document date, expiry or hash needs review.")
+    return {
+        "document_id": document,
+        "event_id": events[0].event_id,
+        "source_date": effective.isoformat(),
+        "source_hash": digest,
+        "versions": {name: str(fact.fact_id) if fact else None for name, fact in facts.items()},
+    }
+
+
+def _escrow_policy(rt, event_date, act_date):
+    """Select the independent D09 policy at both the act and planned event dates."""
+    from los.suite_data import read_los_policy_adoption
+
+    result = []
+    for key, expected in (
+        ("lender.d09.default_exemption", "no default claim"),
+        ("lender.d09.independent_exception_support", "dated independently reviewed evidence for selected exception"),
+    ):
+        for day in (act_date, event_date):
+            state = read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
+            if state.status != "active" or state.selected is None or state.selected.value != expected:
+                raise FactError("The dated D09 policy is unavailable or requires review.")
+            row = state.selected
+            result.append(
+                {name: getattr(row, name) for name in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end")}
+            )
+    return result
+
+
+def _escrow_evidence(rt, request, attribute, value, *, by, source, as_of_date, verification_status, document_id):
+    """Validate an assessment or independent review without deciding legal eligibility."""
+    from los.clock import INSTITUTION_ZONE
+
+    assessment_key = "hpml_escrow_exception_assessment"
+    approval_key = "hpml_escrow_exception_approval"
+    if not isinstance(value, dict) or source != "document" or verification_status != "stated":
+        raise FactError("Use a documented, stated escrow evidence act.")
+    if attribute == assessment_key:
+        keys = {
+            "application_id",
+            "request_id",
+            "selected_exception",
+            "event_date",
+            "document_id",
+            "source_date",
+            "source_vintage",
+            "observed_at",
+            "reason",
+        }
+    elif attribute == approval_key:
+        keys = {
+            "application_id",
+            "request_id",
+            "selected_exception",
+            "assessment_fact_id",
+            "document_id",
+            "reviewed_at",
+            "reason",
+        }
+    else:
+        raise FactError("Unknown escrow evidence act.")
+    if set(value) != keys or value.get("request_id") != request or value.get("selected_exception") != "small_creditor":
+        raise FactError("Select the exact request and supported exception evidence.")
+    application = rt.conn.execute("SELECT application_id FROM credit_request WHERE id=?", (request,)).fetchone()
+    user = rt.conn.execute("SELECT roles FROM app_user WHERE user_id=?", (by,)).fetchone()
+    if not application or value.get("application_id") != application["application_id"] or not user:
+        raise FactError("Select the exact application, request and staff user.")
+    roles = json.loads(user["roles"])
+    allowed = {"underwriter", "compliance"} if attribute == assessment_key else {"compliance"}
+    if not allowed.intersection(roles):
+        raise FactError("The user is not authorized for this evidence act.")
+    if not isinstance(value.get("reason"), str) or not value["reason"].strip():
+        raise FactError("Give a reason for the evidence act.")
+    if document_id != value.get("document_id"):
+        raise FactError("The supporting document must match the evidence act.")
+    when = _escrow_instant(value["observed_at" if attribute == assessment_key else "reviewed_at"])
+    now = rt.clock.now()
+    day = when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    supplied_day = as_of_date.isoformat() if isinstance(as_of_date, date) else as_of_date
+    if when > now or supplied_day != day.isoformat():
+        raise FactError("The actual evidence time and as-of date must agree and cannot be future.")
+    doc = _escrow_document(rt, application["application_id"], document_id, when)
+    closing = rt.store.get("credit_request", request, "expected_closing_date")
+    if closing is None or not isinstance(closing.value, date):
+        raise FactError("Record the planned consummation date for this request.")
+    if _escrow_instant(closing.collected_at) > when:
+        raise FactError("The planned date must be recorded before the evidence act.")
+    if closing.value < day:
+        raise FactError("The evidence must precede the planned consummation date.")
+    policy = _escrow_policy(rt, closing.value, day)
+    common = {
+        "attested_by": by,
+        "as_of_date": day.isoformat(),
+        "document_versions": doc,
+        "planned_event_fact_id": str(closing.fact_id),
+        "policy_rows": policy,
+        "evidence_status": "attested_only",
+    }
+    if attribute == assessment_key:
+        if (
+            value["event_date"] != closing.value.isoformat()
+            or value["source_date"] != doc["source_date"]
+            or type(value["source_vintage"]) is not int
+            or value["source_vintage"] != date.fromisoformat(doc["source_date"]).year
+        ):
+            raise FactError("The planned event, source date or vintage does not match its recorded evidence.")
+    else:
+        prior = rt.store.get("credit_request", request, assessment_key)
+        if not prior or type(value["assessment_fact_id"]) is not int or value["assessment_fact_id"] != prior.fact_id:
+            raise FactError("Review the exact current assessment version.")
+        if prior.collected_by == by or prior.value.get("attested_by") == by:
+            raise FactError("The reviewer must differ from the assessment author.")
+        if document_id == prior.supporting_document_id:
+            raise FactError("Use an independent review document.")
+        if when <= _escrow_instant(prior.collected_at):
+            raise FactError("The review must occur after the assessment was recorded.")
+        original = prior.value
+        prior_doc = _escrow_document(rt, application["application_id"], prior.supporting_document_id, when)
+        if (
+            original.get("document_versions") != prior_doc
+            or original.get("planned_event_fact_id") != str(closing.fact_id)
+            or original.get("policy_rows") != _escrow_policy(rt, closing.value, date.fromisoformat(prior.as_of_date))
+        ):
+            raise FactError("The assessment source, policy or planned event has changed.")
+        common["assessment_author"] = prior.collected_by
+        common["reviewer_role"] = "compliance"
+    stored = {**value, **common}
+    old = rt.store.get("credit_request", request, attribute)
+    if old and old.value == stored:
+        if (
+            old.collected_by != by
+            or old.source != source
+            or old.supporting_document_id != document_id
+            or old.as_of_date != day.isoformat()
+            or old.verification_status != verification_status
+        ):
+            raise FactError("An exact replay cannot change the original evidence metadata.")
+    elif old and attribute == approval_key and old.value.get("assessment_fact_id") == value["assessment_fact_id"]:
+        raise FactError("This assessment already has a review; retain its original evidence.")
+    return stored

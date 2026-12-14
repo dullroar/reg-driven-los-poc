@@ -330,6 +330,8 @@ One request for a credit facility inside an application.
 | `flood_escrow_payment_status` | Flood escrow payment status | Record | - | Legal requirement | AR-16 | Evidence of days past due prior nonperforming status permanent modification and full cure. |
 | `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
+| `hpml_escrow_exception_approval` | HPML escrow exception evidence review | Record | - | Legal requirement | AR-05 | Record independent review of an exact assessment version. This record does not grant an exception. |
+| `hpml_escrow_exception_assessment` | HPML escrow exception assessment | Record | - | Legal requirement | AR-05 | Document an explicitly selected exception and its request-scoped source assessment. This record does not establish legal eligibility. |
 | `hpml_limit_evidence` | HPML county limit evidence | Record | - | Derived | AR-05 | Selected FHFA county and unit limit for the rate date. |
 | `hpml_prior_sale_evidence` | HPML prior sale evidence | Record | - | Legal requirement | 133, 134, AR-05 | Documented review of the seller acquisition and consumer agreement. |
 | `hvcre_agricultural_evidence` | HVCRE agricultural exclusion evidence | Record | - | Legal requirement | 140 | Document application and credit request scope, collateral_id, bona_fide_farmer and agricultural_or_aquatic_needs, as_of_date, attested_by and document_id. |
