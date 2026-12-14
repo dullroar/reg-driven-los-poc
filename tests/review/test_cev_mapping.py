@@ -26,6 +26,7 @@ def _records(monkeypatch):
             "materiality": "original",
             "request_ids": '["loan"]',
             "valuation_id": "value",
+            "collateral_id": "property",
             "recorded_at": appraised.isoformat(),
             "facts_json": json.dumps({"valuation_kind": "appraisal", "effective_date": "2027-03-01"}),
         }

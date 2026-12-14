@@ -1,8 +1,4 @@
-"""Build a minimized review input from one LOS request.
-
-Only the BRR application receipt and recorded amounts are mapped here. Other
-domains remain explicitly limited until their native mappings have evidence.
-"""
+"""Build a minimized review input from one LOS request with recorded provenance."""
 
 from __future__ import annotations
 

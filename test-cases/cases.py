@@ -97,7 +97,7 @@ def record_activity_for_offer(c: Case, request: str, source: str):
 
 
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
-def hp01(c: Case, checkpoint=None, *, record_credit_action=None):
+def hp01(c: Case, checkpoint=None, *, record_credit_action=None, send_estimate=None):
     p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p, include_repayment_source=False)
@@ -183,7 +183,12 @@ def hp01(c: Case, checkpoint=None, *, record_credit_action=None):
     if checkpoint:
         checkpoint("before_estimate", c, ids, p)
     record_purchase_disclosure_evidence(c, ids, p)
-    le_sent = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the Loan Estimate")
+    if send_estimate is None:
+        le_sent = c.ok(
+            c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the Loan Estimate"
+        )
+    else:
+        le_sent = send_estimate(c, ids)
     c.expect(len(le_sent["communication_ids"]) >= 1, "the Loan Estimate is stored as a communication", le_sent)
     c.ok(
         c.api.post(

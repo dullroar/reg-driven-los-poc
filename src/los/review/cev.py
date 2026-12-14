@@ -26,7 +26,7 @@ def valuation_case(rt, application, request, request_ref, now, secret, trid):
         ):
             return None
         versions = rt.conn.execute(
-            "SELECT vv.* FROM valuation_version vv JOIN valuation v ON v.id=vv.valuation_id "
+            "SELECT vv.*, v.collateral_id FROM valuation_version vv JOIN valuation v ON v.id=vv.valuation_id "
             "JOIN collateral_link l ON l.collateral_id=v.collateral_id "
             "WHERE l.credit_request_id=? AND vv.application_id=?",
             (request, application),
@@ -70,7 +70,7 @@ def valuation_case(rt, application, request, request_ref, now, secret, trid):
         day = decision.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
         evaluation = {"kind": kind}
         collateral = {
-            "id": _ref(secret, "cev-collateral", valuation),
+            "id": _ref(secret, "cev-collateral", version["collateral_id"]),
             "kind": "real",
             "evaluation_in_file": True,
             "evaluation": evaluation,

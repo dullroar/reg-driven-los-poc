@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -197,6 +198,59 @@ def _counteroffer(fixture, ids, persona):
     persona["terms"] = reduced
 
 
+def _electronic_estimate(fixture, ids):
+    from flows import set_clock
+    from harness import OFFICER
+
+    sent = datetime.fromisoformat("2027-03-01T11:00:00-06:00")
+    set_clock(fixture, sent.isoformat())
+    base = f"/applications/{ids['app']}"
+    party = ids["primary"]
+
+    def evidence(kind, minutes_before, details):
+        recorded_at = sent - timedelta(minutes=minutes_before)
+        fixture.ok(
+            fixture.api.post(
+                base + "/electronic-delivery-evidence",
+                {
+                    "kind": kind,
+                    "party_id": party,
+                    "occurred_at": recorded_at.isoformat(),
+                    "evidence": {"reference": f"March electronic estimate {kind}", **details},
+                },
+                OFFICER,
+            ),
+            f"record the sourced electronic {kind}",
+        )
+
+    evidence("agreement", 80, {})
+    evidence("delivery", 60, {"notice_id": "N-08-LE", "retainable": True, "form": "pdf"})
+    evidence(
+        "consumer_consent",
+        20,
+        {
+            "disclosures_at": (sent - timedelta(minutes=55)).isoformat(),
+            "hardware_statement_at": (sent - timedelta(minutes=40)).isoformat(),
+            "confirmation_at": (sent - timedelta(minutes=10)).isoformat(),
+            "affirmative": True,
+            "electronic_confirmation": True,
+            "access_demonstrated": True,
+            "required_statement_complete": True,
+            "hardware_statement_complete": True,
+            "notice_ids": ["N-08-LE"],
+            "form": "pdf",
+        },
+    )
+    return fixture.ok(
+        fixture.api.post(
+            base + "/notices/N-08-LE/send",
+            {"method": "electronic", "credit_request_id": ids["request"], "recipient_party_id": party},
+            OFFICER,
+        ),
+        "send the scoped electronic Loan Estimate",
+    )
+
+
 def _ledgers(reviewer):
     from check_rdd_issues import check_document, check_native_snapshot
 
@@ -244,9 +298,11 @@ def observe():
             _initialize(counteroffer, root / "counteroffer-seed")
             _stage_synthetic_apor(counteroffer)
             with _http(booking) as api:
-                app, request, _ = _book(api)
+                app, request, _ = _book(api, send_estimate=_electronic_estimate)
                 _mark_fixture(booking, request)
                 booked = _views(api, booking, app, request, "booked_home", verify_native=_compare_native_hpml)
+                if next(row for row in booked[0] if row["domain"] == "esign")["state"] not in OBSERVED:
+                    raise ValueError("the electronic estimate did not reach the native consent review")
                 _unavailable_helper(api, booking, app, request)
             with _http(denial) as api:
                 scenarios = [booked, *_denial(api, denial)]
