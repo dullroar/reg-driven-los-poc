@@ -189,3 +189,18 @@ the Loan Estimate's creditor-open clock. This is a controlled comparison
 of the two calendars with the same dates and explicit closure evidence.
 It supplies no actual mailing or delivery event for a real loan.
 [CFPB Regulation Z business days](https://www.consumerfinance.gov/rules-policy/regulations/1026/2/).
+
+### Restricted monitoring context
+
+The D23 synthetic home application records a written monitoring request.
+The fixture records applicant refusal and the mode and presence details
+through the ordinary monitoring operation. A visible video applicant is
+handled in the in-person context. With no values and no documented visual
+observation, the associated reporting fields remain held. The otherwise
+matching non-video case can use the applicable no-information status.
+The first co-applicant is separately recorded as absent. No monitoring
+answer is created for any applicant in this fixture. The audit shows
+that underwriting reads are denied. The joined request commitment stays
+identical after the restricted records are added.
+[CFPB Regulation B monitoring](https://www.consumerfinance.gov/rules-policy/regulations/1002/13/)
+· [CFPB Regulation C Appendix B](https://www.consumerfinance.gov/rules-policy/regulations/1003/b/).
