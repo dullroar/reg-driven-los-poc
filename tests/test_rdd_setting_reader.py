@@ -165,3 +165,68 @@ def test_config_does_not_admit_compliance_only_key_even_if_projection_claims_it(
         )
         is None
     )
+
+
+def test_binding_status_separates_matched_legacy_and_orphan(rt):
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    ctx = RuleContext(source, DAY)
+    assert ctx.binding_status() == "matched"
+    assert ctx.matched_release() is not None and ctx.setting(KEY, **ARGS) is not None
+    assert RuleContext.for_test(as_of=DAY).binding_status() == "legacy"
+    original = rt.conn.execute("SELECT bundle_id FROM rdd_binding").fetchone()[0]
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert ctx.binding_status() == "legacy" and ctx.setting(KEY, **ARGS) is None
+    rt.conn.execute("PRAGMA foreign_keys = OFF")
+    rt.conn.execute("INSERT INTO rdd_binding VALUES (1, ?)", ("a" * 64,))
+    assert ctx.binding_status() == "review" and ctx.setting(KEY, **ARGS) is None
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id = ?", (original,))
+    rt.conn.execute("PRAGMA foreign_keys = ON")
+    assert ctx.binding_status() == "matched"
+
+
+def test_binding_wrong_lock_and_unavailable_evidence_stay_in_review(rt, monkeypatch):
+    import los.params
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    ctx = RuleContext(source, DAY)
+    original = rt.conn.execute("SELECT bundle_id,lock_json,parameters_json FROM rdd_release").fetchone()
+    incorrect = json.loads(original[1])
+    incorrect["foundation_revision"] = "0" * 40
+    other = "b" * 64
+    rt.conn.execute("INSERT INTO rdd_release VALUES (?, ?, ?)", (other, json.dumps(incorrect), original[2]))
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (other,))
+    assert ctx.binding_status() == "review" and ctx.setting(KEY, **ARGS) is None
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (original[0],))
+    monkeypatch.setattr(los.params, "release_evidence", lambda *args: (None, "unavailable", []))
+    assert ctx.binding_status() == "review"
+    assert ctx.matched_release() is None
+
+
+def test_matched_lock_does_not_substitute_for_verified_setting_bytes(rt, released_copy, monkeypatch):
+    import los.suite_data
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    ctx = RuleContext(source, DAY)
+    read = los.suite_data.read_los_setting
+    monkeypatch.setattr(
+        los.suite_data, "read_los_setting", lambda conn, key, day, **kw: read(conn, key, day, root=released_copy, **kw)
+    )
+    assert ctx.binding_status() == "matched" and ctx.setting(KEY, **ARGS) is not None
+    path = released_copy / "suite_data/projections/los.json"
+    content = path.read_bytes()
+    path.write_bytes(content.replace(b"lender.d02.each_borrower_courtesy", b"lender.d02.each_borrower_courtesx", 1))
+    assert ctx.binding_status() == "matched"  # This status authenticates the binding, not the payload.
+    assert ctx.setting(KEY, **ARGS) is None
+
+
+def test_partial_or_invalid_release_interface_cannot_fall_back():
+    class Partial:
+        def matched_release(self):
+            return None
+
+    class BadStatus:
+        def binding_status(self):
+            return "unexpected"
+
+    assert RuleContext(Partial(), DAY).binding_status() == "review"
+    assert RuleContext(BadStatus(), DAY).binding_status() == "review"
