@@ -58,6 +58,34 @@ def test_changed_or_ambiguous_collateral_is_not_inferred(monkeypatch):
     assert mapped(rt) is None
 
 
+def test_recorded_loan_date_requires_matching_consummation_event(monkeypatch):
+    rt, facts, _ = sample(monkeypatch)
+    original_query = rt.conn.execute
+    event = SimpleNamespace(event_id=9, occurred_at=AT, recorded_at=AT)
+    monkeypatch.setattr(hvcre, "events_of", lambda *args: [event])
+
+    def query(sql, args):
+        if "FROM term_set" in sql:
+            row = {"term_set_id": 1, "amount": "425000.00", "recorded_at": event.occurred_at.isoformat()}
+            return SimpleNamespace(fetchone=lambda: row)
+        return original_query(sql, args)
+
+    rt.conn.execute = query
+    for day in ("2024-12-31", "2025-01-01", "2025-12-31", "2026-01-01", "2026-01-02"):
+        instant = datetime.fromisoformat(day + "T12:00:00+00:00")
+        event.occurred_at = event.recorded_at = instant
+        facts[("loan", "l", "consummated_at")].value = instant
+        for fact in facts.values():
+            fact.collected_at = instant.isoformat()
+        case, _ = mapped(rt)
+        assert case["case"]["loan_date"] == day
+        assert "material_change_after_closing" not in case["case"]
+    event.occurred_at = datetime(2026, 1, 1, 12, tzinfo=UTC)
+    assert mapped(rt) is None
+    monkeypatch.setattr(hvcre, "events_of", lambda *args: [])
+    assert mapped(rt) is None
+
+
 def test_hvcre_wire_uses_only_scoped_facts(seeded_rt, monkeypatch):
     from los.review.contract import DOMAINS, _request, _wire, input_digest
     from los.review.snapshot import snapshot

@@ -58,9 +58,11 @@ def case(case_id: str, title: str):
     return register
 
 
-def record_ybs_scope(c: Case, request: str, authority: str, loan_type: str, treatment: str, document: str):
+def record_ybs_scope(
+    c: Case, request: str, authority: str, loan_type: str, treatment: str, document: str, *, year=2027
+):
     basis = {
-        "filing_year": 2027,
+        "filing_year": year,
         "lending_title": "title_i",
         "loan_type": loan_type,
         "record_type": "loan",
@@ -76,7 +78,7 @@ def record_ybs_scope(c: Case, request: str, authority: str, loan_type: str, trea
     )
 
 
-def record_activity_for_offer(c: Case, request: str, source: str):
+def record_activity_for_offer(c: Case, request: str, source: str, *, effective_date="2027-03-01"):
     """Record the dated fictional farm activity evidence for this offer."""
     return c.ok(
         c.api.post(
@@ -86,7 +88,7 @@ def record_activity_for_offer(c: Case, request: str, source: str):
                     "business_activity_class": {
                         "code": "farm_operation",
                         "source": source,
-                        "effective_date": "2027-03-01",
+                        "effective_date": effective_date,
                     }
                 }
             },
@@ -313,16 +315,24 @@ def hp01(c: Case, checkpoint=None, *, record_credit_action=None, send_estimate=N
 
 
 @case("HP-02", "Agricultural operating loan to a family LLC, with owner guarantors, to booked loan")
-def hp02(c: Case, checkpoint=None):
-    p = d.HARTWIG
-    set_clock(c, "2027-03-01")
-    ids = build_business(c, p)
+def hp02(c: Case, checkpoint=None, *, fixture_day="2027-03-01"):
+    p = {**d.HARTWIG, "expected_closing_date": fixture_day} if fixture_day != "2027-03-01" else d.HARTWIG
+    set_clock(c, fixture_day)
+    ids = build_business(c, p, tax_year=int(fixture_day[:4]) - 1)
     app, request = ids["app"], ids["request"]
     if checkpoint:
         checkpoint(c, ids, p)
     assign_originating_office(c, app)
-    record_activity_for_offer(c, request, "HP02 fictional farm operating plan")
-    record_ybs_scope(c, request, "producer", "production_intermediate_term", "included", "HP-02 producer loan record")
+    record_activity_for_offer(c, request, "HP02 fictional farm operating plan", effective_date=fixture_day)
+    record_ybs_scope(
+        c,
+        request,
+        "producer",
+        "production_intermediate_term",
+        "included",
+        "HP-02 producer loan record",
+        year=int(fixture_day[:4]),
+    )
     for owner in ids["owners"]:
         record(c, "party", owner, {"produces_agricultural_products": "Y"}, source="applicant_stated")
     found = outcomes(c, app)

@@ -709,7 +709,7 @@ def fund_and_book(c: Case, app, ids, p) -> str:
     return loan
 
 
-def build_business(c: Case, p: dict, channel="in_person") -> dict:
+def build_business(c: Case, p: dict, channel="in_person", *, tax_year=2026) -> dict:
     """Take an agricultural or business application with an entity applicant and its owners."""
     ids: dict = {}
     app = ids["app"] = c.ok(c.api.post("/applications", {"channel": channel}, OFFICER), "take the application")[
@@ -724,7 +724,12 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
         "party",
         entity,
         "financial_statement",
-        {"statement_type": "tax_return", "period_start": "2026-01-01", "period_end": "2026-12-31", "basis": "cash"},
+        {
+            "statement_type": "tax_return",
+            "period_start": f"{tax_year}-01-01",
+            "period_end": f"{tax_year}-12-31",
+            "basis": "cash",
+        },
     )
     for category, amount in e.get("income", [("crop_sales", e["gcfi"])]):
         child(
