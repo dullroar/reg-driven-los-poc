@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -205,9 +206,8 @@ def _electronic_estimate(fixture, ids):
     sent = datetime.fromisoformat("2027-03-01T11:00:00-06:00")
     set_clock(fixture, sent.isoformat())
     base = f"/applications/{ids['app']}"
-    party = ids["primary"]
 
-    def evidence(kind, minutes_before, details):
+    def evidence(party, kind, minutes_before, details):
         recorded_at = sent - timedelta(minutes=minutes_before)
         fixture.ok(
             fixture.api.post(
@@ -223,32 +223,59 @@ def _electronic_estimate(fixture, ids):
             f"record the sourced electronic {kind}",
         )
 
-    evidence("agreement", 80, {})
-    evidence("delivery", 60, {"notice_id": "N-08-LE", "retainable": True, "form": "pdf"})
-    evidence(
-        "consumer_consent",
-        20,
-        {
-            "disclosures_at": (sent - timedelta(minutes=55)).isoformat(),
-            "hardware_statement_at": (sent - timedelta(minutes=40)).isoformat(),
-            "confirmation_at": (sent - timedelta(minutes=10)).isoformat(),
-            "affirmative": True,
-            "electronic_confirmation": True,
-            "access_demonstrated": True,
-            "required_statement_complete": True,
-            "hardware_statement_complete": True,
-            "notice_ids": ["N-08-LE"],
-            "form": "pdf",
-        },
-    )
+    for party in ids["parties"]:
+        evidence(party, "agreement", 80, {})
+        evidence(party, "delivery", 60, {"notice_id": "N-08-LE", "retainable": True, "form": "pdf"})
+        evidence(
+            party,
+            "consumer_consent",
+            20,
+            {
+                "disclosures_at": (sent - timedelta(minutes=55)).isoformat(),
+                "hardware_statement_at": (sent - timedelta(minutes=40)).isoformat(),
+                "confirmation_at": (sent - timedelta(minutes=10)).isoformat(),
+                "affirmative": True,
+                "electronic_confirmation": True,
+                "access_demonstrated": True,
+                "required_statement_complete": True,
+                "hardware_statement_complete": True,
+                "notice_ids": ["N-08-LE"],
+                "form": "pdf",
+            },
+        )
     return fixture.ok(
         fixture.api.post(
             base + "/notices/N-08-LE/send",
-            {"method": "electronic", "credit_request_id": ids["request"], "recipient_party_id": party},
+            {"method": "electronic", "credit_request_id": ids["request"], "recipient_party_id": ids["primary"]},
             OFFICER,
         ),
         "send the scoped electronic Loan Estimate",
     )
+
+
+def _verify_reduced_amounts(database, application, request, examiner):
+    from verify_rdd_join import open_session, snapshot
+
+    with open_session(database) as runtime:
+        scoped = snapshot(runtime, application, request, "examiner")
+        terms = runtime.conn.execute(
+            "SELECT stage, amount FROM term_set WHERE credit_request_id=? ORDER BY term_set_id", (request,)
+        ).fetchall()
+    cases = {entry["domain"]: entry.get("case", {}) for entry in scoped["cases"]}
+    if scoped["input_digest"] != examiner["input_digest"]:
+        raise ValueError("the booked counteroffer no longer matches the reviewed snapshot")
+    brr, ecoa = cases["brr"], cases["ecoa"]
+    action = ecoa.get("counteroffer", {})
+    if (
+        brr.get("requested_amount") != Decimal("285000.00")
+        or brr.get("approved_amount") != Decimal("284000.00")
+        or [(row["stage"], Decimal(row["amount"])) for row in terms]
+        != [(stage, Decimal("284000.00")) for stage in ("approved", "executed", "booked")]
+        or ecoa.get("decision_type") != "counteroffer"
+        or action.get("accepted") is not True
+        or action.get("notice_sent") is not True
+    ):
+        raise ValueError("the accepted counteroffer no longer preserves requested, offered and booked facts")
 
 
 def _ledgers(reviewer):
@@ -309,7 +336,9 @@ def observe():
             with _http(counteroffer) as api:
                 app, request, _ = _book(api, record_credit_action=_counteroffer)
                 _mark_fixture(counteroffer, request)
-                accepted = _views(api, counteroffer, app, request, "booked_counteroffer")
+                accepted = _views(
+                    api, counteroffer, app, request, "booked_counteroffer", verify_native=_verify_reduced_amounts
+                )
                 compared = {row["domain"] for row in accepted[0] if row["comparison"] == "different_scope"}
                 if compared != {"trid", "ecoa"}:
                     raise ValueError("booked counteroffer did not distinguish the two observed receipt events")
@@ -330,7 +359,18 @@ def observe():
         "rows": [row for rows, _ in scenarios for row in rows],
         "auditor": {rows[0]["case"]: audit for rows, audit in scenarios},
         "native_checks": {"booked_home hpml": "matched spread inputs and classification"},
-        "decision_results": [],
+        "decision_results": [
+            {
+                "decision": "D03",
+                "status": "partial",
+                "evidence": "separate requested, approved and booked amounts, notice and acceptance",
+            },
+            {
+                "decision": "D20",
+                "status": "partial",
+                "evidence": "same-source HPML parity and distinct TRID and ECOA source events",
+            },
+        ],
     }
 
 
@@ -361,7 +401,11 @@ def render(report):
         + ", ".join(f"{case} {result}" for case, result in report["native_checks"].items()),
         "- Auditor states: " + ", ".join(f"{key} {state}" for key, state in report["auditor"].items()),
         "",
-        "The native fixture inventory covers D01–D25. It provides input vectors for separate reader verification.",
+        "The released fixture inventory identifies D01–D25. The local run exercised these portions:",
+        "",
+        *[f"- {row['decision']} ({row['status']}) — {row['evidence']}" for row in report["decision_results"]],
+        "",
+        "Complete verification for all 25 lender decisions remains open.",
         "",
     ]
     columns = ("case", "domain", "state", "coverage", "comparison", "reason")
@@ -390,5 +434,5 @@ def require_full_acceptance(report):
         )
         if gate.returncode:
             raise ValueError(f"full coverage is held in {root.name}: {gate.stderr.decode().strip()}")
-    if [row["decision"] for row in report["decision_results"]] != list(DECISIONS):
+    if [row["decision"] for row in report["decision_results"] if row["status"] == "verified"] != list(DECISIONS):
         raise ValueError("the full case run must exercise D01 through D25 in the native readers")

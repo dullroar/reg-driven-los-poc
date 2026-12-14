@@ -34,4 +34,8 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The local client and mapping gate exercises the 18 canonical request slots.
+The implemented fields, selected facts and remaining limits are in the
+[mapping fragments](../../../docs/mapping/README.md). Dedicated tests also
+exercise independent source changes, withheld evidence and request validation.
+Some slots still lack a supported LOS source and their mapping steps remain open.

@@ -19,6 +19,7 @@ Edit this index by hand. Add one line each time you add a file.
 | [regulatory-reporting.md](./regulatory-reporting.md) | The two report families, their boundaries and recipients, and the examiner evidence for the 15 live regimes. |
 | [rdd-acceptance.md](./rdd-acceptance.md) | Dated partial local checks, authority-link observations and open acceptance work. |
 | [rdd-demo-assumptions.md](./rdd-demo-assumptions.md) | Source citations, decisions and evidence limits for the joined origination and Compliance demonstration. |
+| [mapping/](./mapping/README.md) | Recorded sources and limitations for the independent review input. |
 | [rdd-issues.md](./rdd-issues.md) | Disposition, source revision and remaining work for each LOS issue in the frozen inventory. |
 | [openapi.json](./openapi.json) | The OpenAPI description of the API, which the Swagger page `/api/docs` shows. Made by `scripts/gen_api_docs.py`. |
 | [demo-script.md](./demo-script.md) | A 20-minute tour of the demonstration portfolio: who you are, where to go, what to point at. |

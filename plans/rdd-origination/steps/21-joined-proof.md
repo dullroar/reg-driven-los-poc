@@ -47,3 +47,11 @@ signed-in roles in Chromium. Both native sides classify the
 same projected spread, and the native auditor records the absence
 of other agents. The full gate still owns the other domain
 comparisons and proof for all 25 decision families.
+
+The [local portfolio](../../../test-cases/results/cycle-11-portfolio-summary.md)
+checks 386 frozen issue identities and reproduces role commitments, the
+native HPML result and the difference between intake receipt and the sixth
+TRID item in a booked counteroffer. Its matrix shows the domains that ran and
+the missing native evidence. Full joined acceptance also requires both strict
+reconciliation gates and complete, separately evidenced outcomes for all 25
+decision families.

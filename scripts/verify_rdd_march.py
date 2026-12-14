@@ -82,7 +82,7 @@ def _book(api, *, record_credit_action=None, send_estimate=None):
             send_estimate=send_estimate,
         )
     except CheckFailed as error:
-        codes = re.findall(r'"code": "([\w-]+)"', result.checks[-1].detail)
+        codes = re.findall(r"""["']code["']:\s*["']([\w-]+)["']""", result.checks[-1].detail)
         raise ValueError(f"booked workflow failed at {error}: {', '.join(codes)}") from None
     if not result.passed or not result.checks or not selected:
         raise ValueError(f"booked workflow did not pass: {[check.text for check in result.checks if not check.passed]}")
