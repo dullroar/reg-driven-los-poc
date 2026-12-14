@@ -251,7 +251,14 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
     if unit in ("while_owned", "life_of_loan_plus_years"):
         if not _has_loan(rt, application_id):
             return False, None  # No loan was made: the class does not apply.
-        ended = _event_day_of(rt, application_id, "loan_ownership_ended")
+        # A backdated payoff recorded later cannot release a record at an earlier review time.
+        observed = [
+            event
+            for event in events_of(rt, application_id, "loan_ownership_ended")
+            if event.recorded_at <= rt.clock.now()
+        ]
+        latest = _last_of(observed)
+        ended = event_day(latest) if latest is not None else None
         if ended is None:
             return True, None
         return True, ended if unit == "while_owned" else add_months(ended, 12 * _years(rt, rule, ended))
