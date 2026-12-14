@@ -85,6 +85,7 @@ def test_changed_county_and_incomplete_purpose_do_not_infer_scope(monkeypatch):
 
 
 def test_peer_notice_requires_complete_sourced_roster_and_exact_delivery(monkeypatch):
+    from los.notices import content
     from los.rules import determinations
     from los.workflow.gates import g05_g07
 
@@ -127,12 +128,14 @@ def test_peer_notice_requires_complete_sourced_roster_and_exact_delivery(monkeyp
         "created_at": send.isoformat(),
         "content": "notice",
         "content_sha256": sha256(b"notice").hexdigest(),
+        "data_snapshot": '{"scope":"r"}',
     }
     rt = SimpleNamespace(
         conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchone=lambda: row)),
         store=SimpleNamespace(get=lambda *args: meta.get(args)),
     )
     monkeypatch.setattr(determinations, "current", lambda *args: SimpleNamespace(outcome="notice_required"))
+    monkeypatch.setattr(content, "n11_data", lambda *args: {"scope": "r"})
     monkeypatch.setattr(g05_g07, "_territory_review_blocker", lambda *args, **kwargs: None)
     monkeypatch.setattr(terr, "events_of", lambda *args: [event])
 
@@ -157,6 +160,9 @@ def test_peer_notice_requires_complete_sourced_roster_and_exact_delivery(monkeyp
     assert "similar_credit_institutions" not in run()[0]
     review["similar_credit_search"]["peers"]["peer"]["policy_date"] = "2027-01-01"
     row["recipient_party_id"] = "other"
+    assert "similar_credit_institutions" not in run()[0]
+    row["recipient_party_id"] = "peer"
+    row["data_snapshot"] = '{"scope":"other"}'
     assert "similar_credit_institutions" not in run()[0]
 
 

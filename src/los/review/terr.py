@@ -1,6 +1,7 @@
 """Map a booked operating loan without assuming current charter geography."""
 
 import hashlib
+import json
 from datetime import date, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -191,6 +192,7 @@ def _peer_notices(rt, application, request, origin, day, case, proof, secret):
     """Use only a documented, explicitly searched roster and matching N-11 sends."""
     if case.get("operations_location") != "partly_outside" or case.get("headquarters_location") != "within":
         return
+    from los.notices.content import n11_data
     from los.rules.determinations import current
     from los.workflow.gates.g05_g07 import _territory_review_blocker
 
@@ -206,6 +208,7 @@ def _peer_notices(rt, application, request, origin, day, case, proof, secret):
         or _territory_review_blocker(rt, application, day, candidate=origin) is not None
     ):
         return
+    expected = n11_data(rt, application, request)
     doc_hash = rt.store.get("document", fact.supporting_document_id, "hash")
     doc_date = rt.store.get("document", fact.supporting_document_id, "effective_date")
     if (
@@ -279,6 +282,7 @@ def _peer_notices(rt, application, request, origin, day, case, proof, secret):
                     and row["template_id"] == "N-11"
                     and row["method"] == event.payload["method"]
                     and row["sent_at"] == event.payload.get("sent_at")
+                    and json.loads(row["data_snapshot"]) == expected
                     and _instant(row["sent_at"]) == event.occurred_at
                     and _instant(row["created_at"]) < origin
                     and hashlib.sha256(row["content"].encode()).hexdigest() == row["content_sha256"]
