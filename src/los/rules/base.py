@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 INDETERMINATE = "indeterminate"
 UNKNOWN = "Unknown"  # the third value of the `Tri` type (specification 0.3)
@@ -166,6 +166,22 @@ class RuleContext:
         """Return the release bound to this source only when the checkout matches."""
         lookup = getattr(self._source, "matched_release", None)
         return lookup() if lookup else None
+
+    def binding_status(self) -> Literal["legacy", "matched", "review"]:
+        """Separate unbound historical sources from a failed active release.
+
+        A matched lock alone does not verify any setting: use `setting` for the selected row.
+        """
+        lookup = getattr(self._source, "binding_status", None)
+        if lookup is None:
+            return (
+                "review" if hasattr(self._source, "matched_release") or hasattr(self._source, "setting") else "legacy"
+            )
+        try:
+            value = lookup()
+        except Exception:  # noqa: BLE001 - a source that cannot establish the binding must hold
+            return "review"
+        return value if value in ("legacy", "matched", "review") else "review"
 
     def national_baseline_status(self, name: str, rate_date: date) -> str:
         """Check the selected annual baseline, or retain an unbound legacy source."""

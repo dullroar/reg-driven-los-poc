@@ -1,7 +1,7 @@
 ---
 id: 08b-collateral-policy
 status: pending
-depends_on: [07c-originator, 07d-setting-reader]
+depends_on: [07c-originator, 07f-setting-binding]
 touches:
   - src/los/rules/ar13_collateral_evaluation_type.py
   - src/los/rules/ar13_income_capacity.py
