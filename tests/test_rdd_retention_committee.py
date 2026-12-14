@@ -157,7 +157,7 @@ def test_longer_legal_class_and_open_review_remain_in_force(rt):
     assert disposal_date(rt, combined) is None
 
 
-def synthetic_release(rt, root, monkeypatch, value="8"):
+def synthetic_release(rt, root, monkeypatch, value="8", *, key=KEY):
     shutil.copy2(ROOT / "suite.lock.json", root / "suite.lock.json")
     shutil.copytree(ROOT / "suite_data", root / "suite_data")
     manifest_path = root / "suite_data/manifest.json"
@@ -165,7 +165,7 @@ def synthetic_release(rt, root, monkeypatch, value="8"):
     for name in ("config/lending.json", "projections/los.json"):
         path = root / "suite_data" / name
         data = json.loads(path.read_bytes())
-        next(item for item in data["settings"] if item["key"] == KEY)["rows"][0]["value"] = value
+        next(item for item in data["settings"] if item["key"] == key)["rows"][0]["value"] = value
         raw = _canonical(data)
         path.write_bytes(raw)
         entry = next(item for item in manifest["core"]["files"] if item["path"] == name)

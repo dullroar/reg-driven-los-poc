@@ -494,6 +494,22 @@ def set_retention_class(
 @implements("RR-1", "RR-2", "082")
 def disposal_report(rt: Runtime, today: date) -> list[DisposalItem]:
     """The records that can be disposed of on `today`. The proof of concept deletes nothing."""
+    context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), today)
+    binding = context.binding_status()
+    if binding == "review":
+        raise FactError("Verify the retention reporting policy before listing disposal candidates.")
+    if binding == "matched":
+        policy = context.policy_adoption(
+            "lender.d21.no_automatic_purge", unit="none", selector="event_date", value_type="text"
+        )
+        if policy.status != "before_adoption" and (
+            policy.status != "active"
+            or policy.selected is None
+            or policy.selected.source != "D21"
+            or policy.selected.value != "true"
+        ):
+            raise FactError("Verify the retention reporting policy before listing disposal candidates.")
+
     ids = [("document", r["id"]) for r in rt.conn.execute("SELECT id FROM document ORDER BY id").fetchall()]
     ids += [
         ("communication", r["communication_id"])

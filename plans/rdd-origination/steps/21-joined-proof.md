@@ -149,3 +149,12 @@ ran from that LOS revision against clean Compliance
 `1c7080fb8fb1b2e1451a05630a3516cf25fbeec3`. The two actual receipt sources
 are distinct and the native Closing Disclosure timing rule is satisfied
 for the synthetic loan. Later disclosure lineage remains open.
+
+LOS `8a8ea2ff` and clean Compliance
+`1e069a49c605dcb7adf181a5a6ea279253fe7878` repeated the scoped
+portfolio on the primary 1.1 release. With the request-local verified
+catalog, the replay completed under the original reviewer timeout while
+the LOS regression suite was running with four workers. The 18 native
+domains, 386 issue identities, separate auditor and both role views
+reproduced the scoped dispositions. The portfolio artifacts carry the
+exact reviewer revision and LOS input hash.

@@ -26,6 +26,12 @@ committee evidence, an ECOA floor longer than the D21 date, and legal and
 investigation holds. The disposal report test confirms that listing a due
 synthetic document does not delete it.
 
+The disposal report selects the released D21 advisory-only policy at the
+report date. The verified pre-adoption range retains its historical report.
+An unsupported active value or unavailable release leaves the candidate list
+on review. The mutation test checks that the document database stays unchanged
+through both the historical report and the held request.
+
 The ownership event now must have been recorded by the review clock before it
 can release a loan-life class. A backdated payoff entered in 2028 therefore
 cannot release a record in a replay of December 2027. This is a visibility

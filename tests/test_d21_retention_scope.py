@@ -2,9 +2,12 @@
 
 from datetime import date
 
-from los.retention import Record, disposal_date
+import pytest
+
+from los.errors import FactError
+from los.retention import Record, disposal_date, disposal_report
 from los.workflow.events import record_event
-from tests.test_rdd_retention_committee import APP, at, decision, setup
+from tests.test_rdd_retention_committee import APP, at, decision, setup, synthetic_release
 
 
 def test_unobserved_ownership_end_does_not_release_life_of_loan_class(rt):
@@ -68,3 +71,16 @@ def test_retention_has_no_registered_cross_domain_comparable_scope():
     from los.review.contract import COMPARABLE
 
     assert not any("retention" in field or "disposal" in field for _, field in COMPARABLE)
+
+
+def test_disposal_report_holds_an_unsupported_released_report_policy(rt, tmp_path, monkeypatch):
+    setup(rt)
+    rt.clock.set(at(2027, 3, 3))
+    assert disposal_report(rt, rt.clock.today()) == []
+    key = "lender.d21.no_automatic_purge"
+    synthetic_release(rt, tmp_path, monkeypatch, value="false", key=key)
+    before = rt.conn.serialize()
+    assert disposal_report(rt, date(2027, 3, 2)) == []
+    with pytest.raises(FactError, match="Verify the retention reporting policy"):
+        disposal_report(rt, rt.clock.today())
+    assert rt.conn.serialize() == before
