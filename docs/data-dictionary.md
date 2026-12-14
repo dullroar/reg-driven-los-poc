@@ -800,6 +800,7 @@ The rate and the pricing terms of a credit request.
 | `adjust_frequency` | Adjustment frequency | Code | `pricing_terms.adjust_frequency` | Legal requirement | 025 | How often the rate adjusts. |
 | `adjustment_factors` | Adjustment factors | Text | - | Legal requirement | 071 | The factors that the lender may take into account (12 CFR 617.7130(b)(5)). |
 | `apor` | APOR | Rate | - | Derived | 051 | From the published table, for the comparable transaction. |
+| `apor_comparable_term_months` | APOR comparison term | Int | - | Derived | AR-05 | The priced term in months used to select the comparable APOR product. |
 | `apor_table_date` | APOR table date | Date | - | Derived | 051 | The date of the APOR table that was used. |
 | `apor_term_used` | APOR term used | Int | - | Derived | 051 | The term in years of the comparable transaction. |
 | `apr` | APR | Rate | - | Derived | 050 | Derived under Regulation Z when AR-03 applies. |

@@ -6,6 +6,7 @@ starts the ECOA copy clock.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from datetime import date, datetime
 from hashlib import sha256
@@ -16,7 +17,6 @@ from zipfile import BadZipFile, ZipFile
 
 from los.db.connection import transaction
 from los.errors import FactError
-from los.rules.ar05_hpml import FHFA_COUNTY
 from los.rules.engine import run_rules
 from los.runtime import Runtime
 from los.services.facts import application_of, create_row, record_facts
@@ -35,18 +35,38 @@ CREDENTIAL_CITATION = "12 CFR 614.4260(b)"
 
 def _fhfa_limit(year: int, county: str, units: int) -> tuple[str, str]:
     """Read one row from the pinned FHFA workbook after checking its bytes."""
-    digest = FHFA_COUNTY.get(year)
     if (
-        digest is None
-        or not isinstance(county, str)
+        not isinstance(county, str)
         or len(county) != 5
         or not county.isdigit()
         or type(units) is not int
         or units not in (1, 2, 3, 4)
     ):
         raise FactError("The selected year, county or unit count is not supported.")
-    path = Path(__file__).resolve().parents[3] / "suite_data" / "authorities" / "objects" / digest
     try:
+        root = Path(__file__).resolve().parents[3]
+        lock = json.loads((root / "suite.lock.json").read_text())
+        index_bytes = (root / "suite_data" / "authorities" / "index.json").read_bytes()
+        if sha256(index_bytes).hexdigest() != lock["authority_sha256"]:
+            raise ValueError("authority index digest mismatch")
+        index = json.loads(index_bytes)
+        request_id = f"fhfa-county-{year}"
+        records = [record for record in index["requests"] if record.get("request_id") == request_id]
+        if len(records) != 1:
+            raise ValueError("county source is missing or ambiguous")
+        record = records[0]
+        digest = record["sha256"]
+        if (
+            record.get("status") != "acquired"
+            or record.get("format") != "xlsx"
+            or record.get("issuer") != "Federal Housing Finance Agency"
+            or record.get("legal_effective_date") != f"{year}-01-01"
+            or index["aliases"].get(request_id) != digest
+            or len(digest) != 64
+            or any(c not in "0123456789abcdef" for c in digest)
+        ):
+            raise ValueError("county source metadata is invalid")
+        path = root / "suite_data" / "authorities" / "objects" / digest
         data = path.read_bytes()
         if sha256(data).hexdigest() != digest:
             raise ValueError("workbook digest mismatch")
@@ -83,6 +103,11 @@ def record_hpml_limit(rt: Runtime, request: str, collateral: str, *, by: str) ->
     ).fetchone()
     if not row or not linked:
         raise FactError("Select collateral linked to the request.")
+    from los.params import release_evidence
+
+    bundle, status, _ = release_evidence(rt.conn, [])
+    if status != "matched" or not bundle:
+        raise FactError("The active verified release does not match this checkout.")
     county = rt.store.get("collateral", collateral, "county_fips")
     units = rt.store.get("collateral", collateral, "residential_units")
     rows = rt.conn.execute("SELECT id FROM pricing_terms WHERE credit_request_id = ?", (request,)).fetchall()
@@ -92,6 +117,8 @@ def record_hpml_limit(rt: Runtime, request: str, collateral: str, *, by: str) ->
     if not county or not units or not rates or not all(isinstance(day, date) for day, _ in rates):
         raise FactError("Record the county, residential units and rate set date first.")
     day, pricing = max(rates)
+    if day > rt.clock.today():
+        raise FactError("The rate set date cannot be in the future.")
     amount, digest = _fhfa_limit(day.year, county.value, units.value)
     value = {
         "collateral_id": collateral,
@@ -102,6 +129,7 @@ def record_hpml_limit(rt: Runtime, request: str, collateral: str, *, by: str) ->
         "pricing_terms_id": pricing,
         "amount": amount,
         "source_sha256": digest,
+        "bundle_id": bundle,
     }
     with transaction(rt.conn):
         saved = rt.store.set(

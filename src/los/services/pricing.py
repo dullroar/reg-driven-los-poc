@@ -783,6 +783,7 @@ def _derive_apor(
         "apor": apor_value,
         "apor_table_date": table_date,
         "apor_term_used": years,
+        "apor_comparable_term_months": int(request["term_months"].value),
         "rate_spread": rate_spread(apr_value, apor_value),
     }
     return _store_derived(rt, "pricing_terms", terms_id, values, by=by)

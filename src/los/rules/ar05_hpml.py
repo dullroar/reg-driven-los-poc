@@ -51,10 +51,6 @@ DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
 # 12 CFR 1026.35(b)(2)(i)(C) and (c)(2)(vi) state "twelve months or less" in the text of the rule.
 # No parameter carries this value yet, and the step file fixes it. See the notes of the draft.
 BRIDGE_LOAN_MAX_TERM_MONTHS = 12
-FHFA_COUNTY = {
-    2026: "37bcc60143ee4f58ea2be1f6467122a99df7ba4ef71a11ff3c1cfe1fa81f2fd6",
-    2027: "e51647a55f183588a8c6848daf6e25affb0b36f9d9695ebe9efad51573e5398c",
-}
 
 
 @rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02", "AR-22"), outcomes=OUTCOMES, version="2")
@@ -86,6 +82,8 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
     apr = ctx.fact("pricing_terms", pricing_id, "apr")
     rate_type = ctx.fact("pricing_terms", pricing_id, "rate_type")
     term = ctx.fact("pricing_terms", pricing_id, "apor_term_used")
+    months = ctx.fact("pricing_terms", pricing_id, "apor_comparable_term_months")
+    current_months = ctx.fact("credit_request", credit_request_id, "term_months", default=None)
     if (
         not isinstance(rate_set_date, date)
         or rate_set_date > ctx.as_of
@@ -96,6 +94,8 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         or not isinstance(term, int)
         or term <= 0
         or apr - apor != rate_spread
+        or (current_months is not None and current_months != months)
+        or not ctx.hpml_apor_matches(rate_type, months, rate_set_date, term, apor_date, apor)
     ):
         raise MissingFact("pricing_terms", pricing_id, "comparable_apor_evidence")
     first_lien = ctx.fact("collateral_link", link_id, "lien_position") <= 1
@@ -111,7 +111,8 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
             ),
             rationale=(
                 f"The rate spread {rate_spread} is below the {lien_kind} threshold {threshold}, "
-                "so the loan is not a higher-priced mortgage loan."
+                "so the loan is not a higher-priced mortgage loan. "
+                "This result is provisional until the executed principal is checked at consummation."
             ),
             cites=DEFINITION_CITES,
         )
@@ -183,6 +184,7 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         rationale=(
             f"The rate spread {rate_spread} is at or above the {lien_kind} threshold {threshold}, "
             "so the loan is a higher-priced mortgage loan. "
+            "This result is provisional until the executed principal is checked at consummation. "
             f"Escrow: {_requirement_text(escrow_required, escrow_exemption)}; "
             f"appraisal: {_requirement_text(appraisal_required, appraisal_exemption)}; "
             f"second appraisal: {second_appraisal_status.replace('_', ' ')}."
@@ -245,18 +247,15 @@ def _threshold(
             or evidence.get("year") != year
             or evidence.get("rate_set_date") != rate_set_date.isoformat()
             or evidence.get("pricing_terms_id") != pricing_id
+            or not ctx.matched_release()
+            or evidence.get("bundle_id") != ctx.matched_release()
         ):
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
         try:
             applicable = Decimal(evidence["amount"])
         except (KeyError, TypeError, ValueError):
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence") from None
-        if (
-            not applicable.is_finite()
-            or applicable < limit
-            or year not in FHFA_COUNTY
-            or evidence.get("source_sha256") != FHFA_COUNTY[year]
-        ):
+        if not applicable.is_finite() or applicable < limit or not evidence.get("source_sha256"):
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
         limit = applicable
     if amount > limit:
@@ -421,7 +420,7 @@ def _require_prior_sale_review(ctx: RuleContext, request_id: str, collateral_id:
         raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
     for pricing_id in pricing_ids:
         for field in ("rate_set_date", "rate_spread", "note_rate", "rate_type", "apr"):
-            ctx.fact("pricing_terms", pricing_id, field, default=None)
+            ctx.fact("pricing_terms", pricing_id, field, default=None)  # check_rule_reads: ignore (fixed fields)
             if pricing_versions[pricing_id].get(field) != ctx.facts_read.get(f"pricing_terms:{pricing_id}:{field}"):
                 raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
     document_versions = evidence.get("document_versions")

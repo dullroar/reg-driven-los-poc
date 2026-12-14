@@ -80,6 +80,7 @@ def context(
         row.setdefault("apor_table_date", row["rate_set_date"])
         row.setdefault("rate_type", "fixed")
         row.setdefault("apor_term_used", 30)
+        row.setdefault("apor_comparable_term_months", facts[("credit_request", "CR1")].get("term_months", 360))
     allocation_ids = []
     for number, use in enumerate(purposes, start=1):
         allocation_ids.append(f"PA{number}")
@@ -101,7 +102,7 @@ def context(
         outcomes[("AR-03", "CR1")] = ar03
     if ar22 is not None:
         outcomes[("AR-22", "CR1")] = ar22
-    return RuleContext.for_test(
+    ctx = RuleContext.for_test(
         facts=facts,
         children={
             ("credit_request", "CR1", "collateral_link"): ["CL1"],
@@ -118,6 +119,9 @@ def context(
         outcomes=outcomes,
         as_of=as_of,
     )
+    ctx._source.matched_release = lambda: "test-release"
+    ctx._source.hpml_apor_matches = lambda *args: True
+    return ctx
 
 
 def seller_facts(days_held, acquisition_price, contract_price):
@@ -236,6 +240,7 @@ def baseline_evidence():
         "pricing_terms_id": "PT1",
         "amount": "855400",
         "source_sha256": "e51647a55f183588a8c6848daf6e25affb0b36f9d9695ebe9efad51573e5398c",
+        "bundle_id": "test-release",
     }
 
 
@@ -286,6 +291,32 @@ def test_stale_limit_and_future_apor_are_indeterminate():
     )
     assert run(ctx).outcome == "indeterminate"
     assert run(context(as_of=date(2027, 2, 28))).outcome == "indeterminate"
+
+
+def test_limit_from_another_release_is_indeterminate():
+    evidence = {**baseline_evidence(), "bundle_id": "old-release"}
+    ctx = context(
+        credit_request={"requested_amount": Decimal("900000"), "hpml_limit_evidence": evidence},
+        collateral={"county_fips": "01001", "residential_units": 1},
+    )
+    assert run(ctx).outcome == "indeterminate"
+
+
+def test_revised_pricing_cannot_reuse_prior_sale_review():
+    ctx = documented_prior_sale(
+        context(purposes=("purchase_dwelling",), collateral=seller_facts(200, "100000", "105000"))
+    )
+    assert run(ctx).details["second_appraisal_status"] == "not_required"
+    original = ctx._source.fact
+
+    def revised(entity, entity_id, attribute):
+        found = original(entity, entity_id, attribute)
+        if entity == "pricing_terms" and attribute == "rate_type" and found:
+            return found[0], "revised-pricing-version"
+        return found
+
+    ctx._source.fact = revised
+    assert run(ctx).details["second_appraisal_status"] == "pending"
 
 
 # (3) Subordinate lien.

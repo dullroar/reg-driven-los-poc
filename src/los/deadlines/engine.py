@@ -478,14 +478,19 @@ def sync(rt: Runtime, application_id: str) -> None:
 
                 existing = rt.conn.execute(
                     "SELECT trigger_event_id FROM deadline WHERE application_id = ? AND deadline_rule_id = 'DL-15' "
-                    "AND status != 'not_applicable' LIMIT 1", (application_id,)
+                    "AND status != 'not_applicable' LIMIT 1",
+                    (application_id,),
                 ).fetchone()
                 if existing is None:
                     triggers = [hpml_later_trigger(rt, application_id, trigger) or trigger for trigger in triggers]
                 else:
                     saved = next(
-                        (event for event in events_of(rt, application_id, "determinations_changed")
-                         if event.event_id == existing[0]), None
+                        (
+                            event
+                            for event in events_of(rt, application_id, "determinations_changed")
+                            if event.event_id == existing[0]
+                        ),
+                        None,
                     )
                     if saved is not None:
                         triggers = [saved]
