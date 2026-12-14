@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
 from los.review.snapshot import _instant, _ref
+from los.workflow.events import events_of
 
 
 def action_case(rt, application, request, request_ref, now, secret):
@@ -117,6 +118,23 @@ def action_case(rt, application, request, request_ref, now, secret):
                         notice["created_at"],
                         unit="date" if field.endswith("date") else "none",
                     )
+        if action.value == "counteroffer":
+            acceptances = [
+                event
+                for event in events_of(rt, application, "counteroffer_accepted")
+                if event.payload.get("decision_id") == decision["id"]
+                and event.payload.get("approved_request_ids") == [request]
+                and decided.value <= event.occurred_at <= event.recorded_at <= now
+            ]
+            if len(acceptances) == 1:
+                acceptance = acceptances[0]
+                case.setdefault("counteroffer", {})["accepted"] = True
+                proof(
+                    "/counteroffer/accepted",
+                    "event:" + str(acceptance.event_id),
+                    acceptance.occurred_at,
+                    acceptance.recorded_at.isoformat(),
+                )
         return {"domain": "ecoa", "state": "ready", "case": case}, evidence
     except (KeyError, TypeError, ValueError):
         return None

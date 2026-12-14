@@ -59,7 +59,8 @@ def test_recorded_denial_and_notice_and_fact_lineage():
     assert all(e["request_ref"] == "ref-request" for e in evidence)
 
 
-def test_changed_and_missing_evidence_remains_limited():
+def test_changed_and_missing_evidence_remains_limited(monkeypatch):
+    monkeypatch.setattr("los.review.ecoa.events_of", lambda *args: [])
     rt, facts = runtime()
     facts[("credit_decision", "d", "decision")].value = "counteroffer"
     assert mapped(rt)[0]["case"]["counteroffer"]["notice_sent"] is True
@@ -118,3 +119,20 @@ def test_snapshot_reuses_same_action_and_notice_for_brr(seeded_rt, monkeypatch):
         docs["contracts/ybs-evidence-1.1.schema.json"],
         docs["contracts/native/ybs.json"],
     )
+
+
+def test_counteroffer_acceptance_is_scoped_to_decision_and_request(monkeypatch):
+    rt, facts = runtime()
+    facts[("credit_decision", "d", "decision")].value = "counteroffer"
+    accepted = SimpleNamespace(
+        event_id=42, occurred_at=NOW, recorded_at=NOW, payload={"decision_id": "d", "approved_request_ids": ["r"]}
+    )
+    monkeypatch.setattr("los.review.ecoa.events_of", lambda *args: [accepted])
+    case, evidence = mapped(rt)
+    assert case["case"]["counteroffer"]["accepted"] is True
+    assert any(e["field"] == "/counteroffer/accepted" for e in evidence)
+    accepted.payload["decision_id"] = "other"
+    assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]
+    accepted.payload["decision_id"] = "d"
+    accepted.payload["approved_request_ids"] = ["other"]
+    assert "accepted" not in mapped(rt)[0]["case"]["counteroffer"]
