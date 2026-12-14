@@ -35,3 +35,9 @@ startup failure, nonzero exit, timeout, output limits on both
 pipes, pipe pressure, no inherited environment secret and no
 retry. Verify cleanup and no loan file. Retain supported local
 offline operation.
+
+## Resume notes
+
+The local transport sends one bounded byte request to the fixed module using only the two deployment paths. It drains the pipes concurrently and uses a monotonic deadline. It returns bytes or a scoped failure code. Failure kills the process group and reaps the child. The environment does not inherit credentials or Python paths.
+
+Synthetic subprocess tests cover pipe pressure, input closure, timeout, descendant and oversize cleanup, missing installation, failure without retry and environment isolation. The transport does not validate responses or enforce an operating-system network sandbox. It uses POSIX pipe selectors and process groups; native Windows support needs a separate implementation. Step 17 owns schema, role, identity and freshness checks.
