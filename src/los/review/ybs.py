@@ -76,6 +76,8 @@ def experience_case(rt, application, request, request_ref, now, secret):
             return None
         if origin.value > now or _instant(origin.collected_at) > now:
             return None
+        if _escrow_document(rt, application, value["document_id"], origin.value) != value.get("document_versions"):
+            return None
         zone = ZoneInfo(INSTITUTION_ZONE)
         origin_day = origin.value.astimezone(zone).date()
         if origin_day.isoformat() != value.get("planned_origination_date") or planned.value != origin_day:

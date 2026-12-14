@@ -284,8 +284,17 @@ def witness():
                     raise ValueError("review response is cacheable")
                 if api.get(REVIEW_PATH, "u-uw1").status_code != 403:
                     raise ValueError("unapproved role can read review")
+                if api.get(REVIEW_PATH, "u-exam", role="loan_officer").status_code != 403:
+                    raise ValueError("caller role override was accepted")
                 if api.get(REVIEW_PATH.replace(REQUEST, "unknown-request"), "u-exam").status_code != 404:
                     raise ValueError("unknown request was accepted")
+                saved_root = os.environ.pop("RDD_REVIEW_ROOT")
+                try:
+                    unavailable = _checked(api.get(REVIEW_PATH, "u-exam")).json()
+                    if unavailable.get("availability") != "unavailable" or "review" in unavailable:
+                        raise ValueError("unavailable helper produced a review")
+                finally:
+                    os.environ["RDD_REVIEW_ROOT"] = saved_root
                 one, two = officer.json(), examiner.json()
             if one.get("availability") != "available" or two.get("availability") != "available":
                 raise ValueError("the real reviewer is unavailable")
