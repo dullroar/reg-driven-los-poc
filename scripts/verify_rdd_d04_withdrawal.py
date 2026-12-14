@@ -19,7 +19,7 @@ from verify_rdd_portfolio import (
 
 def observe():
     pin = _reviewer_identity()
-    os.environ["RDD_REVIEW_REF_KEY"] = "suite-review-d04-test-only-2027"
+    os.environ["RDD_REVIEW_REF_KEY"] = "suite-review-portfolio-test-only-2027"
     with TemporaryDirectory(prefix="los-d04-withdrawal-") as directory:
         root = Path(directory)
         database = root / "withdrawal.sqlite3"

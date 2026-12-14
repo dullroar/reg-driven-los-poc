@@ -19,7 +19,7 @@ from verify_rdd_portfolio import (
 
 def observe():
     pin = _reviewer_identity()
-    os.environ["RDD_REVIEW_REF_KEY"] = "suite-review-d20-test-only-2027"
+    os.environ["RDD_REVIEW_REF_KEY"] = "suite-review-portfolio-test-only-2027"
     scopes = {}
     setups = (
         ("booked_home", None, _verify_booked_home),
