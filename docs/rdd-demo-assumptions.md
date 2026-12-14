@@ -1,0 +1,32 @@
+# Joined demonstration assumptions
+
+This is an offline proof of concept using synthetic loan records. A recorded
+native outcome covers its evaluated inputs and rule version. Reviewers can
+correct the interpretations below before production use. Foundation 1.1 and
+the consumer lockfiles remain the source of tested settings and dates.
+
+| Area | Evidence and interpretation | Demonstration treatment and review needed |
+| --- | --- | --- |
+| APOR | FFIEC compares the disclosed APR with the published table for the comparable product and rate-set date. The fixtures scheduled after the available publication window cannot cite a future observation. [FFIEC table and calculator](https://ffiec.cfpb.gov/tools/rate-spread) · [FFIEC methodology](https://ffiec.cfpb.gov/tools/rate-spread/methodology) | For a fixed loan, a verified whole-year contractual term and amortization come from loan terms. The table product has independent provenance and uses the wire code `ref-apor-fixed-<years>-year`. The native reader checks the products and dates. Incomplete, stale or unsupported future APOR evidence holds. A separately labeled synthetic table input can exercise boundaries without supplying a published observation. |
+| HPML and ATR thresholds | The 2027 small-loan appraisal exemption amount is $35,500. The 2027 General QM dollar tiers are published separately. [2027 appraisal final rule](https://www.govinfo.gov/content/pkg/FR-2026-11-30/pdf/2026-24344.pdf) · [2027 General QM annual adjustments](https://www.govinfo.gov/content/pkg/FR-2026-12-10/html/2026-25165.htm) | Use the installed annual rows and the selected loan event. Keep rate-spread, escrow, appraisal and local controls separate. Amounts alone cannot prove eligibility, an appraisal exception, receipt or a timely act. A source snapshot outside an evaluated date leaves that setting under review. |
+| YBS | FCA guidance describes the age, experience and normally generated farm-income classifications and uses original loan making. [FCA YBS FAQ](https://www.fca.gov/bank-oversight/guidance-faqs/young-beginning-and-small-farmers-and-ranchers) · [Revised Bookletter 40](https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-040%20REVISED.pdf) | The $350,000 boundary is strict. A date range and documented origination are separate facts. Planned date selection is provisional. Report incomplete normal-year or ownership evidence separately and retain the Young hold because the exchange excludes birth dates and age. A classification describes the reporting category and supplies no credit approval. Counsel and the program owner should review entity and joint-obligor attribution. |
+| Borrower rights | The designation rule starts its 180-day period on the designation date and treats actual sale separately. [GovInfo Part 617](https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/xhtml/CFR-2025-title12-vol7-chapVI-subchapB.html) | The bounded dated reader and the retained boundary holds stand until a paired case has actual designation and sale evidence. Formal legal notice and the local courtesy are distinct. The current wire lacks evidence for every formal recipient and record, and a free-text alternate policy supplies no per-borrower act. |
+| Flood escrow and RESPA | The Farm Credit flood-escrow asset test is strictly below $1 billion on either of two preceding year ends and has a separate historical-practice condition. Regulation X's lender volume test uses more than $1 million and is one route to its federal connection. [Farm Credit flood escrow rule](https://www.ecfr.gov/current/title-12/section-614.4935) · [CFPB Regulation X definitions](https://www.consumerfinance.gov/rules-policy/regulations/1024/2/) · [CFPB coverage and exemptions](https://www.consumerfinance.gov/rules-policy/regulations/1024/5/) | Keep the tests, scopes and dated source windows separate. A purchased building's classification, lender history, approved lender identity, phase and transaction scope still require native records. A March 2027 fixture date supplies none of those facts. |
+| FCRA | The 2024 codification of permissible purposes is pinned. Applicable law on the event date and the consumer's actual purpose, use and access evidence are separate. [GovInfo 15 U.S.C. § 1681b](https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681b.htm) | Preserve actual recorded purpose evidence and hold unsupported dates and receipt histories. Do not infer an allowed purpose from a credit score or the existence of a report. |
+| Reconciliation | A candidate receipt inventories path, semantic digest and occurrence count. A fixture replay reports deterministic behavior for its named inputs. | Scope every comparison by the same duty, subject, stage, effective date and source version. A skipped or unmatched slot stays visible. A native issue heading marked applied does not alone close a suite issue. |
+
+Request references are derived with a local key and kept opaque on the wire.
+The runtime and test harness use local processes, isolated synthetic databases
+and explicit source versions. Published government authorities are inputs to
+the dated interpretation, and an operator-supplied synthetic fact is labeled
+as such in the scenario. The demo does not file a report, send a notice, change
+a loan or call a narrative provider when reading a joined review.
+
+The [captured FFIEC benchmarks](../data/review/rdd-apor-benchmarks.json)
+record the raw response and its SHA-256 digest for two 30-year fixed
+date probes. The October 7, 2026 lock-date probe returns 7.370 percent,
+effective October 5 by the published weekly method. The December 10
+probe returns 7.280 percent, effective December 7 by the same method.
+The API returns the spread for a constant 10.00 percent probe APR.
+No application values were supplied. The effective date and the
+actual collection timestamp remain separate.

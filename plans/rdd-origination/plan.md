@@ -64,6 +64,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [20-tour](steps/20-tour.md) | Prove the cases through normal operations and the real reviewer | 19-screen | worker |
 | [20a-issues](steps/20a-issues.md) | Reconcile all 63 LOS entries without erasing residual risk | 20-tour | worker |
 | [21-joined-proof](steps/21-joined-proof.md) | Witness the paired demonstration at a frozen revision | 20a-issues | operator |
+| [20b-poc-prep](steps/20b-poc-prep.md) | Verify LOS evidence and role access for the joined demonstration | 07n-ybs-experience-evidence, 07l-review-wire-v11 | worker |
+| [21a-poc-proof](steps/21a-poc-proof.md) | Witness the scoped joined demonstration at pinned revisions | 20b-poc-prep | operator |
 | [22-story](steps/22-story.md) | Create the executive overview and slide deck | 21-joined-proof | worker |
 | [23-readers](steps/23-readers.md) | Separate WHY from setup and refresh agent context | 22-story | worker |
 | [24-accept](steps/24-accept.md) | Run the LOS suite against the joined baseline | 23-readers | script |

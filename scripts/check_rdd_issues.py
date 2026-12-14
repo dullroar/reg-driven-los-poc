@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+# Run me when: checking the frozen issue accounting for the joined proof.
+"""Check local issue ledger artifacts against the verified Foundation release."""
+
+import csv
+import hashlib
+import io
+import json
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import urlparse
+
+from los.review.contract import _validate
+
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE_SHA256 = "c13abd732a93f07ac7f8a59ee09e3374f4fecb4a463aef8ffb725aa4c8b8c55d"
+
+
+def check_document(root):
+    data = root / "suite_data"
+    document = json.loads((root / "docs/rdd-issues.json").read_bytes())
+    schema = json.loads((data / "contracts/issue-disposition.json").read_bytes())
+    _validate(document, schema, schema)
+    seed_bytes = (data / "inventory/issues.csv").read_bytes()
+    if hashlib.sha256(seed_bytes).hexdigest() != BASELINE_SHA256 or document["baseline_sha256"] != BASELINE_SHA256:
+        raise ValueError("issue ledger uses a different baseline")
+    repo = "reg-driven-los-poc" if (root / "plans/rdd-origination").is_dir() else "compliance_poc"
+    if document["repository"] != repo:
+        raise ValueError("issue ledger belongs to another repository")
+    seeds = {
+        row["seed_id"]: row for row in csv.DictReader(io.StringIO(seed_bytes.decode())) if row["repository"] == repo
+    }
+    with (data / "inventory/policy.csv").open(encoding="utf-8", newline="") as stream:
+        assigned = {row["id"]: row["key"] for row in csv.DictReader(stream) if row["kind"] == "lender_seed"}
+    records = document["records"]
+    ids = [record["id"] for record in records]
+    if len(ids) != len(set(ids)) or set(ids) != set(seeds):
+        raise ValueError("missing or duplicate issue results")
+    for record in records:
+        seed = seeds[record["id"]]
+        actual = (
+            record["kind"],
+            record["repository"],
+            record["seed_id"],
+            record["native_identity"],
+            record["locator"],
+            record["planned_route"],
+            record["status"],
+        )
+        expected = (
+            "seed",
+            repo,
+            seed["seed_id"],
+            seed["heading_or_file_id"],
+            seed["pinned_issue"],
+            seed["first_action"],
+            seed["baseline_status"],
+        )
+        if actual != expected:
+            raise ValueError(f"stale issue or unsupported closure: {seed['seed_id']}")
+        for field in ("authority_refs", "evidence_refs"):
+            if len(record[field]) != len(set(record[field])):
+                raise ValueError(f"duplicate {field}: {seed['seed_id']}")
+        decision = [seed["lender_decision"]] if seed["lender_decision"] else []
+        keys = [assigned[seed["seed_id"]]] if decision else []
+        if (
+            record["decision_ids"] != decision
+            or record["configuration_keys"] != keys
+            or record["lender_choice_implemented"]
+            or not record["residual_gap"].strip()
+        ):
+            raise ValueError(f"unsupported lender implementation or missing disposition: {seed['seed_id']}")
+    with (root / "docs/rdd-issues.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    expected_rows = [
+        {key: " | ".join(value) if isinstance(value, list) else str(value) for key, value in record.items()}
+        for record in records
+    ]
+    if rows != expected_rows:
+        raise ValueError("CSV and Foundation issue ledger differ")
+    return records, seeds
+
+
+def check_native_snapshot(root, records, seeds):
+    revisions = {record["native_revision"] for record in records}
+    if len(revisions) != 1:
+        raise ValueError("issue records must identify one native source revision")
+    revision = next(iter(revisions))
+    paths = sorted(
+        {urlparse(seed["pinned_issue"]).path.split("/blob/", 1)[1].split("/", 1)[1] for seed in seeds.values()}
+    )
+    if subprocess.run(["git", "-C", str(root), "diff", "--quiet", revision, "--", *paths]).returncode:
+        raise ValueError("native issue files have changed since reconciliation")
+
+
+def main():
+    try:
+        records, seeds = check_document(ROOT)
+        check_native_snapshot(ROOT, records, seeds)
+    except (OSError, ValueError, KeyError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"{len(records)} frozen issue IDs accounted for")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
