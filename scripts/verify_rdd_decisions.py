@@ -12,9 +12,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from verify_rdd_join import _reviewer_identity
-
 ROOT = Path(__file__).resolve().parents[1]
+if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
+    os.execv(sys.executable, [sys.executable, str(ROOT / "scripts/dev.py"), "run", "--", "python", __file__, *sys.argv[1:]])
+
+from verify_rdd_join import _reviewer_identity  # noqa: E402
+
 # Each script owns its exact assertions and fixed sanitized output. The holds
 # describe evidence it does not establish, even when the script succeeds.
 WITNESSES = (
