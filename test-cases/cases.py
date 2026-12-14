@@ -311,11 +311,13 @@ def hp01(c: Case, checkpoint=None, *, record_credit_action=None, send_estimate=N
 
 
 @case("HP-02", "Agricultural operating loan to a family LLC, with owner guarantors, to booked loan")
-def hp02(c: Case):
+def hp02(c: Case, checkpoint=None):
     p = d.HARTWIG
     set_clock(c, "2027-03-01")
     ids = build_business(c, p)
     app, request = ids["app"], ids["request"]
+    if checkpoint:
+        checkpoint(c, ids, p)
     assign_originating_office(c, app)
     record_activity_for_offer(c, request, "HP02 fictional farm operating plan")
     record_ybs_scope(c, request, "producer", "production_intermediate_term", "included", "HP-02 producer loan record")

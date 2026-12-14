@@ -169,6 +169,49 @@ def _denial(api, database):
     return (waiting, sent)
 
 
+def _book_farm(api):
+    """Run the existing HP-02 booking and retain only the review scope."""
+    from cases import hp02
+    from harness import OFFICER, Api, Case, CaseResult, CheckFailed
+
+    fixture = Case(Api(str(api.client.base_url)), CaseResult("HP-02", "Booked agricultural LLC"))
+    selected = {}
+
+    def assign(case, ids, _persona):
+        selected.update(application=ids["app"], request=ids["request"])
+        case.ok(
+            case.api.post(f"/applications/{ids['app']}/assignment", {"assigned_officer_user_id": OFFICER}, OFFICER),
+            "assign the review officer",
+        )
+
+    try:
+        hp02(fixture, checkpoint=assign)
+    except CheckFailed as error:
+        raise ValueError(f"booked farm workflow failed at {error}") from None
+    if not fixture.result.passed or not selected:
+        raise ValueError("the booked farm workflow did not pass")
+    return selected["application"], selected["request"]
+
+
+def _verify_farm_eligibility(database, application, request, examiner):
+    from verify_rdd_join import _native_witness, open_session, snapshot
+
+    with open_session(database) as runtime:
+        scoped = snapshot(runtime, application, request, "examiner")
+    if scoped["input_digest"] != examiner["input_digest"]:
+        raise ValueError("the farm review no longer matches the scoped snapshot")
+    entry = next(item for item in scoped["cases"] if item["domain"] == "elig")
+    if (
+        entry["state"] != "ready"
+        or entry["case"].get("borrower_type") != "legal_entity"
+        or entry["case"].get("produces_agricultural_products") is not True
+    ):
+        raise ValueError("the farm borrower did not yield its recorded eligibility facts")
+    if "eligibility_basis" in entry["case"] or "lender_kind" in entry["case"]:
+        raise ValueError("the farm review inferred an undocumented lender or relied-on path")
+    _native_witness(scoped, examiner, {}, march_fixture=True)
+
+
 def _counteroffer(fixture, ids, persona):
     from flows import record_atr_review
     from harness import APPR1, OFFICER, UW2
@@ -318,12 +361,15 @@ def observe():
     try:
         with tempfile.TemporaryDirectory(prefix="los-rdd-portfolio-") as folder:
             root = Path(folder)
-            booking, denial, counteroffer = (root / f"{name}.sqlite3" for name in ("booking", "denial", "counteroffer"))
+            booking, denial, counteroffer, farm = (
+                root / f"{name}.sqlite3" for name in ("booking", "denial", "counteroffer", "farm")
+            )
             _initialize(booking, root / "book-seed")
             _stage_synthetic_apor(booking)
             _initialize(denial, root / "denial-seed")
             _initialize(counteroffer, root / "counteroffer-seed")
             _stage_synthetic_apor(counteroffer)
+            _initialize(farm, root / "farm-seed")
             with _http(booking) as api:
                 app, request, _ = _book(api, send_estimate=_electronic_estimate)
                 _mark_fixture(booking, request)
@@ -343,6 +389,13 @@ def observe():
                 if compared != {"trid", "ecoa"}:
                     raise ValueError("booked counteroffer did not distinguish the two observed receipt events")
                 scenarios.append(accepted)
+            with _http(farm) as api:
+                app, request = _book_farm(api)
+                _mark_fixture(farm, request)
+                farm_review = _views(api, farm, app, request, "booked_farm", verify_native=_verify_farm_eligibility)
+                if next(row for row in farm_review[0] if row["domain"] == "elig")["state"] != "unable_to_determine":
+                    raise ValueError("the booked farm eligibility limitation changed")
+                scenarios.append(farm_review)
     finally:
         if saved is None:
             os.environ.pop("RDD_REVIEW_REF_KEY", None)
@@ -358,7 +411,10 @@ def observe():
         "issues": issues,
         "rows": [row for rows, _ in scenarios for row in rows],
         "auditor": {rows[0]["case"]: audit for rows, audit in scenarios},
-        "native_checks": {"booked_home hpml": "matched spread inputs and classification"},
+        "native_checks": {
+            "booked_home hpml": "matched spread inputs and classification",
+            "booked_farm elig": "recorded LLC and production facts; relied path and lender type remain absent",
+        },
         "decision_results": [
             {
                 "decision": "D03",
@@ -383,6 +439,8 @@ def render(report):
         "The linked cases use real local HTTP and deterministic reviewers. Both signed-in audiences agree on the "
         "decision commitments. The review leaves the synthetic databases unchanged.",
         "Disabling the local helper returned a private unavailable state without changing the database.",
+        "The booked farm uses the explicitly marked March synthetic diagnostic routes; its partial ELIG input "
+        "does not establish eligibility or current legal authority.",
         "",
         f"- Foundation bundle: `{report['bundle']}`",
         f"- Shared lock SHA-256: `{report['lock']}`",
@@ -397,7 +455,7 @@ def render(report):
             for row in report["rows"]
             if row["comparison"] in {"match", "conflict", "different_scope"}
         ),
-        "- Native LOS and Compliance parity: "
+        "- Native evidence checks: "
         + ", ".join(f"{case} {result}" for case, result in report["native_checks"].items()),
         "- Auditor states: " + ", ".join(f"{key} {state}" for key, state in report["auditor"].items()),
         "",

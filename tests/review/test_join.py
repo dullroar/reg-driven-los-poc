@@ -59,3 +59,28 @@ def test_portfolio_rejects_repeated_held_domain_and_false_match():
     rows[-1]["domain"] = DOMAINS[0]
     with pytest.raises(ValueError, match="incomplete domain list"):
         portfolio._case_state(body, "sample")
+
+
+def test_farm_witness_requires_actual_entity_and_no_inferred_path(monkeypatch):
+    import sys
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    case = {"borrower_type": "legal_entity", "produces_agricultural_products": True}
+    scoped = {"input_digest": "fixture-digest", "cases": [{"domain": "elig", "state": "ready", "case": case}]}
+    calls = []
+    fake = SimpleNamespace(
+        open_session=lambda database: nullcontext(object()),
+        snapshot=lambda *args: scoped,
+        _native_witness=lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+    monkeypatch.setitem(sys.modules, "verify_rdd_join", fake)
+    portfolio._verify_farm_eligibility("database", "app", "request", {"input_digest": "fixture-digest"})
+    assert len(calls) == 1 and calls[0][1] == {"march_fixture": True}
+    case["eligibility_basis"] = "farmer"
+    with pytest.raises(ValueError, match="inferred"):
+        portfolio._verify_farm_eligibility("database", "app", "request", {"input_digest": "fixture-digest"})
+    del case["eligibility_basis"]
+    case["produces_agricultural_products"] = False
+    with pytest.raises(ValueError, match="recorded eligibility facts"):
+        portfolio._verify_farm_eligibility("database", "app", "request", {"input_digest": "fixture-digest"})
