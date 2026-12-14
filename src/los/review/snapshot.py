@@ -144,6 +144,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if ybs is not None:
             cases[DOMAINS.index("ybs")] = ybs[0]
             evidence.extend(ybs[1])
+        from los.review.hpml import fixed_case
+
+        hpml = fixed_case(rt, request_id, request_ref, now, secret)
+        if hpml is not None:
+            cases[DOMAINS.index("hpml")] = hpml[0]
+            evidence.extend(hpml[1])
         request = {
             "version": "1.1",
             "role": role,

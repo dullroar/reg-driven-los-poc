@@ -75,5 +75,7 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: the specification changed here or in the gist, or a gate must prove that the two copies are equal.
 * [trace.py](./trace.py)
   Run me when: a step gate names `scripts/trace.py`, or I want the list of specification IDs and their coverage.
+* [verify_rdd_join.py](./verify_rdd_join.py)
+  Run me when: I witness or replay the explicitly scoped local RDD PoC.
 
 <!-- END GENERATED INDEX -->

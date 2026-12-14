@@ -63,6 +63,16 @@ def test_experience_requires_actual_loan_and_current_evidence(seeded_rt, monkeyp
         ("synthetic-document", rt.clock.now().isoformat(), "u-officer"),
     )
     rt.store.set(
+        "party",
+        party,
+        "produces_agricultural_products",
+        "Y",
+        source="document",
+        collected_by="u-officer",
+        supporting_document_id="synthetic-document",
+        verification_status="stated",
+    )
+    rt.store.set(
         "credit_request",
         req,
         "ybs_experience_evidence",
@@ -85,6 +95,7 @@ def test_experience_requires_actual_loan_and_current_evidence(seeded_rt, monkeyp
     case = next(item for item in selected["cases"] if item["domain"] == "ybs")
     assert case["state"] == "ready"
     assert case["case"]["loan_origination_date"] == "2027-03-03"
+    assert case["case"]["subjects"][0]["is_agricultural_producer"] is True
     assert case["supplement"]["experience"][0]["earliest_start"] == "2017-01-01"
     assert "s01-party-1" not in repr(selected)
     lock, docs, _ = _wire()

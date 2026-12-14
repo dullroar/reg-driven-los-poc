@@ -106,6 +106,9 @@ def experience_case(rt, application, request, request_ref, now, secret):
             "primary_obligor_ids": [subject_ref],
             "subjects": [{"id": subject_ref, "type": "person"}],
         }
+        producer = rt.store.get("party", subject, "produces_agricultural_products")
+        if producer and producer.value == "Y" and _instant(producer.collected_at) <= origin.value:
+            case["subjects"][0]["is_agricultural_producer"] = True
         supplement = {
             "experience": [
                 {"subject_ref": subject_ref, "earliest_start": early.isoformat(), "latest_start": late.isoformat()}
@@ -138,6 +141,8 @@ def experience_case(rt, application, request, request_ref, now, secret):
         proof("/primary_obligor_ids/0", facts[2], _instant(facts[2].collected_at))
         proof("/subjects/0/id", kind, _instant(kind.collected_at))
         proof("/subjects/0/type", kind, _instant(kind.collected_at))
+        if "is_agricultural_producer" in case["subjects"][0]:
+            proof("/subjects/0/is_agricultural_producer", producer, _instant(producer.collected_at))
         proof("/supplement/experience/0/subject_ref", observed, when, source_type="attestation")
         proof(
             "/supplement/experience/0/earliest_start",
