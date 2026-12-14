@@ -41,3 +41,13 @@ def test_scope_and_reference_key_are_required(seeded_rt, monkeypatch):
     monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")
     with pytest.raises(NotFound):
         snapshot(seeded_rt, "s01-app-1", "s06-cr-1", "examiner")
+
+
+def test_snapshot_will_not_inherit_a_caller_transaction(seeded_rt, monkeypatch):
+    monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")
+    seeded_rt.conn.execute("BEGIN")
+    try:
+        with pytest.raises(SnapshotUnavailable, match="independent read transaction"):
+            snapshot(seeded_rt, "s01-app-1", "s01-cr-1", "examiner")
+    finally:
+        seeded_rt.conn.rollback()

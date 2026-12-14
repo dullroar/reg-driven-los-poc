@@ -56,6 +56,8 @@ def _stage(status: str) -> str:
 
 def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: datetime | None = None) -> dict:
     """Read a consistent, role-neutral input, with exact scoped fact provenance."""
+    if rt.conn.in_transaction:
+        raise SnapshotUnavailable("review requires an independent read transaction")
     configured = os.environ.get("RDD_REVIEW_REF_KEY") or os.environ.get("LOS_SESSION_KEY")
     secret = configured.encode() if configured else _EPHEMERAL_KEY
     if len(secret) < 32:
