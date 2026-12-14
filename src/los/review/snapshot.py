@@ -270,6 +270,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
 
         fcra = fcra_case(ecoa, eligibility, trid, request_ref, now, secret)
         if fcra is not None:
+            from los.review.fcra import recipient_evidence
+
+            recipients = recipient_evidence(rt, application_id, request_id, request_ref, now, secret)
+            if recipients is not None:
+                fcra[0]["case"]["consumers"] = recipients[0]
+                fcra[1].extend(recipients[1])
             cases[DOMAINS.index("fcra")] = fcra[0]
             evidence.extend(fcra[1])
         from los.review.esign import consent_case
