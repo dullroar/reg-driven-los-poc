@@ -220,6 +220,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if fcra is not None:
             cases[DOMAINS.index("fcra")] = fcra[0]
             evidence.extend(fcra[1])
+        from los.review.esign import consent_case
+
+        esign = consent_case(rt, application_id, request_id, trid, request_ref, now, secret)
+        if esign is not None:
+            cases[DOMAINS.index("esign")] = esign[0]
+            evidence.extend(esign[1])
         request = {
             "version": "1.1",
             "role": role,

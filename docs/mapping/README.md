@@ -17,9 +17,7 @@ consummation date. The March lending-limit base and APOR projection are the
 explicitly documented synthetic release assumptions, not proof of a real
 institution's capital or a public March APOR observation.
 
-No mapper currently establishes native TERR, HVCRE, VMI, HMDA,
-ESIGN or MLA cases. The corresponding cases remain held. A ready case
-with a partial set of recorded facts does not establish applicability,
-compliance, a negative fact, or a completed notice; the native evaluator owns
-its conclusions. ATR, BRR, CEV, ECOA, ELIG, FCRA, FZD, HPML, LLIM, RESPA, TRID and YBS mappings
-are deliberately narrow and omit facts they cannot prove.
+TERR, HVCRE, VMI, HMDA and MLA remain held. The remaining mappings
+establish only the recorded fields listed in the fragments. A ready case
+can still have open applicability, compliance and notice questions.
+The native evaluator owns those conclusions.

@@ -163,3 +163,11 @@ def test_fcra_positive_and_withheld_mapping():
     mapped, now = fixture["action_case"], fixture["NOW"]
     assert mapped(ecoa, elig, trid, "ref-r", now, b"secret")[0]["case"]["action"] == "denied"
     assert "applicant_is_consumer" not in mapped(ecoa, None, None, "ref-r", now, b"secret")[0]["case"]
+
+
+def test_esign_positive_and_withheld_mapping(monkeypatch):
+    fixture = _mapper_fixture("esign")
+    rt, trid, row, _ = fixture["sample"](monkeypatch)
+    assert fixture["mapped"](rt, trid)[0]["case"]["consent"]["affirmative"] is True
+    row["data_snapshot"] = '{"credit_request_id":"other"}'
+    assert fixture["mapped"](rt, trid) is None
