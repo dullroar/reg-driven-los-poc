@@ -46,3 +46,8 @@ D01 exercises operational completion, written dispatch on the decision day
 and a later recorded receipt for one recipient. The standalone reviewer holds
 mutations of the request, decision, recipient and notice version. Legal
 completeness, legal notice timing and other recipients remain open.
+
+D16 transfers the recorded LOS dollar amounts to a separate synthetic LLIM
+calculation with explicit completeness assumptions. D21 and D22 exercise
+local retention reporting and request-scoped stock pricing. Their results
+retain the outstanding paired evidence and institutional facts.

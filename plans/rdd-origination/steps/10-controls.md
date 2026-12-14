@@ -51,4 +51,22 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The verified Foundation 1.1 projection checks the 33 statutory holiday dates
+that the default LOS precise calendar reads for 2026–2028. It also exercises
+the two native calendar sites against the observed-office alternative. The
+released dates and the configured office closures are distinct inputs.
+This evidence maps 35 setting rows in the local inventory. The complete
+inventory still reports 370 held setting rows across 253 keys.
+
+The six exact reader groups in `src/los/rdd_reader_deltas.json` remain
+held. The receipt verifies their complete current candidate multisets,
+and the protected checks reject stale, forged or changed receipts.
+Closing a group requires reader evidence beyond the fact that the
+current receipt passes its integrity checks.
+
+The Foundation HPML spread row records October 7, 2026 only. The
+legacy native parameter still supplies the broader workflow calendar.
+The modeled March result uses continuity of the published thresholds
+for that synthetic scenario. Its evidence remains separate from a
+release-backed reader that would cover the native parameter's entire
+window. [CFPB Regulation Z, 12 CFR 1026.35(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/).

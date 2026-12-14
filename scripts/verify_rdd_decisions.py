@@ -132,11 +132,29 @@ WITNESSES += (
         "LOS-only fictional worksheet and independent screen; source completeness, repayment and ELIG remain held.",
     ),
     (
+        "D16",
+        "tests/api/test_d16_boundaries.py",
+        "pytest",
+        "Recorded LOS dollars reach the separate synthetic LLIM arithmetic check. Portfolio completeness remains held.",
+    ),
+    (
         "D18",
         "tests/review/test_d18_score_receipts.py",
         "pytest",
         "Synthetic LOS recipient receipt with paired unavailable FCRA decision-stage evaluation; "
         "delivery obligations remain unproved.",
+    ),
+    (
+        "D21",
+        "tests/test_d21_retention_scope.py",
+        "pytest",
+        "The LOS report checks class floors, recorded dates and preservation. Paired retention evidence stays held.",
+    ),
+    (
+        "D22",
+        "tests/services/test_d22_stock_scope.py",
+        "pytest",
+        "LOS checks scoped stock costs and repricing. Settled purchases and current holdings remain unproved.",
     ),
 )
 SCOPES = {
@@ -145,7 +163,10 @@ SCOPES = {
     "D13": "los_only",
     "D14": "los_with_paired_privacy_guard",
     "D15": "los_only",
+    "D16": "los_amounts_with_standalone_synthetic_arithmetic",
     "D18": "los_with_paired_unavailable",
+    "D21": "los_only",
+    "D22": "los_only",
 }
 
 
@@ -199,7 +220,7 @@ def _result_digest(kind, output):
 def _run_witness(script, timeout):
     """Bound the entire local process group, including any private-loopback server."""
     env = os.environ.copy()
-    for prefix in ("RDD_D14_REVIEWER", "RDD_D18_REVIEWER"):
+    for prefix in ("RDD_D14_REVIEWER", "RDD_D16_REVIEWER", "RDD_D18_REVIEWER"):
         env[prefix] = env["RDD_REVIEW_ROOT"]
         env[prefix + "_REVISION"] = env["RDD_REVIEW_REVISION"]
         env[prefix + "_PYTHON"] = env["RDD_REVIEW_PYTHON"]
