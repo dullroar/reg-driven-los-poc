@@ -6,7 +6,7 @@ Disabling the local helper returned a private unavailable state without changing
 - Foundation bundle: `656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5`
 - Shared lock SHA-256: `9cb23b7a47e86d4ea260634ff69b21ecdff5207c5ab7271e383309c3b189f020`
 - Reviewer revision: `75f0ce3cc731b75a2ad58362a5bdfd22cc2bdbba`
-- LOS witness input SHA-256: `539947dfd0d7733de80b6821dfcbc25907437ab476e177f8e2df618a877aa8f6`
+- LOS witness input SHA-256: `e40b6ea4bf4b40d88affcd2bf45c8cf716eba6546619988fbb2917e854c740ca`
 - Issue identities checked: 386
 - Domains that returned native results: llim, brr, cev, trid, atr, hpml, ecoa, fcra, esign, respa, fzd
 - Domains requiring additional fixtures: elig, terr, ybs, hvcre, vmi, hmda, mla

@@ -47,6 +47,13 @@ are separate observations. D03 and D20 each have a scoped probe.
 Full D01–D25 reader verification and both strict coverage gates remain
 open.
 
+The standalone command created a fresh local database and returned the
+role-selection page over loopback. The private Docker smoke used the
+cached demo dependency image `a120be4832ea` with the exact current
+`uv.lock` and mounted current LOS sources read-only. It also reached
+the role-selection page. The two base images needed for a fresh
+offline Docker build were absent from the local cache.
+
 ## Authority link spot check
 
 On 2026-12-14, the available web reader opened the directory links for TRID,
