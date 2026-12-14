@@ -1,6 +1,6 @@
 ---
 id: 03b-repin-review-wire
-status: pending
+status: done
 depends_on: [07o-repin-existing-binding]
 touches:
   - suite.lock.json
@@ -9,9 +9,9 @@ lane: none
 gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --check && python3 scripts/check_rdd_coverage.py --inventory && python3 -c 'import hashlib,json,os,pathlib; raw=pathlib.Path("suite.lock.json").read_bytes(); lock=json.loads(raw); raise SystemExit(not (hashlib.sha256(raw).hexdigest() == os.environ["RDD_BUNDLE_LOCK_SHA256"] and lock["foundation_revision"] == os.environ["RDD_BUNDLE_REVISION"] and lock["contract_version"] == "1.1"))'
 requirements: [R1, R3]
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-14T13:31:01Z"
+evidence: gate passed 2026-12-14 (operator step, driver-verified)
 ---
 
 # Bind the plan to the verified 1.1 review release
