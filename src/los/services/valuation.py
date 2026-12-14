@@ -374,7 +374,7 @@ def complete_valuation(rt: Runtime, valuation_id: str, facts: Mapping[str, Any],
     values.setdefault("completed_at", rt.clock.now())
     with transaction(rt.conn):
         if rt.store.get("valuation", valuation_id, "completed_at") is not None:
-            raise FactError("A completed valuation requires a revision.")
+            raise FactError("A completed valuation requires a revision with a reason for the change.")
         record_facts(rt, "valuation", valuation_id, values, by=by, source=THIRD_PARTY)
         snapshot, versions = _snapshot(rt, valuation_id)
         for application_id in applications:
