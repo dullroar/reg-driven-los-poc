@@ -4,7 +4,8 @@ import pytest
 
 
 @pytest.fixture
-def dev(script):
+def dev(script, monkeypatch):
+    monkeypatch.delenv("LOS_TEST_JUNIT_DIR", raising=False)
     return script("scripts/dev.py")
 
 
@@ -52,3 +53,24 @@ def test_test_forwards_targets_and_options(monkeypatch, dev):
 
     assert dev.main(["test", *args]) == 0
     assert calls == [["pytest", *args]]
+
+
+def test_check_writes_separate_reports_and_removes_stale_ones(monkeypatch, dev, tmp_path):
+    calls = []
+    catalog = tmp_path / "catalog.xml"
+    remaining = tmp_path / "remaining.xml"
+    for report in (catalog, remaining):
+        report.write_text("old result", encoding="utf-8")
+
+    monkeypatch.setenv("LOS_TEST_JUNIT_DIR", str(tmp_path))
+    monkeypatch.setenv("LOS_TEST_PROCESSES", "1")
+    monkeypatch.setattr(dev, "lint", lambda: 0)
+    monkeypatch.setattr(dev, "uv_run", lambda args: calls.append(args) or 0)
+
+    assert dev.main(["check"]) == 0
+    assert calls == [
+        ["pytest", "tests/test_catalog.py", f"--junitxml={catalog}"],
+        ["pytest", "--ignore=tests/test_catalog.py", f"--junitxml={remaining}"],
+    ]
+    assert not catalog.exists()
+    assert not remaining.exists()
