@@ -49,10 +49,5 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 - A populated-database test runs the schema again. A legacy determination keeps its ID and reports unavailable release history. A legacy snapshot keeps its exact content and reports unavailable history. The database test also proves that a failed transaction removes both a new snapshot and its companion evidence.
 - The database stores the release lock, projected parameter, annual and territory rows, and selected read evidence. It does not store every prior bundle payload or provide a rule re-execution command. Retain each prior bundle separately for verified import and rollback.
 - The final focused rule, parameter, database, HMDA lineage and engine suite passed 115 tests. Existing closing, reports and shared EIR tests passed 77 tests. API parity found zero problems across 214 operations.
-- Failing command: the exact gate was interrupted after three passing tests when the sandbox FastAPI TestClient stalled. This is not a gate pass.
-- Working revision: the step branch includes the amended base and the candidate changes in this commit.
-- Observed phase: gate verification.
-- Saved work: the step branch and this note.
-- Missing permission or path: none. The lead runs the original gate on the normal host.
-- Remaining risk: the host API gate and a rollback using a separately verified prior physical bundle have not run.
-- Next verification: run the exact header gate on the normal host, then check the committed scope and retain the prior physical bundle for a real rollback.
+- The FastAPI fixture stalled inside the workspace sandbox. Ralph ran the unchanged gate on the local host. All 19 tests passed, and the data dictionary was current.
+- Rollback used an isolated release fixture. Rehearse a physical rollback when a separately verified prior bundle is available.
