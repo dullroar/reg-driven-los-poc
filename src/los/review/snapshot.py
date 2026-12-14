@@ -193,6 +193,13 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
             cases[DOMAINS.index("mla")] = mla[0]
             evidence.extend(mla[1])
 
+        from los.review.vmi import dwelling_case
+
+        vmi = dwelling_case(mla, hpml, request_ref, now)
+        if vmi is not None:
+            cases[DOMAINS.index("vmi")] = vmi[0]
+            evidence.extend(vmi[1])
+
         from los.review.respa import mortgage_case as respa_case
 
         respa = respa_case(trid, hpml, request_ref, now, secret)
