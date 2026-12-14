@@ -578,7 +578,7 @@ def _read_los_setting(
                     or following[2]["predecessor"] not in ("", previous[2]["id"])
                 ):
                     return None
-                if previous[1] < following[0] and as_of >= previous[1]:
+                if previous[1] <= as_of < following[0]:
                     return None
             first = parsed[0]
             if as_of < first[0]:

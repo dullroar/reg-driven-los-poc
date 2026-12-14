@@ -288,7 +288,7 @@ def _bind_both(rt, root, config, projection):
         "future_unknown",
         "overlap",
         "gap",
-        "gap_later",
+        "gap_resume",
         "prior",
         "not_admitted",
         "wrong_consumer",
@@ -314,7 +314,7 @@ def test_policy_adoption_malformed_schedules_hold(rt, released_copy, variant):
         elif variant == "overlap":
             other = dict(row, id="conflict", start="2027-03-04", end="2027-03-10")
             item["rows"].append(other)
-        elif variant in ("gap", "gap_later"):
+        elif variant in ("gap", "gap_resume"):
             row["end"] = "2027-03-04"
             other = dict(row, id="later", start="2027-03-06", end="ongoing", predecessor=row["id"])
             item["rows"].append(other)
@@ -329,9 +329,13 @@ def test_policy_adoption_malformed_schedules_hold(rt, released_copy, variant):
         elif variant == "bad_type":
             row["value"] = 1
     _bind_both(rt, released_copy, config, projection)
-    day = date(2027, 3, 5) if variant == "gap" else date(2027, 3, 7) if variant == "gap_later" else date(2027, 3, 2)
+    day = date(2027, 3, 5) if variant == "gap" else date(2027, 3, 6) if variant == "gap_resume" else date(2027, 3, 2)
     result = read_los_policy_adoption(rt.conn, key, day, root=released_copy, **ARGS)
-    assert result.status == "review" and result.selected is None
+    if variant == "gap_resume":
+        assert result.status == "active" and result.selected.row_id == "later"
+        assert result.selected.start == "2027-03-06"
+    else:
+        assert result.status == "review" and result.selected is None
 
 
 @pytest.mark.parametrize("name", ["config/lending.json", "projections/los.json", "manifest.json"])
