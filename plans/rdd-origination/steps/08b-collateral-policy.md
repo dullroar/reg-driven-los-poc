@@ -66,3 +66,21 @@ Keep actual source dates, the unsupported asset cutoff, building
 category and the original family acceptance in scope for later review.
 Preserve the exact original gate and this isolated checkpoint.
 Keep these unproved decisions under review in the family acceptance.
+
+07i integration reads the current scoped order through its existing verifier. The
+read checks request, building, duty epoch, form and source fact versions and
+writes no evidence. The rule reports a recorded order separately from the dated
+coverage-law hold. A synthetic bound release exercises the combined positive
+path; it does not establish a real 2027 legal row. Independent sibling duty
+checks retain fact-version and exact occurrence validation. The 07i HTTP test
+covers current, sibling, stale form and no-write reads.
+
+The protected `test_known_siblings_open_during_separate_origination_hold` still
+expects a positive AR-16 outcome for a matched release on 2027-03-01. The
+D12 policy starts 2027-03-03 and the coverage row does not cover that fixture
+date, so the new bound rule returns review. The assertion is unchanged and
+this compatibility conflict remains unresolved; the HTTP host diagnostic was
+two passed, one failed before the sibling regression additions. The original
+08b rule gate passed 248 locally. A host rerun and resolution are required.
+The flood asset cutoff and lender profile, G-05 building category, later
+CEV/HVCRE sources, D08 adoption and D11 shared notice readers remain open.

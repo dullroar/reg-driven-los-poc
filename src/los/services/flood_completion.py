@@ -209,7 +209,7 @@ def _order_payload(
     determined_at: datetime,
 ) -> dict:
     """Recheck the same active duty, actual completion and each supporting fact version."""
-    from los.deadlines.flood_duties import building_scopes, is_current_duty
+    from los.deadlines.flood_duties import building_scopes, is_current_order_duty
     from los.rules.ar16_flood import latest_determination_id
 
     if (
@@ -234,7 +234,7 @@ def _order_payload(
         raise FactError("The matching flood determination duty was not found.")
     row = rows[0]
     trigger = _trigger(rt, app, row)
-    if not trigger or not is_current_duty(rt, app, trigger.event_id):
+    if not trigger or not is_current_order_duty(rt, app, trigger.event_id):
         raise WorkflowError("The flood determination occurrence is no longer current.")
     request, building = trigger.payload.get("credit_request_id"), trigger.payload.get("physical_building_id")
     if not isinstance(request, str) or not isinstance(building, str) or row.subject_id != request:

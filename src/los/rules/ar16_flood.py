@@ -410,6 +410,34 @@ def _request_buildings(
     return [found[key] for key in sorted(found)], local
 
 
+def _order_forms(ctx: RuleContext, request_id: str, fallback_link: str) -> list[tuple[str, str]] | None:
+    """Find current request-scoped building and form identities without needing coverage limits."""
+    identified: dict[str, str] = {}
+    links = ctx.children("credit_request", request_id, "collateral_link") or [fallback_link]
+    for link in sorted(set(links)):
+        collateral = ctx.parent("collateral_link", link, "collateral")
+        structures = [
+            s
+            for s in ctx.children("collateral", collateral, "structure")
+            if ctx.fact("structure", s, "structure_kind", default=None) != "other"
+        ]
+        if ctx.fact("collateral", collateral, "has_structure") == "N":
+            if structures:
+                return None
+            continue
+        if not structures:
+            return None
+        for structure in structures:
+            building = ctx.fact("structure", structure, "physical_building_id", default=None) or structure
+            form = _structure_form(ctx, collateral, structure, len(structures) == 1)
+            if not isinstance(building, str) or not building or not isinstance(form, str) or not form:
+                return None
+            if building in identified and identified[building] != form:
+                return None
+            identified[building] = form
+    return sorted(identified.items()) if identified else None
+
+
 @rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES, version="3")
 @implements("AR-16", "151", "156", "157", "159", "160", "164")
 def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
@@ -423,17 +451,18 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     policy = ctx.setting("lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text")
     missing = list(result.missing_facts)
     request = ctx.parent("collateral_link", collateral_link_id, "credit_request")
-    buildings = details.get("buildings")
+    try:
+        forms = _order_forms(ctx, request, collateral_link_id)
+    except MissingFact:
+        forms = None
     proofs = []
-    if isinstance(buildings, list) and buildings:
-        for building in buildings:
-            if not isinstance(building, dict):
-                break
-            proof = ctx.flood_order_evidence(request, building.get("building_id"), building.get("determination_id"))
+    if forms:
+        for building_id, form_id in forms:
+            proof = ctx.flood_order_evidence(request, building_id, form_id)
             if proof is None:
                 break
             proofs.append(proof)
-    proved = bool(isinstance(buildings, list) and buildings and len(proofs) == len(buildings))
+    proved = bool(forms and len(proofs) == len(forms))
     if not proved:
         missing.append(f"credit_request:{request}:flood_determination_origination_occurrence")
     if (
@@ -451,7 +480,8 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
         or legal.value
         != {
             "amount": "lesser of outstanding principal and maximum available NFIP coverage for the particular property",
-            "condition": "covered building or mobile home in a special flood hazard area where flood insurance is available",
+            "condition": "covered building or mobile home in a special flood hazard area "
+            "where flood insurance is available",
         }
     ):
         missing.append("setting:fzd.coverage_minimum:verified_dated_row")
