@@ -231,6 +231,13 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
                 if selected_receipt is not None:
                     vmi[0]["supplement"] = selected_receipt[0]
                     evidence.append(selected_receipt[1])
+                    from los.review.vmi import application_scope
+
+                    scope, scope_evidence = application_scope(
+                        rt, application_id, request_id, request_ref, now, secret, receipt
+                    )
+                    vmi[0]["case"].update(scope)
+                    evidence.extend(scope_evidence)
 
         from los.review.respa import mortgage_case as respa_case
 

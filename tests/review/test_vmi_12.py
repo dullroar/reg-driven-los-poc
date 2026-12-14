@@ -92,3 +92,55 @@ def test_actual_receipt_is_scoped_and_never_substituted_with_review():
     assert _vmi_receipt(fact, "ref-request", now, zone, b"test-key") is None
     fact.collected_at = "2026-10-11T12:00:00-06:00"
     assert _vmi_receipt(fact, "ref-request", now, zone, b"test-key") is None
+
+
+def test_purchase_and_primary_are_exact_scope_and_hold_missing():
+    from datetime import datetime
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from los.review.vmi import application_scope
+
+    timestamp = "2026-10-07T12:00:00-06:00"
+
+    def fact(value, ident):
+        return SimpleNamespace(value=value, fact_id=ident, collected_at=timestamp)
+
+    data = {
+        ("purpose_allocation", "alloc", "use_of_proceeds"): fact("purchase_dwelling", 1),
+        ("purpose_allocation", "alloc", "property_improved_or_acquired"): fact("collateral", 2),
+        ("purpose_allocation", "alloc", "amount"): fact(Decimal("285000"), 3),
+        ("credit_request", "request", "requested_amount"): fact(Decimal("285000"), 4),
+        ("application_party", "primary", "role"): fact("applicant", 5),
+        ("application_party", "primary", "liability"): fact("primary", 6),
+        ("application_party", "primary", "signs_note"): fact(True, 7),
+        ("party", "person", "party_kind"): fact("individual", 8),
+        ("application_party", "other", "role"): fact("co_applicant", 9),
+    }
+
+    class Conn:
+        def execute(self, sql, args):
+            if "purpose_allocation" in sql:
+                rows = [{"id": "alloc"}]
+            elif "collateral_link" in sql:
+                rows = [{"collateral_id": "collateral"}]
+            else:
+                rows = [{"id": "primary", "party_id": "person"}, {"id": "other", "party_id": "person2"}]
+            return SimpleNamespace(fetchall=lambda: rows)
+
+    rt = SimpleNamespace(conn=Conn(), store=SimpleNamespace(get=lambda *key: data.get(key)))
+    receipt = SimpleNamespace(value=datetime.fromisoformat(timestamp), collected_at=timestamp)
+    args = (rt, "application", "request", "ref-request", datetime.fromisoformat(timestamp), b"key", receipt)
+    values, proofs = application_scope(*args)
+    assert values == {
+        "primarily_purchase_or_refinance": True,
+        "applicant_natural_person": True,
+        "co_applicant_present": True,
+    }
+    assert len(proofs) == 3 and all(p["request_ref"] == p["subject_ref"] == "ref-request" for p in proofs)
+    data.pop(("purpose_allocation", "alloc", "use_of_proceeds"))
+    values, _ = application_scope(*args)
+    assert "primarily_purchase_or_refinance" not in values
+    data[("party", "person", "party_kind")].collected_at = "2026-10-08T12:00:00-06:00"
+    values, _ = application_scope(*args)
+    assert "applicant_natural_person" not in values
