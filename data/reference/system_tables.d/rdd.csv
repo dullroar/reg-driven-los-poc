@@ -29,3 +29,7 @@ valuation_version,reason,The reason for the revision.
 valuation_version,author,The user who issued the version.
 valuation_version,recorded_at,The time the version was recorded.
 valuation_version,materiality,Observed material change or unresolved review.
+valuation_revision_review,,Independent underwriting review of a revised valuation.
+valuation_revision_review,event_id,The reviewed valuation version event.
+valuation_revision_review,reviewer,The underwriter or approver who reviewed the version.
+valuation_revision_review,reviewed_at,The time the review was recorded.

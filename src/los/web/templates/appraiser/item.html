@@ -41,10 +41,23 @@
     <dt>No target value was given</dt><dd>{{ r.no_target_value_certification | yes_no }}</dd>
   </dl>
 </section>
-{% else %}
+{% if r.versions %}
+<section aria-label="Earlier versions"><h2>Earlier versions</h2>
+{% for version in r.versions %}<p>Version {{ version.event_id }}: {{ version.facts.value | money }},
+effective {{ version.facts.effective_date | date }}</p>{% endfor %}</section>
+{% endif %}
+{% endif %}
 <section aria-label="Record the value">
-  <h2>Record the value</h2>
-  <form method="post" action="/appraiser/{{ item.valuation_id }}" class="entity-form">
+  <h2>{{ "Revise the valuation" if item.complete else "Record the value" }}</h2>
+  {% if item.complete and not item.result.version_event_id %}
+  <p>This older result needs review before a revision can be recorded.</p>
+  {% else %}
+  <form method="post" action="/appraiser/{{ item.valuation_id }}{{ '/revision' if item.complete else '' }}" class="entity-form">
+    {% if item.complete %}
+    <input type="hidden" name="predecessor_event_id" value="{{ item.result.version_event_id }}">
+    <label for="document_id">Source document ID</label><input id="document_id" name="document_id" required>
+    <label for="reason">Reason for revision</label><input id="reason" name="reason" required>
+    {% endif %}
     {% macro choice(name, text, options) %}
     <div class="field">
       <label for="{{ name }}">{{ text }}</label>
@@ -89,8 +102,8 @@
       <label class="choice"><input type="checkbox" name="no_target_value_certification" value="true"{% if posted.get("no_target_value_certification") %} checked{% endif %}>
         I certify that no target value was given to me (12 CFR 614.4250(a)(7)).</label>
     </fieldset>
-    <button type="submit">Record the value</button>
+    <button type="submit">{{ "Record revision" if item.complete else "Record the value" }}</button>
   </form>
+  {% endif %}
 </section>
-{% endif %}
 {% endblock %}

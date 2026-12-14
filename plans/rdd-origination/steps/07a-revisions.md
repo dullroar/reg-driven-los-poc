@@ -49,4 +49,6 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The assigned evaluator now records an immutable sourced successor against the prior EV-08 and affected requests. Completed valuation content is guarded at the shared transactional writer. A revision resets reliance, requires independent underwriting review and reopens the version-specific copy checks. Typed successors cannot use a caller's clerical assertion; the independent clerical classification remains held. Historical unversioned completions remain readable and require review before revision.
+
+Validation: the host diagnostic passed the initial three HTTP and web tests; the updated tests add a two-thread race, other-appraiser refusal and a submitted web revision and require a fresh host run. The offline valuation service baseline passed 11 tests; generated API and dictionary checks were refreshed. Next: run the exact gate in the header on the host, including all updated tests, before promotion. Source hashes are recorded metadata; document bytes are not ingested or authenticated.

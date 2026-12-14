@@ -148,6 +148,12 @@ def record_facts(
     if entity == "application" and not WORKFLOW_ACTION_FACTS.isdisjoint(values):
         raise FactError("Only the application workflow sets the action taken and its date.", spec_ids=("WF-2",))
     with transaction(rt.conn):
+        if (
+            entity == "valuation"
+            and set(values) - {"relied_on_for_decision", "copies_delivered"}
+            and rt.store.get("valuation", entity_id, "completed_at") is not None
+        ):
+            raise FactError("A completed valuation cannot be changed; use the revision operation.")
         for attribute, value in values.items():
             try:
                 fact = rt.store.set(

@@ -50,6 +50,10 @@ def valuation_copy_assessment(
 
     for all_versions in grouped.values():
         current = max(all_versions, key=lambda e: (e.occurred_at, e.event_id))
+        version_row = rt.conn.execute(
+            "SELECT predecessor_event_id FROM valuation_version WHERE event_id = ?", (current.event_id,)
+        ).fetchone()
+        revised = version_row is not None and version_row[0] is not None
         satisfied = False
         dates = []
         for party in eligible:
@@ -73,7 +77,7 @@ def valuation_copy_assessment(
                         and p.get("form") in ("oral", "written")
                         and str(p.get("evidence") or "").strip()
                         and event_day(waiver) <= closing
-                        and p.get("version_event_id") in (None, current.event_id)
+                        and p.get("version_event_id") in ((current.event_id,) if revised else (None, current.event_id))
                     ):
                         continue
                     if timely(event_day(waiver)):
@@ -85,7 +89,8 @@ def valuation_copy_assessment(
                     prior_id = copy.payload.get("prior_version_event_id")
                     prior = next((v for v in all_versions if v.event_id == prior_id), None)
                     if (
-                        prior
+                        not revised
+                        and prior
                         and p.get("version_event_id") == current.event_id
                         and (waiver.occurred_at, waiver.event_id) >= (current.occurred_at, current.event_id)
                         and (prior.occurred_at, prior.event_id) < (current.occurred_at, current.event_id)

@@ -21,3 +21,13 @@ CREATE TRIGGER IF NOT EXISTS valuation_version_no_update BEFORE UPDATE ON valuat
 BEGIN SELECT RAISE(ABORT, 'valuation versions are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS valuation_version_no_delete BEFORE DELETE ON valuation_version
 BEGIN SELECT RAISE(ABORT, 'valuation versions are immutable'); END;
+
+CREATE TABLE IF NOT EXISTS valuation_revision_review (
+    event_id INTEGER PRIMARY KEY REFERENCES valuation_version(event_id),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS valuation_revision_review_no_update BEFORE UPDATE ON valuation_revision_review
+BEGIN SELECT RAISE(ABORT, 'valuation revision reviews are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS valuation_revision_review_no_delete BEFORE DELETE ON valuation_revision_review
+BEGIN SELECT RAISE(ABORT, 'valuation revision reviews are immutable'); END;

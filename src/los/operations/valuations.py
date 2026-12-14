@@ -5,7 +5,10 @@ Specification Part II section 3.5 (`VALUATION`). An operation here reads the cal
 
 from __future__ import annotations
 
-from los.errors import ControlError
+import json
+import sqlite3
+
+from los.errors import ControlError, FactError
 from los.operations.applications import current_values, decode_values
 from los.operations.registry import Call, NotFound, operation
 from los.reports.worklists import _address_text as address_text
@@ -139,6 +142,38 @@ def complete_valuation(call: Call) -> dict:
 
 
 @operation(
+    "valuations.revise",
+    "POST",
+    "/valuations/{valuation_id}/revisions",
+    summary="Record a sourced successor to a completed valuation",
+    roles=("appraiser",),
+    body={"facts": "Object", "predecessor_event_id": "Int", "document_id": "Id", "reason": "Text"},
+)
+def revise_valuation(call: Call) -> dict:
+    valuation_id = call.path["valuation_id"]
+    _exists(call, "valuation", valuation_id)
+    facts = decode_values(call, "valuation", call.body["facts"])
+    _check_completer(call, valuation_id, facts)
+    try:
+        events = valuation_service.revise_valuation(
+            call.rt,
+            valuation_id,
+            facts,
+            by=call.user["user_id"],
+            predecessor_event_id=call.body["predecessor_event_id"],
+            document_id=call.body["document_id"],
+            reason=call.body["reason"],
+        )
+    except sqlite3.IntegrityError as error:
+        raise FactError("The valuation version could not be recorded; reload and review it.") from error
+    except sqlite3.OperationalError as error:
+        if "locked" not in str(error).lower() and "busy" not in str(error).lower():
+            raise
+        raise FactError("The valuation is being changed; reload and retry.") from error
+    return {"ok": True, "valuation_id": valuation_id, "event_ids": events}
+
+
+@operation(
     "valuations.rely_on",
     "POST",
     "/valuations/{valuation_id}/rely-on",
@@ -224,6 +259,20 @@ def desk_item(call: Call) -> dict:
     valuation = current_values(call, "valuation", valuation_id)
     found["collateral_facts"] = {key: collateral[key] for key in DESK_COLLATERAL if collateral.get(key) is not None}
     found["result"] = {key: valuation[key] for key in DESK_RESULT if key in valuation} if found["complete"] else {}
+    if found["complete"]:
+        rows = call.rt.conn.execute(
+            "SELECT event_id, facts_json FROM valuation_version WHERE valuation_id = ? ORDER BY event_id",
+            (valuation_id,),
+        ).fetchall()
+        if rows:
+            found["result"]["version_event_id"] = rows[-1]["event_id"]
+            found["result"]["versions"] = [
+                {
+                    "event_id": row["event_id"],
+                    "facts": {k: v for k, v in json.loads(row["facts_json"]).items() if k in DESK_RESULT},
+                }
+                for row in rows
+            ]
     return found
 
 

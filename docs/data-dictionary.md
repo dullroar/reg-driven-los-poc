@@ -1756,6 +1756,47 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `county_fips` | TEXT | `PRIMARY KEY CHECK (county_fips <> '')` | The FIPS code of the county. |
 | `county_name` | TEXT | `NOT NULL DEFAULT ''` | The name of the county. |
 
+### Table `valuation_revision_review`
+
+Independent underwriting review of a revised valuation.
+
+SQL file: `src/los/db/schema/63_valuation_versions.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `event_id` | INTEGER | `PRIMARY KEY REFERENCES valuation_version(event_id)` | The reviewed valuation version event. |
+| `reviewer` | TEXT | `NOT NULL` | The underwriter or approver who reviewed the version. |
+| `reviewed_at` | TEXT | `NOT NULL` | The time the review was recorded. |
+
+- Trigger `valuation_revision_review_no_delete` (delete): valuation revision reviews are immutable
+- Trigger `valuation_revision_review_no_update` (update): valuation revision reviews are immutable
+
+### Table `valuation_version`
+
+Immutable source and fact snapshots for each evidenced valuation version.
+
+SQL file: `src/los/db/schema/63_valuation_versions.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `event_id` | INTEGER | `PRIMARY KEY REFERENCES event(event_id)` | The exact completion event of this version. |
+| `valuation_id` | TEXT | `NOT NULL` | The valuation order. |
+| `application_id` | TEXT | `NOT NULL` | The application that received the version. |
+| `predecessor_event_id` | INTEGER | `REFERENCES valuation_version(event_id)` | The predecessor completion event when revised. |
+| `request_ids` | TEXT | `NOT NULL CHECK (json_valid(request_ids) AND json_type(request_ids) = 'array')` | The affected credit requests at completion. |
+| `facts_json` | TEXT | `NOT NULL CHECK (json_valid(facts_json) AND json_type(facts_json) = 'object')` | The recorded valuation values at completion. |
+| `fact_versions_json` | TEXT | `NOT NULL CHECK (json_valid(fact_versions_json) AND json_type(fact_versions_json) = 'object')` | The fact versions recorded at completion. |
+| `document_id` | TEXT | - | The supporting revision document when known. |
+| `document_versions_json` | TEXT | `NOT NULL CHECK (json_valid(document_versions_json))` | The supporting document fact versions. |
+| `reason` | TEXT | `NOT NULL` | The reason for the revision. |
+| `author` | TEXT | `NOT NULL` | The user who issued the version. |
+| `recorded_at` | TEXT | `NOT NULL` | The time the version was recorded. |
+| `materiality` | TEXT | `NOT NULL CHECK (materiality IN ('original', 'material', 'review'))` | Observed material change or unresolved review. |
+
+- Table constraint: `UNIQUE (application_id, valuation_id, predecessor_event_id)`
+- Trigger `valuation_version_no_delete` (delete): valuation versions are immutable
+- Trigger `valuation_version_no_update` (update): valuation versions are immutable
+
 ## Code sets
 
 ### Code set `ActionTaken`
