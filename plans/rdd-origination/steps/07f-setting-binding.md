@@ -1,6 +1,6 @@
 ---
 id: 07f-setting-binding
-status: pending
+status: done
 depends_on: [07d-setting-reader]
 touches:
   - src/los/rules/base.py
@@ -9,9 +9,9 @@ touches:
 gate: python3 scripts/dev.py test tests/test_rdd_setting_reader.py tests/rules/test_base.py tests/rules/test_sources.py && python3 scripts/check_rule_reads.py
 lane: none
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:40:25Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Distinguish legacy sources from broken release bindings
