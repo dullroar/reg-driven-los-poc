@@ -278,7 +278,10 @@ class _Application:
                 )
             elif item.status == "missed":
                 mark = OUT_OF_COMPLIANCE
-                text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
+                if item.deadline_rule_id == "DL-25":
+                    text = "The P-16 operational deadline is missed. Legal scope and notice proof need separate review."
+                else:
+                    text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
             elif (
                 regime.regime_id == "respa"
                 and item.status == "open"
@@ -514,9 +517,24 @@ class _Application:
                 problems.extend(self._missing_fca_receipts(regime))
         if problems:
             problems.sort(key=lambda reason: MARKS.index(reason.mark))
-            return RegimeStatus(regime.regime_id, problems[0].mark, tuple(problems))
+            mark = problems[0].mark
+            return RegimeStatus(regime.regime_id, mark, tuple(problems + self._rate_review_note(regime, mark)))
         mark = IN_COMPLIANCE if applies else NOT_APPLICABLE
-        return RegimeStatus(regime.regime_id, mark, tuple(decided))
+        return RegimeStatus(regime.regime_id, mark, tuple(decided + self._rate_review_note(regime, mark)))
+
+    def _rate_review_note(self, regime: Regime, mark: str) -> list[Reason]:
+        if regime.regime_id != "fca_borrower_rights":
+            return []
+        from los.deadlines.rdd_rights import assess
+
+        assessment = assess(self.rt, self.application_id)
+        text = (
+            f"Rate-review legal scope: {assessment['legal_scope']}; legal status: {assessment['legal_status']}; "
+            f"formal recipient: {assessment['formal_recipient']}; "
+            f"institution courtesy: {assessment['courtesy_status']}. "
+            "The regime mark is the P-16 operational mark."
+        )
+        return [self.reason(mark, "DL-25", "application", self.application_id, text, regime.citation)]
 
     def _missing_fca_receipts(self, regime: Regime) -> list[Reason]:
         """A sent adverse notice without actual receipt needs evidence, not a violation mark."""
