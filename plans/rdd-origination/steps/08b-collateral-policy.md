@@ -6,6 +6,7 @@ touches:
   - src/los/rules/base.py
   - src/los/rules/sources.py
   - src/los/services/flood_completion.py
+  - src/los/deadlines/flood_duties.py
   - tests/api/test_rdd_flood_order.py
   - src/los/rules/ar13_collateral_evaluation_type.py
   - src/los/rules/ar13_income_capacity.py
