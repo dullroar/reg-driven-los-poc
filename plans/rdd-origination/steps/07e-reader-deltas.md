@@ -4,7 +4,7 @@ status: pending
 depends_on: [07b-year-end]
 touches:
   - scripts/check_rdd_coverage.py
-  - data/reference/rdd-reader-deltas.json
+  - src/los/rdd_reader_deltas.json
   - tests/test_rdd_reader_deltas.py
 lane: none
 gate: python3 scripts/dev.py test tests/test_suite_projection.py tests/test_rdd_reader_deltas.py && python3 scripts/check_rdd_coverage.py --inventory
