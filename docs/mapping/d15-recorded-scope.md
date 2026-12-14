@@ -58,3 +58,23 @@ policy selection holds the old review until independently reviewed again.
 The screen does not verify repayment, other-needs capacity, part-time approval,
 or independently reconcile the recorded credit inventory. No fields are
 mapped to the native ELIG wire and the mapping registry stays held.
+
+## Narrow setting reconciliation
+
+The request-proceeds and aggregate-credit rows are mapped only to the
+fictional lender's explicitly documented D15 worksheet operation. The
+installed Foundation 1.1 lock is
+`9cb23b7a47e86d4ea260634ff69b21ecdff5207c5ab7271e383309c3b189f020`;
+its two selected rows start on 2027-03-03. The normal `_policy` reader checks
+all three selected row values against that authenticated release and records
+the bundle and row IDs. A separate re-sealed synthetic release test changes
+each of the three values or moves its start date, and tests missing projection
+and the preceding date. The request and aggregate measures each have equality
+and one-cent-above tests through the recorded review operation.
+
+This maps only the two implemented greater-than-half screens. The third row,
+which calls for review of missing evidence, stays held: the operation holds
+missing inputs but does not record a specialist-review outcome for them. Other
+D15 obligations, evidence authenticity and the ELIG/native comparison remain
+held. The tests do not prove any borrower or worksheet facts outside their
+synthetic scope.

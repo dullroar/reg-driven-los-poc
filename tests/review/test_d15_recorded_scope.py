@@ -165,6 +165,8 @@ def test_worksheet_independent_review_and_correction(seeded_rt):
     sheet(True, "50000.00", "100000.00")
     assert current_d15(rt, app, request)["state"] == "held"
     assert review()["state"] == "specialist_review"
+    sheet(True, "50000.01", "100000.00")
+    assert review()["state"] == "screen_met"
     record_facts(
         rt,
         "document",
@@ -179,6 +181,24 @@ def test_worksheet_independent_review_and_correction(seeded_rt):
         review()
     sheet()
     assert review(judgment="uncertain")["state"] == "specialist_review"
+    rows = rt.conn.execute("SELECT id FROM purpose_allocation WHERE credit_request_id=?", (request,)).fetchall()
+    allocations = {rt.store.get("purpose_allocation", row[0], "purpose_class").value: row[0] for row in rows}
+    for agricultural, other, outcome in (
+        ("50000.00", "50000.00", "specialist_review"),
+        ("50000.01", "49999.99", "screen_met"),
+    ):
+        for kind, amount in (("agricultural", agricultural), ("personal_family_household", other)):
+            record_facts(
+                rt,
+                "purpose_allocation",
+                allocations[kind],
+                {"amount": amount},
+                by="u-officer",
+                source="staff_observed",
+                change_reason="Synthetic request boundary",
+            )
+        assert current_d15(rt, app, request)["state"] == "held"
+        assert review()["state"] == outcome
     allocation = rt.conn.execute(
         "SELECT id FROM purpose_allocation WHERE credit_request_id=? LIMIT 1", (request,)
     ).fetchone()[0]
