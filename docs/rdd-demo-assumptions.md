@@ -44,3 +44,24 @@ depends on the applicable consent and access conditions. Keep a
 later withdrawal, the version served and any paper path distinct.
 The PoC does not clear these duties from an email address or a
 generic consent flag. [Cornell Legal Information Institute, 15 U.S.C. § 7001](https://www.law.cornell.edu/uscode/text/15/7001).
+
+## Reproduce the recorded proof
+
+Use a clean Compliance checkout of revision
+`83bb3b7cc4dee735931a4845aa985db19380018f` with its isolated Python
+and identical Foundation 1.1 release. Set `RDD_REVIEW_ROOT` to that
+checkout and `RDD_REVIEW_PYTHON` to its interpreter. The checker
+compares both recorded identities during the run.
+
+From the LOS plan worktree, run:
+
+```sh
+python3 scripts/verify_rdd_join.py --live-local --scope poc --check-record
+python3 scripts/dev.py run -- python scripts/verify_rdd_browser.py --check-record
+```
+
+The browser command uses installed Playwright Chromium. Both checks
+use the documented synthetic extended-lock fixture in a fresh local
+database. [Joined HTTP and native rule witness](../test-cases/results/cycle-11-poc-summary.md)
+· [Domain matrix](../test-cases/results/cycle-11-poc-matrix.csv)
+· [Browser witness](../test-cases/results/cycle-11-poc-browser.md).
