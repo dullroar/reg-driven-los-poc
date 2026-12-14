@@ -214,6 +214,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if eligibility is not None:
             cases[DOMAINS.index("elig")] = eligibility[0]
             evidence.extend(eligibility[1])
+        from los.review.fcra import action_case as fcra_case
+
+        fcra = fcra_case(ecoa, eligibility, trid, request_ref, now, secret)
+        if fcra is not None:
+            cases[DOMAINS.index("fcra")] = fcra[0]
+            evidence.extend(fcra[1])
         request = {
             "version": "1.1",
             "role": role,

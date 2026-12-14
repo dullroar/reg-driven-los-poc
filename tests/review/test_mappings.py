@@ -155,3 +155,11 @@ def test_ybs_positive_and_changed_source_mapping(seeded_rt, monkeypatch):
     monkeypatch.delenv("RDD_REVIEW_ROOT", raising=False)
     fixture = _mapper_fixture("ybs")
     fixture["test_experience_requires_actual_loan_and_current_evidence"](seeded_rt, monkeypatch)
+
+
+def test_fcra_positive_and_withheld_mapping():
+    fixture = _mapper_fixture("fcra")
+    ecoa, elig, trid = fixture["sample"]()
+    mapped, now = fixture["action_case"], fixture["NOW"]
+    assert mapped(ecoa, elig, trid, "ref-r", now, b"secret")[0]["case"]["action"] == "denied"
+    assert "applicant_is_consumer" not in mapped(ecoa, None, None, "ref-r", now, b"secret")[0]["case"]
