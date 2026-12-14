@@ -81,5 +81,7 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: checking the joined review in the loan-officer and examiner screens.
 * [verify_rdd_join.py](./verify_rdd_join.py)
   Run me when: I witness or replay the explicitly scoped local RDD PoC.
+* [verify_rdd_march.py](./verify_rdd_march.py)
+  Run me when: I verify the March assumption demo through normal booking and joined review.
 
 <!-- END GENERATED INDEX -->

@@ -11,7 +11,12 @@ def review(rt, application_id: str, request_id: str, role: str) -> dict:
         version = rt.conn.execute("PRAGMA data_version").fetchone()[0]
         changes = rt.conn.total_changes
         request = snapshot(rt, application_id, request_id, role)
-        raw = exchange(canonical(request))
+        encoded = canonical(request)
+        projected = any(
+            item["domain"] == "hpml" and item["field"] == "/apor" and item["source_type"] == "derived"
+            for item in request["evidence"]
+        )
+        raw = exchange(encoded, march_fixture=True) if projected else exchange(encoded)
         response = validate_response(
             raw, request, expected_bundle=request["bundle_digest"], expected_config=request["config_digest"]
         )
@@ -23,6 +28,9 @@ def review(rt, application_id: str, request_id: str, role: str) -> dict:
         current = snapshot(rt, application_id, request_id, role, as_of=datetime.fromisoformat(request["as_of"]))
         if current["input_digest"] != request["input_digest"]:
             return {"availability": "stale", "policy_alignment": "not_verified"}
-        return {"availability": "available", "policy_alignment": "not_verified", "review": response}
+        answer = {"availability": "available", "policy_alignment": "not_verified", "review": response}
+        if projected:
+            answer["scenario"] = "march-2027-synthetic"
+        return answer
     except (SnapshotUnavailable, TransportError, ResponseError, OSError, ValueError):
         return {"availability": "unavailable", "policy_alignment": "not_verified"}

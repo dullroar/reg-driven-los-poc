@@ -2,11 +2,26 @@
 
 import json
 import os
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from los.review.contract import _request, _wire
+from los.review.hpml import MARCH_FIXTURE_REQUEST, _march_benchmark
 from los.review.snapshot import snapshot
+
+
+def test_forecast_requires_the_selected_request_and_march_date(seeded_rt):
+    request = "s01-cr-1"
+    day = date(2027, 3, 3)
+    now = datetime.fromisoformat("2027-03-03T09:00:00-06:00")
+    assert _march_benchmark(seeded_rt.conn, request, day, now) is None
+    seeded_rt.conn.execute("INSERT INTO app_setting (key, value) VALUES (?, ?)", (MARCH_FIXTURE_REQUEST, request))
+    assert _march_benchmark(seeded_rt.conn, "s06-cr-1", day, now) is None
+    assert _march_benchmark(seeded_rt.conn, request, date(2027, 4, 1), now) is None
+    result = _march_benchmark(seeded_rt.conn, request, day, now)
+    assert result["apor"] == "7.280"
+    assert result["table_date"] == "2027-03-01"
+    assert result["response_sha256"] != "fb033ccb6319128e7dbd6c03efa5e8b910f156a1fd1ca1fac9d96191c4734b77"
 
 
 def test_independent_apor_source_and_native_facts(seeded_rt, monkeypatch, tmp_path):

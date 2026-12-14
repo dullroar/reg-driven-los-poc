@@ -108,7 +108,8 @@ def _reviewer_identity():
     revision = git("rev-parse", "HEAD")
     if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
         raise ValueError("invalid reviewer revision")
-    if revision != "83bb3b7cc4dee735931a4845aa985db19380018f":
+    pin = os.environ.get("RDD_REVIEW_REVISION", "83bb3b7cc4dee735931a4845aa985db19380018f")
+    if revision != pin:
         raise ValueError("reviewer revision differs from the PoC pin")
     local = (ROOT / "suite.lock.json").read_bytes()
     if (root / "suite.lock.json").read_bytes() != local:
@@ -155,21 +156,25 @@ def _witness_hash():
     return digest.hexdigest()
 
 
-def _native_witness(request, http_response):
-    """Reassemble the same input locally and expose only two selected rule outcomes."""
+def _native_witness(request, http_response, expected=None, *, march_fixture=False):
+    """Reassemble the same input locally and expose only the selected rule outcomes."""
+    if expected is None:
+        expected = {"hpml": {"HPML-SPREAD": "applies"}, "ybs": {"YBS-PERSON-BEGINNING-EXPERIENCE": "eligible"}}
     program = (
         "import contextlib,io,json,sys\n"
         "with contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):\n"
         " from compliance_common import review_views\n"
-        " response,decisions,_=review_views.assemble(sys.stdin.buffer.read())\n"
-        "wanted={'hpml':'HPML-SPREAD','ybs':'YBS-PERSON-BEGINNING-EXPERIENCE'}\n"
-        "rules={d:[r['outcome'] for r in decisions[d]['rules'] if r['rule_id']==rule] for d,rule in wanted.items()}\n"
+        " options={'march_fixture':True} if sys.argv[2]=='march' else {}\n"
+        " response,decisions,_=review_views.assemble(sys.stdin.buffer.read(),**options)\n"
+        "wanted=json.loads(sys.argv[1])\n"
+        "rules={d:{r['rule_id']:r['outcome'] for r in decisions[d]['rules'] if r['rule_id'] in names}\n"
+        " for d,names in wanted.items()}\n"
         "print(json.dumps({'input_digest':response['input_digest'],'decision_digest':response['decision_digest'],"
         "'decisions_digest':response['decisions_digest'],'rules':rules},sort_keys=True,separators=(',',':')))\n"
     )
     environment = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONUTF8": "1"}
     result = subprocess.run(
-        [os.environ["RDD_REVIEW_PYTHON"], "-c", program],
+        [os.environ["RDD_REVIEW_PYTHON"], "-c", program, json.dumps(expected), "march" if march_fixture else ""],
         input=canonical(request),
         capture_output=True,
         cwd=os.environ["RDD_REVIEW_ROOT"],
@@ -182,7 +187,7 @@ def _native_witness(request, http_response):
     proof = json.loads(result.stdout)
     if any(proof[key] != http_response[key] for key in ("input_digest", "decision_digest", "decisions_digest")):
         raise ValueError("native witness differs from the HTTP decision")
-    if proof["rules"] != {"hpml": ["applies"], "ybs": ["eligible"]}:
+    if proof["rules"] != expected:
         raise ValueError("native rule outcomes differ from the synthetic expectations")
     return proof["rules"]
 
@@ -343,8 +348,8 @@ def artifacts(witnessed):
         f"- Input: `{result['input_digest']}`\n"
         f"- Decision: `{result['decision_digest']}`\n"
         f"- Auditor: `{result['auditor']['state']}`\n"
-        f"- HPML-SPREAD: `{native['hpml'][0]}`\n"
-        f"- YBS-PERSON-BEGINNING-EXPERIENCE: `{native['ybs'][0]}`\n"
+        f"- HPML-SPREAD: `{native['hpml']['HPML-SPREAD']}`\n"
+        f"- YBS-PERSON-BEGINNING-EXPERIENCE: `{native['ybs']['YBS-PERSON-BEGINNING-EXPERIENCE']}`\n"
     )
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n")

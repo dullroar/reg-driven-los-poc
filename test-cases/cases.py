@@ -163,7 +163,7 @@ def hp01(c: Case, checkpoint=None):
     c.note(f"Determinations after the six TRID elements: {found}")
     c.expect(found.get("AR-01") == "consumer", "AR-01 says consumer purpose", found.get("AR-01"))
     c.expect(found.get("AR-03") == "covered", "AR-03 says Regulation Z covers the loan", found.get("AR-03"))
-    c.expect(found.get("AR-05") not in ("hpml",), "AR-05 says not HPML (APR under APOR 6.550)", found.get("AR-05"))
+    c.expect(found.get("AR-05") not in ("hpml",), "AR-05 records no HPML finding at pricing", found.get("AR-05"))
     c.expect(
         found.get("AR-12") not in ("out_of_territory",),
         "AR-12 says Story County is in the territory",

@@ -48,16 +48,18 @@ generic consent flag. [Cornell Legal Information Institute, 15 U.S.C. § 7001](h
 ## Reproduce the recorded proof
 
 Use a clean Compliance checkout of revision
-`83bb3b7cc4dee735931a4845aa985db19380018f` with its isolated Python
-and identical Foundation 1.1 release. Set `RDD_REVIEW_ROOT` to that
-checkout and `RDD_REVIEW_PYTHON` to its interpreter. The checker
-compares both recorded identities during the run.
+`e39d194dec13d3c3709f9cfea752b2922b0a28a9` with its isolated Python
+and the same Foundation 1.1 release as LOS. Set `RDD_REVIEW_ROOT`
+to that checkout, `RDD_REVIEW_PYTHON` to its interpreter and
+`RDD_REVIEW_REVISION` to the full revision. The checkers verify the
+revision and lock during the run.
 
 From the LOS plan worktree, run:
 
 ```sh
 python3 scripts/verify_rdd_join.py --live-local --scope poc --check-record
 python3 scripts/dev.py run -- python scripts/verify_rdd_browser.py --check-record
+python3 scripts/dev.py run -- python scripts/verify_rdd_march.py --check-record
 ```
 
 The browser command uses installed Playwright Chromium. Both checks
@@ -65,3 +67,47 @@ use the documented synthetic extended-lock fixture in a fresh local
 database. [Joined HTTP and native rule witness](../test-cases/results/cycle-11-poc-summary.md)
 · [Domain matrix](../test-cases/results/cycle-11-poc-matrix.csv)
 · [Browser witness](../test-cases/results/cycle-11-poc-browser.md).
+
+## March 2027 booked scenario
+
+For the March synthetic scenario, assume the current source-checked
+numeric values continue through March 31 unless the release has an
+applicable verified value. The Foundation projection preserves the
+original dates, units and conditions. It contains 108 numeric entries.
+The ordinary registry and its dated source records stay authoritative
+for ordinary review. The projected entries are assumptions and can
+give an incorrect result if a regulation, interpretation or source changes.
+
+Use the existing fictional HP-01 rural home purchase. It records its
+valuation and disclosure evidence, approval, executed terms, closing
+and funding through the normal operations on a disposable database.
+The earlier positive HPML and YBS witness uses a separately staged
+loan. The two fixtures have different names, terms, dates and purposes.
+
+Project the observed December 10, 2026 30-year fixed value of
+7.280 percent to the March 1, 2027 fixture week. LOS pricing uses it
+in the disposable database, which replaces the original fictional
+6.550 table entry for this run. Independent review enables the same
+projected value explicitly for the booked request. The projected
+value has a distinct identity and derived evidence. It carries the
+observation forward without claiming that FFIEC published a March
+value. Both review screens display the scenario label. A future
+observation can change the spread and the classification.
+[FFIEC APOR requirements](https://ffiec.cfpb.gov/tools/rate-spread/requirements)
+· [CFPB Regulation Z HPML classification](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/).
+
+The Foundation projection also carries the last checked 180-day BRR
+designation period, 30-day Regulation B completed application interval,
+and 15 percent FCA direct lender borrower limit. The Compliance
+diagnostic runs them with separately identified synthetic inputs.
+Its March findings describe the assumed thresholds and the supplied
+loan facts. The designation day counts as day 1 in the synthetic BRR
+case. The last included date has 179 elapsed days. If unsold, the
+first date outside the period has 180 elapsed days. Ordinary review
+keeps its separate timing hold. Missing facts still hold comparisons.
+[Borrower rights, 12 CFR § 617.7015](https://www.law.cornell.edu/cfr/text/12/617.7015)
+· [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/)
+· [FCA direct lender limits, 12 CFR § 614.4353](https://www.law.cornell.edu/cfr/text/12/614.4353).
+
+[Booked March witness](../test-cases/results/cycle-11-march-booked.md)
+· [Domain results](../test-cases/results/cycle-11-march-booked.csv).

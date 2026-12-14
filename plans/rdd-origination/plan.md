@@ -67,6 +67,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [20b-poc-prep](steps/20b-poc-prep.md) | Verify LOS evidence and role access for the joined demonstration | 07n-ybs-experience-evidence, 07l-review-wire-v11 | worker |
 | [21a-poc-proof](steps/21a-poc-proof.md) | Witness the scoped joined demonstration at pinned revisions | 20b-poc-prep | operator |
 | [21b-poc-browser](steps/21b-poc-browser.md) | Reproduce the scoped officer and examiner browser views | 21a-poc-proof | operator |
+| [21c-march-booked](steps/21c-march-booked.md) | Verify projected data in the synthetic March booked workflow | 21a-poc-proof, 21b-poc-browser | operator |
 | [22-story](steps/22-story.md) | Create the executive overview and slide deck | 21-joined-proof | worker |
 | [23-readers](steps/23-readers.md) | Separate WHY from setup and refresh agent context | 22-story | worker |
 | [24-accept](steps/24-accept.md) | Run the LOS suite against the joined baseline | 23-readers | script |

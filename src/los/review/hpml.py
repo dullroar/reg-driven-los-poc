@@ -15,6 +15,7 @@ _PUBLIC_PROBES = {
     "2026-10-07": "3d14a61af24b0e6324ee205c4964c5fe45472e901dd6b2bdb92d9bae620ce94a",
     "2026-12-10": "fb033ccb6319128e7dbd6c03efa5e8b910f156a1fd1ca1fac9d96191c4734b77",
 }
+MARCH_FIXTURE_REQUEST = "rdd_march_fixture_request"
 
 
 def _benchmark(day, now):
@@ -51,6 +52,27 @@ def _benchmark(day, now):
     ):
         return None
     return item
+
+
+def _march_benchmark(conn, request_id, day, now):
+    """Carry forward one observed rate for the request marked by the March fixture."""
+    if not date(2027, 3, 1) <= day < date(2027, 4, 1):
+        return None
+    marked = conn.execute("SELECT value FROM app_setting WHERE key = ?", (MARCH_FIXTURE_REQUEST,)).fetchone()
+    if marked is None or marked["value"] != request_id:
+        return None
+    observed = _benchmark(date(2026, 12, 10), now)
+    if observed is None:
+        return None
+    table_day = day - timedelta(days=day.weekday())
+    effective = datetime.combine(table_day, time.min, ZoneInfo(INSTITUTION_ZONE))
+    identity = f"march-2027-synthetic:{table_day}:{observed['response_sha256']}"
+    return {
+        "apor": observed["apor"],
+        "table_date": table_day.isoformat(),
+        "retrieved_at": effective.isoformat(),
+        "response_sha256": sha256(identity.encode()).hexdigest(),
+    }
 
 
 def fixed_case(rt, request_id, request_ref, now, secret):
@@ -115,9 +137,12 @@ def fixed_case(rt, request_id, request_ref, now, secret):
         if allocation.value != principal or any(_instant(item.collected_at) > origin.value for item in facts[:-1]):
             return None
         source = _benchmark(rate_day.value, now)
+        projected = source is None
+        if projected:
+            source = _march_benchmark(rt.conn, request_id, rate_day.value, now)
         if not source:
             return None
-        table_ref = _ref(secret, "public-apor", source["response_sha256"])
+        table_ref = _ref(secret, "synthetic-apor" if projected else "public-apor", source["response_sha256"])
         table_at = datetime.combine(date.fromisoformat(source["table_date"]), time.min, zone)
         rate_at = datetime.combine(rate_day.value, time.min, zone)
         case = {
@@ -149,17 +174,17 @@ def fixed_case(rt, request_id, request_ref, now, secret):
             unit="none",
             meaning="other",
             event="other",
-            authority=False,
+            from_table=False,
             source_type="record",
         ):
-            ref = table_ref if authority else _ref(secret, "fact", str(value))
+            ref = table_ref if from_table else _ref(secret, "fact", str(value))
             evidence.append(
                 {
                     "domain": "hpml",
                     "field": field,
                     "subject_ref": request_ref,
                     "request_ref": request_ref,
-                    "source_type": "authority" if authority else source_type,
+                    "source_type": source_type,
                     "source_ref": ref,
                     "source_version": _ref(secret, "version", str(value)),
                     "effective_at": effective.isoformat(),
@@ -218,7 +243,15 @@ def fixed_case(rt, request_id, request_ref, now, secret):
             ("/apor_reference/product", "none"),
             ("/apor_reference/source", "none"),
         ):
-            proof(field, source["response_sha256"], table_at, source["retrieved_at"], unit=unit, authority=True)
+            proof(
+                field,
+                source["response_sha256"],
+                table_at,
+                source["retrieved_at"],
+                unit=unit,
+                from_table=True,
+                source_type="derived" if projected else "authority",
+            )
         return {"domain": "hpml", "state": "ready", "case": case}, evidence
     except (OSError, KeyError, TypeError, ValueError, ArithmeticError):
         return None

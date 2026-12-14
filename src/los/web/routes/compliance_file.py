@@ -112,6 +112,7 @@ async def independent_review_page(request: Request, application_id: str, credit_
         availability=data.get("availability", "unavailable"),
         response=response,
         review_role=role,
+        synthetic_march=data.get("scenario") == "march-2027-synthetic",
     )
     page.headers["Cache-Control"] = "no-store"
     return page

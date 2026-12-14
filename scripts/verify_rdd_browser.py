@@ -19,7 +19,7 @@ from los.web.app import create_app
 RECORD = ROOT / "test-cases/results/cycle-11-poc-browser.md"
 
 
-def check_page(browser, url, user, source, expected, restricted):
+def check_page(browser, url, user, source, expected, restricted, *, synthetic=False):
     context = browser.new_context()
     try:
         page = context.new_page()
@@ -41,6 +41,8 @@ def check_page(browser, url, user, source, expected, restricted):
             raise ValueError("review screen exposed another role's section")
         if not page.get_by_role("status").inner_text().startswith("Review state:"):
             raise ValueError("review screen did not receive a real result")
+        if synthetic:
+            page.get_by_text("March demonstration assumptions apply to this review.", exact=False).wait_for()
     finally:
         context.close()
 
