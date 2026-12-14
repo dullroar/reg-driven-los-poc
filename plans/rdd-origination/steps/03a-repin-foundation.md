@@ -1,6 +1,6 @@
 ---
 id: 03a-repin-foundation
-status: pending
+status: done
 depends_on: [03-project]
 touches:
   - suite.lock.json
@@ -10,9 +10,9 @@ lane: none
 gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --check && python3 scripts/check_rdd_coverage.py --inventory && python3 -c 'import hashlib,json,os,pathlib; raw=pathlib.Path("suite.lock.json").read_bytes(); raise SystemExit(not (hashlib.sha256(raw).hexdigest() == os.environ["RDD_BUNDLE_LOCK_SHA256"] and json.loads(raw)["foundation_revision"] == os.environ["RDD_BUNDLE_REVISION"]))'
 requirements: [R1]
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-14T13:12:30Z"
+evidence: gate passed 2026-12-14 (operator step, driver-verified)
 ---
 
 # Bind the plan to the verified settings and source release
