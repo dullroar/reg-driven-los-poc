@@ -69,3 +69,11 @@ The [March booked proof](21c-march-booked.md) and the original
 scoped proofs replayed on the common Foundation release. Strict
 reader coverage still reports 418 setting rows and six reader
 groups on hold. The original full acceptance remains pending.
+
+The later frozen LOS revision `0007b901af970963de5e71e24e030fa7b1a57d39`
+passed lint, 26 catalog checks, 5,533 pytest tests and 23 subtests.
+One existing review test skipped. The normal HTTP run at the preceding
+runtime checkpoint passed all 70 system scenarios with 3,493 API calls.
+Focused checks on the later farm and MLA integration passed 140 tests.
+The local strict coverage check reports 412 held setting rows and six
+reader groups. The full acceptance status remains pending.

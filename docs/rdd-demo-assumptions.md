@@ -125,6 +125,12 @@ Counteroffer acceptance establishes acceptance of the offered terms. TRID's
 released review input requires the consummation date. A file with confirmed
 six-item receipt that has yet to close shows a pending input and sends no
 substitute consummation date.
+The synthetic portfolio's accepted counteroffer lowers requested principal
+from $285,000 to $284,000. The offered-terms repayment review records the lower principal.
+The electronic Loan Estimate uses recorded assertions for each fictional
+recipient and the send is made through the local demonstration workflow.
+The independent review preserves the evidence limitation for electronic consent.
+[Portfolio evidence](../test-cases/results/cycle-11-portfolio-summary.md).
 [CFPB Regulation Z application definition](https://www.consumerfinance.gov/rules-policy/regulations/1026/2/)
 · [CFPB Regulation B definitions](https://www.consumerfinance.gov/rules-policy/regulations/1002/2/)
 · [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/).
