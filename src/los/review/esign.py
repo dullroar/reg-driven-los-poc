@@ -1,6 +1,7 @@
 """Map one recipient's linked electronic-consent evidence without compliance conclusions."""
 
 import json
+import sqlite3
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
@@ -117,6 +118,7 @@ def consent_case(rt, application, request, trid, request_ref, now, secret):
                 source_type="attestation",
                 unit="date" if field in ("date", "confirmation_date") else "none",
             )
+        _withdrawal(rt, application, row["recipient_party_id"], row["template_id"], confirmed, now, case, proof)
         if trid[0]["case"].get("consumer_purpose") is True:
             case["primary_purpose"] = "personal_family_household"
             fact = next(e for e in trid[1] if e["field"] == "/consumer_purpose")
@@ -124,3 +126,48 @@ def consent_case(rt, application, request, trid, request_ref, now, secret):
         return {"domain": "esign", "state": "ready", "case": case}, evidence
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def _withdrawal(rt, application, party, notice, confirmed, now, case, proof):
+    """Use only an explicit receipt/effect attestation for this recipient and notice."""
+    try:
+        rows = rt.conn.execute(
+            "SELECT evidence_id, occurred_at, recorded_at, "
+            "json_extract(evidence, '$.notice_ids') AS notice_ids, "
+            "json_extract(evidence, '$.received_at') AS received_at, "
+            "json_extract(evidence, '$.effective_at') AS effective_at "
+            "FROM electronic_delivery_evidence WHERE application_id=? AND party_id=? AND kind='withdrawal'",
+            (application, party),
+        ).fetchall()
+        rows = [row for row in rows if _instant(row["recorded_at"]) <= now]
+        if len(rows) != 1:
+            return
+        row = rows[0]
+        scope = json.loads(row["notice_ids"])
+        received, effective, recorded = (_instant(row[key]) for key in ("received_at", "effective_at", "recorded_at"))
+        if (
+            not isinstance(scope, list)
+            or notice not in scope
+            or not all(isinstance(item, str) for item in scope)
+            or received != _instant(row["occurred_at"])
+            or not confirmed <= received <= effective <= recorded <= now
+        ):
+            return
+        zone = ZoneInfo(INSTITUTION_ZONE)
+        case["withdrawal"] = {
+            "withdrew": True,
+            "received_date": received.astimezone(zone).date().isoformat(),
+            "effective_date": effective.astimezone(zone).date().isoformat(),
+        }
+        for field in case["withdrawal"]:
+            at = effective if field == "effective_date" else received
+            proof(
+                "/withdrawal/" + field,
+                "withdrawal:" + row["evidence_id"],
+                at,
+                recorded,
+                source_type="attestation",
+                unit="date" if field.endswith("date") else "none",
+            )
+    except (AttributeError, KeyError, TypeError, ValueError, sqlite3.Error):
+        return

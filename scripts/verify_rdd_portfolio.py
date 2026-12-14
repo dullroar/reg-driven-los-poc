@@ -456,6 +456,68 @@ def _electronic_estimate(fixture, ids):
     )
 
 
+def _withdrawal_before_cd(fixture, ids, _persona):
+    """Record a scoped receipt and show a later electronic send is refused."""
+    from flows import set_clock
+    from harness import OFFICER
+
+    set_clock(fixture, "2027-03-01T11:10:00-06:00")
+    base = f"/applications/{ids['app']}"
+    for kind, occurred, detail in (
+        ("delivery", "2027-03-01T11:04:00-06:00", {"notice_id": "N-08-CD", "retainable": True, "form": "pdf"}),
+        (
+            "withdrawal",
+            "2027-03-01T11:05:00-06:00",
+            {
+                "notice_ids": ["N-08-LE", "N-08-CD"],
+                "received_at": "2027-03-01T11:05:00-06:00",
+                "effective_at": "2027-03-01T11:07:00-06:00",
+            },
+        ),
+    ):
+        fixture.ok(
+            fixture.api.post(
+                base + "/electronic-delivery-evidence",
+                {
+                    "party_id": ids["primary"],
+                    "kind": kind,
+                    "occurred_at": occurred,
+                    "evidence": {"reference": "Synthetic D04 evidence", **detail},
+                },
+                OFFICER,
+            ),
+            "record the scoped electronic evidence",
+        )
+    refused = fixture.api.post(
+        base + "/notices/N-08-CD/send",
+        {"method": "electronic", "recipient_party_id": ids["primary"]},
+        OFFICER,
+    )
+    if refused.status == 200 or "withdraw" not in str(refused.error).lower():
+        raise ValueError(f"withdrawal refusal unexpected: HTTP {refused.status} {refused.error.get('code')}")
+
+
+def _verify_withdrawal(database, application, request, examiner):
+    from verify_rdd_join import _native_witness, open_session, snapshot
+
+    with open_session(database) as runtime:
+        scoped = snapshot(runtime, application, request, "examiner")
+    entry = next(item for item in scoped["cases"] if item["domain"] == "esign")
+    if scoped["input_digest"] != examiner["input_digest"] or entry["state"] != "ready":
+        raise ValueError("withdrawal review scope changed")
+    if entry["case"].get("withdrawal") != {
+        "withdrew": True,
+        "received_date": "2027-03-01",
+        "effective_date": "2027-03-01",
+    }:
+        raise ValueError("the scoped recorded withdrawal was not preserved")
+    if "electronic_records" in entry["case"]:
+        raise ValueError("the fixture inferred a complete electronic record inventory")
+    _native_witness(
+        scoped, examiner, {"esign": {"ESIGN-CONSENT-NOT-WITHDRAWN": "unable_to_determine"}}, march_fixture=True
+    )
+
+
 def _verify_booked_home(database, application, request, examiner):
     """Verify the same booked pricing scope reaches HPML and HMDA."""
     from verify_rdd_join import _native_witness, open_session, snapshot
@@ -572,8 +634,8 @@ def observe():
     try:
         with tempfile.TemporaryDirectory(prefix="los-rdd-portfolio-") as folder:
             root = Path(folder)
-            booking, denial, counteroffer, farm = (
-                root / f"{name}.sqlite3" for name in ("booking", "denial", "counteroffer", "farm")
+            booking, denial, counteroffer, farm, withdrawal = (
+                root / f"{name}.sqlite3" for name in ("booking", "denial", "counteroffer", "farm", "withdrawal")
             )
             _initialize(booking, root / "book-seed")
             _stage_synthetic_apor(booking)
@@ -581,6 +643,8 @@ def observe():
             _initialize(counteroffer, root / "counteroffer-seed")
             _stage_synthetic_apor(counteroffer)
             _initialize(farm, root / "farm-seed")
+            _initialize(withdrawal, root / "withdrawal-seed")
+            _stage_synthetic_apor(withdrawal)
             with _http(booking) as api:
                 app, request, _ = _book(api, send_estimate=_electronic_estimate)
                 _mark_fixture(booking, request)
@@ -638,6 +702,11 @@ def observe():
                     if (expected is None and state != "not_run") or (expected is not None and state not in OBSERVED):
                         raise ValueError(f"{label} did not yield the expected YBS evidence disposition")
                     scenarios.append(observed)
+            with _http(withdrawal) as api:
+                app, request, _ = _book(api, send_estimate=_electronic_estimate, before_cd=_withdrawal_before_cd)
+                _mark_fixture(withdrawal, request)
+                result = _views(api, withdrawal, app, request, "booked_withdrawal", verify_native=_verify_withdrawal)
+                scenarios.append(result)
     finally:
         if saved is None:
             os.environ.pop("RDD_REVIEW_REF_KEY", None)
@@ -666,8 +735,14 @@ def observe():
             "booked_farm ybs": "eligible experience, boundary review, and no native run without attestation",
             "booked_farm terr": "synthetic operations address and modeled 2026-12-13 charter; peer roster unknown",
             "booked_farm hvcre": "synthetic diagnostic small-loan rule; additional collateral and ADC remain unproved",
+            "booked_withdrawal esign": "scoped receipt/effect and blocked electronic send; record inventory unresolved",
         },
         "decision_results": [
+            {
+                "decision": "D04",
+                "status": "partial",
+                "evidence": "scoped withdrawal and blocked send; queue and same-day wire order unresolved",
+            },
             {
                 "decision": "D03",
                 "status": "partial",
@@ -700,6 +775,8 @@ def render(report):
         "does not establish eligibility or current legal authority. Its territory projection models the sealed "
         "2026-12-13 charter as unchanged in March and records an explicit synthetic operations address; "
         "peer institutions and correspondence remain unknown.",
+        "The separate withdrawal fixture records receipt and effect, observes electronic-send refusal, and "
+        "continues with an in-person disclosure. Wire 1.1 does not carry withdrawal times and no queue is modeled.",
         "",
         f"- Foundation bundle: `{report['bundle']}`",
         f"- Shared lock SHA-256: `{report['lock']}`",

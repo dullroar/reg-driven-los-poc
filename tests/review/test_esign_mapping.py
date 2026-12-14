@@ -32,7 +32,11 @@ def sample(monkeypatch):
     }
 
     def query(sql, args):
-        return SimpleNamespace(fetchall=lambda: [row] if "FROM communication WHERE" in sql else [consent])
+        return SimpleNamespace(
+            fetchall=lambda: (
+                [row] if "FROM communication WHERE" in sql else [] if "kind='withdrawal'" in sql else [consent]
+            )
+        )
 
     monkeypatch.setattr(
         esign,
@@ -88,3 +92,57 @@ def test_snapshot_wire_accepts_linked_consent(seeded_rt, monkeypatch):
         docs["contracts/ybs-evidence-1.1.schema.json"],
         docs["contracts/native/ybs.json"],
     )
+
+
+def test_withdrawal_requires_explicit_scope_and_separate_recorded_times():
+    import json
+    from types import SimpleNamespace
+
+    received = moment(6)
+    row = {
+        "evidence_id": "w",
+        "occurred_at": received.isoformat(),
+        "received_at": received.isoformat(),
+        "effective_at": moment(7).isoformat(),
+        "recorded_at": moment(8).isoformat(),
+        "notice_ids": json.dumps(["N-08-LE"]),
+    }
+    rt = SimpleNamespace(conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchall=lambda: [row])))
+    case, evidence = {}, []
+    esign._withdrawal(
+        rt, "a", "p", "N-08-LE", moment(3), NOW, case, lambda *args, **kwargs: evidence.append((args, kwargs))
+    )
+    assert case["withdrawal"] == {"withdrew": True, "received_date": "2027-03-06", "effective_date": "2027-03-07"}
+    assert len(evidence) == 3
+    row["notice_ids"] = json.dumps(["N-08-CD"])
+    case.clear()
+    esign._withdrawal(rt, "a", "p", "N-08-LE", moment(3), NOW, case, lambda *args, **kwargs: None)
+    assert "withdrawal" not in case
+    row["notice_ids"] = json.dumps(["N-08-LE"])
+    row["effective_at"] = moment(9).isoformat()
+    esign._withdrawal(rt, "a", "p", "N-08-LE", moment(3), NOW, case, lambda *args, **kwargs: None)
+    assert "withdrawal" not in case
+
+
+def test_same_day_withdrawal_keeps_times_only_in_evidence():
+    import json
+    from types import SimpleNamespace
+
+    received = moment(6)
+    effective = received.replace(minute=2)
+    recorded = received.replace(minute=5)
+    row = {
+        "evidence_id": "w",
+        "occurred_at": received.isoformat(),
+        "received_at": received.isoformat(),
+        "effective_at": effective.isoformat(),
+        "recorded_at": recorded.isoformat(),
+        "notice_ids": json.dumps(["N-08-LE"]),
+    }
+    rt = SimpleNamespace(conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchall=lambda: [row])))
+    case, evidence = {}, []
+    esign._withdrawal(
+        rt, "a", "p", "N-08-LE", moment(3), NOW, case, lambda *args, **kwargs: evidence.append((args, kwargs))
+    )
+    assert case["withdrawal"]["received_date"] == case["withdrawal"]["effective_date"] == "2027-03-06"
+    assert evidence[1][0][2] == received and evidence[2][0][2] == effective

@@ -56,7 +56,7 @@ def _stage_synthetic_apor(database):
         runtime.conn.commit()
 
 
-def _book(api, *, record_credit_action=None, send_estimate=None):
+def _book(api, *, record_credit_action=None, send_estimate=None, before_cd=None):
     """Run the existing HTTP workflow and capture only the selected request."""
     system_api = Api(str(api.client.base_url))
     result = CaseResult("HP-01", "Booked consumer home fixture")
@@ -73,6 +73,8 @@ def _book(api, *, record_credit_action=None, send_estimate=None):
                 ),
                 "assign the booked demo to the reviewing officer",
             )
+        elif stage == "before_cd" and before_cd is not None:
+            before_cd(case, ids, _persona)
 
     try:
         hp01(

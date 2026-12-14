@@ -73,3 +73,12 @@ describes the land or improved-real-property element and the exclusion for
 loans originated below $500,000. The synthetic March reviewer reports the
 small-loan rule for the recorded $425,000 fixture; that diagnostic result is not
 proof of 2027 legal continuity or of complete collateral evidence.
+
+The separate D04 withdrawal fixture records scoped receipt and effect,
+verifies that the later electronic Closing Disclosure is refused, and then
+uses an in-person disclosure. No electronic send queue is modeled. ESIGN 1.1
+carries withdrawal dates but not times, so same-day ordering and the complete
+electronic-record inventory remain unresolved by the native case. [15 USC
+7001(c)](https://uscode.house.gov/us/usc/119-124/t15/s7001/) distinguishes
+withdrawal receipt and implementation; the lender's immediate-stop choice is
+a separate operational policy, not a statutory clock.
