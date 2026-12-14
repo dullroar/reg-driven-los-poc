@@ -640,8 +640,8 @@ def _electronic_delivery(rt: Runtime, application_id: str) -> tuple[str, str]:
     delivered = [row for row in sent if datetime.fromisoformat(row["sent_at"]) <= now]
     if not delivered:
         if scopes:
-            return "missing_evidence", "Electronic evidence is on file. No electronic notice is recorded yet."
-        return "review_only", "No electronic agreement or delivery is on file."
+            return "missing_evidence", "Electronic evidence is recorded. No electronic notice is recorded yet."
+        return "review_only", "No electronic agreement or delivery is recorded."
     if any(
         not row["linked"]
         or row["receipt_basis"] != "actual"
