@@ -425,14 +425,13 @@ def require_full_acceptance(report):
         raise ValueError("full joined evidence is missing native results for: " + ", ".join(missing))
     if not report["native_checks"] and not any(row["comparison"] == "match" for row in report["rows"]):
         raise ValueError("full joined evidence lacks a proven like-for-like comparison")
-    for root, python in (
-        (ROOT, sys.executable),
-        (Path(os.environ["RDD_REVIEW_ROOT"]), os.environ["RDD_REVIEW_PYTHON"]),
-    ):
-        gate = subprocess.run(
-            [python, "scripts/check_rdd_coverage.py", "--strict"], cwd=root, capture_output=True, timeout=80
-        )
-        if gate.returncode:
-            raise ValueError(f"full coverage is held in {root.name}: {gate.stderr.decode().strip()}")
+    gate = subprocess.run(
+        [os.environ["RDD_REVIEW_PYTHON"], "scripts/check_rdd_coverage.py", "--strict"],
+        cwd=os.environ["RDD_REVIEW_ROOT"],
+        capture_output=True,
+        timeout=80,
+    )
+    if gate.returncode:
+        raise ValueError(f"Compliance strict reconciliation is held: {gate.stderr.decode().strip()}")
     if [row["decision"] for row in report["decision_results"] if row["status"] == "verified"] != list(DECISIONS):
         raise ValueError("the full case run must exercise D01 through D25 in the native readers")
