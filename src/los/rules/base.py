@@ -72,12 +72,20 @@ class Source(Protocol):
 class RuleContext:
     """The only door through which a rule reads data. It records what the rule read."""
 
-    def __init__(self, source: Source, as_of: date, *, parameter_reads: list[dict[str, str | None]] | None = None):
+    def __init__(
+        self,
+        source: Source,
+        as_of: date,
+        *,
+        parameter_reads: list[dict[str, str | None]] | None = None,
+        setting_reads: list | None = None,
+    ):
         self._source = source
         self.as_of = as_of
         self.facts_read: dict[str, str] = {}  # "entity:id:attribute" -> fact version ID
         self.params_read: dict[str, str] = {}  # parameter name -> parameter version ID
         self.parameter_reads = parameter_reads if parameter_reads is not None else []
+        self.setting_reads = setting_reads if setting_reads is not None else []
         self.outcomes_read: dict[str, str] = {}  # "rule_id:subject_id" -> outcome
 
     def fact(self, entity: str, entity_id: str, attribute: str, default: Any = _NO_DEFAULT) -> Any:
@@ -121,7 +129,23 @@ class RuleContext:
 
     def dated(self, as_of: date) -> RuleContext:
         """Create a dated context that shares the exact parameter-read record."""
-        return RuleContext(self._source, as_of, parameter_reads=self.parameter_reads)
+        return RuleContext(self._source, as_of, parameter_reads=self.parameter_reads, setting_reads=self.setting_reads)
+
+    def setting(self, key: str, *, unit: str, selector: str, value_type: str, as_of: date | None = None):
+        """Return the matched typed release row, or None when it cannot be established.
+
+        The returned row includes its release and row identity. `setting_reads` retains the successful
+        selections for the caller; persisting them in determination history is a separate integration.
+        """
+        lookup = getattr(self._source, "setting", None)
+        selected = (
+            lookup(key, as_of if as_of is not None else self.as_of, unit=unit, selector=selector, value_type=value_type)
+            if lookup
+            else None
+        )
+        if selected is not None:
+            self.setting_reads.append(selected)
+        return selected
 
     def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
         """Find a verified HVCRE act, if supported by the source."""
