@@ -105,6 +105,8 @@ def hp01(c: Case, checkpoint=None, *, record_credit_action=None, send_estimate=N
         configure_persona(p)
     set_clock(c, "2027-03-01")  # a Monday
     ids = build_consumer_home(c, p, include_repayment_source=False)
+    if checkpoint:
+        checkpoint("after_build", c, ids, p)
     app, request = ids["app"], ids["request"]
     assign_originating_office(c, app)
     record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "HP-01 rural home record")
