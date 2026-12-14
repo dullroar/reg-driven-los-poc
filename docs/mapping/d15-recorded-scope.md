@@ -1,0 +1,36 @@
+# D15 recorded inputs and remaining boundary
+
+The adopted D15 policy in `plans/rdd-origination/reference/lender-decisions.md`
+uses two distinct screens: agricultural allocated request proceeds and
+agricultural documented aggregate credit, each over one half. The exact 50%
+case and conflicting or missing measures go to specialist review. This is a
+fictional lender screen, not a legal threshold or a Regulation Z or HMDA
+purpose determination. [12 CFR 613.3005](https://www.govinfo.gov/content/pkg/CFR-2025-title12-vol7/xhtml/CFR-2025-title12-vol7-part613.html)
+is the related legal source; the policy does not resolve its interpretation.
+
+`tests/review/test_d15_recorded_scope.py` uses normal `create_application`,
+`add_credit_request`, `create_row` and `record_facts` operations in a synthetic
+local database. Recorded applicant-stated allocations sum exactly to $100,000;
+$50,000 agricultural is exactly 50%, while $50,000.01 is one cent above.
+Those are calculations over recorded inputs, not a D15 reader or an approval.
+A separate dated financial statement records $80,000 agricultural and $20,000
+nonagricultural income. Existing AR-11's information-only income share is
+0.8000; its recorded farming posture is an underwriter classification, not
+an independently calculated result from this share. Neither income amount is
+an aggregate-credit amount or denominator. The loan's recorded rank-one
+repayment-source description is applicant-stated, not independently verified.
+
+The `eligibility_case` mapper currently transfers only the scoped borrower
+facts and transaction date. It has no field evidence for either D15 numerical
+measure, independent specialist judgment or separately verified repayment
+source. The native ELIG `total_credit_primarily_agricultural` is a boolean;
+a single request allocation cannot establish it. Therefore no D15 comparison
+or positive paired native finding is claimed. The registry's D15 rows remain
+held. The minimum missing acts are a dated and scoped aggregate-credit inventory
+with agricultural attribution, amounts, exclusions and completeness; an
+independent recorded judgment bound to the current versions of both measures;
+and independently supported repayment-source and verified need/capacity records
+for other-needs credit. Their semantics, source linkage and review authority
+must be designed before adding a production mapping. No current operation in
+this witness authenticates such records. The existing ELIG wire must not infer
+missing fields from income share, a request-only percentage or an empty search.
