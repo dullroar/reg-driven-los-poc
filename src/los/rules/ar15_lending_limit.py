@@ -69,8 +69,53 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     for credit_request_id in ctx.children("application", application_id, "credit_request"):
         new_commitment += _loan_amount(ctx, credit_request_id)
 
-    base = ctx.param("lending_limit_base")
-    limit = _share_of(base, ctx.param("lending_limit_pct"))
+    binding = ctx.binding_status()
+    if binding == "review":
+        raise MissingFact("setting", "binding", "matched_release")
+    if binding == "legacy":
+        base = ctx.param("lending_limit_base")
+        limit = _share_of(base, ctx.param("lending_limit_pct"))
+    else:
+        base_row = ctx.setting(
+            "policy.native.lending_limit_base", unit="USD", selector="event_date", value_type="decimal"
+        )
+        limit_row = ctx.setting(
+            "llim.borrower.maximum_fraction", unit="percent", selector="event_date", value_type="decimal"
+        )
+        if base_row is None or limit_row is None:
+            return Result(
+                INDETERMINATE,
+                details={
+                    "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                    "legal_threshold": "unavailable",
+                    "internal_warning": "unavailable",
+                    "candidate_base": str(base_row.value) if base_row is not None else None,
+                    "dated_legal_fraction": str(limit_row.value) if limit_row is not None else None,
+                },
+                rationale=(
+                    "A dated base and legal limit are both required; the synthetic base is not "
+                    "a portfolio reconciliation."
+                ),
+                missing_facts=tuple(
+                    f"setting:{key}:verified_dated_row"
+                    for key, row in (
+                        ("policy.native.lending_limit_base", base_row),
+                        ("llim.borrower.maximum_fraction", limit_row),
+                    )
+                    if row is None
+                ),
+            )
+        # Existing party totals do not establish a complete and independently reconciled portfolio.
+        return Result(
+            INDETERMINATE,
+            details={
+                "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                "legal_threshold": "unavailable",
+                "internal_warning": "unavailable",
+            },
+            rationale="A complete dated portfolio and independent reconciliation are required.",
+            missing_facts=(f"application:{application_id}:portfolio_reconciliation",),
+        )
 
     # A recorded own exposure above the limit proves excess without estimating missing attribution.
     recorded = {party: ctx.fact("party", party, "existing_exposure", default=None) for party in borrower_ids}
@@ -436,3 +481,10 @@ def _fraction(value: Any) -> Decimal:
     """
     share = Decimal(value)
     return share / 100 if share > 1 else share
+
+
+def _setting_evidence(row):
+    return {
+        key: getattr(row, key)
+        for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+    }

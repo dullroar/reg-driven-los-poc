@@ -41,4 +41,8 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+This is a partial checkpoint. Matched active readers select dated ELIG, territory, YBS and lending-limit rows. Missing, lapsed and mismatched bindings hold. The AR-11 D15 request-proceeds calculation is an internal observation; aggregate credit and other D15 inputs remain missing. The D05 peer-search observation uses the existing territory review record but does not establish charter, event order or clearance. The no-peer closing route needs the shared gate in step 10.
+
+AR-14 exposes candidate flags, labels the farming-year approximation and excludes statements whose periods end after origination. It holds final classification without a signed normal-year assessment, source deduplication and precise start evidence. Frozen snapshots remain untouched. D07 needs complete owner and control evidence. AR-15 does not combine the March 2027 synthetic base with the 2026 legal snapshot or claim an internal warning without a reconciled portfolio. The existing legacy arithmetic tests for 2027-03-01 exercise 15 percent equality and one cent over; they do not establish current authority.
+
+The new tests use a bound runtime and isolated synthetic release mutations. The family ledger records each selected row and residual. The lead must run the exact host gate and decide the outstanding Foundation, catalog and shared-writer amendments before promotion.

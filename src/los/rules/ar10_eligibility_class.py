@@ -67,6 +67,8 @@ PM_RATIONALE = {
 @rule("AR-10", subject="application", depends_on=("AR-01",), version="2", outcomes=OUTCOMES)
 @implements("AR-10", "083", "084", "088", "089")
 def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
+    if ctx.binding_status() == "review":
+        raise MissingFact("setting", "binding", "matched_release")
     party_id = _principal_applicant(ctx, application_id)
     party_kind = ctx.fact("party", party_id, "party_kind")
 
@@ -79,6 +81,8 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
 
     farmer_path = _farmer_path(ctx, party_id)
     if farmer_path is not None:
+        if ctx.binding_status() == "matched":
+            raise MissingFact("setting", "elig.farmer_scope", "verified_dated_authority")
         activity = "owns agricultural land" if farmer_path == PATH_OWNS_LAND else "produces agricultural products"
         return Result(
             FARMER_RANCHER_AQUATIC,
@@ -91,7 +95,7 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
     if pm_path is not None:
         return Result(
             PROCESSING_MARKETING,
-            details=_details(party_id, path=pm_path),
+            details={**_details(party_id, path=pm_path), **_setting_details(ctx)},
             rationale=(
                 f"The applicant {party_id} is an eligible processing or marketing operation: {PM_RATIONALE[pm_path]}."
             ),
@@ -103,7 +107,10 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
         what = "all its farm-related activities" if scope == SCOPE_ALL else "only its service activities"
         return Result(
             FARM_RELATED_SERVICE,
-            details=_details(party_id, path=PATH_FARM_RELATED_SERVICE, finance_scope=scope),
+            details={
+                **_details(party_id, path=PATH_FARM_RELATED_SERVICE, finance_scope=scope),
+                **_setting_details(ctx),
+            },
             rationale=f"The applicant {party_id} furnishes farm-related services. The institution can finance {what}.",
             cites=CITES,
         )
@@ -115,7 +122,7 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
         if collateral_id is not None and ctx.fact("party", party_id, "other_fcs_rural_home_loan") == NO:
             return Result(
                 RURAL_HOME,
-                details=_details(party_id, path=PATH_RURAL_HOME),
+                details={**_details(party_id, path=PATH_RURAL_HOME), **_setting_details(ctx)},
                 rationale=(
                     f"The applicant {party_id} buys or keeps a moderately priced single-family principal residence "
                     f"({collateral_id}) in a rural area and has no other Farm Credit System rural home loan."
@@ -123,6 +130,13 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
                 cites=CITES,
             )
 
+    if ctx.binding_status() == "matched":
+        return Result(
+            INDETERMINATE,
+            details=_setting_details(ctx),
+            rationale="Other borrower classes need dated authority before an ineligibility conclusion.",
+            missing_facts=("setting:elig.other_class_scope:verified_dated_authority",),
+        )
     return _ineligible(party_id, f"No eligibility test of 12 CFR part 613 passes for the applicant {party_id}.")
 
 
@@ -170,6 +184,27 @@ def _processing_marketing_path(ctx: RuleContext, party_id: str) -> str | None:
     if all(value is None for value in (direct, ownership, control, throughput, representation)):
         return None
 
+    legal = None
+    if ctx.binding_status() == "matched" and ownership is not None:
+        selected = ctx.setting(
+            "elig.processing_marketing.ownership", unit="none", selector="event_date", value_type="object"
+        )
+        if selected is None:
+            raise MissingFact("setting", "elig.processing_marketing.ownership", "verified_dated_row")
+        legal = selected.value
+        try:
+            for field in ("majority_percent", "minority_min_percent", "minority_throughput_percent"):
+                number = Decimal(str(legal[field]))
+                if not number.is_finite() or not 0 <= number <= 100:
+                    raise ValueError
+        except (KeyError, ValueError, ArithmeticError, TypeError):
+            raise MissingFact("setting", "elig.processing_marketing.ownership", "supported_values") from None
+        if (legal.get("majority_operator"), legal.get("minority_operator"), legal.get("throughput_operator")) != (
+            "gt",
+            "ge",
+            "ge",
+        ):
+            raise MissingFact("setting", "elig.processing_marketing.ownership", "supported_operators")
     missing: list[str] = []
     if direct not in (YES, NO):
         missing.append("pm_direct_extension_of_eligible_operation")
@@ -177,7 +212,9 @@ def _processing_marketing_path(ctx: RuleContext, party_id: str) -> str | None:
     if ownership is None:
         missing.append("pm_eligible_ownership_pct")
     else:
-        majority = ownership > _share(ctx.param("pm_majority_ownership_pct"))
+        majority = ownership > _share(
+            legal["majority_percent"] if legal is not None else ctx.param("pm_majority_ownership_pct")
+        )
         controlled = not majority and control == YES
         if majority or controlled:
             if throughput is None:
@@ -186,10 +223,14 @@ def _processing_marketing_path(ctx: RuleContext, party_id: str) -> str | None:
                 return PATH_PM_MAJORITY if majority else PATH_PM_MINORITY_CONTROL
         if not majority and control != YES and control != NO:
             missing.append("pm_eligible_voting_or_management_control")
-        if ownership >= _share(ctx.param("pm_minority_ownership_pct")):
+        if ownership >= _share(
+            legal["minority_min_percent"] if legal is not None else ctx.param("pm_minority_ownership_pct")
+        ):
             if throughput is None:
                 missing.append("pm_throughput_supplied_pct")
-            elif throughput >= _share(ctx.param("pm_minority_throughput_pct")):
+            elif throughput >= _share(
+                legal["minority_throughput_percent"] if legal is not None else ctx.param("pm_minority_throughput_pct")
+            ):
                 if representation == YES:
                     return PATH_PM_25_20
                 if representation != NO:
@@ -197,7 +238,7 @@ def _processing_marketing_path(ctx: RuleContext, party_id: str) -> str | None:
 
     if direct == YES:
         proof = ctx.fact("party", party_id, "pm_direct_extension_assessment", default=None)
-        status = _direct_extension_status(proof)
+        status = _direct_extension_status(proof, ctx)
         if status == "established":
             return PATH_PM_DIRECT
         if status == "unknown":
@@ -207,7 +248,7 @@ def _processing_marketing_path(ctx: RuleContext, party_id: str) -> str | None:
     return None
 
 
-def _direct_extension_status(proof: object) -> str:
+def _direct_extension_status(proof: object, ctx: RuleContext) -> str:
     """Assess the documented path-5 conclusions and the two independent share tests."""
     if not isinstance(proof, dict):
         return "unknown"
@@ -235,7 +276,22 @@ def _direct_extension_status(proof: object) -> str:
             share = None
         shares.append(share)
     throughput, output = shares
-    if (throughput is not None and throughput >= Decimal("0.20")) or (output is not None and output >= Decimal("0.50")):
+    if ctx.binding_status() == "matched":
+        row = ctx.setting(
+            "elig.processing_marketing.direct_extension", unit="none", selector="event_date", value_type="object"
+        )
+        if row is None or row.value.get("operator") != "ge":
+            raise MissingFact("setting", "elig.processing_marketing.direct_extension", "verified_dated_row")
+        try:
+            throughput_limit = _share(row.value["entity_throughput_percent"])
+            output_limit = _share(row.value["borrower_output_percent"])
+            if not all(x.is_finite() and 0 <= x <= 1 for x in (throughput_limit, output_limit)):
+                raise ValueError
+        except (KeyError, ValueError, ArithmeticError, TypeError):
+            raise MissingFact("setting", "elig.processing_marketing.direct_extension", "supported_values") from None
+    else:
+        throughput_limit, output_limit = Decimal("0.20"), Decimal("0.50")
+    if (throughput is not None and throughput >= throughput_limit) or (output is not None and output >= output_limit):
         return "established"
     return "unknown" if None in shares else "failed"
 
@@ -249,7 +305,16 @@ def _farm_related_service_scope(ctx: RuleContext, party_id: str) -> str | None:
     if furnishes != YES:
         return None
     share = ctx.fact("party", party_id, "farm_related_service_income_share")
-    if share > _share(ctx.param("farm_related_service_income_pct")):
+    if ctx.binding_status() == "matched":
+        row = ctx.setting(
+            "elig.farm_related_service.income_share", unit="percent", selector="event_date", value_type="decimal"
+        )
+        if row is None:
+            raise MissingFact("setting", "elig.farm_related_service.income_share", "verified_dated_row")
+        threshold = row.value
+    else:
+        threshold = ctx.param("farm_related_service_income_pct")
+    if share > _share(threshold):
         return SCOPE_ALL
     return SCOPE_SERVICE_ONLY
 
@@ -277,7 +342,14 @@ def _rural_home_collateral(ctx: RuleContext, application_id: str) -> str | None:
 def _dwelling_qualifies(ctx: RuleContext, collateral_id: str) -> bool:
     if ctx.fact("collateral", collateral_id, "occupancy") != "principal_residence":
         return False
-    if ctx.fact("collateral", collateral_id, "population_of_place") > ctx.param("rural_area_max_population"):
+    if ctx.binding_status() == "matched":
+        row = ctx.setting("elig.rural_area.population", unit="count", selector="event_date", value_type="integer")
+        if row is None:
+            raise MissingFact("setting", "elig.rural_area.population", "verified_dated_row")
+        maximum = row.value
+    else:
+        maximum = ctx.param("rural_area_max_population")
+    if ctx.fact("collateral", collateral_id, "population_of_place") > maximum:
         return False
     return ctx.fact("collateral", collateral_id, "moderately_priced") == YES
 
@@ -309,3 +381,17 @@ def _ineligible(party_id: str, rationale: str) -> Result:
         rationale=rationale,
         cites=CITES,
     )
+
+
+def _setting_details(ctx: RuleContext) -> dict:
+    if not ctx.setting_reads:
+        return {}
+    return {
+        "settings": [
+            {
+                key: getattr(row, key)
+                for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+            }
+            for row in ctx.setting_reads
+        ]
+    }
