@@ -8,12 +8,14 @@ The checker never repairs an interrupted install.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import os
 import re
 import shutil
 import stat
+from datetime import date
 from pathlib import Path, PurePosixPath
 
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
@@ -195,6 +197,130 @@ def verify_release(
         if _digest(payload / name)[1] != lock[field]:
             raise ValueError(f"lock mismatch: {field}")
     return lock
+
+
+def project_reference(root: Path, *, write: bool = False) -> int:
+    """Check or restore exported reference files and check bound historical inputs.
+
+    Excluded files are not generated: their pinned digests preserve the native
+    actor bindings and the historical decision record until they are migrated.
+    """
+    root = Path(root)
+    verify_release(root)
+    payload = root / "suite_data"
+    entries = _json((payload / "projections/native-files.json").read_bytes())
+    exclusions = _json((payload / "projections/native-exclusions.json").read_bytes())
+    exported = {}
+    for entry in entries:
+        name = entry["native_path"]
+        if entry["repository"] == "los" and name.startswith("data/reference/"):
+            _name(name)
+            source = _name(entry["projection_path"])
+            if name in exported or _digest(payload / source)[1] != entry["sha256"]:
+                raise ValueError(f"invalid native projection: {name}")
+            exported[name] = payload / source
+    protected = {}
+    for entry in exclusions:
+        name = entry["native_path"]
+        if entry["repository"] == "los" and name in {
+            "data/reference/delegations.csv",
+            "docs/institution/decisions.csv",
+        }:
+            if name in protected or entry["status"] != "not_exported":
+                raise ValueError(f"invalid historical input: {name}")
+            protected[name] = entry["sha256"]
+    if set(protected) != {"data/reference/delegations.csv", "docs/institution/decisions.csv"}:
+        raise ValueError("missing historical input binding")
+    reference = root / "data/reference"
+    for name, digest in protected.items():
+        path = reference / "delegations.csv" if name == "data/reference/delegations.csv" else root / name
+        if _digest(path)[1] != digest:
+            raise ValueError(f"historical input mismatch: {name}")
+    sealed = {
+        "data/reference/hmda_fig_conditions_57_95.json",
+        "data/reference/hmda_fig_conditions_edges.json",
+        "data/reference/hmda_fig_layout_2026_2027.json",
+        "data/reference/hmda_fig_published_edits.json",
+        "data/reference/system_tables.d/README.md",
+    }
+    baseline = json.loads((payload / "inventory/baseline.json").read_bytes())["files"]
+    records = [item for item in baseline if item["repository"] == "los" and item["path"] in sealed]
+    if len(records) != len(sealed) or {item["path"] for item in records} != sealed:
+        raise ValueError("missing sealed reference evidence")
+    for item in records:
+        if _digest(root / item["path"]) != (item["bytes"], item["sha256"]):
+            raise ValueError(f"sealed reference mismatch: {item['path']}")
+    expected = set(exported) | {"data/reference/delegations.csv"} | sealed
+    actual = {p.relative_to(root).as_posix() for p in reference.rglob("*") if p.is_file() or p.is_symlink()}
+    missing = expected - actual
+    if actual - expected or (missing and (not write or not missing <= set(exported))):
+        raise ValueError(f"unexpected or missing reference files: {sorted(actual ^ expected)}")
+    settings = _json((payload / "projections/los.json").read_bytes())["settings"]
+    matches = [s for s in settings if s["key"] == "policy.native.role_wide_delegations"]
+    if len(matches) != 1 or len(matches[0]["rows"]) != 1 or matches[0]["rows"][0]["status"] != "known":
+        raise ValueError("missing role-wide delegation evidence")
+    with (reference / "delegations.csv").open(encoding="utf-8", newline="") as stream:
+        native = list(csv.DictReader(stream))
+    evidence = matches[0]["rows"][0]["value"]
+    if {row["delegation_id"] for row in evidence} != {
+        row["delegation_id"] for row in native if not row["user_id"]
+    } or len(evidence) != sum(not row["user_id"] for row in native):
+        raise ValueError("incomplete role-wide delegation evidence")
+    for row in evidence:
+        candidate = next((item for item in native if item["delegation_id"] == row["delegation_id"]), None)
+        if candidate is None or candidate["user_id"] or row["actor_scope"] != "role_wide":
+            raise ValueError("role-wide delegation mismatch")
+        for key in ("role", "max_exposure", "weakest_risk_rating", "can_approve_exceptions"):
+            if candidate[key] != row[key]:
+                raise ValueError("role-wide delegation mismatch")
+        for key in ("effective_from", "effective_to"):
+            if candidate[key] != row["native_" + key]:
+                raise ValueError("role-wide delegation date mismatch")
+    for name, source in sorted(exported.items()):
+        target = root / name
+        for parent in target.relative_to(root).parents:
+            directory = root / parent
+            if directory.exists() and not stat.S_ISDIR(directory.lstat().st_mode):
+                raise ValueError(f"unsafe reference directory: {parent}")
+        if target.exists() or target.is_symlink():
+            _regular(target)
+        if write:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+        elif target.read_bytes() != source.read_bytes():
+            raise ValueError(f"reference projection mismatch: {name}")
+    return len(exported)
+
+
+def select_setting(settings: list[dict], key: str, as_of: date, *, unit: str) -> object | None:
+    """Select a known value in a half-open window, or return None for unknown.
+
+    This selector does not replace existing readers. Those need individual
+    migration and evidence that their event date and unit have the same meaning.
+    """
+    found = [setting for setting in settings if setting["key"] == key]
+    if len(found) != 1:
+        raise ValueError(f"missing or duplicate setting: {key}")
+    setting = found[0]
+    if setting["unit"] != unit:
+        raise ValueError(f"unit mismatch: {key}")
+    selected = []
+    for row in setting["rows"]:
+        if row["start"] in (None, "", "unknown") or row["end"] in (None, "", "unknown"):
+            return None
+        start = date.fromisoformat(row["start"])
+        end = None if row["end"] == "ongoing" else date.fromisoformat(row["end"])
+        if end is not None and end <= start:
+            raise ValueError(f"invalid date window: {key}")
+        if row["status"] not in ("known", "unknown"):
+            raise ValueError(f"unsupported value status: {key}")
+        if start <= as_of and (end is None or as_of < end):
+            selected.append(row)
+    if len(selected) > 1:
+        raise ValueError(f"ambiguous setting: {key}")
+    if not selected or selected[0]["status"] == "unknown":
+        return None
+    return selected[0]["value"]
 
 
 def install_release(root: Path, bundle: Path, expected_revision: str, expected_lock_sha256: str) -> None:

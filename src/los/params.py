@@ -59,6 +59,11 @@ def load_parameters(
     Return the counts of new rows: `{"parameters": n, "annual_values": n, "counties": n}`.
     """
     root = Path(reference_dir)
+    from los.suite_data import project_reference
+
+    repository = Path(__file__).resolve().parents[2]
+    if root.resolve() == (repository / "data/reference").resolve():
+        project_reference(repository)
     stamp = loaded_at or default_clock().now().isoformat()
     counts = {"parameters": 0, "annual_values": 0, "counties": 0}
     with transaction(conn):

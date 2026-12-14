@@ -93,6 +93,11 @@ def after_seed(function: SeedStep) -> SeedStep:
 def load_reference(conn: sqlite3.Connection, reference_dir: str | Path) -> dict[str, int]:
     """Load the code sets and call the registered loaders. Return `{"code_values": n, "files": n}`."""
     root = Path(reference_dir)
+    from los.suite_data import project_reference
+
+    repository = Path(__file__).resolve().parents[3]
+    if root.resolve() == (repository / "data/reference").resolve():
+        project_reference(repository)
     catalog = load_catalog(root)
     count = 0
     files = 0
