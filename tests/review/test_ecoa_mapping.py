@@ -91,3 +91,30 @@ def test_mapped_case_satisfies_wire_contract(seeded_rt, monkeypatch):
         docs["contracts/ybs-evidence-1.1.schema.json"],
         docs["contracts/native/ybs.json"],
     )
+
+
+def test_snapshot_reuses_same_action_and_notice_for_brr(seeded_rt, monkeypatch):
+    from los.review import ecoa
+    from los.review.contract import _request, _wire
+    from los.review.snapshot import snapshot
+
+    monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")
+    fake, _ = runtime()
+    monkeypatch.setattr(
+        ecoa, "action_case", lambda rt, app, req, ref, now, key: action_case(fake, "a", "r", ref, now, key)
+    )
+    request = snapshot(seeded_rt, "s01-app-1", "s01-cr-1", "examiner", as_of=NOW)
+    cases = {item["domain"]: item for item in request["cases"]}
+    assert cases["brr"]["case"]["decision"] == "denied"
+    assert cases["brr"]["case"]["decision_date"] == cases["ecoa"]["case"]["decision_date"]
+    assert cases["brr"]["case"]["decision_notice"] == cases["ecoa"]["case"]["notice"]
+    evidence = {(item["domain"], item["field"]): item for item in request["evidence"]}
+    assert evidence["brr", "/decision_notice/date"]["source_ref"] == evidence["ecoa", "/notice/date"]["source_ref"]
+    lock, docs, _ = _wire()
+    _request(
+        request,
+        lock,
+        docs["contracts/request-1.1.schema.json"],
+        docs["contracts/ybs-evidence-1.1.schema.json"],
+        docs["contracts/native/ybs.json"],
+    )

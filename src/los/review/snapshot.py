@@ -158,6 +158,18 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if ecoa is not None:
             cases[DOMAINS.index("ecoa")] = ecoa[0]
             evidence.extend(ecoa[1])
+            brr = cases[DOMAINS.index("brr")]
+            if brr["state"] == "ready" and ecoa[0]["case"]["decision_type"] == "denied":
+                action = ecoa[0]["case"]
+                brr["case"]["decision"] = "denied"
+                brr["case"]["decision_date"] = action["decision_date"]
+                fields = {"/decision_type": "/decision", "/decision_date": "/decision_date"}
+                if "notice" in action:
+                    brr["case"]["decision_notice"] = dict(action["notice"])
+                    fields.update({"/notice/sent": "/decision_notice/sent", "/notice/date": "/decision_notice/date"})
+                for item in ecoa[1]:
+                    if item["field"] in fields:
+                        evidence.append({**item, "domain": "brr", "field": fields[item["field"]], "meaning": "other"})
         request = {
             "version": "1.1",
             "role": role,
