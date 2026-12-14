@@ -29,7 +29,9 @@ from los.calendars import CD, add_days
 from los.deadlines.engine import event_day, parse_day
 from los.deadlines.notice_clocks import NOTICE_DELIVERED, REVIEW_REQUEST_DAYS
 from los.errors import FactError
+from los.rules.base import RuleContext
 from los.rules.determinations import effective_outcome
+from los.rules.sources import DatabaseSource
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import REGISTERED_TYPES, Event, events_of, register_event_type
@@ -273,6 +275,28 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
         raise FactError(f"The retention rule '{rule.record_type}' runs from '{rule.runs_from}', which is not known.")
     if anchor is None:
         return True, None
+    if rule.record_type == "credit_review_file" and rule.runs_from == "final_disposition" and unit == "years":
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), anchor)
+        binding = ctx.binding_status()
+        if binding != "legacy":
+            event = _last_of(events_of(rt, application_id, "committee_decision_made"))
+            if binding != "matched" or event is None or event.occurred_at > rt.clock.now():
+                return True, None
+            adoption = ctx.policy_adoption(
+                "lender.d21.committee_disposition_years", unit="year", selector="event_date", value_type="integer"
+            )
+            if adoption.status == "active":
+                selected = adoption.selected
+                if selected is None or type(selected.value) is not int or selected.value <= 0:
+                    return True, None
+                return True, add_months(anchor, 12 * selected.value)
+            if adoption.status != "before_adoption":
+                return True, None
+        try:
+            years = _years(rt, rule, anchor)
+        except (FactError, TypeError, ValueError):
+            return True, None
+        return (True, add_months(anchor, 12 * years)) if years > 0 else (True, None)
     if unit == "days":
         return True, _large_business_date(rt, rule, application_id, anchor)
     if unit == "months":

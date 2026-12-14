@@ -1,0 +1,172 @@
+"""D21 selects the committee period at the recorded final disposition."""
+
+import json
+import shutil
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+import los.params
+import los.services.review  # noqa: F401 - register the real committee event
+import los.suite_data
+from los.clock import INSTITUTION_ZONE
+from los.retention import Record, disposal_date
+from los.rules.base import RuleContext
+from los.rules.sources import DatabaseSource
+from los.suite_data import _canonical, _sha, verify_release
+from los.workflow.events import record_event
+
+ROOT = Path(__file__).resolve().parents[1]
+KEY = "lender.d21.committee_disposition_years"
+ARGS = {"unit": "year", "selector": "event_date", "value_type": "integer"}
+APP = "APP-D21"
+RECORD = Record("R1", "document", APP, ("credit_review_file",))
+
+
+def at(year, month, day, hour=10):
+    return datetime(year, month, day, hour, tzinfo=ZoneInfo(INSTITUTION_ZONE))
+
+
+def setup(rt):
+    rt.clock.set(at(2028, 1, 1))
+    rt.conn.execute(
+        "INSERT INTO application (id, created_at, created_by) VALUES (?, ?, 'u1')", (APP, at(2026, 1, 1).isoformat())
+    )
+
+
+def decision(rt, when):
+    record_event(
+        rt,
+        APP,
+        "committee_decision_made",
+        by="u1",
+        occurred_at=when,
+        payload={"upheld": True, "reasons": ["fictional"], "decided_by": ["u1"]},
+    )
+
+
+def context(rt, day):
+    return RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), day)
+
+
+@pytest.mark.spec("082", "RR-1", "RR-2")
+def test_checked_adoption_and_real_event_dates(rt):
+    setup(rt)
+    assert disposal_date(rt, RECORD) is None
+    before = context(rt, date(2027, 3, 2)).policy_adoption(KEY, **ARGS)
+    assert (before.status, before.first_row_id, before.first_start, before.source) == (
+        "before_adoption",
+        "d21-committee-disposition-years",
+        "2027-03-03",
+        "D21",
+    )
+    decision(rt, at(2027, 3, 2))
+    assert disposal_date(rt, RECORD) == date(2034, 3, 2)
+    active = context(rt, date(2027, 3, 3)).policy_adoption(KEY, **ARGS)
+    assert active.status == "active"
+    assert (active.selected.row_id, active.selected.value, active.selected.source) == (
+        "d21-committee-disposition-years",
+        7,
+        "D21",
+    )
+    assert active.selected.bundle_id == before.bundle_id
+    decision(rt, at(2027, 3, 3))
+    assert disposal_date(rt, RECORD) == date(2034, 3, 3)
+
+
+@pytest.mark.spec("082")
+def test_unbound_legacy_and_bad_binding_are_distinct(rt):
+    setup(rt)
+    decision(rt, at(2027, 3, 3))
+    parameters = rt.conn.execute("SELECT parameters_json FROM rdd_release").fetchone()[0]
+    rt.conn.execute("INSERT INTO rdd_release VALUES (?, ?, ?)", ("a" * 64, "{}", parameters))
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id = ?", ("a" * 64,))
+    assert context(rt, date(2027, 3, 3)).binding_status() == "review"
+    assert disposal_date(rt, RECORD) is None
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert context(rt, date(2027, 3, 3)).binding_status() == "legacy"
+    assert disposal_date(rt, RECORD) == date(2034, 3, 3)
+
+
+@pytest.mark.spec("082", "RR-2")
+def test_future_event_and_holds_keep_the_record(rt):
+    setup(rt)
+    decision(rt, at(2028, 1, 2))
+    assert disposal_date(rt, RECORD) is None
+    rt.clock.set(at(2028, 1, 3))
+    assert disposal_date(rt, RECORD) == date(2035, 1, 2)
+    record_event(rt, APP, "legal_hold_placed", by="u1", occurred_at=at(2028, 1, 3))
+    assert disposal_date(rt, RECORD) is None
+    record_event(rt, APP, "legal_hold_released", by="u1", occurred_at=at(2028, 1, 3, 11))
+    record_event(rt, APP, "investigation_opened", by="u1", occurred_at=at(2028, 1, 3, 12))
+    assert disposal_date(rt, RECORD) is None
+
+
+@pytest.mark.spec("RR-1", "RR-2")
+def test_longer_legal_class_and_open_review_remain_in_force(rt):
+    setup(rt)
+    decision(rt, at(2027, 3, 3))
+    notice = at(2034, 1, 1)
+    record_event(rt, APP, "EV-11", by="u1", occurred_at=notice, payload={"received_at": notice.isoformat()})
+    combined = Record("R4", "document", APP, ("credit_review_file", "ecoa_consumer"))
+    assert disposal_date(rt, combined) == date(2036, 2, 1)
+    rt.conn.execute(
+        "INSERT INTO fact (entity, entity_id, attribute, value, source, collected_at, collected_by, "
+        "verification_status) "
+        "VALUES ('application', ?, 'status', 'under_review', 'seed', ?, 'u1', 'unverified')",
+        (APP, at(2028, 1, 1).isoformat()),
+    )
+    assert disposal_date(rt, combined) is None
+
+
+def synthetic_release(rt, root, monkeypatch):
+    shutil.copy2(ROOT / "suite.lock.json", root / "suite.lock.json")
+    shutil.copytree(ROOT / "suite_data", root / "suite_data")
+    manifest_path = root / "suite_data/manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    for name in ("config/lending.json", "projections/los.json"):
+        path = root / "suite_data" / name
+        data = json.loads(path.read_bytes())
+        next(item for item in data["settings"] if item["key"] == KEY)["rows"][0]["value"] = "8"
+        raw = _canonical(data)
+        path.write_bytes(raw)
+        entry = next(item for item in manifest["core"]["files"] if item["path"] == name)
+        entry.update(bytes=len(raw), sha256=_sha(raw))
+    bundle = _sha(_canonical(manifest["core"]))
+    manifest["bundle_id"] = bundle
+    raw = _canonical(manifest)
+    manifest_path.write_bytes(raw)
+    lock_path = root / "suite.lock.json"
+    lock = json.loads(lock_path.read_bytes())
+    lock.update(bundle_id=bundle, manifest_sha256=_sha(raw))
+    lock_path.write_bytes(_canonical(lock))
+    verify_release(root)
+    parameters = rt.conn.execute("SELECT parameters_json FROM rdd_release").fetchone()[0]
+    rt.conn.execute("INSERT INTO rdd_release VALUES (?, ?, ?)", (bundle, json.dumps(lock), parameters))
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id = ?", (bundle,))
+    monkeypatch.setattr(los.params, "__file__", str(root / "src/los/params.py"))
+    monkeypatch.setattr(los.suite_data, "__file__", str(root / "src/los/suite_data.py"))
+    return bundle
+
+
+@pytest.mark.spec("082", "RR-1")
+def test_verified_policy_mutation_keeps_separate_ownership_and_longest_floor(rt, tmp_path, monkeypatch):
+    setup(rt)
+    decision(rt, at(2027, 3, 3))
+    record_event(rt, APP, "EV-16", by="u1", occurred_at=at(2027, 3, 4))
+    record_event(rt, APP, "loan_ownership_ended", by="u1", occurred_at=at(2030, 1, 10))
+    ownership = Record("R2", "document", APP, ("origination_snapshot",))
+    both = Record("R3", "document", APP, ("credit_review_file", "origination_snapshot"))
+    assert disposal_date(rt, RECORD) == date(2034, 3, 3)
+    assert disposal_date(rt, ownership) == date(2037, 1, 10)
+    bundle = synthetic_release(rt, tmp_path, monkeypatch)
+    selected = context(rt, date(2027, 3, 3)).policy_adoption(KEY, **ARGS).selected
+    assert selected.bundle_id == bundle and selected.value == 8
+    assert disposal_date(rt, RECORD) == date(2035, 3, 3)
+    assert disposal_date(rt, ownership) == date(2037, 1, 10)
+    assert disposal_date(rt, both) == date(2037, 1, 10)
+    path = tmp_path / "suite_data/config/lending.json"
+    path.write_bytes(path.read_bytes() + b" ")
+    assert disposal_date(rt, RECORD) is None
