@@ -35,7 +35,7 @@ def test_scoped_snapshot_has_actual_brr_amount_and_opaque_refs(seeded_rt, monkey
 
 
 def test_scope_and_reference_key_are_required(seeded_rt, monkeypatch):
-    monkeypatch.delenv("RDD_REVIEW_REF_KEY", raising=False)
+    monkeypatch.setenv("RDD_REVIEW_REF_KEY", "short")
     with pytest.raises(SnapshotUnavailable):
         snapshot(seeded_rt, "s01-app-1", "s01-cr-1", "examiner")
     monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")

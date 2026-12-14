@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 from datetime import datetime, time
 from decimal import Decimal
 from pathlib import Path
@@ -26,6 +27,9 @@ from los.workflow.states import status_of
 
 class SnapshotUnavailable(ValueError):
     """A required deployment or release input is unavailable."""
+
+
+_EPHEMERAL_KEY = secrets.token_bytes(32)
 
 
 def _ref(key: bytes, kind: str, value: str) -> str:
@@ -52,7 +56,8 @@ def _stage(status: str) -> str:
 
 def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: datetime | None = None) -> dict:
     """Read a consistent, role-neutral input, with exact scoped fact provenance."""
-    secret = os.environ.get("RDD_REVIEW_REF_KEY", "").encode()
+    configured = os.environ.get("RDD_REVIEW_REF_KEY") or os.environ.get("LOS_SESSION_KEY")
+    secret = configured.encode() if configured else _EPHEMERAL_KEY
     if len(secret) < 32:
         raise SnapshotUnavailable("reference key unavailable")
     if role not in {"loan_officer", "examiner"}:
@@ -133,6 +138,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
                     case[field] = fact.value
                     proof(field, fact, effective, unit="USD", meaning=field)
                 cases[DOMAINS.index("brr")] = {"domain": "brr", "state": "ready", "case": case}
+        from los.review.ybs import experience_case
+
+        ybs = experience_case(rt, application_id, request_id, request_ref, now, secret)
+        if ybs is not None:
+            cases[DOMAINS.index("ybs")] = ybs[0]
+            evidence.extend(ybs[1])
         request = {
             "version": "1.1",
             "role": role,
