@@ -55,8 +55,8 @@
       "focused_test": "tests/rules/test_ar05.py",
       "occurrences": 84,
       "path": "src/los/rules/ar05_hpml.py",
-      "reason": "HPML pricing and principal evidence changed; review each local reader during the settings migration.",
-      "sha256": "6051c56ae82fe9ec85a102357293abfe9ec4bc1f51f502db0e59e82e129d982a",
+      "reason": "HPML pricing and principal evidence changed; review each local reader during the settings migration. Provisional determination wording updated for the screen standard.",
+      "sha256": "211642f781ad9c9dc964d503c4302b9fe8a0a68e3d60a6e1b7f7482f52dd02a3",
       "source_step": "06-pricing, 06a-baseline, 07a-hpml-close",
       "status": "held",
       "tuples": 60
