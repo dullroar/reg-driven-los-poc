@@ -1,7 +1,7 @@
 ---
 id: 17-client
 status: pending
-depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 07g-local-transport]
+depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 07h-review-response]
 touches:
   - src/los/review/client.py
   - src/los/review/contract.py
