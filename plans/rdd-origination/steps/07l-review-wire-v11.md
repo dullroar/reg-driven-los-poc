@@ -1,6 +1,6 @@
 ---
 id: 07l-review-wire-v11
-status: pending
+status: done
 depends_on: [03a-repin-foundation, 07h-review-response]
 touches:
   - src/los/suite_data.py
@@ -11,9 +11,9 @@ touches:
 lane: none
 gate: test -n "$RDD_REVIEW_V11_BUNDLE" && python3 scripts/dev.py test tests/test_suite_import.py tests/test_rdd_setting_reader.py tests/review/test_contract.py
 requirements: [R3]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T13:21:44Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Verify both review contract versions against the installed release

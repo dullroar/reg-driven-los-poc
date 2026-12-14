@@ -2,7 +2,11 @@
 
 import copy
 import json
+import os
+from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -21,6 +25,164 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture(scope="module")
 def vectors():
     return json.loads((ROOT / "suite_data/vectors/exchange.json").read_bytes())
+
+
+@pytest.fixture(scope="module")
+def v11_root():
+    from los.suite_data import verify_release
+
+    root = Path(os.environ.get("RDD_REVIEW_V11_BUNDLE", str(ROOT)))
+    revision = os.environ.get("RDD_REVIEW_V11_REVISION")
+    digest = os.environ.get("RDD_REVIEW_V11_LOCK_SHA256")
+    lock = verify_release(root, expected_revision=revision, expected_lock_sha256=digest)
+    assert lock["contract_version"] == "1.1"
+    return root
+
+
+def test_verified_v11_roles_and_mutations(v11_root, monkeypatch):
+    from los.review import contract
+
+    monkeypatch.setattr(contract, "ROOT", v11_root)
+    pairs = contract.loads((v11_root / "suite_data/vectors/exchange-1.1.json").read_bytes())
+    lock = json.loads((v11_root / "suite.lock.json").read_bytes())
+    for role in ("examiner", "loan_officer"):
+        pair = copy.deepcopy(pairs[role])
+        request, response = pair["request"], pair["response"]
+        for obj in (request, response):
+            obj["bundle_digest"], obj["config_digest"] = lock["bundle_id"], lock["config_sha256"]
+        request["input_digest"] = input_digest(request)
+        response["input_digest"] = request["input_digest"]
+        response["decision_digest"] = decision_digest(response)
+        assert check(request, response) == response
+        for mutate in (
+            lambda r: r["cases"][5]["supplement"]["income"][0].update(age=32),
+            lambda r: r["cases"][5]["case"]["subjects"][1].update(date_of_birth="1980-01-01"),
+            lambda r: r["cases"][5]["case"]["subjects"][1].update(unknown_field=True),
+            lambda r: r["cases"][5]["case"]["subjects"][1].update(id="person-name"),
+            lambda r: r["cases"][5]["supplement"]["entities"][0]["owners"][0].update(subject_ref="ref-other"),
+            lambda r: r["cases"][5]["supplement"]["income"][0]["sources"][0].update(amount=-1),
+            lambda r: r["cases"][5]["supplement"]["entities"][0]["owners"][0].update(votes=101),
+            lambda r: next(e for e in r["evidence"] if e["field"].endswith("/amount")).update(source_ref="ref-wrong"),
+            lambda r: next(e for e in r["evidence"] if e["field"].endswith("/amount")).update(
+                recorded_at="2020-01-01T00:00:00Z"
+            ),
+            lambda r: next(e for e in r["evidence"] if e["field"].endswith("/records_through")).update(
+                effective_at="2026-01-01T12:00:00Z"
+            ),
+            lambda r: r["evidence"].pop(),
+        ):
+            changed = copy.deepcopy(request)
+            mutate(changed)
+            changed["input_digest"] = input_digest(changed)
+            reply = copy.deepcopy(response)
+            reply["input_digest"] = changed["input_digest"]
+            reply["decision_digest"] = decision_digest(reply)
+            rejected(changed, reply)
+    monkeypatch.setitem(contract.WIRE_V11, "contracts/ybs-evidence-1.1.schema.json", "0" * 64)
+    rejected(request, response)
+
+
+def test_wire_rechecks_manifest_bytes_after_release_verification(v11_root, monkeypatch):
+    from los.review import contract
+
+    monkeypatch.setattr(contract, "ROOT", v11_root)
+    original_verify = contract.verify_release
+    original_read = Path.read_bytes
+
+    def verify_then_change_read(root):
+        lock = original_verify(root)
+
+        def changed(path):
+            raw = original_read(path)
+            return raw + b" " if path == root / "suite_data/manifest.json" else raw
+
+        monkeypatch.setattr(Path, "read_bytes", changed)
+        return lock
+
+    monkeypatch.setattr(contract, "verify_release", verify_then_change_read)
+    with pytest.raises(ResponseError):
+        contract._wire()
+
+
+def test_v11_ownership_totals_are_exact(v11_root):
+    from los.review import contract
+
+    pair = contract.loads((v11_root / "suite_data/vectors/exchange-1.1.json").read_bytes())["examiner"]
+    entry = pair["request"]["cases"][5]
+    case, supplement = copy.deepcopy(entry["case"]), copy.deepcopy(entry["supplement"])
+    case["subjects"].append({"id": "ref-other", "type": "person"})
+    owner = supplement["entities"][0]["owners"][0]
+    owner.update(votes=99, beneficial_ownership=99)
+    second = {**owner, "subject_ref": "ref-other", "votes": 1, "beneficial_ownership": 1}
+    supplement["entities"][0]["owners"].append(second)
+    schema = contract.loads((v11_root / "suite_data/contracts/ybs-evidence-1.1.schema.json").read_bytes())
+    as_of = datetime.fromisoformat(pair["request"]["as_of"].replace("Z", "+00:00"))
+    zone = ZoneInfo(pair["request"]["time_zone"])
+    assert contract._ybs_scope(case, supplement, schema, as_of, zone)
+    for field in ("votes", "beneficial_ownership"):
+        second[field] = Decimal("1.00000000000000000000000000001")
+        with pytest.raises(ResponseError):
+            contract._ybs_scope(case, supplement, schema, as_of, zone)
+        second[field] = 1
+
+
+def test_v10_replay_on_v11_and_v11_rejected_on_v10(v11_root, monkeypatch):
+    from los.review import contract
+
+    old_vectors = contract.loads((v11_root / "suite_data/vectors/exchange.json").read_bytes())
+    lock = json.loads((v11_root / "suite.lock.json").read_bytes())
+    monkeypatch.setattr(contract, "ROOT", v11_root)
+    pair = copy.deepcopy(old_vectors["examiner"])
+    request, response = pair["request"], pair["response"]
+    for obj in (request, response):
+        obj["bundle_digest"], obj["config_digest"] = lock["bundle_id"], lock["config_sha256"]
+    request["input_digest"] = input_digest(request)
+    response["input_digest"] = request["input_digest"]
+    response["decision_digest"] = decision_digest(response)
+    assert check(request, response) == response
+    monkeypatch.setattr(contract, "ROOT", ROOT)
+    if json.loads((ROOT / "suite.lock.json").read_bytes())["contract_version"] == "1.0":
+        pair = contract.loads((v11_root / "suite_data/vectors/exchange-1.1.json").read_bytes())["examiner"]
+        request, response = pair["request"], pair["response"]
+        old_lock = json.loads((ROOT / "suite.lock.json").read_bytes())
+        for obj in (request, response):
+            obj["bundle_digest"], obj["config_digest"] = old_lock["bundle_id"], old_lock["config_sha256"]
+        request["input_digest"] = input_digest(request)
+        response["input_digest"] = request["input_digest"]
+        response["decision_digest"] = decision_digest(response)
+        rejected(request, response)
+
+
+def test_v11_finding_binds_supplement_leaf(v11_root, monkeypatch):
+    from los.review import contract
+
+    monkeypatch.setattr(contract, "ROOT", v11_root)
+    pair = contract.loads((v11_root / "suite_data/vectors/exchange-1.1.json").read_bytes())["examiner"]
+    request, response = pair["request"], pair["response"]
+    lock = json.loads((v11_root / "suite.lock.json").read_bytes())
+    for obj in (request, response):
+        obj["bundle_digest"], obj["config_digest"] = lock["bundle_id"], lock["config_sha256"]
+    request["input_digest"] = input_digest(request)
+    response["input_digest"] = request["input_digest"]
+    field = "/supplement/entities/0/owners/0/active_producer"
+    evidence = next(e for e in request["evidence"] if e["field"] == field)
+    response["domains"][5].update(state="unable_to_determine", reason="ambiguous")
+    response["view"]["findings"] = [
+        {
+            "domain": "ybs",
+            "rule_id": "YBS-PERSON-*-PRODUCER",
+            "outcome": "unable_to_determine",
+            "fact": {"field": field, "value": True},
+            "citation": "12 CFR 614.4165(b)(1)(i)",
+            "basis": "regulatory",
+            "source_version": evidence["source_version"],
+            "evidence_ref": evidence["source_ref"],
+        }
+    ]
+    response["decision_digest"] = decision_digest(response)
+    assert check(request, response) == response
+    response["view"]["findings"][0]["fact"]["value"] = False
+    rejected(request, response)
 
 
 @pytest.fixture
