@@ -1,6 +1,6 @@
 ---
 id: 07j-policy-adoption
-status: pending
+status: done
 depends_on: [07f-setting-binding]
 touches:
   - src/los/suite_data.py
@@ -10,9 +10,9 @@ touches:
 gate: python3 scripts/dev.py test tests/test_rdd_setting_reader.py tests/rules/test_base.py tests/rules/test_sources.py && python3 scripts/check_rule_reads.py
 lane: none
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T03:12:06Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Verify pre-adoption policy dates without assuming missing rows
