@@ -1,7 +1,7 @@
 ---
 id: 09c-product-policy
 status: blocked
-depends_on: [07c-originator, 07f-setting-binding]
+depends_on: [07c-originator, 07j-policy-adoption]
 touches:
   - src/los/workflow/gates/mla_coverage_draft.py
   - src/los/rules/ar20_respa_coverage.py
