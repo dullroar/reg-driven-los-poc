@@ -1,6 +1,6 @@
 ---
 id: 10a-retention
-status: pending
+status: done
 depends_on: [07j-policy-adoption]
 touches:
   - src/los/retention.py
@@ -8,9 +8,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/test_rdd_retention_committee.py tests/test_retention.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T03:32:59Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Select retention policy at final committee disposition
