@@ -43,13 +43,13 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-- Failing command: `python3 scripts/check_rdd_coverage.py --inventory` (exit 2, file not found).
-- Working revision: `37f62246fc56f04cf171e9c4ac827deddfff5c45` plus this partial change.
+- Failing command: `python3 scripts/check_rdd_coverage.py --strict` (exit 1, 415 setting evidence rows are not converted).
+- Working revision: `a56b6f2476e1` plus this partial change.
 - Observed phase: implementation.
-- Saved work: 86 exported reference files are checked against the release. Five sealed local reference files and two historical inputs are digest checked. The role-wide delegation rows are reconciled. Focused tests passed with 14 tests.
+- Saved work: 86 exported reference files are checked against the release. Five sealed local reference files and two historical inputs are digest checked. The role-wide delegation rows are reconciled. The P-5 income limit is generated from the registry. The inventory records held settings and registry decision evidence.
 - Missing permission or path: none.
-- Next verification: implement and run the exact gate, then run `python3 scripts/check_context.py`.
+- Next verification: reconcile held readers with their tests, then run the exact gate and `python3 scripts/check_rdd_coverage.py --strict`.
 
-The registry selector has date, unit, ambiguity and unknown tests. Existing readers do not use it yet. The decision evidence output, candidate inventory, strict reader check, full value and mark validation, and end-to-end drift tests remain. The historical decision ledger and actor-scoped delegations are retained as digest-bound inputs, not generated projections. Confirm their treatment against acceptance. No coverage claim is made for the unconverted readers.
+The registry selector has date, unit, ambiguity and unknown tests. The P-5 parameter loader reads a generated registry value. Other existing readers do not use the selector yet. Exact reader and test mapping, full value and mark validation, and end-to-end drift tests remain. The historical decision ledger and actor-scoped delegations are retained as digest-bound inputs, not generated projections. Confirm their treatment against acceptance. No coverage claim is made for the unconverted readers.
 
-The protected container context test has two failures. The demo image does not copy `suite.lock.json` or `suite_data/`, which the new load check needs. The image file is outside this step's current scope. The lead is handling the scope amendment. Re-run `python3 scripts/dev.py test tests/test_container_context.py` after that change.
+The demo image includes `suite.lock.json` and `suite_data/`. The protected container context test ran after that change.

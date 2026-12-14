@@ -24,6 +24,8 @@ RUN uv sync --locked --no-default-groups --no-install-project --no-cache
 COPY src/ src/
 COPY data/ data/
 COPY docs/ docs/
+COPY suite.lock.json ./
+COPY suite_data/ suite_data/
 # The specification pages and the rule titles use `scripts/trace.py`. It reads the markers in `src/`, `data/` and
 # `tests/`. The tests are text here: the image has no test dependency and runs no test.
 COPY scripts/trace.py scripts/trace.py

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -250,11 +251,37 @@ def project_reference(root: Path, *, write: bool = False) -> int:
     for item in records:
         if _digest(root / item["path"]) != (item["bytes"], item["sha256"]):
             raise ValueError(f"sealed reference mismatch: {item['path']}")
+    optional = {
+        "data/reference/system_tables.d/rdd.csv": ["table", "column", "description"],
+        "data/reference/attributes.d/rdd-pricing.csv": [
+            "entity",
+            "attribute",
+            "type",
+            "code_set",
+            "obligation_class",
+            "spec_id",
+            "spec_section",
+            "label",
+            "help",
+        ],
+        "data/reference/entities.d/rdd-pricing.csv": ["entity", "parents", "spec_section", "restricted", "description"],
+    }
     expected = set(exported) | {"data/reference/delegations.csv"} | sealed
     actual = {p.relative_to(root).as_posix() for p in reference.rglob("*") if p.is_file() or p.is_symlink()}
     missing = expected - actual
-    if actual - expected or (missing and (not write or not missing <= set(exported))):
-        raise ValueError(f"unexpected or missing reference files: {sorted(actual ^ expected)}")
+    unexpected = actual - expected - set(optional)
+    if unexpected or (missing and (not write or not missing <= set(exported))):
+        raise ValueError(f"unexpected or missing reference files: {sorted(unexpected | missing)}")
+    for name in sorted(actual & set(optional)):
+        path = root / name
+        _regular(path)
+        with path.open(encoding="utf-8", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            if reader.fieldnames != optional[name]:
+                raise ValueError(f"invalid schema fragment: {name}")
+            for row in reader:
+                if None in row or any(value is None for value in row.values()) or not row[optional[name][0]]:
+                    raise ValueError(f"invalid schema fragment: {name}")
     settings = _json((payload / "projections/los.json").read_bytes())["settings"]
     matches = [s for s in settings if s["key"] == "policy.native.role_wide_delegations"]
     if len(matches) != 1 or len(matches[0]["rows"]) != 1 or matches[0]["rows"][0]["status"] != "known":
@@ -276,6 +303,7 @@ def project_reference(root: Path, *, write: bool = False) -> int:
         for key in ("effective_from", "effective_to"):
             if candidate[key] != row["native_" + key]:
                 raise ValueError("role-wide delegation date mismatch")
+    rendered = {}
     for name, source in sorted(exported.items()):
         target = root / name
         for parent in target.relative_to(root).parents:
@@ -284,12 +312,56 @@ def project_reference(root: Path, *, write: bool = False) -> int:
                 raise ValueError(f"unsafe reference directory: {parent}")
         if target.exists() or target.is_symlink():
             _regular(target)
+        content = source.read_bytes()
+        if name == "data/reference/parameters/base.csv":
+            content = project_base_parameters(content, settings)
+        rendered[target] = content
+    for target, content in rendered.items():
         if write:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(source.read_bytes())
-        elif target.read_bytes() != source.read_bytes():
-            raise ValueError(f"reference projection mismatch: {name}")
+            target.write_bytes(content)
+        elif target.read_bytes() != content:
+            raise ValueError(f"reference projection mismatch: {target.relative_to(root)}")
     return len(exported)
+
+
+def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
+    """Project the P-5 income limit from the dated registry adoption."""
+    setting = [item for item in settings if item["key"] == "policy.native.ybs_small_max_income"]
+    if len(setting) != 1 or setting[0]["unit"] != "USD" or setting[0]["type"] != "decimal":
+        raise ValueError("invalid P-5 setting type or unit")
+    rows = setting[0]["rows"]
+    if len(rows) != 1 or rows[0]["status"] != "known" or rows[0]["end"] != "ongoing":
+        raise ValueError("P-5 adoption is unknown or has an unsupported window")
+    value = rows[0]["value"]
+    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)\.[0-9]{2}", value):
+        raise ValueError("invalid P-5 money value")
+    source = io.StringIO(native.decode("utf-8"), newline="")
+    records = list(csv.reader(source, strict=True))
+    header = records[0]
+    if header != [
+        "parameter",
+        "scope",
+        "value",
+        "type",
+        "unit",
+        "effective_from",
+        "effective_to",
+        "mark",
+        "source",
+        "decision",
+    ]:
+        raise ValueError("invalid base parameter columns")
+    selected = [row for row in records[1:] if row and row[0] == "ybs_small_max_income"]
+    if len(selected) != 1 or len(selected[0]) != len(header):
+        raise ValueError("missing or duplicate P-5 parameter")
+    row = selected[0]
+    if row[3:8] != ["Money", "USD", rows[0]["start"], "", "P"] or row[9] != "P-5":
+        raise ValueError("P-5 native metadata does not match registry adoption")
+    row[2] = value
+    output = io.StringIO(newline="")
+    csv.writer(output, lineterminator="\n").writerows(records)
+    return output.getvalue().encode("utf-8")
 
 
 def select_setting(settings: list[dict], key: str, as_of: date, *, unit: str) -> object | None:
