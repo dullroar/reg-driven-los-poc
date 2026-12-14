@@ -1,5 +1,7 @@
 """Flood mapping uses the one building and determination actually on file."""
 
+import hashlib
+import json
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
@@ -62,11 +64,50 @@ def test_recorded_flood_facts(monkeypatch):
 
 def test_changed_scope_and_missing_do_not_invent_findings(monkeypatch):
     rt, facts, groups = sample(monkeypatch)
+    facts[("flood_determination", "f", "determination_date")].value = date(2027, 3, 9)
+    case, _ = mapped(rt)
+    assert "sfha" not in case["case"] and "determination" not in case["case"]
+    facts[("flood_determination", "f", "determination_date")].value = date(2027, 3, 1)
     facts[("flood_determination", "f", "structure_id")].value = "another"
     case, _ = mapped(rt)
     assert "sfha" not in case["case"] and "determination" not in case["case"]
     groups["structure"].append({"id": "second"})
     assert mapped(rt) is None
+
+
+def test_notice_requires_matching_recorded_request_building_and_communication(monkeypatch):
+    rt, _, groups = sample(monkeypatch)
+    send = datetime(2027, 3, 2, 12, tzinfo=UTC)
+    payload = {
+        "notice_id": "N-06",
+        "credit_request_id": "r",
+        "communication_ids": ["comm"],
+        "method": "in_person",
+        "sent_at": send.isoformat(),
+    }
+    sent = SimpleNamespace(event_id=11, occurred_at=send, recorded_at=send, payload=payload)
+    close = SimpleNamespace(event_id=10, occurred_at=ORIGIN, recorded_at=ORIGIN)
+    monkeypatch.setattr(fzd, "events_of", lambda rt, app, kind: [sent] if kind == "notice_sent:N-06" else [close])
+    content = "notice"
+    row = {
+        "template_id": "N-06",
+        "is_copy": 0,
+        "method": "in_person",
+        "sent_at": send.isoformat(),
+        "created_at": send.isoformat(),
+        "content": content,
+        "content_sha256": hashlib.sha256(content.encode()).hexdigest(),
+        "data_snapshot": json.dumps({"credit_request_id": "r", "flood_buildings": [{"structure_id": "s"}]}),
+    }
+    groups["communication"] = [row]
+    case, proof = mapped(rt)
+    assert case["case"]["notice"] == {"borrower_date": "2027-03-02"}
+    assert any(item["field"] == "/notice/borrower_date" for item in proof)
+    row["data_snapshot"] = json.dumps({"credit_request_id": "r", "flood_buildings": [{"structure_id": "other"}]})
+    assert "notice" not in mapped(rt)[0]["case"]
+    row["data_snapshot"] = json.dumps({"credit_request_id": "r", "flood_buildings": [{"structure_id": "s"}]})
+    row["content_sha256"] = "broken"
+    assert "notice" not in mapped(rt)[0]["case"]
 
 
 def test_snapshot_wire_accepts_flood_evidence(seeded_rt, monkeypatch):
