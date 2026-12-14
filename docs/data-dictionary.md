@@ -1575,6 +1575,7 @@ SQL file: `src/los/db/schema/48_closing.sql`. It is a `STRICT` table.
 
 - Trigger `origination_snapshot_no_delete` (delete): an origination snapshot is never deleted (103)
 - Trigger `origination_snapshot_no_update` (update): an origination snapshot is never changed (103)
+- Trigger `rdd_snapshot_capture` (insert): see the SQL file
 
 ### Table `parameter`
 
@@ -1620,6 +1621,66 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `status` | TEXT | `NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'approved'))` | The status of the change: proposed or approved. |
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> proposed_by)`
+
+### Table `rdd_binding`
+
+The release selected for this database.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `singleton` | INTEGER | `PRIMARY KEY CHECK (singleton = 1)` | The single binding key. |
+| `bundle_id` | TEXT | `NOT NULL REFERENCES rdd_release(bundle_id)` | Selected release identity. |
+
+### Table `rdd_determination_history`
+
+Immutable release and exact read evidence for a determination.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `determination_id` | INTEGER | `PRIMARY KEY REFERENCES determination(determination_id)` | Determination identifier. |
+| `bundle_id` | TEXT | `REFERENCES rdd_release(bundle_id)` | Release identity or null when unavailable. |
+| `reads_json` | TEXT | `NOT NULL CHECK (json_valid(reads_json))` | Selected dated parameter rows as JSON. |
+| `status` | TEXT | `NOT NULL CHECK (status IN ('matched', 'divergent', 'checkout_mismatch', 'unavailable'))` | Match status at evaluation time. |
+
+- Trigger `rdd_determination_no_delete` (delete): determination history is immutable
+- Trigger `rdd_determination_no_replace` (insert): determination history is immutable
+- Trigger `rdd_determination_no_update` (update): determination history is immutable
+
+### Table `rdd_release`
+
+Verified release identities and projected parameter rows.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `bundle_id` | TEXT | `PRIMARY KEY` | Content identity of the release. |
+| `lock_json` | TEXT | `NOT NULL CHECK (json_valid(lock_json))` | Verified release lock as JSON. |
+| `parameters_json` | TEXT | `NOT NULL CHECK (json_valid(parameters_json))` | Projected parameter rows as JSON. |
+
+- Trigger `rdd_release_no_delete` (delete): release history is immutable
+- Trigger `rdd_release_no_replace` (insert): release history is immutable
+- Trigger `rdd_release_no_update` (update): release history is immutable
+
+### Table `rdd_snapshot_history`
+
+Immutable provenance captured with a booked snapshot.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `loan_id` | TEXT | `PRIMARY KEY REFERENCES origination_snapshot(loan_id)` | Loan identifier. |
+| `bundle_id` | TEXT | `REFERENCES rdd_release(bundle_id)` | Database release binding at booking or null when unavailable. |
+| `evidence_json` | TEXT | `NOT NULL CHECK (json_valid(evidence_json))` | Determination provenance captured at booking. |
+
+- Trigger `rdd_snapshot_no_delete` (delete): snapshot history is immutable
+- Trigger `rdd_snapshot_no_replace` (insert): snapshot history is immutable
+- Trigger `rdd_snapshot_no_update` (update): snapshot history is immutable
 
 ### Table `role_task_request`
 

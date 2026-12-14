@@ -55,6 +55,7 @@ class Lineage:
     facts: tuple[FactSource, ...]
     parameters: tuple[ParameterVersion, ...]
     earlier: tuple[Lineage, ...]
+    release_history: dict[str, Any] | None = None
 
     def all_facts(self) -> list[FactSource]:
         """Each fact version of this determination and of all earlier ones."""
@@ -248,7 +249,26 @@ def _build(rt: Runtime, found: Determination, seen: frozenset[int]) -> Lineage:
         before = determinations._from_row(row) if row else None  # noqa: SLF001
         if before is not None and before.determination_id not in seen:
             earlier.append(_build(rt, before, seen | {before.determination_id}))
-    return Lineage(found, tuple(facts), tuple(parameters), tuple(earlier))
+    history = rt.conn.execute(
+        "SELECT bundle_id, status, reads_json FROM rdd_determination_history WHERE determination_id = ?",
+        (found.determination_id,),
+    ).fetchone()
+    evidence = (
+        {"bundle_id": history["bundle_id"], "status": history["status"], "reads": json.loads(history["reads_json"])}
+        if history
+        else {"bundle_id": None, "status": "unavailable", "reads": []}
+    )
+    return Lineage(found, tuple(facts), tuple(parameters), tuple(earlier), evidence)
+
+
+def snapshot_release_history(rt: Runtime, loan_id: str) -> dict[str, Any]:
+    """Return the evidence captured at booking or mark old snapshots unavailable."""
+    row = rt.conn.execute(
+        "SELECT bundle_id, evidence_json FROM rdd_snapshot_history WHERE loan_id = ?", (loan_id,)
+    ).fetchone()
+    if row is None:
+        return {"status": "unavailable", "bundle_id": None, "determinations": []}
+    return {"status": "captured", "bundle_id": row[0], "determinations": json.loads(row[1])}
 
 
 def determination_at(rt: Runtime, rule_id: str, subject_id: str, at: str | None = None) -> Determination | None:

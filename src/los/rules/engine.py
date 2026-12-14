@@ -411,7 +411,28 @@ def run_rules(
             ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of)
             result = evaluate(rule_id, ctx, subject_id)
             old = determinations.current(rt.conn, rule_id, subject_id)
-            if not _differs(old, result, ctx, info.version):
+            from los.params import release_evidence
+
+            bundle, status, reads = release_evidence(rt.conn, ctx.parameter_reads)
+            previous = (
+                rt.conn.execute(
+                    "SELECT bundle_id, status, reads_json FROM rdd_determination_history WHERE determination_id = ?",
+                    (old.determination_id,),
+                ).fetchone()
+                if old is not None
+                else None
+            )
+
+            def selections(items):
+                return [(item["name"], item["version"]) for item in items]
+
+            same_history = (
+                previous is not None
+                and previous[0] == bundle
+                and previous[1] == status
+                and selections(json.loads(previous[2])) == selections(reads)
+            )
+            if same_history and not _differs(old, result, ctx, info.version):
                 continue
             determinations.store(rt.conn, rule_id, subject_id, result, ctx, rt.clock)
             changes.append((rule_id, subject_id, old.outcome if old else None, result.outcome))

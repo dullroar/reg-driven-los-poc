@@ -44,11 +44,15 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-- Failing command: not run; the exact gate names three test modules that this step must create.
-- Working revision: `7681a2ffd5e32c86061781e7506f956a1b0676e0`.
-- Observed phase: implementation scope review.
-- Saved work: this note. No product changes were made.
-- Missing permission or path: add `src/los/rules/base.py`, `src/los/rules/ar14_ybs.py`, `src/los/rules/ar22_ability_to_repay.py` and `src/los/rules/engine.py` to touches, with focused tests as needed.
-- Evidence: `RuleContext.param` records a version ID but not its selection date. AR-14 and AR-22 make nested contexts for other dates and merge only the IDs into the outer context. The stored determination cannot recover those dates without inference. `run_rules` also skips a new determination when the result and selected IDs are unchanged, even if the bound release has changed. A later snapshot could therefore name the prior release after reevaluation.
-- Remaining risk: historical replay could attribute a selected row to the wrong date or release. The gate and the locked HMDA and YBS checks have not run.
-- Next verification: use the driver amendment process, then capture dated reads and release changes at the normal rule entry points and run the exact gate and replay checks.
+- The driver amended the scope for the rule context, nested dated reads and rule engine.
+- A synthetic loader test promotes a matching approved value, then binds the prior release again. The earlier determination keeps its original release and selected rows. The approved value keeps its original version ID. It is divergent after rollback until the earlier release includes it. The test stubs release verification; a real rollback must use an independently verified prior import or content-addressed checkout.
+- A populated-database test runs the schema again. A legacy determination keeps its ID and reports unavailable release history. A legacy snapshot keeps its exact content and reports unavailable history. The database test also proves that a failed transaction removes both a new snapshot and its companion evidence.
+- The database stores the release lock, projected parameter, annual and territory rows, and selected read evidence. It does not store every prior bundle payload or provide a rule re-execution command. Retain each prior bundle separately for verified import and rollback.
+- The final focused rule, parameter, database, HMDA lineage and engine suite passed 115 tests. Existing closing, reports and shared EIR tests passed 77 tests. API parity found zero problems across 214 operations.
+- Failing command: the exact gate was interrupted after three passing tests when the sandbox FastAPI TestClient stalled. This is not a gate pass.
+- Working revision: the step branch includes the amended base and the candidate changes in this commit.
+- Observed phase: gate verification.
+- Saved work: the step branch and this note.
+- Missing permission or path: none. The lead runs the original gate on the normal host.
+- Remaining risk: the host API gate and a rollback using a separately verified prior physical bundle have not run.
+- Next verification: run the exact header gate on the normal host, then check the committed scope and retain the prior physical bundle for a real rollback.

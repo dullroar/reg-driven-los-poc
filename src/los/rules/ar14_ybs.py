@@ -162,7 +162,7 @@ def _is_farmer(ctx: RuleContext, party_id: str) -> bool:
 
 
 def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], transaction_date: date) -> Result:
-    dated = RuleContext(ctx._source, transaction_date)
+    dated = ctx.dated(transaction_date)
     try:
         return _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
     finally:
