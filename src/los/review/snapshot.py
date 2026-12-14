@@ -182,6 +182,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if flood is not None:
             cases[DOMAINS.index("fzd")] = flood[0]
             evidence.extend(flood[1])
+        from los.review.llim import limit_case
+
+        limit = limit_case(rt, application_id, request_id, request_ref, now, secret)
+        if limit is not None:
+            cases[DOMAINS.index("llim")] = limit[0]
+            evidence.extend(limit[1])
         request = {
             "version": "1.1",
             "role": role,
