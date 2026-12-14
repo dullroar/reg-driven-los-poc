@@ -152,6 +152,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if hpml is not None:
             cases[DOMAINS.index("hpml")] = hpml[0]
             evidence.extend(hpml[1])
+        from los.review.ecoa import action_case
+
+        ecoa = action_case(rt, application_id, request_id, request_ref, now, secret)
+        if ecoa is not None:
+            cases[DOMAINS.index("ecoa")] = ecoa[0]
+            evidence.extend(ecoa[1])
         request = {
             "version": "1.1",
             "role": role,
