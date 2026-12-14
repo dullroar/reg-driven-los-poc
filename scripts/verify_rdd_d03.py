@@ -1,3 +1,4 @@
+# Run me when: you need to verify joined counteroffer, withdrawal, and combined notice evidence.
 """Run me for the offline D03 paired counteroffer witness (private loopback only)."""
 
 import contextlib

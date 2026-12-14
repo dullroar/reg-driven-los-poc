@@ -81,11 +81,35 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: a step gate names `scripts/trace.py`, or I want the list of specification IDs and their coverage.
 * [verify_rdd_browser.py](./verify_rdd_browser.py)
   Run me when: checking the joined review in the loan-officer and examiner screens.
+* [verify_rdd_d03.py](./verify_rdd_d03.py)
+  Run me when: you need to verify joined counteroffer, withdrawal, and combined notice evidence.
+* [verify_rdd_d07.py](./verify_rdd_d07.py)
+  Run me when: I verify the booked direct-owner evidence against the paired YBS reader.
+* [verify_rdd_d08.py](./verify_rdd_d08.py)
+  Run me when: you need to verify a recorded valuation revision and its joined limitations.
+* [verify_rdd_d10.py](./verify_rdd_d10.py)
+  Run me when: you need to verify scoped HPML resale dates and exact price boundaries.
+* [verify_rdd_d19.py](./verify_rdd_d19.py)
+  Run me when: I compare the synthetic disclosure clock across both products.
+* [verify_rdd_d23.py](./verify_rdd_d23.py)
+  Run me when: I verify redacted monitoring requests, context and review isolation.
+* [verify_rdd_escrow_account.py](./verify_rdd_escrow_account.py)
+  Run me when: you need to verify booked escrow evidence and changed payment terms.
+* [verify_rdd_flood.py](./verify_rdd_flood.py)
+  Run me when: you need to verify joined flood notices at the nine- and ten-day boundaries.
+* [verify_rdd_flood_contents.py](./verify_rdd_flood_contents.py)
+  Run me when: you need to verify separate building and pledged-contents evidence.
+* [verify_rdd_hvcre_dates.py](./verify_rdd_hvcre_dates.py)
+  Run me when: you need to verify dated HVCRE evidence and historical booking holds.
 * [verify_rdd_join.py](./verify_rdd_join.py)
   Run me when: I witness or replay the explicitly scoped local RDD PoC.
 * [verify_rdd_march.py](./verify_rdd_march.py)
   Run me when: I verify the March assumption demo through normal booking and joined review.
+* [verify_rdd_mla_people.py](./verify_rdd_mla_people.py)
+  Run me when: you need to verify that the joined MLA input limits simulated checks to borrower references.
 * [verify_rdd_portfolio.py](./verify_rdd_portfolio.py)
   Run me when: I verify native booked and adverse-action evidence through both suite consumers.
+* [verify_rdd_territory_peer.py](./verify_rdd_territory_peer.py)
+  Run me when: you need to verify the documented peer notice in a synthetic territory case.
 
 <!-- END GENERATED INDEX -->

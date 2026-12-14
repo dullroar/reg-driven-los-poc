@@ -1,3 +1,4 @@
+# Run me when: you need to verify the documented peer notice in a synthetic territory case.
 """Book a synthetic partly outside farm after an explicit peer search and N-11.
 
 The March charter is an explicitly modeled, unchanged copy of the sealed local

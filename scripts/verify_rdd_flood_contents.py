@@ -1,3 +1,4 @@
+# Run me when: you need to verify separate building and pledged-contents evidence.
 """Replay explicitly pledged synthetic contents with changed and missing schedules.
 
 The amounts describe recorded allocations, not an insurance sufficiency or

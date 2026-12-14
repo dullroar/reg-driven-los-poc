@@ -1,3 +1,4 @@
+# Run me when: you need to verify a recorded valuation revision and its joined limitations.
 """Replay a booked synthetic appraisal and its one-cent sourced revision.
 
 Requires the same pinned reviewer environment as verify_rdd_portfolio.py. This

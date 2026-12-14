@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
+from los.deadlines.flood_sibling_evidence import assess
 from los.review.snapshot import _instant, _ref
 from los.workflow.events import events_of
 
@@ -91,6 +92,8 @@ def flood_case(rt, application, request, request_ref, now, secret):
         lien = current("collateral_link", link["id"], "lien_position")
         if lien and type(lien.value) is int and lien.value > 0:
             add("lien_position", lien, "first" if lien.value == 1 else "subordinate")
+        physical = current("structure", structures[0]["id"], "physical_building_id")
+        building_id = physical.value if physical and physical.value else structures[0]["id"]
         forms = fetch("SELECT id FROM flood_determination WHERE collateral_id=?", (link["collateral_id"],))
         if len(forms) == 1:
             form = forms[0]["id"]
@@ -149,11 +152,27 @@ def flood_case(rt, application, request, request_ref, now, secret):
             event = min(sends, key=lambda item: (item.occurred_at, item.event_id))
             case["notice"] = {"borrower_date": event.occurred_at.astimezone(zone).date().isoformat()}
             proof("/notice/borrower_date", f"event:{event.event_id}", event.occurred_at, event.recorded_at, unit="date")
+            receipts = {
+                item.event_id: item
+                for item in events_of(rt, application, "notice_received:N-06")
+                if item.event_id > event.event_id
+                and item.payload.get("communication_id") in event.payload["communication_ids"]
+                and event.occurred_at <= item.occurred_at <= item.recorded_at <= origin.value
+            }
+            if receipts:
+                assessment = assess(rt, application, request, building_id, "DL-27")
+                receipt = receipts.get(assessment.evidence_event_id) if assessment.state == "met" else None
+                if receipt is not None:
+                    case["notice"]["borrower_receipt_retained"] = True
+                    proof(
+                        "/notice/borrower_receipt_retained",
+                        f"event:{receipt.event_id}",
+                        receipt.occurred_at,
+                        receipt.recorded_at,
+                    )
 
         # The contents schedule is a separate affirmative pledge, never a
         # deduction from the existence or absence of a policy.
-        physical = current("structure", structures[0]["id"], "physical_building_id")
-        building_id = physical.value if physical else structures[0]["id"]
         contents = current("credit_request", request, "flood_contents_collateral")
 
         def money(value):

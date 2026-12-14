@@ -1,3 +1,4 @@
+# Run me when: you need to verify booked escrow evidence and changed payment terms.
 """Verify scoped account establishment on disposable synthetic booked homes.
 
 The actual non-HPML booked scenario supplies account evidence, not a legal

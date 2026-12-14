@@ -1,3 +1,4 @@
+# Run me when: you need to verify scoped HPML resale dates and exact price boundaries.
 """Run me for the offline booked HPML resale witness on private loopback."""
 
 import json

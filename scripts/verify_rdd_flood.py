@@ -1,11 +1,12 @@
+# Run me when: you need to verify joined flood notices at the nine- and ten-day boundaries.
 """Replay nine- and ten-day synthetic flood notice transactions.
 
 The dates distinguish the March OI-03b service target; they do not decide the
 legal reasonableness of a shorter period. FCA's interagency guidance says the
 Agencies generally regard ten calendar days as reasonable, while the actual
 circumstances matter: https://www.fca.gov/bank-oversight/guidance-faqs/flood-insurance
-The released FZD rule also requires notice content, retained receipts and
-servicer facts, none of which this fixture assumes. Pledged contents are unknown.
+The borrower receipt comes from the matched actual delivery record.
+Notice content review, servicer receipts and pledged contents remain unknown.
 """
 
 from __future__ import annotations
@@ -175,7 +176,7 @@ def observe():
                     case = entry["case"]
                     if (case.get("transaction_date"), case.get("notice")) != (
                         expected_close,
-                        {"borrower_date": "2027-03-01"},
+                        {"borrower_date": "2027-03-01", "borrower_receipt_retained": True},
                     ) or case.get("sfha", {}).get("in_sfha") is not True:
                         raise ValueError("the recorded notice, transaction or building scope changed")
                     if "insurance" in case or "personal_property" in case.get("collateral", {}):

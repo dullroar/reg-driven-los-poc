@@ -85,3 +85,11 @@ five skips and 23 passed subtests. A later runtime revision added
 stock-adjusted EIR, dated HVCRE, individual notice-receipt and escrow
 evidence. The exact current joined replay is recorded in
 [21-joined-proof](21-joined-proof.md).
+
+The revision `f6c1b2a3f76ec2c8f12ed6adbd075dea6d513640` passed all
+70 HTTP scenarios on a fresh synthetic database, with 3,492 API calls.
+The isolated AT-08/09 run later exposed an initialization dependency.
+Its first direct reference load left the APOR table empty until the
+calculator module had been imported. The built-in loader now registers
+when reference loading is imported. All four isolated AT-08/09 tests
+pass with the configured fixture APOR and their original assertions.

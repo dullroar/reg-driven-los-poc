@@ -1,3 +1,4 @@
+# Run me when: you need to verify that the joined MLA input limits simulated checks to borrower references.
 """Verify person-scoped simulated MLA events without exporting status or source data.
 
 The released MLA schema has no simulated-check method. The wire therefore

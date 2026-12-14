@@ -1,3 +1,4 @@
+# Run me when: you need to verify dated HVCRE evidence and historical booking holds.
 """Probe dated HVCRE applicability through normal synthetic farm operations.
 
 The 2024 final rule's effective date is 2025-01-01 (89 FR 25117):
