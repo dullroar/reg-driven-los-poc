@@ -1,5 +1,8 @@
 """Typed flood determination completion and its selectable evidence."""
 
+import sqlite3
+
+from los.errors import FactError
 from los.operations.registry import Call, NotFound, operation
 from los.services import flood_completion
 
@@ -42,6 +45,59 @@ def complete(call: Call) -> dict:
         by=call.user["user_id"],
     )
     return {"ok": True, "event_id": event.event_id}
+
+
+@operation(
+    "flood.record_order_evidence",
+    "POST",
+    "/applications/{application_id}/flood-order-evidence",
+    summary="Record observed flood order and determination evidence",
+    roles=("loan_officer", "compliance"),
+    body={
+        "deadline_id": "Int",
+        "completion_event_id": "Int",
+        "order_document_id": "Id",
+        "order_reference": "Text",
+        "ordered_at": "Timestamp",
+        "determined_at": "Timestamp",
+    },
+)
+def record_order_evidence(call: Call) -> dict:
+    """Record an observed order for an existing exact completed occurrence; no order is sent."""
+    try:
+        event = flood_completion.record_order_evidence(
+            call.rt,
+            _application(call),
+            call.body["deadline_id"],
+            call.body["completion_event_id"],
+            call.body["order_document_id"],
+            call.body["order_reference"],
+            call.body["ordered_at"],
+            call.body["determined_at"],
+            by=call.user["user_id"],
+        )
+    except sqlite3.OperationalError as error:
+        if "locked" not in str(error).lower() and "busy" not in str(error).lower():
+            raise
+        raise FactError("The occurrence is being updated; reload and retry.") from error
+    return {"ok": True, "event_id": event.event_id}
+
+
+@operation(
+    "flood.order_evidence",
+    "GET",
+    "/applications/{application_id}/flood-order-evidence/{deadline_id}",
+    summary="Read current observed flood order evidence",
+    roles=("loan_officer", "compliance", "examiner"),
+)
+def order_evidence(call: Call) -> dict:
+    """A stale or unverifiable record is returned as review, without making a legal finding."""
+    try:
+        deadline_id = int(call.path["deadline_id"])
+    except ValueError:
+        raise FactError("Select a flood determination deadline.") from None
+    evidence = flood_completion.current_order_evidence(call.rt, _application(call), deadline_id)
+    return {"status": "recorded" if evidence else "review", "evidence": evidence}
 
 
 @operation(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
@@ -10,7 +10,10 @@ from los.db.connection import transaction
 from los.deadlines.engine import deadlines_of
 from los.errors import FactError, WorkflowError
 from los.runtime import Runtime
-from los.workflow.events import events_of, record_event
+from los.workflow.events import events_of, record_event, register_event_type
+
+ORDER_EVIDENCE = "flood_fresh_order_evidenced"
+register_event_type(ORDER_EVIDENCE, "Observed request-scoped flood order and resulting determination evidence")
 
 
 def _value(rt: Runtime, entity: str, identity: str, attribute: str):
@@ -193,6 +196,267 @@ def complete(rt: Runtime, app: str, deadline_id: int, form_id: str, document_id:
         if row.status != "open" or not is_current_duty(rt, app, trigger.event_id):
             raise WorkflowError("The flood determination duty is no longer open.")
         return record_event(rt, app, "flood_determination_completed", by=by, payload=payload, evidence=[document_id])
+
+
+def _order_payload(
+    rt: Runtime,
+    app: str,
+    deadline_id: int,
+    completion_id: int,
+    order_document_id: str,
+    order_reference: str,
+    ordered_at: datetime,
+    determined_at: datetime,
+) -> dict:
+    """Recheck the same active duty, actual completion and each supporting fact version."""
+    from los.deadlines.flood_duties import building_scopes, is_current_duty
+    from los.rules.ar16_flood import latest_determination_id
+
+    if (
+        not isinstance(order_reference, str)
+        or not order_reference.strip()
+        or not isinstance(ordered_at, datetime)
+        or ordered_at.tzinfo is None
+        or ordered_at.utcoffset() is None
+        or not isinstance(determined_at, datetime)
+        or determined_at.tzinfo is None
+        or determined_at.utcoffset() is None
+        or ordered_at >= determined_at
+        or determined_at > rt.clock.now()
+    ):
+        raise FactError("Give an observed order reference and ordered and determined times in order.")
+    rows = [
+        r
+        for r in deadlines_of(rt, app)
+        if r.deadline_id == deadline_id and r.cls == "M" and r.deadline_rule_id == "DL-26"
+    ]
+    if len(rows) != 1:
+        raise FactError("The matching flood determination duty was not found.")
+    row = rows[0]
+    trigger = _trigger(rt, app, row)
+    if not trigger or not is_current_duty(rt, app, trigger.event_id):
+        raise WorkflowError("The flood determination occurrence is no longer current.")
+    request, building = trigger.payload.get("credit_request_id"), trigger.payload.get("physical_building_id")
+    if not isinstance(request, str) or not isinstance(building, str) or row.subject_id != request:
+        raise FactError("The duty must identify the request and building.")
+    scope = building_scopes(rt, app).get((request, building))
+    if not scope:
+        raise FactError("The request no longer identifies this building.")
+    request_row = rt.conn.execute(
+        "SELECT created_at FROM credit_request WHERE id=? AND application_id=?", (request, app)
+    ).fetchone()
+    try:
+        created_at = datetime.fromisoformat(request_row["created_at"])
+        if created_at.tzinfo is None or created_at.utcoffset() is None or ordered_at < created_at:
+            raise ValueError("order predates request")
+    except (TypeError, ValueError, KeyError):
+        raise FactError("The request and observed order time do not establish their sequence.") from None
+    completions = [e for e in events_of(rt, app, "flood_determination_completed") if e.event_id == completion_id]
+    if len(completions) != 1:
+        raise FactError("Select a completed determination for this occurrence.")
+    completion = completions[0]
+    prior = completion.payload
+    if (
+        prior.get("deadline_id") != deadline_id
+        or prior.get("deadline_rule_id") != "DL-26"
+        or prior.get("trigger_event_id") != trigger.event_id
+        or prior.get("credit_request_id") != request
+        or prior.get("subject_id") != request
+        or prior.get("physical_building_id") != building
+        or completion.event_id <= trigger.event_id
+        or completion.occurred_at < trigger.occurred_at
+        or completion.recorded_at < trigger.recorded_at
+        or completion.occurred_at < determined_at
+        or completion.recorded_at > rt.clock.now()
+    ):
+        raise FactError("The completed form belongs to another occurrence or time.")
+    form, document = prior.get("flood_determination_id"), prior.get("evidence_document_id")
+    choices = _forms(rt, app, request, building, trigger.payload.get("epoch_event_id"))
+    matches = [c for c in choices if c["flood_determination_id"] == form and c["evidence_document_id"] == document]
+    if len(matches) != 1 or completion.evidence_document_ids != (document,):
+        raise FactError("The current form and completion evidence do not match.")
+    selected = matches[0]
+    if any(
+        prior.get(key) != selected[key]
+        for key in ("sfhdf_fact_id", "zone_fact_id", "structure_fact_id", "document_type_fact_id")
+    ):
+        raise FactError("The form evidence changed after completion.")
+    alternatives = choices
+    if any(
+        type(_value(rt, "flood_determination", c["flood_determination_id"], "determination_date")) is not date
+        for c in alternatives
+    ):
+        raise FactError("A determination for this building has an unknown date.")
+    for collateral in scope["collateral_ids"]:
+        count_structures = rt.conn.execute(
+            "SELECT count(*) FROM structure WHERE collateral_id=?", (collateral,)
+        ).fetchone()[0]
+        for candidate in rt.conn.execute(
+            "SELECT id FROM flood_determination WHERE collateral_id=? ORDER BY id", (collateral,)
+        ):
+            candidate_id = candidate["id"]
+            target = _value(rt, "flood_determination", candidate_id, "structure_id")
+            if target in scope["structure_ids"] or (target is None and count_structures == 1):
+                candidate_date = _value(rt, "flood_determination", candidate_id, "determination_date")
+                if type(candidate_date) is not date:
+                    raise FactError("Another determination for this building has an unknown date.")
+                if candidate_id not in {c["flood_determination_id"] for c in alternatives}:
+                    raise FactError("Another determination for this building needs review.")
+    latest = latest_determination_id(
+        [
+            (
+                c["flood_determination_id"],
+                _value(rt, "flood_determination", c["flood_determination_id"], "determination_date"),
+            )
+            for c in alternatives
+        ]
+    )
+    if latest != form:
+        raise FactError("A later determination exists for this building.")
+    date_fact = rt.store.get("flood_determination", form, "determination_date")
+    received = rt.store.get("document", document, "received_or_generated_at")
+    form_source = rt.store.get("document", document, "source")
+    if (
+        date_fact is None
+        or type(date_fact.value) is not date
+        or received is None
+        or form_source is None
+        or not isinstance(form_source.value, str)
+        or not form_source.value.strip()
+        or not isinstance(received.value, datetime)
+        or received.value.tzinfo is None
+        or received.value.utcoffset() is None
+        or date_fact.value != determined_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        or determined_at > received.value
+        or received.value > completion.occurred_at
+    ):
+        raise FactError("The determination date and received form do not establish the observed sequence.")
+    try:
+        for fact in (date_fact, received, form_source):
+            collected = datetime.fromisoformat(fact.collected_at)
+            if collected.tzinfo is None or collected.utcoffset() is None or collected > completion.recorded_at:
+                raise ValueError("evidence recorded after completion")
+        if datetime.fromisoformat(date_fact.collected_at) < determined_at:
+            raise ValueError("date recorded before the observed determination")
+    except (TypeError, ValueError):
+        raise FactError("The form evidence was not recorded in the observed order.") from None
+    epoch_id = trigger.payload.get("epoch_event_id")
+    epoch = next((e for e in events_of(rt, app, "committee_decision_made") if e.event_id == epoch_id), None)
+    if epoch_id is not None and (epoch is None or ordered_at <= epoch.occurred_at):
+        raise FactError("The order must follow the current review occurrence.")
+    order_facts = {
+        name: rt.store.get("document", order_document_id, name)
+        for name in ("document_type", "source", "received_or_generated_at")
+    }
+    if (
+        not all(order_facts.values())
+        or order_facts["document_type"].value != "other"
+        or not isinstance(order_facts["source"].value, str)
+        or not order_facts["source"].value.strip()
+        or not isinstance(order_facts["received_or_generated_at"].value, datetime)
+        or order_facts["received_or_generated_at"].value.tzinfo is None
+        or order_facts["received_or_generated_at"].value.utcoffset() is None
+        or order_facts["received_or_generated_at"].value > rt.clock.now()
+    ):
+        raise FactError("The order needs a recorded source document.")
+    document_events = [
+        e
+        for e in events_of(rt, app, "application_document_recorded")
+        if e.payload.get("document_id") == order_document_id
+        and e.occurred_at <= rt.clock.now()
+        and e.recorded_at <= rt.clock.now()
+    ]
+    if len(document_events) != 1:
+        raise FactError("The order document must belong to this application.")
+    physical_fact = rt.store.get("structure", selected["structure_id"], "physical_building_id")
+    return {
+        "deadline_id": deadline_id,
+        "trigger_event_id": trigger.event_id,
+        "epoch_event_id": epoch_id,
+        "credit_request_id": request,
+        "physical_building_id": building,
+        "scope": {key: sorted(scope[key]) for key in ("structure_ids", "collateral_ids", "link_ids")},
+        "completion_event_id": completion_id,
+        "flood_determination_id": form,
+        "form_document_id": document,
+        "structure_id": selected["structure_id"],
+        "collateral_id": selected["collateral_id"],
+        "order_document_id": order_document_id,
+        "order_document_event_id": document_events[0].event_id,
+        "order_reference": order_reference.strip(),
+        "ordered_at": ordered_at.isoformat(),
+        "determined_at": determined_at.isoformat(),
+        "determination_date_fact_id": date_fact.fact_id,
+        "form_received_fact_id": received.fact_id,
+        "form_source_fact_id": form_source.fact_id,
+        "physical_building_fact_id": physical_fact.fact_id if physical_fact else None,
+        "completion_fact_ids": {
+            key: selected[key]
+            for key in ("sfhdf_fact_id", "zone_fact_id", "structure_fact_id", "document_type_fact_id")
+        },
+        "order_document_fact_ids": {key: value.fact_id for key, value in order_facts.items()},
+    }
+
+
+def record_order_evidence(
+    rt: Runtime,
+    app: str,
+    deadline_id: int,
+    completion_id: int,
+    order_document_id: str,
+    order_reference: str,
+    ordered_at: datetime,
+    determined_at: datetime,
+    *,
+    by: str,
+):
+    """Record an observation, not an external order or a legal conclusion."""
+    with transaction(rt.conn):
+        payload = _order_payload(
+            rt, app, deadline_id, completion_id, order_document_id, order_reference, ordered_at, determined_at
+        )
+        existing = [
+            e
+            for e in events_of(rt, app, ORDER_EVIDENCE)
+            if e.payload.get("trigger_event_id") == payload["trigger_event_id"]
+        ]
+        if existing:
+            if len(existing) == 1 and existing[0].payload == payload:
+                return existing[0]
+            raise WorkflowError("This occurrence already has different order evidence.")
+        return record_event(
+            rt, app, ORDER_EVIDENCE, by=by, payload=payload, evidence=[order_document_id, payload["form_document_id"]]
+        )
+
+
+def current_order_evidence(rt: Runtime, app: str, deadline_id: int) -> dict | None:
+    """Read only evidence whose exact occurrence and captured facts remain current."""
+    candidates = [e for e in events_of(rt, app, ORDER_EVIDENCE) if e.payload.get("deadline_id") == deadline_id]
+    if len(candidates) != 1:
+        return None
+    event = candidates[0]
+    p = event.payload
+    try:
+        current = _order_payload(
+            rt,
+            app,
+            deadline_id,
+            p["completion_event_id"],
+            p["order_document_id"],
+            p["order_reference"],
+            datetime.fromisoformat(p["ordered_at"]),
+            datetime.fromisoformat(p["determined_at"]),
+        )
+        if current != p or event.evidence_document_ids != (p["order_document_id"], p["form_document_id"]):
+            return None
+    except (FactError, WorkflowError, ValueError, TypeError, KeyError):
+        return None
+    return {
+        "event_id": event.event_id,
+        "recorded_at": event.recorded_at.isoformat(),
+        "recorded_by": event.recorded_by,
+        **p,
+    }
 
 
 def record_seller_assurance(

@@ -45,3 +45,9 @@ evidence, exact idempotence and unchanged prior completions.
 Keep source applicability and the wider as-of controls in their
 original family gates. Do not claim that a completed order proves
 full coverage or legal applicability.
+
+## Resume notes
+
+The registered order-evidence act records staff-observed order and determination times, a source document and reference, and the exact current request, building scope, completion event, form and fact versions. It sends no order and makes no legal or coverage conclusion. The read operation rechecks the current occurrence and captured facts. Conflicting replay and stale evidence remain in review. The current reader has no historical instant argument; a later closing consumer must compare the order, determination, receipt and recording instants with the actual closing instant before reliance.
+
+The sibling registry opens independently supported notice and insurance duties from the specific held-origination result only when its current building facts and applicable parameters match; missing or mixed conditions stay unresolved. The local sibling suite passed five tests. The lead reported two host diagnostics passing before the final scope snapshot was added; rerun the exact host gate at the final head. D12 rule integration, dated source applicability and any broader compliance finding remain with the later collateral reader.
