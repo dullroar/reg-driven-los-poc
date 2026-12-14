@@ -10,7 +10,7 @@ A fictional rural home purchase moves through application, valuation, decision, 
 
 The rate-set date and fixed loan terms select a comparable average prime offer rate (APOR). The difference between annual percentage rate (APR) and APOR goes to the Higher-Priced Mortgage Loans rule in [12 CFR 1026.35](https://www.ecfr.gov/current/title-12/section-1026.35). LOS computes the spread in [pricing.py](../src/los/services/pricing.py) and records its AR-05 determination; [the threshold tests](../tests/rules/test_ar05.py) check equality and values below it. [The March witness](../test-cases/results/cycle-11-march-booked.md) records the independent `HPML-SPREAD` result and the test evidence. The evidence remains inspectable; agreement is not legal approval.
 
-## A disagreement and its resolution
+## An evidence gap and its treatment
 
 No published March 2027 APOR was available when the synthetic case was prepared, so the ordinary reviewer held that input. The explicit scenario carried the observed December 2026 7.280% value forward; it did not claim a March publication. With that assumption, LOS recorded `AR-05=not_hpml` and the reviewer `HPML-SPREAD=does_not_apply`. A later real observation could change the result. See [assumptions and source dates](rdd-demo-assumptions.md).
 

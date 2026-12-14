@@ -16,7 +16,7 @@
 - The examiner sees findings, rule identifiers, citations and evidence.
 - The reviewer reads the selected file; it does not change a gate or approve a loan.
 
-## One disagreement resolved
+## One evidence gap addressed
 
 - A future March APOR was not published when the case was prepared.
 - The ordinary review held that input; a named synthetic scenario carried the December 7.280% observation forward.
