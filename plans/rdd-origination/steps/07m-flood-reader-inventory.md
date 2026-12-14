@@ -1,6 +1,6 @@
 ---
 id: 07m-flood-reader-inventory
-status: pending
+status: done
 depends_on: [07i-flood-order]
 touches:
   - scripts/check_rdd_coverage.py
@@ -9,9 +9,9 @@ touches:
 lane: none
 gate: python3 scripts/check_rdd_coverage.py --inventory && python3 scripts/dev.py test tests/test_rdd_reader_deltas.py tests/test_suite_projection.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T13:10:08Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Record the exact flood-duty reader changes under review
