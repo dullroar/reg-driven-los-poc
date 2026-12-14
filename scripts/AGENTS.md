@@ -83,6 +83,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: checking the joined review in the loan-officer and examiner screens.
 * [verify_rdd_d03.py](./verify_rdd_d03.py)
   Run me when: you need to verify joined counteroffer, withdrawal, and combined notice evidence.
+* [verify_rdd_d06_age.py](./verify_rdd_d06_age.py)
+  Run me when: checking booked LOS YBS age timing and the private native-review boundary.
 * [verify_rdd_d07.py](./verify_rdd_d07.py)
   Run me when: I verify the booked direct-owner evidence against the paired YBS reader.
 * [verify_rdd_d08.py](./verify_rdd_d08.py)

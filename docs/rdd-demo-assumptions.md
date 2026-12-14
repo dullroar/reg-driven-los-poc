@@ -158,6 +158,15 @@ exchange gives no birth date, age, or qualifying income assessment.
 · [FCA Bookletter 40](https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-040%20REVISED.pdf)
 · [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/).
 
+The separate D06 age witness reevaluates the actual booked LOS rule before and
+on the fictional borrower's next birthday. Both evaluations use the loan's
+original consummation date and retain the Young result; the paired native
+Young result remains unable to determine because neither age nor birth date
+is sent. This is a one-sided timing witness, not agreement on the Young
+classification. The LOS statement total is not a signed normal-year
+assessment: completed-year availability, unique income sources and any
+required projection and independent approval remain unproved.
+
 ### Direct owner inventory
 
 The D07 fixture treats the documented direct ownership of the booked LLC
