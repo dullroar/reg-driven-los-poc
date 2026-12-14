@@ -4,12 +4,13 @@ import json
 import shutil
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from los.rules.ar20_respa_coverage import respa_coverage
 from los.rules.ar21_mla_coverage import mla_coverage
-from los.rules.base import DictSource, RuleContext
+from los.rules.base import DictSource, Result, RuleContext
 from los.rules.mla_personal_scope import snapshot
 from los.rules.sources import DatabaseSource
 from los.suite_data import _canonical, _sha, read_los_setting
@@ -109,7 +110,7 @@ def volume(amount):
 class StatusSource(DictSource):
     def mla_draft_events(self, app, request, as_of):
         fresh = RuleContext(self, as_of)
-        return [
+        events = [
             {
                 "id": 1,
                 "kind": "mla_transaction_attested_draft",
@@ -137,6 +138,13 @@ class StatusSource(DictSource):
                 },
             },
         ]
+        if getattr(self, "simulated", False):
+            events[1] = {
+                "id": 7,
+                "kind": "mla_fictional_bureau_indicator",
+                "payload": {"party_id": "P", "method": "fictional_bureau", "result": "covered"},
+            }
+        return events
 
 
 def status_context(day=DAY):
@@ -211,3 +219,50 @@ def test_synthetic_checked_repin_changes_order_and_volume(rt, tmp_path):
     unsafe = tmp_path / "unsafe"
     repin(rt, unsafe, order_days=29, volume="1100000")
     assert mla_coverage(matched(status_context(), rt, unsafe), "R").details["basis"] == "source_unavailable"
+
+
+def test_current_native_dwelling_and_simulation_keep_source_hold(rt):
+    day = date(2027, 3, 1)
+    ctx = RuleContext.for_test(
+        as_of=day,
+        facts={
+            ("collateral_link", "L"): {"lien_position": 1},
+            ("collateral", "C"): {"collateral_type": "dwelling_1_4", "has_structure": "Y", "residential_units": 1},
+        },
+        children={("credit_request", "R", "collateral_link"): ["L"]},
+        parents={("collateral_link", "L", "collateral"): "C"},
+        outcomes={("AR-01", "R"): "consumer"},
+    )
+    result = mla_coverage(matched(ctx, rt), "R")
+    assert result.outcome == "not_covered" and result.details["basis"] == "dwelling_lien"
+    assert result.details["legal_source_status"] == "unavailable"
+    simulation = matched(status_context(day), rt)
+    simulation._source.simulated = True
+    result = mla_coverage(simulation, "R")
+    assert result.outcome == "indeterminate" and result.details["status"] == "covered_simulation"
+    assert result.details["check_event_id"] == 7 and result.details["legal_source_status"] == "unavailable"
+    assert result.details["safe_harbor"] == "not_established"
+
+
+def test_coverage_gate_preserves_source_and_policy_review(monkeypatch):
+    from los.workflow.gates import mla_coverage_draft as bridge
+    from los.workflow.gates.mla_mapr_draft import mapr_blockers
+
+    rt = SimpleNamespace(conn=None, catalog=None, params=None, clock=SimpleNamespace(today=lambda: DAY))
+    for outcome in ("covered", "not_covered"):
+        for marker in ({"legal_source_status": "unavailable"}, {"policy_status": "unavailable"}):
+            monkeypatch.setattr(
+                bridge, "evaluate", lambda *args, outcome=outcome, marker=marker: Result(outcome, details=marker)
+            )
+            assert bridge.coverage_evaluation(rt, "A", "R") == ("review", True)
+        monkeypatch.setattr(bridge, "evaluate", lambda *args, outcome=outcome: Result(outcome, details={}))
+        assert bridge.coverage_evaluation(rt, "A", "R") == (outcome, False)
+
+    rt.conn = SimpleNamespace(execute=lambda *args: [{"id": "R"}])
+    monkeypatch.setattr(
+        bridge, "evaluate", lambda *args: Result("not_covered", details={"legal_source_status": "unavailable"})
+    )
+    blockers = mapr_blockers(rt, "A", "G-05")
+    assert [blocker.code for blocker in blockers] == ["G05_MLA_COVERAGE_REVIEW"]
+    monkeypatch.setattr(bridge, "evaluate", lambda *args: Result("not_covered", details={}))
+    assert mapr_blockers(rt, "A", "G-05") == []

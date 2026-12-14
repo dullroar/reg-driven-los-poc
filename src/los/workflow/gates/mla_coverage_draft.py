@@ -17,6 +17,11 @@ def coverage_evaluation(rt, app, request):
 
     current = evaluate("AR-21", FreshContext(source, rt.clock.today()), request)
     if current.outcome in ("covered", "not_covered"):
+        if isinstance(current.details, dict) and (
+            current.details.get("legal_source_status") == "unavailable"
+            or current.details.get("policy_status") == "unavailable"
+        ):
+            return "review", True
         consumers = current.details.get("consumers", []) if isinstance(current.details, dict) else []
         unknown = any(
             isinstance(item, dict) and item.get("status") not in ("covered", "not_covered") for item in consumers

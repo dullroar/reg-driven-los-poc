@@ -21,6 +21,8 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
     binding = ctx.binding_status()
     order_days = 30
     policy_active = False
+    source_status = "legacy" if binding == "legacy" else "unavailable"
+    policy_unavailable = False
     if binding != "legacy":
         if binding != "matched":
             return Result(
@@ -39,25 +41,27 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
         if any(row is not None for row in policy) and any(
             row is None or row.value != value for row, value in zip(policy, expected.values(), strict=True)
         ):
-            return Result(
-                INDETERMINATE,
-                details={"basis": "policy_unavailable"},
-                rationale="The military status policy needs review.",
-            )
-        policy_active = all(row is not None for row in policy)
+            policy_unavailable = True
+        policy_active = any(row is not None for row in policy)
         selected = ctx.setting("mla.active_duty.order_period", unit="day", selector="event_date", value_type="integer")
-        if selected is None or type(selected.value) is not int or selected.value < 30:
-            return Result(
-                INDETERMINATE,
-                details={"basis": "source_unavailable"},
-                rationale="The dated military status source is unavailable.",
-            )
-        order_days = selected.value
+        if selected is not None and type(selected.value) is int and selected.value >= 30:
+            order_days = selected.value
+            source_status = "available"
+        else:
+            order_days = None
+
+    def scope_details(**items):
+        if binding == "matched":
+            items["legal_source_status"] = source_status
+            if policy_unavailable:
+                items["policy_status"] = "unavailable"
+        return items
+
     purpose = ctx.raw_outcome("AR-01", request).outcome
     if purpose in ("agricultural", "business_commercial"):
         return Result(
             "not_covered",
-            details={"basis": "nonconsumer_primary_purpose"},
+            details=scope_details(basis="nonconsumer_primary_purpose"),
             rationale="The recorded primary purpose is business or agricultural.",
             cites=("32 CFR 232.3(f)(1)",),
         )
@@ -90,10 +94,9 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                     ):
                         return Result(
                             "not_covered",
-                            details={
-                                "basis": "cooperative_dwelling_lien",
-                                "collateral_link_id": item["collateral_link_id"],
-                            },
+                            details=scope_details(
+                                basis="cooperative_dwelling_lien", collateral_link_id=item["collateral_link_id"]
+                            ),
                             rationale="The documented lien secures an individual cooperative dwelling interest.",
                             cites=("32 CFR 232.3(f)(2)(i)",),
                         )
@@ -113,7 +116,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
         ):
             return Result(
                 "not_covered",
-                details={"basis": "dwelling_lien", "collateral_link_id": link},
+                details=scope_details(basis="dwelling_lien", collateral_link_id=link),
                 rationale="The credit is secured by an interest in a one-to-four-unit dwelling.",
                 cites=("32 CFR 232.3(f)(2)(i)",),
             )
@@ -153,7 +156,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
             )
         return Result(
             "not_covered",
-            details={"basis": "purchased_secured_property", "purchase_event_id": purchase["id"]},
+            details=scope_details(basis="purchased_secured_property", purchase_event_id=purchase["id"]),
             rationale="The documented credit purchases the same personal property securing it.",
             cites=("32 CFR 232.3(f)(2)(ii)", "32 CFR 232.3(f)(2)(iii)"),
         )
@@ -186,7 +189,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                 ),
                 None,
             )
-            if own and not policy_active:
+            if own and not policy_active and not policy_unavailable and order_days is not None:
                 try:
                     start = datetime.fromisoformat(own["payload"]["order_start"])
                     end = datetime.fromisoformat(own["payload"]["order_end"])
@@ -214,7 +217,13 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                 ),
                 None,
             )
-            if spouse and not policy_active and item["status"] == "unknown":
+            if (
+                spouse
+                and not policy_active
+                and not policy_unavailable
+                and order_days is not None
+                and item["status"] == "unknown"
+            ):
                 try:
                     p = spouse["payload"]
                     rs, re, start, end = (
@@ -273,25 +282,41 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
         if simulated:
             return Result(
                 INDETERMINATE,
-                details={
-                    **simulated,
-                    "consumers": consumers,
-                    "basis": "fictional_only",
-                    "transaction_event_id": tx["id"],
-                },
+                details=scope_details(
+                    **{
+                        **simulated,
+                        "consumers": consumers,
+                        "basis": "fictional_only",
+                        "transaction_event_id": tx["id"],
+                    }
+                ),
                 rationale="Fictional screening indicates a covered consumer; real status is unverified.",
                 cites=("32 CFR 232.3(f)", "32 CFR 232.5"),
             )
     if consumers:
         return Result(
             INDETERMINATE,
-            details={"basis": "unresolved", "consumers": consumers, "transaction_event_id": tx["id"]},
+            details=scope_details(
+                basis="policy_unavailable"
+                if policy_unavailable
+                else "source_unavailable"
+                if order_days is None
+                else "unresolved",
+                consumers=consumers,
+                transaction_event_id=tx["id"],
+            ),
             rationale="Each consumer status needs evidence.",
             cites=("32 CFR 232.3(g)", "32 CFR 232.5"),
         )
     return Result(
         INDETERMINATE,
-        details={"basis": "unresolved"},
+        details=scope_details(
+            basis="policy_unavailable"
+            if policy_unavailable
+            else "source_unavailable"
+            if order_days is None
+            else "unresolved"
+        ),
         rationale="Military lending coverage and the consumer status need evidence.",
         missing_facts=(f"credit_request:{request}:mla_transaction_evidence",),
         cites=("32 CFR 232.3(f)", "32 CFR 232.5"),

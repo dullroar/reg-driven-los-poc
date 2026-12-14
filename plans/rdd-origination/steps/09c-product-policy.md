@@ -60,3 +60,10 @@ release context. Step 10 must own those shared-path changes. The MLA
 annual and check-timing modules are pure test oracles with no current
 production caller. The positive current legal and policy integration
 and all original family acceptance remain open.
+
+The compatibility checkpoint preserves the native dwelling outcome and
+fictional status details. The shared gate keeps unavailable legal source
+or policy in review. The unchanged MLA API suite passed ten cases on
+the host. Two historical headless booking cases still stop at the MLA
+review gate. They need the authenticated policy adoption reader and a
+proved application inception date. They are not marked passed here.
