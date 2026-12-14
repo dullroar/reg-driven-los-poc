@@ -1,6 +1,6 @@
 ---
 id: 09a-mortgage-policy
-status: pending
+status: blocked
 depends_on: [07c-originator, 07f-setting-binding]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -38,4 +38,17 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+The isolated worker checkpoint is `f5ad337` on
+`step/rdd-origination/09a-mortgage-policy`. Its exact host rule
+gate passed 83 tests. The dated 2026 HPML boundary and historical
+OI-02 result are preserved. Synthetic repins prove changed threshold
+and the current evidence hold while actual source windows stay distinct.
+
+An active LOS projection cannot select the needed ATR annual-tier
+settings or 2027 asset row. There is no applicable 2027 HPML spread
+source. A positive D09 exception needs an actual dated independent
+review and scoped document evidence plus an authorized writer.
+D17 also needs independent reconciliation inputs and the supporting act.
+
+Preserve the exact gate and checkpoint. Resume the missing input,
+authority and positive active results before family acceptance.
