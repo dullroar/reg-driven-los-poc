@@ -145,6 +145,15 @@ receipt by every recipient. Its UTC calendar days agree with the local dates
 in this fixture. Its evidence interface is standalone and is not part of the
 joined 1.1 exchange.
 
+The LOS-only D02 witness records an N-05 written send and then a separate
+attested receipt for one synthetic borrower. On the sealed 2026-12-07 source
+date, the modeled business-purpose case identifies one formal recipient and
+records the notice as met. On March 3, 2027, the fictional lender courtesy is
+met but legal scope remains unknown because the sealed authority does not
+establish that later date. The receipt does not establish a signed designation
+for multiple borrowers or change the formal scope. A separate D01 witness
+records the credit decision; these are different cases.
+
 The separate D17 witness records a synthetic underwriter conclusion tied to
 the application documents, calculation and reviewed mortgage terms. The LOS
 decision operation holds a proposal increased by one cent for another terms

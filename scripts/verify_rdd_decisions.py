@@ -31,6 +31,12 @@ WITNESSES = (
         "The standalone screen covers one operational completion, decision-day send and later attested receipt.",
     ),
     (
+        "D02",
+        "tests/deadlines/test_rdd_rights.py",
+        "pytest",
+        "The dated source and courtesy cases each record receipt. Other recipients and the 2027 legal rule stay held.",
+    ),
+    (
         "D03",
         "verify_rdd_d03.py",
         "json_object",
@@ -177,6 +183,7 @@ WITNESSES += (
 )
 SCOPES = {
     "D01": "los_recorded_acts_with_standalone_review",
+    "D02": "los_only",
     "D06": "los_private_age_with_paired_missing_evidence",
     "D13": "los_only",
     "D14": "los_with_paired_privacy_guard",

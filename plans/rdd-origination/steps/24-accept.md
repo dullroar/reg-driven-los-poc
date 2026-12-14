@@ -106,3 +106,11 @@ all three released years. Its focused projection, native calendar and
 TRID mapping suite passed 32 tests. The local inventory reports 370
 unconverted setting evidence rows and six held reader groups. This
 checkpoint leaves the strict and joined acceptance gates pending.
+
+The full check at `f97f78a594dd605aae08e51f6d11ece756d45f91`
+exposed two missing entries in the operation role matrix. The run
+recorded 5,638 passes, one failure, 19 skips and 23 passed subtests
+before the idle worker was interrupted. The D15 worksheet and review
+writes now list underwriter and compliance in the existing role-matrix
+extension. The status read also lists examiner. The protected
+equality assertions and existing roles are preserved.
