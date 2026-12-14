@@ -131,7 +131,6 @@ The engine runs the rules in dependency order, so AR-01 runs before AR-03. For e
 Source: `src/los/rules/engine.py`
 
 ```python
-    changes: list[Change] = []
     as_of = rt.clock.today()
     for rule_id in rule_order():
         if only is not None and rule_id != only[0]:
@@ -143,11 +142,6 @@ Source: `src/los/rules/engine.py`
             ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of)
             result = evaluate(rule_id, ctx, subject_id)
             old = determinations.current(rt.conn, rule_id, subject_id)
-            if not _differs(old, result, ctx, info.version):
-                continue
-            determinations.store(rt.conn, rule_id, subject_id, result, ctx, rt.clock)
-            changes.append((rule_id, subject_id, old.outcome if old else None, result.outcome))
-            _sync_task(rt, application_id, rule_id, subject_id, result)
 ```
 
 The function `store` in `src/los/rules/determinations.py` writes the outcome, the rule version, the rationale, the cites and the record of what the rule read (facts, parameters and outcomes of other rules). It closes the earlier row with `superseded_at`. It deletes nothing. When a fact changes, the engine finds the determinations that read it and runs the rules again (F-4). An override is a separate record that a second user approves. It never edits the determination (F-3).

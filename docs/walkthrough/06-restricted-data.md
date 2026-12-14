@@ -63,11 +63,6 @@ Source: `src/los/rules/sources.py`
     def _check(self, entity: str) -> None:
         if self.catalog.entity(entity).restricted:
             raise RestrictedError(f"The entity '{entity}' holds restricted data. No rule reads it (MI-2).")
-
-    def fact(self, entity: str, entity_id: str, attribute: str) -> tuple[Any, str] | None:
-        self._check(entity)
-        found = self.facts.get(entity, entity_id, attribute)
-        return (found.value, str(found.fact_id)) if found else None
 ```
 
 The same rule applies to the database views. The function `view_entities` in `src/los/db/views.py` leaves out each restricted entity, so no view of it exists for a report or a screen.
