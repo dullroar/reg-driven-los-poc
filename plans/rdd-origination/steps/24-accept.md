@@ -38,5 +38,9 @@ run returned 5,374 passes, 55 failures and one setup error. All 56
 failing or erroring test IDs reproduced with the same result category
 on the pre-repin plan revision `81806dbd00dbd2af1ad9e1485fe3b5d8ad0f98bf`.
 The affected suites include HPML pricing, closing, seed scenarios,
-container packaging, issue crosswalk and web copy. The original gate
-still requires an eligible post-join checkout and a clean full run.
+container packaging, issue crosswalk and web copy.
+
+The existing HTTP harness ran separately with fresh synthetic databases.
+Both revisions passed 66 of 70 cases with 3,479 calls. Both failed the
+same checks in `HP-05`, `DC-D04`, `DC-F02` and `CB-03`. The original
+gate still requires an eligible post-join checkout and a clean full run.
