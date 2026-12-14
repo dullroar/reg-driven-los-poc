@@ -3,6 +3,7 @@ id: 09c-product-policy
 status: blocked
 depends_on: [07c-originator, 07f-setting-binding]
 touches:
+  - src/los/workflow/gates/mla_coverage_draft.py
   - src/los/rules/ar20_respa_coverage.py
   - src/los/rules/ar21_mla_coverage.py
   - src/los/rules/mla_annual_threshold_draft.py
