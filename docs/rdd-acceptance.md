@@ -39,8 +39,10 @@ The [portfolio matrix](../test-cases/results/cycle-11-portfolio-matrix.csv)
 and [reader receipt](../test-cases/results/cycle-11-portfolio-summary.md)
 record the later paired run and its exact review revision and input hash.
 They include a normal booked mortgage with recorded electronic delivery
-evidence, a denial before and after its notice, and a booked accepted
-counteroffer. The portfolio verifies 386 frozen issue identities, both
+evidence, a denial before and after its notice, a booked accepted
+counteroffer and a booked farm operating loan. The cases return native
+results for 13 domains, with evidence limits recorded in the matrix.
+The portfolio verifies 386 frozen issue identities, both
 audiences, the helper-unavailable case, and no writes from the reviewer.
 The matching HPML result and the distinct TRID and ECOA receipt events
 are separate observations. D03 and D20 each have a scoped probe.

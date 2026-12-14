@@ -16,4 +16,4 @@ fcra,not_run,unknown,not_run,not_built
 esign,not_run,unknown,not_run,not_built
 respa,unable_to_determine,unknown,not_run,not_built
 fzd,unable_to_determine,unknown,not_run,not_built
-mla,not_run,unknown,not_run,not_built
+mla,not_applicable,unknown,not_run,not_built

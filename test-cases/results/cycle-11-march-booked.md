@@ -10,5 +10,5 @@ The native auditor ran on the evaluated domain. Its missing-agent check stayed `
 
 - Reviewer revision: `75f0ce3cc731b75a2ad58362a5bdfd22cc2bdbba`
 - Shared lock SHA-256: `9cb23b7a47e86d4ea260634ff69b21ecdff5207c5ab7271e383309c3b189f020`
-- LOS witness input SHA-256: `941c90e3d71b2a8f9a3cb4247f7603c185237f98d5fa8d37071f53bdffe612dc`
+- LOS witness input SHA-256: `9b52e359985fb2d1f5a5457fb5dd0168b998cf3c65c177d0617392860c9ddb1e`
 - Auditor: `review_required`
