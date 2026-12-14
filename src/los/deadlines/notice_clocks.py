@@ -293,6 +293,75 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
     return Computed(add_days(event_day(trigger), APPRAISAL_COPY_WAIT, BD_G, rt.calendars))
 
 
+def hpml_later_trigger(rt: Runtime, application_id: str, trigger: Event) -> Event | None:
+    """Find a later supported transition without replacing an earlier hold."""
+    # Use a later transition only when its event identifies both persisted
+    # determinations. Unknown earlier history keeps the conservative clock.
+    from los.workflow.events import events_of
+
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    for request in requests:
+        history = rt.conn.execute(
+            "SELECT outcome, details, evaluated_at FROM determination WHERE rule_id = 'AR-05' AND subject_id = ? "
+            "ORDER BY determination_id",
+            (request[0],),
+        ).fetchall()
+        try:
+            before = [row for row in history if datetime.fromisoformat(row["evaluated_at"]) <= trigger.occurred_at]
+        except (TypeError, ValueError):
+            return None
+        if not before:
+            return None
+        old = before[-1]
+        if old["outcome"] not in {"not_hpml", "not_applicable"} and not (
+            old["outcome"] == "hpml" and json.loads(old["details"]).get("appraisal_required") is False
+        ):
+            return None
+    for event in events_of(rt, application_id, "determinations_changed"):
+        if event.occurred_at <= trigger.occurred_at:
+            continue
+        for item in event.payload.get("hpml_history", []):
+            if item.get("outcome") != "hpml" or item.get("appraisal_required") is not True:
+                continue
+            rows = rt.conn.execute(
+                "SELECT determination_id, outcome, details FROM determination WHERE rule_id='AR-05' AND subject_id=? "
+                "AND determination_id IN (?, ?)",
+                (item.get("request_id"), item.get("previous_determination_id"), item.get("determination_id")),
+            ).fetchall()
+            actual = {row["determination_id"]: row for row in rows}
+            previous = actual.get(item.get("previous_determination_id"))
+            current = actual.get(item.get("determination_id"))
+            if previous is None or current is None or current["outcome"] != "hpml":
+                continue
+            if previous["outcome"] != item.get("previous_outcome") or current["outcome"] != item["outcome"]:
+                continue
+            old_duty = json.loads(previous["details"]).get("appraisal_required")
+            new_duty = json.loads(current["details"]).get("appraisal_required")
+            if new_duty is not True or not (
+                previous["outcome"] in {"not_hpml", "not_applicable"}
+                or (previous["outcome"] == "hpml" and old_duty is False)
+            ):
+                continue
+            # Any intervening unknown or existing duty retains the original hold.
+            prior = rt.conn.execute(
+                "SELECT outcome, details, evaluated_at FROM determination WHERE rule_id='AR-05' "
+                "AND subject_id IN (SELECT id FROM credit_request WHERE application_id=?) AND determination_id < ?",
+                (application_id, current["determination_id"]),
+            ).fetchall()
+            for row in prior:
+                try:
+                    after_trigger = datetime.fromisoformat(row["evaluated_at"]) > trigger.occurred_at
+                except (TypeError, ValueError):
+                    return None
+                if after_trigger and (
+                    row["outcome"] == "indeterminate"
+                    or (row["outcome"] == "hpml" and json.loads(row["details"]).get("appraisal_required") is not False)
+                ):
+                    return None
+            return event
+    return None
+
+
 @deadline("DL-16")
 @implements("DL-16")
 def hpml_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:

@@ -602,6 +602,25 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) ->
     requests = request_ids(rt, application_id)
     for request_id in requests:
         actual = determinations.current(rt.conn, "AR-05", request_id)
+        if actual is not None and actual.outcome in {"hpml", "not_hpml"}:
+            from los.rules.ar05_hpml import _loan_amount
+            from los.rules.base import MissingFact, RuleContext
+            from los.rules.sources import DatabaseSource
+
+            context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), closing)
+            executed = context.respa_executed_amount(request_id)
+            try:
+                mismatch = executed is None or Decimal(str(executed["amount"])) != _loan_amount(context, request_id)
+            except (MissingFact, TypeError, ValueError):
+                mismatch = True
+            if mismatch:
+                blockers.append(
+                    Blocker(
+                        "G05_HPML_PRINCIPAL_REVIEW",
+                        f"Review the HPML principal for '{request_id}' against executed terms.",
+                        "AR-05",
+                    )
+                )
         if actual is None or actual.outcome != "hpml":
             continue
         details = actual.details

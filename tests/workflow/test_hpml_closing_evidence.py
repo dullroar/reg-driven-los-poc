@@ -1,6 +1,7 @@
 """HPML closing must resolve the second appraisal for each credit request."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -31,6 +32,84 @@ def _hpml(rt, request=REQUEST, collateral=COLLATERAL, *, status="pending"):
         second_appraisal_status=status,
         second_appraisal_required=None if status == "pending" else status == "required",
     )
+
+
+@pytest.mark.parametrize("previous", ["not_hpml", "hpml"])
+@pytest.mark.parametrize("new_duty", [True, None])
+def test_later_disclosure_trigger_requires_proved_duty(grt, monkeypatch, previous, new_duty):  # noqa: F811
+    import los.workflow.events as event_module
+    from los.deadlines.notice_clocks import hpml_later_trigger
+
+    _determine(grt, "AR-05", REQUEST, previous, appraisal_required=False)
+    old_id = grt.conn.execute("SELECT max(determination_id) FROM determination").fetchone()[0]
+    when = grt.clock.now()
+    trigger = SimpleNamespace(occurred_at=when + timedelta(hours=1))
+    _determine(grt, "AR-05", REQUEST, "hpml", appraisal_required=new_duty)
+    new_id = grt.conn.execute("SELECT max(determination_id) FROM determination").fetchone()[0]
+    later_at = when + timedelta(hours=2)
+    grt.conn.execute(
+        "UPDATE determination SET evaluated_at = ? WHERE determination_id = ?", (later_at.isoformat(), new_id)
+    )
+    event = SimpleNamespace(
+        occurred_at=later_at,
+        payload={
+            "hpml_history": [
+                {
+                    "request_id": REQUEST,
+                    "determination_id": new_id,
+                    "previous_determination_id": old_id,
+                    "previous_outcome": previous,
+                    "outcome": "hpml",
+                    "appraisal_required": new_duty,
+                }
+            ]
+        },
+    )
+    monkeypatch.setattr(event_module, "events_of", lambda *args: [event])
+    assert hpml_later_trigger(grt, APP, trigger) is (event if new_duty is True else None)
+
+
+def test_actual_rule_runner_links_event_to_both_determinations(grt):  # noqa: F811
+    from los.rules.engine import run_rules
+    from los.workflow.events import events_of
+
+    old_id = grt.conn.execute(
+        "SELECT determination_id FROM determination WHERE rule_id='AR-05' AND subject_id=? AND superseded_at IS NULL",
+        (REQUEST,),
+    ).fetchone()[0]
+    changes = run_rules(grt, APP, only=("AR-05", REQUEST))
+    assert changes and changes[0][0:2] == ("AR-05", REQUEST)
+    event = events_of(grt, APP, "determinations_changed")[-1]
+    history = event.payload["hpml_history"][0]
+    assert history["previous_determination_id"] == old_id
+    assert history["request_id"] == REQUEST
+    current_id = grt.conn.execute(
+        "SELECT determination_id FROM determination WHERE rule_id='AR-05' AND subject_id=? AND superseded_at IS NULL",
+        (REQUEST,),
+    ).fetchone()[0]
+    assert history["determination_id"] == current_id
+    assert event.payload["changes"] == [
+        {"rule_id": rule, "subject_id": subject, "old": old, "new": new} for rule, subject, old, new in changes
+    ]
+
+
+def test_comparable_apor_checks_actual_product_and_source_table(grt):  # noqa: F811
+    from decimal import Decimal
+
+    from los.rules.sources import DatabaseSource
+
+    grt.conn.execute("DELETE FROM apor")
+    grt.conn.execute(
+        "INSERT INTO apor (table_date, rate_type, term_years, apor) VALUES ('2027-02-25', 'fixed', 30, '5.75')"
+    )
+    grt.conn.execute(
+        "INSERT INTO apor (table_date, rate_type, term_years, apor) VALUES ('2027-02-25', 'fixed', 15, '5.50')"
+    )
+    source = DatabaseSource(grt.conn, grt.catalog, grt.params)
+    args = ("fixed", 360, date(2027, 3, 1), 30, date(2027, 2, 25), Decimal("5.75"))
+    assert source.hpml_apor_matches(*args)
+    assert not source.hpml_apor_matches("fixed", 360, date(2027, 3, 1), 15, date(2027, 2, 25), Decimal("5.50"))
+    assert not source.hpml_apor_matches("adjustable", *args[1:])
 
 
 def _valuation(rt, valuation, appraiser, *, collateral=COLLATERAL, completed=datetime(2027, 2, 15, tzinfo=UTC)):

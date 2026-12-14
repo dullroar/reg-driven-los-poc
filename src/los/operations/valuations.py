@@ -35,6 +35,23 @@ DESK_RESULT = (
 
 
 @operation(
+    "valuations.select_hpml_limit",
+    "POST",
+    "/credit-requests/{credit_request_id}/hpml-limit",
+    summary="Select the verified FHFA county limit",
+    roles=("underwriter", "compliance"),
+    body={"collateral_id": "Id"},
+)
+@implements("AR-05")
+def select_hpml_limit(call: Call) -> dict:
+    """Resolve the limit for the linked property and current rate date."""
+    fact_id = valuation_service.record_hpml_limit(
+        call.rt, call.path["credit_request_id"], call.body["collateral_id"], by=call.user["user_id"]
+    )
+    return {"fact_id": fact_id}
+
+
+@operation(
     "valuations.record_hpml_prior_sale_review",
     "POST",
     "/credit-requests/{credit_request_id}/hpml-prior-sale-review",

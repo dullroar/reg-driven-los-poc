@@ -137,6 +137,18 @@ class RuleContext:
         lookup = getattr(self._source, "respa_executed_amount", None)
         return lookup(request_id, self.as_of) if lookup else None
 
+    def matched_release(self) -> str | None:
+        """Return the release bound to this source only when the checkout matches."""
+        lookup = getattr(self._source, "matched_release", None)
+        return lookup() if lookup else None
+
+    def hpml_apor_matches(
+        self, rate_type: str, months: int, rate_date: date, term: int, table_date: date, apor: Any
+    ) -> bool:
+        """Verify the selected APOR against the local comparable product table."""
+        lookup = getattr(self._source, "hpml_apor_matches", None)
+        return bool(lookup and lookup(rate_type, months, rate_date, term, table_date, apor))
+
     def documented_request_fact(self, request_id: str, attribute: str, value: dict) -> bool:
         """Check saved document, scope, date and actor against this exact fact version."""
         version = self.facts_read.get(f"credit_request:{request_id}:{attribute}")

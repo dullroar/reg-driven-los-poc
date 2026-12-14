@@ -11,6 +11,7 @@ import json
 import sqlite3
 from collections.abc import Sequence
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -53,6 +54,32 @@ class DatabaseSource:
     def _check(self, entity: str) -> None:
         if self.catalog.entity(entity).restricted:
             raise RestrictedError(f"The entity '{entity}' holds restricted data. No rule reads it (MI-2).")
+
+    def matched_release(self) -> str | None:
+        from los.params import release_evidence
+
+        bundle, status, _ = release_evidence(self.conn, [])
+        return bundle if status == "matched" else None
+
+    def hpml_apor_matches(self, rate_type, months, rate_date, term, table_date, apor) -> bool:
+        rows = self.conn.execute(
+            "SELECT DISTINCT term_years FROM apor WHERE rate_type = ? AND table_date <= ?",
+            (rate_type, rate_date.isoformat()),
+        ).fetchall()
+        if not rows or type(months) is not int or months <= 0:
+            return False
+        closest = min((row[0] for row in rows), key=lambda t: (abs(12 * t - months), -t))
+        row = self.conn.execute(
+            "SELECT apor, table_date FROM apor WHERE rate_type = ? AND term_years = ? AND table_date <= ? "
+            "ORDER BY table_date DESC LIMIT 1",
+            (rate_type, closest, rate_date.isoformat()),
+        ).fetchone()
+        try:
+            return bool(
+                row and term == closest and table_date.isoformat() == row[1] and Decimal(str(apor)) == Decimal(row[0])
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            return False
 
     def fact(self, entity: str, entity_id: str, attribute: str) -> tuple[Any, str] | None:
         self._check(entity)

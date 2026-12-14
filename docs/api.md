@@ -388,6 +388,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `valuations.record_hpml_prior_sale_review` | POST | `/api/v1/credit-requests/{credit_request_id}/hpml-prior-sale-review` | underwriter, compliance | `evidence`: Object | Record the written HPML prior sale review |
 | `valuations.record_waiver` | POST | `/api/v1/applications/{application_id}/valuation-waivers` | loan_officer, customer_service_rep, compliance | `applicant_party_id`: Id, `waived_at`: Timestamp, `form`: Code, `evidence`: Text, `affirmative`: Bool, `version_event_id`: Int? | Record an applicant appraisal copy timing waiver |
 | `valuations.rely_on` | POST | `/api/v1/valuations/{valuation_id}/rely-on` | underwriter, approver |  | Mark the valuation that the decision relies on |
+| `valuations.select_hpml_limit` | POST | `/api/v1/credit-requests/{credit_request_id}/hpml-limit` | underwriter, compliance | `collateral_id`: Id | Select the verified FHFA county limit |
 | `why.attribute` | GET | `/api/v1/why/{entity}/{attribute}` | any user |  | Say why a field exists |
 | `worklists.mine` | GET | `/api/v1/worklists/mine` | any user |  | Show the work lists of the roles of the acting user |
 <!-- operations:end -->

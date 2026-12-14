@@ -330,6 +330,7 @@ One request for a credit facility inside an application.
 | `flood_escrow_payment_status` | Flood escrow payment status | Record | - | Legal requirement | AR-16 | Evidence of days past due prior nonperforming status permanent modification and full cure. |
 | `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
+| `hpml_limit_evidence` | HPML county limit evidence | Record | - | Derived | AR-05 | Selected FHFA county and unit limit for the rate date. |
 | `hpml_prior_sale_evidence` | HPML prior sale evidence | Record | - | Legal requirement | 133, 134, AR-05 | Documented review of the seller acquisition and consumer agreement. |
 | `hvcre_agricultural_evidence` | HVCRE agricultural exclusion evidence | Record | - | Legal requirement | 140 | Document application and credit request scope, collateral_id, bona_fide_farmer and agricultural_or_aquatic_needs, as_of_date, attested_by and document_id. |
 | `hvcre_capital_evidence` | HVCRE capital evidence | Record | - | Legal requirement | 143 | Documented application and credit request scope; collateral_id and valuation_id; appraisal_for_extension; project_category; lien_basis all_senior_and_subject_liens, current loan_amount, appraised_value and total_liens; as_of_date, attested_by and document_id. The valuation must be the relied-on as-completed appraisal for the project. |
@@ -799,6 +800,7 @@ The rate and the pricing terms of a credit request.
 | `adjust_frequency` | Adjustment frequency | Code | `pricing_terms.adjust_frequency` | Legal requirement | 025 | How often the rate adjusts. |
 | `adjustment_factors` | Adjustment factors | Text | - | Legal requirement | 071 | The factors that the lender may take into account (12 CFR 617.7130(b)(5)). |
 | `apor` | APOR | Rate | - | Derived | 051 | From the published table, for the comparable transaction. |
+| `apor_comparable_term_months` | APOR comparison term | Int | - | Derived | AR-05 | The priced term in months used to select the comparable APOR product. |
 | `apor_table_date` | APOR table date | Date | - | Derived | 051 | The date of the APOR table that was used. |
 | `apor_term_used` | APOR term used | Int | - | Derived | 051 | The term in years of the comparable transaction. |
 | `apr` | APR | Rate | - | Derived | 050 | Derived under Regulation Z when AR-03 applies. |

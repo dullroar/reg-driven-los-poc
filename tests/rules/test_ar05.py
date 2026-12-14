@@ -72,6 +72,15 @@ def context(
     for pricing_id, row in (extra_pricing or {}).items():
         pricing_ids.append(pricing_id)
         facts[("pricing_terms", pricing_id)] = dict(row)
+    # Synthetic comparable APOR proof supports the existing spread assertions.
+    for pricing_id in pricing_ids:
+        row = facts[("pricing_terms", pricing_id)]
+        row.setdefault("apor", Decimal("5"))
+        row.setdefault("apr", row["apor"] + row["rate_spread"])
+        row.setdefault("apor_table_date", row["rate_set_date"])
+        row.setdefault("rate_type", "fixed")
+        row.setdefault("apor_term_used", 30)
+        row.setdefault("apor_comparable_term_months", facts[("credit_request", "CR1")].get("term_months", 360))
     allocation_ids = []
     for number, use in enumerate(purposes, start=1):
         allocation_ids.append(f"PA{number}")
@@ -93,7 +102,7 @@ def context(
         outcomes[("AR-03", "CR1")] = ar03
     if ar22 is not None:
         outcomes[("AR-22", "CR1")] = ar22
-    return RuleContext.for_test(
+    ctx = RuleContext.for_test(
         facts=facts,
         children={
             ("credit_request", "CR1", "collateral_link"): ["CL1"],
@@ -110,6 +119,9 @@ def context(
         outcomes=outcomes,
         as_of=as_of,
     )
+    ctx._source.matched_release = lambda: "test-release"
+    ctx._source.hpml_apor_matches = lambda *args: True
+    return ctx
 
 
 def seller_facts(days_held, acquisition_price, contract_price):
@@ -137,6 +149,15 @@ def documented_prior_sale(ctx):
         "contract_document_id": "D2",
         "document_versions": {"D1": {}, "D2": {}},
         "fact_versions": {name: f"test:collateral:C1:{name}" for name in fields if name in facts},
+        "pricing_versions": {
+            pricing_id: {
+                field: f"test:pricing_terms:{pricing_id}:{field}"
+                if field in ctx._source._facts[("pricing_terms", pricing_id)]
+                else None
+                for field in ("rate_set_date", "rate_spread", "note_rate", "rate_type", "apr")
+            }
+            for pricing_id in ctx.children("credit_request", "CR1", "pricing_terms")
+        },
     }
     ctx._source._facts[("credit_request", "CR1")]["hpml_prior_sale_evidence"] = evidence
     ctx._source.documented_request_fact = lambda request, attribute, version, value: (
@@ -183,7 +204,11 @@ def test_a_loan_at_the_conforming_limit_uses_the_conforming_spread():
 
 @pytest.mark.parametrize(("spread", "outcome"), [("2.499", "not_hpml"), ("2.500", "hpml")])
 def test_jumbo_first_lien_uses_the_jumbo_spread(spread, outcome):
-    ctx = context(credit_request={"requested_amount": Decimal("855400.01")}, pricing={"rate_spread": Decimal(spread)})
+    ctx = context(
+        credit_request={"requested_amount": Decimal("855400.01"), "hpml_limit_evidence": baseline_evidence()},
+        collateral={"county_fips": "01001", "residential_units": 1},
+        pricing={"rate_spread": Decimal(spread)},
+    )
     result = run(ctx)
     assert result.outcome == outcome
     assert result.details["threshold"] == "2.500"
@@ -191,12 +216,107 @@ def test_jumbo_first_lien_uses_the_jumbo_spread(spread, outcome):
 
 def test_the_note_amount_comes_before_the_requested_amount():
     ctx = context(
-        credit_request={"requested_amount": Decimal("300000.00"), "note_amount": Decimal("900000.00")},
+        credit_request={
+            "requested_amount": Decimal("300000.00"),
+            "note_amount": Decimal("900000.00"),
+            "hpml_limit_evidence": baseline_evidence(),
+        },
+        collateral={"county_fips": "01001", "residential_units": 1},
         pricing={"rate_spread": Decimal("2.000")},
     )
     result = run(ctx)
     assert result.outcome == "not_hpml"
     assert result.details["threshold"] == "2.500"
+
+
+def baseline_evidence():
+    """The existing boundary tests now include the missing county limit proof."""
+    return {
+        "collateral_id": "C1",
+        "county_fips": "01001",
+        "units": 1,
+        "year": 2027,
+        "rate_set_date": "2027-03-01",
+        "pricing_terms_id": "PT1",
+        "amount": "855400",
+        "source_sha256": "e51647a55f183588a8c6848daf6e25affb0b36f9d9695ebe9efad51573e5398c",
+        "bundle_id": "test-release",
+    }
+
+
+def test_above_baseline_needs_matching_area_limit():
+    ctx = context(credit_request={"requested_amount": Decimal("900000")}, pricing={"rate_spread": Decimal("2")})
+    assert run(ctx).outcome == "indeterminate"
+
+
+def test_high_cost_limit_uses_conforming_spread():
+    evidence = {**baseline_evidence(), "county_fips": "15003", "amount": "1283100"}
+    ctx = context(
+        credit_request={"requested_amount": Decimal("900000"), "hpml_limit_evidence": evidence},
+        collateral={"county_fips": "15003", "residential_units": 1},
+        pricing={"rate_spread": Decimal("2")},
+    )
+    assert run(ctx).outcome == "hpml"
+
+
+def test_assessment_2026_limit_and_2027_baseline():
+    source = "37bcc60143ee4f58ea2be1f6467122a99df7ba4ef71a11ff3c1cfe1fa81f2fd6"
+    evidence = {
+        **baseline_evidence(),
+        "year": 2026,
+        "rate_set_date": "2026-06-01",
+        "amount": "832750",
+        "source_sha256": source,
+    }
+    ctx = context(
+        credit_request={"requested_amount": Decimal("900000"), "hpml_limit_evidence": evidence},
+        collateral={"county_fips": "01001", "residential_units": 1},
+        pricing={"rate_set_date": date(2026, 6, 1), "rate_spread": Decimal("2")},
+        params={"conforming_limit.2026.baseline_1_unit": Decimal("832750")},
+    )
+    assert run(ctx).outcome == "not_hpml"
+    assert (
+        run(
+            context(credit_request={"requested_amount": Decimal("400000")}, pricing={"rate_spread": Decimal("2")})
+        ).outcome
+        == "hpml"
+    )
+
+
+def test_stale_limit_and_future_apor_are_indeterminate():
+    evidence = {**baseline_evidence(), "year": 2026}
+    ctx = context(
+        credit_request={"requested_amount": Decimal("900000"), "hpml_limit_evidence": evidence},
+        collateral={"county_fips": "01001", "residential_units": 1},
+    )
+    assert run(ctx).outcome == "indeterminate"
+    assert run(context(as_of=date(2027, 2, 28))).outcome == "indeterminate"
+
+
+def test_limit_from_another_release_is_indeterminate():
+    evidence = {**baseline_evidence(), "bundle_id": "old-release"}
+    ctx = context(
+        credit_request={"requested_amount": Decimal("900000"), "hpml_limit_evidence": evidence},
+        collateral={"county_fips": "01001", "residential_units": 1},
+    )
+    assert run(ctx).outcome == "indeterminate"
+
+
+def test_revised_pricing_cannot_reuse_prior_sale_review():
+    ctx = documented_prior_sale(
+        context(purposes=("purchase_dwelling",), collateral=seller_facts(200, "100000", "105000"))
+    )
+    assert run(ctx).details["second_appraisal_status"] == "not_required"
+    original = ctx._source.fact
+
+    def revised(entity, entity_id, attribute):
+        found = original(entity, entity_id, attribute)
+        if entity == "pricing_terms" and attribute == "rate_type" and found:
+            return found[0], "revised-pricing-version"
+        return found
+
+    ctx._source.fact = revised
+    assert run(ctx).details["second_appraisal_status"] == "pending"
 
 
 # (3) Subordinate lien.
