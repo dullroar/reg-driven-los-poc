@@ -1,6 +1,6 @@
 ---
 id: 04-history
-status: pending
+status: done
 depends_on: [03-project]
 touches:
   - src/los/params.py
@@ -21,9 +21,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/test_rdd_history.py tests/db/test_rdd_history.py tests/api/test_rdd_parameters.py tests/test_params.py && python3 scripts/gen_data_dictionary.py --check
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T00:44:11Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Preserve dual approval, provenance and replay
