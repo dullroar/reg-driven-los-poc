@@ -86,3 +86,10 @@ Resume only the historical compatibility correction against 07j.
 Retain this checkpoint and original combined acceptance. Use
 applicable source and verified acts before claiming the complete
 coverage outcomes.
+
+The historical operational bridge now uses the authenticated D24
+schedule with the recorded application and request inception and the
+exact request's current material facts. A later sibling does not change
+that scope. A new request, later material change or unavailable binding
+stays in review. The native record keeps its unavailable legal-source
+status. The exact host and headless replay remain for the lead.

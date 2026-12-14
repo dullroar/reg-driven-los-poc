@@ -2,9 +2,10 @@
 
 import json
 import shutil
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -266,3 +267,48 @@ def test_coverage_gate_preserves_source_and_policy_review(monkeypatch):
     assert [blocker.code for blocker in blockers] == ["G05_MLA_COVERAGE_REVIEW"]
     monkeypatch.setattr(bridge, "evaluate", lambda *args: Result("not_covered", details={}))
     assert mapr_blockers(rt, "A", "G-05") == []
+
+
+def test_historical_gate_uses_exact_inception_and_scoped_changes(rt, monkeypatch):
+    from los.services.facts import create_row
+    from los.workflow.gates import mla_coverage_draft as bridge
+
+    monkeypatch.setattr(
+        bridge, "evaluate", lambda *args: Result("not_covered", details={"legal_source_status": "unavailable"})
+    )
+    app = create_row(rt, "application", by="staff")
+    rt.store.set("application", app, "received_at", rt.clock.now(), source="staff_observed", collected_by="staff")
+    original = create_row(rt, "credit_request", by="staff", parents={"application_id": app})
+    sibling = create_row(rt, "credit_request", by="staff", parents={"application_id": app})
+    for request in (original, sibling):
+        rt.store.set("credit_request", request, "term_months", 24, source="staff_observed", collected_by="staff")
+    assert bridge.coverage_evaluation(rt, app, original) == ("historical_operational", False)
+    rt.clock.set(datetime(2027, 3, 4, 12, tzinfo=ZoneInfo("America/Chicago")))
+    assert bridge.coverage_evaluation(rt, app, original) == ("historical_operational", False)
+    binding = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert bridge.coverage_evaluation(rt, app, original) == ("review", True)
+    rt.conn.execute("INSERT INTO rdd_binding VALUES (1, ?)", (binding,))
+    rt.store.set(
+        "credit_request",
+        sibling,
+        "term_months",
+        36,
+        source="staff_observed",
+        collected_by="staff",
+        change_reason="Changed terms",
+    )
+    assert bridge.coverage_evaluation(rt, app, original) == ("historical_operational", False)
+    assert bridge.coverage_evaluation(rt, app, sibling) == ("review", True)
+    new = create_row(rt, "credit_request", by="staff", parents={"application_id": app})
+    assert bridge.coverage_evaluation(rt, app, new) == ("review", True)
+    rt.store.set(
+        "credit_request",
+        original,
+        "term_months",
+        36,
+        source="staff_observed",
+        collected_by="staff",
+        change_reason="Changed terms",
+    )
+    assert bridge.coverage_evaluation(rt, app, original) == ("review", True)
