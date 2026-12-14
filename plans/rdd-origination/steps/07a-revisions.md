@@ -1,7 +1,7 @@
 ---
 id: 07a-revisions
 status: pending
-depends_on: [07-rights]
+depends_on: [07a-hpml-close]
 touches:
   - src/los/operations/valuations.py
   - src/los/operations/valuation_completion.py

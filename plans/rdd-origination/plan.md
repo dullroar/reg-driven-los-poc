@@ -24,7 +24,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [06-pricing](steps/06-pricing.md) | Repair HPML branching and its downstream obligations | 05-interpret | worker |
 | [06a-baseline](steps/06a-baseline.md) | Validate the national pricing threshold against the matched release | 06-pricing | worker |
 | [07-rights](steps/07-rights.md) | Separate lender reminders from evidenced legal obligations | 06a-baseline | worker |
-| [07a-revisions](steps/07a-revisions.md) | Let the assigned appraiser issue an evidenced revision | 07-rights | worker |
+| [07a-hpml-close](steps/07a-hpml-close.md) | Verify the evaluated HPML principal at closing | 07-rights | worker |
+| [07a-revisions](steps/07a-revisions.md) | Let the assigned appraiser issue an evidenced revision | 07a-hpml-close | worker |
 | [07b-year-end](steps/07b-year-end.md) | Produce the HMDA institution-year event through the daily job | 07a-revisions | worker |
 | [07c-originator](steps/07c-originator.md) | Correct originator evidence without rewriting a locked register | 07b-year-end | worker |
 | [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 07c-originator | worker |
