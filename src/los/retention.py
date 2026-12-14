@@ -254,6 +254,7 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
     if unit == "until_disposition":
         return False, None  # Handled as a hold.
     anchor: date | None
+    committee_event = None
     if rule.runs_from == "notification":
         anchor = _notification_day(rt, application_id)
     elif rule.runs_from == "action_notification":
@@ -270,7 +271,8 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
     elif rule.runs_from == "submission":
         anchor = _event_day_of(rt, application_id, "register_submitted")
     elif rule.runs_from == "final_disposition":
-        anchor = _event_day_of(rt, application_id, "committee_decision_made")
+        committee_event = _last_of(events_of(rt, application_id, "committee_decision_made"))
+        anchor = event_day(committee_event) if committee_event is not None else None
     else:
         raise FactError(f"The retention rule '{rule.record_type}' runs from '{rule.runs_from}', which is not known.")
     if anchor is None:
@@ -279,15 +281,20 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
         ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), anchor)
         binding = ctx.binding_status()
         if binding != "legacy":
-            event = _last_of(events_of(rt, application_id, "committee_decision_made"))
-            if binding != "matched" or event is None or event.occurred_at > rt.clock.now():
+            now = rt.clock.now()
+            if (
+                binding != "matched"
+                or committee_event is None
+                or committee_event.occurred_at > now
+                or committee_event.recorded_at > now
+            ):
                 return True, None
             adoption = ctx.policy_adoption(
                 "lender.d21.committee_disposition_years", unit="year", selector="event_date", value_type="integer"
             )
             if adoption.status == "active":
                 selected = adoption.selected
-                if selected is None or type(selected.value) is not int or selected.value <= 0:
+                if selected is None or type(selected.value) is not int or not 0 < selected.value <= 9999 - anchor.year:
                     return True, None
                 return True, add_months(anchor, 12 * selected.value)
             if adoption.status != "before_adoption":
@@ -296,7 +303,7 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
             years = _years(rt, rule, anchor)
         except (FactError, TypeError, ValueError):
             return True, None
-        return (True, add_months(anchor, 12 * years)) if years > 0 else (True, None)
+        return (True, add_months(anchor, 12 * years)) if 0 < years <= 9999 - anchor.year else (True, None)
     if unit == "days":
         return True, _large_business_date(rt, rule, application_id, anchor)
     if unit == "months":

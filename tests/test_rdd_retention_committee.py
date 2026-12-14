@@ -104,6 +104,16 @@ def test_future_event_and_holds_keep_the_record(rt):
     assert disposal_date(rt, RECORD) is None
 
 
+@pytest.mark.spec("082")
+def test_rewound_clock_does_not_see_later_recorded_disposition(rt):
+    setup(rt)
+    decision(rt, at(2027, 3, 3))
+    rt.clock.set(at(2027, 4, 1))
+    assert disposal_date(rt, RECORD) is None
+    rt.clock.set(at(2028, 1, 1))
+    assert disposal_date(rt, RECORD) == date(2034, 3, 3)
+
+
 @pytest.mark.spec("RR-1", "RR-2")
 def test_longer_legal_class_and_open_review_remain_in_force(rt):
     setup(rt)
@@ -121,7 +131,7 @@ def test_longer_legal_class_and_open_review_remain_in_force(rt):
     assert disposal_date(rt, combined) is None
 
 
-def synthetic_release(rt, root, monkeypatch):
+def synthetic_release(rt, root, monkeypatch, value="8"):
     shutil.copy2(ROOT / "suite.lock.json", root / "suite.lock.json")
     shutil.copytree(ROOT / "suite_data", root / "suite_data")
     manifest_path = root / "suite_data/manifest.json"
@@ -129,7 +139,7 @@ def synthetic_release(rt, root, monkeypatch):
     for name in ("config/lending.json", "projections/los.json"):
         path = root / "suite_data" / name
         data = json.loads(path.read_bytes())
-        next(item for item in data["settings"] if item["key"] == KEY)["rows"][0]["value"] = "8"
+        next(item for item in data["settings"] if item["key"] == KEY)["rows"][0]["value"] = value
         raw = _canonical(data)
         path.write_bytes(raw)
         entry = next(item for item in manifest["core"]["files"] if item["path"] == name)
@@ -169,4 +179,29 @@ def test_verified_policy_mutation_keeps_separate_ownership_and_longest_floor(rt,
     assert disposal_date(rt, both) == date(2037, 1, 10)
     path = tmp_path / "suite_data/config/lending.json"
     path.write_bytes(path.read_bytes() + b" ")
+    assert disposal_date(rt, RECORD) is None
+
+
+@pytest.mark.spec("082")
+@pytest.mark.parametrize("year, expected", [(9992, date(9999, 1, 1)), (9993, None)])
+def test_last_representable_year_in_current_and_legacy_paths(rt, year, expected):
+    setup(rt)
+    rt.clock.set(at(year, 1, 1))
+    decision(rt, at(year, 1, 1))
+    assert disposal_date(rt, RECORD) == expected
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert disposal_date(rt, RECORD) == expected
+
+
+@pytest.mark.spec("082")
+def test_unrepresentable_checked_and_historical_dates_keep(rt, tmp_path, monkeypatch):
+    setup(rt)
+    decision(rt, at(2027, 3, 3))
+    synthetic_release(rt, tmp_path, monkeypatch, value="1000000000")
+    assert context(rt, date(2027, 3, 3)).policy_adoption(KEY, **ARGS).selected.value == 1000000000
+    assert disposal_date(rt, RECORD) is None
+    rt.clock.set(at(9999, 1, 1))
+    decision(rt, at(9999, 1, 1))
+    assert disposal_date(rt, RECORD) is None
+    rt.conn.execute("DELETE FROM rdd_binding")
     assert disposal_date(rt, RECORD) is None
