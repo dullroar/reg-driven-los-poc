@@ -40,6 +40,33 @@ def _instant(value: str) -> datetime:
     return result
 
 
+def _vmi_receipt(receipt, request_ref, now, zone, secret):
+    if not (
+        receipt
+        and isinstance(receipt.value, datetime)
+        and receipt.value.utcoffset() is not None
+        and receipt.value <= _instant(receipt.collected_at) <= now
+    ):
+        return None
+    supplement = {"application_date": receipt.value.astimezone(zone).date().isoformat()}
+    proof = {
+        "domain": "vmi",
+        "field": "/supplement/application_date",
+        "subject_ref": request_ref,
+        "request_ref": request_ref,
+        "source_type": "record",
+        "source_ref": _ref(secret, "fact", str(receipt.fact_id)),
+        "source_version": _ref(secret, "fact-version", str(receipt.fact_id)),
+        "effective_at": receipt.value.isoformat(),
+        "recorded_at": receipt.collected_at,
+        "event": "receipt",
+        "purpose": "other",
+        "meaning": "other",
+        "unit": "date",
+    }
+    return supplement, proof
+
+
 def _stage(status: str) -> str:
     if status in {"booked", "funded"}:
         return "booked"
@@ -199,6 +226,11 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if vmi is not None:
             cases[DOMAINS.index("vmi")] = vmi[0]
             evidence.extend(vmi[1])
+            if lock["contract_version"] == "1.2":
+                selected_receipt = _vmi_receipt(receipt, request_ref, now, zone, secret)
+                if selected_receipt is not None:
+                    vmi[0]["supplement"] = selected_receipt[0]
+                    evidence.append(selected_receipt[1])
 
         from los.review.respa import mortgage_case as respa_case
 
@@ -257,7 +289,7 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
             cases[DOMAINS.index("hvcre")] = facility[0]
             evidence.extend(facility[1])
         request = {
-            "version": "1.1",
+            "version": "1.2" if lock["contract_version"] == "1.2" else "1.1",
             "role": role,
             "application_ref": _ref(secret, "application", application_id),
             "request_ref": request_ref,

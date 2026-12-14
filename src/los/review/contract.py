@@ -65,6 +65,11 @@ EVENT_FIELDS = {
     "settlement_date": "settlement",
     "booking_date": "booking",
 }
+WIRE_V12 = {
+    "contracts/request-1.2.schema.json": "9c6661930b67e5bd15811de2f026a44ca6d72ee982716e79cf972a341fb55f5b",
+    "contracts/response-1.2.schema.json": "913591081ae1e5c7fd18026c80dd7afe5aeb50023c829e4b36b8c39c67f2491c",
+    "contracts/vmi-evidence-1.2.schema.json": "9213a1b95a6866436b96bba6eb033db1a7b0b69b2af2fe861378aa84934b6c55",
+}
 
 
 class ResponseError(ValueError):
@@ -299,6 +304,7 @@ def _wire():
     documents = {}
     allowed = {
         "$schema",
+        "$comment",
         "$id",
         "$defs",
         "$ref",
@@ -343,7 +349,11 @@ def _wire():
         if "$ref" in node and not node["$ref"].startswith("#/$defs/"):
             _reject()
 
-    selected_wire = {**WIRE, **(WIRE_V11 if lock["contract_version"] == "1.1" else {})}
+    selected_wire = {
+        **WIRE,
+        **(WIRE_V11 if lock["contract_version"] in ("1.1", "1.2") else {}),
+        **(WIRE_V12 if lock["contract_version"] == "1.2" else {}),
+    }
     for path, digest in selected_wire.items():
         raw = (ROOT / "suite_data" / path).read_bytes()
         if sha256(raw).hexdigest() != digest:
@@ -353,10 +363,13 @@ def _wire():
         _reject()
     for name in ("request", "response"):
         check(documents[f"contracts/{name}.schema.json"])
-    if lock["contract_version"] == "1.1":
+    if lock["contract_version"] in ("1.1", "1.2"):
         for name in ("request", "response", "ybs-evidence"):
             check(documents[f"contracts/{name}-1.1.schema.json"])
         check(documents["contracts/native/ybs.json"])
+    if lock["contract_version"] == "1.2":
+        for name in ("request", "response", "vmi-evidence"):
+            check(documents[f"contracts/{name}-1.2.schema.json"])
     manifest_raw = (ROOT / "suite_data/manifest.json").read_bytes()
     if sha256(manifest_raw).hexdigest() != lock["manifest_sha256"]:
         _reject()
@@ -508,7 +521,7 @@ def _ybs_scope(case, supplement, schema, as_of, zone):
     return scope
 
 
-def _request(request, lock, schema, supplement_schema=None, ybs_schema=None):
+def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi_schema=None):
     _validate(request, schema, schema)
     if request["bundle_digest"] != lock["bundle_id"] or request["config_digest"] != lock["config_sha256"]:
         _reject()
@@ -519,18 +532,29 @@ def _request(request, lock, schema, supplement_schema=None, ybs_schema=None):
     if [x["domain"] for x in request["cases"]] != list(DOMAINS):
         _reject()
     ready = {x["domain"]: x["case"] for x in request["cases"] if x["state"] == "ready"}
-    if request["version"] == "1.1" and "ybs" in ready:
+    if request["version"] in ("1.1", "1.2") and "ybs" in ready:
         _closed_ybs_case(ready["ybs"], ybs_schema)
     needed = {(key, path) for key, value in ready.items() for path in _leaves(value)}
     supplement_scope = {}
-    supplement = None
+    supplements = {}
+    if request["version"] == "1.2" and "monitoring" in ready.get("vmi", {}):
+        _reject()
     for entry in request["cases"]:
         if "supplement" in entry:
-            if request["version"] != "1.1" or entry["domain"] != "ybs" or entry["state"] != "ready":
+            domain = entry["domain"]
+            if entry["state"] != "ready":
                 _reject()
             supplement = entry["supplement"]
-            supplement_scope = _ybs_scope(entry["case"], supplement, supplement_schema, as_of, zone)
-            needed.update(("ybs", path) for path in supplement_scope)
+            if domain == "ybs" and request["version"] in ("1.1", "1.2"):
+                scope = _ybs_scope(entry["case"], supplement, supplement_schema, as_of, zone)
+            elif domain == "vmi" and request["version"] == "1.2":
+                _validate(supplement, vmi_schema, vmi_schema)
+                scope = {"/supplement/application_date": (request["request_ref"], "date", None)}
+            else:
+                _reject()
+            supplements[domain] = supplement
+            supplement_scope.update({(domain, path): value for path, value in scope.items()})
+            needed.update((domain, path) for path in scope)
     seen = set()
     for evidence in request["evidence"]:
         key = (evidence["domain"], evidence["field"])
@@ -541,24 +565,27 @@ def _request(request, lock, schema, supplement_schema=None, ybs_schema=None):
         effective = _instant(evidence["effective_at"])
         field = evidence["field"].rsplit("/", 1)[-1]
         if evidence["field"].startswith("/supplement/"):
-            subject, unit, source = supplement_scope[evidence["field"]]
+            subject, unit, source = supplement_scope[key]
+            vmi = evidence["domain"] == "vmi"
             if (
                 evidence["subject_ref"] != subject
                 or evidence["unit"] != unit
-                or evidence["event"] != "other"
+                or evidence["event"] != ("receipt" if vmi else "other")
+                or (vmi and (evidence["source_type"] != "record" or evidence["purpose"] != "other"))
                 or evidence["meaning"] != "other"
                 or (source is not None and evidence["source_ref"] != source)
                 or effective > as_of
                 or _instant(evidence["recorded_at"]) < effective
             ):
                 _reject()
-            value = _pointer(supplement, evidence["field"][len("/supplement") :])
+            value = _pointer(supplements[evidence["domain"]], evidence["field"][len("/supplement") :])
             if unit == "date" and effective.astimezone(zone).date().isoformat() != value:
                 _reject()
         else:
             value = _pointer(ready[evidence["domain"]], evidence["field"])
         if (
             field in EVENT_FIELDS
+            and not evidence["field"].startswith("/supplement/")
             and value is not None
             and (evidence["event"] != EVENT_FIELDS[field] or date.fromisoformat(value) > as_of.astimezone(zone).date())
         ):
@@ -654,15 +681,16 @@ def validate_response(
         if lock["bundle_id"] != expected_bundle or lock["config_sha256"] != expected_config:
             _reject()
         version = request.get("version")
-        if version not in ("1.0", "1.1") or (version == "1.1" and lock["contract_version"] != "1.1"):
+        if version not in ("1.0", "1.1", "1.2") or (version != "1.0" and version != lock["contract_version"]):
             _reject()
-        suffix = "-1.1" if version == "1.1" else ""
+        suffix = "-" + version if version != "1.0" else ""
         _request(
             request,
             lock,
             documents[f"contracts/request{suffix}.schema.json"],
             documents.get("contracts/ybs-evidence-1.1.schema.json"),
             documents.get("contracts/native/ybs.json"),
+            documents.get("contracts/vmi-evidence-1.2.schema.json"),
         )
         schema = documents[f"contracts/response{suffix}.schema.json"]
         _validate(response, schema, schema)
@@ -751,7 +779,7 @@ def validate_response(
                     or case["state"] != "ready"
                     or canonical(
                         _pointer(case["supplement"], finding["fact"]["field"][len("/supplement") :])
-                        if finding["fact"]["field"].startswith("/supplement/") and case["domain"] == "ybs"
+                        if finding["fact"]["field"].startswith("/supplement/") and case["domain"] in ("ybs", "vmi")
                         else _pointer(case["case"], finding["fact"]["field"])
                     )
                     != canonical(finding["fact"]["value"])

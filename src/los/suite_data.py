@@ -125,7 +125,7 @@ def verify_release(
         raise ValueError("invalid lock fields")
     if (
         lock["format_version"] != "1"
-        or lock["contract_version"] not in ("1.0", "1.1")
+        or lock["contract_version"] not in ("1.0", "1.1", "1.2")
         or not isinstance(lock["foundation_revision"], str)
         or not _REVISION.fullmatch(lock["foundation_revision"])
         or (expected_revision is not None and lock["foundation_revision"] != expected_revision)
@@ -500,7 +500,7 @@ def _read_los_setting(
             or lock != json.loads(bound[1])
             or lock.get("bundle_id") != bound[0]
             or lock.get("format_version") != "1"
-            or lock.get("contract_version") not in ("1.0", "1.1")
+            or lock.get("contract_version") not in ("1.0", "1.1", "1.2")
             or lock.get("schema_sha256") not in SUPPORTED_SCHEMA_SHA256
         ):
             return None
