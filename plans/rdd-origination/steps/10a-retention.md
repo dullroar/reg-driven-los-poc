@@ -37,3 +37,14 @@ verified synthetic policy mutation to demonstrate the changed disposal
 date and confirm separate ownership-end periods stay intact. Record
 the selected version and exact evidence in the step notes for the
 control integration owner.
+
+## Evidence
+
+The exact gate passed 31 tests on candidate `d397258c68e6`. The
+recorded committee disposition selects `d21-committee-disposition-years`,
+seven years beginning March 3, 2027. A verified synthetic policy
+mutation changed the disposal date from March 3, 2034 to March 3, 2035
+while the independent loan ownership period retained January 10, 2037.
+Cases cover the older calculation, the adoption boundary, representable
+dates, missing events, invalid binding, future recording, changed local
+trigger or unit, and legal and operational holds.
