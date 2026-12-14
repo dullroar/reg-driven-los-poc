@@ -268,6 +268,9 @@ def project_reference(root: Path, *, write: bool = False) -> int:
             "label",
             "help",
         ],
+        "data/reference/attributes.d/rdd-ybs.csv": [
+            "entity", "attribute", "type", "code_set", "obligation_class", "spec_id", "spec_section", "label", "help"
+        ],
         "data/reference/entities.d/rdd-pricing.csv": ["entity", "parents", "spec_section", "restricted", "description"],
     }
     expected = set(exported) | {"data/reference/delegations.csv"} | sealed
