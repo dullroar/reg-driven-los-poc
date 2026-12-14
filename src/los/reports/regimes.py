@@ -659,7 +659,7 @@ def _directory_mark(mark: RegimeStatus | None) -> tuple[str, str]:
     if mark.mark in {OUT_OF_COMPLIANCE, ATTENTION}:
         return "review_required", "At least one local rule or deadline needs review."
     if mark.mark == NOT_APPLICABLE:
-        return "not_applicable", "The local rules or deadlines exclude this case."
+        return "not_applicable", "The local rules or deadlines exclude this application."
     return "local_evidence", "Local evidence is available for the duties that LOS reads."
 
 

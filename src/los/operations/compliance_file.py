@@ -47,7 +47,7 @@ def get_compliance_file(call: Call) -> dict:
     found = call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone()  # read model
     if found is None:
         raise NotFound(f"there is no application {application_id}")
-    result = compliance_file.compliance_file(call.rt, application_id)
+    result = compliance_file.compliance_file(call.rt, application_id, include_suite_directory=True)
     unresolved, duplicates = [], []
     for regime in result["regimes"]:
         for item in regime["determinations"]:

@@ -47,26 +47,28 @@ generic consent flag. [Cornell Legal Information Institute, 15 U.S.C. § 7001](h
 
 ## Reproduce the recorded proof
 
-Use a clean Compliance checkout of revision
-`e39d194dec13d3c3709f9cfea752b2922b0a28a9` with its isolated Python
-and the same Foundation 1.1 release as LOS. Set `RDD_REVIEW_ROOT`
-to that checkout, `RDD_REVIEW_PYTHON` to its interpreter and
-`RDD_REVIEW_REVISION` to the full revision. The checkers verify the
-revision and lock during the run.
+Use the exact Compliance revision named in the receipt you want to replay.
+The checkout needs an isolated Python environment and the same Foundation
+1.1 release as LOS. Set `RDD_REVIEW_ROOT` to that checkout,
+`RDD_REVIEW_PYTHON` to its interpreter and `RDD_REVIEW_REVISION` to
+the full revision. Each checker verifies the revision and lock.
 
 From the LOS plan worktree, run:
 
 ```sh
 python3 scripts/verify_rdd_join.py --live-local --scope poc --check-record
+python3 scripts/verify_rdd_join.py --live-local --scope portfolio --check-record
 python3 scripts/dev.py run -- python scripts/verify_rdd_browser.py --check-record
 python3 scripts/dev.py run -- python scripts/verify_rdd_march.py --check-record
 ```
 
-The browser command uses installed Playwright Chromium. Both checks
-use the documented synthetic extended-lock fixture in a fresh local
-database. [Joined HTTP and native rule witness](../test-cases/results/cycle-11-poc-summary.md)
+The browser commands use installed Playwright Chromium. Every replay
+uses a fresh synthetic database. The scoped PoC uses the documented
+extended-lock fixture. The portfolio uses normal LOS booking and
+notice operations. [Joined HTTP and native rule witness](../test-cases/results/cycle-11-poc-summary.md)
 · [Domain matrix](../test-cases/results/cycle-11-poc-matrix.csv)
-· [Browser witness](../test-cases/results/cycle-11-poc-browser.md).
+· [Browser witness](../test-cases/results/cycle-11-poc-browser.md)
+· [Native joined portfolio](../test-cases/results/cycle-11-portfolio-summary.md).
 
 ## March 2027 booked scenario
 

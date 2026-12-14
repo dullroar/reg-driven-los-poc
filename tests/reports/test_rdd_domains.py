@@ -9,7 +9,7 @@ APP = "s01-app-1"
 
 
 def _domains(rt):
-    found = compliance_file(rt, APP)["suite_directory"]
+    found = compliance_file(rt, APP, include_suite_directory=True)["suite_directory"]
     assert found["status"] == "available"
     return {row["key"]: row for row in found["domains"]}
 

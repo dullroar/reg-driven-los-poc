@@ -813,7 +813,7 @@ def _monitoring(rt: Runtime, application_id: str, sent: list[dict]) -> dict[str,
     }
 
 
-def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
+def compliance_file(rt: Runtime, application_id: str, *, include_suite_directory: bool = False) -> dict[str, Any]:
     """The five parts of the compliance file of one application, in the order that an examiner reads them."""
     sent = _sent_notices(rt, application_id)
     decisions = _decisions(rt, application_id)
@@ -823,10 +823,9 @@ def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
     parts = _regimes(rt, application_id, sent, known, recorded, statuses=statuses)
     head = _head(rt, application_id)
     head["audit"] = _audit(rt, application_id, parts, known, recorded)
-    return {
+    result = {
         "head": head,
         "regimes": parts,
-        "suite_directory": regimes.suite_directory(rt, application_id, known, statuses),
         "other_notices": [item for item in sent if item["notice_id"] not in NOTICE_REGIMES],
         "decision": {
             "items": decisions,
@@ -836,3 +835,6 @@ def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
         "people": _people(rt, application_id, decisions),
         "monitoring_information": _monitoring(rt, application_id, sent),
     }
+    if include_suite_directory:
+        result["suite_directory"] = regimes.suite_directory(rt, application_id, known, statuses)
+    return result
