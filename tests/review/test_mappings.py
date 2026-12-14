@@ -140,3 +140,18 @@ def test_respa_positive_and_withheld_mapping():
     assert mapped(trid, hpml, "ref-r", now, b"secret")[0]["case"]["primary_purpose"] == "consumer"
     del trid[0]["case"]["consumer_purpose"]
     assert "primary_purpose" not in mapped(trid, None, "ref-r", now, b"secret")[0]["case"]
+
+
+def test_hpml_positive_and_changed_source_mapping(seeded_rt, monkeypatch, tmp_path):
+    monkeypatch.delenv("RDD_REVIEW_PYTHON", raising=False)
+    monkeypatch.delenv("RDD_REVIEW_ROOT", raising=False)
+    fixture = _mapper_fixture("hpml")
+    fixture["test_forecast_requires_the_selected_request_and_march_date"](seeded_rt)
+    fixture["test_independent_apor_source_and_native_facts"](seeded_rt, monkeypatch, tmp_path)
+
+
+def test_ybs_positive_and_changed_source_mapping(seeded_rt, monkeypatch):
+    monkeypatch.delenv("RDD_REVIEW_PYTHON", raising=False)
+    monkeypatch.delenv("RDD_REVIEW_ROOT", raising=False)
+    fixture = _mapper_fixture("ybs")
+    fixture["test_experience_requires_actual_loan_and_current_evidence"](seeded_rt, monkeypatch)
