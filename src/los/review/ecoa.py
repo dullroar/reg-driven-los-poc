@@ -59,6 +59,11 @@ def _combined_contents(rt, application, decision_id, trigger, combined):
                     or data["reasons"] != expected
                     or _ECOA_TEXT not in body
                     or "PRINCIPAL REASONS FOR THIS ACTION" not in body
+                    or data["action_statement"] not in body
+                    or "Creditor: " + data["creditor_name"] not in body
+                    or "Address: " + data["creditor_address"] not in body
+                    or data["ecoa_agency_name_address"] not in body
+                    or not all(f"{reason['rank']}. {reason['label']}" in body for reason in expected)
                     or not all(
                         isinstance(data[k], str) and data[k].strip()
                         for k in ("creditor_name", "creditor_address", "ecoa_agency_name_address")
