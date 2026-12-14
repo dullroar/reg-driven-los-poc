@@ -1,0 +1,167 @@
+"""Dated notice rules use bound records while keeping independent duties visible."""
+
+import json
+import shutil
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from los.rules.base import evaluate
+from los.suite_data import _canonical, _sha, read_los_setting
+from tests.rules import test_ar06, test_ar18
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def release(rt, tmp_path):
+    shutil.copy2(ROOT / "suite.lock.json", tmp_path / "suite.lock.json")
+    for name in ("manifest.json", "config/lending.json", "projections/los.json"):
+        dest = tmp_path / "suite_data" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "suite_data" / name, dest)
+
+    def attach(ctx, day):
+        ctx.as_of = day
+        ctx._source.setting = lambda key, selected_day, **kw: read_los_setting(
+            rt.conn, key, selected_day, root=tmp_path, **kw
+        )
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: rt.conn.execute(
+            "SELECT bundle_id FROM rdd_binding WHERE singleton=1"
+        ).fetchone()[0]
+        return ctx
+
+    def mutate(key, update):
+        manifest_path = tmp_path / "suite_data/manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        for name in ("config/lending.json", "projections/los.json"):
+            path = tmp_path / "suite_data" / name
+            data = json.loads(path.read_bytes())
+            setting = next(item for item in data["settings"] if item["key"] == key)
+            update(setting["rows"][0])
+            raw = _canonical(data)
+            path.write_bytes(raw)
+            entry = next(item for item in manifest["core"]["files"] if item["path"] == name)
+            entry.update(bytes=len(raw), sha256=_sha(raw))
+        bundle = _sha(_canonical(manifest["core"]))
+        manifest["bundle_id"] = bundle
+        raw_manifest = _canonical(manifest)
+        manifest_path.write_bytes(raw_manifest)
+        lock_path = tmp_path / "suite.lock.json"
+        lock = json.loads(lock_path.read_bytes())
+        lock.update(bundle_id=bundle, manifest_sha256=_sha(raw_manifest))
+        lock_path.write_bytes(_canonical(lock))
+        params = rt.conn.execute("SELECT parameters_json FROM rdd_release LIMIT 1").fetchone()[0]
+        rt.conn.execute("INSERT INTO rdd_release VALUES (?, ?, ?)", (bundle, json.dumps(lock), params))
+        rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (bundle,))
+
+    return attach, mutate
+
+
+def test_notice_clock_uses_real_dated_source_and_keeps_counteroffer_independent(release):
+    attach, mutate = release
+
+    def run(day):
+        return evaluate("AR-06", attach(test_ar06.context(purposes=("consumer",)), day), "APP1")
+
+    selected = run(date(2026, 10, 7))
+    assert selected.outcome == "regime_a"
+    assert selected.details["notice_days"] == 30 and selected.details["counteroffer_days"] == 90
+    assert selected.details["setting_evidence"][0]["row_id"] == "ecoa-action-notice-snapshot"
+    unsupported = run(date(2027, 3, 3))
+    assert unsupported.outcome == "indeterminate" and unsupported.details["notice_days"] is None
+    assert unsupported.details["written_notice_with_reasons_floor"] is True
+    assert unsupported.details["reduced_approval_policy"] == "selected"
+    assert any(x["row_id"] == "d03-independent-counteroffer-clock" for x in unsupported.details["setting_evidence"])
+    assert "setting:ecoa.action_notice_timing:verified_dated_row" in unsupported.missing_facts
+    mutate("ecoa.action_notice_timing", lambda row: row["value"].update(completed_application_days="31"))
+    changed = run(date(2026, 10, 7))
+    assert changed.details["notice_days"] == 31 and changed.details["counteroffer_days"] == 90
+    assert changed.details["setting_evidence"][0]["bundle_id"] != selected.details["setting_evidence"][0]["bundle_id"]
+
+
+def test_business_revenue_boundary_scope_missing_and_mutation(release):
+    attach, mutate = release
+
+    def run(revenues):
+        ctx = test_ar06.context(revenues=revenues, roles=["applicant", "co_applicant"])
+        return evaluate("AR-06", attach(ctx, date(2026, 10, 7)), "APP1")
+
+    assert run((Decimal("1000000"), Decimal("2000000"))).outcome == "regime_b"
+    assert run((Decimal("1000000.01"), Decimal("2000000"))).outcome == "regime_c"
+    assert run((None, Decimal("2000000"))).outcome == "indeterminate"
+    mutate("ecoa.business_notice.revenue_boundary", lambda row: row.update(value="900000"))
+    changed = run((Decimal("1000000"), Decimal("2000000")))
+    assert changed.outcome == "regime_c"
+    assert any(x["key"] == "ecoa.business_notice.revenue_boundary" for x in changed.details["setting_evidence"])
+    assert evaluate("AR-06", test_ar06.context(revenues=(Decimal("1000000"),)), "APP1").outcome == "regime_b"
+
+
+def test_mixed_and_undecided_scope_stays_separate_from_policy(release):
+    attach, _ = release
+    mixed = test_ar06.context(purposes=("agricultural", "consumer"), revenues=(Decimal("2000000"),))
+    assert evaluate("AR-06", attach(mixed, date(2026, 10, 7)), "APP1").outcome == "regime_a"
+    unknown = test_ar06.context(purposes=("agricultural", None), revenues=(Decimal("2000000"),))
+    result = evaluate("AR-06", attach(unknown, date(2027, 3, 3)), "APP1")
+    assert result.outcome == "indeterminate" and "determination:AR-01:CR2" in result.missing_facts
+    assert result.details["written_notice_with_reasons_floor"] is True
+
+
+def test_score_route_is_proposal_per_person_and_legal_timing_stays_open(release):
+    attach, mutate = release
+
+    def run(day=date(2027, 3, 3)):
+        ctx = test_ar18.context(others=(("co_applicant", {"CRPT2": True}),))
+        return evaluate("AR-18", attach(ctx, day), "CR1")
+
+    result = run()
+    assert result.outcome == "score_disclosure_exception"
+    assert result.details["credit_report_ids"] == ["CRPT1", "CRPT2"]
+    assert result.details["proposed_route_only"] is True and result.details["delivery_status"] == "not_established"
+    assert result.details["policy_status"] == "selected" and result.details["legal_timing_status"] == "review"
+    assert "setting:fcra.risk_pricing.notice_timing:verified_dated_row" in result.missing_facts
+    assert run(date(2027, 3, 2)).details["policy_status"] == "review"
+    mutate("lender.d18.each_consumer_delivery", lambda row: row.update(value="unknown change"))
+    assert run().details["policy_status"] == "review"
+
+
+def test_bound_database_rule_uses_actual_source_and_keeps_missing_clock_visible(rt):
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+
+    rt.conn.execute("INSERT INTO application (id,created_at,created_by) VALUES ('APP-BOUND','2026-10-01','test')")
+    rt.conn.execute(
+        "INSERT INTO credit_request (id,application_id,created_at,created_by) "
+        "VALUES ('CR-BOUND','APP-BOUND','2026-10-01','test')"
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id,rule_version,subject_entity,subject_id,outcome,details,evaluated_at) "
+        "VALUES ('AR-01','1','credit_request','CR-BOUND','consumer','{}','2026-10-07T00:00:00+00:00')"
+    )
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    historical = evaluate("AR-06", RuleContext(source, date(2026, 10, 7)), "APP-BOUND")
+    assert historical.outcome == "regime_a" and historical.details["notice_days"] == 30
+    assert historical.details["setting_evidence"][0]["bundle_id"] == source.matched_release()
+    current = evaluate("AR-06", RuleContext(source, date(2027, 3, 3)), "APP-BOUND")
+    assert current.outcome == "indeterminate" and current.details["written_notice_with_reasons_floor"]
+    assert current.details["reduced_approval_policy"] == "selected"
+
+
+def test_monitoring_firewall_and_per_applicant_refusal_stay_visible(rt):
+    from los import monitoring
+    from los.errors import RestrictedError
+    from tests.test_monitoring import mrt, requested
+
+    database = mrt.__wrapped__(rt)
+    requested(database)
+    monitoring.record(
+        database, "APP1", "P1", {"applicant_declined": {"sex": True}}, by="u-officer", user_roles=["loan_officer"]
+    )
+    with pytest.raises(RestrictedError):
+        monitoring.read(database, "APP1", "P1", by="u-under", user_roles=["underwriter"])
+    found = monitoring.read(database, "APP1", "P1", by="u-comp", user_roles=["compliance"])
+    assert found["applicant_declined"]["sex"] is True
+    assert monitoring.access_log_of(database, "APP1")[-2].allowed is False

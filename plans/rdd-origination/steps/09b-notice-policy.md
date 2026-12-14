@@ -44,4 +44,6 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+The Reg B regime uses matched dated source rows for the completed-application and counteroffer periods and the business revenue threshold. The separate adverse-action period and all selected row, bundle, selector, unit and window provenance remain visible. Without an applicable legal row the rule holds its clock while retaining the independent written-reasons floor. A bound 2026 source and synthetic changed releases are tested. The 2027 D03 policy rows are shown separately and do not establish the unavailable 2027 legal clock.
+
+AR-18 keeps existing per-consumer notice routes available as proposals and exposes policy selection, unproved delivery and missing legal timing. Its existing outcome is also an operational route enum, so later consumers must not treat that enum alone as proof of a legal exception. Existing monitoring role protections and per-applicant refusal are tested without placing responses in the result. The original acceptance remains open for D03 decision and deadline writers, D04 queued cancellation and separate receipt/effect, and D23 written inquiry source and lawful marital inquiry evidence. D18 FCRA legal timing and VMI dwelling rows are Compliance-only snapshots; no 2027 LOS legal source is claimed. Step 10 owns the shared workflow, consent and calendar writers. The local exact gate passed 198 tests; the lead must run the exact host gate and both protected HTTP score notice and score-basis suites before promotion.
