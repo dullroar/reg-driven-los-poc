@@ -12,6 +12,7 @@ import sys
 import tempfile
 from datetime import datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -191,6 +192,146 @@ def _book_farm(api):
     if not fixture.result.passed or not selected:
         raise ValueError("the booked farm workflow did not pass")
     return selected["application"], selected["request"]
+
+
+def _record_ybs_experience(fixture, ids, earliest, latest):
+    from flows import record
+    from harness import OFFICER, UW1
+
+    app, request, subject = ids["app"], ids["request"], ids["primary"]
+    link = next(row["application_party_id"] for row in ids["overview"]["parties"] if row["party_id"] == subject)
+    observed = fixture.ok(fixture.api.get("/about", OFFICER), "read the observation clock")["now"]
+    day = observed[:10]
+    doc = fixture.ok(
+        fixture.api.post(
+            "/documents",
+            {"application_id": app, "document_type": "other", "source": "Synthetic signed farming attestation"},
+            OFFICER,
+        ),
+        "record the synthetic farming document",
+    )["document_id"]
+    statement = f"Fictional March farm attestation: commenced farming between {earliest} and {latest}."
+    record(
+        fixture,
+        "document",
+        doc,
+        {"effective_date": day, "hash": hashlib.sha256(statement.encode()).hexdigest()},
+        source="document",
+    )
+
+    def versions(entity, identity):
+        response = fixture.ok(
+            fixture.api.get(f"/entities/{entity}/{identity}/facts", UW1), f"read {entity} evidence versions"
+        )
+        return {name: fact["fact_id"] for name, fact in response["facts"].items()}
+
+    membership = versions("application_party", link)
+    party = versions("party", subject)
+    credit = versions("credit_request", request)
+    observation = {
+        "application_id": app,
+        "request_id": request,
+        "application_party_id": link,
+        "subject_id": subject,
+        "earliest_start": earliest,
+        "latest_start": latest,
+        "planned_origination_date": day,
+        "observed_at": observed,
+        "document_id": doc,
+        "role_fact_id": membership["role"],
+        "liability_fact_id": membership["liability"],
+        "signs_note_fact_id": membership["signs_note"],
+        "party_kind_fact_id": party["party_kind"],
+        "planned_date_fact_id": credit["expected_closing_date"],
+        "previous_fact_id": None,
+    }
+    fixture.ok(
+        fixture.api.post(
+            f"/entities/credit_request/{request}/facts",
+            {
+                "values": {"ybs_experience_evidence": json.dumps(observation)},
+                "source": "document",
+                "as_of_date": day,
+                "supporting_document_id": doc,
+            },
+            UW1,
+        ),
+        "record the farming experience date range",
+    )
+
+
+def _book_farm_person(api, experience):
+    from cases import book_agricultural_offer, d, record_activity_for_offer, record_ybs_scope
+    from flows import assign_originating_office, build_business, set_clock
+    from harness import OFFICER, Api, Case, CaseResult, CheckFailed
+
+    fixture = Case(Api(str(api.client.base_url)), CaseResult("MARCH-YBS", "Booked sole primary natural person"))
+    person = d.BRANDT["entity"]
+    persona = {
+        **d.HARTWIG,
+        "entity": {
+            **person,
+            "facts": {
+                **person["facts"],
+                "year_began_farming": "2017",
+                "gross_revenue_prior_fy": "480000.00",
+            },
+        },
+        "owners": [],
+        "expected_closing_date": "2027-03-04",
+        "settlement_agent": "Synthetic sole-producer operating account",
+    }
+    try:
+        set_clock(fixture, "2027-03-01")
+        ids = build_business(fixture, persona)
+        app, request = ids["app"], ids["request"]
+        fixture.ok(
+            fixture.api.post(f"/applications/{app}/assignment", {"assigned_officer_user_id": OFFICER}, OFFICER),
+            "assign the review officer",
+        )
+        assign_originating_office(fixture, app)
+        record_activity_for_offer(fixture, request, "Synthetic sole producer's farm operating plan")
+        record_ybs_scope(
+            fixture, request, "producer", "production_intermediate_term", "included", "Synthetic sole producer record"
+        )
+        set_clock(fixture, persona["expected_closing_date"])
+        if experience is not None:
+            _record_ybs_experience(fixture, ids, *experience)
+        book_agricultural_offer(fixture, ids, persona)
+    except CheckFailed as error:
+        detail = fixture.result.checks[-1].detail
+        raise ValueError(f"booked single-borrower farm workflow failed at {error}: {detail}") from None
+    if not fixture.result.passed:
+        failed = next(check for check in fixture.result.checks if not check.passed)
+        raise ValueError(f"booked single-borrower farm workflow failed: {failed}")
+    return app, request
+
+
+def _verify_ybs_experience(database, application, request, examiner, *, expected):
+    from verify_rdd_join import _native_witness, open_session, snapshot
+
+    with open_session(database) as runtime:
+        scoped = snapshot(runtime, application, request, "examiner")
+    if scoped["input_digest"] != examiner["input_digest"]:
+        raise ValueError("the farm experience review no longer matches the scoped snapshot")
+    entry = next(item for item in scoped["cases"] if item["domain"] == "ybs")
+    if expected is None:
+        if entry["state"] != "not_run" or "supplement" in entry:
+            raise ValueError("an undocumented start year reached the native experience assessment")
+        _native_witness(scoped, examiner, {})
+        return
+    case = entry.get("case", {})
+    subjects = case.get("subjects", [])
+    if (
+        entry["state"] != "ready"
+        or case["loan_origination_date"] != "2027-03-04"
+        or len(subjects) != 1
+        or set(subjects[0]) != {"id", "type", "is_agricultural_producer"}
+        or subjects[0]["type"] != "person"
+        or case["primary_obligor_ids"] != [subjects[0]["id"]]
+    ):
+        raise ValueError("the native experience assessment lacks documented single-borrower origination evidence")
+    _native_witness(scoped, examiner, {"ybs": {"YBS-PERSON-BEGINNING-EXPERIENCE": expected}})
 
 
 def _verify_farm_eligibility(database, application, request, examiner):
@@ -399,6 +540,28 @@ def observe():
                 if next(row for row in farm_review[0] if row["domain"] == "elig")["state"] != "unable_to_determine":
                     raise ValueError("the booked farm eligibility limitation changed")
                 scenarios.append(farm_review)
+            experience_cases = (
+                ("booked_farm_experience", ("2017-03-05", "2017-03-25"), "eligible"),
+                ("booked_farm_crossing", ("2017-03-02", "2017-03-05"), "review_required"),
+                ("booked_farm_without_attestation", None, None),
+            )
+            for label, dates, expected in experience_cases:
+                database = root / f"{label}.sqlite3"
+                _initialize(database, root / f"{label}-seed")
+                with _http(database) as api:
+                    app, request = _book_farm_person(api, dates)
+                    observed = _views(
+                        api,
+                        database,
+                        app,
+                        request,
+                        label,
+                        verify_native=partial(_verify_ybs_experience, expected=expected),
+                    )
+                    state = next(row["state"] for row in observed[0] if row["domain"] == "ybs")
+                    if (expected is None and state != "not_run") or (expected is not None and state not in OBSERVED):
+                        raise ValueError(f"{label} did not yield the expected YBS evidence disposition")
+                    scenarios.append(observed)
     finally:
         if saved is None:
             os.environ.pop("RDD_REVIEW_REF_KEY", None)
@@ -417,12 +580,18 @@ def observe():
         "native_checks": {
             "booked_home hpml": "matched spread inputs and classification",
             "booked_farm elig": "recorded LLC and production facts; relied path and lender type remain absent",
+            "booked_farm ybs": "eligible experience, boundary review, and no native run without attestation",
         },
         "decision_results": [
             {
                 "decision": "D03",
                 "status": "partial",
                 "evidence": "separate requested, approved and booked amounts, notice and acceptance",
+            },
+            {
+                "decision": "D06",
+                "status": "partial",
+                "evidence": "booked sole producer: eligible, crossing, and missing attestation; age and income held",
             },
             {
                 "decision": "D20",

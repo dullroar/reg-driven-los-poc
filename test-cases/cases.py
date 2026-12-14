@@ -352,6 +352,12 @@ def hp02(c: Case, checkpoint=None):
         OFFICER,
     )
     c.expect(le.status != 200, "a Loan Estimate can not be sent for an exempt loan", le.body)
+    book_agricultural_offer(c, ids, p)
+
+
+def book_agricultural_offer(c: Case, ids, p):
+    """Complete the ordinary approval, closing and booking of an agricultural offer."""
+    app, request = ids["app"], ids["request"]
     c.ok(c.api.post(f"/applications/{app}/complete", {}, OFFICER), "mark the application complete")
     c.ok(
         c.api.post(

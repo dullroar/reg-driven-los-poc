@@ -134,3 +134,26 @@ The independent review preserves the evidence limitation for electronic consent.
 [CFPB Regulation Z application definition](https://www.consumerfinance.gov/rules-policy/regulations/1026/2/)
 · [CFPB Regulation B definitions](https://www.consumerfinance.gov/rules-policy/regulations/1002/2/)
 · [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/).
+
+
+### Booked sole-producer experience
+
+The fictional operating loan uses March 1 intake and March 4 actual
+consummation. Its intake precedes adoption of the revised rate-review notice
+policy. The workflow applies the existing transition rule, records the written
+notice, and completes the ordinary approval and booking. The file models
+$480,000 of prior-year gross revenue for the separate Regulation B notice
+classification. The farm financial statement supplies $412,000 of fictional
+prior-year crop sales. Neither amount establishes a normal-year YBS finding.
+
+The baseline synthetic signed attestation places the start between March 5
+and March 25, 2017. Every date falls within ten years of the actual original
+loan making. The changed date range runs from March 2 through March 5 and
+straddles the boundary. A third otherwise identical booking omits the
+attestation. The legacy start year remains available on the file in every
+variant. It cannot substitute for the dated source. The review receipt
+records the same origination and subject evidence on both sides. The YBS
+exchange gives no birth date, age, or qualifying income assessment.
+[FCA YBS FAQ](https://www.fca.gov/bank-oversight/guidance-faqs/young-beginning-and-small-farmers-and-ranchers)
+· [FCA Bookletter 40](https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-040%20REVISED.pdf)
+· [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/).
