@@ -283,6 +283,107 @@ def fixed_case(rt, request_id, request_ref, now, secret):
                 account.occurred_at,
                 account.recorded_at.isoformat(),
             )
+        resale = _resale_evidence(rt, request_id, alloc, link["collateral_id"], origin, request_ref, secret)
+        if resale is not None:
+            case["second_appraisal"] = resale[0]
+            evidence.extend(resale[1])
         return {"domain": "hpml", "state": "ready", "case": case}, evidence
     except (OSError, KeyError, TypeError, ValueError, ArithmeticError):
+        return None
+
+
+def _resale_evidence(rt, request_id, allocation_id, collateral_id, origin_fact, request_ref, secret):
+    """Carry only current, source-reviewed whole-dollar resale facts on the selected property."""
+    from los.rules.ar05_hpml import _require_prior_sale_review
+    from los.rules.base import MissingFact, RuleContext
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    try:
+        origin = origin_fact.value
+        use = rt.store.get("purpose_allocation", allocation_id, "use_of_proceeds")
+        target = rt.store.get("purpose_allocation", allocation_id, "property_improved_or_acquired")
+        reviewed = rt.store.get("credit_request", request_id, "hpml_prior_sale_evidence")
+        names = ("seller_acquisition_date", "contract_date", "seller_acquisition_price", "contract_price")
+        facts = {name: rt.store.get("collateral", collateral_id, name) for name in names}
+        if (
+            not use
+            or use.value != "purchase_dwelling"
+            or not target
+            or target.value != collateral_id
+            or not reviewed
+            or any(fact is None for fact in facts.values())
+        ):
+            return None
+        if any(
+            _instant(f.collected_at) > origin
+            or (_instant(f.collected_at) == origin and f.fact_id >= origin_fact.fact_id)
+            for f in (use, target, reviewed, *facts.values())
+        ):
+            return None
+        acquired, agreed = facts[names[0]].value, facts[names[1]].value
+        paid, price = facts[names[2]].value, facts[names[3]].value
+        if (
+            type(acquired) is not date
+            or type(agreed) is not date
+            or acquired > agreed
+            or agreed > origin.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            or any(
+                not isinstance(x, Decimal) or not x.is_finite() or x <= 0 or x != x.to_integral_value()
+                for x in (paid, price)
+            )
+        ):
+            return None
+        setting = read_los_setting(
+            rt.conn, "hpml.resale_appraisal_conditions", agreed, unit="none", selector="event_date", value_type="table"
+        )
+        if setting is None:
+            return None
+        ctx = RuleContext(
+            DatabaseSource(rt.conn, rt.catalog, rt.params), origin.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        )
+        for name in names:
+            ctx.fact("collateral", collateral_id, name)
+        _require_prior_sale_review(ctx, request_id, collateral_id, names)
+        case = {
+            "finances_acquisition": True,
+            "seller_acquisition_date": acquired.isoformat(),
+            "consumer_agreement_date": agreed.isoformat(),
+            "seller_acquisition_price": int(paid),
+            "consumer_agreement_price": int(price),
+            "prior_sale_source_documents": True,
+        }
+        evidence = []
+        sources = {
+            "finances_acquisition": (
+                f"{use.fact_id}:{target.fact_id}",
+                max(_instant(use.collected_at), _instant(target.collected_at)),
+                "none",
+            ),
+            "seller_acquisition_date": (str(facts[names[0]].fact_id), _instant(facts[names[0]].collected_at), "date"),
+            "consumer_agreement_date": (str(facts[names[1]].fact_id), _instant(facts[names[1]].collected_at), "date"),
+            "seller_acquisition_price": (str(facts[names[2]].fact_id), _instant(facts[names[2]].collected_at), "USD"),
+            "consumer_agreement_price": (str(facts[names[3]].fact_id), _instant(facts[names[3]].collected_at), "USD"),
+            "prior_sale_source_documents": (str(reviewed.fact_id), _instant(reviewed.collected_at), "none"),
+        }
+        for field, (source, recorded, unit) in sources.items():
+            evidence.append(
+                {
+                    "domain": "hpml",
+                    "field": "/second_appraisal/" + field,
+                    "subject_ref": request_ref,
+                    "request_ref": request_ref,
+                    "source_type": "record",
+                    "source_ref": _ref(secret, "resale-fact", source),
+                    "source_version": _ref(secret, "resale-version", source),
+                    "effective_at": recorded.isoformat(),
+                    "recorded_at": recorded.isoformat(),
+                    "event": "other",
+                    "purpose": "consumer",
+                    "meaning": "other",
+                    "unit": unit,
+                }
+            )
+        return case, evidence
+    except (MissingFact, KeyError, TypeError, ValueError, ArithmeticError):
         return None
