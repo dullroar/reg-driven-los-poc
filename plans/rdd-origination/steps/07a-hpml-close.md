@@ -42,4 +42,8 @@ missing or stale executed record and preserve the separate appraisal duty.
 
 ## Resume notes
 
-None yet.
+The sandbox stalls in the HTTP test client. The host must run the exact gate,
+including the unchanged compliance-file and HPML API tests. The focused local
+tests cover the evaluated fact version, same-request executed terms, and the
+closing-time cutoff. The shared closing fixture now uses the pricing service
+and the AR-05 rule to produce its matching evidence.

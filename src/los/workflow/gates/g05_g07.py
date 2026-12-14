@@ -595,32 +595,105 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     return blockers
 
 
-def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date) -> list[Blocker]:
+def _hpml_subordinate_without_principal(rt: Runtime, request_id: str, actual: Any, cutoff: datetime) -> bool:
+    """Recognize a genuine subordinate result that did not read any principal."""
+    if "hpml_spread_subordinate" not in actual.params_read or actual.details.get("appraisal_exemption") == "small_loan":
+        return False
+    found = rt.params.get("hpml_spread_subordinate", cutoff.date())
+    if found is None or str(found[1]) != str(actual.params_read["hpml_spread_subordinate"]):
+        return False
+    try:
+        if Decimal(str(found[0])) != Decimal(str(actual.details.get("threshold"))):
+            return False
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+    collateral = actual.details.get("principal_dwelling_collateral_id")
+    for key, version in actual.facts_read.items():
+        parts = key.split(":")
+        if len(parts) != 3 or parts[0] != "collateral_link" or parts[2] != "lien_position":
+            continue
+        link = rt.conn.execute(
+            "SELECT 1 FROM collateral_link WHERE id=? AND credit_request_id=? AND collateral_id=?",
+            (parts[1], request_id, collateral),
+        ).fetchone()
+        fact = rt.store.get("collateral_link", parts[1], "lien_position")
+        if link and fact and str(fact.fact_id) == str(version) and type(fact.value) is int and fact.value > 1:
+            try:
+                collected = datetime.fromisoformat(fact.collected_at)
+                evaluated = datetime.fromisoformat(actual.evaluated_at)
+                return collected.utcoffset() is not None and collected <= evaluated
+            except (TypeError, ValueError):
+                return False
+    return False
+
+
+def _hpml_principal_matches(rt: Runtime, request_id: str, actual: Any, cutoff: datetime | None) -> bool:
+    """Compare the determination's selected fact version with this request's executed terms."""
+    from los.rules.ar05_hpml import PRINCIPAL_FIELDS
+
+    if cutoff is None or cutoff.utcoffset() is None or cutoff > rt.clock.now():
+        return False
+    try:
+        evaluated = datetime.fromisoformat(actual.evaluated_at)
+        if evaluated.utcoffset() is None or evaluated > cutoff:
+            return False
+    except (TypeError, ValueError):
+        return False
+    names = PRINCIPAL_FIELDS
+    selected = next(
+        (
+            fact
+            for name in names
+            if (fact := rt.store.get("credit_request", request_id, name)) is not None and fact.value is not None
+        ),
+        None,
+    )
+    read_names = [name for name in names if f"credit_request:{request_id}:{name}" in actual.facts_read]
+    if not read_names:
+        return _hpml_subordinate_without_principal(rt, request_id, actual, cutoff)
+    if selected is None or actual.facts_read.get(f"credit_request:{request_id}:{selected.attribute}") != str(
+        selected.fact_id
+    ):
+        return False
+    executed = rt.conn.execute(
+        "SELECT amount, recorded_at FROM term_set WHERE credit_request_id=? AND stage='executed' "
+        "ORDER BY term_set_id DESC LIMIT 1",
+        (request_id,),
+    ).fetchone()
+    if executed is None:
+        return False
+    try:
+        recorded = datetime.fromisoformat(executed["recorded_at"])
+        collected = datetime.fromisoformat(selected.collected_at)
+        if any(instant.utcoffset() is None or instant > cutoff for instant in (recorded, collected)):
+            return False
+        if collected > evaluated:
+            return False
+        amount = Decimal(str(executed["amount"]))
+        return amount.is_finite() and amount == Decimal(str(selected.value))
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+
+
+def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date, cutoff: datetime | None) -> list[Blocker]:
     """Check modeled second-appraisal evidence against each actual request result."""
     blockers = []
     versions: dict[str, Event] | None = None
     requests = request_ids(rt, application_id)
     for request_id in requests:
         actual = determinations.current(rt.conn, "AR-05", request_id)
-        if actual is not None and actual.outcome in {"hpml", "not_hpml"}:
-            from los.rules.ar05_hpml import _loan_amount
-            from los.rules.base import MissingFact, RuleContext
-            from los.rules.sources import DatabaseSource
-
-            context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), closing)
-            executed = context.respa_executed_amount(request_id)
-            try:
-                mismatch = executed is None or Decimal(str(executed["amount"])) != _loan_amount(context, request_id)
-            except (MissingFact, TypeError, ValueError):
-                mismatch = True
-            if mismatch:
-                blockers.append(
-                    Blocker(
-                        "G05_HPML_PRINCIPAL_REVIEW",
-                        f"Review the HPML principal for '{request_id}' against executed terms.",
-                        "AR-05",
-                    )
+        if (
+            actual is not None
+            and actual.outcome in {"hpml", "not_hpml"}
+            and not _hpml_principal_matches(rt, request_id, actual, cutoff)
+        ):
+            blockers.append(
+                Blocker(
+                    "G05_HPML_PRINCIPAL_REVIEW",
+                    f"Review the HPML principal for '{request_id}' against executed terms.",
+                    "AR-05",
                 )
+            )
         if actual is None or actual.outcome != "hpml":
             continue
         details = actual.details
@@ -943,7 +1016,8 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
                         "240",
                     )
                 )
-    blockers.extend(_hpml_appraisal_blockers(rt, application_id, consummation_date))
+    hpml_cutoff = _territory_cutoff(rt, application_id, consummation_date, context.get("consummation_at"))
+    blockers.extend(_hpml_appraisal_blockers(rt, application_id, consummation_date, hpml_cutoff))
     from los.deadlines.fca_eir_evidence import grouped_notice_status
 
     grouped_eir = grouped_notice_status(rt, application_id, no_later_than=consummation_date)
