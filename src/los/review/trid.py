@@ -36,7 +36,7 @@ def timing_case(rt, application, request, request_ref, now, secret):
             _instant(f.collected_at) > origin.value for f in (form, collateral)
         ):
             return None
-        receipts = [e for e in events_of(rt, application, "EV-02") if e.occurred_at <= now and e.recorded_at <= now]
+        receipts = [e for e in events_of(rt, application, "EV-02") if e.occurred_at <= e.recorded_at <= now]
         seen = set()
         sixth = None
         for event in receipts:
@@ -45,8 +45,8 @@ def timing_case(rt, application, request, request_ref, now, secret):
             if len(seen) == len(TRID_ELEMENTS):
                 sixth = event
                 break
-        completions = [e for e in events_of(rt, application, "EV-03") if e.occurred_at <= now and e.recorded_at <= now]
-        closes = [e for e in events_of(rt, application, "EV-16") if e.occurred_at <= now and e.recorded_at <= now]
+        completions = [e for e in events_of(rt, application, "EV-03") if e.occurred_at <= e.recorded_at <= now]
+        closes = [e for e in events_of(rt, application, "EV-16") if e.occurred_at <= e.recorded_at <= now]
         if (
             sixth is None
             or len(completions) != 1
@@ -178,8 +178,7 @@ def _disclosures(rt, application, request, now, day, case, proof):
             if (
                 not isinstance(data, dict)
                 or data.get("credit_request_id") != request
-                or sent > now
-                or recorded > now
+                or not sent <= recorded <= now
                 or row["method"] not in methods
                 or hashlib.sha256(row["content"].encode()).hexdigest() != row["content_sha256"]
             ):
@@ -189,7 +188,7 @@ def _disclosures(rt, application, request, now, day, case, proof):
                 for e in events_of(rt, application, sent_type)
                 if row["communication_id"] in e.payload.get("communication_ids", [])
                 and e.occurred_at == sent
-                and e.recorded_at <= now
+                and e.occurred_at <= e.recorded_at <= now
             ]
             if len(events) != 1:
                 continue
@@ -211,7 +210,7 @@ def _disclosures(rt, application, request, now, day, case, proof):
                     and e.payload.get("receipt_basis") == "actual"
                     and e.payload.get("received_at") == row["received_at"]
                     and e.occurred_at == received
-                    and e.recorded_at <= now
+                    and e.occurred_at <= e.recorded_at <= now
                 ]
                 if len(receipt_events) == 1 and sent <= received <= now:
                     case[section]["receipt_date"] = day(received)

@@ -123,3 +123,9 @@ def test_snapshot_wire_accepts_trid_evidence(seeded_rt, monkeypatch):
         docs["contracts/ybs-evidence-1.1.schema.json"],
         docs["contracts/native/ybs.json"],
     )
+
+
+def test_future_dated_record_does_not_establish_actual_completion(monkeypatch):
+    rt, _, events, _ = sample(monkeypatch)
+    events["EV-02"][-1].recorded_at = moment(5)
+    assert mapped(rt) is None
