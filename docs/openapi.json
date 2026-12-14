@@ -21787,7 +21787,7 @@
     },
     "/api/v1/jobs/daily": {
       "post": {
-        "description": "Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations).\n\nRoles: Administrator.\n\nBody: `today` (a date, default the clock date). Result: `{\"today\", \"missed\" (all rows), \"missed_legal\",\n\"missed_warnings\" (internal warnings), \"missed_legal_applications\" (distinct application IDs for newly missed\nlegal deadlines), \"closed_incomplete\":\n[application ID], \"counteroffers_expired\": [application ID], \"escalations\": [task ID]}`. The job is safe to\nrun twice on one day.",
+        "description": "Run the daily job (missed deadlines, warnings, cure periods, counteroffers, escalations).\n\nRoles: Administrator.\n\nBody: `today` (a date, default the clock date). Result: `{\"today\", \"missed\" (all rows), \"missed_legal\",\n\"missed_warnings\" (internal warnings), \"missed_legal_applications\" (distinct application IDs for newly missed\nlegal deadlines), \"closed_incomplete\":\n[application ID], \"counteroffers_expired\": [application ID], \"escalations\": [task ID]}`. The job is safe to\nrun twice on one day. `hmda_year_policy_review` counts synthetic institution-years held because their\ndated year-end policy could not be established; it is not a reporter or filing determination.",
         "operationId": "jobs.run_daily",
         "requestBody": {
           "content": {

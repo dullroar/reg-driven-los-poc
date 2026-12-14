@@ -55,6 +55,7 @@
   <dt>Closed as incomplete</dt><dd>{{ summary.closed_incomplete | join(", ") or "0" }}</dd>
   <dt>Counteroffers expired</dt><dd>{{ summary.counteroffers_expired | join(", ") or "0" }}</dd>
   <dt>New escalation tasks</dt><dd>{{ summary.escalations }}</dd>
+  <dt>HMDA year-end policy reviews needed</dt><dd>{{ summary.hmda_year_policy_review }}</dd>
 </dl>
 {% endif %}
 {% endblock %}

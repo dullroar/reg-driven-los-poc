@@ -73,3 +73,16 @@ def test_year_submission_is_separate_human_attestation_not_job_output(api):
     assert read(api, "fixture-one", 2025)["submission_evidence"] == "missing"
     assert api.post(path, body, COMPLIANCE).json() == response.json()
     assert api.post(path, {**body, "acknowledgment": "different"}, COMPLIANCE).status_code == 409
+
+
+def test_daily_job_reports_dated_policy_status_for_the_synthetic_year(api):
+    setup_institutions(api)
+    assert scope(api, "fixture-one", 2027).status_code == 200
+    sql(api, "UPDATE app_setting SET value=? WHERE key='demo_now'", ("2028-01-03T09:00:00-06:00",))
+    response = run(api, "2028-01-03")
+    assert response.status_code == 200, response.text
+    assert response.json()["hmda_year_policy_review"] == 0
+    current = read(api, "fixture-one", 2027)
+    assert current["event"]["effective_date"] == "2027-12-31"
+    assert current["scope_evidence"] == "attested_synthetic"
+    assert current["submission_evidence"] == "missing"
