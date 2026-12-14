@@ -15,8 +15,11 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import stat
+from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
@@ -393,6 +396,162 @@ def select_setting(settings: list[dict], key: str, as_of: date, *, unit: str) ->
     if not selected or selected[0]["status"] == "unknown":
         return None
     return selected[0]["value"]
+
+
+@dataclass(frozen=True)
+class SelectedSetting:
+    """A typed value and the release row that supplied it."""
+
+    key: str
+    row_id: str
+    bundle_id: str
+    as_of: str
+    selector: str
+    unit: str
+    value_type: str
+    value: object
+    source: str
+    start: str
+    end: str
+
+
+def _setting_value(value: object, value_type: str) -> object:
+    if value_type == "text" and isinstance(value, str) and value:
+        return value
+    if value_type == "boolean" and value in ("true", "false"):
+        return value == "true"
+    if value_type == "integer" and isinstance(value, str) and re.fullmatch(r"-?(0|[1-9][0-9]*)", value):
+        return int(value)
+    if value_type == "decimal" and isinstance(value, str):
+        try:
+            result = Decimal(value)
+            if result.is_finite():
+                return result
+        except InvalidOperation:
+            pass
+    if value_type == "object" and isinstance(value, dict):
+        return value
+    if value_type in ("table", "calendar") and isinstance(value, list):
+        return value
+    raise ValueError("invalid setting value type")
+
+
+def read_los_setting(
+    conn: sqlite3.Connection,
+    key: str,
+    as_of: date,
+    *,
+    unit: str,
+    selector: str,
+    value_type: str,
+    root: Path | None = None,
+) -> SelectedSetting | None:
+    """Read a matched, admitted LOS row. Fail closed if any binding or evidence is unavailable.
+
+    Hash the bound manifest and the exact two selected projection files on every read. Do not cache
+    by file metadata: a file can be changed without changing its length or modification time.
+    """
+    if type(as_of) is not date or not all(isinstance(v, str) and v for v in (key, unit, selector, value_type)):
+        return None
+    root = Path(root) if root is not None else Path(__file__).resolve().parents[2]
+    try:
+        bound = conn.execute(
+            "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
+            "WHERE b.singleton=1"
+        ).fetchone()
+        if bound is None or (root / ".rdd-install-pending" / "publishing").exists():
+            return None
+        lock_path = root / "suite.lock.json"
+        payload = root / "suite_data"
+        if root.is_symlink() or payload.is_symlink() or not payload.is_dir():
+            return None
+        _regular(lock_path)
+        lock = _json(lock_path.read_bytes())
+        if (
+            not isinstance(lock, dict)
+            or set(lock) != _LOCK_FIELDS
+            or lock != json.loads(bound[1])
+            or lock.get("bundle_id") != bound[0]
+            or lock.get("format_version") != "1"
+            or lock.get("contract_version") != "1.0"
+            or lock.get("schema_sha256") not in SUPPORTED_SCHEMA_SHA256
+        ):
+            return None
+        manifest_path = payload / "manifest.json"
+        _regular(manifest_path)
+        raw_manifest = manifest_path.read_bytes()
+        manifest = _json(raw_manifest)
+        core = manifest["core"]
+        if (
+            _sha(raw_manifest) != lock["manifest_sha256"]
+            or _sha(_canonical(core)) != bound[0]
+            or manifest["bundle_id"] != bound[0]
+            or any(core[k] != lock[k] for k in ("format_version", "foundation_revision", "contract_version"))
+        ):
+            return None
+
+        def selected_file(name: str) -> object:
+            entries = [entry for entry in core["files"] if entry.get("path") == name]
+            if len(entries) != 1:
+                raise ValueError("missing or duplicate manifest entry")
+            path = payload / name
+            if any(parent.is_symlink() for parent in (path.parent, path)):
+                raise ValueError("unsafe projection path")
+            _regular(path)
+            raw = path.read_bytes()
+            if len(raw) != entries[0]["bytes"] or _sha(raw) != entries[0]["sha256"]:
+                raise ValueError("projection digest mismatch")
+            return _json(raw)
+
+        projection = selected_file("projections/los.json")
+        config = selected_file("config/lending.json")
+        if projection["consumer"] != "los":
+            return None
+        projected = [s for s in projection["settings"] if s.get("key") == key]
+        approved = [s for s in config["settings"] if s.get("key") == key]
+        if len(projected) != 1 or len(approved) != 1:
+            return None
+        item, authority = projected[0], approved[0]
+        if (
+            "los" not in authority["consumers"]
+            or item["selector"] != selector
+            or item["unit"] != unit
+            or item["type"] != value_type
+            or any(item[k] != authority[k] for k in ("key", "selector", "unit", "type", "scope", "kind", "rows"))
+        ):
+            return None
+        value = select_setting([item], key, as_of, unit=unit)
+        if value is None:
+            return None
+        rows = [
+            r
+            for r in item["rows"]
+            if r["start"] <= as_of.isoformat() and (r["end"] == "ongoing" or as_of.isoformat() < r["end"])
+        ]
+        if len(rows) != 1 or not isinstance(rows[0]["id"], str) or not rows[0]["id"]:
+            return None
+        row = rows[0]
+        current = conn.execute(
+            "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
+            "WHERE b.singleton=1"
+        ).fetchone()
+        if current is None or tuple(current) != tuple(bound):
+            return None
+        return SelectedSetting(
+            key,
+            row["id"],
+            bound[0],
+            as_of.isoformat(),
+            selector,
+            unit,
+            value_type,
+            _setting_value(value, value_type),
+            authority["reference"],
+            row["start"],
+            row["end"],
+        )
+    except (OSError, sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+        return None
 
 
 def install_release(root: Path, bundle: Path, expected_revision: str, expected_lock_sha256: str) -> None:
