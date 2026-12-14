@@ -25,6 +25,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: I changed any context file, and before every pull request.
 * [check_docs.py](./check_docs.py)
   Run me when: I changed `README.md`, a file in `docs/walkthrough/`, or one of the reader documents in `docs/`.
+* [check_exec_brief.py](./check_exec_brief.py)
+  Run me when: I change the executive overview, outline, deck or released directory.
 * [check_issues.py](./check_issues.py)
   Run me when: I wrote or closed a specification issue, or a gate names `scripts/check_issues.py`.
 * [check_parameters.py](./check_parameters.py)

@@ -5,6 +5,9 @@ Edit this index by hand. Add one line each time you add a file.
 
 | File | What it is for |
 | --- | --- |
+| [executive-overview.md](./executive-overview.md) | Executive story, evidence limits, pilot decision and authority directory. |
+| [executive-briefing.pptx](./executive-briefing.pptx) | Editable executive slide deck with visible authority links. |
+| [executive-briefing.md](./executive-briefing.md) | Accessible text outline in slide order. |
 | [architecture.md](./architecture.md) | The design as built: the layers, the fact pattern, the catalog, the plug-in by decorator, the operations and the request path of one act. |
 | [extending.md](./extending.md) | For a team that builds a real system: what to replace first, where the seam is, and recipes to add an attribute, a rule, a deadline, a notice, a gate, an operation, a screen or a parameter. |
 | [api.md](./api.md) | The product with no screens: what an operation is, how to call it, how values travel, the errors, and the table of operations. |
