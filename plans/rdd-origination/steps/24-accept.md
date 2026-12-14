@@ -93,3 +93,8 @@ Its first direct reference load left the APOR table empty until the
 calculator module had been imported. The built-in loader now registers
 when reference loading is imported. All four isolated AT-08/09 tests
 pass with the configured fixture APOR and their original assertions.
+
+The frozen revision `f1641c063f0e4c074662bf85ff468e19cc76fb3d` passed
+`scripts/dev.py check` with 5,615 pytest passes, six skips, 23 passed
+subtests and 26 catalog passes. The later D15 worksheet and optional
+county-limit exchange have separate focused evidence.

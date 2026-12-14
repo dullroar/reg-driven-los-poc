@@ -1,3 +1,4 @@
+# Run me when: you need to reproduce a county pricing boundary and its normal booking hold.
 """Scaffold a county pricing boundary after an actual blocked application.
 
 This intentionally stages a synthetic loan, executed terms, and booked status

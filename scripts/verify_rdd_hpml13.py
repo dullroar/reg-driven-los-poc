@@ -1,3 +1,4 @@
+# Run me when: you need to replay a booked county-limit case on the optional 1.3 exchange.
 """Replay a selected FHFA county row through the optional installed 1.3 release.
 
 The local March APOR is an explicitly synthetic carry-forward. This fixture's
