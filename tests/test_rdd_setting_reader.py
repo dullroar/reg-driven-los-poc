@@ -29,10 +29,21 @@ def test_verified_v11_binding_reads_setting(rt):
         expected_lock_sha256=os.environ.get("RDD_REVIEW_V11_LOCK_SHA256"),
     )
     assert lock["contract_version"] == "1.1"
-    existing = rt.conn.execute("SELECT parameters_json FROM rdd_release LIMIT 1").fetchone()[0]
-    rt.conn.execute(
-        "INSERT OR IGNORE INTO rdd_release VALUES (?, ?, ?)", (lock["bundle_id"], json.dumps(lock), existing)
-    )
+
+    def ensure_release():
+        row = rt.conn.execute("SELECT lock_json FROM rdd_release WHERE bundle_id=?", (lock["bundle_id"],)).fetchone()
+        if row is None:
+            parameters = rt.conn.execute("SELECT parameters_json FROM rdd_release LIMIT 1").fetchone()[0]
+            rt.conn.execute(
+                "INSERT INTO rdd_release VALUES (?, ?, ?)", (lock["bundle_id"], json.dumps(lock), parameters)
+            )
+            row = rt.conn.execute(
+                "SELECT lock_json FROM rdd_release WHERE bundle_id=?", (lock["bundle_id"],)
+            ).fetchone()
+        assert json.loads(row[0]) == lock
+
+    ensure_release()
+    ensure_release()  # The immutable row may already be installed and bound.
     rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (lock["bundle_id"],))
     selected = read_los_setting(rt.conn, KEY, DAY, root=root, **ARGS)
     assert selected and selected.bundle_id == lock["bundle_id"]
