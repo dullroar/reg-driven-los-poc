@@ -35,7 +35,8 @@ def test_scoped_class_floors_and_open_review_hold_without_deletion(rt):
     record_event(rt, APP, "loan_ownership_ended", by="u1", occurred_at=at(2030, 1, 10))
     assert disposal_date(rt, record) == date(2037, 1, 10)
     rt.conn.execute(
-        "INSERT INTO fact (entity,entity_id,attribute,value,source,collected_at,collected_by,verification_status) VALUES ('application',?,'status','under_review','seed',?,'u1','unverified')",
+        "INSERT INTO fact (entity,entity_id,attribute,value,source,collected_at,collected_by,verification_status) "
+        "VALUES ('application',?,'status','under_review','seed',?,'u1','unverified')",
         (APP, rt.clock.now().isoformat()),
     )
     before = rt.conn.execute("SELECT COUNT(*) FROM event WHERE application_id=?", (APP,)).fetchone()[0]
