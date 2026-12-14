@@ -41,3 +41,8 @@ request omits age and birth date. The signed normal-year income assessment
 remains open. The separate
 [`verify_rdd_d19_receipts.py`](../../scripts/verify_rdd_d19_receipts.py)
 booked run checks actual receipt provenance alongside D19's calendar cases.
+
+D01 exercises operational completion, written dispatch on the decision day
+and a later recorded receipt for one recipient. The standalone reviewer holds
+mutations of the request, decision, recipient and notice version. Legal
+completeness, legal notice timing and other recipients remain open.

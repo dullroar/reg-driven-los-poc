@@ -25,6 +25,12 @@ from verify_rdd_join import _reviewer_identity  # noqa: E402
 # describe evidence it does not establish, even when the script succeeds.
 WITNESSES = (
     (
+        "D01",
+        "verify_rdd_d01_prompt.py",
+        "json_object",
+        "The standalone screen covers one operational completion, decision-day send and later attested receipt.",
+    ),
+    (
         "D03",
         "verify_rdd_d03.py",
         "json_object",
@@ -134,6 +140,7 @@ WITNESSES += (
     ),
 )
 SCOPES = {
+    "D01": "los_recorded_acts_with_standalone_review",
     "D06": "los_private_age_with_paired_missing_evidence",
     "D13": "los_only",
     "D14": "los_with_paired_privacy_guard",
