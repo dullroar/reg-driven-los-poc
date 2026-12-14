@@ -33,3 +33,9 @@ verification before returning a value. Do not add a fallback policy.
 Test the normal matched, unbound, lost, wrong-lock and tampered
 settings cases using existing fixtures. Preserve current rule source
 behavior and exact reader provenance. This step owns no domain rule.
+
+## Resume notes
+
+`ctx.binding_status()` returns `legacy` only for an unbound database or a standalone source without a release interface. It returns `matched` when the active database lock matches the checkout, and `review` for a broken, orphaned, unavailable or mismatched binding. The status does not authenticate a setting; call `ctx.setting` and require its selected row separately.
+
+The local exact gate passed 28 tests and the rule-read check found no problems. It covers live matched and unbound database states, an orphaned release, a wrong lock, unavailable binding evidence, incomplete source interfaces and a matched lock with tampered projection bytes. The lead must run the unchanged host gate before promotion.
