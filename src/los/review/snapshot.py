@@ -1,0 +1,150 @@
+"""Build a minimized review input from one LOS request.
+
+Only the BRR application receipt and recorded amounts are mapped here. Other
+domains remain explicitly limited until their native mappings have evidence.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+from datetime import datetime, time
+from decimal import Decimal
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from los.clock import INSTITUTION_ZONE
+from los.db.connection import transaction
+from los.operations.registry import NotFound
+from los.review.contract import DOMAINS, input_digest
+from los.suite_data import verify_release
+from los.types import UNKNOWN
+from los.workflow.states import status_of
+
+
+class SnapshotUnavailable(ValueError):
+    """A required deployment or release input is unavailable."""
+
+
+def _ref(key: bytes, kind: str, value: str) -> str:
+    raw = hmac.new(key, (kind + "\0" + value).encode(), hashlib.sha256).hexdigest()
+    return "ref-" + raw[:40]
+
+
+def _instant(value: str) -> datetime:
+    result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if result.utcoffset() is None:
+        raise ValueError("timestamp has no zone")
+    return result
+
+
+def _stage(status: str) -> str:
+    if status in {"booked", "funded"}:
+        return "booked"
+    if status in {"closing_prep", "consummated"}:
+        return "closing"
+    if status in {"approved", "denied", "approved_not_accepted"}:
+        return "decision"
+    return "application"
+
+
+def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: datetime | None = None) -> dict:
+    """Read a consistent, role-neutral input, with exact scoped fact provenance."""
+    secret = os.environ.get("RDD_REVIEW_REF_KEY", "").encode()
+    if len(secret) < 32:
+        raise SnapshotUnavailable("reference key unavailable")
+    if role not in {"loan_officer", "examiner"}:
+        raise SnapshotUnavailable("role unavailable")
+    now = as_of or rt.clock.now()
+    if now.utcoffset() is None:
+        raise SnapshotUnavailable("clock unavailable")
+    zone = ZoneInfo(INSTITUTION_ZONE)
+    with transaction(rt.conn):
+        row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id=?", (request_id,)).fetchone()
+        if row is None or row["application_id"] != application_id:
+            raise NotFound("application or credit request not found")
+        lock = verify_release(Path(__file__).resolve().parents[3])
+        bound = rt.conn.execute(
+            "SELECT r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id WHERE b.singleton=1"
+        ).fetchone()
+        if bound is None or json.loads(bound["lock_json"]) != lock:
+            raise SnapshotUnavailable("release binding unavailable")
+        request_ref = _ref(secret, "request", request_id)
+        cases = [{"domain": d, "state": "not_run", "reason": "not_built"} for d in DOMAINS]
+        evidence = []
+        receipt = rt.store.get("application", application_id, "received_at")
+        if receipt and isinstance(receipt.value, datetime) and receipt.value.utcoffset() is not None:
+            collected = _instant(receipt.collected_at)
+            if collected <= now and receipt.value <= now:
+                day = receipt.value.astimezone(zone).date().isoformat()
+                case = {"application_date": day, "review_date": now.astimezone(zone).date().isoformat()}
+
+                def proof(field, fact, effective, *, unit="none", meaning="other", event="other"):
+                    evidence.append(
+                        {
+                            "domain": "brr",
+                            "field": "/" + field,
+                            "subject_ref": request_ref,
+                            "request_ref": request_ref,
+                            "source_type": "record",
+                            "source_ref": _ref(secret, "fact", str(fact.fact_id)),
+                            "source_version": _ref(secret, "fact-version", str(fact.fact_id)),
+                            "effective_at": effective.isoformat(),
+                            "recorded_at": fact.collected_at,
+                            "event": event,
+                            "purpose": "other",
+                            "meaning": meaning,
+                            "unit": unit,
+                        }
+                    )
+
+                proof("application_date", receipt, receipt.value, unit="date", event="receipt")
+                evidence.append(
+                    {
+                        "domain": "brr",
+                        "field": "/review_date",
+                        "subject_ref": request_ref,
+                        "request_ref": request_ref,
+                        "source_type": "derived",
+                        "source_ref": _ref(secret, "clock", "review"),
+                        "source_version": _ref(secret, "clock-version", now.isoformat()),
+                        "effective_at": now.isoformat(),
+                        "recorded_at": now.isoformat(),
+                        "event": "review",
+                        "purpose": "other",
+                        "meaning": "other",
+                        "unit": "date",
+                    }
+                )
+                for field in ("requested_amount", "approved_amount"):
+                    fact = rt.store.get("credit_request", request_id, field)
+                    if not fact or fact.value == UNKNOWN or not isinstance(fact.value, Decimal):
+                        continue
+                    collected = _instant(fact.collected_at)
+                    effective = (
+                        datetime.combine(datetime.fromisoformat(fact.as_of_date).date(), time.min, zone)
+                        if fact.as_of_date
+                        else collected
+                    )
+                    if collected > now or effective > now or fact.value < 0 or not fact.value.is_finite():
+                        continue
+                    case[field] = fact.value
+                    proof(field, fact, effective, unit="USD", meaning=field)
+                cases[DOMAINS.index("brr")] = {"domain": "brr", "state": "ready", "case": case}
+        request = {
+            "version": "1.1",
+            "role": role,
+            "application_ref": _ref(secret, "application", application_id),
+            "request_ref": request_ref,
+            "stage": _stage(status_of(rt, application_id)),
+            "as_of": now.isoformat(),
+            "time_zone": INSTITUTION_ZONE,
+            "bundle_digest": lock["bundle_id"],
+            "config_digest": lock["config_sha256"],
+            "cases": cases,
+            "evidence": evidence,
+        }
+        request["input_digest"] = input_digest(request)
+        return request
