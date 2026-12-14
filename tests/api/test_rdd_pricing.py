@@ -192,3 +192,9 @@ def test_limit_operation_resolves_source_and_denies_generic_write(api, db_path):
         "u-comp",
     )
     assert forged.status_code == 422
+
+
+def test_story_county_two_unit_released_fhfa_row():
+    amount, digest = _fhfa_limit(2027, "19169", 2)
+    assert amount == "1095250"
+    assert digest == "e51647a55f183588a8c6848daf6e25affb0b36f9d9695ebe9efad51573e5398c"

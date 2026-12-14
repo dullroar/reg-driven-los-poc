@@ -89,6 +89,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: you need to verify a recorded valuation revision and its joined limitations.
 * [verify_rdd_d10.py](./verify_rdd_d10.py)
   Run me when: you need to verify scoped HPML resale dates and exact price boundaries.
+* [verify_rdd_d10_iowa_threshold.py](./verify_rdd_d10_iowa_threshold.py)
+  Run me when: I need the normal predecision two-unit Iowa county HPML threshold witness.
 * [verify_rdd_d19.py](./verify_rdd_d19.py)
   Run me when: I compare the synthetic disclosure clock across both products.
 * [verify_rdd_d23.py](./verify_rdd_d23.py)
