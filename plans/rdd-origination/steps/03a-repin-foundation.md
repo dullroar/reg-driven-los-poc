@@ -1,0 +1,27 @@
+---
+id: 03a-repin-foundation
+status: pending
+depends_on: [03-project]
+touches:
+  - suite.lock.json
+  - suite_data/**
+lane: none
+gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --check && python3 -c 'import hashlib,json,os,pathlib; raw=pathlib.Path("suite.lock.json").read_bytes(); raise SystemExit(not (hashlib.sha256(raw).hexdigest() == os.environ["RDD_BUNDLE_LOCK_SHA256"] and json.loads(raw)["foundation_revision"] == os.environ["RDD_BUNDLE_REVISION"]))'
+requirements: [R1]
+agent: operator
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Bind the plan to the verified settings and source release
+
+Use the independently recorded exact Foundation revision and lock
+digest. Install with the local importer. Verify projections and native
+compatibility on an isolated clean checkout. Review both consumers'
+installed hashes before advancing either plan. Record the new and
+earlier release identity, and retain both exports for historical
+replay. The earlier pin records the original import evidence.
+
+Reopen only the steps that can verify new evidence with this release.
+Preserve existing scoped holds and original acceptance criteria.
