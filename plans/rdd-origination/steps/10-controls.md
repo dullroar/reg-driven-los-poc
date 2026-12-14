@@ -1,7 +1,7 @@
 ---
 id: 10-controls
 status: pending
-depends_on: [08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 10a-retention]
+depends_on: [08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 10a-retention]
 touches:
   - src/los/calendars.py
   - src/los/clock.py
