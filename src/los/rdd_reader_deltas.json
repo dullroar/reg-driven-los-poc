@@ -22,6 +22,16 @@
       "tuples": 18
     },
     {
+      "focused_test": "tests/api/test_rdd_flood_order.py",
+      "occurrences": 100,
+      "path": "src/los/deadlines/flood_duties.py",
+      "reason": "Held origination proof can open separate building duties; review D12 readers, dated applicability and closing-time evidence before conversion.",
+      "sha256": "557ad10d41311a1071a3f8710160173170656c9decf0f64f37abfd20d278b302",
+      "source_step": "07i-flood-order",
+      "status": "held",
+      "tuples": 62
+    },
+    {
       "focused_test": "tests/api/test_rdd_year_end.py",
       "occurrences": 85,
       "path": "src/los/deadlines/notice_clocks.py",
