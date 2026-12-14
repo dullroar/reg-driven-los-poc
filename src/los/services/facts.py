@@ -309,6 +309,8 @@ def _escrow_document(rt, application, document, at):
     from los.clock import INSTITUTION_ZONE
 
     local_day = at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    if any(fact is not None and _escrow_instant(fact.collected_at) > at for fact in facts.values()):
+        raise FactError("The document metadata must be recorded before the evidence act.")
     received = facts["received_or_generated_at"].value
     effective = facts["effective_date"].value
     digest = facts["hash"].value
@@ -411,6 +413,8 @@ def _escrow_evidence(rt, request, attribute, value, *, by, source, as_of_date, v
     closing = rt.store.get("credit_request", request, "expected_closing_date")
     if closing is None or not isinstance(closing.value, date):
         raise FactError("Record the planned consummation date for this request.")
+    if _escrow_instant(closing.collected_at) > when:
+        raise FactError("The planned date must be recorded before the evidence act.")
     if closing.value < day:
         raise FactError("The evidence must precede the planned consummation date.")
     policy = _escrow_policy(rt, closing.value, day)

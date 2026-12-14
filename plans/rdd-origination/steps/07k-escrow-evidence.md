@@ -41,4 +41,6 @@ change underwriting or bypass a closing gate.
 
 ## Resume notes
 
-The evidence writer and HTTP cases are a checkpoint. The exact gate cannot start because the verified projection rejects the new attribute CSV. The lead is amending the step to use the existing approved `rdd-pricing.csv` supplement. Move the two rows there, regenerate the dictionary and rerun the gate on the reconciled base. No legal exemption is established.
+The two typed records use the approved `rdd-pricing.csv` supplement and the existing fact and document operations. They bind the actual author, independent compliance reviewer, planned event fact, source metadata versions and active D09 policy rows. These are attested evidence records and do not establish a legal exemption. The native document link is application-level; the request scope is an attestation, not independently proven document content.
+
+The host diagnostic passed six HTTP cases. A seventh case was added to prevent backdating before source metadata was recorded. The lead must run the exact combined host gate on the committed head.

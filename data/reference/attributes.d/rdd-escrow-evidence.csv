@@ -1,3 +1,0 @@
-entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
-credit_request,hpml_escrow_exception_assessment,Record,,M,AR-05,5 AR-05,HPML escrow exception assessment,Document an explicitly selected exception and its request-scoped source assessment. This record does not establish legal eligibility.
-credit_request,hpml_escrow_exception_approval,Record,,M,AR-05,5 AR-05,HPML escrow exception evidence review,Record independent review of an exact assessment version. This record does not grant an exception.
