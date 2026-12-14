@@ -1,6 +1,6 @@
 ---
 id: 07a-revisions
-status: pending
+status: done
 depends_on: [07a-hpml-close]
 touches:
   - src/los/operations/valuations.py
@@ -26,9 +26,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_rdd_revision.py tests/web/test_rdd_revision.py tests/api/test_valuations.py tests/api/test_appraiser.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs && python3 scripts/gen_data_dictionary.py --check
 requirements: [R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:16:17Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Let the assigned appraiser issue an evidenced revision
