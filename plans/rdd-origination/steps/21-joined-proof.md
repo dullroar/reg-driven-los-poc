@@ -69,10 +69,14 @@ The 1.1 replay returned native results for all 18 domains and checked
 The counteroffer and withdrawal replays add actual decision and delivery
 events. The source-backed supplementary probes cover [D03 combined
 notices](../../../scripts/verify_rdd_d03.py), [D07 direct owners](../../../scripts/verify_rdd_d07.py),
-[D08 valuation revisions](../../../scripts/verify_rdd_d08.py), [D11 flood notice](../../../scripts/verify_rdd_flood.py),
+[D08 valuation revisions](../../../scripts/verify_rdd_d08.py),
+[D09 escrow evidence and stale terms](../../../scripts/verify_rdd_escrow_account.py),
+[D11 flood notice](../../../scripts/verify_rdd_flood.py),
 [D12 pledged contents](../../../scripts/verify_rdd_flood_contents.py),
-[D19 disclosure clocks](../../../scripts/verify_rdd_d19.py) and
-[D23 monitoring isolation](../../../scripts/verify_rdd_d23.py).
+[D18 scoped score-notice receipts](../../../docs/mapping/d18-score-notice.md),
+[D19 disclosure clocks](../../../scripts/verify_rdd_d19.py),
+[D23 monitoring isolation](../../../scripts/verify_rdd_d23.py), and
+[D25 dated HVCRE cases](../../../scripts/verify_rdd_hvcre_dates.py).
 The probes name the reader results and outstanding decisions for each case.
 
 A separately frozen 1.2 replay uses the same portfolio and the exact
@@ -86,3 +90,11 @@ See the [dated assumptions](../../../docs/rdd-demo-assumptions.md).
 The unscoped operator gate still requires strict Compliance
 reconciliation and all 25 decision families to pass in their
 applicable readers.
+
+The paired portfolio and the five-role March browser witness reran at
+LOS `f6c1b2a3f76ec2c8f12ed6adbd075dea6d513640` with clean Compliance
+`382b2019776bbfa24fc20d657ef122c9c7318613`. The unscoped command
+reached the Compliance strict gate and stopped at the VMI domain
+dispatch comparison
+`27a82ad3e5934823d5acb0717420f89f6c82a89d755440e99c2fb456a9021df0`
+in `compliance_common/review.py` at that pinned revision.

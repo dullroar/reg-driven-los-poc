@@ -77,3 +77,11 @@ runtime checkpoint passed all 70 system scenarios with 3,493 API calls.
 Focused checks on the later farm and MLA integration passed 140 tests.
 The local strict coverage check reports 412 held setting rows and six
 reader groups. The full acceptance status remains pending.
+
+The frozen Foundation 1.1 checkpoint
+`9e9010786f78967d4e8d81c1ff535a77a5a05d96` passed `scripts/dev.py check`.
+Lint and the 26 catalog checks passed. Pytest recorded 5,603 passes,
+five skips and 23 passed subtests. A later runtime revision added
+stock-adjusted EIR, dated HVCRE, individual notice-receipt and escrow
+evidence. The exact current joined replay is recorded in
+[21-joined-proof](21-joined-proof.md).
