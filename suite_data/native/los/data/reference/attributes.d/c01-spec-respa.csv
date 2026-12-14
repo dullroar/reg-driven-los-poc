@@ -1,0 +1,8 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,respa_lender_basis,Record,,E,226,3.4,RESPA lender evidence,Lender and funding evidence for the credit request.
+credit_request,respa_property_basis,Record,,E,226,3.4,RESPA property evidence,Lien and residential property evidence for the credit request.
+credit_request,respa_transaction_basis,Record,,E,226,3.4,RESPA transaction evidence,Transaction type and exception evidence for the credit request.
+respa_referral,recipient_party_id,Id,,E,229,3.4,Referred person,The person whose business is referred.
+respa_referral,provider_party_id,Id,,E,229,3.4,Referred provider,The settlement service provider.
+respa_referral,referral_at,Timestamp,,E,229,3.4,Referral time,When the referral occurred.
+respa_referral,relationship_basis,Record,,E,229,3.4,Relationship evidence,The relationship and estimated charge evidence.

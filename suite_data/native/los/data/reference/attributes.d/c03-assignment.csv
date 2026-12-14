@@ -1,0 +1,3 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+application,assigned_officer_user_id,Id,,E,028,3.3,Loan Officer,"The user who is the Loan Officer of the application. The assignment act sets it."
+application,assigned_csr_user_id,Id,,E,028,3.3,Customer Service Rep,"The user who is the Customer Service Rep of the application. The assignment act sets it."

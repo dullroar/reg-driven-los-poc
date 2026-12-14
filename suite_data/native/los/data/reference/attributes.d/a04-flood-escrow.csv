@@ -1,0 +1,6 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+insurance_policy,flood_escrow_association_provider,Tri,,M,AR-16,3.12,Policy provided by association,Whether a qualifying association cooperative or other applicable group provides this policy.
+insurance_policy,flood_escrow_common_expense,Tri,,M,AR-16,3.12,Policy premium is a common expense,Whether the qualifying group pays this policy premium as a common expense.
+credit_request,flood_escrow_payment_status,Record,,M,AR-16,3.12,Flood escrow payment status,Evidence of days past due prior nonperforming status permanent modification and full cure.
+credit_request,flood_escrow_transaction_date,Date,,M,AR-16,3.12,Flood escrow transaction date,The date the loan was made increased extended or renewed.
+flood_determination,escrow_exception_bases,Record,,D,AR-16,3.12,Flood escrow policy results,Derived results and exception bases for each request structure and required policy.

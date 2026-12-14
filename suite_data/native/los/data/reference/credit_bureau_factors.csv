@@ -1,0 +1,15 @@
+band_min,band_max,rank,code,text
+300,579,1,delinquency,One or more accounts have payments that are past due
+300,579,2,collection_or_public_record,The report shows a collection account or a public record
+300,579,3,high_revolving_use,The balances on revolving accounts are high in relation to the limits
+300,579,4,recent_delinquency,A payment was late in the last twelve months
+580,659,1,recent_delinquency,A payment was late in the last twelve months
+580,659,2,high_revolving_use,The balances on revolving accounts are high in relation to the limits
+580,659,3,many_balances,Too many accounts have a balance
+580,659,4,recent_inquiries,There are many recent requests for the credit report
+660,739,1,high_revolving_use,The balances on revolving accounts are high in relation to the limits
+660,739,2,short_history,The credit history is short
+660,739,3,recent_inquiries,There are many recent requests for the credit report
+660,739,4,high_installment_balance,The balances on installment loans are high in relation to the loan amounts
+740,850,1,short_history,The credit history is short
+740,850,2,few_account_types,There are few types of credit accounts

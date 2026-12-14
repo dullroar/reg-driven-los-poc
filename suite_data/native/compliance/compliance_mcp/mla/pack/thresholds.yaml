@@ -1,0 +1,13 @@
+source_type: regulatory_values
+citation: "MLA pack values: the numbers that the pinned text prints"
+authority_note: >-
+  Each number below is in the pinned text of 32 CFR 232.3, 232.4 or 232.5, and the quote of its requirement states it.
+  The start date is the compliance date of 32 CFR 232.13(a): a creditor must comply with respect to credit
+  consummated or established on or after October 3, 2016. The obligation date selects the values.
+records:
+  - id: mla-2016
+    effective_start: "2016-10-03"
+    mapr_cap_percent: 36
+    installments_without_finance_charge_maximum: 4
+    safe_harbor_days_before: 30
+    firm_offer_response_days: 60

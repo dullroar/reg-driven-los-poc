@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+application,application_number,Text,,D,001,3.3,Application number,"A short number that a person can read, for example A-2027-0012. The product sets it and it does not change."

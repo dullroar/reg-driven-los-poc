@@ -1,0 +1,389 @@
+# Generated from specs/regimes/fzd.md by scripts/check_regime_spec.py --export fzd. Do not edit.
+regime: fzd
+spec_revision: 3
+rules:
+  FZD-APPLICABILITY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4925-2026-10-07:6d968c78
+      source: ecfr-12-cfr-614-4925-2026-10-07
+      cite: 12 CFR 614.4925, designated loan
+      source_sha256: 72c04883e3680c20fa04f378cee977d18a5b9a4aef640e8da3aabc88fa654b7c
+      issue_date: '2026-10-07'
+      quote: Designated loan means a loan secured by a building or mobile home that is located or to be
+        located in a special flood hazard area in which flood insurance is available under the 1968 Act.
+    - id: ecfr-12-cfr-614-4925-2026-10-07:3ce5b9f6
+      source: ecfr-12-cfr-614-4925-2026-10-07
+      cite: 12 CFR 614.4925, building
+      source_sha256: 72c04883e3680c20fa04f378cee977d18a5b9a4aef640e8da3aabc88fa654b7c
+      issue_date: '2026-10-07'
+      quote: Building means a walled and roofed structure, other than a gas or liquid storage tank, that
+        is principally above ground and affixed to a permanent site, and a walled and roofed structure
+        while in the course of construction, alteration, or repair.
+    - id: ecfr-12-cfr-614-4925-2026-10-07:5c6ef5f3
+      source: ecfr-12-cfr-614-4925-2026-10-07
+      cite: 12 CFR 614.4925, mobile home
+      source_sha256: 72c04883e3680c20fa04f378cee977d18a5b9a4aef640e8da3aabc88fa654b7c
+      issue_date: '2026-10-07'
+      quote: For purposes of this subpart, the term mobile home means a mobile home on a permanent foundation.
+    - id: ecfr-12-cfr-614-4940-2026-10-07:a68a3a74
+      source: ecfr-12-cfr-614-4940-2026-10-07
+      cite: 12 CFR 614.4940(a)
+      source_sha256: e8de86a1fdbe0eccc3a505e45b7f2b80c0aaeee4b735fece748070ab42b3d589
+      issue_date: '2026-10-07'
+      quote: A System institution shall use the standard flood hazard determination form developed by
+        the Administrator of FEMA when determining whether the building or mobile home offered as collateral
+        security for a loan is or will be located in a special flood hazard area
+  FZD-DETERMINATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4940-2026-10-07:0ee4fc14
+      source: ecfr-12-cfr-614-4940-2026-10-07
+      cite: 12 CFR 614.4940(a)
+      source_sha256: e8de86a1fdbe0eccc3a505e45b7f2b80c0aaeee4b735fece748070ab42b3d589
+      issue_date: '2026-10-07'
+      quote: A System institution shall use the standard flood hazard determination form developed by
+        the Administrator of FEMA when determining whether the building or mobile home offered as collateral
+        security for a loan is or will be located in a special flood hazard area in which flood insurance
+        is available under the 1968 Act.
+    - id: ecfr-12-cfr-614-4940-2026-10-07:3b37dd5b
+      source: ecfr-12-cfr-614-4940-2026-10-07
+      cite: 12 CFR 614.4940(b)
+      source_sha256: e8de86a1fdbe0eccc3a505e45b7f2b80c0aaeee4b735fece748070ab42b3d589
+      issue_date: '2026-10-07'
+      quote: A System institution shall retain a copy of the completed standard flood hazard determination
+        form, in either hard copy or electronic form, for the period of time the System institution owns
+        the loan.
+    - id: ecfr-12-cfr-614-4930-2026-10-07:3fefa8c1
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(a)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: A System institution shall not make, increase, extend, or renew any designated loan unless
+        the building or mobile home and any personal property securing the loan is covered by flood insurance
+        for the term of the loan.
+  FZD-INSURANCE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4930-2026-10-07:27068dc1
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(a), purchase requirement
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: A System institution shall not make, increase, extend, or renew any designated loan unless
+        the building or mobile home and any personal property securing the loan is covered by flood insurance
+        for the term of the loan.
+    - id: ecfr-12-cfr-614-4930-2026-10-07:146d43ff
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(a), amount
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: The amount of insurance must be at least equal to the lesser of the outstanding principal
+        balance of the designated loan or the maximum limit of coverage available for the particular type
+        of property under the 1968 Act.
+    - id: ecfr-12-cfr-614-4932-2026-12-10:a38d947e
+      source: ecfr-12-cfr-614-4932-2026-12-10
+      cite: 12 CFR 614.4932(a)
+      source_sha256: 7fc5c73dd999b7dce7e67e489fc31fe57ad46aaba0094d75c742bef37279c7ee
+      issue_date: '2026-12-10'
+      quote: (a) Any State-owned property covered under a policy of self-insurance satisfactory to the
+        Administrator of FEMA, who publishes and periodically revises the list of States falling within
+        this exemption;
+    - id: ecfr-12-cfr-614-4932-2026-12-10:4ea78b5e
+      source: ecfr-12-cfr-614-4932-2026-12-10
+      cite: 12 CFR 614.4932(b)
+      source_sha256: 7fc5c73dd999b7dce7e67e489fc31fe57ad46aaba0094d75c742bef37279c7ee
+      issue_date: '2026-12-10'
+      quote: (b) Property securing any loan with an original principal balance of $5,000 or less and a
+        repayment term of one year or less; or
+    - id: ecfr-12-cfr-614-4930-2026-10-07:a563c7fc
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(1)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: A System institution must accept private flood insurance, as defined in § 614.4925, in satisfaction
+        of the flood insurance purchase requirement in paragraph (a) of this section if the policy meets
+        the requirements for coverage in paragraph (a) of this section.
+    - id: ecfr-12-cfr-614-4930-2026-10-07:77965055
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(3)(ii)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: Is issued by an insurer that is licensed, admitted, or otherwise approved to engage in the
+        business of insurance by the insurance regulator of the State or jurisdiction in which the property
+        to be insured is located; or in the case of a policy of difference in conditions, multiple peril,
+        all risk, or other blanket coverage insuring nonresidential commercial property, is issued by
+        a surplus lines insurer recognized, or not disapproved, by the insurance regulator of the State
+        or jurisdiction where the property to be insured is located;
+    - id: ecfr-12-cfr-614-4930-2026-10-07:0a74d6a0
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(3)(iii)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: Covers both the mortgagor(s) and the mortgagee(s) as loss payees, except in the case of a
+        policy that is provided by a condominium association, cooperative, homeowners association, or
+        other applicable group and for which the premium is paid by the condominium association, cooperative,
+        homeowners association, or other applicable group as a common expense; and
+    - id: ecfr-12-cfr-614-4930-2026-10-07:c7f3e3b3
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(3)(iv)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: Provides sufficient protection of the designated loan, consistent with general safety and
+        soundness principles, and the System institution documents its conclusion regarding sufficiency
+        of the protection of the loan in writing.
+    - id: ecfr-12-cfr-614-4930-2026-10-07:e3d1a199
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(4)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: 'a System institution may accept a plan issued by a mutual aid society, as defined in § 614.4925,
+        in satisfaction of the flood insurance purchase requirement of this section if: (i) The FCA has
+        determined that such plans qualify as flood insurance for purposes of the Act; (ii) The plan provides
+        coverage in the amount required by paragraph (a) of this section; (iii) The plan covers both the
+        mortgagor(s) and the mortgagee(s) as loss payees; and (iv) The plan provides sufficient protection
+        of the designated loan'
+    - id: ecfr-12-cfr-614-4930-2026-10-07:47dd81e6
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(4)(i)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: (i) The FCA has determined that such plans qualify as flood insurance for purposes of the
+        Act;
+    - id: ecfr-12-cfr-614-4930-2026-10-07:bcacc767
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(4)(iii)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: (iii) The plan covers both the mortgagor(s) and the mortgagee(s) as loss payees; and
+    - id: ecfr-12-cfr-614-4930-2026-10-07:23ce6f66
+      source: ecfr-12-cfr-614-4930-2026-10-07
+      cite: 12 CFR 614.4930(c)(4)(iv)
+      source_sha256: 1e6a556b1694afd51fe8cf50d98d129a2bab9f74fec7a278f1b169a5e6553447
+      issue_date: '2026-10-07'
+      quote: (iv) The plan provides sufficient protection of the designated loan, consistent with general
+        safety and soundness principles, and the System institution documents its conclusion regarding
+        sufficiency of the protection of the loan in writing.
+  FZD-NOTICE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4955-2026-10-07:d43651be
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(a)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: the System institution shall mail or deliver a written notice to the borrower and to the
+        servicer in all cases whether or not flood insurance is available under the 1968 Act for the collateral
+        securing the loan.
+    - id: ecfr-12-cfr-614-4955-2026-10-07:faa064da
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(b)(1)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: A warning, in a form approved by the Administrator of FEMA, that the building or the mobile
+        home is or will be located in a special flood hazard area;
+    - id: ecfr-12-cfr-614-4955-2026-10-07:4b4c7275
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(b)(2)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: A description of the flood insurance purchase requirements set forth in section 102(b) of
+        the Flood Disaster Protection Act of 1973, as amended (42 U.S.C. 4012a(b));
+    - id: ecfr-12-cfr-614-4955-2026-10-07:72813d64
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(b)(3)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: A statement, where applicable, that flood insurance coverage is available from private insurance
+        companies that issue standard flood insurance policies on behalf of the NFIP or directly from
+        the NFIP;
+    - id: ecfr-12-cfr-614-4955-2026-10-07:a3dc9772
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(b)(4)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: A statement that flood insurance that provides the same level of coverage as a standard flood
+        insurance policy under the NFIP also may be available from a private insurance company that issues
+        policies on behalf of the company;
+    - id: ecfr-12-cfr-614-4955-2026-10-07:35398011
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(b)(5)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: A statement that the borrower is encouraged to compare the flood insurance coverage, deductibles,
+        exclusions, conditions, and premiums associated with flood insurance policies issued on behalf
+        of the NFIP and policies issued on behalf of private insurance companies and that the borrower
+        should direct inquiries regarding the availability, cost, and comparisons of flood insurance coverage
+        to an insurance agent
+    - id: ecfr-12-cfr-614-4955-2026-10-07:3d124a37
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(b)(6)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: A statement whether Federal disaster relief assistance may be available in the event of damage
+        to the building or mobile home caused by flooding in a Federally declared disaster.
+    - id: ecfr-12-cfr-614-4955-2026-10-07:2ae8bf2a
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(c), timing
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: The System institution shall provide the notice required by paragraph (a) of this section
+        to the borrower within a reasonable time before the completion of the transaction, and to the
+        servicer as promptly as practicable after the System institution provides notice to the borrower
+        and in any event no later than the time the System institution provides other similar notices
+        to the servicer concerning hazard insurance and taxes.
+    - id: ecfr-12-cfr-614-4955-2026-10-07:ab7d85be
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(d)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: The System institution shall retain a record of the receipt of the notices by the borrower
+        and the servicer for the period of time it owns the loan.
+    - id: ecfr-12-cfr-614-4925-2026-10-07:08ded303
+      source: ecfr-12-cfr-614-4925-2026-10-07
+      cite: 12 CFR 614.4925
+      source_sha256: 72c04883e3680c20fa04f378cee977d18a5b9a4aef640e8da3aabc88fa654b7c
+      issue_date: '2026-10-07'
+      quote: 'Servicer means the person responsible for: (1) Receiving any scheduled, periodic payments
+        from a borrower under the terms of a loan, including amounts for taxes, insurance premiums, and
+        other charges with respect to the property securing the loan; and'
+    - id: ecfr-12-cfr-614-4955-2026-10-07:8eaba7f5
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(c), form of servicer notice
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: Notice to the servicer may be made electronically or may take the form of a copy of the notice
+        to the borrower.
+    - id: ecfr-12-cfr-614-4955-2026-10-07:37db1f8a
+      source: ecfr-12-cfr-614-4955-2026-10-07
+      cite: 12 CFR 614.4955(e)
+      source_sha256: 8b6ff14a0600ca39a5d8662976fe0e0ebf4dd4f27952e7c98135ae13ca151944
+      issue_date: '2026-10-07'
+      quote: a System institution may obtain satisfactory written assurance from a seller or lessor that,
+        within a reasonable time before the completion of the sale or lease transaction, the seller or
+        lessor has provided such notice to the purchaser or lessee. The System institution shall retain
+        a record of the written assurance from the seller or lessor for the period of time it owns the
+        loan.
+  FZD-ESCROW:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4935-2026-10-07:a4c74824
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(a)(1)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: a System institution, or a servicer acting on its behalf, shall require the escrow of all
+        premiums and fees for any flood insurance required under § 614.4930 for any designated loan secured
+        by residential improved real estate or a mobile home that is made, increased, extended, or renewed
+        on or after January 1, 2016
+    - id: ecfr-12-cfr-614-4935-2026-10-07:d2195708
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(a)(2)(i)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: The loan is an extension of credit primarily for business, commercial, or agricultural purposes;
+    - id: ecfr-12-cfr-614-4935-2026-10-07:93599963
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(a)(2)(ii)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: The loan is in a subordinate position to a senior lien secured by the same residential improved
+        real estate or mobile home for which the borrower has obtained flood insurance coverage that meets
+        the requirements of § 614.4930;
+    - id: ecfr-12-cfr-614-4935-2026-10-07:0870a2ef
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(a)(2)(iii)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: 'Flood insurance coverage for the residential improved real estate or mobile home is provided
+        by a policy that: (A) Meets the requirements of § 614.4930; (B) Is provided by a condominium association,
+        cooperative, homeowners association, or other applicable group; and (C) The premium for which
+        is paid by the condominium association, cooperative, homeowners association, or other applicable
+        group as a common expense;'
+    - id: ecfr-12-cfr-614-4935-2026-10-07:b50c7d47
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(a)(2)(iv)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: The loan is a home equity line of credit;
+    - id: ecfr-12-cfr-614-4935-2026-10-07:c32d633a
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(a)(2)(v)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: The loan is a nonperforming loan, which is a loan that is 90 or more days past due and remains
+        nonperforming until it is permanently modified
+    - id: ecfr-12-cfr-614-4935-2026-10-07:38d4f3d8
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(a)(2)(vi)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: The loan has a term of no longer than 12 months.
+    - id: ecfr-12-cfr-614-4935-2026-10-07:b7b54564
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(c)(1)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: 'Except as may be required under applicable State law, paragraphs (a), (b), and (d) of this
+        section do not apply to a System institution: (i) That has total assets of less than $1 billion
+        as of December 31 of either of the two prior calendar years; and (ii) On or before July 6, 2012:
+        (A) Was not required under Federal or State law to deposit taxes, insurance premiums, fees, or
+        any other charges in an escrow account for the entire term of any loan secured by residential
+        improved real estate or a mobile home; and (B) Did not have a policy of consistently and uniformly
+        requiring the deposit of taxes, insurance premiums, fees, or any other charges in an escrow account
+        for any loans secured by residential improved real estate or a mobile home.'
+  FZD-ESCROW-NOTICE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4935-2026-10-07:94b7a2cb
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(b)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: For any loan for which a System institution is required to escrow under paragraph (a)(1)
+        or paragraph (c)(2) of this section or may be required to escrow under paragraph (a)(3) of this
+        section during the term of the loan, the System institution, or a servicer acting on its behalf,
+        shall mail or deliver a written notice with the notice provided under § 614.4955
+    - id: ecfr-12-cfr-614-4935-2026-10-07:09a6841b
+      source: ecfr-12-cfr-614-4935-2026-10-07
+      cite: 12 CFR 614.4935(c)(1)
+      source_sha256: b4d5e7533545e86d9deada5c745ab2793fff4e70bfb74623ca33c80a3491d805
+      issue_date: '2026-10-07'
+      quote: 'Except as may be required under applicable State law, paragraphs (a), (b), and (d) of this
+        section do not apply to a System institution:'
+  FZD-FORCE-PLACEMENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4945-2026-10-07:c679b29e
+      source: ecfr-12-cfr-614-4945-2026-10-07
+      cite: 12 CFR 614.4945(a), notification
+      source_sha256: 82f0644d2fea6ddb1e3f7fe566fdaa62703581c90dedbe5b81885b56da97e25b
+      issue_date: '2026-10-07'
+      quote: shall notify the borrower that the borrower should obtain flood insurance, at the borrower's
+        expense, in an amount at least equal to the amount required under § 614.4930, for the remaining
+        term of the loan.
+    - id: ecfr-12-cfr-614-4945-2026-10-07:830c5ae9
+      source: ecfr-12-cfr-614-4945-2026-10-07
+      cite: 12 CFR 614.4945(a), purchase
+      source_sha256: 82f0644d2fea6ddb1e3f7fe566fdaa62703581c90dedbe5b81885b56da97e25b
+      issue_date: '2026-10-07'
+      quote: If the borrower fails to obtain flood insurance within 45 days after notification, then the
+        System institution, or its servicer, shall purchase insurance on the borrower's behalf.
+  FZD-SERVICER-IDENTITY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4960-2026-12-10:61fe529d
+      source: ecfr-12-cfr-614-4960-2026-12-10
+      cite: 12 CFR 614.4960(a)
+      source_sha256: df623236cfd0d44ba2b78685546439aa253ebd2b5b42141730f33c162514b03b
+      issue_date: '2026-12-10'
+      quote: it shall notify the Administrator of FEMA (or the Administrator's designee) in writing of
+        the identity of the servicer of the loan.

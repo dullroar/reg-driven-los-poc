@@ -1,0 +1,4 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_enhancement,signature_evidence,Record,,E,027,3.7,Signature evidence,Staff recorded evidence for the signature assessment.
+credit_enhancement,same_terms_evidence,Record,,E,027,3.7,Same terms evidence,Documented assessment of terms without the guarantee.
+credit_enhancement,federal_exclusion_evidence,Record,,E,027,3.7,Federal exclusion evidence,Documented basis for an exclusion from attribution.

@@ -1,0 +1,15 @@
+authority_note: >-
+  The day counts and the number of evaluators are regulatory (12 CFR 617.7300(c), 617.7310(a),
+  (d)(1) and (e)). The quotes are in specs/regimes/brr.md. The pinned sections do not state an
+  effective date. The start of this window is the latest Federal Register date that the pinned
+  sections name (617.7130, Dec. 22, 2009). A reviewer confirms this.
+records:
+  - id: brr-12-cfr-617
+    effective_start: "2009-12-22"
+    effective_end: null
+    review_request_days: 30
+    crc_meeting_notice_days: 15
+    independent_evaluators: 3
+    evaluation_list_days: 30
+    crc_decision_days: 30
+    authority_reference: "12 CFR 617.7300(c), 617.7310; eCFR snapshot issued 2026-12-07"

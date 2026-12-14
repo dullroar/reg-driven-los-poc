@@ -1,0 +1,20 @@
+source_type: regulatory_values
+citation: "FCRA pack values: the numbers that the pinned text prints"
+authority_note: >-
+  Each number below is in the pinned text of 12 CFR 1022.72, 12 CFR 1022.73, 15 U.S.C. 1681g or 15 U.S.C. 1681m, and the
+  quote of its requirement states it. The start date is 2011-12-30. That is the effective date of the
+  interim final rule that made 12 CFR part 1022 (76 FR 79308). Sections 1022.70 to 1022.75 have no later amendment.
+records:
+  - id: fcra-2011-12-30
+    effective_start: "2011-12-30"
+    cutoff_recalculation_years: 2
+    external_cutoff_years: 1
+    tiers_with_one_top_tier_maximum: 4
+    top_group_minimum_percent: 30
+    top_group_maximum_percent: 40
+    top_group_minimum_tiers: 2
+    key_factors_maximum: 4
+    key_factors_maximum_with_enquiries: 5
+    third_party_request_days: 60
+    affiliate_request_days: 60
+    affiliate_disclosure_days: 30

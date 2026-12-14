@@ -1,0 +1,13 @@
+table,column,description
+feedback,,"What a tester wrote about a page of the product. It is not data of a loan."
+feedback,feedback_id,"The number of the feedback."
+feedback,recorded_at,"The time of the computer when the feedback was recorded."
+feedback,demo_at,"The time of the demonstration clock when the feedback was recorded."
+feedback,user_id,"The user who wrote the feedback."
+feedback,roles,"The roles of the user at that time, as a JSON list."
+feedback,page,"The address of the page that the feedback is about."
+feedback,application_id,"The application of the page. Empty when the page has none."
+feedback,kind,"The kind of feedback: problem, not clear or idea."
+feedback,did,"What the person did."
+feedback,expected,"What the person expected."
+feedback,happened,"What the product did."

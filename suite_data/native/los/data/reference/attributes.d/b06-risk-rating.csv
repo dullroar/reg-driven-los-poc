@@ -1,0 +1,3 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_risk_assessment,analysis_basis,Record,,E,042,3.11,Assessment analysis,The documented borrower analysis and its scope and date.
+credit_risk_assessment,facility_lgd_basis,Record,,E,042,3.11,Loss tier evidence,The independent support for an uncalibrated facility loss tier.

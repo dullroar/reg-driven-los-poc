@@ -1,0 +1,7 @@
+code_set,code,label,external_scheme,external_code,sort_order,spec_section
+flood_determination.escrow_exception_basis,business_agricultural,Business commercial or agricultural purpose,,,2,3.12
+flood_determination.escrow_exception_basis,subordinate_senior_coverage,Subordinate lien with adequate senior coverage,,,3,3.12
+flood_determination.escrow_exception_basis,association_policy,Qualifying association policy,,,4,3.12
+flood_determination.escrow_exception_basis,home_equity_line,Home equity line,,,5,3.12
+flood_determination.escrow_exception_basis,nonperforming,Nonperforming loan,,,6,3.12
+flood_determination.escrow_exception_basis,short_term,Term no longer than 12 months,,,7,3.12

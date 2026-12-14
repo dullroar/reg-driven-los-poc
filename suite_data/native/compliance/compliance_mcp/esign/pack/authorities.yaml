@@ -1,0 +1,291 @@
+# Generated from specs/regimes/esign.md by scripts/check_regime_spec.py --export esign. Do not edit.
+regime: esign
+spec_revision: 4
+rules:
+  ESIGN-COVERAGE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:34d10ff9
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: Notwithstanding subsection (a), if a statute, regulation, or other rule of law requires that
+        information relating to a transaction or transactions in or affecting interstate or foreign commerce
+        be provided or made available to a consumer in writing, the use of an electronic record to provide
+        or make available (whichever is required) such information satisfies the requirement that such
+        information be in writing if—
+    - id: usc-15-7001-2024:1f03ea6e
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(5)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: This subsection does not apply to any records that are provided or made available to a consumer
+        who has consented prior to the effective date of this subchapter to receive such records in electronic
+        form as permitted by any statute, regulation, or other rule of law.
+    - id: usc-15-7001-2024:3b412310
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001 note (Effective Date)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: this title [enacting this subchapter] shall be effective on October 1, 2000.
+    - id: usc-15-7006:420a7da2
+      source: usc-15-7006
+      cite: 15 U.S.C. 7006(1)
+      source_sha256: b5a001f58747ff2488915834f23034361173173380190bd73d9cc175ed48bd1c
+      issue_date: 2024 edition of the United States Code
+      quote: means an individual who obtains, through a transaction, products or services which are used
+        primarily for personal, family, or household purposes
+  ESIGN-CONSENT-AFFIRMATIVE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:c10ce9c8
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(A)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: the consumer has affirmatively consented to such use and has not withdrawn such consent;
+    - id: ecfr-12-cfr-1002-4-2026-12-10:16e0514f
+      source: ecfr-12-cfr-1002-4-2026-12-10
+      cite: 12 CFR 1002.4(d)(2)
+      source_sha256: 4b928a032518f5ff2953cccf3514cb19b1053b0142c8f639d9a99d02cc4ebecc
+      issue_date: '2026-12-10'
+      quote: Where the disclosures under §§ 1002.5(b)(1), 1002.5(b)(2), 1002.5(d)(1), 1002.5(d)(2), 1002.13,
+        and 1002.14(a)(2) accompany an application accessed by the applicant in electronic form, these
+        disclosures may be provided to the applicant in electronic form on or with the application form,
+        without regard to the consumer consent or other provisions of the E-Sign Act.
+  ESIGN-CONSENT-NOT-WITHDRAWN:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:c10ce9c8
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(A)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: the consumer has affirmatively consented to such use and has not withdrawn such consent;
+    - id: usc-15-7001-2024:f64c4c42
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(4)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: A consumer's withdrawal of consent shall be effective within a reasonable period of time
+        after receipt of the withdrawal by the provider of the record. Failure to comply with paragraph
+        (1)(D) may, at the election of the consumer, be treated as a withdrawal of consent for purposes
+        of this paragraph.
+  ESIGN-STATEMENT-TIMING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:2adaf077
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: the consumer, prior to consenting, is provided with a clear and conspicuous statement—
+  ESIGN-STATEMENT-CONSPICUOUS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:2adaf077
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: the consumer, prior to consenting, is provided with a clear and conspicuous statement—
+  ESIGN-STATEMENT-PAPER-OPTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:d197db7b
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)(i)(I)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: informing the consumer of (I) any right or option of the consumer to have the record provided
+        or made available on paper or in nonelectronic form
+  ESIGN-STATEMENT-WITHDRAWAL-RIGHT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:15ec4f72
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)(i)(II)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: the right of the consumer to withdraw the consent to have the record provided or made available
+        in an electronic form and of any conditions, consequences (which may include termination of the
+        parties' relationship), or fees in the event of such withdrawal;
+  ESIGN-STATEMENT-CONSENT-SCOPE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:3820bd2e
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)(ii)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: informing the consumer of whether the consent applies (I) only to the particular transaction
+        which gave rise to the obligation to provide the record, or (II) to identified categories of records
+        that may be provided or made available during the course of the parties' relationship;
+  ESIGN-STATEMENT-WITHDRAWAL-PROCEDURE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:6f5c57ed
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)(iii)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: describing the procedures the consumer must use to withdraw consent as provided in clause
+        (i) and to update information needed to contact the consumer electronically; and
+  ESIGN-STATEMENT-CONTACT-UPDATE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:6f5c57ed
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)(iii)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: describing the procedures the consumer must use to withdraw consent as provided in clause
+        (i) and to update information needed to contact the consumer electronically; and
+  ESIGN-STATEMENT-PAPER-COPY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:e29629f4
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)(iv)(I)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: informing the consumer (I) how, after the consent, the consumer may, upon request, obtain
+        a paper copy of an electronic record
+  ESIGN-STATEMENT-PAPER-COPY-FEE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:e15a6a0e
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(B)(iv)(II)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: (II) whether any fee will be charged for such copy;
+  ESIGN-HARDWARE-SOFTWARE-STATEMENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:c23f7bc9
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(C)(i)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: prior to consenting, is provided with a statement of the hardware and software requirements
+        for access to and retention of the electronic records; and
+  ESIGN-ACCESS-DEMONSTRATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:5da56003
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(C)(ii)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: consents electronically, or confirms his or her consent electronically, in a manner that
+        reasonably demonstrates that the consumer can access information in the electronic form that will
+        be used to provide the information that is the subject of the consent; and
+  ESIGN-CHANGE-REQUIREMENTS-STATEMENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:bff7774a
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(D)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: if a change in the hardware or software requirements needed to access or retain electronic
+        records creates a material risk that the consumer will not be able to access or retain a subsequent
+        electronic record that was the subject of the consent, the person providing the electronic record—
+    - id: usc-15-7001-2024:f6a917c4
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(D)(i)(I)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: provides the consumer with a statement of (I) the revised hardware and software requirements
+        for access to and retention of the electronic records
+  ESIGN-CHANGE-WITHDRAWAL-TERMS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:f9ffc540
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(D)(i)(II)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: the right to withdraw consent without the imposition of any fees for such withdrawal and
+        without the imposition of any condition or consequence that was not disclosed under subparagraph
+        (B)(i); and
+  ESIGN-CHANGE-NEW-DEMONSTRATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:d026fd7a
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(D)(ii)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: (ii) again complies with subparagraph (C).
+    - id: usc-15-7001-2024:c23f7bc9
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(C)(i)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: prior to consenting, is provided with a statement of the hardware and software requirements
+        for access to and retention of the electronic records; and
+    - id: usc-15-7001-2024:5da56003
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(1)(C)(ii)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: consents electronically, or confirms his or her consent electronically, in a manner that
+        reasonably demonstrates that the consumer can access information in the electronic form that will
+        be used to provide the information that is the subject of the consent; and
+  ESIGN-RECEIPT-ACKNOWLEDGMENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:9cdb4e56
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(2)(B)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: If a law that was enacted prior to this chapter expressly requires a record to be provided
+        or made available by a specified method that requires verification or acknowledgment of receipt,
+        the record may be provided or made available electronically only if the method used provides verification
+        or acknowledgment of receipt (whichever is required).
+  ESIGN-ORAL-COMMUNICATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:a55ab649
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(c)(6)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: An oral communication or a recording of an oral communication shall not qualify as an electronic
+        record for purposes of this subsection except as otherwise provided under applicable law.
+  ESIGN-RECORD-RETAINABLE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: usc-15-7001-2024:3a612175
+      source: usc-15-7001-2024
+      cite: 15 U.S.C. 7001(e)
+      source_sha256: f66b287d3f8b919a1b60083ec2aa76b593b51c0a4dbd3f1d30fd9d907e9754db
+      issue_date: 2024 edition of the United States Code
+      quote: the legal effect, validity, or enforceability of an electronic record of such contract or
+        other record may be denied if such electronic record is not in a form that is capable of being
+        retained and accurately reproduced for later reference by all parties or persons who are entitled
+        to retain the contract or other record.

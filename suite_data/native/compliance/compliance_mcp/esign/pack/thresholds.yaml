@@ -1,0 +1,9 @@
+authority_note: >-
+  The date is regulatory (15 U.S.C. 7001 note, Effective Date, with 7001(c)(5)). The quotes are in
+  specs/regimes/esign.md. A reviewer confirms this.
+records:
+  - id: esign-15-usc-7001
+    effective_start: "2000-10-01"
+    effective_end: null
+    prior_consent_before: "2000-10-01"
+    authority_reference: "15 U.S.C. 7001(c)(5) and note (Effective Date); United States Code, 2024 edition"

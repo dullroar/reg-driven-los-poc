@@ -1,0 +1,465 @@
+# Generated from specs/regimes/elig.md by scripts/check_regime_spec.py --export elig. Do not edit.
+regime: elig
+spec_revision: 3
+rules:
+  ELIG-COVERAGE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3000-2026-12-07:ab770d8a
+      source: ecfr-12-cfr-613-3000-2026-12-07
+      cite: 12 CFR 613.3000(b)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-07'
+      quote: Farm Credit institutions that operate under titles I or II of the Act may provide financing
+        to a bona fide farmer or rancher, or producer or harvester of aquatic products for any agricultural
+        or aquatic purpose and for other credit needs.
+    - id: ecfr-12-cfr-613-3005-2026-12-07:27fd4d95
+      source: ecfr-12-cfr-613-3005-2026-12-07
+      cite: 12 CFR 613.3005
+      source_sha256: 69fd1583bc4dfd7064d1c26bb1c9c349b7f8698a55371ea23e79a596ab956d82
+      issue_date: '2026-12-07'
+      quote: It is the objective of each bank and association, except for banks for cooperatives, to provide
+        full credit
+    - id: ecfr-12-cfr-619-9060-2026-12-10:fb8ceb7d
+      source: ecfr-12-cfr-619-9060-2026-12-10
+      cite: 12 CFR 619.9060
+      source_sha256: b2c776d17f6452e58b68c5dd397303cd591b09f7f19b8920084667a31cad379e
+      issue_date: '2026-12-10'
+      quote: A bank for cooperatives is a bank that is operating under section 3.0 of the Act.
+    - id: ecfr-12-cfr-619-9020-2026-12-10:543a5d67
+      source: ecfr-12-cfr-619-9020-2026-12-10
+      cite: 12 CFR 619.9020
+      source_sha256: f56b30172210b88dc4a55d4dd282562a43878592adb615b13e392c21faaee98d
+      issue_date: '2026-12-10'
+      quote: Agricultural credit banks are those banks created by the merger of a Farm Credit Bank and
+        a bank for cooperatives pursuant to section 7.0 of the Act.
+    - id: ecfr-12-cfr-619-9140-2026-12-10:a510c90a
+      source: ecfr-12-cfr-619-9140-2026-12-10
+      cite: 12 CFR 619.9140
+      source_sha256: fccd4dae1af859403592ab58ea761807b8173a78262f0f5326b6cf9b6e840fe4
+      issue_date: '2026-12-10'
+      quote: includes Farm Credit Banks, agricultural credit banks, and banks for cooperatives, but excludes
+        bridge System banks chartered by the Farm Credit Administration Board pursuant to section 5.61C(h)(2)
+        of the Act.
+    - id: ecfr-12-cfr-614-4050-2026-12-10:b8a8601b
+      source: ecfr-12-cfr-614-4050-2026-12-10
+      cite: 12 CFR 614.4050(b)(2)
+      source_sha256: 519cc3878323176db479491520c49ee191ac2592179c1cbc24f831751ed3e661
+      issue_date: '2026-12-10'
+      quote: Farm Credit banks and associations that are direct lenders on loans of the type it is not
+        authorized to make, provided the borrower eligibility, membership, term, amount, loan security,
+        and stock or participation certificate requirements of the originating institution are met; and
+  ELIG-BORROWER-CATEGORY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3000-2026-12-07:badd1b30
+      source: ecfr-12-cfr-613-3000-2026-12-07
+      cite: 12 CFR 613.3000(b)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-07'
+      quote: may provide financing to a bona fide farmer or rancher, or producer or harvester of aquatic
+        products for any agricultural or aquatic purpose and for other credit needs.
+    - id: ecfr-12-cfr-613-3010-2026-12-07:ec83bdc0
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(a)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'A borrower is eligible for financing for a processing or marketing operation under titles
+        I and II of the Act only if the borrower:'
+    - id: ecfr-12-cfr-613-3020-2026-12-07:25d31ef8
+      source: ecfr-12-cfr-613-3020-2026-12-07
+      cite: 12 CFR 613.3020(a)
+      source_sha256: 8b3a47f8cb4c5877ae01b24aec3a5a51ace19d8faa85f2ccffe137009061e389
+      issue_date: '2026-12-07'
+      quote: An individual or legal entity that furnishes farm-related services to farmers and ranchers
+        that are directly related to their agricultural production is eligible to borrow
+    - id: ecfr-12-cfr-613-3030-2026-12-07:d6da7f6c
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(b)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Any rural homeowner is eligible to obtain financing on a rural home.
+  ELIG-PERSON-STATUS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3000-2026-12-07:af5474cf
+      source: ecfr-12-cfr-613-3000-2026-12-07
+      cite: 12 CFR 613.3000(a)(3)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-07'
+      quote: Person means a legal entity or an individual who is a citizen of the United States or a foreign
+        national who has been lawfully admitted into the United States either for permanent residency
+        pursuant to 8 U.S.C. 1101(a)(20) or on a visa pursuant to a provision in 8 U.S.C. 1101(a)(15)
+        that authorizes such individual to own property or operate or manage a business or a legal entity.
+  ELIG-LEGAL-ENTITY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3000-2026-12-07:2e0fba8c
+      source: ecfr-12-cfr-613-3000-2026-12-07
+      cite: 12 CFR 613.3000(a)(2)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-07'
+      quote: Legal entity means any partnership, corporation, estate, trust, or other legal entity that
+        is established pursuant to the laws of the United States, any State thereof, the Commonwealth
+        of Puerto Rico, the District of Columbia, or any tribal authority and is legally authorized to
+        conduct a business.
+  ELIG-FARMER:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3000-2026-12-07:e0c537b9
+      source: ecfr-12-cfr-613-3000-2026-12-07
+      cite: 12 CFR 613.3000(a)(1)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-07'
+      quote: Bona fide farmer or rancher means a person owning agricultural land or engaged in the production
+        of agricultural products, including aquatic products under controlled conditions.
+    - id: ecfr-12-cfr-619-9025-2026-12-10:38c74d43
+      source: ecfr-12-cfr-619-9025-2026-12-10
+      cite: 12 CFR 619.9025
+      source_sha256: 3c982c2ca7b06dd1e3805e267cca7f1b8022eae6c0786a2129fc7721b32015e5
+      issue_date: '2026-12-10'
+      quote: Land improved or unimproved which is devoted to or available for the production of crops
+        and other products such as but not limited to fruits and timber or for the raising of livestock.
+  ELIG-AQUATIC:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3000-2026-12-07:27886b4c
+      source: ecfr-12-cfr-613-3000-2026-12-07
+      cite: 12 CFR 613.3000(a)(4)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-07'
+      quote: Producer or harvester of aquatic products means a person engaged in producing or harvesting
+        aquatic products for economic gain in open waters under uncontrolled conditions.
+  ELIG-SPECULATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3005-2026-12-07:2a550acb
+      source: ecfr-12-cfr-613-3005-2026-12-07
+      cite: 12 CFR 613.3005
+      source_sha256: 69fd1583bc4dfd7064d1c26bb1c9c349b7f8698a55371ea23e79a596ab956d82
+      issue_date: '2026-12-07'
+      quote: Credit shall not be extended where investment in agricultural assets for speculative appreciation
+        is a primary factor.
+  ELIG-TOTAL-AGRICULTURAL:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3005-2026-12-07:9b9f1778
+      source: ecfr-12-cfr-613-3005-2026-12-07
+      cite: 12 CFR 613.3005
+      source_sha256: 69fd1583bc4dfd7064d1c26bb1c9c349b7f8698a55371ea23e79a596ab956d82
+      issue_date: '2026-12-07'
+      quote: conservative credit to less than full-time farmers for agricultural enterprises, and more
+        restricted credit for other credit requirements as needed to ensure a sound credit package or
+        to accommodate a borrower's needs as long as the total credit results in being primarily an agricultural
+        loan. However, the part-time farmer who needs to seek off-farm employment to supplement farm income
+        or who desires to supplement off-farm income by living in a rural area and is carrying on a valid
+        agricultural operation, shall have availability of credit for mortgages, other agricultural purposes,
+        and family needs in the preferred position along with full-time farmers.
+    - id: fr-62-4429:7d6349b6
+      source: fr-62-4429
+      cite: 62 FR 4429 (Jan. 30, 1997) at 4436
+      source_sha256: cd410f52610ba37d683a4ac68f867a42549eb195ab9e2d7dff8b85163dba519f
+      quote: will continue to govern the scope of financing for both agricultural and non-agricultural
+        purposes.
+  ELIG-NONFARM-PURPOSE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3005-2026-12-07:28d7c53a
+      source: ecfr-12-cfr-613-3005-2026-12-07
+      cite: 12 CFR 613.3005
+      source_sha256: 69fd1583bc4dfd7064d1c26bb1c9c349b7f8698a55371ea23e79a596ab956d82
+      issue_date: '2026-12-07'
+      quote: Loans to farmers shall be on an increasingly conservative basis as the emphasis moves away
+        from the full-time bona fide farmer to the point where agricultural needs only will be financed
+        for the applicant whose business is essentially other than farming.
+    - id: fr-62-4429:f138442d
+      source: fr-62-4429
+      cite: 62 FR 4429 (Jan. 30, 1997) at 4436
+      source_sha256: cd410f52610ba37d683a4ac68f867a42549eb195ab9e2d7dff8b85163dba519f
+      quote: authorized to finance the agricultural, aquatic and other credit needs of bona fide farmers,
+        ranchers and aquatic producers or harvesters.
+  ELIG-PM-ELIGIBILITY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3010-2026-12-07:43604aee
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(a)(1)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: Is a bona fide farmer, rancher, or producer or harvester of aquatic products who regularly
+        produces some portion of the throughput used in the processing or marketing operation; or
+    - id: ecfr-12-cfr-613-3010-2026-12-07:9748f60f
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(a)(2)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: in which eligible borrowers under § 613.3000(b) own more than 50 percent of the voting stock
+        or equity and regularly produce some portion of the throughput used in the processing or marketing
+        operation; or
+    - id: ecfr-12-cfr-613-3010-2026-12-07:e253af7b
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(a)(3)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'in which eligible borrowers under § 613.3000(b) own 50 percent or less of the voting stock
+        or equity, regularly produce some portion of the throughput used in the processing or marketing
+        operation and: (i) Exercise majority voting control over the legal entity; or (ii) Constitute
+        a majority of the directors of a corporation, general partners of a limited partnership, or managing
+        members of a limited liability company who exercise control over the legal entity'
+    - id: ecfr-12-cfr-613-3010-2026-12-07:a0ac7e2c
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(a)(4)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: (i) Own at least 25 percent of the voting stock or equity in the processing or marketing
+        operation; (ii) Regularly produce 20 percent or more of the throughput used in the processing
+        or marketing operation; (iii) Maintain representation on the board of directors or in the applicable
+        management structure of the entity.
+    - id: ecfr-12-cfr-613-3010-2026-12-07:dd51a3d8
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(a)(5)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'Is a legal entity not eligible under paragraph (a)(1) of this section that is a direct extension
+        or outgrowth of an eligible borrower''s operation and meets all of the following criteria: (i)
+        The legal entity was created for the primary purpose of processing or marketing the eligible borrower''s
+        throughput and would not exist but for the eligible borrower''s involvement, (ii) The legal entity
+        fulfills a business need and supports the operation of the eligible borrower through product branding
+        or other value-added business activity directly related to the operations of the eligible borrower,
+        (iii) The legal entity and the eligible borrower coordinate to operate in a functionally integrated
+        manner, and (iv) The legal entity regularly receives throughput produced by the eligible borrower
+        representing either: (A) At least 20 percent of the throughput used by the legal entity in the
+        processing or marketing operation; or (B) At least 50 percent of the eligible borrower''s total
+        output of the commodity processed or marketed.'
+  ELIG-PM-BASIS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3010-2026-12-07:ec83bdc0
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(a)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'A borrower is eligible for financing for a processing or marketing operation under titles
+        I and II of the Act only if the borrower:'
+  ELIG-PM-DOCUMENTATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3010-2026-12-07:1b082afb
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'board of directors of each System institution making processing and marketing loans to legal
+        entities under authority of this section must adopt a policy that addresses eligibility requirements
+        for such entities and ensures that the institution, at a minimum, develops and implements:'
+    - id: ecfr-12-cfr-613-3010-2026-12-07:0c86bbdc
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)(1)(i)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: Eligible borrower ownership, control, throughput, integration of operations and other factors,
+        as applicable, sufficient to establish eligibility of legal entities at the time a loan is made
+        under this section; and
+    - id: ecfr-12-cfr-613-3010-2026-12-07:8306bb09
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)(1)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'Procedures on how, at or before the time a loan is made, the institution will document:'
+    - id: fr-73-30460:1f9c685a
+      source: fr-73-30460
+      cite: 73 FR 30460 (May 28, 2008) at 30474
+      source_sha256: d219ba46d41803a4fb9fcfd0272e3864936922a9a79f21834b0792d2e649d62f
+      quote: eligibility for a System loan is always determined at or before the time the loan is
+  ELIG-PM-INTENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3010-2026-12-07:1b082afb
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'board of directors of each System institution making processing and marketing loans to legal
+        entities under authority of this section must adopt a policy that addresses eligibility requirements
+        for such entities and ensures that the institution, at a minimum, develops and implements:'
+    - id: ecfr-12-cfr-613-3010-2026-12-07:793dbb7f
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)(1)(ii)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: Each legal entity's plan and intent for maintaining eligible borrower ownership, control,
+        throughput, and integration of operations, as applicable, during the duration of the loan;
+    - id: ecfr-12-cfr-613-3010-2026-12-07:8306bb09
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)(1)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'Procedures on how, at or before the time a loan is made, the institution will document:'
+  ELIG-PM-INTEGRATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3010-2026-12-07:1b082afb
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'board of directors of each System institution making processing and marketing loans to legal
+        entities under authority of this section must adopt a policy that addresses eligibility requirements
+        for such entities and ensures that the institution, at a minimum, develops and implements:'
+    - id: ecfr-12-cfr-613-3010-2026-12-07:cea90e53
+      source: ecfr-12-cfr-613-3010-2026-12-07
+      cite: 12 CFR 613.3010(d)(3)
+      source_sha256: 25675f6f64f489d035902e31b94b9092b5ea3527d432968186c12bf7f51c0322
+      issue_date: '2026-12-07'
+      quote: 'Procedures for determining functional integration for loans made under paragraph (a)(5)
+        of this section that require consideration of all relevant facts and circumstances, which include
+        the extent to which: (i) The operations share resources such as management, employees, facilities,
+        and equipment; (ii) The operations are conducted in coordination with or reliance upon each other;
+        and (iii) The eligible borrower and legal entity are dependent upon each other for economic success.'
+  ELIG-SERVICE-BORROWER:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3020-2026-12-07:6964c923
+      source: ecfr-12-cfr-613-3020-2026-12-07
+      cite: 12 CFR 613.3020(a)
+      source_sha256: 8b3a47f8cb4c5877ae01b24aec3a5a51ace19d8faa85f2ccffe137009061e389
+      issue_date: '2026-12-07'
+      quote: An individual or legal entity that furnishes farm-related services to farmers and ranchers
+        that are directly related to their agricultural production is eligible to borrow from a Farm Credit
+        bank or association that operates under titles I or II of the Act.
+  ELIG-SERVICE-PURPOSE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3020-2026-12-07:294d97eb
+      source: ecfr-12-cfr-613-3020-2026-12-07
+      cite: 12 CFR 613.3020(b)(1)
+      source_sha256: 8b3a47f8cb4c5877ae01b24aec3a5a51ace19d8faa85f2ccffe137009061e389
+      issue_date: '2026-12-07'
+      quote: All of the farm-related business activities of an eligible borrower who derives more than
+        50 percent of its annual income (as consistently measured on either a gross sales or net sales
+        basis) from furnishing farm-related services
+    - id: ecfr-12-cfr-613-3020-2026-12-07:eee00a9c
+      source: ecfr-12-cfr-613-3020-2026-12-07
+      cite: 12 CFR 613.3020(b)(2)
+      source_sha256: 8b3a47f8cb4c5877ae01b24aec3a5a51ace19d8faa85f2ccffe137009061e389
+      issue_date: '2026-12-07'
+      quote: Only the farm-related services activities of an eligible borrower who derives 50 percent
+        or less of its annual income (as consistently measured on either a gross sales or net sales basis)
+  ELIG-SERVICE-LIMIT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3020-2026-12-07:d3b55f6b
+      source: ecfr-12-cfr-613-3020-2026-12-07
+      cite: 12 CFR 613.3020(c)
+      source_sha256: 8b3a47f8cb4c5877ae01b24aec3a5a51ace19d8faa85f2ccffe137009061e389
+      issue_date: '2026-12-07'
+      quote: The authority of Farm Credit banks and associations operating under section 1.7(a) of the
+        Act to finance eligible farm-related service businesses under paragraphs (b)(1) and (b)(2) of
+        this section is limited to necessary capital structures, equipment, and initial working capital.
+  ELIG-RURAL-HOMEOWNER:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3030-2026-12-07:ef7a2858
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(a)(1)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Rural homeowner means an individual who resides in a rural area and is not a bona fide farmer,
+        rancher, or producer or harvester of aquatic products.
+  ELIG-RURAL-AREA:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3030-2026-12-07:93433921
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(a)(3)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Rural area means open country within a State or the Commonwealth of Puerto Rico, which may
+        include a town or village that has a population of not more than 2,500 persons.
+    - id: ecfr-12-cfr-613-3030-2026-12-07:cf8a98ae
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(a)(2)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Rural home means a single-family moderately priced dwelling located in a rural area that
+        will be owned and occupied as the rural homeowner's principal residence.
+  ELIG-RURAL-DWELLING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3030-2026-12-07:cf8a98ae
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(a)(2)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Rural home means a single-family moderately priced dwelling located in a rural area that
+        will be owned and occupied as the rural homeowner's principal residence.
+  ELIG-RURAL-PRICE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3030-2026-12-07:1a358d53
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(a)(4)(i)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Satisfies the criteria in section 8.0 of the Act pertaining to rural home loans that collateralize
+        securities that are guaranteed by the Federal Agricultural Mortgage Corporation; or
+    - id: ecfr-12-cfr-613-3030-2026-12-07:dcb12e04
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(a)(4)(ii)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Is otherwise determined to be moderately priced for housing values for the rural area where
+        it is located, as documented by data from a credible, independent, and recognized national or
+        regional source, such as a Federal, State, or local government agency, or an industry source.
+        Housing values at or below the 75th percentile of values reflected in such data will be deemed
+        moderately priced.
+    - id: fr-62-4429:e06dd847
+      source: fr-62-4429
+      cite: 62 FR 4429 (Jan. 30, 1997) at 4439
+      source_sha256: cd410f52610ba37d683a4ac68f867a42549eb195ab9e2d7dff8b85163dba519f
+      quote: FCS institutions will be permitted to finance rural housing that exceeds the 75th percentile
+        of housing values in a rural area only if they determine that the housing in question is moderately
+        priced for the rural community where it is located
+  ELIG-RURAL-PURPOSE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3030-2026-12-07:3f9cf3f0
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(c)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: Loans may be made to rural homeowners for the purpose of buying, building, remodeling, improving,
+        repairing rural homes, and refinancing existing indebtedness thereon.
+  ELIG-RURAL-ONE-HOME:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-613-3030-2026-12-07:9e704178
+      source: ecfr-12-cfr-613-3030-2026-12-07
+      cite: 12 CFR 613.3030(b)
+      source_sha256: 0ac596fc25c1c44a3244cb15bfbfcdecffb4d093344d520d633118151ae69f0b
+      issue_date: '2026-12-07'
+      quote: No borrower shall have a loan from the Farm Credit System on more than one rural home at
+        any one time.

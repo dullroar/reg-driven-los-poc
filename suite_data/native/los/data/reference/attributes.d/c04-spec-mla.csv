@@ -1,0 +1,6 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,mla_transaction_evidence,Record,,E,240,3.4,MLA transaction evidence,Purpose and secured transaction evidence.
+credit_request,mla_consumer_checks,Record,,E,241,3.4,MLA consumer checks,Per consumer source and status check evidence.
+credit_request,mla_mapr_evidence,Record,,E,242,3.4,MLA rate evidence,Cash flow and charge evidence.
+credit_request,mla_terms_evidence,Record,,E,243,3.4,MLA terms evidence,Loan term restrictions and exceptions.
+credit_request,mla_disclosure_evidence,Record,,E,244,3.4,MLA disclosure evidence,Written and oral delivery evidence.

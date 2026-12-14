@@ -1,0 +1,4 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,flood_contents_collateral,Record,,E,159,5 AR-16,Flood contents collateral,The pledged contents and their building with documented insurance limits.
+insurance_policy,flood_contents_building_id,Text,,E,159,5 AR-16,Contents building,The building that contains the pledged contents covered by this policy.
+insurance_policy,flood_private_acceptance,Record,,E,162,5 AR-16,Private flood policy review,The documented staff decision and the policy facts reviewed for this private coverage.

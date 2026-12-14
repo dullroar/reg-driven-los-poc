@@ -1,0 +1,11 @@
+citation: CEV pack transaction value thresholds (12 CFR 614.4260 and 614.4265)
+source_type: reference_data
+authority_note: Each value is regulatory and each value is in a quote of the specification. The
+  effective start is 1995-01-04, the date on which the rule of 59 FR 46725 took effect (60 FR 2683).
+  A date before it has no threshold record, so the evaluator does not compare a value.
+records:
+- effective_start: '1995-01-04'
+  appraisal_threshold: 250000
+  business_loan_threshold: 1000000
+  certified_appraiser_threshold: 1000000
+  income_capacity_threshold: 250000

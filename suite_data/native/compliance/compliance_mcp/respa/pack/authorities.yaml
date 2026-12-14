@@ -1,0 +1,1030 @@
+# Generated from specs/regimes/respa.md by scripts/check_regime_spec.py --export respa. Do not edit.
+regime: respa
+spec_revision: 6
+rules:
+  RESPA-COVERAGE-SECURITY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-2-2026-12-07:422c7453
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Federally related mortgage loan)(1)(i)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: 'That is secured by a first or subordinate lien on residential real property, including a
+        refinancing of any secured loan on residential real property, upon which there is either:'
+    - id: ecfr-12-cfr-1024-2-2026-12-07:3a8c8e4b
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Federally related mortgage loan)(1)(i)(A)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Located or, following settlement, will be constructed using proceeds of the loan, a structure
+        or structures designed principally for occupancy of from one to four families
+    - id: ecfr-12-cfr-1024-2-2026-12-07:586c8da8
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Federally related mortgage loan)(1)(i)(B)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Located or, following settlement, will be placed using proceeds of the loan, a manufactured
+        home; and
+    - id: ecfr-12-cfr-1024-2-2026-12-07:f72f3144
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Federally related mortgage loan)(2)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Any installment sales contract, land contract, or contract for deed on otherwise qualifying
+        residential property is a federally related mortgage loan if the contract is funded in whole or
+        in part by proceeds of a loan made by any maker of mortgage loans
+  RESPA-COVERAGE-LENDER:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-2-2026-12-07:b0e15cbe
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b)(1)(ii)(A)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Is made in whole or in part by any lender that is either regulated by or whose deposits or
+        accounts are insured by any agency of the Federal Government;
+    - id: ecfr-12-cfr-1024-2-2026-12-07:c1d6bd4e
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b)(1)(ii)(B)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: 'Is made in whole or in part, or is insured, guaranteed, supplemented, or assisted in any
+        way:'
+    - id: ecfr-12-cfr-1024-2-2026-12-07:00d307e3
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b)(1)(ii)(C)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Is intended to be sold by the originating lender to the Federal National Mortgage Association,
+        the Government National Mortgage Association, the Federal Home Loan Mortgage Corporation
+    - id: ecfr-12-cfr-1024-2-2026-12-07:edd792dd
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b)(1)(ii)(D)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Is made in whole or in part by a “creditor,” as defined in section 103(g) of the Consumer
+        Credit Protection Act (15 U.S.C. 1602(g)), that makes or invests in residential real estate loans
+        aggregating more than $1,000,000 per year. For purposes of this definition, the term “creditor”
+        does not include any agency or instrumentality of any State
+    - id: ecfr-12-cfr-1024-2-2026-12-07:2e9e34c6
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b)(1)(ii)(E)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Is originated either by a dealer or, if the obligation is to be assigned to any maker of
+        mortgage loans specified in paragraphs (1)(ii)(A) through (D) of this definition, by a mortgage
+        broker; or
+    - id: ecfr-12-cfr-1024-2-2026-12-07:f0a89b9d
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b)(1)(ii)(F)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Is the subject of a home equity conversion mortgage, also frequently called a “reverse mortgage,”
+        issued by any maker of mortgage loans specified in paragraphs (1)(ii)(A) through (D) of this definition.
+  RESPA-COVERAGE-STATE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-2-2026-12-07:d51ada1c
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Federally related mortgage loan)(3)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: If the residential real property securing a mortgage loan is not located in a State, the
+        loan is not a federally related mortgage loan.
+    - id: ecfr-12-cfr-1024-2-2026-12-07:58f14260
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (State)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: any state of the United States, the District of Columbia, the Commonwealth of Puerto Rico,
+        and any territory or possession of the United States.
+  RESPA-EXEMPT-BUSINESS-PURPOSE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-5-2026-12-07:26f96f57
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(2)
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: An extension of credit primarily for a business, commercial, or agricultural purpose, as
+        defined by 12 CFR 1026.3(a)(1) of Regulation Z.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:f0dc1dee
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(a)
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: RESPA and this part apply to federally related mortgage loans, except as provided in paragraphs
+        (b) and (d) of this section.
+    - id: ecfr-12-cfr-1026-3-2026-12-10:84f207b0
+      source: ecfr-12-cfr-1026-3-2026-12-10
+      cite: 12 CFR 1026.3(a)(1)
+      source_sha256: 0f84dc75bf434b13716984b51b2bc879d56d7f940f7db1a024d62f6089bb6c80
+      issue_date: '2026-12-10'
+      quote: An extension of credit primarily for a business, commercial or agricultural purpose.
+  RESPA-EXEMPT-TEMPORARY-FINANCING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-5-2026-12-07:2afd37cb
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(3), construction loan used as permanent financing
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: The exemption for temporary financing does not apply to a loan made to finance construction
+        of 1- to 4-family residential property if the loan is used as, or may be converted to, permanent
+        financing by the same lender or is used to finance transfer of title to the first user.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:c48c8dd2
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(3), commitment for permanent financing
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: If a lender issues a commitment for permanent financing, with or without conditions, the
+        loan is covered by this part.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:f637930f
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(3), term of two years or more
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: other than a loan to a bona fide builder (a person who regularly constructs 1- to 4-family
+        residential structures for sale or lease), is subject to this part if its term is for two years
+        or more.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:64d06829
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(3), security interest
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: in which a lender takes a security interest in otherwise covered 1- to 4-family residential
+        property is not covered by RESPA and this part.
+  RESPA-EXEMPT-VACANT-LAND:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-5-2026-12-07:95787183
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(4), two years
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: Any loan secured by vacant or unimproved property, unless within two years from the date
+        of the settlement of the loan, a structure or a manufactured home will be constructed or placed
+        on the real property using the loan proceeds.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:57978c4c
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(4), lien on that property
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: If a loan for a structure or manufactured home to be placed on vacant or unimproved property
+        will be secured by a lien on that property, the transaction is covered by this part.
+  RESPA-EXEMPT-TRANSACTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-5-2026-12-07:bf011019
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(5)
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: Any assumption in which the lender does not have the right expressly to approve a subsequent
+        person as the borrower on an existing federally related mortgage loan.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:6e20a084
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(6)
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: Any conversion of a federally related mortgage loan to different terms that are consistent
+        with provisions of the original mortgage instrument, as long as a new note is not required
+    - id: ecfr-12-cfr-1024-5-2026-12-07:f0954593
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(7), secondary market transfer
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: A bona fide transfer of a loan obligation in the secondary market is not covered by RESPA
+        and this part
+    - id: ecfr-12-cfr-1024-5-2026-12-07:72dbd6c3
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(7), table funding
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: Mortgage broker transactions that are table-funded are not secondary market transactions.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:96342af5
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(b)(7), dealer loan
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: Neither the creation of a dealer loan or dealer consumer credit contract, nor the first assignment
+        of such loan or contract to a lender, is a secondary market transaction
+    - id: ecfr-12-cfr-1024-2-2026-12-07:43722aad
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Refinancing)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: The following shall not be treated as a refinancing, even when the existing obligation is
+        satisfied and replaced by a new obligation with the same lender
+    - id: ecfr-12-cfr-1026-20-2026-12-10:6b19982a
+      source: ecfr-12-cfr-1026-20-2026-12-10
+      cite: 12 CFR 1026.20(a)
+      source_sha256: eb0fc8999fd482c552560cd3bc9719066e4d23460d80560c94f0953f2327e3a8
+      issue_date: '2026-12-10'
+      quote: A refinancing is a new transaction requiring new disclosures to the consumer.
+    - id: fr-59-6506:467f7d94
+      source: fr-59-6506
+      cite: 59 FR 6506 (1994-02-10), final rule, Regulation X, refinancings and subordinate liens, preamble,
+        2. Refinancing Transactions
+      source_sha256: bc90e3a8eaac1e3e8a32b27c1f4447807f5f3c6e60969e51f3941cbf9a122aa0
+      issue_date: '1994-02-10'
+      quote: If the transaction only involves a modification of an existing obligation with the same borrower
+        (except for converting a fixed-term obligation to a variable rate obligation, see Sec. 226.19(b),
+        Regulation Z), the transaction is not covered
+  RESPA-REFERRAL-FEE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-14-2026-12-07:c5d139c2
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(b)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: No person shall give and no person shall accept any fee, kickback or other thing of value
+        pursuant to any agreement or understanding, oral or otherwise, that business incident to or part
+        of a settlement service involving a federally related mortgage loan shall be referred to any person.
+    - id: ecfr-12-cfr-1024-14-2026-12-07:851e2fe1
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: 'Fees, salaries, compensation, or other payments. (1) Section 8 of RESPA permits:'
+    - id: ecfr-12-cfr-1024-14-2026-12-07:2fd4e102
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)(i)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: A payment to an attorney at law for services actually rendered;
+    - id: ecfr-12-cfr-1024-14-2026-12-07:90a3646c
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)(ii)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: A payment by a title company to its duly appointed agent for services actually performed
+        in the issuance of a policy of title insurance;
+    - id: ecfr-12-cfr-1024-14-2026-12-07:e55ba2e4
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)(iii)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: A payment by a lender to its duly appointed agent or contractor for services actually performed
+        in the origination, processing, or funding of a loan;
+    - id: ecfr-12-cfr-1024-14-2026-12-07:0e8d03f6
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)(iv)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: A payment to any person of a bona fide salary or compensation or other payment for goods
+        or facilities actually furnished or for services actually performed;
+    - id: ecfr-12-cfr-1024-14-2026-12-07:403abcf1
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)(v)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: A payment pursuant to cooperative brokerage and referral arrangements or agreements between
+        real estate agents and real estate brokers.
+    - id: ecfr-12-cfr-1024-14-2026-12-07:15bbaa6f
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)(vi)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: Normal promotional and educational activities that are not conditioned on the referral of
+        business and that do not involve the defraying of expenses that otherwise would be incurred by
+        persons in a position to refer settlement services or business incident thereto; or
+    - id: ecfr-12-cfr-1024-14-2026-12-07:e5df0fbe
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(1)(vii)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: An employer's payment to its own employees for any referral activities.
+    - id: ecfr-12-cfr-1024-14-2026-12-07:eb9dec7c
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(e)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: When a thing of value is received repeatedly and is connected in any way with the volume
+        or value of the business referred, the receipt of the thing of value is evidence that it is made
+        pursuant to an agreement or understanding for the referral of business.
+    - id: ecfr-12-cfr-1024-14-2026-12-07:b25583c5
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(2)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: If the payment of a thing of value bears no reasonable relationship to the market value of
+        the goods or services provided, then the excess is not for services or goods actually performed
+        or provided.
+  RESPA-UNEARNED-FEE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-14-2026-12-07:8fc2e22c
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(c), split of a charge
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: No person shall give and no person shall accept any portion, split, or percentage of any
+        charge made or received for the rendering of a settlement service in connection with a transaction
+        involving a federally related mortgage loan other than for services actually performed.
+    - id: ecfr-12-cfr-1024-14-2026-12-07:4689f96e
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(c), unearned fee
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: A charge by a person for which no or nominal services are performed or for which duplicative
+        fees are charged is an unearned fee and violates this section.
+    - id: ecfr-12-cfr-1024-14-2026-12-07:351d73d7
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(g)(3)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: such payment must be for services that are actual, necessary and distinct from the primary
+        services provided by such person.
+  RESPA-AFBA-DISCLOSURE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-15-2026-12-07:27bd5302
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b), first sentence
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: An affiliated business arrangement is not a violation of section 8 of RESPA (12 U.S.C. 2607)
+        and of § 1024.14 if the conditions set forth in this section are satisfied.
+    - id: usc-12-2607:9c9d2d95
+      source: usc-12-2607
+      cite: 12 U.S.C. 2607(c)(4), so long as
+      source_sha256: 117c1b494eaa6d440bc001b5de797dc52e742ffd805207ffbc89f1c73260fd39
+      quote: affiliated business arrangements so long as (A) a disclosure is made of the existence of
+        such an arrangement to the person being referred
+    - id: ecfr-12-cfr-1024-15-2026-12-07:e26e0fe8
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1), written disclosure
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: The person making each referral has provided to each person whose business is referred a
+        written disclosure, in the format of the Affiliated Business Arrangement Disclosure Statement
+        set forth in appendix D of this part
+    - id: ecfr-12-cfr-1024-15-2026-12-07:9388c520
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1), separate piece of paper
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: The disclosures must be provided on a separate piece of paper no later than the time of each
+        referral
+    - id: ecfr-12-cfr-1024-3-2026-12-10:ec392c5a
+      source: ecfr-12-cfr-1024-3-2026-12-10
+      cite: 12 CFR 1024.3
+      source_sha256: 6f52b1f94feb0cc41622937b93424b46bb1f2d727350a4271c9ffda4e740f6b5
+      issue_date: '2026-12-10'
+      quote: The disclosures required by this part may be provided in electronic form, subject to compliance
+        with the consumer consent and other applicable provisions of the Electronic Signatures in Global
+        and National Commerce Act (E-Sign Act)
+    - id: ecfr-12-cfr-1024-15-2026-12-07:5b6a18e5
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1)(iii)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Failure to comply with the disclosure requirements of this section may be overcome if the
+        person making a referral can prove by a preponderance of the evidence that procedures reasonably
+        adopted to result in compliance with these conditions have been maintained
+  RESPA-AFBA-DISCLOSURE-CONTENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-15-2026-12-07:27bd5302
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b), first sentence
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: An affiliated business arrangement is not a violation of section 8 of RESPA (12 U.S.C. 2607)
+        and of § 1024.14 if the conditions set forth in this section are satisfied.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:ebcfb19d
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: of the nature of the relationship (explaining the ownership and financial interest) between
+        the provider of settlement services (or business incident thereto) and the person making the referral
+        and of an estimated charge or range of charges generally made by such provider
+    - id: ecfr-12-cfr-1024-15-2026-12-07:5b6a18e5
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1)(iii)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Failure to comply with the disclosure requirements of this section may be overcome if the
+        person making a referral can prove by a preponderance of the evidence that procedures reasonably
+        adopted to result in compliance with these conditions have been maintained
+  RESPA-AFBA-DISCLOSURE-TIMING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-15-2026-12-07:27bd5302
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b), first sentence
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: An affiliated business arrangement is not a violation of section 8 of RESPA (12 U.S.C. 2607)
+        and of § 1024.14 if the conditions set forth in this section are satisfied.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:4f5c7cf2
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: no later than the time of each referral or, if the lender requires use of a particular provider,
+        the time of loan application
+    - id: ecfr-12-cfr-1024-15-2026-12-07:3adebb8d
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1)(i)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: may be satisfied at the time that the good faith estimate or a statement under § 1024.7(d)
+        is provided; and
+    - id: ecfr-12-cfr-1024-15-2026-12-07:232aa2db
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1)(ii)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: the attorney or law firm shall provide the disclosures no later than the time the attorney
+        or law firm is engaged by the client.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:5b6a18e5
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(1)(iii)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Failure to comply with the disclosure requirements of this section may be overcome if the
+        person making a referral can prove by a preponderance of the evidence that procedures reasonably
+        adopted to result in compliance with these conditions have been maintained
+    - id: ecfr-12-cfr-1024-15-2026-12-07:3d8c250f
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b), inconsistency with the statute
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Paragraph (b)(1) of this section shall not apply to the extent it is inconsistent with section
+        8(c)(4)(A) of RESPA (12 U.S.C. 2607(c)(4)(A)).
+    - id: usc-12-2607:eb806666
+      source: usc-12-2607
+      cite: 12 U.S.C. 2607(c)(4)(A)(ii), three business days
+      source_sha256: 117c1b494eaa6d440bc001b5de797dc52e742ffd805207ffbc89f1c73260fd39
+      quote: in the case of a referral made by telephone, within 3 business days after the referral by
+        telephone
+    - id: usc-12-2607:a4476c47
+      source: usc-12-2607
+      cite: 12 U.S.C. 2607(c)(4)(A)(ii), abbreviated verbal disclosure
+      source_sha256: 117c1b494eaa6d440bc001b5de797dc52e742ffd805207ffbc89f1c73260fd39
+      quote: an abbreviated verbal disclosure of the existence of the arrangement and the fact that a
+        written disclosure will be provided within 3 business days shall be made to the person being referred
+        during the telephone referral
+    - id: usc-12-2607:8b1f7555
+      source: usc-12-2607
+      cite: 12 U.S.C. 2607(c)(4)(A)(iii)
+      source_sha256: 117c1b494eaa6d440bc001b5de797dc52e742ffd805207ffbc89f1c73260fd39
+      quote: in the case of a referral by a lender (including a referral by a lender to an affiliated
+        lender), at the time the estimates required under section 2604(c) of this title are provided (notwithstanding
+        clause (i) or (ii))
+    - id: usc-12-2604:a6252b71
+      source: usc-12-2604
+      cite: 12 U.S.C. 2604(c)
+      source_sha256: 4b48d888cb586566c4bd9d50e7fadc80895e8ac6bf8703b0fa053c8914eaba36
+      quote: Each lender shall include with the booklet a good faith estimate of the amount or range of
+        charges for specific settlement services the borrower is likely to incur in connection with the
+        settlement as prescribed by the Bureau.
+    - id: ecfr-12-cfr-1024-5-2026-12-07:f83959ac
+      source: ecfr-12-cfr-1024-5-2026-12-07
+      cite: 12 CFR 1024.5(d)
+      source_sha256: b8df0d70d48bbdf8c9f5fb93fe5fc8dfe6ae60b193c75746def220a9edc76776
+      issue_date: '2026-12-07'
+      quote: 'Sections 1024.6, 1024.7, 1024.8, 1024.10, and 1024.33(a) do not apply to a federally related
+        mortgage loan: (1) That is subject to the special disclosure requirements for certain consumer
+        credit transactions secured by real property set forth in Regulation Z, 12 CFR 1026.19(e), (f),
+        and (g)'
+    - id: fr-78-79730:0963101e
+      source: fr-78-79730
+      cite: 78 FR 79730 (2013-12-31), final rule, integrated mortgage disclosures, comment 29(a)-4.ii
+        of Regulation Z
+      source_sha256: 39313405a998c02f9a279ad07e48e4c332e008c16a9af786e46d442bbd7fd1d2
+      issue_date: '2013-12-31'
+      quote: compliance with the requirements of Sec. Sec. 1026.19(e) and (f), 1026.37, and 1026.38 satisfies
+        the requirements of sections 4 and 5 of RESPA
+  RESPA-AFBA-REQUIRED-USE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-15-2026-12-07:27bd5302
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b), first sentence
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: An affiliated business arrangement is not a violation of section 8 of RESPA (12 U.S.C. 2607)
+        and of § 1024.14 if the conditions set forth in this section are satisfied.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:d8cbb961
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(2)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: No person making a referral has required (as defined in § 1024.2, “required use”) any person
+        to use any particular provider of settlement services or business incident thereto, except if
+        such person is a lender, for requiring a buyer, borrower or seller to pay for the services of
+        an attorney, credit reporting agency, or real estate appraiser chosen by the lender to represent
+        the lender's interest in a real estate transaction
+    - id: ecfr-12-cfr-1024-2-2026-12-07:aec0d41e
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Required use)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: However, the offering of a package (or combination of settlement services) or the offering
+        of discounts or rebates to consumers for the purchase of multiple settlement services does not
+        constitute a required use. Any package or discount must be optional to the purchaser.
+  RESPA-AFBA-RETURN:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-15-2026-12-07:27bd5302
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b), first sentence
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: An affiliated business arrangement is not a violation of section 8 of RESPA (12 U.S.C. 2607)
+        and of § 1024.14 if the conditions set forth in this section are satisfied.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:4b181769
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(3)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: The only thing of value that is received from the arrangement other than payments listed
+        in § 1024.14(g) is a return on an ownership interest or franchise relationship.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:d5f740d2
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(3)(ii)(B)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Any payment which varies according to the relative amount of referrals by the different recipients
+        of similar payments; or
+    - id: ecfr-12-cfr-1024-15-2026-12-07:25426b93
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(3)(i)(B)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Bona fide business loans, advances, and capital or equity contributions between entities
+        in an affiliate relationship (in any direction), are not prohibited
+    - id: ecfr-12-cfr-1024-15-2026-12-07:2a4c0536
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(3)(ii)(A)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Any payment which has as a basis of calculation no apparent business motive other than distinguishing
+        among recipients of payments on the basis of the amount of their actual, estimated or anticipated
+        referrals;
+    - id: ecfr-12-cfr-1024-15-2026-12-07:08debfb2
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(3)(ii)(C)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: A payment based on an ownership, partnership or joint venture share which has been adjusted
+        on the basis of previous relative referrals by recipients of similar payments.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:f51e94dc
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(b)(3)(iv)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: A return on franchise relationship may be a payment to or from a franchisee but it does not
+        include any payment which is not based on the franchise agreement, nor any payment which varies
+        according to the number or amount of referrals by the franchisor or franchisee
+  RESPA-RECORD-RETENTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-14-2026-12-07:35c65312
+      source: ecfr-12-cfr-1024-14-2026-12-07
+      cite: 12 CFR 1024.14(h)
+      source_sha256: e7eea597f15b1b36d85aea0db1e10dfa252fa9c990ba13f61f3b0b29684add62
+      issue_date: '2026-12-07'
+      quote: Any documents provided pursuant to this section shall be retained for five (5) years from
+        the date of execution.
+    - id: ecfr-12-cfr-1024-15-2026-12-07:88063be9
+      source: ecfr-12-cfr-1024-15-2026-12-07
+      cite: 12 CFR 1024.15(d)
+      source_sha256: 992ccfa3639e0c5d049bb71291ae67ae21a4ab9a7e0255e0a4678c3f0c365d99
+      issue_date: '2026-12-07'
+      quote: Any documents provided pursuant to this section shall be retained for 5 years after the date
+        of execution.
+  RESPA-ESCROW-ANALYSIS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:00fd8aeb
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(2)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: Before establishing an escrow account, the servicer must conduct an escrow account analysis
+        to determine the amount the borrower must deposit into the escrow account
+    - id: ecfr-12-cfr-1024-17-2026-12-07:6c03f3b1
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(4)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: All servicers must use the aggregate accounting method in conducting escrow account analyses.
+  RESPA-ESCROW-CUSHION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:66441915
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(5), cushion limit
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: The cushion must be no greater than one-sixth
+    - id: ecfr-12-cfr-1024-17-2026-12-07:4432d8ce
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(5), annual disbursements
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: of the estimated total annual disbursements from the escrow account.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:0d4d4d81
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(8)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: If any such documents provide for lower cushion limits, then the terms of the loan documents
+        apply.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:bfc1c47d
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(d)(2)(ii)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: the lowest monthly target balance for the account shall be less than or equal to one-sixth
+        of the estimated total annual escrow account disbursements or a lesser amount specified by state
+        law or the mortgage document.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:8b37d5ef
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(f)(2)(iii)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: the servicer and the borrower may enter into a voluntary agreement for the forthcoming escrow
+        accounting year for the borrower to deposit funds into the escrow account for that year greater
+        than the limits established under paragraph (c) of this section. Such an agreement shall cover
+        only one escrow accounting year
+  RESPA-ESCROW-SETTLEMENT-DEPOSIT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:6542ed0b
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(1)(i), initial deposit
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: At the time a servicer creates an escrow account for a borrower, the servicer may charge
+        the borrower an amount sufficient to pay the charges respecting the mortgaged property, such as
+        taxes and insurance, which are attributable to the period from the date such payment(s) were last
+        paid until the initial payment date.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:50de5271
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(1)(i), cushion
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: In addition, the servicer may charge the borrower a cushion that shall be no greater than
+        one-sixth
+    - id: ecfr-12-cfr-1024-17-2026-12-07:5b9440b1
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(1)(i), annual payments
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: of the estimated total annual payments from the escrow account.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:8b37d5ef
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(f)(2)(iii)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: the servicer and the borrower may enter into a voluntary agreement for the forthcoming escrow
+        accounting year for the borrower to deposit funds into the escrow account for that year greater
+        than the limits established under paragraph (c) of this section. Such an agreement shall cover
+        only one escrow accounting year
+  RESPA-ESCROW-MONTHLY-PAYMENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:a8f49d89
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(1)(ii), monthly sum
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: Throughout the life of an escrow account, the servicer may charge the borrower a monthly
+        sum equal to one-twelfth
+    - id: ecfr-12-cfr-1024-17-2026-12-07:625d9547
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(1)(ii), annual escrow payments
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: of the total annual escrow payments which the servicer reasonably anticipates paying from
+        the account.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:bcd47b68
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(1)(ii), cushion
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: In addition, the servicer may add an amount to maintain a cushion no greater than one-sixth
+    - id: ecfr-12-cfr-1024-17-2026-12-07:ccb1b35f
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(1)(ii), annual payments
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: of the estimated total annual payments from the account.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:cf4121ec
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(a)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: If an escrow account involves biweekly or any other payment period, the requirements in this
+        section shall be modified accordingly.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:8b37d5ef
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(f)(2)(iii)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: the servicer and the borrower may enter into a voluntary agreement for the forthcoming escrow
+        accounting year for the borrower to deposit funds into the escrow account for that year greater
+        than the limits established under paragraph (c) of this section. Such an agreement shall cover
+        only one escrow accounting year
+  RESPA-ESCROW-PREACCRUAL:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:b4682e60
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(6)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: A servicer must not practice pre-accrual.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:a34eb6af
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(b) (Pre-accrual)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: is a practice some servicers use to require borrowers to deposit funds, needed for disbursement
+        and maintenance of a cushion, in the escrow account some period before the disbursement date.
+  RESPA-ESCROW-STATEMENT-TIMING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:d0733041
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(b) (Delivery)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: the placing of a document in the United States mail, first-class postage paid, addressed
+        to the last known address of the recipient. Hand delivery also constitutes delivery.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:f36a7ee8
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(b) (Submission)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: Submission (of an escrow account statement) means the delivery of the statement.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:244c888b
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(g)(1)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: the servicer shall submit an initial escrow account statement to the borrower at settlement
+        or within 45 calendar days of settlement for escrow accounts that are established as a condition
+        of the loan.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:8b32da88
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(c)(2)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: Upon completing the initial escrow account analysis, the servicer must prepare and deliver
+        an initial escrow account statement to the borrower, as set forth in paragraph (g) of this section.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:aa764c45
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(g)(2)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: For escrow accounts established after settlement (and which are not a condition of the loan),
+        a servicer shall submit an initial escrow account statement to a borrower within 45 calendar days
+        of the date of establishment of the escrow account.
+    - id: usc-12-2609:b49a09b7
+      source: usc-12-2609
+      cite: 12 U.S.C. 2609(c)(1)(A)
+      source_sha256: 37345ad558e60d315f661ab7d7cf3b0050e143400a465a1df8b3e9922f9446b0
+      quote: Any servicer that has established an escrow account in connection with a federally related
+        mortgage loan shall submit to the borrower for which the escrow account has been established a
+        statement
+    - id: usc-12-2609:0e7ac199
+      source: usc-12-2609
+      cite: 12 U.S.C. 2609(c)(1)(B)
+      source_sha256: 37345ad558e60d315f661ab7d7cf3b0050e143400a465a1df8b3e9922f9446b0
+      quote: shall be submitted to the borrower at closing with respect to the property for which the
+        mortgage loan is made or not later than the expiration of the 45-day period beginning on the date
+        of the establishment of the escrow account.
+  RESPA-ESCROW-STATEMENT-CONTENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:0df14707
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(g)(1)(i), payment and charges
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: The initial escrow account statement shall include the amount of the borrower's monthly mortgage
+        payment and the portion of the monthly payment going into the escrow account and shall itemize
+        the estimated taxes, insurance premiums, and other charges that the servicer reasonably anticipates
+        to be paid from the escrow account during the escrow account computation year and the anticipated
+        disbursement dates of those charges.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:535bd7f7
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(g)(1)(i), cushion and trial balance
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: The initial escrow account statement shall indicate the amount that the servicer selects
+        as a cushion. The statement shall include a trial running balance for the account.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:2d8134cf
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(l)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: Any borrower's discretionary payment (such as credit life or disability insurance) made as
+        part of a monthly mortgage payment is to be noted on the initial and annual statements.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:2e55f972
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(g)(1)(ii)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: If the servicer does not incorporate the initial escrow account statement into the HUD-1
+        or HUD-1A settlement statement, then the servicer shall submit the initial escrow account statement
+        to the borrower as a separate document.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:f91d8173
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(h)(3), several payments
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: If a particular payee, such as a taxing body, receives more than one payment during the escrow
+        account computation year, the statement shall indicate each payment and disbursement date.
+    - id: ecfr-12-cfr-1024-17-2026-12-07:e97b7a53
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(h)(3), several payees
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: If there are several taxing authorities or insurers, the statement shall identify each taxing
+        body or insurer
+  RESPA-ESCROW-DISBURSEMENT-BASIS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-17-2026-12-07:175af52f
+      source: ecfr-12-cfr-1024-17-2026-12-07
+      cite: 12 CFR 1024.17(k)(4)
+      source_sha256: dea6c301a9f59bd86319decad1998036d7622450ed87372aee4695790f86ecc3
+      issue_date: '2026-12-07'
+      quote: The borrower must voluntarily agree; neither loan approval nor any term of the loan may be
+        conditioned on the borrower's agreeing to a different disbursement basis or disbursement date.
+  RESPA-COUNSELING-LIST-TIMING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-20-2026-12-07:023adeaf
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(1)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: not later than three business days after a lender, mortgage broker, or dealer receives an
+        application, or information sufficient to complete an application, the lender must provide the
+        loan applicant with a clear and conspicuous written list of homeownership counseling organizations
+    - id: ecfr-12-cfr-1024-20-2026-12-07:7af442dc
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(5)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: if, before the end of the three-business-day period provided in paragraph (a)(1) of this
+        section, the lender denies the application or the loan applicant withdraws the application.
+    - id: ecfr-12-cfr-1024-20-2026-12-07:68998093
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(b)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: may comply with the timing and delivery requirements set out in either paragraph (a) of this
+        section or 12 CFR 1026.40(b).
+    - id: ecfr-12-cfr-1026-40-2026-12-10:8f33c8ad
+      source: ecfr-12-cfr-1026-40-2026-12-10
+      cite: 12 CFR 1026.40(b), time of application
+      source_sha256: bf10a8d537fb6f2f288bc51c6e1ebe35b1db6720bcc547034e35d236bd8c6a43
+      issue_date: '2026-12-10'
+      quote: The disclosures and brochure required by paragraphs (d) and (e) of this section shall be
+        provided at the time an application is provided to the consumer.
+    - id: ecfr-12-cfr-1026-40-2026-12-10:95fa8584
+      source: ecfr-12-cfr-1026-40-2026-12-10
+      cite: 12 CFR 1026.40(b), three business days
+      source_sha256: bf10a8d537fb6f2f288bc51c6e1ebe35b1db6720bcc547034e35d236bd8c6a43
+      issue_date: '2026-12-10'
+      quote: The disclosures and the brochure may be delivered or placed in the mail not later than three
+        business days following receipt of a consumer's application in the case of applications contained
+        in magazines or other publications, or when the application is received by telephone or through
+        an intermediary agent or broker.
+    - id: ecfr-12-cfr-1026-2-2026-12-10:c195b394
+      source: ecfr-12-cfr-1026-2-2026-12-10
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-12-10'
+      quote: Business day means a day on which the creditor's offices are open to the public for carrying
+        on substantially all of its business functions.
+    - id: ecfr-12-cfr-1024-20-2026-12-07:589c2dc6
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(6)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: If there is more than one loan applicant, the required list of homeownership counseling organizations
+        may be provided to any loan applicant with primary liability on the mortgage loan obligation.
+    - id: ecfr-12-cfr-1024-2-2026-12-07:2e7275ea
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Federally related mortgage loan)(1)(ii)(F)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: Is the subject of a home equity conversion mortgage, also frequently called a “reverse mortgage,”
+        issued by any maker of mortgage loans specified in paragraphs (1)(ii)(A) through (D) of this definition.
+    - id: ecfr-12-cfr-1024-20-2026-12-07:32adc961
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(c)(1)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: A lender is not required to provide an applicant for a reverse mortgage transaction subject
+        to 12 CFR 1026.33(a) the list of homeownership counseling organizations required under this section.
+    - id: ecfr-12-cfr-1024-20-2026-12-07:36eb9188
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(c)(2)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: A lender is not required to provide an applicant for a mortgage loan secured by a timeshare,
+        as described under 11 U.S.C. 101(53D)
+    - id: ecfr-12-cfr-1024-20-2026-12-07:62e2133e
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(3)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: A mortgage broker or dealer may provide the list of homeownership counseling organizations
+        required under this section to any loan applicant from whom it receives or for whom it prepares
+        an application.
+    - id: ecfr-12-cfr-1024-2-2026-12-07:5508a348
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Business day)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: a day on which the offices of the business entity are open to the public for carrying on
+        substantially all of the entity's business functions.
+    - id: ecfr-12-cfr-1024-2-2026-12-07:91bb63db
+      source: ecfr-12-cfr-1024-2-2026-12-07
+      cite: 12 CFR 1024.2(b) (Application)
+      source_sha256: 9c41c1d1f4a22afef7e3ec33486fa1b53eeb09240f07ef6490311feb68469a82
+      issue_date: '2026-12-07'
+      quote: means the submission of a borrower's financial information in anticipation of a credit decision
+        relating to a federally related mortgage loan
+  RESPA-COUNSELING-LIST-SOURCE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-20-2026-12-07:6381a978
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(1)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: 'shall be obtained no earlier than 30 days prior to the time when the list is provided to
+        the loan applicant from either:'
+    - id: ecfr-12-cfr-1024-20-2026-12-07:08c1ce85
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(1)(i)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: The Web site maintained by the Bureau for lenders to use in complying with the requirements
+        of this section; or
+    - id: ecfr-12-cfr-1024-20-2026-12-07:5da53769
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(1)(ii)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: Data made available by the Bureau or HUD for lenders to use in complying with the requirements
+        of this section, provided that the data is used in accordance with instructions provided with
+        the data.
+  RESPA-COUNSELING-LIST-FORM:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1024-20-2026-12-07:eb1f108e
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(1)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: the lender must provide the loan applicant with a clear and conspicuous written list of homeownership
+        counseling organizations that provide relevant counseling services in the loan applicant's location.
+    - id: ecfr-12-cfr-1024-20-2026-12-07:0cea4159
+      source: ecfr-12-cfr-1024-20-2026-12-07
+      cite: 12 CFR 1024.20(a)(4)
+      source_sha256: 4bebf4364b8ada2a3f7e5ce9f9a500cc4b7937adabcd719fbcac33cd6edaf299
+      issue_date: '2026-12-07'
+      quote: The list may be provided in electronic form, subject to compliance with the consumer consent
+        and other applicable provisions of the Electronic Signatures in Global and National Commerce Act

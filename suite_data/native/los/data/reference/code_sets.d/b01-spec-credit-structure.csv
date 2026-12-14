@@ -1,0 +1,37 @@
+code_set,code,label,external_scheme,external_code,sort_order,spec_section
+credit_decision.pd_rating,6,Grade 6,,,6,3.11
+credit_decision.pd_rating,7,Grade 7,,,7,3.11
+credit_decision.pd_rating,8,Grade 8,,,8,3.11
+credit_decision.pd_rating,9,Grade 9,,,9,3.11
+credit_decision.pd_rating,10,Grade 10,,,10,3.11
+credit_decision.pd_rating,11,Grade 11,,,11,3.11
+credit_decision.pd_rating,12,Grade 12,,,12,3.11
+credit_decision.pd_rating,13,Grade 13,,,13,3.11
+credit_decision.pd_rating,14,Grade 14,,,14,3.11
+credit_enhancement.enhancement_type,guarantee,Guarantee,,,1,3.7
+credit_enhancement.enhancement_type,insurance,Insurance,,,2,3.7
+credit_enhancement.enhancement_type,other,Other documented enhancement,,,3,3.7
+credit_enhancement.signature_basis,needed_additional_party,Needed additional party,,,1,3.7
+credit_enhancement.signature_basis,permitted_business_relationship,Permitted business relationship,,,2,3.7
+credit_enhancement.signature_basis,voluntary,Voluntary,,,3,3.7
+credit_enhancement.signature_basis,unknown,Not established,,,4,3.7
+credit_request.industry_class,agriculture,Agriculture,,,1,3.4
+credit_request.industry_class,local_business,Local business,,,2,3.4
+credit_request.industry_class,other_identified,Other identified industry,,,3,3.4
+credit_request.commodity_class,grain,Grain,,,1,3.4
+credit_request.commodity_class,livestock,Livestock,,,2,3.4
+credit_request.commodity_class,other_identified,Other identified commodity,,,3,3.4
+credit_request.business_activity_class,farm_operation,Farm operation,,,1,3.4
+credit_request.business_activity_class,processing_marketing,Processing and marketing,,,2,3.4
+credit_request.business_activity_class,other_identified,Other identified activity,,,3,3.4
+credit_risk_assessment.facility_lgd_tier,tier_1,Uncalibrated tier 1,,,1,3.11
+credit_risk_assessment.facility_lgd_tier,tier_2,Uncalibrated tier 2,,,2,3.11
+credit_risk_assessment.facility_lgd_tier,tier_3,Uncalibrated tier 3,,,3,3.11
+credit_risk_assessment.facility_lgd_tier,tier_4,Uncalibrated tier 4,,,4,3.11
+credit_risk_assessment.facility_lgd_tier,tier_5,Uncalibrated tier 5,,,5,3.11
+credit_risk_assessment.facility_lgd_tier,tier_6,Uncalibrated tier 6,,,6,3.11
+credit_risk_assessment.ucs_class,acceptable,Acceptable,,,1,3.11
+credit_risk_assessment.ucs_class,special_mention,Special Mention,,,2,3.11
+credit_risk_assessment.ucs_class,substandard,Substandard,,,3,3.11
+credit_risk_assessment.ucs_class,doubtful,Doubtful,,,4,3.11
+credit_risk_assessment.ucs_class,loss,Loss,,,5,3.11

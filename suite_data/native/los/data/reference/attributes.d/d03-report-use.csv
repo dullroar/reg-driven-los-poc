@@ -1,0 +1,4 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_decision,credit_reports_used,Record,,M,173,3.11,Credit reports used,The credit reports and the credit scores that the decision used. Rule AR-17 and the notice of action read them.
+pricing_terms,used_credit_report_id,Id,,M,174,3.7,Credit report used in pricing,The credit report that the pricing used. Rule AR-18 reads it.
+pricing_terms,used_credit_score_id,Id,,M,174,3.7,Credit score used in pricing,The credit score of that report that the pricing used.

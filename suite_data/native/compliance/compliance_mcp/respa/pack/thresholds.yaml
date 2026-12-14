@@ -1,0 +1,17 @@
+source_type: regulatory_values
+citation: "RESPA pack values: the numbers that the pinned text prints"
+authority_note: >-
+  Each number below is in the pinned text of 12 CFR 1024.2, 1024.5, 1024.14, 1024.15, 1024.17 or 1024.20,
+  and the quote of its requirement states it. The start date is made up for the demonstration: the pinned
+  regulation text was issued on 2026-12-07, and the pack does not show its earlier versions.
+records:
+  - id: respa-demo-2026
+    effective_start: "2026-01-01"
+    lender_annual_loans_above: 1000000
+    temporary_term_years: 2
+    vacant_land_years: 2
+    record_retention_years: 5
+    cushion_divisor: 6
+    monthly_payment_divisor: 12
+    initial_statement_days: 45
+    counseling_list_age_days: 30

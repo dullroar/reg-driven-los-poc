@@ -1,0 +1,8 @@
+table,column,description
+app_role,,"The system roles, with their labels."
+app_role,role,"The code of the role."
+app_role,label,"The name of the role that the screens show."
+app_role,read_only,"1 when the role reads and does not change data."
+app_role,description,"What a person with the role does."
+app_role,sort_order,"The position of the role in a list."
+app_user,party_id,"The party that the user works for. Empty for most users."

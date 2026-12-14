@@ -1,0 +1,199 @@
+# Generated from specs/regimes/ybs.md by scripts/check_regime_spec.py --export ybs. Do not edit.
+regime: ybs
+spec_revision: 3
+rules:
+  YBS-PERSON-*-PRODUCER:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-614-4165-2026-12-07:b068b260
+      source: ecfr-12-cfr-614-4165-2026-12-07
+      cite: 12 CFR 614.4165(b)(1)(i)
+      source_sha256: 53113094b7679091d737c22290abb3fcf84ee5523f11ed6ee5525cd4187a0c28
+      issue_date: '2026-12-07'
+      quote: The board of each affiliated direct lender association to establish a program to provide
+        sound and constructive credit and related services to young, beginning, and small farmers, ranchers,
+        and producers or harvesters of aquatic products (YBS farmers and ranchers or YBS);
+    - id: ecfr-12-cfr-614-4165-2026-12-07:36dead6c
+      source: ecfr-12-cfr-614-4165-2026-12-07
+      cite: 12 CFR 614.4165(d)
+      source_sha256: 53113094b7679091d737c22290abb3fcf84ee5523f11ed6ee5525cd4187a0c28
+      issue_date: '2026-12-07'
+      quote: The board of directors of each direct lender association must establish a program to provide
+        sound and constructive credit and services to YBS farmers and ranchers in its territory.
+    - id: ecfr-12-cfr-613-3000-2026-12-10:e0c537b9
+      source: ecfr-12-cfr-613-3000-2026-12-10
+      cite: 12 CFR 613.3000(a)(1)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-10'
+      quote: Bona fide farmer or rancher means a person owning agricultural land or engaged in the production
+        of agricultural products, including aquatic products under controlled conditions.
+    - id: ecfr-12-cfr-613-3000-2026-12-10:27886b4c
+      source: ecfr-12-cfr-613-3000-2026-12-10
+      cite: 12 CFR 613.3000(a)(4)
+      source_sha256: 528ae40c1abc4cd266ac605c464009777df3989ec2b70dec15c6b09450696bc5
+      issue_date: '2026-12-10'
+      quote: Producer or harvester of aquatic products means a person engaged in producing or harvesting
+        aquatic products for economic gain in open waters under uncontrolled conditions.
+  YBS-PERSON-YOUNG-DOB:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: institution-ybs-pilot-thresholds:72bb1d97
+      source: institution-ybs-pilot-thresholds
+      cite: FCA Bookletter BL-040 (revised 2023-12-29), young age limit, record ybs-fca-2024
+      source_sha256: 11bf0522cebb5431ad1318f5fb58f979c73359ca363fb321a1559bd71c2d22c3
+      quote: 'young_age_limit: 35 young_operator: lte'
+  YBS-PERSON-YOUNG-AGE:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: institution-ybs-pilot-thresholds:72bb1d97
+      source: institution-ybs-pilot-thresholds
+      cite: FCA Bookletter BL-040 (revised 2023-12-29), young age limit, record ybs-fca-2024
+      source_sha256: 11bf0522cebb5431ad1318f5fb58f979c73359ca363fb321a1559bd71c2d22c3
+      quote: 'young_age_limit: 35 young_operator: lte'
+  YBS-PERSON-BEGINNING-EXPERIENCE:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: institution-ybs-pilot-thresholds:e747bf7a
+      source: institution-ybs-pilot-thresholds
+      cite: FCA Bookletter BL-040 (revised 2023-12-29), beginning years limit, record ybs-fca-2024
+      source_sha256: 11bf0522cebb5431ad1318f5fb58f979c73359ca363fb321a1559bd71c2d22c3
+      quote: 'beginning_years_limit: 10 beginning_operator: lte'
+    - id: fca-ybs-faq:10245413
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 6
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: By definition, a beginning farmer has 10 years of farming experience or less.
+  YBS-PERSON-SMALL-INCOME:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: institution-ybs-pilot-thresholds:7d0aa18e
+      source: institution-ybs-pilot-thresholds
+      cite: FCA Bookletter BL-040 (revised 2023-12-29), small farmer income limit, record ybs-fca-2024
+      source_sha256: 11bf0522cebb5431ad1318f5fb58f979c73359ca363fb321a1559bd71c2d22c3
+      quote: 'small_farmer_income_limit: 350000 small_operator: lt'
+    - id: fca-ybs-faq:78a2dc7e
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 8
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: A small farmer is defined as normally generating less than $350,000 in annual gross cash
+        farm income (GCFI) from agricultural or aquatic products.
+  YBS-ENTITY-*-CLOSELY-HELD:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: fca-ybs-faq:8468f08d
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 4, entity not closely held
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: A loan to a publicly held entity or other entity that is not closely held will not qualify
+        for YBS coding.
+    - id: fca-ybs-faq:c040865d
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 4, criteria in policies and procedures
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: You should define and adequately support your criteria for closely held entities and material
+        ownership in your policies and procedures.
+    - id: institution-ybs-pilot-policy:2968a09b
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, closely held entities
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'closely_held_rule: entity_that_is_not_closely_held_is_not_eligible'
+  YBS-ENTITY-*-CONFLICT:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: institution-ybs-pilot-policy:0a5b91ba
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, conflicts
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'conflict_handling: review_required'
+  YBS-ENTITY-*-TRUST:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: institution-ybs-pilot-policy:e99ba178
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, trusts
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'trust_handling: trustee_and_controlling_person_must_be_explicitly_represented'
+  YBS-ENTITY-*-SUCCESSION:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: institution-ybs-pilot-policy:51a48721
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, successors
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'successor_and_reorganization_handling: review_required_unless_documented_attribution_is_supplied'
+  YBS-ENTITY-*-ATTRIBUTION:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: fca-ybs-faq:cc40df4e
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 4, owner with a material ownership interest
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: If at least one of the entity owners has a material ownership interest and meets the definition
+        for young or beginning, you should code the loan as such.
+    - id: fca-ybs-faq:6f700904
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 4, entity alone on the note
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: If only the entity is signed on the note, use only the entity's GCFI.
+    - id: institution-ybs-pilot-policy:aa6c5fb6
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, required roles and category rule
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'required_roles: - owner - managing_member - general_partner - trustee - operator - controlling_person
+        entity_category_rule: one_owner_with_material_interest_qualifies'
+    - id: institution-ybs-pilot-policy:db6c3ce4
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, entity income
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'entity_income_rule: small_uses_the_gross_cash_farm_income_of_the_entity'
+    - id: institution-ybs-pilot-policy:401a3927
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, documentation
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'documentation_handling: review_required_when_attribution_documentation_is_absent_or_insufficient'
+  YBS-CASE-*-OBLIGORS:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: fca-ybs-faq:3ca9b864
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 1
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: Only the person(s) or entity(s) primarily obligated by signature on the promissory note should
+        be considered for YBS coding.
+    - id: fca-ybs-faq:ff4a17dd
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 3
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: Gross cash farm income (GCFI) should be aggregated for all borrowers who are primarily obligated
+        (i.e., signed) on the note.
+    - id: fca-ybs-faq:7b27fb13
+      source: fca-ybs-faq
+      cite: FCA YBS FAQ, question 7
+      source_sha256: 1d0243ad6b12b9254561a2e1e45314bfe04087092aba759607bd654fb2cd5e87
+      issue_date: '2026-03-22'
+      quote: A loan in which any of the primary obligors are bona fide farmers who meet the definition
+        of young or beginning should be coded as such.
+    - id: institution-ybs-pilot-policy:f66df1fb
+      source: institution-ybs-pilot-policy
+      cite: YBS pilot attribution policy v0.1, primary obligors
+      source_sha256: 42223518eb1f7824c7d9c9c6ddf293e6bb681480a5d963d81498dca53badaf18
+      quote: 'primary_obligor_rule: loan_is_classified_from_its_primary_obligors'

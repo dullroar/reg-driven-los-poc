@@ -1,0 +1,3 @@
+table,column,description
+determination_override,requested_at,The time of the request of the override.
+parameter_change,source,The citation or the decision of the institution that supports the new value (section 1.2).

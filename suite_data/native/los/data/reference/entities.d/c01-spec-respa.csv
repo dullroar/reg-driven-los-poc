@@ -1,0 +1,2 @@
+entity,parents,spec_section,restricted,description
+respa_referral,credit_request_id,3.4,N,One request-scoped settlement-service referral and its evidence.
