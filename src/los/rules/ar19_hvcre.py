@@ -73,8 +73,76 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
     reclassified = _reclassification(ctx, credit_request_id)
     if reclassified is not None:
         return reclassified
+    if ctx.binding_status() == "legacy":
+        return _hvcre_assessment(ctx, credit_request_id)
+    transaction = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
+    if type(transaction) is not date:
+        raise MissingFact("credit_request", credit_request_id, "expected_closing_date")
+    adoption = ctx.setting(
+        "lender.d25.guidance_adoption_date",
+        unit="none",
+        selector="origination_date",
+        value_type="text",
+        as_of=transaction,
+    )
+    guidance = ctx.setting(
+        "hvcre.fca.implementation_guidance",
+        unit="none",
+        selector="origination_date",
+        value_type="object",
+        as_of=transaction,
+    )
+    definition = ctx.setting("hvcre.definition.conditions", unit="none", selector="event_date", value_type="object")
+    if (
+        not adoption
+        or not guidance
+        or not definition
+        or ctx.binding_status() != "matched"
+        or any(x.bundle_id != ctx.matched_release() for x in (adoption, guidance, definition))
+    ):
+        raise MissingFact("setting", "hvcre", "verified_dated_guidance_and_definition")
+    try:
+        adoption_date = date.fromisoformat(adoption.value)
+        if guidance.value["implementation_date"] != adoption.value or transaction <= adoption_date:
+            raise ValueError("implementation day needs review")
+        values = definition.value
+        if (
+            values["small_loan_operator"] != "lt"
+            or values["dwelling_share_operator"] != "ge"
+            or values["contributed_capital_operator"] != "ge"
+        ):
+            raise ValueError("unsupported definition")
+    except (KeyError, TypeError, ValueError):
+        raise MissingFact("setting", "hvcre", "scope_and_implementation_date") from None
+    result = _hvcre_assessment(ctx, credit_request_id, definition=values)
+    evidence = [
+        {"key": x.key, "row_id": x.row_id, "bundle_id": x.bundle_id, "as_of": x.as_of, "source": x.source}
+        for x in ctx.setting_reads
+    ]
+    return Result(
+        result.outcome,
+        details={**result.details, "setting_evidence": evidence},
+        rationale=result.rationale,
+        cites=result.cites,
+        missing_facts=result.missing_facts,
+    )
+
+
+def _hvcre_assessment(ctx: RuleContext, credit_request_id: str, *, definition=None) -> Result:
     transaction_date = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None) or ctx.as_of
-    start_date = ctx.param("hvcre_start_date")
+    try:
+        start_date = (
+            date.fromisoformat(definition["origination_exclusion_before"])
+            if definition
+            else ctx.param("hvcre_start_date")
+        )
+        small_loan_limit = (
+            Decimal(definition["small_loan_usd"]) if definition else ctx.param("hvcre_small_loan_exclusion")
+        )
+        if not small_loan_limit.is_finite() or small_loan_limit < 0:
+            raise ValueError("invalid small loan threshold")
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        raise MissingFact("setting", "hvcre.definition.conditions", "validated_value") from None
     if transaction_date < start_date:
         return _not_hvcre(
             BEFORE_START_DATE,
@@ -84,7 +152,6 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
         )
 
     amount = _loan_amount(ctx, credit_request_id)
-    small_loan_limit = ctx.param("hvcre_small_loan_exclusion")
     if amount < small_loan_limit:
         return _not_hvcre(
             SMALL_LOAN,
@@ -171,7 +238,15 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
     if missing:
         raise missing[0]
 
-    risk_weight = ctx.param("hvcre_risk_weight_pct")
+    if definition:
+        selected_weight = ctx.setting(
+            "hvcre.exposure.risk_weight", unit="percent", selector="event_date", value_type="decimal"
+        )
+        if not selected_weight or selected_weight.bundle_id != ctx.matched_release():
+            raise MissingFact("setting", "hvcre.exposure.risk_weight", "verified_dated_row")
+        risk_weight = selected_weight.value
+    else:
+        risk_weight = ctx.param("hvcre_risk_weight_pct")
     return Result(
         HVCRE,
         details=_details("", transaction_date, capital_pct=capital_pct, risk_weight=risk_weight),
@@ -396,6 +471,21 @@ def _uses_of_proceeds(ctx: RuleContext, credit_request_id: str) -> list[str | No
     ]
 
 
+def _definition_threshold(ctx: RuleContext, field: str, native: str) -> Decimal:
+    if ctx.binding_status() == "legacy":
+        return ctx.param(native)
+    selected = ctx.setting("hvcre.definition.conditions", unit="none", selector="event_date", value_type="object")
+    try:
+        if selected is None or selected.bundle_id != ctx.matched_release():
+            raise ValueError("unavailable definition")
+        value = Decimal(selected.value[field])
+        if not value.is_finite() or value < 0 or value > 100:
+            raise ValueError("invalid percentage")
+        return value
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        raise MissingFact("setting", "hvcre.definition.conditions", field) from None
+
+
 def _one_to_four_family(ctx: RuleContext, credit_request_id: str, collateral_ids: list[str]) -> bool:
     uses = _uses_of_proceeds(ctx, credit_request_id)
     if uses and set(uses) <= {"develop_land", "closing_costs"}:
@@ -415,7 +505,7 @@ def _one_to_four_family(ctx: RuleContext, credit_request_id: str, collateral_ids
             raise missing_units
         return False
     share = ctx.fact("credit_request", credit_request_id, "dwelling_share_of_collateral_value")
-    if share * 100 < ctx.param("hvcre_dwelling_share_min_pct"):
+    if share * 100 < _definition_threshold(ctx, "dwelling_share_percent", "hvcre_dwelling_share_min_pct"):
         return False
     if set(uses) - {None, "develop_land", "closing_costs"}:
         return True
@@ -486,7 +576,9 @@ def _contributed_capital_exclusion(
 ) -> bool | dict[str, str]:
     if ctx.fact("credit_request", credit_request_id, "ltv_within_supervisory_limit", default=None) == "N":
         return False
-    if capital_pct is not None and capital_pct < ctx.param("hvcre_contributed_capital_pct"):
+    if capital_pct is not None and capital_pct < _definition_threshold(
+        ctx, "contributed_capital_percent", "hvcre_contributed_capital_pct"
+    ):
         return False
     timing = ctx.fact("credit_request", credit_request_id, "contribution_before_first_advance", default=None)
     retention = ctx.fact("credit_request", credit_request_id, "capital_retention_required_by_contract", default=None)

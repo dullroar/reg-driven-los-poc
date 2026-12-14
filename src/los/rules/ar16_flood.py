@@ -55,6 +55,22 @@ OUTCOMES = (
 CITES = ("12 CFR 614.4930", "12 CFR 614.4932", "12 CFR 614.4935", "12 CFR 614.4940", "12 CFR 614.4955")
 NON_CONSUMER_PURPOSES = ("agricultural", "business_commercial")
 CENT = Decimal("0.01")  # Money has exactly 2 places (specification 0.3).
+
+
+def _release_setting(ctx: RuleContext, key: str, *, unit: str, selector: str, value_type: str, day: date):
+    setting = ctx.setting(key, unit=unit, selector=selector, value_type=value_type, as_of=day)
+    if setting is None or ctx.binding_status() != "matched" or ctx.matched_release() != setting.bundle_id:
+        raise MissingFact("setting", key, "verified_dated_row")
+    return setting.value
+
+
+def _setting_details(ctx: RuleContext) -> list[dict[str, str]]:
+    return [
+        {"key": x.key, "row_id": x.row_id, "bundle_id": x.bundle_id, "as_of": x.as_of, "source": x.source}
+        for x in ctx.setting_reads
+    ]
+
+
 NON_RESIDENTIAL_BUILDING = "non_residential_building"
 
 
@@ -132,9 +148,32 @@ def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str) -> 
     """Return the name of the first exemption that applies (12 CFR 614.4932), or an empty text."""
     if ctx.fact("collateral", collateral_id, "state_owned_self_insured", default=False) is True:
         return "state_owned_self_insured"
-    if _loan_amount(ctx, credit_request_id) <= ctx.param("flood_small_loan_amount"):
+    if ctx.binding_status() == "legacy":
+        amount_limit = ctx.param("flood_small_loan_amount")
+        term_limit = ctx.param("flood_small_loan_term_months")
+    else:
+        when = ctx.fact("credit_request", credit_request_id, "flood_escrow_transaction_date", default=None)
+        if type(when) is not date:
+            raise MissingFact("credit_request", credit_request_id, "flood_escrow_transaction_date")
+        amount_limit = _release_setting(
+            ctx,
+            "fzd.small_loan.original_principal",
+            unit="USD",
+            selector="origination_date",
+            value_type="decimal",
+            day=when,
+        )
+        term_limit = 12 * _release_setting(
+            ctx,
+            "fzd.small_loan.original_term",
+            unit="year",
+            selector="origination_date",
+            value_type="integer",
+            day=when,
+        )
+    if _loan_amount(ctx, credit_request_id) <= amount_limit:
         term_months = ctx.fact("credit_request", credit_request_id, "term_months")
-        if term_months <= ctx.param("flood_small_loan_term_months"):
+        if term_months <= term_limit:
             original = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
             if original is None:
                 raise MissingFact("credit_request", credit_request_id, "note_amount")
@@ -174,6 +213,8 @@ def contents_scope(ctx: RuleContext, request_id: str, buildings: list[dict[str, 
     """Read one explicitly pledged contents category and its documented maximum."""
     record = ctx.fact("credit_request", request_id, "flood_contents_collateral", default=None)
     if record is None:
+        if ctx.binding_status() != "legacy":
+            raise MissingFact("credit_request", request_id, "flood_contents_collateral")
         return None  # Legacy files do not infer a pledge from a policy amount.
     missing = MissingFact("credit_request", request_id, "flood_contents_collateral")
     if not isinstance(record, dict) or type(record.get("pledged")) is not bool:
@@ -192,8 +233,25 @@ def contents_scope(ctx: RuleContext, request_id: str, buildings: list[dict[str, 
         values = [Decimal(str(record[key])) for key in ("nfip_limit", "insurable_value")]
         if any(not item.is_finite() or item <= 0 or item != item.quantize(CENT) for item in values):
             raise missing
+        if ctx.binding_status() != "legacy":
+            selected_building = next(item for item in buildings if item["building_id"] == building)
+            key = selected_building.get("nfip_limit_key")
+            if key not in {"residential_1_4_building", "other_residential_building", NON_RESIDENTIAL_BUILDING}:
+                raise missing
+            table = _release_setting(
+                ctx,
+                "fzd.nfip.regular_program_maxima",
+                unit="none",
+                selector="event_date",
+                value_type="table",
+                day=ctx.as_of,
+            )
+            category = "nonresidential" if key == NON_RESIDENTIAL_BUILDING else "residential"
+            rows = [row for row in table if row.get("coverage") == "contents" and row.get("property") == category]
+            if len(rows) != 1 or values[0] != Decimal(rows[0]["maximum_usd"]):
+                raise missing
         cap = min(values).quantize(CENT)
-    except (KeyError, InvalidOperation, TypeError, ValueError):
+    except (KeyError, InvalidOperation, StopIteration, TypeError, ValueError):
         raise missing from None
     return {"building_id": building, "cap": str(cap)}
 
@@ -284,8 +342,40 @@ def _request_buildings(
                             raise MissingFact("structure", structure_id, "residential_units")
                         residential = ctx.fact("structure", structure_id, "residential_use")
                         key = _nfip_limit_key(units) if residential == "Y" else NON_RESIDENTIAL_BUILDING
-                        parameter = f"nfip_limit.{ctx.as_of.year}.{key}"
-                        limit = ctx.param(parameter)  # check_rule_reads: ignore (annual table)
+                        if ctx.binding_status() == "legacy":
+                            parameter = f"nfip_limit.{ctx.as_of.year}.{key}"
+                            limit = ctx.param(parameter)  # check_rule_reads: ignore (annual table)
+                        else:
+                            table = _release_setting(
+                                ctx,
+                                "fzd.nfip.regular_program_maxima",
+                                unit="none",
+                                selector="event_date",
+                                value_type="table",
+                                day=ctx.as_of,
+                            )
+                            category = (
+                                "single_family"
+                                if residential == "Y" and units == 1
+                                else "two_to_four_family"
+                                if residential == "Y" and units <= 4
+                                else "other_residential"
+                                if residential == "Y"
+                                else "nonresidential"
+                            )
+                            rows = [
+                                row
+                                for row in table
+                                if row.get("coverage") == "building" and row.get("property") == category
+                            ]
+                            try:
+                                if len(rows) != 1:
+                                    raise ValueError("ambiguous NFIP limit")
+                                limit = Decimal(rows[0]["maximum_usd"])
+                                if not limit.is_finite() or limit <= 0:
+                                    raise ValueError("invalid NFIP limit")
+                            except (KeyError, TypeError, ValueError, InvalidOperation):
+                                raise MissingFact("setting", "fzd.nfip.regular_program_maxima", "value") from None
                         value = ctx.fact("structure", structure_id, "insurable_value")
                         if value <= 0:
                             raise MissingFact("structure", structure_id, "insurable_value")
@@ -323,6 +413,32 @@ def _request_buildings(
 @rule("AR-16", subject="collateral_link", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES, version="3")
 @implements("AR-16", "151", "156", "157", "159", "160", "164")
 def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
+    """Keep the property assessment visible while holding unproved origination evidence."""
+    result = _flood_assessment(ctx, collateral_link_id)
+    if ctx.binding_status() == "legacy":
+        return result
+    details = dict(result.details)
+    if result.outcome == NO_STRUCTURE:
+        return result
+    policy = ctx.setting("lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text")
+    missing = list(result.missing_facts)
+    request = ctx.parent("collateral_link", collateral_link_id, "credit_request")
+    missing.append(f"credit_request:{request}:flood_determination_origination_occurrence")
+    if policy is None or ctx.binding_status() != "matched" or ctx.matched_release() != policy.bundle_id:
+        missing.append("setting:lender.d12.fresh_determination:verified_dated_row")
+    details["setting_evidence"] = _setting_details(ctx)
+    details["property_assessment"] = result.outcome
+    details["origination_proof"] = "review"
+    return Result(
+        INDETERMINATE,
+        details=details,
+        rationale=result.rationale + " The same-request origination determination evidence needs review.",
+        cites=result.cites,
+        missing_facts=tuple(dict.fromkeys(missing)),
+    )
+
+
+def _flood_assessment(ctx: RuleContext, collateral_link_id: str) -> Result:
     collateral_id = ctx.parent("collateral_link", collateral_link_id, "collateral")
     request_id = ctx.parent("collateral_link", collateral_link_id, "credit_request")
     try:

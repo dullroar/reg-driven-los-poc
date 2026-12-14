@@ -37,6 +37,9 @@ def _lender_exception(ctx: RuleContext, transaction: date) -> bool | str:
             return UNKNOWN
         if not profile["claim"]:
             return False
+        if ctx.binding_status() != "legacy":
+            # The active release does not establish the lender profile or a dated asset threshold.
+            return UNKNOWN
         old_law = profile["prior_law_required_escrow"]
         old_policy = profile["prior_consistent_escrow_policy"]
         if type(old_law) is not bool or type(old_policy) is not bool:

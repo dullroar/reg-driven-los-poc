@@ -40,4 +40,6 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+CEV appraisal, flood maxima and HVCRE definition use checked LOS settings on the selected dates. Matched, unbound and broken bindings remain distinct. Selected rows and bundle IDs are included in successful outcomes. The synthetic bound-release tests mutate each of the three families. A known flood notice remains visible while same-request origination proof remains held. Legacy standalone rule fixtures keep their previous behavior.
+
+The local gate passed 248 tests before formatting. This checkpoint does not complete the original family acceptance: the sealed flood asset cutoff and lender profile are unavailable; the request-scoped flood origination evidence has no catalog or authorized writer; the closing gate needs the recorded building category to check contents; and HVCRE legal and risk-weight records do not cover later dates. D08 policy adoption and D11 notice timing, form and servicer readers remain open for the assigned integration writer. The covered CEV, NFIP and HVCRE rows are bounded snapshots, not authority for later dates. Do not treat the held fragment as conversion or approve any unsupported exception. The lead must rerun the exact host gate and the unchanged valuation revision HTTP regression.
