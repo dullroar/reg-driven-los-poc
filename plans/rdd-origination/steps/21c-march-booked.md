@@ -30,6 +30,8 @@ any missing domain or auditor evidence.
 The [March witness](../../../test-cases/results/cycle-11-march-booked.md)
 records the shared synthetic rate and matching LOS and Compliance
 findings. Both role commitments verified against the frozen reviewer.
+The independent Foundation producer validator checked the actual
+HPML and auditor decision commitments for both roles.
 
 The [complete joined proof](21-joined-proof.md) still owns the
 full domain and lender decision comparisons.

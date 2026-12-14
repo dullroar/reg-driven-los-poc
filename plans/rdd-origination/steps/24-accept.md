@@ -59,3 +59,13 @@ context checks passed. The local spec-sync record agrees with the
 tracked specification. Strict coverage reports 418 held setting
 rows and six held reader groups. The executive brief checker is a
 deliverable of [22-story](22-story.md). Keep full acceptance pending.
+
+The synthetic March plan revision
+`7a787d352294323e4a5af5786d370ed767d8b02a` passed lint and
+`scripts/dev.py check`, with 5,448 pytest passes, one skip,
+23 passed subtests and a separate 26-pass catalog check. The
+fresh local HTTP harness passed all 70 cases in 3,493 API calls.
+The [March booked proof](21c-march-booked.md) and the original
+scoped proofs replayed on the common Foundation release. Strict
+reader coverage still reports 418 setting rows and six reader
+groups on hold. The original full acceptance remains pending.

@@ -40,3 +40,10 @@ requires the five-person tour, the remaining comparable duties, and
 the paired auditor comparison. The current record reports each held
 slot. It records the actual HPML spread and beginning farmer
 experience findings.
+
+The [March booked witness](21c-march-booked.md) now takes the
+fictional home purchase through normal booking and verifies five
+signed-in roles in Chromium. Both native sides classify the
+same projected spread, and the native auditor records the absence
+of other agents. The full gate still owns the other domain
+comparisons and proof for all 25 decision families.
