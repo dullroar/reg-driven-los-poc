@@ -47,6 +47,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: I added or changed an operation, its path, its roles, its body fields or its summary.
 * [gen_data_dictionary.py](./gen_data_dictionary.py)
   Run me when: I changed a catalog file (entities, attributes, code sets), a file in `src/los/db/schema/`, or
+* [import_rdd.py](./import_rdd.py)
+  Run me when: I install or check a verified offline Foundation release.
 * [install_hooks.sh](./install_hooks.sh)
   Run me when: I cloned a repository, or the hooks are missing (check with --check).
 * [plan_preflight.py](./plan_preflight.py)
