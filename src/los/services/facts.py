@@ -151,6 +151,22 @@ def record_facts(
     if entity == "application" and not WORKFLOW_ACTION_FACTS.isdisjoint(values):
         raise FactError("Only the application workflow sets the action taken and its date.", spec_ids=("WF-2",))
     with transaction(rt.conn):
+        if entity == "credit_request" and "ybs_experience_evidence" in values:
+            if len(values) != 1:
+                raise FactError("Record one YBS experience evidence act at a time.")
+            from los.services.ybs_experience import prepare_experience
+
+            value = prepare_experience(
+                rt,
+                entity_id,
+                values["ybs_experience_evidence"],
+                by=by,
+                source=source,
+                as_of_date=as_of_date,
+                verification_status=verification_status,
+                document_id=supporting_document_id,
+            )
+            values = {"ybs_experience_evidence": value}
         escrow_fields = {"hpml_escrow_exception_assessment", "hpml_escrow_exception_approval"}
         if entity == "credit_request" and escrow_fields.intersection(values):
             if len(values) != 1:
