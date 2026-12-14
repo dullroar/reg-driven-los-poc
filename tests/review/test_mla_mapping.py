@@ -3,6 +3,7 @@
 import copy
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -83,6 +84,80 @@ def test_only_secured_dwelling_and_safe_identity_cross_wire():
         docs["contracts/ybs-evidence-1.1.schema.json"],
         docs["contracts/native/ybs.json"],
     )
+
+
+def test_simulated_person_binding_requires_all_primary_checks_and_never_maps_status(monkeypatch):
+    from los.review import mla
+
+    at = datetime(2027, 3, 1, 12, tzinfo=UTC)
+    closing = datetime(2027, 3, 2, 12, tzinfo=UTC)
+
+    def fact(value, ident):
+        return SimpleNamespace(value=value, fact_id=ident, collected_at=at.isoformat())
+
+    facts = {("loan", "loan", "consummated_at"): fact(closing, 1)}
+    links = []
+    for n in (1, 2):
+        links.append({"id": f"link{n}", "party_id": f"person{n}"})
+        facts[("application_party", f"link{n}", "role")] = fact("applicant", n + 1)
+        facts[("application_party", f"link{n}", "liability")] = fact("primary", n + 3)
+        facts[("party", f"person{n}", "party_kind")] = fact("individual", n + 5)
+
+    def query(sql, args):
+        if "FROM loan " in sql:
+            return SimpleNamespace(fetchall=lambda: [{"id": "loan"}])
+        if "FROM application_party" in sql:
+            return SimpleNamespace(fetchall=lambda: links)
+        if "FROM document" in sql:
+            return SimpleNamespace(fetchone=lambda: (1,))
+        raise AssertionError(sql)
+
+    rt = SimpleNamespace(conn=SimpleNamespace(execute=query), store=SimpleNamespace(get=lambda *args: facts.get(args)))
+    checks = [
+        SimpleNamespace(
+            event_id=10 + n,
+            occurred_at=at,
+            recorded_at=at,
+            evidence_document_ids=("document",),
+            payload={
+                "credit_request_id": "request",
+                "party_id": f"person{n}",
+                "method": "simulation",
+                "result": "covered",
+            },
+        )
+        for n in (1, 2)
+    ]
+    monkeypatch.setattr(
+        mla,
+        "events_of",
+        lambda rt, app, kind: (
+            [SimpleNamespace(occurred_at=closing, recorded_at=closing)] if kind == "EV-16" else checks
+        ),
+    )
+
+    def run():
+        result = ({"domain": "mla", "state": "ready", "case": {}}, [])
+        mla.bind_simulated_subjects(rt, "app", "request", REF, NOW, b"secret", result)
+        return result
+
+    slot, evidence = run()
+    assert len(slot["case"]["borrowers"]) == 2 and len(evidence) == 2
+    assert [item["subject_ref"] for item in evidence] == [item["id"] for item in slot["case"]["borrowers"]]
+    assert all(set(item) == {"id"} and item["id"].startswith("ref-") for item in slot["case"]["borrowers"])
+    assert "person1" not in str(slot) and "covered" not in str(slot)
+    checks.pop()
+    assert "borrowers" not in run()[0]["case"]
+    checks.append(
+        SimpleNamespace(
+            event_id=12,
+            occurred_at=at,
+            recorded_at=at,
+            evidence_document_ids=("document",),
+            payload={"credit_request_id": "request", "party_id": "person2", "method": "dmdc", "result": "covered"},
+        )
+    )
+    assert "borrowers" not in run()[0]["case"]
 
 
 @pytest.mark.parametrize(
