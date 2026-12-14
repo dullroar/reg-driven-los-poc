@@ -3,9 +3,13 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
+from los.errors import FactError
 from los.services import intake, pricing
-from tests.services.test_a13_shared_eir import shared_closing_group_loans  # noqa: F401
+from tests.services.test_a13_shared_eir import record_shared_group, shared_closing_group_loans  # noqa: F401
 from tests.services.test_pricing import TERMS, USER, loan
+from tests.test_rdd_retention_committee import synthetic_release
 
 
 def test_prior_request_purchase_does_not_become_a_new_request_cost(rt):
@@ -61,6 +65,28 @@ def test_shared_stock_cent_reconciliation_and_scope(rt, shared_closing_group_loa
     assert left.shares[0].amount + right.shares[0].amount == Decimal("1.01")
     assert group_cost_shares(rt, outside).status == "not_grouped"
     assert pricing.assess_current_eir(rt, first).eir is None  # no pricing evidence yet
+
+
+@pytest.mark.parametrize("value", ["equal_split", ""])
+def test_released_allocation_method_guards_recording_and_current_shares(
+    rt,
+    shared_closing_group_loans,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    value,
+):
+    from los.services.closing_groups import group_cost_shares
+
+    app, borrower, first, second, _ = shared_closing_group_loans
+    recorded = record_shared_group(rt, app, borrower, first, second)
+    assert group_cost_shares(rt, first).status == "resolved"
+    synthetic_release(rt, tmp_path, monkeypatch, value=value, key="policy.native.eir_allocation_method")
+
+    held = group_cost_shares(rt, first)
+    assert held.status == "review"
+    assert held.group_id == recorded and held.shares == ()
+    with pytest.raises(FactError, match="allocation policy is unavailable or unsupported"):
+        record_shared_group(rt, app, borrower, first, second)
 
 
 def test_added_stock_after_pricing_does_not_show_old_eir_as_current(rt):

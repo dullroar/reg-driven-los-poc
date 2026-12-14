@@ -18,6 +18,12 @@ cost on $100,000 and $300,000 requests allocates $0.25 and $0.76 under the
 configured principal-based policy, reconciles to the cent, and does not reach
 a third request. A planned group is not evidence of actual co-closing.
 
+The group writer and current-share reader check the active allocation
+method against the authenticated release on a bound database. Missing or
+changed policy holds new groups and prevents old shares from appearing as
+current. The stored group still provides its historical allocation record.
+An unbound legacy database continues to check the local parameter version.
+
 When a request-local stock purchase is added after pricing, the current-rate
 reader recomputes against the current scoped costs and withholds the stored
 rate if it no longer matches. A recorded stock purchase with no amount also
