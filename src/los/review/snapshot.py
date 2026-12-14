@@ -176,6 +176,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if trid is not None:
             cases[DOMAINS.index("trid")] = trid[0]
             evidence.extend(trid[1])
+        from los.review.fzd import flood_case
+
+        flood = flood_case(rt, application_id, request_id, request_ref, now, secret)
+        if flood is not None:
+            cases[DOMAINS.index("fzd")] = flood[0]
+            evidence.extend(flood[1])
         request = {
             "version": "1.1",
             "role": role,
