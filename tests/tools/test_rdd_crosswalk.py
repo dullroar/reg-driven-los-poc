@@ -46,10 +46,13 @@ def _step_path(number: str) -> Path:
     assert len(matches) == 1
     step_id = re.search(r"(?m)^id: (\S+)$", matches[0].read_text(encoding="utf-8"))
     assert step_id and step_id.group(1) == matches[0].stem
-    assert sum(
-        bool(re.search(rf"(?m)^id: {re.escape(step_id.group(1))}$", path.read_text(encoding="utf-8")))
-        for path in steps.glob("*.md")
-    ) == 1
+    assert (
+        sum(
+            bool(re.search(rf"(?m)^id: {re.escape(step_id.group(1))}$", path.read_text(encoding="utf-8")))
+            for path in steps.glob("*.md")
+        )
+        == 1
+    )
     return matches[0]
 
 
