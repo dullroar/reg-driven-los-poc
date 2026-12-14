@@ -129,3 +129,38 @@ def test_future_dated_record_does_not_establish_actual_completion(monkeypatch):
     rt, _, events, _ = sample(monkeypatch)
     events["EV-02"][-1].recorded_at = moment(5)
     assert mapped(rt) is None
+
+
+def test_pending_event_requires_six_receipts_and_no_closing(monkeypatch):
+    rt, _, events, _ = sample(monkeypatch)
+    execute = rt.conn.execute
+    rt.conn.execute = lambda sql, args: (
+        SimpleNamespace(fetchall=lambda: []) if "FROM loan " in sql else execute(sql, args)
+    )
+    events["EV-16"] = []
+    assert trid.awaiting_consummation(rt, "a", "r", NOW)
+    events["EV-02"].pop()
+    assert not trid.awaiting_consummation(rt, "a", "r", NOW)
+    events["EV-02"].append(event(6, 6, {"element": TRID_ELEMENTS[-1]}))
+    events["EV-16"] = [event(21, 8, {})]
+    assert not trid.awaiting_consummation(rt, "a", "r", NOW)
+
+
+def test_pending_state_is_wire_valid(seeded_rt, monkeypatch):
+    from los.review.contract import _request, _wire
+    from los.review.snapshot import snapshot
+
+    monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")
+    monkeypatch.setattr(trid, "timing_case", lambda *args: None)
+    monkeypatch.setattr(trid, "awaiting_consummation", lambda *args: True)
+    request = snapshot(seeded_rt, "s01-app-1", "s01-cr-1", "examiner")
+    entry = next(e for e in request["cases"] if e["domain"] == "trid")
+    assert entry == {"domain": "trid", "state": "missing", "reason": "pending_event"}
+    lock, docs, _ = _wire()
+    _request(
+        request,
+        lock,
+        docs["contracts/request-1.1.schema.json"],
+        docs["contracts/ybs-evidence-1.1.schema.json"],
+        docs["contracts/native/ybs.json"],
+    )

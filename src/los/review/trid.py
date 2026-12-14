@@ -225,3 +225,33 @@ def _disclosures(rt, application, request, now, day, case, proof):
                         )
         except (KeyError, TypeError, ValueError):
             continue
+
+
+def awaiting_consummation(rt, application, request, now):
+    """Identify a complete six-item application that has no closing event or loan."""
+    try:
+        requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id=?", (application,)).fetchall()
+        loans = rt.conn.execute("SELECT id FROM loan WHERE credit_request_id=?", (request,)).fetchall()
+        if len(requests) != 1 or requests[0]["id"] != request or loans:
+            return False
+        if any(e.recorded_at <= now for e in events_of(rt, application, "EV-16")):
+            return False
+        seen = set()
+        sixth = None
+        for event in events_of(rt, application, "EV-02"):
+            if not event.occurred_at <= event.recorded_at <= now:
+                continue
+            if event.payload.get("element") in TRID_ELEMENTS:
+                seen.add(event.payload["element"])
+            if len(seen) == len(TRID_ELEMENTS):
+                sixth = event
+                break
+        completions = [e for e in events_of(rt, application, "EV-03") if e.occurred_at <= e.recorded_at <= now]
+        return bool(
+            sixth
+            and len(completions) == 1
+            and completions[0].occurred_at == sixth.occurred_at
+            and completions[0].payload.get("last_element") == sixth.payload.get("element")
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
