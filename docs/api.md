@@ -208,6 +208,8 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `compliance_review.get` | GET | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/compliance-review` | loan_officer, examiner |  | Request an independent review of one credit request |
 | `credit_reports.list` | GET | `/api/v1/parties/{party_id}/credit-reports` | any user |  | List the credit reports of a party |
 | `credit_reports.pull` | POST | `/api/v1/parties/{party_id}/credit-reports/pull` | loan_officer, customer_service_rep | `permissible_purpose`: Code, `application_id`: Id, `credit_request_id`: Id? | Get a credit report from the simulated credit bureau |
+| `d15.record_worksheet` | POST | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/d15-worksheet` | underwriter, compliance | `evidence`: Object | Record a dated D15 aggregate-credit worksheet |
+| `d15.review_screen` | POST | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/d15-review` | underwriter, compliance | `judgment`: Text | Record an independent D15 limited screen |
 | `deadlines.list` | GET | `/api/v1/applications/{application_id}/deadlines` | any user |  | List the legal deadlines, the internal warnings and the conditions of an application |
 | `deadlines.record_condition` | POST | `/api/v1/applications/{application_id}/conditions` | loan_officer | `condition`: Code, `note`: Text?, `evidence_document_id`: Id?, `deadline_id`: Int?, `provider_list`: Object? | Record that a condition before an act is met |
 | `decisions.accept_commitment` | POST | `/api/v1/applications/{application_id}/commitment/accept` | loan_officer, customer_service_rep |  | The applicant accepted the commitment |
