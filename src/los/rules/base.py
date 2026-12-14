@@ -72,11 +72,12 @@ class Source(Protocol):
 class RuleContext:
     """The only door through which a rule reads data. It records what the rule read."""
 
-    def __init__(self, source: Source, as_of: date):
+    def __init__(self, source: Source, as_of: date, *, parameter_reads: list[dict[str, str | None]] | None = None):
         self._source = source
         self.as_of = as_of
         self.facts_read: dict[str, str] = {}  # "entity:id:attribute" -> fact version ID
         self.params_read: dict[str, str] = {}  # parameter name -> parameter version ID
+        self.parameter_reads = parameter_reads if parameter_reads is not None else []
         self.outcomes_read: dict[str, str] = {}  # "rule_id:subject_id" -> outcome
 
     def fact(self, entity: str, entity_id: str, attribute: str, default: Any = _NO_DEFAULT) -> Any:
@@ -108,11 +109,18 @@ class RuleContext:
     def param(self, name: str) -> Any:
         """Return the value of a regulatory or institution parameter in effect on `as_of`."""
         found = self._source.param(name, self.as_of)
+        self.parameter_reads.append(
+            {"name": name, "as_of": self.as_of.isoformat(), "version": str(found[1]) if found is not None else None}
+        )
         if found is None:
             raise MissingFact("parameter", name, "value")
         value, version = found
         self.params_read[name] = version
         return value
+
+    def dated(self, as_of: date) -> RuleContext:
+        """Create a dated context that shares the exact parameter-read record."""
+        return RuleContext(self._source, as_of, parameter_reads=self.parameter_reads)
 
     def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
         """Find a verified HVCRE act, if supported by the source."""

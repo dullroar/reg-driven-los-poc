@@ -209,7 +209,7 @@ def _qm(ctx, qm, dti):
                 return "non_qm", None, None
         if app.year != closing.year:
             raise ValueError("Points and fees year requires review")
-        annual = RuleContext(ctx._source, closing)
+        annual = ctx.dated(closing)
         tier_values = tuple(
             map(
                 number,
@@ -244,7 +244,7 @@ def _qm(ctx, qm, dti):
             return "non_qm", None, None
         limits = {}
         for year in eligible_years(app, closing):
-            annual_asset = RuleContext(ctx._source, date(year + 1, 1, 1))
+            annual_asset = ctx.dated(date(year + 1, 1, 1))
             with suppress(MissingFact):
                 limits[year] = number(annual_asset.param("qm_small_creditor_asset_threshold"))
             ctx.params_read.update(
