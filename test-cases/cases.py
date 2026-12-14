@@ -107,6 +107,7 @@ def hp01(
     send_estimate=None,
     configure_persona=None,
     appraisal_document=None,
+    before_complete=None,
 ):
     p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
     if configure_persona is not None:
@@ -243,6 +244,8 @@ def hp01(
         ),
         "record the intent to proceed",
     )
+    if before_complete:
+        before_complete(c, ids, p)
     c.ok(c.api.post(f"/applications/{app}/complete", {}, OFFICER), "mark the application complete")
     c.ok(
         c.api.post(

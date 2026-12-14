@@ -136,6 +136,15 @@ The independent review preserves the evidence limitation for electronic consent.
 · [CFPB Regulation B notifications](https://www.consumerfinance.gov/rules-policy/regulations/1002/9/).
 
 
+The separate D01 witness uses a synthetic completed application and a written
+counteroffer for one identified recipient. It binds the request version,
+decision, notice and recipient to recorded LOS events. The standalone prompt
+evaluator assesses same-day dispatch separately from the recipient's later
+attested actual receipt; it does not assess legal notice compliance or prove
+receipt by every recipient. Its UTC calendar days agree with the local dates
+in this fixture. Its evidence interface is standalone and is not part of the
+joined 1.1 exchange.
+
 ### Booked sole-producer experience
 
 The fictional operating loan uses March 1 intake and March 4 actual

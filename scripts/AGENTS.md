@@ -81,6 +81,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: a step gate names `scripts/trace.py`, or I want the list of specification IDs and their coverage.
 * [verify_rdd_browser.py](./verify_rdd_browser.py)
   Run me when: checking the joined review in the loan-officer and examiner screens.
+* [verify_rdd_d01_prompt.py](./verify_rdd_d01_prompt.py)
+  Run me when: comparing a scoped LOS decision and actual receipt with standalone D01 prompt evidence.
 * [verify_rdd_d03.py](./verify_rdd_d03.py)
   Run me when: you need to verify joined counteroffer, withdrawal, and combined notice evidence.
 * [verify_rdd_d06_age.py](./verify_rdd_d06_age.py)
