@@ -1,6 +1,6 @@
 ---
 id: 08b-collateral-policy
-status: pending
+status: blocked
 depends_on: [07c-originator, 07i-flood-order]
 touches:
   - src/los/rules/base.py
@@ -45,20 +45,22 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-The current worker checkpoint is `c3a16eb` on
-`step/rdd-origination/08b-collateral-policy`. It retains the
-protected historical behavior and proves dated current CEV, NFIP
-and HVCRE choices with verified release mutation tests.
+The retained checkpoint is `493ce80e1a9631765edf6764b9643ab5d513b7bb` on
+`step/rdd-origination/08b-collateral-policy`. The exact rule gate passed
+248 tests on the host. Eight valuation and revision HTTP tests passed.
+The flood HTTP suite passed three tests and
+failed the unchanged `test_known_siblings_open_during_separate_origination_hold`.
+Its matched March 1, 2027 fixture expects `designated_loan`. D12 starts
+March 3 and the verified legal coverage row does not cover March 1.
+The candidate retains the source hold. Preserve the protected assertion.
 
-The verified release lacks the needed flood asset cutoff and known
-lender profile. Later CEV/HVCRE dates have no matching authoritative
-rows. Current flood can preserve the independent coverage outcome
-while holding missing same-request origination proof. The authorized
-writer, scope evidence and explicit building category at G-05 still
-need integration, as do D08 adoption and D11 shared notice readers.
+The candidate reads the recorded 07i order by request, building, duty
+epoch, form and source versions. A successful HTTP order remains visible
+alongside a separate legal-source hold. A labeled synthetic test covers
+the sibling support and stale fact versions. The flood asset cutoff and
+lender profile, G-05 building category, later CEV and HVCRE sources,
+D08 adoption and D11 shared notice readers still need verification.
 
-Resume only the 07i integration through the verified read path.
-Keep actual source dates, the unsupported asset cutoff, building
-category and the original family acceptance in scope for later review.
-Preserve the exact original gate and this isolated checkpoint.
-Keep these unproved decisions under review in the family acceptance.
+Resume with admissible sources and the remaining native evidence.
+Rerun the original focused gate and the protected HTTP test before
+the original family acceptance.
