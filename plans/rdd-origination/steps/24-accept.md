@@ -128,3 +128,15 @@ The following reader and workflow changes used focused tests for the
 affected projection, dated policy selection, API roles and receipt
 mapping. Shared review changes used matched-pair replay. The canonical
 full checks remain the acceptance gate for a frozen eligible revision.
+
+### Pause checkpoint · 2026-12-14
+
+The clean runtime at `cb49dbfab0f5775c1e1dee0e42da462141be066c`
+binds the P-5 thresholds, the internal deadline warning lead, annual
+FIG overview metadata for 2026 and 2027, and the locked originator
+proposal policy. The focused combined slice passed 25 tests. The
+unchanged strict command reports 350 held setting evidence rows and
+six held local reader groups. The groups are exact whole-file receipts
+and need proof beyond any one of these setting bindings. The clean
+offline Compliance handoff at [21-joined-proof](21-joined-proof.md)
+remains pending strict reconciliation.
