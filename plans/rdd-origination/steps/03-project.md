@@ -3,6 +3,7 @@ id: 03-project
 status: pending
 depends_on: [02-pin]
 touches:
+  - Dockerfile.demo
   - scripts/project_rdd.py
   - scripts/check_rdd_coverage.py
   - scripts/AGENTS.md
