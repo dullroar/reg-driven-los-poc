@@ -82,7 +82,22 @@ def respa_coverage(ctx: RuleContext, request: str) -> Result:
     lender = _source(
         ctx, request, "respa_lender_basis", ctx.fact("credit_request", request, "respa_lender_basis", default=None)
     )
-    if lender is None or respa_lender.qualifies(lender, request, contract=contract) is not True:
+    binding = ctx.binding_status()
+    if binding == "review":
+        return _review(request, "respa_lender_basis", "The release binding needs review.")
+    kwargs = {}
+    if binding == "matched":
+        lender_day = respa_transaction.iso_date(lender.get("event_date")) if lender else None
+        evidence_day = respa_transaction.iso_date(lender.get("as_of_date")) if lender else None
+        selected = (
+            ctx.setting(
+                "respa.lender.annual_volume", unit="USD", selector="event_date", value_type="decimal", as_of=lender_day
+            )
+            if lender_day and evidence_day and lender_day <= evidence_day <= ctx.as_of
+            else None
+        )
+        kwargs["volume_limit"] = selected.value if selected is not None and selected.value >= 0 else None
+    if lender is None or respa_lender.qualifies(lender, request, contract=contract, **kwargs) is not True:
         return _review(request, "respa_lender_basis", "A qualifying lender or funding connection needs evidence.")
     trid = ctx.outcome("AR-04", request).outcome
     executed_terms = ctx.respa_executed_amount(request)
@@ -101,4 +116,16 @@ def respa_coverage(ctx: RuleContext, request: str) -> Result:
         route = "other"
     else:
         route = "unknown"
+    if binding == "matched":
+        return Result(
+            INDETERMINATE,
+            details={
+                "reason": "The dated RESPA coverage source needs review.",
+                "disclosure_route": route,
+                "federal_connection": "documented",
+            },
+            rationale="The recorded federal connection does not establish the complete current legal scope.",
+            cites=_CITES,
+            missing_facts=(f"credit_request:{request}:respa_coverage_source",),
+        )
     return _result("covered", "The documented credit request meets the modeled RESPA coverage predicates.", route=route)

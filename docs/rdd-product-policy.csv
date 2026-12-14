@@ -1,0 +1,16 @@
+setting,selected_row,reader,test,status,residual
+mla.active_duty.order_period,mla-order-period-snapshot,ar21_mla_coverage.mla_coverage,test_installed_scope_and_dated_mla_status; test_synthetic_checked_repin_changes_order_and_volume,partial,Only 2026-12-07 is verified; 2027 has no legal row
+lender.d24.permitted_source,d24-permitted-source,ar21_mla_coverage.mla_coverage,test_installed_scope_and_dated_mla_status,partial,Current policy is selected but 2027 legal status source is unavailable
+lender.d24.covered_person_scope,d24-covered-person-scope,ar21_mla_coverage.mla_coverage,test_installed_scope_and_dated_mla_status,partial,Person-specific documented evidence remains distinct from a safe harbor
+lender.d24.simulator_not_safe_harbor,d24-simulator-not-safe-harbor,ar21_mla_coverage.mla_coverage,test_installed_scope_and_dated_mla_status,partial,Preserve fictional simulation label and no safe harbor
+lender.d24.stale_or_unclear_review,d24-stale-or-unclear-review,ar21_mla_coverage.mla_coverage,test_installed_scope_and_dated_mla_status,partial,2027 source unavailable and uncertain status remains a hold
+lender.d24.own_method_not_relied_on,d24-own-method-not-relied-on,ar21_mla_coverage.mla_coverage,test_installed_scope_and_dated_mla_status,partial,Staff attestation does not establish a safe harbor
+respa.lender.annual_volume,not admitted to LOS,ar20_respa_coverage.respa_coverage,test_installed_scope_and_dated_mla_status; test_synthetic_checked_repin_changes_order_and_volume,held,Released 2026 row is Compliance-only; attested event needs independent verification; synthetic admission and changes do not establish authority
+respa.lender.annual_volume,legacy literal,workflow.respa_fee_guard._direct,none,held,Outside this step; active shared fee guard can still read legacy threshold and needs context-aware migration in step 10
+mla.active_duty.order_period,legacy literal,operations.mla_coverage_draft and operations.mla_spouse_private,protected test_mla_order_period,held,Existing production operation callers lack release context; step 10 must migrate them without changing their ABI
+mla.covered_borrower.safe_harbor_timing,not admitted to LOS,mla_check_timing_draft.timing,protected test_mla_check_timing_draft,held,Pure oracle has no production caller; a real source and independent person-scoped status evidence are required
+mla.compliance_dates,not admitted to LOS,mla coverage and disclosure gates,none,held,The 2026-12-10 row does not overlap the 2026-12-07 order and status rows
+mla.mapr.maximum,not admitted to LOS,workflow.gates.mla_terms_draft and calc.mapr,none,held,Production MAPR and terms callers outside this slice require a dated selected cap and complete charge evidence
+tila general threshold,legacy oracle,mla_annual_threshold_draft.assess,protected test_mla_annual_threshold_draft,held,No production caller found; no released LOS annual selector in this slice
+respa.temporary_and_vacant.coverage,not admitted to LOS,respa_transaction.assess_exception,protected test_ar20,held,Legacy exception paths preserved; current legal source and dated consumer projection remain
+respa.initial_escrow_statement.timing,respa-initial-escrow-snapshot,deadlines.escrow_timing.statement_due,none,held,Shared deadline reader is outside this slice and must be reconciled in step 10

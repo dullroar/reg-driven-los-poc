@@ -43,4 +43,20 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+AR-20 selects the lender-volume row only with a dated event in the
+document-backed staff attestation. Independent event verification
+remains open. The installed row is Compliance-only. The volume-only path
+therefore holds, while separate documented federal connections remain
+visible. A lender limb does not prove the full current coverage scope.
+AR-21 selects the 2026-12-07 order row and the dated D24 controls.
+The 2027 legal source is absent. The fictional method is not a safe
+harbor, and an active D24 does not rely on a staff-only method.
+
+The focused gate passed locally. Synthetic checked repins demonstrate
+the strict 30/31-day and volume boundaries and changed values. These
+fixtures are not legal sources. The existing fee guard and two MLA
+operation callers still use legacy helper interfaces without a checked
+release context. Step 10 must own those shared-path changes. The MLA
+annual and check-timing modules are pure test oracles with no current
+production caller. The positive current legal and policy integration
+and all original family acceptance remain open.

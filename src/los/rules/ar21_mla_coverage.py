@@ -18,6 +18,41 @@ from los.spec import implements
 )
 @implements("AR-21", "240", "241")
 def mla_coverage(ctx: RuleContext, request: str) -> Result:
+    binding = ctx.binding_status()
+    order_days = 30
+    policy_active = False
+    if binding != "legacy":
+        if binding != "matched":
+            return Result(
+                INDETERMINATE, details={"basis": "release_unavailable"}, rationale="The release binding needs review."
+            )
+        expected = {
+            "permitted_source": "documented timely permitted source",
+            "covered_person_scope": "exact covered person",
+            "simulator_not_safe_harbor": "own fictional simulator is not a safe harbor",
+            "stale_or_unclear_review": "specialist review",
+            "own_method_not_relied_on": "Do not rely on the institution own method for the demonstration.",
+        }
+        policy = [
+            ctx.setting(f"lender.d24.{key}", unit="none", selector="event_date", value_type="text") for key in expected
+        ]
+        if any(row is not None for row in policy) and any(
+            row is None or row.value != value for row, value in zip(policy, expected.values(), strict=True)
+        ):
+            return Result(
+                INDETERMINATE,
+                details={"basis": "policy_unavailable"},
+                rationale="The military status policy needs review.",
+            )
+        policy_active = all(row is not None for row in policy)
+        selected = ctx.setting("mla.active_duty.order_period", unit="day", selector="event_date", value_type="integer")
+        if selected is None or type(selected.value) is not int or selected.value < 30:
+            return Result(
+                INDETERMINATE,
+                details={"basis": "source_unavailable"},
+                rationale="The dated military status source is unavailable.",
+            )
+        order_days = selected.value
     purpose = ctx.raw_outcome("AR-01", request).outcome
     if purpose in ("agricultural", "business_commercial"):
         return Result(
@@ -151,7 +186,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                 ),
                 None,
             )
-            if own:
+            if own and not policy_active:
                 try:
                     start = datetime.fromisoformat(own["payload"]["order_start"])
                     end = datetime.fromisoformat(own["payload"]["order_end"])
@@ -159,7 +194,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                     if (
                         start.tzinfo
                         and end.tzinfo
-                        and longer_than_thirty_days(start, end)
+                        and longer_than_thirty_days(start, end, minimum_days=order_days)
                         and start <= day
                         and end >= day + timedelta(days=1)
                         and own["payload"].get("authority") in ("title_10", "title_14", "title_32")
@@ -179,7 +214,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                 ),
                 None,
             )
-            if spouse and item["status"] == "unknown":
+            if spouse and not policy_active and item["status"] == "unknown":
                 try:
                     p = spouse["payload"]
                     rs, re, start, end = (
@@ -195,7 +230,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                         and start <= day
                         and re >= day + timedelta(days=1)
                         and end >= day + timedelta(days=1)
-                        and longer_than_thirty_days(start, end)
+                        and longer_than_thirty_days(start, end, minimum_days=order_days)
                     ):
                         item.update(
                             status="covered",
@@ -215,6 +250,19 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
             consumers.append(item)
         actual = next((item for item in consumers if item["status"] == "covered"), None)
         if actual:
+            if binding == "matched":
+                # The order row does not establish the dated consumer-credit applicability window.
+                return Result(
+                    INDETERMINATE,
+                    details={
+                        **actual,
+                        "consumers": consumers,
+                        "transaction_event_id": tx["id"],
+                        "basis": "legal_coverage_unverified",
+                    },
+                    rationale="The recorded status needs separately supported current consumer-credit applicability.",
+                    cites=("32 CFR 232.3(g)", "32 CFR 232.5(a)"),
+                )
             return Result(
                 "covered",
                 details={**actual, "consumers": consumers, "transaction_event_id": tx["id"]},
