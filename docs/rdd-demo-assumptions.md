@@ -204,3 +204,24 @@ that underwriting reads are denied. The joined request commitment stays
 identical after the restricted records are added.
 [CFPB Regulation B monitoring](https://www.consumerfinance.gov/rules-policy/regulations/1002/13/)
 · [CFPB Regulation C Appendix B](https://www.consumerfinance.gov/rules-policy/regulations/1003/b/).
+
+### Optional county-limit review
+
+The default package remains Foundation 1.1. The isolated 1.3 package at
+`1f6aa433e96fdeaa911f3300664a39a3198b8d1a` adds bounded state and county
+FIPS for HPML. It binds those fields to the recorded one-unit count, rate
+date, and county limit selected from the 2027 FHFA workbook. No street
+address is included. The normal booked one-unit HP-01 case uses 19169
+and its actual published $855,400 limit. A missing selection or a newer
+property fact leaves the optional exchange on its earlier wire path.
+
+Two separate $875,000 synthetic Colorado applications used a modeled
+9.280 percent APR and the projected March 7.280 percent APOR. The actual
+applications stopped at the territory record check, and 08013 also
+lacked the required interior-inspection evidence. A disposable scaffold
+then exercised the review input with a two-point spread. The workbook
+limits were $885,500 for 08013 and $862,500 for 08031, so the native
+pricing rule applied in the first case and did not apply in the second.
+This proves the scoped pricing branch. Both higher-balance closings
+remain unproved. [FHFA published limits](https://www.fhfa.gov/data/conforming-loan-limit)
+· [CFPB Regulation Z § 1026.35(a)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/#35-a).

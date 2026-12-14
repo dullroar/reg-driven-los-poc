@@ -123,3 +123,12 @@ exception has its own proof.
 The [D15 worksheet screen](../../../docs/mapping/d15-recorded-scope.md)
 adds the dated aggregate-credit measure and independent review on the
 LOS. The legacy native exchange has no matching evidence field.
+
+The optional Foundation 1.3 [normal booking](../../../scripts/verify_rdd_hpml13.py)
+and [price boundary](../../../scripts/verify_rdd_hpml13_boundary.py) ran
+against clean Compliance `ca35a1c98f6e820ff413239852293fad8c7760f6`
+from LOS `d910caa4443384c731628a3e3cb70e76d93b93e6`.
+The real booking carried its verified county limit through both roles.
+The higher-balance source evidence reached pricing in both cases, and
+their G-03 blockers remained visible. The scaffold produced the two
+native pricing outcomes with the recorded assumptions.
