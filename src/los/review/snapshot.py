@@ -244,6 +244,12 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         if hmda is not None:
             cases[DOMAINS.index("hmda")] = hmda[0]
             evidence.extend(hmda[1])
+        from los.review.terr import operating_case
+
+        territory = operating_case(rt, application_id, request_id, request_ref, now, secret)
+        if territory is not None:
+            cases[DOMAINS.index("terr")] = territory[0]
+            evidence.extend(territory[1])
         request = {
             "version": "1.1",
             "role": role,

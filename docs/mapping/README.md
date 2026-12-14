@@ -55,3 +55,10 @@ row with matched pricing lineage and APR/APOR scope. A lock is not a filing or
 submission. Editable rows, annual originations and originator identifiers are
 not inferred or transmitted. The synthetic March APOR route remains explicitly
 labeled by the existing fixture.
+
+The TERR March fixture records a synthetic operations address in its one named
+county and models the sealed December 13 charter table as unchanged. This is
+a derived fixture input, not proof of a 2027 charter, a peer roster, or peer
+correspondence. Ordinary unmarked requests omit the geographic classification.
+The governing source remains the release's dated 12 CFR 614.4070 snapshot; this
+fixture does not assert legal continuity beyond that snapshot.

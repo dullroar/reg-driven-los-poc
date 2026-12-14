@@ -173,13 +173,17 @@ def _denial(api, database):
 def _book_farm(api):
     """Run the existing HP-02 booking and retain only the review scope."""
     from cases import hp02
+    from flows import child
     from harness import OFFICER, Api, Case, CaseResult, CheckFailed
 
     fixture = Case(Api(str(api.client.base_url)), CaseResult("HP-02", "Booked agricultural LLC"))
     selected = {}
 
-    def assign(case, ids, _persona):
+    def assign(case, ids, persona):
         selected.update(application=ids["app"], request=ids["request"])
+        # Explicit synthetic fixture act: the operations use the listed county.
+        address = {**persona["entity"]["address"], "address_type": "operations"}
+        child(case, "party", ids["primary"], "address", address, source="applicant_stated")
         case.ok(
             case.api.post(f"/applications/{ids['app']}/assignment", {"assigned_officer_user_id": OFFICER}, OFFICER),
             "assign the review officer",
@@ -350,6 +354,13 @@ def _verify_farm_eligibility(database, application, request, examiner):
         raise ValueError("the farm borrower did not yield its recorded eligibility facts")
     if "eligibility_basis" in entry["case"] or "lender_kind" in entry["case"]:
         raise ValueError("the farm review inferred an undocumented lender or relied-on path")
+    territory = next(item for item in scoped["cases"] if item["domain"] == "terr")
+    if (
+        territory["state"] != "ready"
+        or territory["case"].get("operations_location") != "wholly_within"
+        or "similar_credit_institutions" in territory["case"]
+    ):
+        raise ValueError("the explicitly modeled farm charter or peer-roster hold changed")
     _native_witness(scoped, examiner, {}, march_fixture=True)
 
 
@@ -567,6 +578,8 @@ def observe():
                 app, request = _book_farm(api)
                 _mark_fixture(farm, request)
                 farm_review = _views(api, farm, app, request, "booked_farm", verify_native=_verify_farm_eligibility)
+                if next(row for row in farm_review[0] if row["domain"] == "terr")["state"] not in OBSERVED:
+                    raise ValueError("the farm did not reach the modeled territory review")
                 if next(row for row in farm_review[0] if row["domain"] == "elig")["state"] != "unable_to_determine":
                     raise ValueError("the booked farm eligibility limitation changed")
                 scenarios.append(farm_review)
@@ -612,6 +625,7 @@ def observe():
             "booked_home hmda": "same scoped APR and APOR; no filed or locked register inferred",
             "booked_farm elig": "recorded LLC and production facts; relied path and lender type remain absent",
             "booked_farm ybs": "eligible experience, boundary review, and no native run without attestation",
+            "booked_farm terr": "synthetic operations address and modeled 2026-12-13 charter; peer roster unknown",
         },
         "decision_results": [
             {
@@ -643,7 +657,9 @@ def render(report):
         "decision commitments. The review leaves the synthetic databases unchanged.",
         "Disabling the local helper returned a private unavailable state without changing the database.",
         "The booked farm uses the explicitly marked March synthetic diagnostic routes; its partial ELIG input "
-        "does not establish eligibility or current legal authority.",
+        "does not establish eligibility or current legal authority. Its territory projection models the sealed "
+        "2026-12-13 charter as unchanged in March and records an explicit synthetic operations address; "
+        "peer institutions and correspondence remain unknown.",
         "",
         f"- Foundation bundle: `{report['bundle']}`",
         f"- Shared lock SHA-256: `{report['lock']}`",
