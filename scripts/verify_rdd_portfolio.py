@@ -484,7 +484,9 @@ def require_full_acceptance(report):
     missing = sorted(set(DOMAINS) - evaluated)
     if missing:
         raise ValueError("full joined evidence is missing native results for: " + ", ".join(missing))
-    if not report["native_checks"] and not any(row["comparison"] == "match" for row in report["rows"]):
+    if "booked_home hpml" not in report["native_checks"] and not any(
+        row["comparison"] == "match" for row in report["rows"]
+    ):
         raise ValueError("full joined evidence lacks a proven like-for-like comparison")
     gate = subprocess.run(
         [os.environ["RDD_REVIEW_PYTHON"], "scripts/check_rdd_coverage.py", "--strict"],

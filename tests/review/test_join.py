@@ -84,3 +84,10 @@ def test_farm_witness_requires_actual_entity_and_no_inferred_path(monkeypatch):
     case["produces_agricultural_products"] = False
     with pytest.raises(ValueError, match="recorded eligibility facts"):
         portfolio._verify_farm_eligibility("database", "app", "request", {"input_digest": "fixture-digest"})
+
+
+def test_farm_input_evidence_cannot_satisfy_cross_reader_parity():
+    rows = [{"domain": key, "state": "review_required", "comparison": "not_run"} for key in DOMAINS]
+    report = {"rows": rows, "native_checks": {"booked_farm elig": "recorded borrower evidence"}}
+    with pytest.raises(ValueError, match="lacks a proven like-for-like comparison"):
+        portfolio.require_full_acceptance(report)
