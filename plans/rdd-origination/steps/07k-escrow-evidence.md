@@ -38,3 +38,7 @@ and missing, wrong request, stale version, same actor and replay
 cases. Preserve original evidence and role guards. The recorded
 approval is a policy evidence act and must not grant an exception,
 change underwriting or bypass a closing gate.
+
+## Resume notes
+
+The evidence writer and HTTP cases are a checkpoint. The exact gate cannot start because the verified projection rejects the new attribute CSV. The lead is amending the step to use the existing approved `rdd-pricing.csv` supplement. Move the two rows there, regenerate the dictionary and rerun the gate on the reconciled base. No legal exemption is established.
