@@ -1,6 +1,6 @@
 ---
 id: 05-interpret
-status: pending
+status: done
 depends_on: [04-history]
 touches:
   - docs/spec/issues/**
@@ -11,9 +11,9 @@ touches:
 lane: none
 gate: python3 scripts/check_issues.py && python3 scripts/dev.py test tests/tools/test_rdd_crosswalk.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T00:52:03Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Record the scoped LOS readings and tests to protect
