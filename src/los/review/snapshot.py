@@ -296,7 +296,7 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
             cases[DOMAINS.index("hvcre")] = facility[0]
             evidence.extend(facility[1])
         request = {
-            "version": "1.2" if lock["contract_version"] == "1.2" else "1.1",
+            "version": "1.2" if vmi is not None and lock["contract_version"] == "1.2" else "1.1",
             "role": role,
             "application_ref": _ref(secret, "application", application_id),
             "request_ref": request_ref,

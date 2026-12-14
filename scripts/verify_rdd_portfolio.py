@@ -458,7 +458,7 @@ def _electronic_estimate(fixture, ids):
 
 def _verify_booked_home(database, application, request, examiner):
     """Verify the same booked pricing scope reaches HPML and HMDA."""
-    from verify_rdd_join import open_session, snapshot
+    from verify_rdd_join import _native_witness, open_session, snapshot
     from verify_rdd_march import _compare_native_hpml
 
     _compare_native_hpml(database, application, request, examiner)
@@ -482,6 +482,29 @@ def _verify_booked_home(database, application, request, examiner):
     for field in ("/apr", "/apor"):
         if proofs["hmda", field]["source_ref"] != proofs["hpml", field]["source_ref"]:
             raise ValueError("the HMDA and HPML pricing sources differ")
+    if scoped["version"] == "1.2":
+        vmi = entries["vmi"]
+        case = vmi.get("case", {})
+        receipt = proofs["vmi", "/supplement/application_date"]
+        intake = proofs["brr", "/application_date"]
+        if (
+            vmi["state"] != "ready"
+            or vmi["supplement"]["application_date"] != "2027-03-01"
+            or case.get("primarily_purchase_or_refinance") is not True
+            or case.get("applicant_natural_person") is not True
+            or case.get("co_applicant_present") is not True
+            or "monitoring" in case
+            or any(
+                receipt[key] != intake[key] for key in ("source_ref", "source_version", "effective_at", "recorded_at")
+            )
+        ):
+            raise ValueError("the booked VMI case lacks its same-source intake and coverage facts")
+        _native_witness(
+            scoped,
+            examiner,
+            {"vmi": {"VMI-COVERAGE": "applies", "VMI-REQUEST": "unable_to_determine"}},
+            march_fixture=True,
+        )
 
 
 def _verify_reduced_amounts(database, application, request, examiner):
@@ -622,6 +645,11 @@ def observe():
             os.environ["RDD_REVIEW_REF_KEY"] = saved
     if _reviewer_identity() != (identity, digest) or input_hash() != source:
         raise ValueError("portfolio inputs changed during verification")
+    vmi_proof = (
+        {"booked_home vmi": "recorded application receipt and purchase coverage; monitoring remains restricted"}
+        if lock["contract_version"] == "1.2"
+        else {}
+    )
     return {
         "bundle": lock["bundle_id"],
         "lock": digest,
@@ -633,6 +661,7 @@ def observe():
         "native_checks": {
             "booked_home hpml": "matched spread inputs and classification",
             "booked_home hmda": "same scoped APR and APOR; no filed or locked register inferred",
+            **vmi_proof,
             "booked_farm elig": "recorded LLC and production facts; relied path and lender type remain absent",
             "booked_farm ybs": "eligible experience, boundary review, and no native run without attestation",
             "booked_farm terr": "synthetic operations address and modeled 2026-12-13 charter; peer roster unknown",

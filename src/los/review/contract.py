@@ -681,7 +681,8 @@ def validate_response(
         if lock["bundle_id"] != expected_bundle or lock["config_sha256"] != expected_config:
             _reject()
         version = request.get("version")
-        if version not in ("1.0", "1.1", "1.2") or (version != "1.0" and version != lock["contract_version"]):
+        versions = ("1.0", "1.1", "1.2")
+        if version not in versions or versions.index(version) > versions.index(lock["contract_version"]):
             _reject()
         suffix = "-" + version if version != "1.0" else ""
         _request(
