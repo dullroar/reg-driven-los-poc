@@ -680,6 +680,45 @@ def preview_quarter(
     return rows
 
 
+def rebuild_request(rt: Runtime, quarter: str, request_id: str, *, by: str, user_roles: Iterable[str]) -> dict:
+    """Replace only the specified open row and its lineage; retain other rows and completion history."""
+    quarter_bounds(quarter)
+    if is_locked(rt, quarter):
+        raise ControlError(f"The quarter {quarter} is locked.", spec_ids=("G-08",))
+    if monitoring.READ_ROLE not in tuple(user_roles):
+        raise RestrictedError("Only compliance can rebuild a register row.", spec_ids=("MI-2",))
+    matches = [(app, req) for app, req in final_actions(rt, quarter) if req == request_id]
+    if len(matches) != 1:
+        raise WorkflowError("The exact reportable request and final action are required.")
+    application_id, _ = matches[0]
+    item = next(x for x in classify_final_actions(rt, quarter) if x.credit_request_id == request_id)
+    if item.assessment != "consistent":
+        raise WorkflowError("The final action is not established consistently.")
+    evidence = Evidence()
+    row = build_row(rt, request_id, by=by, user_roles=user_roles, evidence=evidence)
+    problems = validate_row(row)
+    with transaction(rt.conn):
+        rt.conn.execute("DELETE FROM hmda_register_row WHERE credit_request_id=? AND quarter=?", (request_id, quarter))
+        rt.conn.execute(
+            'INSERT INTO hmda_register_row (application_id, credit_request_id, quarter, "row", '
+            "validated, problems, built_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                application_id,
+                request_id,
+                quarter,
+                json.dumps(row, sort_keys=True, default=str),
+                0 if problems else 1,
+                json.dumps(problems),
+                rt.clock.now().isoformat(),
+            ),
+        )
+        rt.conn.execute(
+            "INSERT INTO hmda_register_lineage VALUES (?, ?, ?)",
+            (request_id, quarter, json.dumps(evidence.source(), sort_keys=True)),
+        )
+    return row
+
+
 def _store_quarter(
     rt: Runtime,
     quarter: str,

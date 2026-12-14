@@ -58,3 +58,23 @@ hmda_year_submission,certifier,Certifier.
 hmda_year_submission,supporting_document,Supporting document.
 hmda_year_submission,recorded_at,Recorded at.
 hmda_year_submission,recorded_by,Recorded by.
+hmda_originator_correction,,Reviewed originator correction and retained evidence.
+hmda_originator_correction,correction_id,Correction id.
+hmda_originator_correction,application_id,Application id.
+hmda_originator_correction,credit_request_id,Credit request id.
+hmda_originator_correction,quarter,Quarter.
+hmda_originator_correction,action_date,Action date.
+hmda_originator_correction,prior_involvement_id,Prior involvement id.
+hmda_originator_correction,prior_basis_fact_id,Prior basis fact id.
+hmda_originator_correction,successor_involvement_id,Successor involvement id.
+hmda_originator_correction,successor_basis_fact_id,Successor basis fact id.
+hmda_originator_correction,source,Source.
+hmda_originator_correction,reason,Reason.
+hmda_originator_correction,reviewer,Reviewer.
+hmda_originator_correction,reviewed_at,Reviewed at.
+hmda_originator_correction,disposition,Disposition.
+hmda_originator_correction,original_row,Original row.
+hmda_originator_correction,original_lineage,Original lineage.
+hmda_originator_correction,prior_versions,Prior involvement fact version IDs.
+hmda_originator_correction,successor_versions,Successor involvement fact version IDs.
+hmda_originator_correction,action_fact_id,Exact action date fact version.
