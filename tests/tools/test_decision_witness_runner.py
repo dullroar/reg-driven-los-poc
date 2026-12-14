@@ -11,11 +11,12 @@ from verify_rdd_decisions import WITNESSES, _result_digest, _validate_output  # 
 
 def test_runner_declares_unique_partial_decisions_and_explicit_holds():
     decisions = [row[0] for row in WITNESSES]
-    assert len(decisions) == len(set(decisions)) == 16
+    assert len(decisions) == len(set(decisions)) == 17
     assert all(row[3] for row in WITNESSES)
     assert {
         "D03",
         "D05",
+        "D06",
         "D07",
         "D08",
         "D09",

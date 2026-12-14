@@ -355,8 +355,14 @@ def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:
     years = set()
     for row in matches[0]["rows"]:
         start = date.fromisoformat(row["start"])
-        if (start.year in years or start != date(start.year, 1, 1) or row["end"] != date(start.year + 1, 1, 1).isoformat()
-                or row["status"] != "known" or not isinstance(row["value"], list) or not row["value"]):
+        if (
+            start.year in years
+            or start != date(start.year, 1, 1)
+            or row["end"] != date(start.year + 1, 1, 1).isoformat()
+            or row["status"] != "known"
+            or not isinstance(row["value"], list)
+            or not row["value"]
+        ):
             raise ValueError("unsupported TRID legal holiday year")
         years.add(start.year)
         for raw in row["value"]:

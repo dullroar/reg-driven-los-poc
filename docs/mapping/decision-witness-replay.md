@@ -34,3 +34,10 @@ combines the local two-consumer actual-receipt projection with the paired
 reviewer's decision-stage unavailable result; it is not a native delivery
 finding. The runner supplies the exact pinned reviewer to those two tests and
 keeps all four results partial.
+
+The D06 witness replays private booked age on its original origination date
+and compares the native unavailable result under the same lock. The outgoing
+request omits age and birth date. The signed normal-year income assessment
+remains open. The separate
+[`verify_rdd_d19_receipts.py`](../../scripts/verify_rdd_d19_receipts.py)
+booked run checks actual receipt provenance alongside D19's calendar cases.

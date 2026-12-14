@@ -14,7 +14,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
-    os.execv(sys.executable, [sys.executable, str(ROOT / "scripts/dev.py"), "run", "--", "python", __file__, *sys.argv[1:]])
+    os.execv(
+        sys.executable,
+        [sys.executable, str(ROOT / "scripts/dev.py"), "run", "--", "python", __file__, *sys.argv[1:]],
+    )
 
 from verify_rdd_join import _reviewer_identity  # noqa: E402
 
@@ -32,6 +35,12 @@ WITNESSES = (
         "verify_rdd_territory_peer.py",
         "json_object",
         "A synthetic charter and one peer notice do not establish every institution or concurrence.",
+    ),
+    (
+        "D06",
+        "verify_rdd_d06_age.py",
+        "json_object",
+        "Private booked age retains its origination date. Native Young and signed normal-year income remain held.",
     ),
     (
         "D07",
@@ -125,6 +134,7 @@ WITNESSES += (
     ),
 )
 SCOPES = {
+    "D06": "los_private_age_with_paired_missing_evidence",
     "D13": "los_only",
     "D14": "los_with_paired_privacy_guard",
     "D15": "los_only",
