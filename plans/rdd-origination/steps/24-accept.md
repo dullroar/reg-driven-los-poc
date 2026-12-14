@@ -32,4 +32,11 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+Preflight regression on `0c73bde164f2b772a20f416fdacc6956e6eae0a3`
+with Foundation 1.1 passed lint and the catalog gate. The full pytest
+run returned 5,374 passes, 55 failures and one setup error. All 56
+failing or erroring test IDs reproduced with the same result category
+on the pre-repin plan revision `81806dbd00dbd2af1ad9e1485fe3b5d8ad0f98bf`.
+The affected suites include HPML pricing, closing, seed scenarios,
+container packaging, issue crosswalk and web copy. The original gate
+still requires an eligible post-join checkout and a clean full run.
