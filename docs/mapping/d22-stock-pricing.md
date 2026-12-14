@@ -3,7 +3,7 @@
 A LOS `stock_purchase` is scoped to one request and represents required stock
 for that request. The local Farm Credit effective interest rate (EIR) includes
 its recorded amount; a purchase recorded on a different request is not
-automatically included. [12 CFR 617.7110](https://www.fca.gov/template-fca/download/Handbook/Regulations.pdf#page=240)
+automatically included. [12 CFR 617.7110](https://www.law.cornell.edu/cfr/text/12/617.7110)
 addresses stock purchased in connection with a loan and new stock on a later
 loan. The existing LOS record does not prove when stock was purchased or that
 it is still held. An empty request-local list establishes neither existing
