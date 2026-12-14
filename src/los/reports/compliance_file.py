@@ -332,9 +332,12 @@ def _regimes(
     application_id: str,
     sent: list[dict],
     known: list[regimes.Regime],
-    statuses: list[regimes.RegimeStatus],
     recorded: dict,
+    *,
+    statuses: list[regimes.RegimeStatus] | None = None,
 ) -> list[dict]:
+    if statuses is None:
+        statuses = regimes.regime_statuses(rt, application_id, known)
     parts = []
     for regime, status in zip(known, statuses, strict=True):
         found, overrides = _determinations(rt, application_id, regime, recorded)
@@ -817,7 +820,7 @@ def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
     known = regimes.load_regimes(rt.reference_dir)
     statuses = regimes.regime_statuses(rt, application_id, known)
     recorded = {}
-    parts = _regimes(rt, application_id, sent, known, statuses, recorded)
+    parts = _regimes(rt, application_id, sent, known, recorded, statuses=statuses)
     head = _head(rt, application_id)
     head["audit"] = _audit(rt, application_id, parts, known, recorded)
     return {
