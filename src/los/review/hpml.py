@@ -8,7 +8,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
+from los.deadlines.escrow_evidence import valid_account
 from los.review.snapshot import _instant, _ref
+from los.workflow.events import events_of
 
 _ROOT = Path(__file__).resolve().parents[3]
 _PUBLIC_PROBES = {
@@ -16,6 +18,26 @@ _PUBLIC_PROBES = {
     "2026-12-10": "fb033ccb6319128e7dbd6c03efa5e8b910f156a1fd1ca1fac9d96191c4734b77",
 }
 MARCH_FIXTURE_REQUEST = "rdd_march_fixture_request"
+
+
+def _escrow_account(rt, request_id, origin, now):
+    """Return a current, sourced account recorded strictly before this closing."""
+    row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id=?", (request_id,)).fetchone()
+    if row is None:
+        return None
+    application = row["application_id"]
+    closes = [event for event in events_of(rt, application, "EV-16") if event.occurred_at <= event.recorded_at <= now]
+    if len(closes) != 1 or closes[0].occurred_at != origin:
+        return None
+    accounts = [
+        event
+        for event in events_of(rt, application, "escrow_account_established")
+        if event.payload.get("credit_request_id") == request_id
+        and event.occurred_at <= event.recorded_at < origin
+        and event.occurred_at < origin
+        and valid_account(rt, event)
+    ]
+    return max(accounts, key=lambda event: (event.occurred_at, event.event_id)) if accounts else None
 
 
 def _benchmark(day, now):
@@ -251,6 +273,15 @@ def fixed_case(rt, request_id, request_ref, now, secret):
                 unit=unit,
                 from_table=True,
                 source_type="derived" if projected else "authority",
+            )
+        account = _escrow_account(rt, request_id, origin.value, now)
+        if account is not None:
+            case["escrow_established_before_consummation"] = True
+            proof(
+                "/escrow_established_before_consummation",
+                f"escrow-event:{account.event_id}",
+                account.occurred_at,
+                account.recorded_at.isoformat(),
             )
         return {"domain": "hpml", "state": "ready", "case": case}, evidence
     except (OSError, KeyError, TypeError, ValueError, ArithmeticError):

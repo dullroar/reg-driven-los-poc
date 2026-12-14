@@ -4,10 +4,43 @@ import json
 import os
 from datetime import date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 
 from los.review.contract import _request, _wire
 from los.review.hpml import MARCH_FIXTURE_REQUEST, _march_benchmark
 from los.review.snapshot import snapshot
+
+
+def test_escrow_requires_scoped_valid_account_recorded_before_closing(monkeypatch):
+    from los.review import hpml
+
+    close = datetime.fromisoformat("2027-03-10T10:00:00-06:00")
+    account = SimpleNamespace(
+        event_id=10,
+        application_id="app",
+        payload={"credit_request_id": "request"},
+        occurred_at=close.replace(hour=9),
+        recorded_at=close.replace(hour=9),
+    )
+    consummation = SimpleNamespace(occurred_at=close, recorded_at=close)
+    events = {"EV-16": [consummation], "escrow_account_established": [account]}
+    rt = SimpleNamespace(
+        conn=SimpleNamespace(execute=lambda *args: SimpleNamespace(fetchone=lambda: {"application_id": "app"}))
+    )
+    monkeypatch.setattr(hpml, "events_of", lambda rt, app, kind: events[kind])
+    monkeypatch.setattr(hpml, "valid_account", lambda rt, event: True)
+    assert hpml._escrow_account(rt, "request", close, close) is account
+    account.payload["credit_request_id"] = "other"
+    assert hpml._escrow_account(rt, "request", close, close) is None
+    account.payload["credit_request_id"] = "request"
+    account.recorded_at = close
+    assert hpml._escrow_account(rt, "request", close, close) is None
+    account.recorded_at = close.replace(hour=9)
+    monkeypatch.setattr(hpml, "valid_account", lambda rt, event: False)
+    assert hpml._escrow_account(rt, "request", close, close) is None
+    monkeypatch.setattr(hpml, "valid_account", lambda rt, event: True)
+    events["EV-16"] = []
+    assert hpml._escrow_account(rt, "request", close, close) is None
 
 
 def test_forecast_requires_the_selected_request_and_march_date(seeded_rt):
