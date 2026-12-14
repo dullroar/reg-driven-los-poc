@@ -100,6 +100,20 @@
   </details>
 </section>
 
+{% if found.suite_directory.status == "available" %}
+<details class="regime">
+  <summary>Suite domains and authority</summary>
+  <ul>
+    {% for domain in found.suite_directory.domains %}
+    <li><a href="{{ domain.authority_url }}">{{ domain.heading }} · {{ domain.name }}</a>
+      <strong>{{ domain.state | words }}</strong>. {{ domain.reason }}</li>
+    {% endfor %}
+  </ul>
+  <p><a href="{{ found.suite_directory.auditor.policy_url }}">{{ found.suite_directory.auditor.name }}</a>.
+    Open the independent review for the audit.</p>
+</details>
+{% endif %}
+
 {% for part in found.regimes %}
 <section class="regime" id="{{ part.regime_id | replace('_', '-') }}">
   <h2>{{ compliance_mark(part.mark) }} {{ part.label }}</h2>

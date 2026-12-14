@@ -104,6 +104,11 @@ async def independent_review_page(request: Request, application_id: str, credit_
     ):
         data = {"availability": "unavailable"}
         response = None
+    directory = None
+    if response is not None:
+        native = operate(request, "regimes.status", path={"application_id": application_id})
+        if native.ok:
+            directory = native.data.get("suite_directory")
     page = render(
         request,
         "compliance_file/independent_review.html",
@@ -113,6 +118,7 @@ async def independent_review_page(request: Request, application_id: str, credit_
         response=response,
         review_role=role,
         synthetic_march=data.get("scenario") == "march-2027-synthetic",
+        directory=directory,
     )
     page.headers["Cache-Control"] = "no-store"
     return page

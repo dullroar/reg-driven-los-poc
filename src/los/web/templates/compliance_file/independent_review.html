@@ -9,6 +9,7 @@
 <p role="status">The independent review is unavailable. The record still needs review.</p>
 {% else %}
 <p role="status">Review state: {{ response.operational_state | words }}.</p>
+{% if response.as_of %}<p>Evidence as of {{ response.as_of | datetime }}.</p>{% endif %}
 {% if synthetic_march %}<p>March demonstration assumptions apply to this review. Use these results for the demonstration only.</p>{% endif %}
 <p>{{ response.view.summary }}</p>
 {% if review_role == "loan_officer" %}
@@ -27,8 +28,32 @@
     {% if comparison.proof.left %}Evidence {{ comparison.proof.left.document_ref }}, version {{ comparison.proof.left.source_version }}.{% endif %}
     {% if comparison.proof.right %}Evidence {{ comparison.proof.right.document_ref }}, version {{ comparison.proof.right.source_version }}.{% endif %}</li>
 {% else %}<li>No comparisons are available.</li>{% endfor %}</ul>
-<h2>Domain review states</h2>
-<ul>{% for domain in response.domains %}<li>{{ domain.domain | upper }}: {{ domain.state | words }}{% if domain.reason %} — {{ domain.reason | words }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+<details aria-label="Domain review states">
+  <summary>Domain review states</summary>
+  <ul>
+  {% if directory and directory.status == "available" %}
+    {% for domain in directory.domains %}
+    <li data-domain="{{ domain.key }}">
+      <a href="{{ domain.authority_url }}">{{ domain.heading }} · {{ domain.name }}</a>.
+      Local: {{ domain.state | words }}.
+      {% set review = response.domains | selectattr("domain", "equalto", domain.key) | first %}
+      {% if review %}Independent review: {{ review.state | words }}{% if review.reason %} ({{ review.reason | words }}){% endif %}.
+      {% else %}Independent review: Not available.{% endif %}
+    </li>
+    {% endfor %}
+  {% else %}
+    {% for domain in response.domains %}
+    <li>{{ domain.domain | upper }}: {{ domain.state | words }}{% if domain.reason %} · {{ domain.reason | words }}{% endif %}</li>
+    {% endfor %}
+  {% endif %}
+  </ul>
+</details>
+{% if response.auditor %}
+<p>
+  {% if directory and directory.auditor %}<a href="{{ directory.auditor.policy_url }}">{{ directory.auditor.name }}</a>
+  {% else %}Cross-regime audit{% endif %}: {{ response.auditor.state | words }}.
+</p>
 {% endif %}
 {% endif %}
 {% endblock %}

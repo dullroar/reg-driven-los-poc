@@ -30,6 +30,7 @@ def get_compliance_file(call: Call) -> dict:
     `regimes`, one item for each regime of `regimes.csv`: `{"regime_id", "label", "regulator", "citation", "mark",
     "reasons", "determinations", "overrides", "deadlines" (legal deadlines only, with `met_by`), "notices" (sent
     notices)}`. `other_notices` holds the sent notices of no regime.
+    `suite_directory` adds current local evidence for the 18 domains and the separate auditor.
     A military lending deadline can include `mla_scope` with `credit_request_id`, `recipient_party_id`,
     `recipient` and the matching `satisfaction_event_id` or null.
 
