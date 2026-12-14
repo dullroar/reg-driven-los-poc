@@ -1,0 +1,224 @@
+"""Map a narrowly evidenced fixed-rate HPML transaction."""
+
+import json
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from hashlib import sha256
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from los.clock import INSTITUTION_ZONE
+from los.review.snapshot import _instant, _ref
+
+_ROOT = Path(__file__).resolve().parents[3]
+_PUBLIC_PROBES = {
+    "2026-10-07": "3d14a61af24b0e6324ee205c4964c5fe45472e901dd6b2bdb92d9bae620ce94a",
+    "2026-12-10": "fb033ccb6319128e7dbd6c03efa5e8b910f156a1fd1ca1fac9d96191c4734b77",
+}
+
+
+def _benchmark(day, now):
+    """Use the exact separately acquired, dated public probes, never sample APOR."""
+    if day.isoformat() not in _PUBLIC_PROBES:
+        return None
+    path = _ROOT / "data/review/rdd-apor-benchmarks.json"
+    if path.is_symlink() or path.stat().st_size > 100_000:
+        return None
+    artifact = json.loads(path.read_bytes())
+    matches = [x for x in artifact["observations"] if x["rate_set_date"] == day.isoformat()]
+    if len(matches) != 1:
+        return None
+    item = matches[0]
+    digest = sha256(item["raw_response"].encode()).hexdigest()
+    table_date = date.fromisoformat(item["table_date"])
+    request = item["request"]
+    if (
+        artifact.get("endpoint") != "https://ffiec.cfpb.gov/public/rateSpread"
+        or digest != _PUBLIC_PROBES[day.isoformat()]
+        or digest != item["response_sha256"]
+        or item["amortization_type"] != "fixed"
+        or item["term_years"] != 30
+        or table_date != day - timedelta(days=day.weekday())
+        or item["retrieved_at"] != "2026-12-14T14:49:19+00:00"
+        or _instant(item["retrieved_at"]) > now
+        or request["lockInDate"] != day.isoformat()
+        or request["loanTerm"] != 30
+        or request["amortizationType"] != "FixedRate"
+        or request["actionTakenType"] != 1
+        or request["reverseMortgage"] != 2
+        or Decimal(str(request["apr"])) != Decimal("10")
+        or Decimal("10") - Decimal(json.loads(item["raw_response"])["rateSpread"]) != Decimal(item["apor"])
+    ):
+        return None
+    return item
+
+
+def fixed_case(rt, request_id, request_ref, now, secret):
+    """Return only a fully scoped fixed-30 case, or None for missing evidence."""
+    try:
+        zone = ZoneInfo(INSTITUTION_ZONE)
+        allocations = rt.conn.execute(
+            "SELECT id FROM purpose_allocation WHERE credit_request_id=?", (request_id,)
+        ).fetchall()
+        links = rt.conn.execute(
+            "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id=?", (request_id,)
+        ).fetchall()
+        pricing = rt.conn.execute("SELECT id FROM pricing_terms WHERE credit_request_id=?", (request_id,)).fetchall()
+        loans = rt.conn.execute("SELECT id FROM loan WHERE credit_request_id=?", (request_id,)).fetchall()
+        if any(len(rows) != 1 for rows in (allocations, links, pricing, loans)):
+            return None
+        alloc, link, price, loan = allocations[0]["id"], links[0], pricing[0]["id"], loans[0]["id"]
+        fact = lambda entity, ident, name: rt.store.get(entity, ident, name)  # noqa: E731
+        purpose = fact("purpose_allocation", alloc, "purpose_class")
+        allocation = fact("purpose_allocation", alloc, "amount")
+        form = fact("credit_request", request_id, "credit_form")
+        term = fact("credit_request", request_id, "term_months")
+        units = fact("collateral", link["collateral_id"], "residential_units")
+        occupancy = fact("collateral", link["collateral_id"], "occupancy")
+        lien = fact("collateral_link", link["id"], "lien_position")
+        kind = fact("pricing_terms", price, "rate_type")
+        rate_day = fact("pricing_terms", price, "rate_set_date")
+        apr = fact("pricing_terms", price, "apr")
+        origin = fact("loan", loan, "consummated_at")
+        facts = (purpose, allocation, form, term, units, occupancy, lien, kind, rate_day, apr, origin)
+        if any(item is None or _instant(item.collected_at) > now for item in facts):
+            return None
+        if (
+            purpose.value != "personal_family_household"
+            or not isinstance(allocation.value, Decimal)
+            or allocation.value <= 0
+            or form.value != "closed_end"
+            or term.value != 360
+            or type(units.value) is not int
+            or not 1 <= units.value <= 4
+            or occupancy.value != "principal_residence"
+            or type(lien.value) is not int
+            or lien.value < 1
+            or kind.value != "fixed"
+            or type(rate_day.value) is not date
+            or not isinstance(apr.value, Decimal)
+            or not isinstance(origin.value, datetime)
+            or origin.value.utcoffset() is None
+            or origin.value > now
+        ):
+            return None
+        executed = rt.conn.execute(
+            "SELECT term_set_id, amount, recorded_at FROM term_set WHERE credit_request_id=? AND stage='executed' "
+            "ORDER BY term_set_id DESC LIMIT 1",
+            (request_id,),
+        ).fetchone()
+        if not executed or _instant(executed["recorded_at"]) > origin.value:
+            return None
+        principal = Decimal(executed["amount"])
+        if not principal.is_finite() or principal <= 0 or rate_day.value > origin.value.astimezone(zone).date():
+            return None
+        if allocation.value != principal or any(_instant(item.collected_at) > origin.value for item in facts[:-1]):
+            return None
+        source = _benchmark(rate_day.value, now)
+        if not source:
+            return None
+        table_ref = _ref(secret, "public-apor", source["response_sha256"])
+        table_at = datetime.combine(date.fromisoformat(source["table_date"]), time.min, zone)
+        rate_at = datetime.combine(rate_day.value, time.min, zone)
+        case = {
+            "rate_set_date": rate_day.value.isoformat(),
+            "consumer_purpose": True,
+            "closed_end": True,
+            "secured_by_principal_dwelling": True,
+            "lien_position": "first" if lien.value == 1 else "subordinate",
+            "principal_obligation": principal,
+            "units": units.value,
+            "apr": apr.value,
+            "apor": Decimal(source["apor"]),
+            "apor_reference": {
+                "table_date": source["table_date"],
+                "product": "ref-apor-fixed-30-year",
+                "source": table_ref,
+            },
+            "amortization_type": "fixed",
+            "apor_term_years": 30,
+        }
+        evidence = []
+
+        def proof(
+            field,
+            value,
+            effective,
+            recorded,
+            *,
+            unit="none",
+            meaning="other",
+            event="other",
+            authority=False,
+            source_type="record",
+        ):
+            ref = table_ref if authority else _ref(secret, "fact", str(value))
+            evidence.append(
+                {
+                    "domain": "hpml",
+                    "field": field,
+                    "subject_ref": request_ref,
+                    "request_ref": request_ref,
+                    "source_type": "authority" if authority else source_type,
+                    "source_ref": ref,
+                    "source_version": _ref(secret, "version", str(value)),
+                    "effective_at": effective.isoformat(),
+                    "recorded_at": recorded,
+                    "event": event,
+                    "purpose": "consumer",
+                    "meaning": meaning,
+                    "unit": unit,
+                }
+            )
+
+        def from_fact(field, item, *, unit="none", meaning="other", event="other", effective=None):
+            proof(
+                field,
+                item.fact_id,
+                effective or _instant(item.collected_at),
+                item.collected_at,
+                unit=unit,
+                meaning=meaning,
+                event=event,
+            )
+
+        from_fact("/rate_set_date", rate_day, unit="date", event="rate_set", effective=rate_at)
+        proof(
+            "/consumer_purpose",
+            f"{purpose.fact_id}:{allocation.fact_id}",
+            max(_instant(purpose.collected_at), _instant(allocation.collected_at)),
+            max(_instant(purpose.collected_at), _instant(allocation.collected_at)).isoformat(),
+            source_type="derived",
+        )
+        from_fact("/closed_end", form)
+        # The affirmative scope depends on both occupancy and units; bind both fact versions.
+        proof(
+            "/secured_by_principal_dwelling",
+            f"{units.fact_id}:{occupancy.fact_id}",
+            max(_instant(units.collected_at), _instant(occupancy.collected_at)),
+            max(_instant(units.collected_at), _instant(occupancy.collected_at)).isoformat(),
+            source_type="derived",
+        )
+        from_fact("/lien_position", lien)
+        from_fact("/units", units, unit="count")
+        proof(
+            "/principal_obligation",
+            f"term-{executed['term_set_id']}",
+            _instant(executed["recorded_at"]),
+            executed["recorded_at"],
+            unit="USD",
+            meaning="principal",
+        )
+        from_fact("/apr", apr, unit="percent")
+        from_fact("/amortization_type", kind)
+        from_fact("/apor_term_years", term, unit="years")
+        for field, unit in (
+            ("/apor", "percent"),
+            ("/apor_reference/table_date", "date"),
+            ("/apor_reference/product", "none"),
+            ("/apor_reference/source", "none"),
+        ):
+            proof(field, source["response_sha256"], table_at, source["retrieved_at"], unit=unit, authority=True)
+        return {"domain": "hpml", "state": "ready", "case": case}, evidence
+    except (OSError, KeyError, TypeError, ValueError, ArithmeticError):
+        return None
