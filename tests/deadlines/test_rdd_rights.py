@@ -183,6 +183,24 @@ def test_old_bare_marker_does_not_clear_current_courtesy_with_known_scope(rate_c
     assert condition_state(rt, APP, "DL-25") == "open"
 
 
+def test_old_application_accepts_proved_current_notice_but_not_new_request(rate_case):
+    rt = rate_case(date(2027, 3, 1), "personal_family_household")
+    rt.clock = FixedClock(datetime(2027, 3, 3, 10, tzinfo=ZONE))
+    rt.store.clock = rt.clock
+    result = call_operation(
+        rt,
+        "u-officer",
+        "notices.send",
+        path={"application_id": APP, "notice_id": "N-05"},
+        body={"recipient_party_id": "P1", "method": "us_mail"},
+    )
+    assert result.ok, result.data
+    assert condition_state(rt, APP, "DL-25") == "met"
+    assert assess(rt, APP)["legal_scope"] == "unknown"
+    key(rt, "credit_request", "CR2", application_id=APP)
+    assert condition_state(rt, APP, "DL-25") == "open"
+
+
 def test_unmatched_one_rate_setting_does_not_clear_the_hold(rate_case):
     rt = rate_case()
     rt.conn.execute("UPDATE parameter SET value='false' WHERE parameter='offers_differential_rates'")

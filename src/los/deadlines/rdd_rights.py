@@ -183,6 +183,28 @@ def written_send(rt, app, event, *, cutoff=None):
         return False
 
 
+def historical_request_notice(rt, app):
+    """Retain the old operating rule only for old applications and their old requests."""
+    if policy(rt, rt.clock.today()) != "active" or differential_rates(rt, rt.clock.today()) is not True:
+        return False
+    application = rt.conn.execute("SELECT created_at FROM application WHERE id=?", (app,)).fetchone()
+    requests = rt.conn.execute("SELECT created_at FROM credit_request WHERE application_id=?", (app,)).fetchall()
+    if application is None or not requests:
+        return False
+    try:
+        for row in (application, *requests):
+            created = datetime.fromisoformat(row["created_at"])
+            if (
+                created.utcoffset() is None
+                or created > rt.clock.now()
+                or policy(rt, created.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()) != "historical"
+            ):
+                return False
+    except (TypeError, ValueError):
+        return False
+    return any(written_send(rt, app, event) for event in events_of(rt, app, "notice_sent:N-05"))
+
+
 def _law_on(rt, day):
     """A source snapshot establishes its own date only, not legal continuity."""
     raw = _sealed(rt, "authorities/index.json")

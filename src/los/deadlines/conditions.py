@@ -332,10 +332,12 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     if not live:
         return NOT_APPLICABLE
     if rule_id == "DL-25":
-        from los.deadlines.rdd_rights import assess, policy
+        from los.deadlines.rdd_rights import assess, historical_request_notice, policy
 
         current_policy = policy(rt, rt.clock.today())
         if current_policy != "historical":
+            if historical_request_notice(rt, application_id):
+                return MET
             status = assess(rt, application_id)
             if (
                 status["legal_scope"] == "unknown"
