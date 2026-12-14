@@ -1,11 +1,76 @@
 """Map recorded, unambiguously scoped ECOA action and notice facts."""
 
+import hashlib
+import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
+from los.errors import FactError
 from los.review.snapshot import _instant, _ref
 from los.workflow.events import events_of
+
+_ECOA_TEXT = (
+    "The Federal Equal Credit Opportunity Act prohibits creditors from discriminating against credit applicants "
+    "on the basis of race, color, religion, national origin, sex, marital status or age (if the applicant can enter "
+    "into a binding contract). It also prohibits discrimination because all or part of the applicant's income "
+    "comes from a public assistance program. It also prohibits discrimination because the applicant has in good "
+    "faith used any right under the Consumer Credit Protection Act."
+)
+
+
+def _combined_contents(rt, application, decision_id, trigger, combined):
+    """Prove the same recorded reasons and actual rendered text for every required recipient."""
+    from los.deadlines.fca_notice_evidence import decision_notice_recipients, written_notice_sends
+    from los.notices.render import _ranked_reasons, render
+
+    try:
+        decisions = [e for e in events_of(rt, application, "EV-10") if e.payload.get("decision_id") == decision_id]
+        if len(decisions) != 1:
+            return None
+        recipients = decision_notice_recipients(rt, application, decisions[0])
+        if not recipients:
+            return None
+        reasons = rt.store.get("credit_decision", decision_id, "adverse_reasons")
+        history = rt.store.history("credit_decision", decision_id, "adverse_reasons")
+        if not reasons or len(history) != 1 or history[0].fact_id != reasons.fact_id:
+            return None
+        expected = _ranked_reasons(rt, reasons.value)
+        if not expected:
+            return None
+        ids = trigger.payload["communication_ids"]
+        found = {}
+        for ident in ids:
+            sends = written_notice_sends(rt, application, decision_id, communication_id=ident)
+            for recipient, event in sends.items():
+                if (
+                    recipient in found
+                    or event.event_id > combined.event_id
+                    or _instant(reasons.collected_at) > event.occurred_at
+                ):
+                    return None
+                row = rt.conn.execute("SELECT * FROM communication WHERE communication_id=?", (ident,)).fetchone()
+                data = json.loads(row["data_snapshot"])
+                body = row["content"]
+                if (
+                    row["recipient_party_id"] != recipient
+                    or hashlib.sha256(body.encode("utf-8")).hexdigest() != row["content_sha256"]
+                    or render("N-01", data).text != body
+                    or data["reasons"] != expected
+                    or _ECOA_TEXT not in body
+                    or "PRINCIPAL REASONS FOR THIS ACTION" not in body
+                    or not all(
+                        isinstance(data[k], str) and data[k].strip()
+                        for k in ("creditor_name", "creditor_address", "ecoa_agency_name_address")
+                    )
+                ):
+                    return None
+                found[recipient] = ident
+        if set(found) != set(recipients):
+            return None
+        return "messages:" + ":".join(sorted(found.values())) + ":reasons:" + str(reasons.fact_id)
+    except (AttributeError, FactError, KeyError, TypeError, ValueError):
+        return None
 
 
 def action_case(rt, application, request, request_ref, now, secret):
@@ -145,6 +210,36 @@ def action_case(rt, application, request, request_ref, now, secret):
                                 combined.occurred_at,
                                 combined.recorded_at.isoformat(),
                                 unit="date" if field.endswith("date") else "none",
+                            )
+                    content_source = _combined_contents(rt, application, decision["id"], triggers[0], combined)
+                    if content_source:
+                        case["notice"].update(
+                            {
+                                "written": True,
+                                "reasons_basis": "statement_of_reasons",
+                                "contents": {
+                                    "action_statement": True,
+                                    "creditor_name_address": True,
+                                    "ecoa_notice": True,
+                                    "agency_name_address": True,
+                                    "reasons_or_right_disclosure": True,
+                                },
+                            }
+                        )
+                        for field in (
+                            "written",
+                            "reasons_basis",
+                            "contents/action_statement",
+                            "contents/creditor_name_address",
+                            "contents/ecoa_notice",
+                            "contents/agency_name_address",
+                            "contents/reasons_or_right_disclosure",
+                        ):
+                            proof(
+                                "/notice/" + field,
+                                content_source,
+                                combined.occurred_at,
+                                combined.recorded_at.isoformat(),
                             )
             acceptances = [
                 event

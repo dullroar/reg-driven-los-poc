@@ -102,6 +102,25 @@ print(json.dumps({'state': ecoa['state'], 'rules': rules}))
             if label == "missing" and ("notice" in case or "counteroffer" in case):
                 raise ValueError("missing notice became an asserted fact")
             if label in {"open", "declined", "accepted"}:
+                notice = case.get("notice", {})
+                if (
+                    notice.get("written") is not True
+                    or notice.get("reasons_basis") != "statement_of_reasons"
+                    or not all(
+                        notice.get("contents", {}).get(k) is True
+                        for k in (
+                            "action_statement",
+                            "creditor_name_address",
+                            "ecoa_notice",
+                            "agency_name_address",
+                            "reasons_or_right_disclosure",
+                        )
+                    )
+                    or "specific_reasons" in notice
+                ):
+                    raise ValueError(
+                        f"message content proof is incomplete or infers specific reasons: {label} {notice}"
+                    )
                 evidence = {item["field"]: item for item in scoped["evidence"] if item["domain"] == "ecoa"}
                 if evidence["/notice/date"]["source_ref"] != evidence["/counteroffer/notice_date"]["source_ref"]:
                     raise ValueError("the combined dates do not share actual source evidence")
@@ -119,11 +138,18 @@ print(json.dumps({'state': ecoa['state'], 'rules': rules}))
                 raise ValueError(f"unexpected native disposition: {label}")
             if rules.get("ECOA-NOTICE-TIMING") != "unable_to_determine":
                 raise ValueError("unproved completion date changed timing")
+            if label == "declined" and (
+                rules.get("ECOA-NOTICE-CONTENT") != "satisfied"
+                or rules.get("ECOA-REASONS-SPECIFIC") != "unable_to_determine"
+            ):
+                raise ValueError("native notice content or unproved reason specificity changed")
             if label == "declined" and rules.get("ECOA-NOTICE-TIMING-COUNTEROFFER") != "satisfied":
                 raise ValueError("combined notice timing was not confirmed")
             result[label] = {
                 "adverse": rules["ECOA-ADVERSE-ACTION"],
                 "notice_timing": rules["ECOA-NOTICE-TIMING"],
+                "notice_content": rules.get("ECOA-NOTICE-CONTENT"),
+                "reasons_specific": rules.get("ECOA-REASONS-SPECIFIC"),
                 "counteroffer_timing": rules.get("ECOA-NOTICE-TIMING-COUNTEROFFER"),
             }
         print(
