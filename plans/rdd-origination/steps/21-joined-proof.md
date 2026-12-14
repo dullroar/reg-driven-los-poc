@@ -56,7 +56,7 @@ the missing native evidence. Full joined acceptance requires the completed
 Compliance offline gate and separately evidenced outcomes for all 25 decision
 families. The LOS strict migration check belongs to [final LOS acceptance](24-accept.md).
 
-In the latest replay, the scoped portfolio returned 13 native domain
+In an earlier replay, the scoped portfolio returned 13 native domain
 results. The unscoped gate ran the portfolio and stopped on missing native
 outcomes for HMDA, HVCRE, TERR, VMI and YBS. An earlier staged witness
 records a separate positive YBS result. The complete operating portfolio
