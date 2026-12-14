@@ -1,0 +1,56 @@
+{
+  "baseline_candidates_sha256": "b672b4f252d9e1d4366366572a556e634925d4031d9d99dc33c2ae19b29962ef",
+  "groups": [
+    {
+      "focused_test": "tests/deadlines/test_rdd_rights.py",
+      "occurrences": 23,
+      "path": "src/los/deadlines/conditions.py",
+      "reason": "Rate-review notice conditions changed; review the legal and policy reader separation.",
+      "sha256": "056281d8e3c685095d33115513be286c8ef3cdbf6effaa0f30442bcad3e63b1a",
+      "source_step": "07-rights",
+      "status": "held",
+      "tuples": 19
+    },
+    {
+      "focused_test": "tests/deadlines/test_rdd_rights.py",
+      "occurrences": 23,
+      "path": "src/los/deadlines/engine.py",
+      "reason": "Pricing and notice clock conditions changed; review each dated reader and hold.",
+      "sha256": "79db92d01d851a253d7d3ff938a3b018ddb4999389b6dd4b4f56cdbf16de4c6c",
+      "source_step": "06-pricing, 07-rights",
+      "status": "held",
+      "tuples": 18
+    },
+    {
+      "focused_test": "tests/api/test_rdd_year_end.py",
+      "occurrences": 85,
+      "path": "src/los/deadlines/notice_clocks.py",
+      "reason": "Pricing and HMDA final-action timing changed; review their source and dated scope.",
+      "sha256": "165569a97376ce9603cfc808223be1b108837c358a64fa53b504118de4687f76",
+      "source_step": "06-pricing, 07b-year-end",
+      "status": "held",
+      "tuples": 46
+    },
+    {
+      "focused_test": "tests/deadlines/test_rdd_rights.py",
+      "occurrences": 429,
+      "path": "src/los/deadlines/rdd_rights.py",
+      "reason": "Rate-review notice policy and evidence are local additions; review every setting reader.",
+      "sha256": "18199eebf96ce1dbb7cfe8230903758c7550f8d2e05573f43e473c281b017c8b",
+      "source_step": "07-rights",
+      "status": "held",
+      "tuples": 244
+    },
+    {
+      "focused_test": "tests/rules/test_ar05.py",
+      "occurrences": 84,
+      "path": "src/los/rules/ar05_hpml.py",
+      "reason": "HPML pricing and principal evidence changed; review each local reader during the settings migration.",
+      "sha256": "6051c56ae82fe9ec85a102357293abfe9ec4bc1f51f502db0e59e82e129d982a",
+      "source_step": "06-pricing, 06a-baseline, 07a-hpml-close",
+      "status": "held",
+      "tuples": 60
+    }
+  ],
+  "version": 1
+}

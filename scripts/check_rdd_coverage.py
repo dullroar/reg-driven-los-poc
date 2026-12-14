@@ -18,6 +18,9 @@ from los.suite_data import verify_release  # noqa: E402
 
 FIELDS = ("kind", "key", "path", "reader", "test", "status", "owner", "reason", "evidence", "sha256")
 MAPPING = Path("docs/rdd-mapping.csv")
+READER_DELTAS = Path("data/reference/rdd-reader-deltas.json")
+# A receipt change is a reviewed code change, never an automatic scan result.
+READER_DELTAS_SHA256 = "c668f2f17e6d1e957eec8cc76bf4df924107a5f1af933721047b4ced960f1edb"
 
 
 def _rows(path: Path) -> list[dict[str, str]]:
@@ -50,6 +53,81 @@ def _rule_sites(root: Path) -> Counter:
     return sites
 
 
+def _held_reader_deltas(root: Path, frozen: Counter) -> int:
+    """Validate the exact locally reviewed multiset without converting its held sites."""
+    raw = (root / READER_DELTAS).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != READER_DELTAS_SHA256:
+        raise ValueError("reader delta receipt digest mismatch")
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate reader delta field")
+            result[key] = value
+        return result
+
+    receipt = json.loads(raw, object_pairs_hook=unique)
+    if not isinstance(receipt, dict) or set(receipt) != {"version", "baseline_candidates_sha256", "groups"}:
+        raise ValueError("invalid reader delta receipt")
+    baseline = (root / "suite_data/inventory/candidates.csv").read_bytes()
+    if (
+        type(receipt["version"]) is not int
+        or receipt["version"] != 1
+        or (receipt["baseline_candidates_sha256"] != hashlib.sha256(baseline).hexdigest())
+    ):
+        raise ValueError("reader delta baseline mismatch")
+    additions = _rule_sites(root) - frozen
+    groups = {}
+    for (path, kind, digest), count in additions.items():
+        groups.setdefault(path, []).append((kind, digest, count))
+    recorded = receipt["groups"]
+    if not isinstance(recorded, list):
+        raise ValueError("invalid reader delta groups")
+    seen = set()
+    for group in recorded:
+        if not isinstance(group, dict) or set(group) != {
+            "path",
+            "tuples",
+            "occurrences",
+            "sha256",
+            "source_step",
+            "focused_test",
+            "reason",
+            "status",
+        }:
+            raise ValueError("invalid reader delta group")
+        path = group["path"]
+        if not isinstance(path, str) or path in seen or path not in groups:
+            raise ValueError(f"duplicate, forged or stale reader delta path: {path}")
+        seen.add(path)
+        test = group["focused_test"]
+        if (
+            group["status"] != "held"
+            or not isinstance(group["source_step"], str)
+            or not group["source_step"].strip()
+            or not isinstance(group["reason"], str)
+            or not group["reason"].strip()
+            or not isinstance(test, str)
+            or not test.startswith("tests/")
+            or ".." in Path(test).parts
+            or not test.endswith(".py")
+            or type(group["tuples"]) is not int
+            or type(group["occurrences"]) is not int
+        ):
+            raise ValueError(f"invalid held reader delta: {path}")
+        values = groups[path]
+        if (
+            group["tuples"] != len(values)
+            or group["occurrences"] != sum(value[2] for value in values)
+            or group["sha256"] != _digest(sorted(values))
+        ):
+            raise ValueError(f"changed reader delta: {path}")
+    if seen != set(groups):
+        raise ValueError(f"unclassified rule candidate: {sorted(set(groups) - seen)[0]}")
+    return len(seen)
+
+
 def inventory(root: Path) -> list[dict[str, str]]:
     """List shipped settings and code files without claiming reader conversion."""
     verify_release(root)
@@ -69,9 +147,7 @@ def inventory(root: Path) -> list[dict[str, str]]:
         if row["kind"] in {"python_literal", "python_comparison", "python_fallback"}
         and (re.fullmatch(r"src/los/rules/ar[^/]*\.py", row["path"]) or row["path"].startswith("src/los/deadlines/"))
     )
-    additions = _rule_sites(root) - frozen
-    if additions:
-        raise ValueError(f"unclassified rule candidate: {next(iter(additions))}")
+    _held_reader_deltas(root, frozen)
     projection = json.loads((root / "suite_data/projections/los.json").read_text(encoding="utf-8"))
     result = []
     for setting in projection["settings"]:
@@ -171,8 +247,14 @@ def main() -> int:
         else:
             expected = _rows(path)
         pending = validate_mapping(ROOT, inventory(ROOT), expected)
-        if args.strict and pending:
-            raise ValueError(f"{pending} setting evidence rows are not converted")
+        if args.strict:
+            # Receipts document review holds, never an approved mapping.
+            raw = (ROOT / READER_DELTAS).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != READER_DELTAS_SHA256:
+                raise ValueError("reader delta receipt digest mismatch")
+            held = len(json.loads(raw)["groups"])
+            if pending or held:
+                raise ValueError(f"{pending} setting evidence rows and {held} local reader groups remain held")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"RDD coverage: {exc}", file=sys.stderr)
         return 1
