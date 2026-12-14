@@ -40,4 +40,11 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+- Failing command: not run; the exact gate names three test modules that this step must create.
+- Working revision: `7681a2ffd5e32c86061781e7506f956a1b0676e0`.
+- Observed phase: implementation scope review.
+- Saved work: this note. No product changes were made.
+- Missing permission or path: add `src/los/rules/base.py`, `src/los/rules/ar14_ybs.py`, `src/los/rules/ar22_ability_to_repay.py` and `src/los/rules/engine.py` to touches, with focused tests as needed.
+- Evidence: `RuleContext.param` records a version ID but not its selection date. AR-14 and AR-22 make nested contexts for other dates and merge only the IDs into the outer context. The stored determination cannot recover those dates without inference. `run_rules` also skips a new determination when the result and selected IDs are unchanged, even if the bound release has changed. A later snapshot could therefore name the prior release after reevaluation.
+- Remaining risk: historical replay could attribute a selected row to the wrong date or release. The gate and the locked HMDA and YBS checks have not run.
+- Next verification: use the driver amendment process, then capture dated reads and release changes at the normal rule entry points and run the exact gate and replay checks.
