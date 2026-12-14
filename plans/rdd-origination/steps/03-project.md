@@ -1,6 +1,6 @@
 ---
 id: 03-project
-status: pending
+status: done
 depends_on: [02-pin]
 touches:
   - Dockerfile.demo
@@ -20,9 +20,9 @@ touches:
 lane: none
 gate: python3 scripts/project_rdd.py --check && python3 scripts/check_parameters.py && python3 scripts/check_rdd_coverage.py --inventory && python3 scripts/dev.py test tests/test_suite_projection.py tests/test_params.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T00:29:56Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Make LOS reference data a checked projection
