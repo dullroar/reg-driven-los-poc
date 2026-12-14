@@ -244,6 +244,10 @@ def _years(rt: Runtime, rule: Rule, as_of: date) -> int:
 def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, date | None]:
     """Return `(applies, date)` for one class. `date` is `None` when the record must stay."""
     unit = rule.unit
+    if rule.record_type == "credit_review_file" and (rule.runs_from != "final_disposition" or unit != "years"):
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+        if ctx.binding_status() != "legacy":
+            return True, None
     if unit in ("while_owned", "life_of_loan_plus_years"):
         if not _has_loan(rt, application_id):
             return False, None  # No loan was made: the class does not apply.
@@ -294,7 +298,11 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
             )
             if adoption.status == "active":
                 selected = adoption.selected
-                if selected is None or type(selected.value) is not int or not 0 < selected.value <= 9999 - anchor.year:
+                if (
+                    selected is None
+                    or type(selected.value) is not int
+                    or not 0 < selected.value <= date.max.year - anchor.year
+                ):
                     return True, None
                 return True, add_months(anchor, 12 * selected.value)
             if adoption.status != "before_adoption":
@@ -303,7 +311,7 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
             years = _years(rt, rule, anchor)
         except (FactError, TypeError, ValueError):
             return True, None
-        return (True, add_months(anchor, 12 * years)) if 0 < years <= 9999 - anchor.year else (True, None)
+        return (True, add_months(anchor, 12 * years)) if 0 < years <= date.max.year - anchor.year else (True, None)
     if unit == "days":
         return True, _large_business_date(rt, rule, application_id, anchor)
     if unit == "months":

@@ -114,6 +114,32 @@ def test_rewound_clock_does_not_see_later_recorded_disposition(rt):
     assert disposal_date(rt, RECORD) == date(2034, 3, 3)
 
 
+@pytest.mark.spec("082", "RR-1")
+@pytest.mark.parametrize(
+    "replacement, legacy_date",
+    [("until_disposition,final_disposition", date(2029, 4, 3)), ("years,notification", date(2034, 3, 3))],
+)
+def test_changed_committee_row_cannot_bypass_current_hold(rt, tmp_path, replacement, legacy_date):
+    setup(rt)
+    decision(rt, at(2027, 3, 3))
+    notice = at(2027, 3, 3)
+    record_event(rt, APP, "EV-11", by="u1", occurred_at=notice, payload={"received_at": notice.isoformat()})
+    raw = (rt.reference_dir / "retention_rules.csv").read_text()
+    original = "credit_review_file,retention_policy_years_after_payoff,years,final_disposition"
+    assert original in raw
+    changed = "credit_review_file,retention_policy_years_after_payoff," + replacement
+    (tmp_path / "retention_rules.csv").write_text(raw.replace(original, changed))
+    rt.reference_dir = tmp_path
+    combined = Record("R5", "document", APP, ("credit_review_file", "ecoa_consumer"))
+    assert disposal_date(rt, combined) is None
+    parameters = rt.conn.execute("SELECT parameters_json FROM rdd_release").fetchone()[0]
+    rt.conn.execute("INSERT INTO rdd_release VALUES (?, ?, ?)", ("a" * 64, "{}", parameters))
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id = ?", ("a" * 64,))
+    assert disposal_date(rt, combined) is None
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert disposal_date(rt, combined) == legacy_date
+
+
 @pytest.mark.spec("RR-1", "RR-2")
 def test_longer_legal_class_and_open_review_remain_in_force(rt):
     setup(rt)
