@@ -1,6 +1,6 @@
 ---
 id: 07b-year-end
-status: pending
+status: done
 depends_on: [07a-revisions]
 touches:
   - src/los/operations/jobs.py
@@ -22,9 +22,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_rdd_year_end.py tests/api/test_a12_hmda_completion.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs && python3 scripts/gen_data_dictionary.py --check
 requirements: [R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T02:23:47Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Produce the HMDA institution-year event through the daily job
@@ -45,4 +45,6 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The daily job now records a separate institution-year event and draft deadline for explicitly attested synthetic reporter scope. Compliance users can record an external submission attestation for the same institution and year. These attestations do not verify legal eligibility or a filing. Legacy year-only evidence remains separate. The annual LAR is still global and is outside this step.
+
+The empty-application and populated upgrade replay test passed locally. It preserves locked register data and legacy evidence. The API and dictionary checks and context checks passed. The sandbox HTTP test stalled in the test client; run the exact gate on the host. The host diagnostic passed the first four HTTP cases before the final evidence-label and replay assertions were added. Verify the committed head with the exact gate before release.

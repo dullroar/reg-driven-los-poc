@@ -1473,6 +1473,39 @@ SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
 - Trigger `hmda_submission_no_delete` (delete): HMDA submission evidence is immutable
 - Trigger `hmda_submission_no_update` (update): HMDA submission evidence is immutable
 
+### Table `hmda_originator_correction`
+
+Reviewed originator correction and retained evidence.
+
+SQL file: `src/los/db/schema/73_hmda_originator_correction.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `correction_id` | TEXT | `PRIMARY KEY` | Correction id. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | Application id. |
+| `credit_request_id` | TEXT | `NOT NULL REFERENCES credit_request(id)` | Credit request id. |
+| `quarter` | TEXT | `NOT NULL` | Quarter. |
+| `action_date` | TEXT | `NOT NULL` | Action date. |
+| `action_fact_id` | INTEGER | `NOT NULL REFERENCES fact(fact_id)` | Exact action date fact version. |
+| `prior_involvement_id` | TEXT | `NOT NULL REFERENCES mortgage_originator_involvement(id)` | Prior involvement id. |
+| `prior_basis_fact_id` | INTEGER | `NOT NULL REFERENCES fact(fact_id)` | Prior basis fact id. |
+| `successor_involvement_id` | TEXT | `NOT NULL REFERENCES mortgage_originator_involvement(id)` | Successor involvement id. |
+| `successor_basis_fact_id` | INTEGER | `NOT NULL REFERENCES fact(fact_id)` | Successor basis fact id. |
+| `prior_versions` | TEXT | `NOT NULL CHECK(json_valid(prior_versions))` | Prior involvement fact version IDs. |
+| `successor_versions` | TEXT | `NOT NULL CHECK(json_valid(successor_versions))` | Successor involvement fact version IDs. |
+| `source` | TEXT | `NOT NULL CHECK(length(trim(source)) > 0)` | Source. |
+| `reason` | TEXT | `NOT NULL CHECK(length(trim(reason)) > 0)` | Reason. |
+| `reviewer` | TEXT | `NOT NULL` | Reviewer. |
+| `reviewed_at` | TEXT | `NOT NULL` | Reviewed at. |
+| `disposition` | TEXT | `NOT NULL CHECK(disposition IN ('applied', 'pending_locked'))` | Disposition. |
+| `original_row` | TEXT | `NOT NULL CHECK(json_valid(original_row))` | Original row. |
+| `original_lineage` | TEXT | `NOT NULL CHECK(json_valid(original_lineage))` | Original lineage. |
+
+- Table constraint: `UNIQUE(prior_involvement_id, prior_basis_fact_id)`
+- Table constraint: `UNIQUE(successor_involvement_id)`
+- Trigger `hmda_originator_correction_no_delete` (delete): immutable correction
+- Trigger `hmda_originator_correction_no_update` (update): immutable correction
+
 ### Table `hmda_quarter_lock`
 
 A quarter of the HMDA register that is locked and does not change.
@@ -1546,6 +1579,69 @@ SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
 
 - Trigger `hmda_row_completion_no_delete` (delete): HMDA row evidence is immutable
 - Trigger `hmda_row_completion_no_update` (update): HMDA row evidence is immutable
+
+### Table `hmda_year_event`
+
+Synthetic institution-year event record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL` | Reporting year. |
+| `event_type` | TEXT | `NOT NULL CHECK (event_type = 'reporting_year_ended')` | Event type. |
+| `effective_date` | TEXT | `NOT NULL` | Effective date. |
+| `occurred_at` | TEXT | `NOT NULL` | Occurred at. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `due_date` | TEXT | `NOT NULL` | Due date. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Table constraint: `FOREIGN KEY (institution_id, reporting_year) REFERENCES hmda_year_scope(institution_id, reporting_year)`
+- Trigger `hmda_year_event_no_delete` (delete): immutable event
+- Trigger `hmda_year_event_no_update` (update): immutable event
+
+### Table `hmda_year_scope`
+
+Synthetic institution-year scope record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL REFERENCES originating_institution(id)` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL CHECK (reporting_year BETWEEN 1900 AND 9998)` | Reporting year. |
+| `reporter` | TEXT | `NOT NULL CHECK (reporter IN ('reporter', 'nonreporter', 'unknown'))` | Reporter. |
+| `evidence` | TEXT | `NOT NULL CHECK (length(trim(evidence)) > 0)` | Evidence. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `recorded_by` | TEXT | `NOT NULL` | Recorded by. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Trigger `hmda_year_scope_no_delete` (delete): immutable scope
+- Trigger `hmda_year_scope_no_update` (update): immutable scope
+
+### Table `hmda_year_submission`
+
+Synthetic institution-year submission record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL` | Reporting year. |
+| `submitted_at` | TEXT | `NOT NULL` | Submitted at. |
+| `issuing_agency` | TEXT | `NOT NULL` | Issuing agency. |
+| `acknowledgment` | TEXT | `NOT NULL` | Acknowledgment. |
+| `certifier` | TEXT | `NOT NULL` | Certifier. |
+| `supporting_document` | TEXT | `NOT NULL` | Supporting document. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `recorded_by` | TEXT | `NOT NULL` | Recorded by. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Table constraint: `FOREIGN KEY (institution_id, reporting_year) REFERENCES hmda_year_event(institution_id, reporting_year)`
+- Trigger `hmda_year_submission_no_delete` (delete): immutable submission
+- Trigger `hmda_year_submission_no_update` (update): immutable submission
 
 ### Table `interface_batch`
 

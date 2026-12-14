@@ -1,0 +1,43 @@
+---
+id: 08b-collateral-policy
+status: pending
+depends_on: [07c-originator, 07d-setting-reader]
+touches:
+  - src/los/rules/ar13_collateral_evaluation_type.py
+  - src/los/rules/ar13_income_capacity.py
+  - src/los/rules/ar16_flood.py
+  - src/los/rules/ar19_hvcre.py
+  - src/los/rules/flood_escrow.py
+  - src/los/rules/flood_escrow_projection.py
+  - src/los/flood_facts.py
+  - src/los/services/valuation.py
+  - tests/rules/test_collateral_policy_rdd.py
+  - docs/rdd-collateral-policy.csv
+lane: none
+gate: python3 scripts/dev.py test tests/rules/test_collateral_policy_rdd.py tests/rules/test_ar13.py tests/rules/test_ar13_income_capacity.py tests/rules/test_ar16.py tests/rules/test_ar19.py tests/rules/test_a04_flood_escrow_projection.py
+requirements: [R1]
+claimed_by: ""
+claimed_at: ""
+evidence: ""
+---
+
+# Read dated valuation, flood and HVCRE choices
+
+Read the local agent contract, the original [08-farm-values step](08-farm-values.md)
+and its linked decisions, baseline inventory, reader census and regime
+examples. Apply its original Work and Acceptance for the paths assigned
+here. It retains the original combined gate and evidence consolidation.
+
+Own CEV, FZD and HVCRE native readers. Exercise D08, D11, D12 and D25 with verified dates and property evidence. Preserve immutable valuation revisions, separate flood duties, and counsel holds. Do not invent missing flood asset or HVCRE settings.
+
+Reproduce the protected cases and reach each new check through the
+normal rule or service. Use the checked reader, demonstrate real dated
+selection and a changed-value effect, and retain source and applicability
+holds. Record affected setting key, selected row, native reader and test,
+with the unresolved scope, in `docs/rdd-collateral-policy.csv`. Have the lead review any
+additional writer or current release gap. Do not change protected
+assertions or approve a missing setting.
+
+## Resume notes
+
+None yet.

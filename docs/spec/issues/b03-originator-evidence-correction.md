@@ -23,3 +23,9 @@ Define the reviewer, authority reference and correction act for superseding inco
 ## Resolution
 
 Deferred. Do not substitute a current staff assignment, guess an identifier or use an unproved exemption to clear a gap.
+
+## Reviewed correction path
+
+A compliance reviewer can supersede an action-date involvement when the prior and successor fact versions, request, source and reason are explicit. The reviewer must differ from the evidence authors. An open correction rebuilds only that request. The earlier completion evidence stays immutable. A locked correction is a separate pending proposal and retains the exact original row and lineage.
+
+Competing primary claims still require review. A later assignment does not establish action-date responsibility. The records are staff attestations, not a registry check. Purchased-loan and unproved identifier exceptions remain unresolved. This path does not send a filing.

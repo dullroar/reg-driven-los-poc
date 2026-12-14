@@ -33,3 +33,48 @@ valuation_revision_review,,Independent underwriting review of a revised valuatio
 valuation_revision_review,event_id,The reviewed valuation version event.
 valuation_revision_review,reviewer,The underwriter or approver who reviewed the version.
 valuation_revision_review,reviewed_at,The time the review was recorded.
+hmda_year_scope,,Synthetic institution-year scope record.
+hmda_year_scope,institution_id,Institution id.
+hmda_year_scope,reporting_year,Reporting year.
+hmda_year_scope,reporter,Reporter.
+hmda_year_scope,evidence,Evidence.
+hmda_year_scope,recorded_at,Recorded at.
+hmda_year_scope,recorded_by,Recorded by.
+hmda_year_event,,Synthetic institution-year event record.
+hmda_year_event,institution_id,Institution id.
+hmda_year_event,reporting_year,Reporting year.
+hmda_year_event,event_type,Event type.
+hmda_year_event,effective_date,Effective date.
+hmda_year_event,occurred_at,Occurred at.
+hmda_year_event,recorded_at,Recorded at.
+hmda_year_event,due_date,Due date.
+hmda_year_submission,,Synthetic institution-year submission record.
+hmda_year_submission,institution_id,Institution id.
+hmda_year_submission,reporting_year,Reporting year.
+hmda_year_submission,submitted_at,Submitted at.
+hmda_year_submission,issuing_agency,Issuing agency.
+hmda_year_submission,acknowledgment,Acknowledgment.
+hmda_year_submission,certifier,Certifier.
+hmda_year_submission,supporting_document,Supporting document.
+hmda_year_submission,recorded_at,Recorded at.
+hmda_year_submission,recorded_by,Recorded by.
+hmda_originator_correction,,Reviewed originator correction and retained evidence.
+hmda_originator_correction,correction_id,Correction id.
+hmda_originator_correction,application_id,Application id.
+hmda_originator_correction,credit_request_id,Credit request id.
+hmda_originator_correction,quarter,Quarter.
+hmda_originator_correction,action_date,Action date.
+hmda_originator_correction,prior_involvement_id,Prior involvement id.
+hmda_originator_correction,prior_basis_fact_id,Prior basis fact id.
+hmda_originator_correction,successor_involvement_id,Successor involvement id.
+hmda_originator_correction,successor_basis_fact_id,Successor basis fact id.
+hmda_originator_correction,source,Source.
+hmda_originator_correction,reason,Reason.
+hmda_originator_correction,reviewer,Reviewer.
+hmda_originator_correction,reviewed_at,Reviewed at.
+hmda_originator_correction,disposition,Disposition.
+hmda_originator_correction,original_row,Original row.
+hmda_originator_correction,original_lineage,Original lineage.
+hmda_originator_correction,prior_versions,Prior involvement fact version IDs.
+hmda_originator_correction,successor_versions,Successor involvement fact version IDs.
+hmda_originator_correction,action_fact_id,Exact action date fact version.

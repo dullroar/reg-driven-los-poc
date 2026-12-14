@@ -10,13 +10,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 import los.deadlines.conditions  # noqa: F401 - the imports register the deadline functions and the event types
 import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
+from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import load_rules, mark_missed
-from los.deadlines.notice_clocks import incomplete_notice_proved, warnings
+from los.deadlines.notice_clocks import annual_due_for_year, incomplete_notice_proved, warnings
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import events_of, last_event
@@ -139,6 +141,7 @@ def _escalate(rt: Runtime, today: date) -> list[int]:
 def run_daily(rt: Runtime, today: date | None = None) -> Summary:
     """Run the daily job for `today` (default: the clock date) and return what it did."""
     day = today if today is not None else rt.clock.today()
+    _year_end(rt, day)
     open_legal = {
         row[0] for row in rt.conn.execute("SELECT deadline_id FROM deadline WHERE status = 'open' AND class = 'M'")
     }
@@ -158,3 +161,28 @@ def run_daily(rt: Runtime, today: date | None = None) -> Summary:
     return Summary(
         day, missed, closed, expired, escalations, len(newly_missed), sorted({row[1] for row in newly_missed})
     )
+
+
+def _year_end(rt: Runtime, day: date) -> None:
+    """Record supported synthetic institution-years after actual year end."""
+    now = rt.clock.now()
+    actual_day = now.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    cutoff = min(day, actual_day)
+    for row in rt.conn.execute(
+        "SELECT institution_id, reporting_year FROM hmda_year_scope WHERE reporter='reporter' "
+        "AND reporting_year < ? ORDER BY institution_id, reporting_year",
+        (cutoff.year,),
+    ).fetchall():
+        year = row["reporting_year"]
+        due = annual_due_for_year(year)
+        rt.conn.execute(
+            "INSERT OR IGNORE INTO hmda_year_event VALUES (?, ?, 'reporting_year_ended', ?, ?, ?, ?)",
+            (
+                row["institution_id"],
+                year,
+                date(year, 12, 31).isoformat(),
+                now.isoformat(),
+                now.isoformat(),
+                due.isoformat(),
+            ),
+        )
