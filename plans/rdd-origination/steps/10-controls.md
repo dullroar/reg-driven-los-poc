@@ -17,7 +17,7 @@ touches:
   - src/los/suite_data.py
   - src/los/rules/base.py
   - scripts/check_rdd_coverage.py
-  - data/reference/rdd-reader-deltas.json
+  - src/los/rdd_reader_deltas.json
   - scripts/project_rdd.py
   - docs/rdd-mapping.csv
   - docs/rdd-farm.csv
