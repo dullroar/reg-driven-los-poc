@@ -4,6 +4,8 @@ status: done
 depends_on: [07n-ybs-experience-evidence, 07l-review-wire-v11]
 touches:
   - data/review/rdd-apor-benchmarks.json
+  - docs/README.md
+  - docs/traceability.md
   - docs/rdd-issues.csv
   - docs/rdd-issues.json
   - docs/rdd-issues.md
@@ -17,17 +19,19 @@ touches:
   - src/los/review/snapshot.py
   - src/los/review/ybs.py
   - src/los/api/app.py
-  - src/los/web/routes/compliance_review.py
+  - src/los/web/deps.py
+  - src/los/web/routes/applications.py
+  - src/los/web/routes/compliance_file.py
   - src/los/web/templates/applications/show.html
   - src/los/web/templates/compliance_file/show.html
-  - src/los/web/templates/compliance_review.html
+  - src/los/web/templates/compliance_file/independent_review.html
   - docs/api.md
   - docs/openapi.json
   - tests/tools/test_rdd_issues.py
   - tests/review/test_snapshot.py
   - tests/review/test_hpml_mapping.py
   - tests/review/test_ybs_mapping.py
-  - tests/web/test_compliance_review.py
+  - tests/web/test_independent_review.py
   - tests/api/test_compliance_review.py
   - tests/api/operation_roles.d/rdd-review.csv
 lane: none
@@ -51,3 +55,8 @@ The tested route scores no loan, emits separately validated
 officer and examiner views, refuses caller role selection, and
 detects unsupported sources and stale reads. The joined fixture
 uses source-checked HPML terms and document-backed YBS experience.
+
+Both source pages check the signed-in review role and officer
+assignment before showing the review link. The direct endpoint still
+enforces the same restrictions. The focused rerun includes the denied
+application text check and both screen and API authorization tests.

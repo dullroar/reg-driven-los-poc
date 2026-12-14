@@ -115,6 +115,10 @@ def test_auth_assignment_and_cross_role_are_enforced(review_case, user_with, mon
     other_officer = "u-officer2" if officer == "u-officer" else "u-officer"
     sign_in(client, other_officer)
     assert client.get(url).status_code == 403
+    for suffix in ("", "/compliance-file"):
+        page = client.get(f"/applications/{application}{suffix}")
+        assert page.status_code == 200
+        assert f'href="{url}"' not in page.text
     sign_in(client, officer)
     other_url = f"/applications/{application}/credit-requests/not-this-request/compliance-review"
     assert client.get(other_url).status_code == 404

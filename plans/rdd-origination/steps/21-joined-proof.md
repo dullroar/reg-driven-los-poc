@@ -32,4 +32,11 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The bounded [HTTP proof](21a-poc-proof.md) and
+[Chromium proof](21b-poc-browser.md) replay on the pinned local
+Compliance reviewer. The scoped driver requires `--scope poc` and
+uses a staged consummation and executed terms. The original gate still
+requires the five-person tour, the remaining comparable duties, and
+the paired auditor comparison. The current record reports each held
+slot. It records the actual HPML spread and beginning farmer
+experience findings.

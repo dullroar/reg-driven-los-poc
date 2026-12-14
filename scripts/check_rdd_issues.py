@@ -11,9 +11,11 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-from los.review.contract import _validate
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from los.review.contract import _validate  # noqa: E402
+
 BASELINE_SHA256 = "c13abd732a93f07ac7f8a59ee09e3374f4fecb4a463aef8ffb725aa4c8b8c55d"
 
 

@@ -11,7 +11,8 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, date_time, error_context, operate, render
+from los.operations.compliance_review import review_role
+from los.web.deps import UserDep, can_open_independent_review, date_time, error_context, operate, render
 from los.web.missing import facts_in_words
 from los.web.reason_context import enrich_reasons
 from los.web.routes.applications import words
@@ -78,6 +79,7 @@ async def compliance_file_page(request: Request, application_id: str, _user: Use
         "compliance_file/show.html",
         application_id=application_id,
         found=found,
+        can_open_review=can_open_independent_review(request, application_id),
     )
 
 
@@ -91,9 +93,8 @@ async def independent_review_page(request: Request, application_id: str, credit_
     )
     if not outcome.ok:
         raise HTTPException(status_code=outcome.status, detail=error_context(outcome)["message"])
-    roles = set(user["roles"]) & {"loan_officer", "examiner"}
     data = outcome.data
-    role = next(iter(roles)) if len(roles) == 1 else None
+    role = review_role(user)
     response = data.get("review") if data.get("availability") == "available" else None
     if response is not None and (
         not isinstance(response, dict)
