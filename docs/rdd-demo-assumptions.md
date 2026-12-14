@@ -190,6 +190,16 @@ of the two calendars with the same dates and explicit closure evidence.
 It supplies no actual mailing or delivery event for a real loan.
 [CFPB Regulation Z business days](https://www.consumerfinance.gov/rules-policy/regulations/1026/2/).
 
+The default LOS reference check matches the legal-date column against all
+three annual rows in the pinned Foundation projection, covering 2026 through
+2028. The March scenario assumes that the statutory dates continue as
+published. An observed-office date stays separate, and a proposed release
+that changes a legal date needs a matching native reference before it passes
+projection. The normal booked witness records separate actual Loan Estimate
+and Closing Disclosure receipts and verifies the Closing Disclosure wait in
+the paired reviewer. Multiple disclosure versions still need lineage.
+[CFPB comment 2(a)(6)-2](https://www.consumerfinance.gov/rules-policy/regulations/1026/interp-2/).
+
 ### Restricted monitoring context
 
 The D23 synthetic home application records a written monitoring request.

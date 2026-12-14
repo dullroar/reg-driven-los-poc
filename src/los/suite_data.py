@@ -330,6 +330,8 @@ def project_reference(root: Path, *, write: bool = False) -> int:
         content = source.read_bytes()
         if name == "data/reference/parameters/base.csv":
             content = project_base_parameters(content, settings)
+        elif name == "data/reference/holidays.csv":
+            check_trid_holiday_projection(content, settings)
         rendered[target] = content
     for target, content in rendered.items():
         if write:
@@ -338,6 +340,34 @@ def project_reference(root: Path, *, write: bool = False) -> int:
         elif target.read_bytes() != content:
             raise ValueError(f"reference projection mismatch: {target.relative_to(root)}")
     return len(exported)
+
+
+def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:
+    """Require the native legal-date column to match the released annual dates."""
+    key = "trid.precise.legal_holidays"
+    matches = [item for item in settings if item["key"] == key]
+    fields = ("kind", "scope", "selector", "type", "unit")
+    if len(matches) != 1 or tuple(matches[0][field] for field in fields) != (
+        "interpretation", "trid_precise_business_day", "event_date", "calendar", "none"
+    ):
+        raise ValueError("missing or incompatible TRID legal holiday projection")
+    released = set()
+    years = set()
+    for row in matches[0]["rows"]:
+        start = date.fromisoformat(row["start"])
+        if (start.year in years or start != date(start.year, 1, 1) or row["end"] != date(start.year + 1, 1, 1).isoformat()
+                or row["status"] != "known" or not isinstance(row["value"], list) or not row["value"]):
+            raise ValueError("unsupported TRID legal holiday year")
+        years.add(start.year)
+        for raw in row["value"]:
+            holiday = date.fromisoformat(raw)
+            if raw != holiday.isoformat() or holiday.year != start.year or holiday in released:
+                raise ValueError("invalid or duplicate TRID legal holiday date")
+            released.add(holiday)
+    native_rows = csv.DictReader(io.StringIO(native.decode("utf-8")), strict=True)
+    legal = [date.fromisoformat(row["date"]) for row in native_rows]
+    if not released or len(legal) != len(released) or set(legal) != released:
+        raise ValueError("TRID legal holiday dates disagree with the native reference")
 
 
 def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from los import suite_data
+from los.calendars import BD_G, BD_P, Calendars, is_business_day
 from los.params import Params, load_parameters
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +40,25 @@ def test_projection_detects_drift_and_restores_exported_file(projection):
     path.unlink()
     assert suite_data.project_reference(projection, write=True) == 86
     assert path.read_bytes() == original
+
+
+def test_trid_precise_calendar_uses_the_released_legal_date_column(projection):
+    assert suite_data.project_reference(projection) == 86
+    calendars = Calendars.from_reference(projection / "data/reference")
+    friday = date(2026, 7, 3)
+    saturday = date(2026, 7, 4)
+    assert is_business_day(friday, BD_P, calendars)
+    assert not is_business_day(friday, BD_G, calendars)
+    assert not is_business_day(saturday, BD_P, calendars)
+
+    path = projection / "suite_data/projections/los.json"
+    data = json.loads(path.read_text())
+    setting = next(item for item in data["settings"] if item["key"] == "trid.precise.legal_holidays")
+    setting["rows"][0]["value"].remove(saturday.isoformat())
+    setting["rows"][0]["value"].append(friday.isoformat())
+    path.write_bytes(suite_data._canonical(data))
+    with pytest.raises(ValueError, match="TRID legal holiday dates disagree"):
+        suite_data.project_reference(projection, write=True)
 
 
 def test_extra_file_and_historical_drift_are_rejected(projection):
