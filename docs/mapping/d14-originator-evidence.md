@@ -19,6 +19,16 @@ actual involvement, build, quarter lock and correction operations:
 - A wrong action date remains unresolved. Examiner is read-only and retries of
   the same correction return the same result.
 
+Before creating a new locked-quarter proposal, the operation selects the
+authenticated `lender.d14.locked_amendment` row `d14-locked-amendment` on the
+correction act date. Its supported value preserves the locked original and
+records a linked proposal. A verified pre-adoption act keeps the historical
+path; an unavailable or changed active policy holds a new proposal. Exact
+retries return the previously recorded proposal without rewriting it, and open
+quarter corrections do not use this locked-only setting. This does not prove
+external registry verification, filing or regulator acceptance. The other D14
+settings and the protected reader-delta groups remain separate.
+
 The suite exchange contract prohibits the `lar` object. The native HMDA
 originator identifier check reads `/lar/nmls_identifier`; the existing wire
 therefore cannot carry that item, even when the LOS register and its lineage
