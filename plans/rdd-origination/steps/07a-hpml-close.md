@@ -8,6 +8,7 @@ touches:
   - src/los/rules/base.py
   - src/los/rules/sources.py
   - tests/workflow/test_closing.py
+  - tests/workflow/test_gates_g05_g07.py
   - tests/workflow/test_hpml_closing_evidence.py
 gate: python3 scripts/dev.py test tests/workflow/test_closing.py tests/workflow/test_hpml_closing_evidence.py tests/reports/test_compliance_file.py tests/api/test_hpml_pending_appraisal.py tests/rules/test_ar05.py && python3 scripts/check_rule_reads.py
 lane: none
@@ -29,8 +30,8 @@ evidence must still hold until the correct determination is supported.
 
 Read the existing closing and HPML evidence paths and preserve their
 controls. If an existing synthetic fixture lacks the principal fact that
-the current gate reads, supply that matching fact through its normal
-fixture writer and keep every protected assertion. Do not use fabricated
+the current gate reads, supply correctly sourced determination and amount
+evidence through its fixture setup. Keep every protected assertion. Do not use fabricated
 determination IDs, bypass G-05 or add a permissive runtime fallback.
 
 Prove that unchanged, properly sourced executed principal can close,
