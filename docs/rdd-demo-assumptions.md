@@ -225,3 +225,19 @@ pricing rule applied in the first case and did not apply in the second.
 This proves the scoped pricing branch. Both higher-balance closings
 remain unproved. [FHFA published limits](https://www.fhfa.gov/data/conforming-loan-limit)
 · [CFPB Regulation Z § 1026.35(a)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/#35-a).
+
+### Separate flood determination and insurance evidence
+
+The D12 booked fixture records a same-building community determination and
+a completion event tied to the active occurrence, linked document, and
+fact versions. It retains the actual bounded NFIP policy and its current
+recorded coverage fingerprint. The maximum for the single residential
+building uses a recorded insurable value and the December 10, 2026 NFIP
+cap carried into the explicitly marked March scenario. The building and
+pledged-contents amounts stay separate.
+
+No standard-form content inspection or funding-time balance observation
+is recorded in this fixture. A same-day balance figure without an exact
+event link stays outside review. The native result remains held on
+determination and coverage evidence.
+[Farm Credit Administration flood insurance guidance](https://www.fca.gov/bank-oversight/guidance-faqs/flood-insurance).

@@ -1,3 +1,4 @@
+# Run me when: you need to verify the scoped flood source and active policy evidence.
 """Verify bounded synthetic flood availability, maximum and policy provenance.
 
 The March maximum is the explicitly marked synthetic carry-forward of the

@@ -99,6 +99,8 @@ Read the list. Run only the scripts whose "Run me when" line matches your task.
   Run me when: you need to verify joined flood notices at the nine- and ten-day boundaries.
 * [verify_rdd_flood_contents.py](./verify_rdd_flood_contents.py)
   Run me when: you need to verify separate building and pledged-contents evidence.
+* [verify_rdd_flood_source.py](./verify_rdd_flood_source.py)
+  Run me when: you need to verify the scoped flood source and active policy evidence.
 * [verify_rdd_hpml13.py](./verify_rdd_hpml13.py)
   Run me when: you need to replay a booked county-limit case on the optional 1.3 exchange.
 * [verify_rdd_hpml13_boundary.py](./verify_rdd_hpml13_boundary.py)
