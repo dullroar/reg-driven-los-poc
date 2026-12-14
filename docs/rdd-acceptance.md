@@ -54,6 +54,12 @@ cached demo dependency image `a120be4832ea` with the exact current
 the role-selection page. The two base images needed for a fresh
 offline Docker build were absent from the local cache.
 
+The separate LOS policy probes passed 25 tests. They covered the one-cent
+valuation successor and original lineage, year-end catch-up and calendar
+shifts, open and locked originator correction, and committee-disposition
+retention. These tests establish the exercised LOS behavior. The joined
+reader evidence for those decision families remains open.
+
 ## Authority link spot check
 
 On 2026-12-14, the available web reader opened the directory links for TRID,
