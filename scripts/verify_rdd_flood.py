@@ -179,8 +179,8 @@ def observe():
                         {"borrower_date": "2027-03-01", "borrower_receipt_retained": True},
                     ) or case.get("sfha", {}).get("in_sfha") is not True:
                         raise ValueError("the recorded notice, transaction or building scope changed")
-                    if "insurance" in case or "personal_property" in case.get("collateral", {}):
-                        raise ValueError("the fixture inferred insurance or contents")
+                    if "personal_property" in case.get("collateral", {}) or "loan_balance" in case:
+                        raise ValueError("the fixture inferred contents or a closing-date principal balance")
                     _native_witness(
                         scoped, examiner, {"fzd": {"FZD-NOTICE": "unable_to_determine"}}, march_fixture=True
                     )

@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 
 from los.review import fzd
@@ -153,6 +154,102 @@ def test_contents_allocation_requires_explicit_pledge_and_single_matching_active
     assert "personal_property" not in case["case"]["collateral"] and "insurance" not in case["case"]
 
 
+def test_flood_uses_dated_source_and_matching_policy_without_assuming_balance(monkeypatch):
+    from los.deadlines import flood_duties
+
+    rt, facts, groups = sample(monkeypatch)
+    recorded = "2027-03-02T12:00:00+00:00"
+
+    def fact(value, ident, when=recorded, **kwargs):
+        return SimpleNamespace(value=value, fact_id=ident, collected_at=when, **kwargs)
+
+    facts.update(
+        {
+            ("flood_determination", "f", "community_participates"): fact("Y", 20, "2027-03-01T18:00:00+00:00"),
+            ("flood_determination", "f", "sfhdf_document_id"): fact("doc", 32),
+            ("document", "doc", "document_type"): fact("flood_determination_form", 33),
+            ("structure", "s", "residential_use"): fact("Y", 21),
+            ("collateral", "c", "residential_units"): fact(1, 22),
+            ("structure", "s", "insurable_value"): fact(Decimal("200000.00"), 23),
+            ("credit_request", "r", "outstanding_principal_balance"): fact(
+                Decimal("180000.00"), 24, as_of_date="2027-03-08"
+            ),
+            ("insurance_policy", "policy", "coverage_type"): fact("flood", 25),
+            ("insurance_policy", "policy", "policy_kind"): fact("nfip", 26),
+            ("insurance_policy", "policy", "effective_date"): fact(date(2027, 3, 1), 27),
+            ("insurance_policy", "policy", "expiry_date"): fact(date(2028, 3, 1), 28),
+            ("insurance_policy", "policy", "building_coverage"): fact(Decimal("200000.00"), 29),
+        }
+    )
+    groups["insurance_policy"] = [{"id": "policy"}]
+    selected = SimpleNamespace(bundle_id="bundle", row_id="nfip-row")
+    monkeypatch.setattr(fzd, "_released_nfip_cap", lambda *args: (Decimal("250000"), selected, True))
+    duty = SimpleNamespace(
+        rule_id="DL-28", request_id="r", building_id="s", epoch_id=None, trigger=SimpleNamespace(event_id=30)
+    )
+    completion_duty = SimpleNamespace(
+        rule_id="DL-26", request_id="r", building_id="s", epoch_id=None, trigger=SimpleNamespace(event_id=34)
+    )
+    monkeypatch.setattr(flood_duties, "active_duties", lambda *args: [duty, completion_duty])
+    assessment = SimpleNamespace(state="met", evidence_event_id=31, fingerprint="fingerprint")
+    monkeypatch.setattr(fzd, "assess", lambda *args, **kwargs: assessment)
+    event = SimpleNamespace(
+        event_id=31, occurred_at=datetime(2027, 3, 3, 12, tzinfo=UTC), recorded_at=datetime(2027, 3, 3, 12, tzinfo=UTC)
+    )
+    closing = SimpleNamespace(event_id=10, occurred_at=ORIGIN, recorded_at=ORIGIN)
+    completion = SimpleNamespace(
+        event_id=35,
+        occurred_at=datetime(2027, 3, 3, 12, tzinfo=UTC),
+        recorded_at=datetime(2027, 3, 3, 12, tzinfo=UTC),
+        evidence_document_ids=("doc",),
+        payload={
+            "credit_request_id": "r",
+            "deadline_rule_id": "DL-26",
+            "subject_id": "r",
+            "physical_building_id": "s",
+            "flood_determination_id": "f",
+            "trigger_event_id": 34,
+            "evidence_document_id": "doc",
+            "sfhdf_fact_id": 32,
+            "zone_fact_id": 6,
+            "structure_fact_id": 7,
+            "document_type_fact_id": 33,
+        },
+    )
+    monkeypatch.setattr(
+        fzd,
+        "events_of",
+        lambda rt, app, kind: (
+            [event]
+            if kind == "flood_insurance_in_force"
+            else [closing]
+            if kind == "EV-16"
+            else [completion]
+            if kind == "flood_determination_completed"
+            else []
+        ),
+    )
+    case, _ = mapped(rt)
+    assert case["case"]["sfha"]["flood_insurance_available"] is True
+    assert case["case"]["determination"]["completed"] is True
+    assert case["case"]["insurance"] == {
+        "max_available_coverage": Decimal("200000.00"),
+        "type": "nfip",
+        "effective_date": "2027-03-01",
+        "expiration_date": "2028-03-01",
+        "coverage_amount": Decimal("200000.00"),
+        "in_force": True,
+    }
+    assert "loan_balance" not in case["case"] and "standard_form_used" not in case["case"]["determination"]
+    assessment.state = "open"
+    assert "in_force" not in mapped(rt)[0]["case"]["insurance"]
+    facts[("document", "doc", "document_type")].fact_id = 999
+    assert "completed" not in mapped(rt)[0]["case"]["determination"]
+    facts[("flood_determination", "f", "community_participates")].collected_at = recorded
+    assert "flood_insurance_available" not in mapped(rt)[0]["case"]["sfha"]
+    assert "insurance" not in mapped(rt)[0]["case"]
+
+
 def test_snapshot_wire_accepts_flood_evidence(seeded_rt, monkeypatch):
     from los.review.contract import _request, _wire
     from los.review.snapshot import snapshot
@@ -170,3 +267,16 @@ def test_snapshot_wire_accepts_flood_evidence(seeded_rt, monkeypatch):
         docs["contracts/ybs-evidence-1.1.schema.json"],
         docs["contracts/native/ybs.json"],
     )
+
+
+def test_released_nfip_maximum_requires_marked_march_projection(seeded_rt):
+    from los.review.hpml import MARCH_FIXTURE_REQUEST
+
+    assert fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2027, 3, 11), 1) is None
+    dated = fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2026, 12, 10), 1)
+    assert dated is not None and dated[0] == Decimal("250000") and dated[2] is False
+    seeded_rt.conn.execute("INSERT INTO app_setting (key,value) VALUES (?,?)", (MARCH_FIXTURE_REQUEST, "s01-cr-1"))
+    synthetic = fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2027, 3, 11), 1)
+    assert synthetic is not None and synthetic[0] == Decimal("250000") and synthetic[2] is True
+    assert fzd._released_nfip_cap(seeded_rt, "another", date(2027, 3, 11), 1) is None
+    assert fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2027, 4, 1), 1) is None
