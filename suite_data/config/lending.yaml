@@ -684,6 +684,26 @@ settings:
         rationale: "12 CFR 614.4930(a). Check covered property and applicable coverage separately. Do not infer a negative fact from missing insurance data. The archive proves this snapshot date only."
         review: "source checked; counsel review required"
         predecessor: ""
+  - key: fzd.flood_escrow.small_institution_assets
+    kind: law
+    type: decimal
+    unit: USD
+    selector: event_date
+    scope: fca_flood_escrow_small_institution_exception
+    reference: ecfr-12-cfr-614-4935-2026-10-07
+    consumers: [los, compliance]
+    tests: [fzd-small-institution-asset-exception]
+    operator: lt
+    minimum: "0"
+    rows:
+      - id: fzd-small-institution-assets-snapshot
+        start: "2026-10-07"
+        end: "2026-10-08"
+        status: known
+        value: "1000000000"
+        rationale: "12 CFR 614.4935(c)(1)(i). Total assets must be less than this amount on December 31 of either of the two prior calendar years. The separate historical law and institutional policy conditions also apply. Snapshot only."
+        review: "source checked; lender assets, historical conditions and any later legal date require review"
+        predecessor: ""
   - key: fzd.flood_escrow.applicability
     kind: law
     type: object
@@ -1560,7 +1580,7 @@ settings:
     selector: event_date
     scope: respa_lender_federal_connection
     reference: ecfr-12-cfr-1024-2-2026-12-07
-    consumers: [compliance]
+    consumers: [los, compliance]
     tests: [respa-lender-annual-volume]
     operator: gt
     minimum: "0"
@@ -1702,6 +1722,25 @@ settings:
         value: "250000"
         rationale: "12 CFR 614.4265(c). Above this transaction value, the prescribed income and debt-servicing capacity evaluation also requires the collateral and repayment conditions in that paragraph. This is distinct from the appraisal threshold. Snapshot only."
         review: "source checked; repayment and collateral evidence remain required"
+        predecessor: ""
+  - key: brr.secondary_market.designation_period
+    kind: law
+    type: integer
+    unit: day
+    selector: review_date
+    scope: fca_secondary_market_designation
+    reference: ecfr-12-cfr-617-7015-2026-12-10
+    consumers: [los, compliance]
+    tests: [brr-secondary-market-designation-period]
+    minimum: "0"
+    rows:
+      - id: brr-secondary-market-designation-snapshot
+        start: "2026-12-10"
+        end: "2026-12-11"
+        status: known
+        value: "180"
+        rationale: "12 CFR 617.7015(b)(1)-(2). The period begins on the designation date. Designation at loan making, an actual sale and the application of rights are separate facts. Snapshot only."
+        review: "source checked; designation, sale and day counting need separate review; historical literal mapping does not prove a current reader"
         predecessor: ""
   - key: brr.independent_evaluators.minimum_count
     kind: law
