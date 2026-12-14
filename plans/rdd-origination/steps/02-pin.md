@@ -1,6 +1,6 @@
 ---
 id: 02-pin
-status: pending
+status: done
 depends_on: [01-import]
 touches:
   - suite.lock.json
@@ -9,9 +9,9 @@ lane: none
 gate: python3 scripts/import_rdd.py --check
 requirements: [R1]
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-14T00:11:36Z"
+evidence: gate passed 2026-12-14 (operator step, driver-verified)
 ---
 
 # Install the operator-verified foundation export
