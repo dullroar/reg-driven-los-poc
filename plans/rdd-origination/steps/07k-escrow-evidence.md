@@ -3,7 +3,7 @@ id: 07k-escrow-evidence
 status: pending
 depends_on: [07j-policy-adoption]
 touches:
-  - data/reference/attributes.d/rdd-escrow-evidence.csv
+  - data/reference/attributes.d/rdd-pricing.csv
   - src/los/services/facts.py
   - tests/api/test_rdd_escrow_evidence.py
   - docs/data-dictionary.md

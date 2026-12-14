@@ -1,6 +1,6 @@
 ---
 id: 07i-flood-order
-status: pending
+status: done
 depends_on: [07f-setting-binding]
 touches:
   - src/los/operations/flood_completion.py
@@ -13,9 +13,9 @@ touches:
 gate: python3 scripts/dev.py test tests/api/test_rdd_flood_order.py tests/api/test_a14_flood_completion.py tests/deadlines/test_a14_flood_sibling_recur.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs
 lane: none
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2026-12-14T03:14:28Z"
+evidence: gate passed 2026-12-14 (driver-verified)
 ---
 
 # Record actual fresh flood order and form evidence for one request and building
@@ -45,3 +45,9 @@ evidence, exact idempotence and unchanged prior completions.
 Keep source applicability and the wider as-of controls in their
 original family gates. Do not claim that a completed order proves
 full coverage or legal applicability.
+
+## Resume notes
+
+The registered order-evidence act records staff-observed order and determination times, a source document and reference, and the exact current request, building scope, completion event, form and fact versions. It sends no order and makes no legal or coverage conclusion. The read operation rechecks the current occurrence and captured facts. Conflicting replay and stale evidence remain in review. The current reader has no historical instant argument; a later closing consumer must compare the order, determination, receipt and recording instants with the actual closing instant before reliance.
+
+The sibling registry opens independently supported notice and insurance duties from the specific held-origination result only when its current building facts and applicable parameters match; missing or mixed conditions stay unresolved. The local sibling suite passed five tests. The lead reported two host diagnostics passing before the final scope snapshot was added; rerun the exact host gate at the final head. D12 rule integration, dated source applicability and any broader compliance finding remain with the later collateral reader.

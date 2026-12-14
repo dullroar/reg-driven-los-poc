@@ -37,7 +37,7 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07j-policy-adoption](steps/07j-policy-adoption.md) | Verify pre-adoption policy dates without assuming missing rows | 07f-setting-binding | worker |
 | [07k-escrow-evidence](steps/07k-escrow-evidence.md) | Record independent review of selected HPML escrow evidence | 07j-policy-adoption | worker |
 | [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding | worker |
-| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07f-setting-binding | worker |
+| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07i-flood-order | worker |
 | [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy | worker |
 | [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding | worker |
 | [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding | worker |

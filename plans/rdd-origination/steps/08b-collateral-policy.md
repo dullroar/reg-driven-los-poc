@@ -1,8 +1,13 @@
 ---
 id: 08b-collateral-policy
-status: blocked
-depends_on: [07c-originator, 07f-setting-binding]
+status: pending
+depends_on: [07c-originator, 07i-flood-order]
 touches:
+  - src/los/rules/base.py
+  - src/los/rules/sources.py
+  - src/los/services/flood_completion.py
+  - src/los/deadlines/flood_duties.py
+  - tests/api/test_rdd_flood_order.py
   - src/los/rules/ar13_collateral_evaluation_type.py
   - src/los/rules/ar13_income_capacity.py
   - src/los/rules/ar16_flood.py
@@ -52,5 +57,8 @@ while holding missing same-request origination proof. The authorized
 writer, scope evidence and explicit building category at G-05 still
 need integration, as do D08 adoption and D11 shared notice readers.
 
+Resume only the 07i integration through the verified read path.
+Keep actual source dates, the unsupported asset cutoff, building
+category and the original family acceptance in scope for later review.
 Preserve the exact original gate and this isolated checkpoint.
 Keep these unproved decisions under review in the family acceptance.
