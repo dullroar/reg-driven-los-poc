@@ -97,3 +97,25 @@ def test_ar10_dated_settings_change_decisions_and_hold_outside_window():
         day = date(2026, 12, 7)
         del selected[target]
         assert run(ctx).outcome == "indeterminate"
+
+
+def test_d05_policy_rows_hold_missing_and_unrecognized_values():
+    from los.rules.ar12_territory import _D05_VALUES, _d05_policies
+
+    class Policies:
+        def __init__(self):
+            self.values = dict(_D05_VALUES)
+
+        def setting(self, key, **kwargs):
+            assert kwargs == {"unit": "none", "selector": "event_date", "value_type": "text"}
+            value = self.values.get(key)
+            return None if value is None else SimpleNamespace(value=value)
+
+    ctx = Policies()
+    assert all(_d05_policies(ctx).values())
+    for key, original in _D05_VALUES.items():
+        ctx.values[key] = "unsupported"
+        assert _d05_policies(ctx)[key] is None
+        del ctx.values[key]
+        assert _d05_policies(ctx)[key] is None
+        ctx.values[key] = original

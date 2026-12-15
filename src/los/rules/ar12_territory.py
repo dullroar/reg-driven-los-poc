@@ -161,7 +161,8 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
 
 def _d05_scope_candidate(ctx: RuleContext, application_id: str, party_id: str) -> Result:
     """Keep a scoped policy observation separate from the missing legal decision."""
-    policy = ctx.setting("lender.d05.peer_search_scope", unit="none", selector="event_date", value_type="text")
+    policies = _d05_policies(ctx)
+    policy = policies["lender.d05.peer_search_scope"]
     review = ctx.fact("application", application_id, "territory_review", default=None)
     requests = ctx.children("application", application_id, "credit_request")
     scope = "review"
@@ -196,6 +197,7 @@ def _d05_scope_candidate(ctx: RuleContext, application_id: str, party_id: str) -
         details={
             "d05_scope_observation": scope,
             "d05_clearance": "review_required",
+            "d05_policy_missing": [key for key, row in policies.items() if row is None],
             "settings": [
                 {
                     key: getattr(row, key)
@@ -210,6 +212,24 @@ def _d05_scope_candidate(ctx: RuleContext, application_id: str, party_id: str) -
         ),
         missing_facts=("setting:policy.native.chartered_territory:verified_dated_row",),
     )
+
+
+_D05_VALUES = {
+    "lender.d05.dated_charter": "require dated charter evidence",
+    "lender.d05.peer_search_scope": "Same borrower class and credit purpose, including different terms or collateral.",
+    "lender.d05.each_peer_notice_concurrence": "written notice or affirmative concurrence from each applicable institution before loan",
+    "lender.d05.policy_authorization": "Require applicable board policy and each legally required authorization.",
+    "lender.d05.silence_is_not_concurrence": "true",
+}
+
+
+def _d05_policies(ctx: RuleContext) -> dict:
+    """Read each dated policy and reject unsupported interpretations."""
+    rows = {}
+    for key, expected in _D05_VALUES.items():
+        row = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+        rows[key] = row if row is not None and row.value == expected else None
+    return rows
 
 
 def _legal_result(ctx: RuleContext, legal_row, candidate: Result) -> Result:
