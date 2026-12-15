@@ -23,6 +23,7 @@ touches:
   - docs/rdd-farm.csv
   - docs/rdd-consumer.csv
   - tests/test_rdd_controls.py
+  - tests/test_rdd_reader_deltas.py
   - tests/test_calendars.py
   - tests/test_retention.py
 lane: none
@@ -76,5 +77,6 @@ window. [CFPB Regulation Z, 12 CFR 1026.35(a)(1)](https://www.consumerfinance.go
 Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
 - Migrate all active LOS settings (including `policy.native.role_catalog`, `policy.native.role_wide_delegations`, `policy.native.retention_class_anchors`, `policy.native.office_closures`, and all domain settings from `08-farm-values` and `09-consumer-values`) to `"status": "mapped"` via `src/los/suite_data.py` + `src/los/rdd_continuity.py`, and classify genuinely out-of-scope or synthetic demo-identity settings cleanly as `"status": "verified_boundary"` with owner, reason, and boundary test.
 - Review and promote all six local reader delta groups in `src/los/rdd_reader_deltas.json` from `"status": "held"` to `"status": "verified"` once their exact AST multiset SHA-256 and `focused_test` pass, updating `READER_DELTAS_SHA256` in `scripts/check_rdd_coverage.py`.
+- Reconcile any new delta groups from the policy steps by the same method. The existing mutation tests copy the live receipt and expect it to remain held. Keep their held, stale, forged, missing-test and unclassified-site cases in isolated receipts, and separately test the committed verified receipt. Run `python3 scripts/dev.py test tests/test_rdd_reader_deltas.py tests/test_suite_projection.py` in addition to the unchanged gate.
 - Wire any shared-workflow writers noted by `09b-notice-policy` and `09c-product-policy` (reduced decision/counteroffer clock, queued suppression, monitoring inquiry, fee/MLA callers).
 - Complete the step so `python3 scripts/check_rdd_coverage.py --strict` and the full gate exit 0 without waiting for a new Foundation release.
