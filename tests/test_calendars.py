@@ -130,3 +130,55 @@ def test_reg_b_business_days(cal):
 def test_fca_part_617_is_calendar_days():
     assert FCA_PART_617_CALENDAR == CD
     assert fca_part_617_calendar() == CD
+
+
+@pytest.mark.parametrize("key", ["policy.native.role_catalog", "policy.native.office_closures"])
+def test_unrelated_verified_release_preserves_only_unchanged_governance(rt, tmp_path, monkeypatch, key):
+    from los.suite_data import read_los_setting
+    from tests.review.test_d15_policy_release import bind_modified
+
+    bundle = bind_modified(rt, tmp_path, monkeypatch, key="lender.d14.locked_amendment", action="changed")
+    row = read_los_setting(rt.conn, key, rt.clock.today(), unit="none", selector="recorded_date", value_type="table")
+    assert row is not None and row.bundle_id == bundle
+    assert row.authority_class == "institutional_policy"
+    assert (
+        read_los_setting(
+            rt.conn,
+            "fzd.flood_escrow.small_institution_assets",
+            rt.clock.today(),
+            unit="USD",
+            selector="event_date",
+            value_type="decimal",
+        )
+        is None
+    )
+    if key.endswith("office_closures"):
+        assert is_business_day(date(2027, 3, 3), BD_G, rt.calendars)
+        assert is_business_day(date(2027, 3, 3), BD_P, rt.calendars)
+
+
+@pytest.mark.parametrize("key", ["policy.native.role_catalog", "policy.native.office_closures"])
+def test_changed_governance_contract_does_not_borrow_continuity(rt, tmp_path, monkeypatch, key):
+    from los.suite_data import read_los_setting
+    from tests.review.test_d15_policy_release import bind_modified
+
+    bind_modified(rt, tmp_path, monkeypatch, key=key, action="changed")
+    assert (
+        read_los_setting(rt.conn, key, rt.clock.today(), unit="none", selector="recorded_date", value_type="table")
+        is None
+    )
+
+
+def test_matched_calendar_load_is_lazy_when_projection_is_missing(rt, tmp_path, monkeypatch):
+    import shutil
+
+    import los.suite_data
+
+    shutil.copy2(REFERENCE.parent.parent / "suite.lock.json", tmp_path / "suite.lock.json")
+    shutil.copytree(REFERENCE.parent.parent / "suite_data", tmp_path / "suite_data")
+    (tmp_path / "suite_data/projections/los.json").unlink()
+    monkeypatch.setattr(los.suite_data, "__file__", str(tmp_path / "src/los/suite_data.py"))
+    calendar = Calendars.from_reference(REFERENCE, conn=rt.conn, as_of=rt.clock.today)
+    assert is_business_day(date(2027, 3, 3), BD_P, calendar)
+    with pytest.raises(ValueError, match="closures are unavailable"):
+        is_business_day(date(2027, 3, 3), BD_G, calendar)
