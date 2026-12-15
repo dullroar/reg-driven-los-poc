@@ -170,6 +170,14 @@ def _rural_home_cap(ctx: RuleContext, application_id: str) -> Result:
         row = ctx.setting(key, unit="percent", selector="event_date", value_type="decimal")
         if row is None:
             raise MissingFact("setting", key, "verified_dated_row")
+        cap_pct = row.value
+        native = {}
+        for name in ("rural_home_loans_outstanding", "outstanding_loans_prior_fye"):
+            key = f"policy.native.{name}"
+            selected = ctx.setting(key, unit="USD", selector="effective_date", value_type="decimal")
+            if selected is None:
+                raise MissingFact("setting", key, "verified_dated_row")
+            native[name] = selected.value
         rural_review = "review_required"
     else:
         rural_review = None
@@ -177,9 +185,13 @@ def _rural_home_cap(ctx: RuleContext, application_id: str) -> Result:
     for credit_request_id in ctx.children("application", application_id, "credit_request"):
         new_amount += _loan_amount(ctx, credit_request_id)
     # `rural_home_loans_outstanding` stands in for a portfolio query.
-    existing = ctx.param("rural_home_loans_outstanding")
-    base = ctx.param("outstanding_loans_prior_fye")
-    cap_pct = ctx.param("rural_home_portfolio_cap_pct")
+    if rural_review:
+        existing = native["rural_home_loans_outstanding"]
+        base = native["outstanding_loans_prior_fye"]
+    else:
+        existing = ctx.param("rural_home_loans_outstanding")
+        base = ctx.param("outstanding_loans_prior_fye")
+        cap_pct = ctx.param("rural_home_portfolio_cap_pct")
     if base <= 0:
         raise MissingFact("parameter", "outstanding_loans_prior_fye", "value")
 
