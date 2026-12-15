@@ -247,34 +247,39 @@ def _threshold(
 ) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
     binding = _binding(ctx)
-    spreads = None
-    if binding != "legacy":
-        if binding != "matched":
-            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
-        row = ctx.setting(
-            "hpml.rate_spread_thresholds",
-            unit="none",
-            selector="rate_set_date",
-            value_type="object",
-            as_of=rate_set_date,
-        )
-        if (
-            row is None
-            or not isinstance(row.value, dict)
-            or row.value.get("operator") != "ge"
-            or row.value.get("unit") != "percentage_point"
-        ):
-            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "dated_row")
-        try:
-            spreads = {
-                name: Decimal(row.value[name])
-                for name in ("subordinate_lien", "first_lien_above_limit", "first_lien_at_or_below_limit")
-            }
-            if any(not value.is_finite() or value < 0 for value in spreads.values()):
-                raise ValueError
-        except (KeyError, TypeError, ValueError, ArithmeticError):
-            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "invalid_row") from None
+    if binding not in ("legacy", "matched"):
+        raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
+
+    def checked_spreads():
+        spreads = None
+        if binding != "legacy":
+            row = ctx.setting(
+                "hpml.rate_spread_thresholds",
+                unit="none",
+                selector="rate_set_date",
+                value_type="object",
+                as_of=rate_set_date,
+            )
+            if (
+                row is None
+                or not isinstance(row.value, dict)
+                or row.value.get("operator") != "ge"
+                or row.value.get("unit") != "percentage_point"
+            ):
+                raise MissingFact("parameter", "hpml.rate_spread_thresholds", "dated_row")
+            try:
+                spreads = {
+                    name: Decimal(row.value[name])
+                    for name in ("subordinate_lien", "first_lien_above_limit", "first_lien_at_or_below_limit")
+                }
+                if any(not value.is_finite() or value < 0 for value in spreads.values()):
+                    raise ValueError
+            except (KeyError, TypeError, ValueError, ArithmeticError):
+                raise MissingFact("parameter", "hpml.rate_spread_thresholds", "invalid_row") from None
+        return spreads
+
     if not first_lien:
+        spreads = checked_spreads()
         return (
             spreads["subordinate_lien"] if spreads is not None else ctx.param("hpml_spread_subordinate")
         ), "subordinate lien"
@@ -307,6 +312,7 @@ def _threshold(
         if not applicable.is_finite() or applicable < limit or not evidence.get("source_sha256"):
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
         limit = applicable
+    spreads = checked_spreads()
     if amount > limit:
         return (
             spreads["first_lien_above_limit"] if spreads is not None else ctx.param("hpml_spread_first_lien_jumbo")
