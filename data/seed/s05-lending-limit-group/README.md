@@ -17,4 +17,4 @@ Acceptance tests: AT-12 and AT-13.
 A demonstration should open the details of AR-15: the attributed party, the total and the limit. Then change the
 requested amount to 2500000.00.
 
-The fictional planned closing date is 2027-03-15; it is not an actual consummation.
+The fictional request uses 2027-03-15 as its planned closing date.

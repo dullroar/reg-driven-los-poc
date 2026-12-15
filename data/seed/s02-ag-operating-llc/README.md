@@ -14,4 +14,4 @@ Acceptance test: AT-06.
 
 A demonstration should point at the three outcomes, then at the lack of Loan Estimate tasks.
 
-The fictional planned closing date is 2027-03-15; it is not an actual consummation.
+The fictional request uses 2027-03-15 as its planned closing date.
