@@ -13,7 +13,9 @@ from los.operations.registry import call_operation
 from los.retention import disposal_date
 from los.workflow.decision import _find_delegation
 from tests.test_rdd_retention_committee import RECORD, at, decision, setup
+from tests.workflow import test_t04_tolerance_snapshot as tolerance_cases
 from tests.workflow.test_gates_g05_g07 import grt  # noqa: F401
+from tests.workflow.test_t04_tolerance_snapshot import app_rt, historical_loan_estimate_app  # noqa: F401
 
 
 def _mutate(monkeypatch, key, transform):
@@ -1959,3 +1961,93 @@ def test_cev_matched_threshold_mutation(rt, kind):
         None if key == "cev.fca.appraisal_thresholds" else original(key, when, **kw)
     )
     assert evaluate("AR-13", ctx, "CL1").outcome == "indeterminate"
+
+
+def test_tolerance_revision_aggregate_and_clocks_use_dated_sources(historical_loan_estimate_app, monkeypatch):  # noqa: F811
+    from los.deadlines import engine
+    from los.services import tolerance as tolerance_service
+
+    rt = historical_loan_estimate_app
+    tolerance_cases.test_tolerance_two_changes_cross_threshold_on_sufficient_information(rt)
+    original = suite_data.read_los_setting
+
+    def changed(conn, key, day, **kw):
+        selected = original(conn, key, day, **kw)
+        return (
+            replace(selected, value=Decimal("20"))
+            if selected and key == "trid.revision.aggregate_changed_circumstance"
+            else selected
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR).refund == Decimal("121")
+    monkeypatch.setattr(
+        suite_data,
+        "read_los_setting",
+        lambda conn, key, day, **kw: (
+            None if key == "trid.revision.aggregate_changed_circumstance" else original(conn, key, day, **kw)
+        ),
+    )
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR) is None
+    monkeypatch.setattr(suite_data, "read_los_setting", original)
+    clock = engine.checked_trid_clock
+    monkeypatch.setattr(
+        engine,
+        "checked_trid_clock",
+        lambda rt, name, day, legacy: 1 if name == "DL-04" else clock(rt, name, day, legacy),
+    )
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR).refund == Decimal("121")
+    monkeypatch.setattr(
+        engine,
+        "checked_trid_clock",
+        lambda rt, name, day, legacy: None if name == "DL-04 receipt" else clock(rt, name, day, legacy),
+    )
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR) is None
+
+
+def test_tolerance_revision_construction_uses_dated_source(app_rt, monkeypatch):  # noqa: F811
+    from los.services import tolerance as tolerance_service
+
+    rt = app_rt
+    tolerance_cases.test_tolerance_construction_uses_original_printed_reservation(rt)
+    original = suite_data.read_los_setting
+
+    def changed(conn, key, day, **kw):
+        selected = original(conn, key, day, **kw)
+        if selected and key == "trid.revision.construction_delay":
+            value = dict(selected.value)
+            value["revision_before_consummation_days"] = "100"
+            return replace(selected, value=value)
+        return selected
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR).refund == Decimal("100")
+    monkeypatch.setattr(
+        suite_data,
+        "read_los_setting",
+        lambda conn, key, day, **kw: (
+            None if key == "trid.revision.construction_delay" else original(conn, key, day, **kw)
+        ),
+    )
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR) is None
+
+
+def test_tolerance_credit_revision_checks_information_and_receipt_dates(app_rt, monkeypatch):  # noqa: F811
+    from los.deadlines import engine
+    from los.services import tolerance as tolerance_service
+
+    rt = app_rt
+    tolerance_cases.test_tolerance_rate_lock_credit_revision_uses_both_disclosures(rt)
+    original = engine.checked_trid_clock
+    seen = []
+
+    def checked(rt, name, day, legacy):
+        seen.append((name, day))
+        return original(rt, name, day, legacy)
+
+    monkeypatch.setattr(engine, "checked_trid_clock", checked)
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR).refund == Decimal("0")
+    assert ("DL-04", date(2027, 2, 18)) in seen
+    assert ("DL-04 receipt", date(2027, 2, 19)) in seen
+    monkeypatch.setattr(engine, "checked_trid_clock", lambda rt, name, day, legacy: None)
+    assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR) is None
