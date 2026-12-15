@@ -47,3 +47,53 @@ def test_rural_cap_checked_values_change_outcome_and_missing_holds(key, value):
     with pytest.raises(MissingFact) as exc:
         _rural_home_cap(ctx, "app")
     assert key in exc.value.reference
+
+
+def test_ar10_dated_settings_change_decisions_and_hold_outside_window():
+    from datetime import date
+
+    from tests.rules.test_ar10 import ENTITY, RURAL_HOME, context, direct_proof, pm, run
+
+    ownership = {
+        "majority_percent": "50", "majority_operator": "gt",
+        "minority_min_percent": "25", "minority_operator": "ge",
+        "minority_throughput_percent": "20", "throughput_operator": "ge",
+    }
+    extension = {"entity_throughput_percent": "20", "borrower_output_percent": "50", "operator": "ge"}
+    cases = [
+        ("elig.farm_related_service.income_share", Decimal("50"), Decimal("60"),
+         lambda: context(**ENTITY, furnishes_farm_related_services="Y", farm_related_service_income_share=Decimal("0.55")),
+         lambda r: r.details.get("finance_scope"), "all_farm_related_activities", "service_activities_only"),
+        ("elig.rural_area.population", 2500, 2000, lambda: context(collateral=RURAL_HOME),
+         lambda r: r.outcome, "rural_home", "ineligible"),
+        ("elig.processing_marketing.ownership", ownership, {**ownership, "majority_percent": "60"},
+         lambda: context(**ENTITY, **pm(ownership="0.55", throughput="0.01")),
+         lambda r: r.outcome, "processing_marketing", "ineligible"),
+        ("elig.processing_marketing.direct_extension", extension, {**extension, "entity_throughput_percent": "30"},
+         lambda: context(**ENTITY, **pm(direct="Y"), pm_direct_extension_assessment=direct_proof()),
+         lambda r: r.outcome, "processing_marketing", "ineligible"),
+    ]
+    for target, active, changed, make_context, extract, expected, mutated in cases:
+        ctx = make_context()
+        ctx.binding_status = lambda: "matched"
+        selected = {target: active, "elig.processing_marketing.ownership": ownership}
+        selected[target] = active
+        day = date(2026, 12, 7)
+
+        def setting(key, **kwargs):
+            assert kwargs["selector"] == "event_date"
+            if (key == target and day != date(2026, 12, 7)) or key not in selected:
+                return None
+            return SimpleNamespace(value=selected[key])
+
+        ctx.setting = setting
+        assert extract(run(ctx)) == expected
+        selected[target] = changed
+        assert extract(run(ctx)) == mutated
+        day = date(2026, 12, 8)
+        result = run(ctx)
+        assert result.outcome == "indeterminate"
+        assert any(target in fact for fact in result.missing_facts)
+        day = date(2026, 12, 7)
+        del selected[target]
+        assert run(ctx).outcome == "indeterminate"
