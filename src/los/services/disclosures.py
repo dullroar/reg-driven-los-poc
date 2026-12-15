@@ -12,13 +12,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import los.deadlines.conditions  # noqa: F401 - the imports register the deadline functions and the event types
 import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
 from los import monitoring
+from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.deadlines.flood_escrow_evidence import paired_escrow_delivery
 from los.deadlines.score_delivery import matching_stop, unavailable_score_timing
@@ -323,6 +325,57 @@ def score_notice_context(
     return request_id, recipients
 
 
+def _score_notice_policy(rt: Runtime, day: date, notice_id: str) -> None:
+    """Validate route policy and timing source without treating them as delivery evidence."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return
+    if source.binding_status() != "matched":
+        raise ControlError("The dated score-notice policy needs review.", spec_ids=("DL-30",))
+    expected = [
+        (
+            "lender.d18.other_notice_route" if notice_id == "N-12" else "lender.d18.residential_score_route",
+            "ordinary risk-based pricing notice for other supported transactions"
+            if notice_id == "N-12"
+            else "document qualification per consumer",
+        ),
+        ("lender.d18.each_consumer_delivery", "evidence of delivery to each consumer"),
+        ("lender.d18.report_score_use_separate", "record report and score use separately"),
+    ]
+    policies = [
+        read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
+        for key, _ in expected
+    ]
+    if all(row.status == "before_adoption" and row.bundle_id == source.matched_release() for row in policies):
+        return
+    if not all(
+        row.status == "active"
+        and row.selected is not None
+        and row.selected.bundle_id == source.matched_release()
+        and row.selected.value == expected_value
+        for row, (_, expected_value) in zip(policies, expected, strict=True)
+    ):
+        raise ControlError("The dated score-notice policy needs review.", spec_ids=("DL-30",))
+    legal = read_los_setting(
+        rt.conn, "fcra.risk_pricing.notice_timing", day, unit="none", selector="event_date", value_type="object"
+    )
+    if (
+        legal is None
+        or legal.bundle_id != source.matched_release()
+        or legal.value
+        != {
+            "closed_end_latest": "before_consummation",
+            "earliest": "approval_communicated",
+            "open_end_latest": "before_first_transaction",
+            "separate_cases": "account_review_and_contemporaneous_purchase",
+        }
+    ):
+        raise ControlError("The dated score-notice timing needs review.", spec_ids=("DL-30",))
+
+
 def _send_score_notice(
     rt: Runtime,
     application_id: str,
@@ -340,6 +393,7 @@ def _send_score_notice(
         when = sent_at or rt.clock.now()
         if when.tzinfo is None or when.utcoffset() is None:
             raise FactError("The send time needs a UTC offset.")
+        _score_notice_policy(rt, when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date(), notice_id)
         request_id, recipients = score_notice_context(
             rt,
             application_id,

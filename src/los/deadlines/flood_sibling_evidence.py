@@ -401,9 +401,10 @@ def seller_assurance_timing_blocked(rt: Runtime, app: str, closing_date) -> bool
     """Recheck seller assurance timing against the proposed closing date."""
     from datetime import date, timedelta
 
+    from los.deadlines.conditions import flood_notice_lead_days
     from los.deadlines.flood_duties import active_duties
 
-    lead = rt.params.get("flood_notice_lead_days", closing_date)
+    lead = flood_notice_lead_days(rt, closing_date)
     for duty in active_duties(rt, app):
         if duty.rule_id != "DL-27":
             continue
@@ -434,7 +435,7 @@ def seller_assurance_timing_blocked(rt: Runtime, app: str, closing_date) -> bool
                 lead is None
                 or transaction_day != closing_date
                 or assurance_day > transaction_day
-                or notice_day + timedelta(days=int(lead[0])) > transaction_day
+                or notice_day + timedelta(days=lead) > transaction_day
             ):
                 return True
         except (KeyError, TypeError, ValueError, OverflowError):

@@ -129,7 +129,27 @@ def combined_counteroffer_notice(rt: Runtime, application_id: str, trigger: Even
     """Find a bound written counteroffer notice with its adverse-action content."""
     from los.deadlines.fca_notice_evidence import decision_notice_recipients, written_notice_sends
     from los.notices.render import _ACTION_STATEMENTS, render
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
 
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() != "legacy":
+        if source.binding_status() != "matched":
+            return None
+        row = read_los_policy_adoption(
+            rt.conn,
+            "lender.d03.combined_notice",
+            event_day(trigger),
+            unit="none",
+            selector="event_date",
+            value_type="text",
+        )
+        if row.bundle_id != source.matched_release() or row.status not in ("before_adoption", "active"):
+            return None
+        if row.status == "active" and (
+            row.selected is None or row.selected.value != "counteroffer reasons and review rights at decision"
+        ):
+            return None
     decision_id, ids = trigger.payload.get("decision_id"), trigger.payload.get("communication_ids")
     if (
         not isinstance(decision_id, str)
