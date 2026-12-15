@@ -1778,3 +1778,70 @@ def test_bureau_and_scorecard_preserve_approved_local_simulation(rt):
     rt.conn.execute("UPDATE parameter_change SET status='proposed' WHERE change_id=?", (min_change,))
     with pytest.raises(FactError, match="verified dated value"):
         credit_bureau.simulator_range(rt)
+
+
+def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt):  # noqa: F811
+    from datetime import timedelta
+
+    from los.workflow.events import record_event
+    from los.workflow.gates.g05_g07 import _territory_review_blocker
+    from tests.workflow.test_gates_g05_g07 import APP, REQUEST, _codes, _determine, _fact, _g05
+
+    rt = grt
+    for user in ("d05-searcher", "d05-signer"):
+        rt.conn.execute(
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+            (user, user, '["compliance"]'),
+        )
+    _fact(rt, "credit_request", REQUEST, "product_id", "term_real_estate")
+    _determine(rt, "AR-12", APP, "concurrence_required", operations_counties=["19153"], record_on_file=True)
+    record_event(rt, APP, "determinations_changed", by="setup")
+
+    def document(user):
+        result = call_operation(
+            rt, user, "documents.record", body={"document_type": "other", "source": "demo", "application_id": APP}
+        )
+        assert result.ok, result.data
+        return result.data["document_id"]
+
+    def write(user, value, doc, reason=None):
+        body = {"values": {"territory_review": json.dumps(value)}, "source": "document", "supporting_document_id": doc}
+        if reason:
+            body["change_reason"] = reason
+        result = call_operation(rt, user, "facts.record", path={"entity": "application", "entity_id": APP}, body=body)
+        assert result.ok, result.data
+
+    search_doc = document("d05-searcher")
+    search = {
+        "application_id": APP,
+        "credit_request_id": REQUEST,
+        "borrower_party_id": "P1",
+        "credit_form": "closed_end",
+        "product_id": "term_real_estate",
+        "counties": ["19153"],
+        "institution_ids": [],
+        "institutions_complete": True,
+        "reviewed_by": "d05-searcher",
+        "reviewed_at": rt.clock.now().isoformat(),
+        "concurrences": {},
+        "similar_credit_search": {
+            "complete": True,
+            "basis": "documented demo search",
+            "lender_policy_reference": "P-2",
+            "lender_policy_date": "2027-02-28",
+            "peers": {},
+        },
+    }
+    write("d05-searcher", search, search_doc)
+    search_fact = rt.store.get("application", APP, "territory_review")
+    rt.clock.set(rt.clock.now() + timedelta(seconds=1))
+    sign_doc = document("d05-signer")
+    signoff = {"search_fact_id": search_fact.fact_id, "reviewed_by": "d05-signer", "reviewed_at": rt.clock.now().isoformat()}
+    write("d05-signer", {**search, "zero_peer_signoff": signoff}, sign_doc, "Independent review")
+    rt.clock.set(rt.clock.now() + timedelta(seconds=1))
+    assert _territory_review_blocker(rt, APP, rt.clock.today()) is None
+    assert "DL-33_NOT_MET" in _codes(_g05(rt))
+    changed = {**search, "product_id": "other", "zero_peer_signoff": signoff}
+    write("d05-signer", changed, sign_doc, "Altered search")
+    rt.clock.set(rt.clock.now() + timedelta(seconds=1))
+    assert _territory_review_blocker(rt, APP, rt.clock.today()).code == "G05_TERRITORY_NO_PEER_SIGNOFF_REVIEW"
