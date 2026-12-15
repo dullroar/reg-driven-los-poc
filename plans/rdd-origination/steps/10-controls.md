@@ -30,12 +30,14 @@ touches:
   - docs/rdd-mapping.csv
   - docs/rdd-farm.csv
   - docs/rdd-consumer.csv
+  - docs/api.md
   - tests/test_rdd_controls.py
   - tests/test_rdd_reader_deltas.py
   - tests/test_suite_projection.py
   - tests/deadlines/test_conditions.py
   - tests/test_calendars.py
   - tests/test_retention.py
+  - tests/api/operation_roles.d/rdd-d11-timing.csv
 lane: none
 gate: python3 scripts/check_rdd_coverage.py --strict && python3 scripts/project_rdd.py --check && python3 scripts/check_parameters.py && python3 scripts/dev.py test tests/test_rdd_controls.py tests/test_calendars.py tests/test_retention.py tests/api/test_operation_roles.py
 requirements: [R1]
@@ -94,6 +96,7 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - In `deadlines/engine.py`, `deadlines/notice_clocks.py` and `workflow/gates/valuation_copy.py`, use the dated Regulation B application-notice and pre-consummation valuation clocks from 09b. The first uses creditor-open days. The second uses specific business days. Keep the independent HPML copy clock. Bind the TRID loan estimate clock to its own checked timing row.
 - Bind the tolerance revision calculation to the separate checked information, receipt, aggregate, and construction rows at the applicable event dates. Preserve the required actual revision, causal charge, and prior disclosure evidence.
 - Complete the shared D11 notice-reader migration for the dated benchmark and documented shorter-interval review. Preserve the actual borrower and servicer evidence checks. Review the separate D05 no-peer sign-off and D15 part-time approval evidence identified in the farm fragment.
+- Record D11 shorter-interval decisions for an authenticated actual borrower receipt through a compliance-only operation. Require an independent reviewer, a retained application document, the exact duty, recipient, receipt, and proposed closing date. Keep outside-servicer and seller evidence separate.
 - Use the existing territory review fact history and application document operation to record a scoped D05 zero-peer search and its independent sign-off. Document the evidence fields in the existing fact operation. Keep separate board, notice, concurrence, and reviewer evidence requirements.
 - Pass the matched release binding and date to the office-closure calendar at runtime construction. Migrate the role catalog at its reference loader. Keep the operation permission registry and actor-specific delegation checks in force.
 - Check an awarded HPML small-loan appraisal exemption against the checked annual amount at actual consummation in `workflow/gates/g05_g07.py`. Keep the independent executed principal and current evidence checks.
