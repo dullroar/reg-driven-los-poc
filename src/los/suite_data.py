@@ -42,6 +42,7 @@ _SOURCE_ONLY = frozenset(
         "fcra.credit_score.maximum_key_factors",
         "vmi.dwelling.maximum_units",
         "respa.temporary_and_vacant.coverage",
+        "reference.fzd.native_notice_lead_days",
         "mla.consumer_credit.installments",
         "mla.mapr.maximum",
         "mla.covered_borrower.safe_harbor_timing",
