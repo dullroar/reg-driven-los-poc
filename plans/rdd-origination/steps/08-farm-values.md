@@ -38,4 +38,10 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The combined fragment retains predecessor reader IDs and their scoped limits.
+The cross-family test module reuses predecessor proofs for YBS, territory,
+eligibility, lending limit, appraisal and flood; those are not independent new
+proofs. It adds a synthetic HVCRE mutation with its exact review result and
+source identity. D16 warning proof remains in `tests/test_suite_projection.py`.
+No-peer clearance, part-time approval, complete portfolio, signed normal-year
+income, D11 notice and existing-exposure material-change review remain separate.
