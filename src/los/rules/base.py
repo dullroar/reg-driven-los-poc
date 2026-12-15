@@ -227,6 +227,15 @@ class RuleContext:
         lookup = getattr(self._source, "request_document_linked", None)
         return bool(lookup and lookup(request_id, document_id, attribute, self.as_of))
 
+    def flood_order_evidence(self, request_id: str, building_id: str, form_id: str) -> dict | None:
+        """Read current observed evidence for this exact request, building, form and evaluation day."""
+        lookup = getattr(self._source, "flood_order_evidence", None)
+        return lookup(request_id, building_id, form_id, self.as_of) if lookup else None
+
+    def flood_completion_date(self, request_id: str, building_id: str, form_id: str) -> date | None:
+        lookup = getattr(self._source, "flood_completion_date", None)
+        return lookup(request_id, building_id, form_id, self.as_of) if lookup else None
+
     def raw_outcome(self, rule_id: str, subject_id: str) -> Result:
         """Read the current factual rule outcome without an override."""
         lookup = getattr(self._source, "raw_outcome", self._source.outcome)

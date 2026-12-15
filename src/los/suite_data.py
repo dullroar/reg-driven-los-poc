@@ -27,7 +27,7 @@ from los.rdd_continuity import load_continuity_overlay, select_continuity_overla
 
 _CONTINUITY_BUNDLE = "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
 _CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
-_CONTINUITY_DIGEST = "0d30a9e2f488251e7dc3fdf2e57eb925b70dcbf8ee9381cdb4423f31a884e179"
+_CONTINUITY_DIGEST = "db78e14ab3f3080bdafda2966de126c34d1d20c9848595aad8bde68f61fb3909"
 _SOURCE_ONLY = frozenset(
     {
         "atr.qm.annual_amounts",
@@ -36,6 +36,7 @@ _SOURCE_ONLY = frozenset(
         "reference.atr.native_dti_agreement_tolerance_points",
         "reference.atr.native_residual_agreement_tolerance_dollars",
         "hvcre.appendix_a.ltv_limits",
+        "cev.fca.income_capacity_threshold",
         "respa.temporary_and_vacant.coverage",
         "mla.consumer_credit.installments",
         "mla.mapr.maximum",
@@ -44,6 +45,7 @@ _SOURCE_ONLY = frozenset(
     }
 )
 _LOCAL_CONTINUITY = {
+    "policy.native.cev_board_adoption": ("event_date", "none", "object"),
     "hpml.apor.synthetic_schedule": ("rate_set_date", "none", "object"),
     "atr.qm.small_creditor.asset_threshold.grace": ("consummation_date", "none", "object"),
 }

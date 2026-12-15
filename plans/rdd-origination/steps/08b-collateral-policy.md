@@ -1,6 +1,6 @@
 ---
 id: 08b-collateral-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07i-flood-order, 07q-continuity-guidance]
 touches:
   - src/los/rules/base.py
@@ -25,9 +25,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_collateral_policy_rdd.py tests/rules/test_ar13.py tests/rules/test_ar13_income_capacity.py tests/rules/test_ar16.py tests/rules/test_ar19.py tests/rules/test_a04_flood_escrow_projection.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:22:11Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated valuation, flood and HVCRE choices
@@ -81,3 +81,21 @@ Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory
 Admit `cev.fca.income_capacity_threshold` locally from the exact pinned source and the existing continuity record. Use it for the separate § 614.4265(c) test. Keep the transaction-value appraisal threshold and the income-capacity threshold as separate inputs, even when the values agree.
 
 Add the dated `BRD-2026-CEV-01` synthetic board adoption to the local catalog and attach its provenance when evaluating the demonstration policy. Keep any distinct bank approval and evaluator acts subject to recorded evidence. The catalog amendment leaves the Foundation files unchanged.
+
+### Verified collateral checkpoint
+
+Terra completed the implementation at `9ebf3b00`. The exact rule gate passed
+257 tests. The unchanged cross-building workflow suite
+`tests/workflow/test_s09_flood_coverage.py` passed 58 tests. A host run of
+`tests/api/test_rdd_flood_order.py`, `tests/api/test_headless_scenario.py`,
+`tests/api/test_valuations.py`, and `tests/api/test_a12_valuation_completion.py`
+passed 20 tests, including the protected March 1 case.
+
+When current request and building evidence proves a pre-adoption flood
+determination, later review uses that act date. A later replacement or
+unproved completion retains the review hold. The D08 board record is
+synthetic governance evidence. Separate evaluator and bank approvals still
+require their own evidence. D25 uses the FCA implementation date for
+new originations and retains the review boundary for material changes to
+an existing exposure. [10-controls](10-controls.md) owns the shared D11
+notice readers.

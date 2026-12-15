@@ -212,7 +212,7 @@
   {
     "key": "hvcre.definition.conditions",
     "row_id": "continuity-hvcre-definition-snapshot",
-    "effective_start": "2026-10-07",
+    "effective_start": "2025-01-01",
     "effective_end": "ongoing",
     "value": {
       "contributed_capital_operator": "ge",
@@ -224,12 +224,12 @@
       "small_loan_usd": "500000"
     },
     "authority_class": "regulatory_continuity",
-    "citation": "12 CFR 628.2",
-    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=628&section=628.2",
+    "citation": "89 FR 25117; 12 CFR 628.2 HVCRE definition",
+    "source_url": "https://public-inspection.federalregister.gov/2024-07060.pdf",
     "verified_snapshot_date": "2026-10-09",
     "extrapolation_method": "None; continuity from the pinned source snapshot.",
     "counsel_review_required_before_production": true,
-    "rationale": "Offline demonstration continuity decision. 12 CFR 628.2 HVCRE definition (2)(i), (2)(iv), (2)(v), and (3). Capital must satisfy the timing, source and retention conditions. The archive proves this snapshot only. The separate FCA memorandum has an implementation date and a material-change condition."
+    "rationale": "Offline demonstration continuity decision. 12 CFR 628.2 HVCRE definition (2)(i), (2)(iv), (2)(v), and (3). Capital must satisfy the timing, source and retention conditions. The archive proves this snapshot only. The separate FCA memorandum has an implementation date and a material-change condition. Rule effective 2025-01-01; the separate FCA implementation guidance starts 2026-01-01. Exact-day material change requires separate evidence."
   },
   {
     "key": "hvcre.appendix_a.credit_enhancement",
@@ -2876,5 +2876,22 @@
     "extrapolation_method": "None; offline demonstration policy extends the pinned source value.",
     "counsel_review_required_before_production": true,
     "rationale": "Consumer Financial Protection Bureau interpretation; actual delivery and contrary receipt evidence remain separate. 12 CFR 1026.19(e)(1)(iv) and (f)(1)(iii), with comments. For the specified non-personal delivery, receipt is presumed three precise business days after delivery or mailing, subject to contrary evidence. HPML uses a distinct creditor business-day rule. Snapshot only."
+  },
+  {
+    "key": "policy.native.cev_board_adoption",
+    "row_id": "synthetic-cev-board-adoption",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": {
+      "record_id": "BRD-2026-CEV-01",
+      "synthetic_demo_profile": true
+    },
+    "authority_class": "synthetic_demo_profile",
+    "citation": "FCA collateral evaluations; 12 CFR 614.4245",
+    "source_url": "https://www.fca.gov/bank-oversight/guidance-faqs/collateral-evaluations",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; synthetic offline demonstration governance record.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic board adoption for the demonstration. Separate bank approvals, evaluator independence, appraisal completion and exemptions require their own evidence."
   }
 ]

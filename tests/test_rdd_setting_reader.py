@@ -552,7 +552,63 @@ def test_unknown_value_omission_allows_typed_continuity(rt):
     profile = json.loads(selected[2].value)
     assert profile["small_lender_escrow_exempt"] is False
     assert profile["total_assets_usd"] == "2450000000"
-    assert read_los_setting(
-        rt.conn, "policy.native.lending_limit_base", date(2027, 8, 1), root=ROOT,
-        unit="USD", selector="event_date", value_type="decimal",
-    ) is None
+    assert (
+        read_los_setting(
+            rt.conn,
+            "policy.native.lending_limit_base",
+            date(2027, 8, 1),
+            root=ROOT,
+            unit="USD",
+            selector="event_date",
+            value_type="decimal",
+        )
+        is None
+    )
+
+
+def test_cev_income_threshold_local_admission_is_typed_and_pin_bound(rt, released_copy):
+    key = "cev.fca.income_capacity_threshold"
+    args = dict(selector="event_date", unit="USD", value_type="decimal")
+    day = date(2027, 3, 3)
+    result = read_los_setting(rt.conn, key, day, root=ROOT, **args)
+    assert result is not None and result.value == Decimal("250000")
+    assert result.row_id == "continuity-cev-income-capacity-snapshot"
+    assert read_los_setting(rt.conn, key, day, root=ROOT, **{**args, "unit": "none"}) is None
+    assert read_los_setting(rt.conn, key, day, root=released_copy, **args) is None
+
+
+def test_cev_synthetic_board_adoption_is_dated_and_pin_bound(rt, released_copy):
+    key = "policy.native.cev_board_adoption"
+    args = dict(selector="event_date", unit="none", value_type="object")
+    assert read_los_setting(rt.conn, key, date(2025, 12, 31), root=ROOT, **args) is None
+    selected = read_los_setting(rt.conn, key, date(2027, 3, 3), root=ROOT, **args)
+    assert selected is not None
+    assert selected.value == {"record_id": "BRD-2026-CEV-01", "synthetic_demo_profile": True}
+    assert selected.authority_class == "synthetic_demo_profile"
+    assert selected.source_url and selected.counsel_review_required_before_production is True
+    assert read_los_setting(rt.conn, key, date(2027, 3, 3), root=released_copy, **args) is None
+    assert read_los_setting(rt.conn, key, date(2027, 3, 3), root=ROOT, **{**args, "value_type": "text"}) is None
+
+
+def test_hvcre_rule_effective_and_fca_implementation_dates_remain_distinct(rt):
+    rule = read_los_setting(
+        rt.conn,
+        "hvcre.exposure.risk_weight",
+        date(2025, 1, 1),
+        root=ROOT,
+        selector="event_date",
+        unit="percent",
+        value_type="decimal",
+    )
+    guidance = read_los_setting(
+        rt.conn,
+        "hvcre.fca.implementation_guidance",
+        date(2026, 1, 1),
+        root=ROOT,
+        selector="origination_date",
+        unit="none",
+        value_type="object",
+    )
+    assert rule is not None and rule.value == Decimal("150") and rule.row_id == "hvcre-risk-weight-effective-day"
+    assert guidance is not None and guidance.value["implementation_date"] == "2026-01-01"
+    assert guidance.row_id == "hvcre-fca-guidance-2026"
