@@ -172,6 +172,11 @@ def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str) -> 
             value_type="integer",
             day=selection_day,
         )
+    if ctx.binding_status() != "legacy":
+        if not isinstance(amount_limit, Decimal) or not amount_limit.is_finite() or amount_limit < 0:
+            raise MissingFact("setting", "fzd.small_loan.original_principal", "validated_value")
+        if type(term_limit) is not int or term_limit <= 0:
+            raise MissingFact("setting", "fzd.small_loan.original_term", "validated_value")
     if _loan_amount(ctx, credit_request_id) <= amount_limit:
         if ctx.binding_status() != "legacy" and when is None:
             raise MissingFact("credit_request", credit_request_id, "flood_escrow_transaction_date")
@@ -405,6 +410,19 @@ def _request_buildings(
                                     raise ValueError("invalid NFIP limit")
                             except (KeyError, TypeError, ValueError, InvalidOperation):
                                 raise MissingFact("setting", "fzd.nfip.regular_program_maxima", "value") from None
+                        if ctx.binding_status() != "legacy":
+                            cap_policy = _release_setting(
+                                ctx,
+                                "policy.native.flood_cap_at_insurable_value",
+                                unit="none",
+                                selector="effective_date",
+                                value_type="boolean",
+                                day=ctx.as_of,
+                            )
+                            if cap_policy is not True:
+                                raise MissingFact(
+                                    "setting", "policy.native.flood_cap_at_insurable_value", "validated_value"
+                                )
                         value = ctx.fact("structure", structure_id, "insurable_value")
                         if value <= 0:
                             raise MissingFact("structure", structure_id, "insurable_value")
@@ -507,6 +525,23 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
                 and ctx.binding_status() == "matched"
                 and completed_adoption.bundle_id == ctx.matched_release()
             )
+    for key, expected in (
+        ("lender.d12.building_contents_allocations", "separate documented building and pledged contents"),
+        ("lender.d12.disputed_policy_review", "qualified reviewer for disputed private or mutual aid policy"),
+        ("lender.d12.mandatory_acceptance", "preserve mandatory acceptance rights"),
+    ):
+        policy_adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        matched_policy = ctx.binding_status() == "matched" and policy_adoption.bundle_id == ctx.matched_release()
+        if not matched_policy or (
+            policy_adoption.status != "before_adoption"
+            and (
+                policy_adoption.status != "active"
+                or policy_adoption.selected is None
+                or policy_adoption.selected.bundle_id != ctx.matched_release()
+                or policy_adoption.selected.value != expected
+            )
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
     proofs = []
     if forms:
         for building_id, form_id in forms:

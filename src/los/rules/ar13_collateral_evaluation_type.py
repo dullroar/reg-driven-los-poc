@@ -69,6 +69,22 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
             cites=("12 CFR 614.4260(b)",),
         )
 
+    if ctx.binding_status() != "legacy":
+        adoption = ctx.policy_adoption(
+            "lender.d08.minimum_information_program", unit="none", selector="event_date", value_type="text"
+        )
+        matched = ctx.binding_status() == "matched" and ctx.matched_release() == adoption.bundle_id
+        if not matched or (
+            adoption.status != "before_adoption"
+            and (
+                adoption.status != "active"
+                or adoption.selected is None
+                or adoption.selected.value != "not offered"
+                or adoption.selected.bundle_id != ctx.matched_release()
+            )
+        ):
+            raise MissingFact("setting", "lender.d08.minimum_information_program", "verified_dated_row")
+
     value = _transaction_value(ctx, credit_request_id)
     selected = None
     business_limit = None

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from los.rules.base import evaluate
-from los.suite_data import _canonical, _sha, read_los_setting
+from los.suite_data import _canonical, _sha, read_los_policy_adoption, read_los_setting
 from tests.rules import test_ar13, test_ar16, test_ar19
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,7 +23,7 @@ def release(rt, tmp_path):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "suite_data" / name, target)
 
-    def attach(ctx):
+    def attach(ctx, *, cev=False):
         def setting(key, day, **kwargs):
             if key == "cev.fca.income_capacity_threshold":
                 from los.suite_data import SelectedSetting
@@ -50,6 +50,10 @@ def release(rt, tmp_path):
             return row[0] if row else None
 
         ctx._source.setting = setting
+        if cev:
+            ctx._source.policy_adoption = lambda key, when, **kwargs: read_los_policy_adoption(
+                rt.conn, key, when, root=tmp_path, **kwargs
+            )
         ctx._source.binding_status = lambda: "matched"
         ctx._source.matched_release = matched
         return ctx
@@ -87,7 +91,7 @@ def test_cev_dated_boundary_and_changed_authenticated_setting(release):
     def run(amount, day=date(2026, 12, 7)):
         ctx = test_ar13.context(value=amount)
         ctx.as_of = day
-        return evaluate("AR-13", attach(ctx), "CL1")
+        return evaluate("AR-13", attach(ctx, cev=True), "CL1")
 
     assert run("250000").outcome == "valuation"
     original = run("250000.01")
@@ -210,8 +214,6 @@ def test_flood_escrow_profile_uses_verified_dated_release(rt):
 
 
 def test_d12_fresh_order_applies_only_after_verified_adoption(rt):
-    from los.suite_data import read_los_policy_adoption
-
     bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
 
     def run(day):
@@ -274,6 +276,9 @@ def test_cev_income_threshold_is_independent_of_appraisal_threshold(rt):
             return selected
 
         ctx._source.setting = setting
+        ctx._source.policy_adoption = lambda key, when, **kwargs: read_los_policy_adoption(
+            rt.conn, key, when, root=ROOT, **kwargs
+        )
         return evaluate("AR-13", ctx, "CL1")
 
     original = run()
@@ -310,6 +315,9 @@ def test_cev_synthetic_board_adoption_is_separate_evidence(rt):
     ctx._source.binding_status = lambda: "matched"
     ctx._source.matched_release = lambda: bundle
     ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+        rt.conn, key, when, root=ROOT, **args
+    )
     result = evaluate("AR-13", ctx, "CL1")
     board = result.details["board_adoption"]
     assert board["record_id"] == "BRD-2026-CEV-01"
@@ -368,7 +376,6 @@ def test_hvcre_property_ltv_uses_dated_category_and_holds_missing_or_changed_sou
 def test_post_adoption_contents_requires_bound_building_category(rt):
     from los.rules.ar16_flood import contents_scope
     from los.rules.base import MissingFact
-    from los.suite_data import read_los_policy_adoption
 
     day = date(2027, 3, 3)
     ctx = test_ar16.context(

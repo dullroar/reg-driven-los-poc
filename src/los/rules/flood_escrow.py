@@ -156,6 +156,33 @@ def assess_escrow(
         transaction = ctx.as_of
     if type(transaction) is not date:
         transaction = None
+    if ctx.binding_status() != "legacy":
+        applicability = (
+            ctx.setting(
+                "fzd.flood_escrow.applicability",
+                unit="none",
+                selector="event_date",
+                value_type="object",
+                as_of=transaction,
+            )
+            if transaction is not None
+            else None
+        )
+        expected = {
+            "activities": "made, increased, extended or renewed",
+            "activity_on_or_after": "2016-01-01",
+            "collateral": "residential improved real estate or mobile home",
+            "exceptions": "paragraphs (a)(2) and (c)",
+        }
+        if (
+            applicability is None
+            or ctx.binding_status() != "matched"
+            or applicability.bundle_id != ctx.matched_release()
+            or applicability.value != expected
+        ):
+            return Assessment(
+                UNKNOWN, UNKNOWN, False, [], ("setting:fzd.flood_escrow.applicability:verified_dated_row",)
+            )
     if transaction is not None and transaction < date(2016, 1, 1):
         return Assessment(UNKNOWN, UNKNOWN, False, [], ("flood_escrow:historic_transaction",))
     lender = _lender_exception(ctx, transaction) if transaction else UNKNOWN
