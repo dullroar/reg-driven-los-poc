@@ -402,11 +402,42 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
     return result_of(blockers)
 
 
-def ar11_scope_blockers(rt: Runtime, application_id: str, gate_code: str) -> list[Blocker]:
+def ar11_scope_blockers(rt: Runtime, application_id: str, gate_code: str, *, as_of=None) -> list[Blocker]:
     """Hold a recorded out-of-scope purpose at an offer or closing."""
     blockers: list[Blocker] = []
     outcome = determinations.effective_outcome(rt.conn, "AR-11", application_id)
     scope = determinations.current(rt.conn, "AR-11", application_id)
+    if scope and outcome == "part_time":
+        from los.rules.base import RuleContext
+        from los.rules.sources import DatabaseSource
+
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of or rt.clock.today())
+        if ctx.binding_status() != "legacy":
+            policy = ctx.policy_adoption(
+                "lender.d15.part_time_approval", unit="none", selector="event_date", value_type="text"
+            )
+            if (
+                policy.status == "active"
+                and policy.selected.value == "second credit approval and stressed cash flow for less than full time"
+            ):
+                blockers.extend(
+                    [
+                        Blocker(
+                            f"{gate_code}_D15_SECOND_APPROVAL_REVIEW",
+                            "Record an independent second credit approval for the part-time operation.",
+                            "AR-11",
+                        ),
+                        Blocker(
+                            f"{gate_code}_D15_STRESS_WORKSHEET_REVIEW",
+                            "Record and review a stressed cash-flow worksheet for the part-time operation.",
+                            "AR-11",
+                        ),
+                    ]
+                )
+            elif policy.status != "before_adoption":
+                blockers.append(
+                    Blocker(f"{gate_code}_D15_POLICY_REVIEW", "Review the dated part-time approval policy.", "AR-11")
+                )
     if scope and outcome in ("full_time", "part_time", "essentially_other_than_farming"):
         from los.rules.ar11_scope_of_financing import _allocations_outside_scope
         from los.rules.base import MissingFact, RuleContext

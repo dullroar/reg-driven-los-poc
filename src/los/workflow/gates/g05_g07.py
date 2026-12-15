@@ -256,7 +256,6 @@ def _territory_review_blocker(
         and all(isinstance(c, str) for c in review["counties"])
         and set(review["counties"]) == set(counties)
         and isinstance(institutions, list)
-        and bool(institutions)
         and all(isinstance(item, str) and item for item in institutions)
         and len(set(institutions)) == len(institutions)
         and set(institutions) == linked
@@ -285,6 +284,12 @@ def _territory_review_blocker(
         return Blocker("G05_TERRITORY_REVIEW", "Review the proposed closing time and territory evidence.", "AR-12")
     if valid:
         valid = reviewed < cutoff
+    if valid and not institutions:
+        return Blocker(
+            "G05_TERRITORY_NO_PEER_SIGNOFF_REVIEW",
+            "Record an independent authenticated sign-off for the scoped no-peer search.",
+            "AR-12",
+        )
     if valid and current.outcome == "notice_required":
         valid = _territory_notices_proved(rt, application_id, request_id, institutions, cutoff, closing_day)
     elif valid:
@@ -1223,7 +1228,7 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             )
     from los.workflow.gates.g01_g04 import ar11_scope_blockers
 
-    blockers.extend(ar11_scope_blockers(rt, application_id, "G05"))
+    blockers.extend(ar11_scope_blockers(rt, application_id, "G05", as_of=consummation_date))
     for credit_request_id in ids:
         blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
